@@ -16,6 +16,16 @@ from .adapters import (
 from .model import Domain, MechatronicProject, SimulatorConfig
 
 
+def _port(options: dict) -> int:
+    """The External Control port: as configured, or a free one for `port: auto` (instances embeddyn launches,
+    e.g. two copies of the same dev board in one project)."""
+    value = options.get("port", 21234)
+    if str(value).lower() in ("auto", "0") and options.get("launch"):
+        from .adapters.renode import _free_port
+        return _free_port()
+    return int(value)
+
+
 def renode_kwargs(project: MechatronicProject, cfg) -> dict:
     """Translate `simulators.firmware` options into RenodeAdapter keyword arguments."""
     options = dict(cfg.options)
@@ -26,7 +36,7 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
 
     return {
         "host": str(options.get("host", "127.0.0.1")),
-        "port": int(options.get("port", 21234)),
+        "port": _port(options),
         "timeout": float(options.get("timeout", 10.0)),
         "machine": options.get("machine"),
         "bindings": path("bindings"),

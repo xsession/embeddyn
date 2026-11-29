@@ -250,6 +250,8 @@ def part_library() -> list[dict[str, Any]]:
          "ports": [{"name": "value", "direction": "out", "unit": ""}],
          "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": False, "unit": ""}},
     ]
+    from ..devboards import parts as devboard_parts
+    parts += devboard_parts()
     for part_id, name, icon, channels, description, settings in _INSTRUMENTS:
         letters = "ABCDEFGH"
         parts.append({"id": part_id, "name": name, "category": "Instruments", "kind": "instrument", "icon": icon,
@@ -306,11 +308,20 @@ def instantiate_part(part_id: str, node_id: str, root: Path, signals: dict[str, 
                     new_signals[name] = {"domain": spec["domain"], "unit": port["unit"], "initial": 0.0}
             if part_id == "rc_servo":           # the pot reads mid-rail at 0 deg
                 new_signals[f"{node_id}.feedback_voltage"]["initial"] = 1.65
+        companions: list[dict[str, Any]] = []
+        if part.get("category") == "Dev boards":
+            # a whole board: its bindings, console and signals, and the LEDs, buttons and console monitor wired
+            # to them (placed next to it by the Lab)
+            from ..devboards import board as devboard, instantiate as devboard_instantiate
+            board_signals, companions = devboard_instantiate(devboard(part_id), node_id, spec)
+            new_signals.update(board_signals)
         node["section"] = "instances"
         node["spec"] = spec
         node["domain"] = spec["domain"]
         known = {**(signals or {}), **new_signals}
         node["ports"] = instance_ports(spec, root, known, [])
+        if companions:
+            return {"node": node, "signals": new_signals, "companions": companions}
     else:
         node["settings"] = copy.deepcopy(part.get("settings", {}))
         node["ports"] = [dict(port, signal=None) for port in part["ports"]]

@@ -1,0 +1,92 @@
+"""Dev boards: the registry, the generated Renode scripts, the Lab parts and (with Renode) a board's demo."""
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from embeddyn.mechatronics import devboards
+from embeddyn.mechatronics.devboards import BOARDS, FEED_BASE, bindings, extras_text, script_text
+from embeddyn.mechatronics.gui.parts import instantiate_part, part_library
+
+
+def test_scripts_are_generated_from_the_registry():
+    for b in BOARDS:
+        assert b.script.read_text(encoding="utf-8") == script_text(b), \
+            f"{b.script.name} is stale: run python -m embeddyn.mechatronics.devboards scripts"
+        if b.extras:
+            assert b.extras.read_text(encoding="utf-8") == extras_text(b), \
+                f"{b.extras.name} is stale: run python -m embeddyn.mechatronics.devboards scripts"
+
+
+def test_demo_firmware_is_built():
+    for b in BOARDS:
+        if b.demo:
+            assert b.firmware is not None and b.firmware.is_file(), \
+                f"missing {b.firmware}: make -C examples/mechatronics/firmware/devboards"
+
+
+def test_board_files_and_pins_exist_in_the_renode_tree():
+    exe = devboards.renode_executable()
+    if exe is None:
+        pytest.skip("Renode not installed (RENODE_BIN)")
+    root = devboards.renode_root(exe)
+    for b in BOARDS:
+        repl = root / "platforms" / "boards" / f"{b.platform}.repl"
+        if not repl.exists():
+            pytest.skip(f"this Renode has no {repl.name}")
+        text = repl.read_text(encoding="utf-8")
+        cpu = next((line.split('"')[1] for line in text.splitlines() if line.startswith("using")), "")
+        platform = text + ((root / cpu).read_text(encoding="utf-8") if cpu and (root / cpu).exists() else "")
+        for name in {b.console, *(led.gpio for led in b.leds), *(button.gpio for button in b.buttons)}:
+            assert f"\n{name}:" in "\n" + platform, f"{b.id}: no peripheral {name!r} in {repl.name} / {cpu}"
+
+
+def test_every_board_is_a_lab_part_with_its_companions(tmp_path):
+    parts = {p["id"]: p for p in part_library()}
+    assert {b.part_id for b in BOARDS} <= set(parts)
+    for b in BOARDS:
+        assert parts[b.part_id]["category"] == "Dev boards"
+        result = instantiate_part(b.part_id, "brd", tmp_path, {})
+        node, signals, companions = result["node"], result["signals"], result["companions"]
+        ports = {p["signal"]: p for p in node["ports"]}
+        for led in b.leds:
+            assert ports[f"brd.{led.name}"]["direction"] == "out" and ports[f"brd.{led.name}"]["display"]
+        for button in b.buttons:
+            assert ports[f"brd.{button.name}"]["direction"] == "in"
+        assert ports["brd.console"]["kind"] == "event"
+        assert set(signals) == set(ports)
+        kinds = [c["part"] for c in companions]
+        assert kinds.count("led") == len(b.leds) and kinds.count("switch") == len(b.buttons)
+        assert kinds.count("slider") == len(b.feeds) and kinds.count("display") == len(b.displays)
+        assert kinds.count("serial_monitor") == 1
+        for c in companions:                              # every companion is wired to one of the board's signals
+            assert c["ports"][0]["signal"] in signals
+        options = node["spec"]["options"]
+        assert options["backend"] == "renode" and options["script"].endswith(f"{b.id}.resc")
+        assert bool(options["firmware"]) == b.demo
+
+
+def test_active_low_parts_are_inverted():
+    nucleo = devboards.board("nucleo_l476rg")
+    by_signal = {item["signal"]: item for item in bindings(nucleo, "n")}
+    assert by_signal["n.b1"]["invert"] is True and by_signal["n.b1"]["property"] == "gpio"
+    assert by_signal["n.ld2"]["invert"] is False and by_signal["n.ld2"]["property"] == "gpio_state"
+
+
+def test_sensor_feeds_are_float_inputs_on_the_property_feed():
+    iks = devboards.board("nucleo_l476rg_iks01a2")
+    feeds = [item for item in bindings(iks, "n") if item["property"] == "sysbus"]
+    assert [f["address"] for f in feeds] == [FEED_BASE + 4 * k for k in range(len(iks.feeds))]
+    assert all(f["float32"] and f["direction"] == "input" for f in feeds)
+    assert "sysbus.i2c1.hts221.Temperature" in extras_text(iks)
+    assert "x_nucleo_iks01a2.repl" in script_text(iks)
+
+
+@pytest.mark.skipif(not devboards.renode_executable(), reason="Renode not installed (RENODE_BIN)")
+def test_a_demo_boots_in_renode():
+    if os.environ.get("EMBEDDYN_SKIP_RENODE"):
+        pytest.skip("EMBEDDYN_SKIP_RENODE")
+    result = devboards.check(devboards.board("frdm_kl05z"), seconds=1.0)
+    assert result["ok"], result
+    assert any("blink" in line for line in result["console"])

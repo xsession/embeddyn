@@ -106,15 +106,23 @@ async function connectEvent(src, dst) {
 export async function addPart(partId, x, y) {
   if (partId === 'bus') return addBus(x, y);
   const part = state.partsById[partId];
-  const id = uniqueNodeId(PART_BASE[partId] || partId.replace(/^scene_/, ''));
+  const base = partId.startsWith('devboard_') ? part?.template?.options?.machine : PART_BASE[partId];
+  const id = uniqueNodeId(base || partId.replace(/^scene_/, ''));
   const result = await api('instantiate', { part: partId, id, root: state.graph.root, signals: state.graph.signals });
   const node = result.node;
   node.x = Math.round(x / 10) * 10; node.y = Math.round(y / 10) * 10;
   node.label = id;
   Object.assign(state.graph.signals, result.signals);
   state.graph.nodes.push(node);
+  // a dev board comes with its LEDs, buttons and console monitor, wired to it
+  for (const companion of result.companions || []) {
+    const { dx = 0, dy = 0, ...rest } = companion;
+    const extra = { ...rest, id: findNode(rest.id) ? uniqueNodeId(rest.id) : rest.id };
+    extra.x = node.x + dx; extra.y = node.y + dy;
+    state.graph.nodes.push(extra);
+  }
   state.selection = { type: 'node', id: node.id };
-  if (node.ports.some((p) => p.kind === 'event' && p.signal)) await regraph();      // it joins its usual bus
+  if (result.companions?.length || node.ports.some((p) => p.kind === 'event' && p.signal)) await regraph();
   else markDirty();
   toast(`Added ${part?.name || partId} as ${id}`);
   return node;

@@ -29,6 +29,7 @@ export function nodeSize(node) {
 
 function pinLabel(node, port) {
   let text = port.mappable || node.kind !== 'instance' ? port.name : (port.signal || port.name);
+  if (port.display) text = port.display;
   if (node.kind === 'terminal') text = port.signal;
   if (port.kind === 'event' && node.kind === 'instance') text = `⇄ ${port.name.replace(/^event:/, '')}${port.signal ? ' · ' + port.signal : ''}`;
   if (node.kind === 'bus') text = port.name === 'tx' ? 'from boards' : 'to boards';

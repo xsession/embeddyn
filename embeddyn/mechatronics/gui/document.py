@@ -65,6 +65,7 @@ def _binding_ports(spec: dict[str, Any], root: Path, signals: dict[str, Any]) ->
     if not path and not inline:
         return None
     entries: list[tuple[str, str, str]] = []      # (signal, direction, label)
+    pin_names: dict[str, str] = {}
     file = (root / str(path)).resolve() if path else None
     if backend == "ngspice-shared":
         from ..adapters.ngspice_shared import load_ngspice_bindings
@@ -89,6 +90,9 @@ def _binding_ports(spec: dict[str, Any], root: Path, signals: dict[str, Any]) ->
             prop = str(endpoint.get("property", endpoint.get("field", "")))
             detail = next((f"{k} {endpoint[k]}" for k in ("channel", "pin", "address") if k in endpoint), "")
             label = " ".join(filter(None, [obj.removeprefix("sysbus.") if obj != "sysbus" else "sysbus", prop, detail]))
+            if item.get("label"):                    # a name for the pin (dev boards: "LD2 (PA5)")
+                pin_names[str(item["signal"])] = str(item["label"])
+                label = f"{item['label']}: {label}"
             for side in (("in", "out") if direction == "bidirectional" else
                          (("out",) if direction == "output" else ("in",))):
                 entries.append((str(item["signal"]), side, label))
@@ -96,7 +100,8 @@ def _binding_ports(spec: dict[str, Any], root: Path, signals: dict[str, Any]) ->
     labels = {(signal, side): label for signal, side, label in reversed(entries)}
     both = {signal for signal, side in unique if side == "out"} & {signal for signal, side in unique if side == "in"}
     ports = [{"name": f"{signal}:in" if side == "in" and signal in both else signal, "direction": side,
-              "signal": signal, "label": labels[(signal, side)], "unit": _unit(signals, signal), "mappable": False}
+              "signal": signal, "label": labels[(signal, side)], "unit": _unit(signals, signal), "mappable": False,
+              **({"display": pin_names[signal]} if signal in pin_names else {})}
              for signal, side in unique]
     return ports
 
@@ -137,6 +142,10 @@ def instance_ports(spec: dict[str, Any], root: Path, signals: dict[str, Any],
     uarts = [{"name": f"uart:{u.get('name')}", "direction": "out", "signal": u.get("signal") or f"uart.{u.get('name')}",
               "label": f"{str(u.get('peripheral', '')).removeprefix('sysbus.')} console", "unit": "", "mappable": False,
               "kind": "event"} for u in (options.get("uarts") or []) if isinstance(u, dict)]
+    uarts += [{"name": f"display:{d.get('name')}", "direction": "out", "kind": "event", "mappable": False,
+               "signal": d.get("signal") or f"display.{d.get('name')}", "unit": "",
+               "label": f"{d.get('name')} display", "display": f"display {d.get('label') or d.get('name')}"}
+              for d in (options.get("displays") or []) if isinstance(d, dict)]
     spi = []
     for entry in options.get("spi") or []:
         if not isinstance(entry, dict):

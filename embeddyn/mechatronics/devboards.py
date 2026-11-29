@@ -1,0 +1,453 @@
+"""The bench's development boards as one-piece parts: each board is its Renode machine (the board file in the
+Renode tree), a firmware slot with a demo program, and the board's own LEDs, buttons and console UART as signals.
+
+The Lab lists them under "Dev boards". Dropping one adds the board and, wired to it, an LED instrument per LED, a
+push button per user button and a serial monitor on the console UART, so the board works as it comes out of the
+box: the demo blinks an LED, counts on the console, and the button lights the other LED.
+
+``python -m embeddyn.mechatronics.devboards scripts`` writes the Renode scripts (examples/mechatronics/renode/
+devboards/<id>.resc); ``check [board ...]`` boots each board's demo headless in Renode and reports what its console
+printed.
+"""
+from __future__ import annotations
+
+import copy
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "mechatronics"
+SCRIPTS = EXAMPLES / "renode" / "devboards"
+FIRMWARE = EXAMPLES / "firmware" / "devboards" / "bin"
+
+
+@dataclass(frozen=True)
+class Led:
+    name: str
+    gpio: str            # the GPIO block the LED hangs on (Renode peripheral name)
+    pin: int
+    active_low: bool = False
+    color: str = "#ff3b30"
+    label: str = ""
+
+
+@dataclass(frozen=True)
+class Button:
+    name: str
+    gpio: str
+    pin: int
+    active_low: bool = False
+    label: str = ""
+
+
+@dataclass(frozen=True)
+class Display:
+    name: str
+    source: str           # the display model in the board file (Renode peripheral name)
+    label: str = ""
+    tint: int = 0xFFFFFF  # colour of a lit pixel of a grey or monochrome panel
+    rotate: int = 0       # how the Lab card turns the picture (degrees)
+
+
+@dataclass(frozen=True)
+class Feed:
+    """A physical value the Lab sets live: a sensor model's property (a Miscellaneous.PropertyFeed slot)."""
+    name: str
+    target: str           # peripheral path and property, e.g. "sysbus.i2c1.hts221.Temperature"
+    unit: str
+    initial: float
+    minimum: float
+    maximum: float
+    label: str = ""
+
+
+DISPLAY_BASE = 0xF0000000  # where the boards' Video.DisplayFrame peripherals go (unused on these chips)
+FEED_BASE = 0xF0800000     # the boards' Miscellaneous.PropertyFeed
+
+
+@dataclass(frozen=True)
+class DevBoard:
+    id: str
+    name: str
+    mcu: str
+    platform: str                 # board file in the Renode tree, without .repl
+    machine: str
+    console: str                  # console UART (Renode peripheral name)
+    leds: tuple[Led, ...] = ()
+    buttons: tuple[Button, ...] = ()
+    displays: tuple[Display, ...] = ()
+    shields: tuple[str, ...] = ()     # board files loaded on top (shields, add-on boards), without .repl
+    feeds: tuple[Feed, ...] = ()
+    demo: bool = True             # examples/mechatronics/firmware/devboards/bin/<id>.elf exists
+    load: str = "sysbus LoadELF $bin"
+    before: tuple[str, ...] = ()  # monitor lines before the program is loaded (boot ROMs)
+    firmware_kinds: str = "ELF"
+    notes: str = ""
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def part_id(self) -> str:
+        return f"devboard_{self.id}"
+
+    @property
+    def script(self) -> Path:
+        return SCRIPTS / f"{self.id}.resc"
+
+    @property
+    def extras(self) -> Path | None:
+        """The generated .repl with the board's display frames and sensor feed (None when it needs none)."""
+        return SCRIPTS / f"{self.id}.repl" if self.displays or self.feeds else None
+
+    @property
+    def firmware(self) -> Path | None:
+        path = FIRMWARE / f"{self.id}.elf"
+        return path if self.demo else None
+
+
+GREEN, RED, BLUE, ORANGE, YELLOW = "#34c759", "#ff3b30", "#0a84ff", "#ff9f0a", "#ffd60a"
+
+BOARDS: tuple[DevBoard, ...] = (
+    DevBoard("nucleo_l476rg", "NUCLEO-L476RG", "STM32L476RG", "st/nucleo_l476rg", "nucleo", "usart2",
+             (Led("ld2", "gpioPortA", 5, color=GREEN, label="LD2 (PA5)"),),
+             (Button("b1", "gpioPortC", 13, active_low=True, label="B1 user (PC13)"),),
+             notes="ST-LINK virtual COM port on USART2."),
+    DevBoard("nucleo_l476rg_iks01a2", "NUCLEO-L476RG + X-NUCLEO-IKS01A2", "STM32L476RG", "st/nucleo_l476rg",
+             "nucleo_iks", "usart2",
+             (Led("ld2", "gpioPortA", 5, color=GREEN, label="LD2 (PA5)"),),
+             (Button("b1", "gpioPortC", 13, active_low=True, label="B1 user (PC13)"),),
+             shields=("st/x_nucleo_iks01a2",),
+             feeds=(Feed("temperature", "sysbus.i2c1.hts221.Temperature", "degC", 22.0, -10.0, 60.0, "temperature"),
+                    Feed("humidity", "sysbus.i2c1.hts221.Humidity", "%", 45.0, 0.0, 100.0, "humidity"),
+                    Feed("pressure", "sysbus.i2c1.lps22hb.Pressure", "hPa", 1013.0, 900.0, 1100.0, "pressure"),
+                    Feed("acc_x", "sysbus.i2c1.lsm6dsl.AccelX", "g", 0.0, -2.0, 2.0, "tilt X (g)"),
+                    Feed("acc_y", "sysbus.i2c1.lsm6dsl.AccelY", "g", 0.0, -2.0, 2.0, "tilt Y (g)"),
+                    Feed("acc_z", "sysbus.i2c1.lsm6dsl.AccelZ", "g", 1.0, -2.0, 2.0, "acceleration Z (g)"),
+                    Feed("gyro_z", "sysbus.i2c1.lsm6dsl.GyroZ", "dps", 0.0, -245.0, 245.0, "rotation Z (dps)"),
+                    Feed("field_x", "sysbus.i2c1.lsm303agrMag.FieldX", "gauss", 0.2, -2.0, 2.0, "magnetic field X")),
+             notes="The shield's LSM6DSL, LSM303AGR, HTS221 and LPS22HB on I2C1; the demo prints them every blink."),
+    DevBoard("stm32l496g_disco", "32L496GDISCOVERY", "STM32L496AG", "st/stm32l496g_disco", "disco_l496", "usart2",
+             (Led("ld2", "gpioPortB", 13, active_low=True, color=GREEN, label="LD2 green (PB13)"),),
+             (Button("sel", "gpioPortC", 13, label="joystick SEL (PC13)"),
+              Button("up", "gpioPortI", 8, label="joystick UP (PI8)"),
+              Button("down", "gpioPortI", 10, label="joystick DOWN (PI10)")),
+             (Display("lcd", "lcd", "TFT 240x240 (ST7789H2)"),),
+             notes="The demo writes the blink count on the TFT (FMC). LD1 is on the MFX expander; camera and audio "
+                   "are not modelled yet."),
+    DevBoard("stm32l0538_disco", "32L0538DISCOVERY", "STM32L053C8", "st/stm32l0538_disco", "disco_l053", "usart1",
+             (Led("ld4", "gpioPortA", 5, color=GREEN, label="LD4 green (PA5)"),
+              Led("ld3", "gpioPortB", 4, color=RED, label="LD3 red (PB4)")),
+             (Button("b1", "gpioPortA", 0, label="B1 user (PA0)"),),
+             (Display("epaper", "epaper", "e-paper 172x72 (GDE021A1)", tint=0xE8E4D8),),
+             notes="No virtual COM port on this board: the demo prints on USART1 (PA9/PA10) and draws the count on the "
+                   "e-paper."),
+    DevBoard("arduino_uno_q", "Arduino UNO Q (STM32U585)", "STM32U585AI", "arduino/arduino_uno_q", "unoq", "usart1",
+             (Led("led3_red", "gpioPortH", 10, active_low=True, color=RED, label="LED3 red, LED_BUILTIN (PH10)"),
+              Led("led3_green", "gpioPortH", 11, active_low=True, color=GREEN, label="LED3 green (PH11)")),
+             displays=(Display("matrix", "matrix", "LED matrix 13x8", tint=0xFF5A3C),),
+             notes="The demo shows the blink count on the LED matrix. The STM32U585 half; the Linux (QRB2210) half is not emulated. Serial1 (D0/D1) is the console."),
+    DevBoard("nrf52840_supermini", "nRF52840 SuperMini", "nRF52840", "nordic/nrf52840_supermini", "supermini", "uart0",
+             (Led("led", "gpio0", 15, color=BLUE, label="blue LED (P0.15)"),),
+             notes="No USB-UART on the board: the demo prints on UART0 (TX on P0.06)."),
+    DevBoard("raspberry_pi_pico", "Raspberry Pi Pico", "RP2040", "raspberrypi/raspberry_pi_pico", "pico", "uart0",
+             (Led("led", "io_bank0", 25, color=GREEN, label="LED (GPIO25)"),),
+             before=("sysbus LoadELF @tools/rp2040/bootrom/rp2040_bootrom.elf",),
+             firmware_kinds="ELF (a normal Pico SDK flash build)",
+             notes="Boots through the behavioural boot ROM like the chip; console on UART0 (GPIO0/1)."),
+    DevBoard("samd10_xplained_mini", "SAMD10 Xplained Mini", "ATSAMD10D14AM", "microchip/samd10_xplained_mini",
+             "samd10", "sercom2",
+             (Led("led0", "port", 9, color=ORANGE, label="LED0 (PA09)"),),
+             (Button("sw0", "port", 25, active_low=True, label="SW0 (PA25)"),),
+             notes="mEDBG virtual COM port on SERCOM2."),
+    DevBoard("lp_mspm0g3507", "LP-MSPM0G3507 LaunchPad", "MSPM0G3507", "ti/lp_mspm0g3507", "mspm0", "uart0",
+             (Led("led1", "iomux", 0, color=RED, label="LED1 (PA0)"),
+              Led("led2_green", "iomux", 59, color=GREEN, label="LED2 green (PB27)"),
+              Led("led2_red", "iomux", 58, color=RED, label="LED2 red (PB26)"),
+              Led("led2_blue", "iomux", 54, color=BLUE, label="LED2 blue (PB22)")),
+             (Button("s2", "iomux", 53, active_low=True, label="S2 (PB21)"),
+              Button("s1", "iomux", 18, label="S1 (PA18)")),
+             notes="XDS110 back-channel UART on UART0 (PA10/PA11)."),
+    DevBoard("ek_lm3s2965", "EK-LM3S2965", "LM3S2965", "ti/ek-lm3s2965", "lm3s2965", "uart0",
+             (Led("status", "gpioPortG", 2, color=GREEN, label="status LED (PG2)"),),
+             (Button("select", "gpioPortG", 4, active_low=True, label="select (PG4)"),),
+             (Display("oled", "oled", "OLED 128x96 (SSD1329)", tint=0xFFD24A),),
+             notes="The OLED shows what StellarisWare's RIT driver (or your firmware) draws."),
+    DevBoard("lpcxpresso812", "LPCXpresso LPC812", "LPC812M101", "nxp/lpcxpresso812max", "lpc812", "usart0",
+             (Led("red", "gpio", 7, active_low=True, color=RED, label="LED red (PIO0_7)"),
+              Led("green", "gpio", 17, active_low=True, color=GREEN, label="LED green (PIO0_17)"),
+              Led("blue", "gpio", 16, active_low=True, color=BLUE, label="LED blue (PIO0_16)")),
+             (Button("sw1", "gpio", 5, active_low=True, label="SW1 (PIO0_5)"),),
+             notes="Uses the LPCXpresso812-MAX board file (same LEDs, button and console)."),
+    DevBoard("frdm_kl05z", "FRDM-KL05Z", "MKL05Z32", "nxp/frdm_kl05z", "kl05z", "uart0",
+             (Led("red", "portb", 8, active_low=True, color=RED, label="LED red (PTB8)"),
+              Led("green", "portb", 9, active_low=True, color=GREEN, label="LED green (PTB9)"),
+              Led("blue", "portb", 10, active_low=True, color=BLUE, label="LED blue (PTB10)")),
+             notes="OpenSDA virtual COM port on UART0. The MMA8451Q accelerometer is on I2C0."),
+    DevBoard("sk_s7g2", "Renesas SK-S7G2", "R7FS7G27H (Synergy S7G2)", "renesas/renesas-sk_s7g2", "sk_s7g2", "sci3",
+             (Led("led1", "port6", 0, active_low=True, color=GREEN, label="LED1 (P600)"),
+              Led("led2", "port6", 1, active_low=True, color=RED, label="LED2 (P601)"),
+              Led("led3", "port6", 2, active_low=True, color=YELLOW, label="LED3 (P602)")),
+             (Button("s4", "port0", 6, active_low=True, label="S4 (P006)"),
+              Button("s5", "port0", 5, active_low=True, label="S5 (P005)")),
+             (Display("lcd", "lcd", "TFT 240x320 (ILI9341V)"),),
+             notes="The console is SCI3, the kit's RS-232 header (no USB serial on the kit). The LEDs' active level "
+                   "is assumed low. The demo writes the blink count on the TFT."),
+    DevBoard("ch32v003_board", "CH32V003F4P6 board", "CH32V003F4P6", "wch/ch32v003f4p6_board", "ch32v003", "usart1",
+             (Led("led", "gpioPortD", 0, color=GREEN, label="LED (PD0, assumed)"),),
+             notes="RISC-V (QingKe V2A, RV32EC). The LED pin is an assumption (PD0, as on WCH's evaluation board): "
+                   "rebind it for your board. The demo also counts SysTick interrupts (uptime in ms)."),
+    DevBoard("launchxl_f28069m", "LAUNCHXL-F28069M", "TMS320F28069M", "ti/launchxl_f28069m", "f28069", "scia",
+             (Led("ld2", "gpio", 34, active_low=True, color=RED, label="LD2 (GPIO34)"),
+              Led("ld3", "gpio", 39, active_low=True, color=BLUE, label="LD3 (GPIO39)")),
+             demo=False, firmware_kinds="ELF from cl2000 (--abi=eabi)",
+             notes="No demo firmware yet: drop a C28x program (e.g. a controlSUITE example built as EABI ELF)."),
+    DevBoard("ttgo_t_beam", "LilyGO T-Beam V1.1 (ESP32)", "ESP32-D0WDQ6", "lilygo/ttgo_t_beam_v1_1", "tbeam", "uart0",
+             (Led("led", "gpio", 4, active_low=True, color=BLUE, label="LED (GPIO4)"),),
+             (Button("io38", "gpio", 38, active_low=True, label="IO38 user button"),),
+             (Display("oled", "oled", "OLED 128x64 (SSD1306)", tint=0x9AD8FF),),
+             demo=False, load="spi1.flash LoadImage $bin 0",
+             before=("sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf",),
+             firmware_kinds="merged 4 MB flash image (bootloader at 0x1000, partitions 0x8000, app 0x10000)",
+             notes="Classic ESP32; also stands in for the NodeMCU-32S until its board file exists. Wi-Fi and "
+                   "Bluetooth are not emulated."),
+)
+
+BY_ID = {b.id: b for b in BOARDS}
+
+
+def board(board_id: str) -> DevBoard:
+    try:
+        return BY_ID[board_id.removeprefix("devboard_")]
+    except KeyError:
+        raise KeyError(f"no dev board {board_id!r} (known: {', '.join(BY_ID)})") from None
+
+
+# --- Renode scripts ---------------------------------------------------------------------------------------------
+
+def script_text(b: DevBoard) -> str:
+    demo = f"$bin?=$ORIGIN/../../firmware/devboards/bin/{b.id}.elf\n" if b.demo else \
+        "# No demo firmware for this board: the Lab passes the firmware you choose as $bin.\n"
+    before = "".join(line + "\n" for line in b.before)
+    shields = "".join(f"machine LoadPlatformDescription @platforms/boards/{shield}.repl\n" for shield in b.shields)
+    extras = f"machine LoadPlatformDescription $ORIGIN/{b.id}.repl\n" if b.extras else ""
+    return (f"# {b.name} ({b.mcu}): generated by `python -m embeddyn.mechatronics.devboards scripts` - do not edit.\n"
+            f"# Embeddyn runs Renode with -e '$bin=@<firmware>; include @<this file>; ...' and advances time itself.\n"
+            f'mach create "{b.machine}"\n'
+            f"machine LoadPlatformDescription @platforms/boards/{b.platform}.repl\n"
+            f"{shields}{extras}{before}{demo}{b.load}\n"
+            f"logLevel 3\n")
+
+
+def extras_text(b: DevBoard) -> str:
+    """The board's additions for the Lab: display frames (read on demand) and the sensor feed. Not hardware."""
+    lines = [f"// {b.name}: what the Lab reads and sets - generated by `python -m embeddyn.mechatronics.devboards "
+             "scripts`, do not edit.", "// Not hardware: the firmware has no reason to use these addresses.", ""]
+    for d in b.displays:
+        lines += [f"// {d.label or d.name}: its picture", f"{d.name}Frame: Video.DisplayFrame @ sysbus 0x{display_base(b, d):08X}",
+                  f"    source: {d.source}", f"    tint: 0x{d.tint:06X}", ""]
+    if b.feeds:
+        targets = ", ".join(f.target for f in b.feeds)
+        lines += ["// physical values the Lab sets: slot i (float32 at +4 i) -> the i-th property",
+                  f"feed: Miscellaneous.PropertyFeed @ sysbus 0x{FEED_BASE:08X}", f'    targets: "{targets}"', ""]
+    return "\n".join(lines)
+
+
+def display_base(b: DevBoard, d: Display) -> int:
+    return DISPLAY_BASE + 0x400000 * b.displays.index(d)
+
+
+def write_scripts(directory: Path = SCRIPTS) -> list[Path]:
+    directory.mkdir(parents=True, exist_ok=True)
+    written = []
+    for b in BOARDS:
+        path = directory / f"{b.id}.resc"
+        path.write_text(script_text(b), encoding="utf-8")
+        written.append(path)
+        if b.extras:
+            b.extras.write_text(extras_text(b), encoding="utf-8")
+            written.append(b.extras)
+    return written
+
+
+# --- Lab part ---------------------------------------------------------------------------------------------------
+
+def bindings(b: DevBoard, node: str) -> list[dict[str, Any]]:
+    """Renode bindings for a board instance named ``node``: LEDs out (pin level, 1 = lit), buttons in (1 = held)."""
+    out: list[dict[str, Any]] = []
+    for led in b.leds:
+        out.append({"signal": f"{node}.{led.name}", "object": f"sysbus.{led.gpio}", "property": "gpio_state",
+                    "pin": led.pin, "invert": led.active_low, "direction": "output", "label": led.label or led.name})
+    for button in b.buttons:
+        out.append({"signal": f"{node}.{button.name}", "object": f"sysbus.{button.gpio}", "property": "gpio",
+                    "pin": button.pin, "invert": button.active_low, "direction": "input",
+                    "label": button.label or button.name})
+    for k, feed in enumerate(b.feeds):
+        out.append({"signal": f"{node}.{feed.name}", "object": "sysbus", "property": "sysbus",
+                    "address": FEED_BASE + 4 * k, "float32": True, "direction": "input",
+                    "label": f"{feed.label or feed.name} ({feed.unit})"})
+    return out
+
+
+def part(b: DevBoard) -> dict[str, Any]:
+    description = (f"{b.mcu} board in Renode with its LEDs, buttons and console. "
+                   + ("Runs a demo (blink, console count, button LED) until you choose your own firmware. "
+                      if b.demo else "Choose its firmware: ") + f"Firmware: {b.firmware_kinds}. {b.notes}").strip()
+    options: dict[str, Any] = {"backend": "renode", "launch": True, "machine": b.machine,
+                               "port": "auto", "script": str(b.script),
+                               "firmware": str(b.firmware) if b.firmware else "",
+                               "board": b.id, "variables": {"quantum": "0.00001"}}
+    return {"id": b.part_id, "name": b.name, "category": "Dev boards", "kind": "instance", "domain": "firmware",
+            "icon": "board", "description": description, "template": {"domain": "firmware", "options": options}}
+
+
+def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Fill a board instance named ``node``: its bindings and console, the signals they use, and the companion
+    nodes (LED instruments, push buttons, serial monitor) already wired to them."""
+    options = spec.setdefault("options", {})
+    options["inline_bindings"] = bindings(b, node)
+    options["uarts"] = [{"name": "console", "peripheral": f"sysbus.{b.console}", "signal": f"{node}.console"}]
+    if b.displays:
+        options["displays"] = [{"name": d.name, "signal": f"{node}.{d.name}", "controller": "frame",
+                                "base": display_base(b, d), "period": 0.1, "label": d.label or d.name}
+                               for d in b.displays]
+    signals: dict[str, Any] = {}
+    for led in b.leds:
+        signals[f"{node}.{led.name}"] = {"domain": "firmware", "unit": "", "initial": 0.0}
+    for button in b.buttons:
+        signals[f"{node}.{button.name}"] = {"domain": "environment", "unit": "", "initial": 0.0}
+    for feed in b.feeds:
+        signals[f"{node}.{feed.name}"] = {"domain": "environment", "unit": feed.unit, "initial": feed.initial}
+    signals[f"{node}.console"] = {"domain": "firmware", "kind": "event"}
+    for d in b.displays:
+        signals[f"{node}.{d.name}"] = {"domain": "firmware", "kind": "event"}
+    companions: list[dict[str, Any]] = []
+    for k, led in enumerate(b.leds):
+        companions.append({"id": f"{node}_{led.name}", "kind": "instrument", "part": "led",
+                           "label": f"{b.name}: {led.label or led.name}", "icon": "led",
+                           "settings": {"threshold": 0.5, "color": led.color},
+                           "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.{led.name}"}],
+                           "channels": {"A": f"{node}.{led.name}"}, "dx": 260, "dy": 70 * k})
+    for k, button in enumerate(b.buttons):
+        companions.append({"id": f"{node}_{button.name}", "kind": "source", "part": "switch",
+                           "label": f"{b.name}: {button.label or button.name}", "icon": "switch",
+                           "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": True, "unit": ""},
+                           "ports": [{"name": "value", "direction": "out", "unit": "",
+                                      "signal": f"{node}.{button.name}"}],
+                           "dx": -240, "dy": 70 * k})
+    for k, feed in enumerate(b.feeds):
+        companions.append({"id": f"{node}_{feed.name}", "kind": "source", "part": "slider",
+                           "label": f"{b.name}: {feed.label or feed.name}", "icon": "slider",
+                           "settings": {"minimum": feed.minimum, "maximum": feed.maximum, "value": feed.initial,
+                                        "unit": feed.unit, "step": 0.0},
+                           "ports": [{"name": "value", "direction": "out", "unit": feed.unit,
+                                      "signal": f"{node}.{feed.name}"}],
+                           "dx": -240, "dy": 70 * (len(b.buttons) + k)})
+    for k, d in enumerate(b.displays):
+        companions.append({"id": f"{node}_{d.name}", "kind": "instrument", "part": "display",
+                           "label": f"{b.name}: {d.label or d.name}", "icon": "lcd",
+                           "settings": {"rotate": d.rotate},
+                           "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.{d.name}"}],
+                           "channels": {"A": f"{node}.{d.name}"}, "dx": 520, "dy": 160 * k})
+    companions.append({"id": f"{node}_console", "kind": "instrument", "part": "serial_monitor",
+                       "label": f"{b.name}: console ({b.console})", "icon": "terminal",
+                       "settings": {"line_end": "CRLF"},
+                       "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.console"}],
+                       "channels": {"A": f"{node}.console"}, "dx": 260, "dy": 70 * max(1, len(b.leds))})
+    return signals, companions
+
+
+def parts() -> list[dict[str, Any]]:
+    return [part(b) for b in BOARDS]
+
+
+# --- headless check ---------------------------------------------------------------------------------------------
+
+def renode_executable() -> str | None:
+    for key in ("RENODE_BIN", "RENODE"):
+        value = os.environ.get(key)
+        if value and Path(value).is_file():
+            return value
+    from shutil import which
+    return which("renode")
+
+
+def renode_root(executable: str) -> Path:
+    path = Path(executable).resolve()
+    for parent in [path.parent, *path.parents]:
+        if (parent / "platforms" / "boards").is_dir():
+            return parent
+    return path.parent
+
+
+def check(b: DevBoard, seconds: float = 2.0, firmware: Path | None = None, timeout: float = 240.0) -> dict[str, Any]:
+    """Boot the board with its demo (or ``firmware``) for ``seconds`` of virtual time: ok when the console
+    counted at least two blinks."""
+    exe = renode_executable()
+    if exe is None:
+        return {"board": b.id, "ok": False, "error": "Renode not found (set RENODE_BIN)"}
+    image = firmware or b.firmware
+    if image is None or not Path(image).is_file():
+        return {"board": b.id, "ok": None, "error": "no firmware to run"}
+    with tempfile.TemporaryDirectory(prefix="devboard-") as tmp:
+        log = Path(tmp) / "console.txt"
+        feeds = "".join(f"sysbus WriteDoubleWord 0x{FEED_BASE + 4 * k:08X} "
+                        f"0x{struct.unpack('<I', struct.pack('<f', f.initial))[0]:08X}; "
+                        for k, f in enumerate(b.feeds))            # the sensors' values, as the Lab sets them
+        monitor = (f"$bin=@{Path(image).resolve()}; include @{b.script}; {feeds}"
+                   f"{b.console} CreateFileBackend @{log} true; "
+                   f'emulation RunFor "{seconds}"; quit')
+        started = time.time()
+        proc = subprocess.run([exe, "--disable-gui", "--console", "--plain", "-e", monitor],
+                              capture_output=True, text=True, timeout=timeout, cwd=renode_root(exe))
+        console = log.read_text(errors="replace") if log.exists() else ""
+    output = proc.stdout + proc.stderr
+    ok = "blink 2" in console
+    return {"board": b.id, "ok": ok, "console": console.strip().splitlines()[-4:],
+            "seconds": round(time.time() - started, 1),
+            "error": "" if ok else _first_error(output)}
+
+
+def _first_error(output: str) -> str:
+    for line in output.splitlines():
+        if any(k in line for k in ("rror", "Could not", "exception", "Exception")):
+            return line.strip()[:200]
+    return output.strip().splitlines()[-1][:200] if output.strip() else ""
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(prog="python -m embeddyn.mechatronics.devboards", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    sub.add_parser("list", help="the boards")
+    sub.add_parser("scripts", help="write the Renode scripts")
+    c = sub.add_parser("check", help="boot each board's demo in Renode")
+    c.add_argument("boards", nargs="*")
+    c.add_argument("--seconds", type=float, default=2.0)
+    a = ap.parse_args(argv)
+    if a.command == "list":
+        for b in BOARDS:
+            print(f"{b.id:22s} {b.name:32s} {b.mcu:16s} {'demo' if b.demo else '-'}")
+        return 0
+    if a.command == "scripts":
+        for path in write_scripts():
+            print(path)
+        return 0
+    failed = 0
+    for b in [board(x) for x in a.boards] or list(BOARDS):
+        result = check(b, a.seconds)
+        mark = {True: "ok  ", False: "FAIL", None: "skip"}[result["ok"]]
+        failed += result["ok"] is False
+        print(f"{mark} {b.id:22s} {result.get('seconds', '')}s "
+              f"{(result.get('console') or [''])[-1] if result['ok'] else result.get('error', '')}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -2,7 +2,9 @@
 
 A display binding (``options.displays`` of a Renode instance) names the display controller the firmware
 drives. Supported: ``ltdc`` (the STM32 LCD-TFT controller, e.g. the Arduino GIGA R1 with its Display
-Shield over DSI). The grabber reads the controller's registers over the External Control bus API to
+Shield over DSI) and ``frame``: a ``Video.DisplayFrame`` peripheral that serves the picture of any display model
+(SPI/I2C OLEDs, TFT controllers, e-paper, LED matrices) at ``base``; its change counter tells whether to read the
+pixels at all. The grabber reads the controller's registers over the External Control bus API to
 find the layer it shows (the top enabled one), its frame buffer address, pixel format and pitch, then
 reads the frame buffer itself, exactly what the firmware put in memory::
 
@@ -53,13 +55,14 @@ class DisplayGrabber:
     _digest: bytes = b""
     _seq: int = 0
     _png: tuple[int, bytes] | None = field(default=None, repr=False)
+    _changes: int = -1
 
     @classmethod
     def from_spec(cls, spec: dict[str, Any]) -> "DisplayGrabber":
         name = str(spec.get("name") or "display")
         controller = str(spec.get("controller", "ltdc")).lower()
-        if controller != "ltdc":
-            raise ValueError(f"display {name}: unsupported controller {controller!r} (supported: ltdc)")
+        if controller not in ("ltdc", "frame"):
+            raise ValueError(f"display {name}: unsupported controller {controller!r} (supported: ltdc, frame)")
         base = spec.get("base", 0x50001000)
         period = float(spec.get("period", 0.1))
         if period <= 0:
@@ -73,6 +76,8 @@ class DisplayGrabber:
     def grab(self, now: float, read_word: ReadWord, read_bytes: ReadBytes) -> dict[str, Any] | None:
         """Read the shown frame; returns an event when the picture changed since the last grab."""
         self._next = now + self.period
+        if self.controller == "frame":
+            return self._grab_frame(now, read_word, read_bytes)
         if not read_word(self.base + _GCR) & 1:
             return None                                       # controller off
         bpcr, awcr = read_word(self.base + _BPCR), read_word(self.base + _AWCR)
@@ -103,6 +108,25 @@ class DisplayGrabber:
         return {"time_seconds": now, "topic": self.signal,
                 "payload": {"frame": self._seq, "width": width, "height": height, "display": self.name}}
 
+    def _grab_frame(self, now: float, read_word: ReadWord, read_bytes: ReadBytes) -> dict[str, Any] | None:
+        """A `Video.DisplayFrame` peripheral (any display model in the Renode tree that serves its picture)."""
+        if read_word(self.base) != _FRAME_MAGIC:
+            return None
+        changes = read_word(self.base + 0x10)                  # reading it refreshes the picture
+        if changes == self._changes:
+            return None
+        self._changes = changes
+        width, height = read_word(self.base + 0x04), read_word(self.base + 0x08)
+        grey, tint, size = read_word(self.base + 0x0C) == 0, read_word(self.base + 0x14), read_word(self.base + 0x18)
+        if width <= 0 or height <= 0 or width * height > 4096 * 4096 or size <= 0:
+            return None
+        raw = read_bytes(self.base + 0x20, size)
+        rgb = _tinted(raw, tint) if grey else bytes(raw[:width * height * 3])
+        self._seq += 1
+        self.frame = Frame(self._seq, now, width, height, rgb)
+        return {"time_seconds": now, "topic": self.signal,
+                "payload": {"frame": self._seq, "width": width, "height": height, "display": self.name}}
+
     def png(self) -> bytes | None:
         frame = self.frame
         if frame is None:
@@ -110,6 +134,17 @@ class DisplayGrabber:
         if self._png is None or self._png[0] != frame.seq:
             self._png = (frame.seq, encode_png(frame.width, frame.height, frame.rgb))
         return self._png[1]
+
+
+_FRAME_MAGIC = 0x46505344            # "DSPF"
+
+
+def _tinted(grey: bytes, tint: int) -> bytes:
+    """Grey levels as the panel's colour: 0 black, 255 the tint (0xRRGGBB)."""
+    import numpy as np
+    g = np.frombuffer(grey, dtype=np.uint8).astype(np.uint16)
+    colour = np.array([(tint >> 16) & 0xFF, (tint >> 8) & 0xFF, tint & 0xFF], dtype=np.uint16)
+    return np.ascontiguousarray((g[:, None] * colour[None, :]) // 255, dtype=np.uint8).tobytes()
 
 
 def _to_rgb(raw: bytes, width: int, height: int, pitch: int, pf: int) -> bytes:

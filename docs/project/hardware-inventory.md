@@ -19,18 +19,18 @@ the chip is on a side that was not photographed or its marking is unreadable.
 | 2 | nRF52840 SuperMini (Pro Micro form factor) | nRF52840-QIAA (seen), 32 MHz xtal | done (`nrf52840` profile, board `nordic/nrf52840_supermini.repl`; 24/25 nrfx samples) |
 | 3 | Raspberry Pi Pico | RP2040 B2 (seen) | done (`rp2040` profile) |
 | 4 | NUCLEO-L476RG (MB1136 rev C) | STM32L476RGT6 (seen) | done (`stm32l476` profile) |
-| 5 | X-NUCLEO-IKS01A2 sensor shield | — (sensors only) | see sensors |
-| 6 | Renesas SK-S7G2 (SK-S7G2-REV3.1) | R7FS7G27H3A01CFC Synergy S7G2, Cortex-M4 240 MHz (doc) | near (RA6M5 / RA8M1 platforms) |
+| 5 | X-NUCLEO-IKS01A2 sensor shield | — (sensors only) | done — `st/x_nucleo_iks01a2.repl` on a NUCLEO; a dev board in the Lab with sliders for its values |
+| 6 | Renesas SK-S7G2 (SK-S7G2-REV3.1) | R7FS7G27H3A01CFC Synergy S7G2, Cortex-M4 240 MHz (doc) | done — `renesas/renesas-r7fs7g2.repl` (RA6M3 map and events: ICU, PORT, SCI0-9, RSPI0/1 (`SPI.RenesasRA_RSPI`), IIC0-2, GPT0-13, AGT0/1), board `renesas/renesas-sk_s7g2.repl` (LEDs, S4/S5, SCI3, ILI9341V on RSPI0); dev-board demo; SSP examples not run |
 | 7 | LAUNCHXL-F28069M (InstaSPIN-MOTION) | TMS320F28069M | done (`tms320f28069` profile) |
 | 8 | Renesas YRPBRL78G13 | R5F100LEA RL78/G13 (seen) | new — RL78 core does not exist in tlib |
 | 9 | SAMD10 Xplained Mini | ATSAMD10D14AM (seen "SAMD10E…") | done (`samd10` profile, platform `microchip/atsamd10d14am.repl`, board `microchip/samd10_xplained_mini.repl`; 70 ASF3 checks pass: the board's two examples, the SAMD11 Xplained Pro set built for the SAMD10, all TCC feature variants, CRC and touch tests) |
 | 10 | NodeMCU-32S | ESP-WROOM-32 (ESP32-D0WDQ6, dual Xtensa LX6) | new — only ESP32-C3/C6/H2 (RISC-V) exist |
 | 11 | LP-MSPM0G3507 | MSPM0G3507 | done (`mspm0g3507` profile) |
 | 12 | EK-LM3S2965 CAN evaluation board | LM3S2965 (seen), Cortex-M3 50 MHz | done (`lm3s2965` profile, platform `ti/lm3s2965.repl`, boards `ti/ek-lm3s2965.repl` and `ti/ek-lm3s2965-can-device.repl` (LM3S2110); 36 StellarisWare checks pass: the board examples incl. boot loader, CAN with the device board and the quickstart game, and examples/peripherals) |
-| 13 | CH32V003F4P6 board (QSZNTEC) | CH32V003F4P6 (seen), 24 MHz xtal | new — the existing `wch/ch32v003.repl` is a placeholder (SiFive UART/GPIO, PLIC instead of PFIC) |
-| 14 | STM32L496G-DISCO (MB1261 B-01) | STM32L496AGI6 (seen) | done (`stm32l496` profile, board `st/stm32l496g_disco.repl`; STM32CubeL4 examples 17 pass / 18 skipped, no known gaps: LCD, camera, audio, USB OTG still to model) |
+| 13 | CH32V003F4P6 board (QSZNTEC) | CH32V003F4P6 (seen), 24 MHz xtal | done — `wch/ch32v003.repl` rewritten: WCH_PFIC (vector table of addresses, QingKe CSRs), WCH_SysTick, WCH_RCC, STM32F1-layout GPIO and USART; board `wch/ch32v003f4p6_board.repl` (LED pin assumed PD0); dev-board demo with SysTick interrupts |
+| 14 | STM32L496G-DISCO (MB1261 B-01) | STM32L496AGI6 (seen) | done (`stm32l496` profile, board `st/stm32l496g_disco.repl`; STM32CubeL4 examples 17 pass / 18 skipped, no known gaps; the ST7789H2 TFT on FMC through `Video.ParallelLcdBridge`; camera, audio, USB OTG still to model) |
 | 15 | Arduino UNO Q (ABX00162) | Qualcomm QRB2210 (4× Cortex-A53, Linux) + STM32U585AII6 (seen) | U585: done (`stm32u585` profile; STM32CubeU5 examples on NUCLEO-U575ZI-Q 88 pass / 59 skipped, no known gaps, B-U585I-IOT02A 4 pass; UNO Q pin map still to add); QRB2210: new, Linux-class SoC |
-| 16 | STM32L0538-DISCO (MB1143 B-01) | STM32L053C8T6 (seen) | done (`stm32l053` profile, board `st/stm32l0538_disco.repl`; STM32CubeL0 examples 145 pass / 19 skipped, no known gaps, over this and NUCLEO-L053R8; e-paper still to model) |
+| 16 | STM32L0538-DISCO (MB1143 B-01) | STM32L053C8T6 (seen) | done (`stm32l053` profile, board `st/stm32l0538_disco.repl`; STM32CubeL0 examples 145 pass / 19 skipped, no known gaps, over this and NUCLEO-L053R8; the GDE021A1 e-paper is `Parts.GDE021A1`) |
 | 17 | LPCXpresso LPC812 rev A (with LPC-Link) | LPC812M101JDH20 (doc; marking under glare) | done (`lpc812` profile, platform `nxp/lpc812.repl`; all 29 MCUXpresso SDK examples and 5 test programs (pattern match, SCT capture, I2C monitor, ISP) pass on the LPCXpresso812-MAX board file `nxp/lpcxpresso812max.repl`; a board file for this rev A layout still needs its pin map) |
 | 18 | FRDM-KL05Z | MKL05Z32VFM4 (seen "M05…") | done (`mkl05z32` profile, board `nxp/frdm_kl05z.repl`; Mbed OS 5.15 KL05Z HAL test programs 17 pass, every on-chip block modelled) |
 
@@ -55,9 +55,9 @@ the chip is on a side that was not photographed or its marking is unreadable.
 | Part | Board | Bus / address | Status |
 |---|---|---|---|
 | LSM6DSL 6-axis IMU (U2) | X-NUCLEO-IKS01A2 | I²C 0xD6 / 0xD4 (8-bit) | base (`Sensors/LSM6DSL.cs`) |
-| LSM303AGR accel + mag (U1) | X-NUCLEO-IKS01A2 | I²C acc 0x32, mag 0x3C | base (`LSM303AGR_Accelerometer.cs`, `_Magnetic.cs`) |
-| HTS221 humidity + temperature (U3) | X-NUCLEO-IKS01A2 | I²C 0xBE | new |
-| LPS22HB pressure (U4) | X-NUCLEO-IKS01A2 | I²C 0xBA / 0xB8 | base (`LPS22HB.cs`) |
+| LSM303AGR accel + mag (U1) | X-NUCLEO-IKS01A2 | I²C acc 0x32, mag 0x3C | done (`Parts/LSM303AGR.cs`; the base `Sensors/LSM303AGR_*` are stubs without the field) |
+| HTS221 humidity + temperature (U3) | X-NUCLEO-IKS01A2 | I²C 0xBE | done (`Parts.HTS221`) |
+| LPS22HB pressure (U4) | X-NUCLEO-IKS01A2 | I²C 0xBA / 0xB8 | done (`Parts.LPS22HB` in `Parts/LSM303AGR.cs`) |
 | MMA8451Q 3-axis accelerometer (U7, seen "MMA 451") | FRDM-KL05Z | I²C 0x1D | done (`Sensors.MMA8451Q`: real register map, 2/4/8 g, fast read) |
 | MP34DT01 PDM MEMS microphones ×2 (seen) | STM32L496G-DISCO | DFSDM / SAI PDM | new |
 | Capacitive touch slider (TSI electrodes) | FRDM-KL05Z | TSI peripheral | done (`KinetisL_TSI`: touch and slider position on IN9/IN8) |
@@ -72,12 +72,12 @@ the chip is on a side that was not photographed or its marking is unreadable.
 
 | Part | Board | Controller / interface | Status |
 |---|---|---|---|
-| 2.4″ QVGA TFT 240×320 (FPC "BT024K5QV50T", seen) | SK-S7G2 | ILI9341-class, SPI | base (`Video/ILI9341.cs`) |
-| 1.54″ 240×240 TFT (doc) | STM32L496G-DISCO | ST7789H2, 8080 parallel over FMC | base (`Video/ST7789.cs`, needs FMC bus binding) |
-| 2.04″ 172×72 e-paper (GDE021A1, doc) | STM32L0538-DISCO | SSD1607-class, SPI | new |
-| 128×96 OLED, 16 grey levels (RIT P14201, doc) | EK-LM3S2965 | SSD1329, SPI | done (`Parts/SSD1329.cs`; text read back with the driver's font) |
+| 2.4″ QVGA TFT 240×320 (FPC "BT024K5QV50T", seen) | SK-S7G2 | ILI9341-class, SPI | done (`Video/ILI9341.cs` with a D/C pin and address window; shown in the Lab) |
+| 1.54″ 240×240 TFT (doc) | STM32L496G-DISCO | ST7789H2, 8080 parallel over FMC | done (`Video/ST7789.cs` behind `Video.ParallelLcdBridge` on FMC NE1; shown in the Lab) |
+| 2.04″ 172×72 e-paper (GDE021A1, doc) | STM32L0538-DISCO | SSD1607-class, SPI | done (`Parts/GDE021A1.cs`; shown in the Lab) |
+| 128×96 OLED, 16 grey levels (RIT P14201, doc) | EK-LM3S2965 | SSD1329, SPI | done (`Parts/SSD1329.cs`; text read back with the driver's font; shown in the Lab) |
 | 8×8 WS2812B RGB matrix | WS2812B-64 | one-wire 800 kHz NRZ | new |
-| 8×13 LED matrix (charlieplexed, seen) | Arduino UNO Q | GPIO from STM32U585 | new |
+| 8×13 LED matrix (charlieplexed, seen) | Arduino UNO Q | GPIO from STM32U585 | done (`Parts/CharlieplexMatrix.cs`, persistence of vision; shown in the Lab) |
 | RGB / user LEDs | most boards | GPIO | covered by the GPIO LED model |
 
 ## Communication modules and transceivers

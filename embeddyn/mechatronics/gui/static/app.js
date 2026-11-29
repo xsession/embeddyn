@@ -14,7 +14,7 @@ let frameDirty = true;
 let replayTimer = null;
 
 // -- library ------------------------------------------------------------------------
-const CATEGORY_ORDER = ['Controllers', 'Electrical', 'Mechanical', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
+const CATEGORY_ORDER = ['Dev boards', 'Controllers', 'Electrical', 'Mechanical', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
   'Sources', 'Instruments', '3-D bodies'];
 
 function renderLibrary() {

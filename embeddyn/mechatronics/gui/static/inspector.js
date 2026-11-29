@@ -121,6 +121,17 @@ function instancePanel(node) {
       body.append(table, h('div', { class: 'note' }, 'Empty = plant default. "@name" uses a project parameter.'));
     }
   }
+  if (options.backend === 'renode') {
+    // the firmware slot: a path (absolute or relative to the project), or the board's demo again
+    const part = state.partsById[node.part];
+    const demo = part?.template?.options?.firmware || '';
+    const box = input(options.firmware || '', (v) => { options.firmware = v; markDirty(); });
+    box.placeholder = demo ? 'demo firmware' : '/path/to/firmware.elf';
+    const row = h('div', { class: 'btn-row' });
+    if (demo) row.append(h('button', { title: 'Run the board\'s demo firmware again', onclick: () => { options.firmware = demo; markDirty(); render(); } }, 'Demo'));
+    body.append(h('h4', {}, 'Firmware'), box, row);
+    if (part?.category === 'Dev boards') body.append(h('div', { class: 'note' }, part.description));
+  }
   body.append(h('h4', {}, 'Options (YAML)'));
   const area = h('textarea', { rows: 9 });
   api('yaml/dump', { value: options }).then((r) => (area.value = r.text));

@@ -29,7 +29,7 @@ the built-in mocks.
 ```text
 ┌ toolbar: New · Open ▾ · Save · Save as · YAML · Check │ ▶ Run ❚❚ ■ · mock hardware · real-time × │ t · status ┐
 ├ parts library ┬─ Schematic │ Breadboard │ Scan │ 3-D view │ Split ──┬ inspector ─────────────┤
-│ Controllers   │                                                       │ project / part / wire  │
+│ Dev boards    │                                                       │ project / part / wire  │
 │ Electrical    │   parts with pins, wires, live values on the pins     │ parameters, options,   │
 │ Mechanical    │                                                       │ pins, transforms       │
 │ Sources …     │                                                       │                        │
@@ -40,6 +40,10 @@ the built-in mocks.
 ```
 
 ## Building a system
+
+**Dev boards** (first in the parts library) are whole development boards: dropping one adds the board running a
+demo, plus an LED instrument per LED, a push button per user button and a serial monitor on its console, all
+wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boards in the Lab](../guides/dev-boards.md).
 
 * **Add a part:** drag it from the library onto the schematic, or double-click it.
 * **Wire:** drag from an output pin (right side) to an input pin (left side). One
@@ -278,6 +282,7 @@ part exposes gets a net-label terminal.
 | `gui/sources.py` | `FunctionGenerator`, `ServoPulseGenerator` plants |
 | `gui/session.py` | `RunSession`: thread around `CoSimulationOrchestrator.iterate()`; pause, stop, real-time pacing, forced signals, metrics, CSV |
 | `gui/server.py` | `ThreadingHTTPServer`; JSON API under `/api`, Server-Sent Events at `/api/stream` |
+| `devboards.py` | the bench's development boards as one-piece parts: board file, LEDs, buttons, console, demo firmware |
 | `gui/pcbview.py` | Scan view, board-photo mode: read a board from photos, markings typed in by hand, SMD decoder |
 | `gui/scanview.py` | Scan view: schematic scan of uploaded or local files, pin and part positions for the overlay, import as a board |
 | `gui/breadboard.py` | SPICE netlist parser, part types and palette, automatic breadboard layout, connectivity check, netlist export, `.breadboard.yaml` sidecars |
