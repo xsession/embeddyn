@@ -1,6 +1,6 @@
 # The dev-board demo firmware: bin/<board>.elf for every board in the Lab's "Dev boards" category.
-# Needs arm-none-eabi-gcc, riscv-none-elf-gcc (xPack) for the CH32V003 and TI cl2000 (C2000_CGT) for the
-# F28069 (no vendor SDK). `make` builds all; `make bin/<board>.elf` one.
+# Needs arm-none-eabi-gcc, riscv-none-elf-gcc (xPack) for the CH32V003, TI cl2000 (C2000_CGT) for the F28069
+# and rl78-elf-gcc (RL78_GCC_HOME, GNU 15) for the RL78/G13 (no vendor SDK). `make` builds all; `make bin/<board>.elf` one.
 CC = arm-none-eabi-gcc
 OBJCOPY = arm-none-eabi-objcopy
 CFLAGS = -mthumb -Os -g -Wall -Wextra -ffreestanding -ffunction-sections -fdata-sections -Icommon
@@ -10,7 +10,7 @@ COMMON = common/startup.c common/demo.c
 # board:  source(s, + between)  cpu  flash-origin flash-length  ram-origin ram-length  [defines; DELAY scales the blink to the
 # emulated clock: about half a second of virtual time per LED change]
 BOARDS = nucleo_l476rg nucleo_l476rg_iks01a2 stm32l496g_disco stm32l0538_disco arduino_uno_q nrf52840_supermini raspberry_pi_pico \
-         samd10_xplained_mini lp_mspm0g3507 ek_lm3s2965 lpcxpresso812 frdm_kl05z sk_s7g2 ch32v003_board launchxl_f28069m
+         samd10_xplained_mini lp_mspm0g3507 ek_lm3s2965 lpcxpresso812 frdm_kl05z sk_s7g2 ch32v003_board launchxl_f28069m yrpbrl78g13
 nucleo_l476rg        = stm32.c      cortex-m4     0x08000000 1024K 0x20000000 96K  -DBOARD_NUCLEO_L476RG
 nucleo_l476rg_iks01a2 = stm32.c+iks01a2.c cortex-m4 0x08000000 1024K 0x20000000 96K -DBOARD_NUCLEO_L476RG
 stm32l496g_disco     = stm32.c+lcd_l496.c cortex-m4     0x08000000 1024K 0x20000000 256K -DBOARD_STM32L496G_DISCO
@@ -48,7 +48,7 @@ bin/$(1).elf: Makefile common/startup.c common/demo.c common/board.h common/font
 	    -Wl,-Map=build/$(1).map -o $$@ $(COMMON) $(addprefix boards/,$(subst +, ,$(word 1,$($(1))))) \
 	    $(if $(filter raspberry_pi_pico,$(1)),build/boot2_crc.S) -lgcc
 endef
-$(foreach b,$(filter-out ch32v003_board launchxl_f28069m,$(BOARDS)),$(eval $(call board_rule,$(b))))
+$(foreach b,$(filter-out ch32v003_board launchxl_f28069m yrpbrl78g13,$(BOARDS)),$(eval $(call board_rule,$(b))))
 
 # RISC-V (QingKe V2A, RV32EC): its own start-up and vector table; flash at 0 (aliased from 0x08000000)
 RISCV_CC = $(firstword $(wildcard $(RISCV_GCC_HOME)/bin/riscv-none-elf-gcc) riscv-none-elf-gcc)
@@ -67,6 +67,15 @@ bin/launchxl_f28069m.elf: Makefile boards/f28069.c boards/f28069_codestart.asm b
 	    --obj_directory=build -I$(C2000_CGT)/include -Icommon common/demo.c boards/f28069.c \
 	    boards/f28069_codestart.asm -z --retain="*(codestart)" -m build/launchxl_f28069m.map -o $@ \
 	    -i$(C2000_CGT)/lib boards/f28069_flash.cmd -lrts2800_fpu32_eabi.lib
+
+# Renesas RL78 (RL78/G13): GNU rl78-elf-gcc, its own start-up, option bytes and memory layout; libgcc's 32-bit
+# division uses the on-chip multiplier/divider (-mcpu=g13)
+RL78_CC = $(firstword $(wildcard $(RL78_GCC_HOME)/bin/rl78-elf-gcc) rl78-elf-gcc)
+bin/yrpbrl78g13.elf: Makefile boards/rl78g13.c boards/rl78g13_start.S boards/rl78g13.ld common/demo.c common/board.h
+	mkdir -p build bin
+	$(RL78_CC) -mcpu=g13 -Os -g -Wall -Wextra -Wno-array-bounds -ffreestanding -ffunction-sections -fdata-sections -Icommon \
+	    -DDELAY=1500000 -nostdlib -Wl,--gc-sections -T boards/rl78g13.ld -Wl,-Map=build/yrpbrl78g13.map -o $@ \
+	    boards/rl78g13_start.S common/demo.c boards/rl78g13.c -lgcc
 
 clean:
 	rm -f build/*.o build/*.bin build/*.ld build/*.map build/boot2_crc.S

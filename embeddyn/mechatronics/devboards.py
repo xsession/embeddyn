@@ -200,6 +200,11 @@ BOARDS: tuple[DevBoard, ...] = (
              (Display("lcd", "lcd", "TFT 240x320 (ILI9341V)"),),
              notes="The console is SCI3, the kit's RS-232 header (no USB serial on the kit). The LEDs' active level "
                    "is assumed low. The demo writes the blink count on the TFT."),
+    DevBoard("yrpbrl78g13", "Renesas YRPBRL78G13", "R5F100LEA (RL78/G13)", "renesas/renesas-yrpbrl78g13", "yrpb",
+             "sau1",
+             (Led("led", "ports", 63, active_low=True, color=GREEN, label="LED D2 (P77, assumed active low)"),),
+             notes="RL78 core (RL78-S2). The console is UART2 (SAU1: TxD2 P13, RxD2 P14), the board's USB virtual "
+                   "UART. No user switch. Build firmware with GNU rl78-elf-gcc -mcpu=g13."),
     DevBoard("ch32v003_board", "CH32V003F4P6 board", "CH32V003F4P6", "wch/ch32v003f4p6_board", "ch32v003", "usart1",
              (Led("led", "gpioPortD", 0, color=GREEN, label="LED (PD0, assumed)"),),
              notes="RISC-V (QingKe V2A, RV32EC). The LED pin is an assumption (PD0, as on WCH's evaluation board): "

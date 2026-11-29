@@ -30,6 +30,7 @@ blink, and the sliders change what the sensors measure while it runs.
 | LPCXpresso LPC812 | LPC812M101 | RGB | SW1 | USART0 | — | yes |
 | FRDM-KL05Z | MKL05Z32 | RGB | — | UART0 | — | yes |
 | Renesas SK-S7G2 | Synergy S7G2 | LED1, LED2, LED3 | S4, S5 | SCI3 (RS-232 header) | TFT 240×320 (ILI9341V) | yes |
+| Renesas YRPBRL78G13 | R5F100LEA (RL78/G13) | LED D2 (P77) | — | UART2 (SAU1) | — | yes |
 | CH32V003F4P6 board | CH32V003F4P6 (RISC-V) | LED (PD0, assumed) | — | USART1 | — | yes |
 | LAUNCHXL-F28069M | TMS320F28069M | LD2, LD3 | — | SCI-A | — | yes |
 | LilyGO T-Beam V1.1 | ESP32 | LED (GPIO4) | IO38 | UART0 | OLED 128×64 (SSD1306) | yes (flash image) |
@@ -50,7 +51,7 @@ A display card shows what the panel shows (the Lab reads the picture from a `Vid
 display model, only while the card is open). A slider writes its value into the sensor model (a
 `Miscellaneous.PropertyFeed` slot), so the firmware reads it the next time it asks the sensor.
 
-The SK-S7G2's LEDs are assumed active low. The CH32V003 board's LED pin is an assumption (PD0, as on WCH's evaluation board); rebind it in the options if
+The SK-S7G2's and the YRPBRL78G13's LEDs are assumed active low. The CH32V003 board's LED pin is an assumption (PD0, as on WCH's evaluation board); rebind it in the options if
 yours is wired elsewhere.
 
 Several boards can sit in one project, even two of the same kind: each launched board gets a free External
@@ -68,9 +69,9 @@ Control port (`port: auto`).
   `python -m embeddyn.mechatronics.devboards scripts`.
 * `examples/mechatronics/firmware/devboards/` is the demo: one program (`common/demo.c`) on a small hardware layer
   per family (`boards/`: STM32 L0/L4/U5, nRF52, RP2040 with its own boot stage 2, SAMD10, MSPM0, LM3S, LPC8xx,
-  Kinetis L, Synergy S7G2, CH32V003, C28x) plus the screens and the shield (`epd_l053.c`, `lcd_l496.c`, `unoq_matrix.c`,
+  Kinetis L, Synergy S7G2, CH32V003, C28x, RL78/G13) plus the screens and the shield (`epd_l053.c`, `lcd_l496.c`, `unoq_matrix.c`,
   `iks01a2.c`), bare metal, built with `make` (arm-none-eabi-gcc; the CH32V003 needs the xPack
-  riscv-none-elf-gcc, found on `PATH` or through `RISCV_GCC_HOME`; the F28069 TI cl2000, through `C2000_CGT`);
+  riscv-none-elf-gcc, found on `PATH` or through `RISCV_GCC_HOME`; the F28069 TI cl2000, through `C2000_CGT`; the RL78 GNU rl78-elf-gcc, through `RL78_GCC_HOME`);
   the ELFs are kept in `bin/`. The T-Beam's demo is an Arduino sketch (`esp32/tbeam_demo`), built by
   `esp32/build.sh` with arduino-cli into `bin/ttgo_t_beam.bin`, a flash image cut after the app.
 * `python -m embeddyn.mechatronics.devboards check` boots every demo headless in Renode (needs `RENODE_BIN`) and
@@ -80,4 +81,5 @@ Control port (`port: auto`).
 
 * The WS2812B 8×8 matrix board is not a part: it needs a board to drive it, and the Lab cannot yet wire one
   machine's pin into a part on another.
-* The RL78/G13 board has no emulated MCU yet (Renode has no RL78 core).
+* The RL78/G13 runs about 25 times slower than real time (its core is an interpreter), and its timer array
+  units, ADC, I2C and DMA are not modelled yet.

@@ -22,7 +22,7 @@ the chip is on a side that was not photographed or its marking is unreadable.
 | 5 | X-NUCLEO-IKS01A2 sensor shield | — (sensors only) | done — `st/x_nucleo_iks01a2.repl` on a NUCLEO; a dev board in the Lab with sliders for its values |
 | 6 | Renesas SK-S7G2 (SK-S7G2-REV3.1) | R7FS7G27H3A01CFC Synergy S7G2, Cortex-M4 240 MHz (doc) | done — `renesas/renesas-r7fs7g2.repl` (RA6M3 map and events: ICU, PORT, SCI0-9, RSPI0/1 (`SPI.RenesasRA_RSPI`), IIC0-2, GPT0-13, AGT0/1), board `renesas/renesas-sk_s7g2.repl` (LEDs, S4/S5, SCI3, ILI9341V on RSPI0); dev-board demo; SSP examples not run |
 | 7 | LAUNCHXL-F28069M (InstaSPIN-MOTION) | TMS320F28069M | done (`tms320f28069` profile) |
-| 8 | Renesas YRPBRL78G13 | R5F100LEA RL78/G13 (seen) | new — RL78 core does not exist in tlib |
+| 8 | Renesas YRPBRL78G13 | R5F100LEA RL78/G13 (seen) | done — new RL78 core in tlib (`arch/rl78`: decoder, interpreter, disassembler; checked against binutils' opcode table, GDB's RL78 simulator and hand-derived results, `tools/rl78`), `CPU.RL78`; platform `renesas/renesas-r5f100le.repl` (interrupt controller, ports, SAU UARTs, MDU, interval timer, clock status), board `renesas/renesas-yrpbrl78g13.repl` (LED P77, UART2); dev-board demo. Not yet: timer array units, ADC, IICA, DMA, RTC, WDT |
 | 9 | SAMD10 Xplained Mini | ATSAMD10D14AM (seen "SAMD10E…") | done (`samd10` profile, platform `microchip/atsamd10d14am.repl`, board `microchip/samd10_xplained_mini.repl`; 70 ASF3 checks pass: the board's two examples, the SAMD11 Xplained Pro set built for the SAMD10, all TCC feature variants, CRC and touch tests) |
 | 10 | NodeMCU-32S | ESP-WROOM-32 (ESP32-D0WDQ6, dual Xtensa LX6) | new — only ESP32-C3/C6/H2 (RISC-V) exist |
 | 11 | LP-MSPM0G3507 | MSPM0G3507 | done (`mspm0g3507` profile) |
@@ -108,7 +108,7 @@ the chip is on a side that was not photographed or its marking is unreadable.
 
 ## Scope notes
 
-* **RL78/G13** needs a new CPU core in tlib (RL78 is a 16-bit CISC, no existing translator). It is the same kind of
+* **RL78/G13** has its own core in tlib since 2026-11-29 (RL78 is a 16-bit CISC, no existing translator). It is the same kind of
   work as the dsPIC and C28x cores.
 * **ESP32 (Xtensa LX6)**: Renode has an Xtensa translator, but no ESP32 SoC; the ROM, cache/MMU, RTC and Wi-Fi are
   the large parts. Wi-Fi can be stubbed at the driver level the way ESP-IDF's QEMU target does.
