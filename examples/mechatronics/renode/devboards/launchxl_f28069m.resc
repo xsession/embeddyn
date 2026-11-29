@@ -2,6 +2,7 @@
 # Embeddyn runs Renode with -e '$bin=@<firmware>; include @<this file>; ...' and advances time itself.
 mach create "f28069"
 machine LoadPlatformDescription @platforms/boards/ti/launchxl_f28069m.repl
-# No demo firmware for this board: the Lab passes the firmware you choose as $bin.
-sysbus LoadELF $bin
+$bin?=$ORIGIN/../../firmware/devboards/bin/launchxl_f28069m.elf
+cpu LoadTIProgram $bin false
+cpu Reset
 logLevel 3

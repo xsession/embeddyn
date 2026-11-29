@@ -53,7 +53,7 @@ int main(void)
             put("\n");
             board_report();
         }
-        for (volatile unsigned i = 0; i < DELAY; i++) {
+        for (volatile unsigned long i = 0; i < DELAY; i++) {   /* long: 16-bit int on C28x */
             if (board_idle)
                 board_idle();
             if (!board_has_button)

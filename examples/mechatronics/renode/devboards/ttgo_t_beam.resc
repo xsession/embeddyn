@@ -4,6 +4,6 @@ mach create "tbeam"
 machine LoadPlatformDescription @platforms/boards/lilygo/ttgo_t_beam_v1_1.repl
 machine LoadPlatformDescription $ORIGIN/ttgo_t_beam.repl
 sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
-# No demo firmware for this board: the Lab passes the firmware you choose as $bin.
+$bin?=$ORIGIN/../../firmware/devboards/bin/ttgo_t_beam.bin
 spi1.flash LoadImage $bin 0
 logLevel 3

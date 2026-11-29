@@ -1,5 +1,6 @@
 # The dev-board demo firmware: bin/<board>.elf for every board in the Lab's "Dev boards" category.
-# Needs arm-none-eabi-gcc, and riscv-none-elf-gcc (xPack) for the CH32V003 (no vendor SDK). `make` builds all; `make bin/<board>.elf` one.
+# Needs arm-none-eabi-gcc, riscv-none-elf-gcc (xPack) for the CH32V003 and TI cl2000 (C2000_CGT) for the
+# F28069 (no vendor SDK). `make` builds all; `make bin/<board>.elf` one.
 CC = arm-none-eabi-gcc
 OBJCOPY = arm-none-eabi-objcopy
 CFLAGS = -mthumb -Os -g -Wall -Wextra -ffreestanding -ffunction-sections -fdata-sections -Icommon
@@ -9,7 +10,7 @@ COMMON = common/startup.c common/demo.c
 # board:  source(s, + between)  cpu  flash-origin flash-length  ram-origin ram-length  [defines; DELAY scales the blink to the
 # emulated clock: about half a second of virtual time per LED change]
 BOARDS = nucleo_l476rg nucleo_l476rg_iks01a2 stm32l496g_disco stm32l0538_disco arduino_uno_q nrf52840_supermini raspberry_pi_pico \
-         samd10_xplained_mini lp_mspm0g3507 ek_lm3s2965 lpcxpresso812 frdm_kl05z sk_s7g2 ch32v003_board
+         samd10_xplained_mini lp_mspm0g3507 ek_lm3s2965 lpcxpresso812 frdm_kl05z sk_s7g2 ch32v003_board launchxl_f28069m
 nucleo_l476rg        = stm32.c      cortex-m4     0x08000000 1024K 0x20000000 96K  -DBOARD_NUCLEO_L476RG
 nucleo_l476rg_iks01a2 = stm32.c+iks01a2.c cortex-m4 0x08000000 1024K 0x20000000 96K -DBOARD_NUCLEO_L476RG
 stm32l496g_disco     = stm32.c+lcd_l496.c cortex-m4     0x08000000 1024K 0x20000000 256K -DBOARD_STM32L496G_DISCO
@@ -47,7 +48,7 @@ bin/$(1).elf: Makefile common/startup.c common/demo.c common/board.h common/font
 	    -Wl,-Map=build/$(1).map -o $$@ $(COMMON) $(addprefix boards/,$(subst +, ,$(word 1,$($(1))))) \
 	    $(if $(filter raspberry_pi_pico,$(1)),build/boot2_crc.S) -lgcc
 endef
-$(foreach b,$(filter-out ch32v003_board,$(BOARDS)),$(eval $(call board_rule,$(b))))
+$(foreach b,$(filter-out ch32v003_board launchxl_f28069m,$(BOARDS)),$(eval $(call board_rule,$(b))))
 
 # RISC-V (QingKe V2A, RV32EC): its own start-up and vector table; flash at 0 (aliased from 0x08000000)
 RISCV_CC = $(firstword $(wildcard $(RISCV_GCC_HOME)/bin/riscv-none-elf-gcc) riscv-none-elf-gcc)
@@ -57,6 +58,15 @@ bin/ch32v003_board.elf: Makefile boards/ch32v003_start.S boards/ch32v003.c commo
 	$(RISCV_CC) -march=rv32ec_zicsr -mabi=ilp32e -Os -g -Wall -Wextra -ffreestanding -ffunction-sections -fdata-sections \
 	    -Icommon -DDELAY=1000000 $(LDFLAGS) -Wl,--entry=vectors -Wl,--defsym=__global_pointer$$=_sdata+0x800 -T build/ch32v003_board.ld \
 	    -Wl,-Map=build/ch32v003_board.map -o $@ boards/ch32v003_start.S common/demo.c boards/ch32v003.c -lgcc
+
+# TI C28x (EABI): the boot ROM enters at 0x3F7FF6 (codestart), the run-time library's c_int00 calls main
+C2000_CGT ?= /opt/ti/ti-cgt-c2000
+bin/launchxl_f28069m.elf: Makefile boards/f28069.c boards/f28069_codestart.asm boards/f28069_flash.cmd common/demo.c common/board.h
+	mkdir -p build bin
+	$(C2000_CGT)/bin/cl2000 -v28 --float_support=fpu32 --abi=eabi --c99 -O2 -q --gcc -DDELAY=30000 \
+	    --obj_directory=build -I$(C2000_CGT)/include -Icommon common/demo.c boards/f28069.c \
+	    boards/f28069_codestart.asm -z --retain="*(codestart)" -m build/launchxl_f28069m.map -o $@ \
+	    -i$(C2000_CGT)/lib boards/f28069_flash.cmd -lrts2800_fpu32_eabi.lib
 
 clean:
 	rm -f build/*.o build/*.bin build/*.ld build/*.map build/boot2_crc.S

@@ -31,8 +31,8 @@ blink, and the sliders change what the sensors measure while it runs.
 | FRDM-KL05Z | MKL05Z32 | RGB | — | UART0 | — | yes |
 | Renesas SK-S7G2 | Synergy S7G2 | LED1, LED2, LED3 | S4, S5 | SCI3 (RS-232 header) | TFT 240×320 (ILI9341V) | yes |
 | CH32V003F4P6 board | CH32V003F4P6 (RISC-V) | LED (PD0, assumed) | — | USART1 | — | yes |
-| LAUNCHXL-F28069M | TMS320F28069M | LD2, LD3 | — | SCI-A | — | no: choose a C28x ELF |
-| LilyGO T-Beam V1.1 | ESP32 | LED (GPIO4) | IO38 | UART0 | OLED 128×64 (SSD1306) | no: choose a flash image |
+| LAUNCHXL-F28069M | TMS320F28069M | LD2, LD3 | — | SCI-A | — | yes |
+| LilyGO T-Beam V1.1 | ESP32 | LED (GPIO4) | IO38 | UART0 | OLED 128×64 (SSD1306) | yes (flash image) |
 
 ## Your own firmware
 
@@ -68,9 +68,11 @@ Control port (`port: auto`).
   `python -m embeddyn.mechatronics.devboards scripts`.
 * `examples/mechatronics/firmware/devboards/` is the demo: one program (`common/demo.c`) on a small hardware layer
   per family (`boards/`: STM32 L0/L4/U5, nRF52, RP2040 with its own boot stage 2, SAMD10, MSPM0, LM3S, LPC8xx,
-  Kinetis L, Synergy S7G2, CH32V003) plus the screens and the shield (`epd_l053.c`, `lcd_l496.c`, `unoq_matrix.c`,
+  Kinetis L, Synergy S7G2, CH32V003, C28x) plus the screens and the shield (`epd_l053.c`, `lcd_l496.c`, `unoq_matrix.c`,
   `iks01a2.c`), bare metal, built with `make` (arm-none-eabi-gcc; the CH32V003 needs the xPack
-  riscv-none-elf-gcc, found on `PATH` or through `RISCV_GCC_HOME`); the ELFs are kept in `bin/`.
+  riscv-none-elf-gcc, found on `PATH` or through `RISCV_GCC_HOME`; the F28069 TI cl2000, through `C2000_CGT`);
+  the ELFs are kept in `bin/`. The T-Beam's demo is an Arduino sketch (`esp32/tbeam_demo`), built by
+  `esp32/build.sh` with arduino-cli into `bin/ttgo_t_beam.bin`, a flash image cut after the app.
 * `python -m embeddyn.mechatronics.devboards check` boots every demo headless in Renode (needs `RENODE_BIN`) and
   checks the console counted at least two blinks.
 
@@ -79,4 +81,3 @@ Control port (`port: auto`).
 * The WS2812B 8×8 matrix board is not a part: it needs a board to drive it, and the Lab cannot yet wire one
   machine's pin into a part on another.
 * The RL78/G13 board has no emulated MCU yet (Renode has no RL78 core).
-* The F28069 and the ESP32 have no demo: choose your firmware.

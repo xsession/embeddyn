@@ -107,8 +107,10 @@ class DevBoard:
 
     @property
     def firmware(self) -> Path | None:
-        path = FIRMWARE / f"{self.id}.elf"
-        return path if self.demo else None
+        if not self.demo:
+            return None
+        image = FIRMWARE / f"{self.id}.bin"                # a flash image (ESP32), where the board loads one
+        return image if "LoadImage" in self.load else FIRMWARE / f"{self.id}.elf"
 
 
 GREEN, RED, BLUE, ORANGE, YELLOW = "#34c759", "#ff3b30", "#0a84ff", "#ff9f0a", "#ffd60a"
@@ -205,17 +207,20 @@ BOARDS: tuple[DevBoard, ...] = (
     DevBoard("launchxl_f28069m", "LAUNCHXL-F28069M", "TMS320F28069M", "ti/launchxl_f28069m", "f28069", "scia",
              (Led("ld2", "gpio", 34, active_low=True, color=RED, label="LD2 (GPIO34)"),
               Led("ld3", "gpio", 39, active_low=True, color=BLUE, label="LD3 (GPIO39)")),
-             demo=False, firmware_kinds="ELF from cl2000 (--abi=eabi)",
-             notes="No demo firmware yet: drop a C28x program (e.g. a controlSUITE example built as EABI ELF)."),
+             load="cpu LoadTIProgram $bin false\ncpu Reset",      # word-addressed sections; the boot ROM enters
+             firmware_kinds="ELF from cl2000 (--abi=eabi)",
+             notes="The demo is built with TI cl2000 and starts from flash through the boot ROM. No user button "
+                   "(S1 is reset)."),
     DevBoard("ttgo_t_beam", "LilyGO T-Beam V1.1 (ESP32)", "ESP32-D0WDQ6", "lilygo/ttgo_t_beam_v1_1", "tbeam", "uart0",
              (Led("led", "gpio", 4, active_low=True, color=BLUE, label="LED (GPIO4)"),),
              (Button("io38", "gpio", 38, active_low=True, label="IO38 user button"),),
              (Display("oled", "oled", "OLED 128x64 (SSD1306)", tint=0x9AD8FF),),
-             demo=False, load="spi1.flash LoadImage $bin 0",
+             load="spi1.flash LoadImage $bin 0",
              before=("sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf",),
              firmware_kinds="merged 4 MB flash image (bootloader at 0x1000, partitions 0x8000, app 0x10000)",
-             notes="Classic ESP32; also stands in for the NodeMCU-32S until its board file exists. Wi-Fi and "
-                   "Bluetooth are not emulated."),
+             notes="Classic ESP32; also stands in for the NodeMCU-32S until its board file exists. The demo is an "
+                   "Arduino sketch (esp32/build.sh) that also shows the count on the OLED. Wi-Fi and Bluetooth are "
+                   "not emulated."),
 )
 
 BY_ID = {b.id: b for b in BOARDS}
@@ -231,7 +236,7 @@ def board(board_id: str) -> DevBoard:
 # --- Renode scripts ---------------------------------------------------------------------------------------------
 
 def script_text(b: DevBoard) -> str:
-    demo = f"$bin?=$ORIGIN/../../firmware/devboards/bin/{b.id}.elf\n" if b.demo else \
+    demo = f"$bin?=$ORIGIN/../../firmware/devboards/bin/{b.firmware.name}\n" if b.firmware else \
         "# No demo firmware for this board: the Lab passes the firmware you choose as $bin.\n"
     before = "".join(line + "\n" for line in b.before)
     shields = "".join(f"machine LoadPlatformDescription @platforms/boards/{shield}.repl\n" for shield in b.shields)
