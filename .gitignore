@@ -1,5 +1,7 @@
 workspace
 build
+/dist/
+/packaging/electron/node_modules/
 *.egg-info
 
 embeddyn/__pycache__/

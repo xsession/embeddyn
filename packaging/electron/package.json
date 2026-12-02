@@ -1,0 +1,19 @@
+{
+  "name": "embeddyn-studio",
+  "productName": "Embeddyn Local Studio",
+  "desktopName": "embeddyn-studio.desktop",
+  "version": "0.0.1",
+  "description": "Desktop distribution of Embeddyn Local Studio",
+  "author": "Embeddyn contributors",
+  "license": "Apache-2.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --config electron-builder.cjs --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.1"
+  }
+}

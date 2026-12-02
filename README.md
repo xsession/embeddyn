@@ -32,6 +32,12 @@ Every plot in the docs comes from a real run of `examples/mechatronics/` (`tools
 
 The root [`CONTRIBUTING.md`](CONTRIBUTING.md) is a short discoverable entry point for contributors.
 
+## Launch Local Studio
+
+After [installing the Studio dependencies](docs/user/INSTALLATION.md), run
+`sh ./start.sh` on Linux or macOS, or `.\start.bat` on Windows. See the
+[deployment guide](docs/DEPLOYMENT_LOCAL.md#electron-desktop-app) to run the
+Electron app or build a desktop installer.
 
 ## Mechatronic co-simulation
 

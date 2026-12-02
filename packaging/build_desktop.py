@@ -11,6 +11,7 @@ from pathlib import Path
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build a self-contained Embeddyn Local Studio executable")
     parser.add_argument("--clean", action="store_true")
+    parser.add_argument("--onedir", action="store_true", help="Build an executable directory for packaging with Electron")
     parser.add_argument("--name", default="embeddyn-local-studio")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
@@ -25,7 +26,9 @@ def main() -> int:
             raise FileNotFoundError(f"Required Studio resource directory is missing: {source}")
     command = [
         sys.executable, "-m", "PyInstaller",
-        "--noconfirm", "--onefile", "--console",
+        "--noconfirm", "--onedir" if args.onedir else "--onefile", "--console",
+        "--paths", str(root),
+        "--specpath", str(root / "build"),
         "--name", args.name,
         "--collect-submodules", "uvicorn",
         "--collect-submodules", "fastapi",
@@ -37,7 +40,10 @@ def main() -> int:
         command.extend(["--add-data", item])
     command.append(str(entry))
     subprocess.check_call(command, cwd=root)
-    print(root / "dist" / (args.name + (".exe" if os.name == "nt" else "")))
+    output = root / "dist"
+    if args.onedir:
+        output /= args.name
+    print(output / (args.name + (".exe" if os.name == "nt" else "")))
     return 0
 
 

@@ -1,0 +1,86 @@
+name: Electron installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/electron-installers
+    tags:
+      - 'v*'
+  pull_request:
+    paths:
+      - '.github/workflows/electron-installers.yml'
+      - 'embeddyn/**'
+      - 'packaging/**'
+      - 'LICENSE'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-2025
+            arch: x64
+            extension: exe
+          - platform: macos
+            runner: macos-15-intel
+            arch: x64
+            extension: dmg
+          - platform: macos
+            runner: macos-15
+            arch: arm64
+            extension: dmg
+          - platform: linux
+            runner: ubuntu-24.04
+            arch: x64
+            extension: AppImage
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+          cache: pip
+          cache-dependency-path: packaging/requirements-studio.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          architecture: ${{ matrix.arch }}
+          cache: npm
+          cache-dependency-path: packaging/electron/package-lock.json
+
+      - name: Install Studio build dependencies
+        run: python -m pip install -r packaging/requirements-studio.txt pyinstaller
+
+      - name: Build the Studio backend
+        run: python packaging/build_desktop.py --clean --onedir --name embeddyn-studio-backend
+
+      - name: Install Electron build dependencies
+        run: npm --prefix packaging/electron ci
+
+      - name: Build the Electron installer
+        run: npm --prefix packaging/electron run dist -- --${{ matrix.arch }}
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: embeddyn-studio-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/electron/*.${{ matrix.extension }}
+          if-no-files-found: error
+          compression-level: 0
