@@ -318,7 +318,7 @@ def graph_from_raw(raw: dict[str, Any], root: Path, path: Path | None = None) ->
         nodes.append({"id": name, "kind": "instance", "part": part, "label": name, "icon": icon,
                       "domain": str(spec.get("domain")), "section": section, "spec": spec,
                       "ports": instance_ports(spec, root, signals, couplings)})
-    for item in gui.get("nodes") or []:              # sources, instruments, 3-D bodies
+    for item in gui.get("nodes") or []:              # sources, instruments, 3-D bodies, custom components
         item = dict(item)
         channels = dict(item.pop("channels", {}) or {})
         ports = [dict(port) for port in item.get("ports", [])]
@@ -339,6 +339,8 @@ def graph_from_raw(raw: dict[str, Any], root: Path, path: Path | None = None) ->
     nodes += _bus_nodes(nodes, list(gui.get("buses") or []), dict(raw.get("media") or {}))
     _place(nodes, layout)
     wires = _wires(nodes, couplings)
+    if gui.get("schematic_wires"):
+        wires.extend(_schematic_wires(nodes, gui["schematic_wires"]))
     extra = {k: v for k, v in raw.items()
              if k not in {"name", "step_seconds", "duration_seconds", "signals", "couplings", "instances", "simulators"}}
     extra["metadata"] = metadata
@@ -385,6 +387,8 @@ def _wires(nodes: list[dict[str, Any]], couplings: list[dict[str, Any]]) -> list
     producers: dict[str, tuple[str, str]] = {}
     consumers: dict[str, list[tuple[str, str]]] = {}
     for node in nodes:
+        if node["kind"] == "component":
+            continue
         for port in node["ports"]:
             if not port.get("signal") or (port.get("kind") == "event" and not str(port["name"]).startswith("uart:")):
                 continue                               # bus pins are wired through bus nodes; a UART console is a signal
@@ -430,6 +434,21 @@ def _wires(nodes: list[dict[str, Any]], couplings: list[dict[str, Any]]) -> list
     return wires
 
 
+def _schematic_wires(nodes: list[dict[str, Any]], links: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Restore drawing connections whose pins still exist."""
+    directions = {(node["id"], port["name"]): port["direction"] for node in nodes for port in node["ports"]}
+    components = {node["id"] for node in nodes if node["kind"] == "component"}
+    wires = []
+    for link in links:
+        source, target = link["source"], link["target"]
+        if (source["node"] in components or target["node"] in components) and (
+            directions.get((source["node"], source["port"])) == "out"
+            and directions.get((target["node"], target["port"])) == "in"
+        ):
+            wires.append({"id": f"schematic{len(wires)}", "kind": "schematic", "source": source, "target": target})
+    return wires
+
+
 def raw_from_graph(graph: dict[str, Any]) -> dict[str, Any]:
     """The project document for a graph (inverse of `graph_from_raw`)."""
     extra = copy.deepcopy(graph.get("extra") or {})
@@ -452,16 +471,18 @@ def raw_from_graph(graph: dict[str, Any]) -> dict[str, Any]:
         raw["instances"] = instances
     raw["signals"] = copy.deepcopy(graph.get("signals") or {})
     couplings = []
+    schematic_wires = []
     for wire in graph.get("wires") or []:
-        if wire.get("kind") != "coupling":
-            continue
-        couplings.append({"source": wire["signal"], "target": wire["target_signal"], **(wire.get("spec") or {})})
+        if wire.get("kind") == "coupling":
+            couplings.append({"source": wire["signal"], "target": wire["target_signal"], **(wire.get("spec") or {})})
+        elif wire.get("kind") == "schematic":
+            schematic_wires.append({"source": wire["source"], "target": wire["target"]})
     if couplings:
         raw["couplings"] = couplings
     raw.update(extra)
     gui_nodes = []
     for node in nodes:
-        if node.get("kind") not in {"source", "instrument", "scene"}:
+        if node.get("kind") not in {"source", "instrument", "scene", "component"}:
             continue
         gui_nodes.append({
             "id": node["id"], "kind": node["kind"], "part": node.get("part"), "label": node.get("label", node["id"]),
@@ -478,6 +499,7 @@ def raw_from_graph(graph: dict[str, Any]) -> dict[str, Any]:
                    for node in nodes if node.get("kind") != "terminal"},
         "nodes": gui_nodes,
         **({"buses": buses} if buses else {}),
+        **({"schematic_wires": schematic_wires} if schematic_wires else {}),
         **({"view": graph["view"]} if graph.get("view") else {}),
     }
     raw["metadata"] = metadata

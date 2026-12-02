@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from embeddyn.mechatronics.factory import build_adapters
-from embeddyn.mechatronics.gui.document import graph_from_raw, load_graph, project_from_graph, raw_from_graph
+from embeddyn.mechatronics.gui.document import graph_from_raw, load_graph, project_from_graph, raw_from_graph, to_yaml
 from embeddyn.mechatronics.gui.parts import instantiate_part, part_library
 from embeddyn.mechatronics.gui.server import serve
 from embeddyn.mechatronics.gui.session import RunSession
@@ -51,6 +51,33 @@ def test_lab_example_has_instruments_and_wires():
     servo = next(n for n in graph["nodes"] if n["id"] == "servo")
     supply = next(p for p in servo["ports"] if p["name"] == "supply")
     assert supply["signal"] is None and supply["mappable"]             # unconnected: plant default
+
+
+def test_custom_component_and_schematic_wires_survive_save(tmp_path):
+    original = load_graph(LAB)
+    graph = load_graph(LAB)
+    component = {
+        "id": "connector1", "kind": "component", "label": "Sensor connector", "icon": "chip",
+        "x": 180, "y": 550,
+        "ports": [{"name": "IN", "direction": "in", "unit": "deg"},
+                  {"name": "OUT", "direction": "out", "unit": "V"}],
+    }
+    source = {"node": "command", "port": "value"}
+    target = {"node": "connector1", "port": "IN"}
+    graph["nodes"].append(component)
+    graph["wires"].append({"id": "drawing", "kind": "schematic", "source": source, "target": target})
+    path = tmp_path / "with-custom-component.yaml"
+    raw = raw_from_graph(graph)
+    path.write_text(to_yaml(raw), encoding="utf-8")
+    restored = load_graph(path)
+    saved = next(node for node in restored["nodes"] if node["id"] == "connector1")
+    assert (saved["label"], saved["ports"], saved["x"], saved["y"]) == (
+        component["label"], component["ports"], component["x"], component["y"],
+    )
+    drawing, = (wire for wire in restored["wires"] if wire["kind"] == "schematic")
+    assert (drawing["source"], drawing["target"]) == (source, target)
+    assert raw.get("couplings") == raw_from_graph(original).get("couplings")
+    assert "connector1" not in project_from_graph(restored).simulator_instances()
 
 
 def test_renode_ports_come_from_the_binding_file():

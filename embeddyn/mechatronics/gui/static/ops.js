@@ -204,8 +204,19 @@ export function connect(a, b) {
   if (pa.direction === pb.direction) return toast('Connect an output pin (right side) to an input pin (left side)', true);
   if (pa.direction === 'in') { src = b; dst = a; }
   if (src.node === dst.node) return toast('A part cannot feed itself directly', true);
-  if (pa.kind === 'event' || pb.kind === 'event') { connectEvent(src, dst).catch((error) => toast(error.message, true)); return; }
   const srcNode = findNode(src.node), dstNode = findNode(dst.node);
+  if (srcNode.kind === 'component' || dstNode.kind === 'component') {
+    const same = (end, other) => end.node === other.node && end.port === other.port;
+    const existing = state.graph.wires.find((wire) => wire.kind === 'schematic'
+      && same(wire.source, src) && same(wire.target, dst));
+    if (existing) return;
+    const id = newWireId();
+    state.graph.wires.push({ id, kind: 'schematic', source: { ...src }, target: { ...dst } });
+    state.selection = { type: 'wire', id };
+    markDirty();
+    return;
+  }
+  if (pa.kind === 'event' || pb.kind === 'event') { connectEvent(src, dst).catch((error) => toast(error.message, true)); return; }
   const srcPort = srcNode.ports.find((p) => p.name === src.port);
   const dstPort = dstNode.ports.find((p) => p.name === dst.port);
   if (!srcPort.signal) {
@@ -214,7 +225,7 @@ export function connect(a, b) {
   }
   const signal = srcPort.signal;
   // One driver per input: replace an existing wire into this pin.
-  for (const wire of state.graph.wires.filter((w) => w.target.node === dst.node && w.target.port === dst.port)) {
+  for (const wire of state.graph.wires.filter((w) => w.kind !== 'schematic' && w.target.node === dst.node && w.target.port === dst.port)) {
     cleanupWire(wire);
     state.graph.wires = state.graph.wires.filter((w) => w !== wire);
   }

@@ -39,6 +39,16 @@ the built-in mocks.
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+Use **Windows** in the Lab toolbar to open **Schematic**, **3-D model**, or
+**Analysis** in a separate browser window. You can move and resize each window
+independently. The schematic window includes the parts library and inspector.
+The analysis window includes instruments, console, metrics, and the analyzer.
+
+The windows share the open project, live simulation, and time cursor. Use the
+main Lab window to start or stop a run. The Lab session stays open when you
+close a separate window. Closing the main window closes its separate windows.
+If the browser blocks a window, allow pop-ups for the Lab address.
+
 ## Building a system
 
 **Dev boards** (first in the parts library) are whole development boards: dropping one adds the board running a
@@ -46,6 +56,11 @@ demo, plus an LED instrument per LED, a push button per user button and a serial
 wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boards in the Lab](../guides/dev-boards.md).
 
 * **Add a part:** drag it from the library onto the schematic, or double-click it.
+* **Create a component:** click **＋ Component…** in the parts library. Give the
+  symbol a name and add its input and output pins with optional units. Select
+  the symbol and use **Edit component…** in the inspector to change it later.
+  Custom components and their dashed schematic wires are saved in the project
+  as drawing metadata.
 * **Wire:** drag from an output pin (right side) to an input pin (left side). One
   driver per input; a new wire replaces the old one. Depending on the input, a wire is
   one of three kinds:

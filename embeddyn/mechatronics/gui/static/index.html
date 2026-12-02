@@ -8,8 +8,8 @@
 </head>
 <body>
 <header id="toolbar">
-  <div class="brand"><span class="logo">◈</span> embeddyn <b>Lab</b></div>
-  <div class="group">
+  <div class="brand"><span class="logo">◈</span> embeddyn <b>Lab</b><span id="window-title"></span></div>
+  <div class="group project">
     <button id="btn-new" title="New project">New</button>
     <div class="dropdown">
       <button id="btn-open" title="Open an example or a project file">Open ▾</button>
@@ -38,6 +38,14 @@
     <span id="sim-status" class="pill idle">idle</span>
   </div>
   <div class="group right">
+    <div class="dropdown" id="window-picker">
+      <button id="btn-windows" aria-expanded="false" aria-controls="window-menu">Windows ▾</button>
+      <div class="menu" id="window-menu">
+        <button data-window="schematic">Schematic</button>
+        <button data-window="scene">3-D model</button>
+        <button data-window="analysis">Analysis</button>
+      </div>
+    </div>
     <span id="project-name" class="project-name">untitled</span>
   </div>
 </header>
@@ -45,6 +53,7 @@
 <main id="layout">
   <aside id="library">
     <input id="part-search" type="search" placeholder="Search parts…">
+    <button id="btn-component" title="Create a custom schematic symbol">＋ Component…</button>
     <div id="part-list"></div>
     <div class="hint">Drag a part onto the schematic. Wire an output pin (right) to an input pin (left).
       Instruments and 3-D bodies only observe signals.</div>

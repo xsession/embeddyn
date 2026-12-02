@@ -1,10 +1,23 @@
 // Shared state, event bus, API helpers and the run data buffer.
 
-export const bus = new EventTarget();
-export const emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
-export const on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
+const requestedView = new URLSearchParams(location.search).get('window');
+let workspace;
+if (['schematic', 'scene', 'analysis'].includes(requestedView)) {
+  try { workspace = window.opener?.embeddynLab; } catch { /* an unrelated opener */ }
+}
+export const windowView = workspace ? requestedView : null;
+export const bus = workspace?.bus ?? new EventTarget();
+const localBus = new EventTarget();
+const listeners = new AbortController();
+const eventBus = (name) => name === 'error' ? localBus : bus;
+export const emit = (name, detail) => eventBus(name).dispatchEvent(new CustomEvent(name, { detail }));
+export const on = (name, fn) => eventBus(name).addEventListener(name, (e) => fn(e.detail), { signal: listeners.signal });
+if (windowView) {
+  window.addEventListener('pagehide', () => listeners.abort());
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+}
 
-export const state = {
+export const state = workspace?.state ?? {
   graph: null,          // see embeddyn/mechatronics/gui/document.py
   parts: [], partsById: {},
   selection: null,      // {type: 'node'|'wire', id}
@@ -15,7 +28,7 @@ export const state = {
 export const DOMAIN_COLORS = {
   firmware: '#8e5bd6', electrical: '#e67e22', mechanical: '#2f80d1', thermal: '#d64541', environment: '#27ae60',
 };
-export const KIND_COLORS = { source: '#16a085', instrument: '#3d4b5c', scene: '#7a6f9b', terminal: '#6b7380', bus: '#b5651d' };
+export const KIND_COLORS = { source: '#16a085', instrument: '#3d4b5c', scene: '#7a6f9b', terminal: '#6b7380', bus: '#b5651d', component: '#475569' };
 export const GLYPHS = {
   mcu: '▣', chip: '◧', servo: '⟲', gear: '⚙', motor: 'M', circuit: '⏚', thermo: '♨', wave: '∿', table: '☷',
   robot: '⛭', box: '▢', slider: '⊶', switch: '⏻', scope: '⌁', meter: 'Ω', logic: '⫶', xy: '⌗', gauge: '◔',
@@ -45,11 +58,25 @@ export function toast(message, error = false) {
   toast.timer = setTimeout(() => (el.className = ''), error ? 5000 : 2200);
 }
 
+export function showModal(title, content) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').replaceChildren(content);
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+const consoleLines = workspace?.consoleLines ?? [];
+
 export function log(message, level = '') {
+  const entry = { text: `[${new Date().toLocaleTimeString()}] ${message}`, level };
+  consoleLines.push(entry);
+  emit('log-entry', entry);
+}
+
+function renderLog({ text, level }) {
   const el = document.getElementById('console');
   const line = document.createElement('div');
   if (level) line.className = level;
-  line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+  line.textContent = text;
   el.appendChild(line);
   el.parentElement.scrollTop = el.parentElement.scrollHeight;
   if (level === 'err') {
@@ -58,6 +85,8 @@ export function log(message, level = '') {
     badge.classList.remove('hidden');
   }
 }
+for (const entry of consoleLines) renderLog(entry);
+on('log-entry', renderLog);
 
 export function markDirty() {
   state.dirty = true;
@@ -69,8 +98,8 @@ export const findPort = (nodeId, portName) => findNode(nodeId)?.ports.find((p) =
 
 // ---------------------------------------------------------------------------
 // Recorded run data: column arrays per signal, time cursor for playback.
-export const data = {
-  names: [], units: {}, index: {}, time: [], columns: [], cursor: -1, follow: true,
+export const data = workspace?.data ?? {
+  names: [], units: {}, index: {}, time: [], columns: [], cursor: -1, follow: true, replaying: false,
   events: [],          // {time_seconds, topic, payload, source}: UART lines and other adapter events
 
   reset(names = [], units = {}) {
@@ -100,6 +129,7 @@ export const data = {
     return lo;
   },
 };
+if (!workspace) window.embeddynLab = { state, data, bus, consoleLines };
 
 // Value of a signal: recorded value at the cursor, else a live control, else the initial value.
 export function signalValue(name) {

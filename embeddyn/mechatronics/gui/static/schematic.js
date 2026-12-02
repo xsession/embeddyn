@@ -155,6 +155,7 @@ function drawWire(wire) {
   const tip = el('title', {}, hit);
   tip.textContent = wire.kind === 'coupling' ? `${wire.signal} → ${wire.target_signal}`
     : wire.kind === 'bus' ? `bus ${wire.signal}: ${wire.source.node}.${wire.source.port} → ${wire.target.node}.${wire.target.port}`
+      : wire.kind === 'schematic' ? 'Schematic connection'
       : `${wire.signal} (${wire.kind})${mismatch ? `\nunits differ: ${pa.unit} → ${pb.unit}` : ''}`;
   hit.addEventListener('mousedown', (e) => {
     e.stopPropagation();

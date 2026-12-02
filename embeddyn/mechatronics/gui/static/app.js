@@ -1,5 +1,5 @@
 // embeddyn Lab: application shell (toolbar, library, run control, streaming, timeline).
-import { api, data, emit, GLYPHS, KIND_COLORS, DOMAIN_COLORS, log, on, state, toast } from './store.js';
+import { api, data, emit, GLYPHS, KIND_COLORS, DOMAIN_COLORS, log, on, showModal, state, toast, windowView } from './store.js';
 import { fit, render as renderSchematic, setShowValues, updateValues } from './schematic.js';
 import { rebuild as rebuildInstruments, redrawAll, reveal } from './instruments.js';
 import { render as renderInspector } from './inspector.js';
@@ -7,11 +7,50 @@ import { draw as drawScene } from './scene3d.js';
 import { onFrame as analyzerFrame, runStarted as analyzerRunStarted, setVisible as setAnalyzer } from './analyzer.js';
 import { fit as fitBreadboard, projectSaved, setActive as setBreadboard, updateLive as updateBreadboard, bb } from './breadboard.js';
 import { fit as fitScan, setActive as setScan } from './scan.js';
+import { editComponent } from './components.js';
 
 const $ = (id) => document.getElementById(id);
 let stream = null;
 let frameDirty = true;
 let replayTimer = null;
+const WINDOW_LABELS = { schematic: 'Schematic', scene: '3-D model', analysis: 'Analysis' };
+const popouts = new Map();
+const DOCK_PAGES = ['instruments', 'console', 'metrics', 'analyzer'];
+
+function openWindow(view) {
+  const existing = popouts.get(view);
+  if (existing && !existing.closed) {
+    existing.focus();
+    return;
+  }
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('window', view);
+  if (view === 'analysis') url.searchParams.set('dock', document.querySelector('#dock-tabs .active').dataset.dock);
+  const popup = window.open(url.href, '_blank', `popup,width=${view === 'scene' ? 900 : 1200},height=760`);
+  if (!popup) return toast('Allow pop-ups for Lab to open separate windows.', true);
+  popouts.set(view, popup);
+}
+
+function bindWindowMenu() {
+  const picker = $('window-picker'), button = $('btn-windows');
+  const setOpen = (open) => {
+    picker.classList.toggle('open', open);
+    button.setAttribute('aria-expanded', String(open));
+  };
+  button.onclick = () => setOpen(!picker.classList.contains('open'));
+  for (const choice of picker.querySelectorAll('[data-window]')) choice.onclick = () => {
+    setOpen(false);
+    openWindow(choice.dataset.window);
+  };
+  document.addEventListener('mousedown', (e) => { if (!picker.contains(e.target)) setOpen(false); });
+  picker.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { setOpen(false); button.focus(); }
+  });
+  window.addEventListener('pagehide', () => {
+    for (const popup of popouts.values()) if (!popup.closed) popup.close();
+    popouts.clear();
+  });
+}
 
 // -- library ------------------------------------------------------------------------
 const CATEGORY_ORDER = ['Dev boards', 'Controllers', 'Electrical', 'Mechanical', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
@@ -55,19 +94,23 @@ function renderLibrary() {
 
 // -- documents -----------------------------------------------------------------------
 function setGraph(graph) {
-  stopReplay();
+  emit('stop-replay');
   state.graph = graph;
   state.selection = null;
   state.dirty = false;
   data.reset();
-  $('project-name').textContent = graph.path ? `${graph.name} — ${graph.path}` : `${graph.name} (unsaved)`;
-  $('project-name').title = graph.path || graph.root;
-  document.title = `${graph.name} · embeddyn Lab`;
   setTimeline();
   emit('graph-changed');
   emit('graph-loaded');
-  requestAnimationFrame(fit);
   log(`opened ${graph.path || graph.name}: ${graph.nodes.length} parts, ${graph.wires.length} wires`, 'ok');
+}
+
+function renderProjectTitle() {
+  const graph = state.graph;
+  if (!graph) return;
+  $('project-name').textContent = graph.path ? `${graph.name} — ${graph.path}` : `${graph.name} (unsaved)`;
+  $('project-name').title = graph.path || graph.root;
+  document.title = `${graph.name} · embeddyn Lab${windowView ? ' · ' + WINDOW_LABELS[windowView] : ''}`;
 }
 
 async function openPath(path) {
@@ -92,7 +135,6 @@ async function save(as = false) {
     state.graph = result.graph;
     state.selection = selection;
     state.dirty = false;
-    $('project-name').textContent = `${result.graph.name} — ${result.path}`;
     emit('graph-changed');
     projectSaved();
     toast(`Saved ${result.path}`);
@@ -100,20 +142,12 @@ async function save(as = false) {
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
 }
 
-function modal(title, content) {
-  $('modal-title').textContent = title;
-  const bodyEl = $('modal-body');
-  bodyEl.innerHTML = '';
-  bodyEl.append(content);
-  $('modal').classList.remove('hidden');
-}
-
 async function showYaml() {
   try {
     const { yaml } = await api('yaml', { graph: state.graph });
     const pre = document.createElement('pre');
     pre.textContent = yaml;
-    modal(state.graph.path || 'project.yaml (unsaved)', pre);
+    showModal(state.graph.path || 'project.yaml (unsaved)', pre);
   } catch (error) { toast(error.message, true); }
 }
 
@@ -131,6 +165,11 @@ async function validate(quiet = false) {
 // -- running ---------------------------------------------------------------------------
 function setStatus(info) {
   state.session = info;
+  emit('status-changed');
+}
+
+function renderStatus() {
+  const info = state.session;
   const pill = $('sim-status');
   pill.textContent = info?.status || 'idle';
   pill.className = 'pill ' + (info?.status || 'idle');
@@ -142,20 +181,22 @@ function setStatus(info) {
   const csv = $('btn-csv');
   csv.classList.toggle('disabled', !info?.rows);
   if (info) csv.href = `/api/csv?session=${info.session}`;
+  if (info?.metrics && Object.keys(info.metrics).length) renderMetrics(info.metrics);
 }
 
 let loggedLines = 0;
 async function run() {
   if (!state.graph) return;
-  stopReplay();
+  emit('stop-replay');
   try {
     if (!(await validate(true))) return;
     const body = { graph: state.graph, mock: $('opt-mock').checked, realtime: $('opt-realtime').checked, speed: Number($('opt-speed').value) || 1 };
     const info = await api('run', body);
     data.reset(info.names || [], info.units || {});
-    analyzerRunStarted();
     loggedLines = 0;
     setStatus(info);
+    emit('run-started');
+    emit('frame');
     log(`run ${info.session} started${body.mock ? ' (mock hardware)' : ''}`);
     openStream(info.session);
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
@@ -172,26 +213,24 @@ function openStream(session) {
     loggedLines = lines.length;
     setStatus(info);
     if (info.status === 'error') { toast(info.error, true); showDock('console'); }
-    if (info.metrics && Object.keys(info.metrics).length) renderMetrics(info.metrics);
   });
   stream.addEventListener('events', (e) => {
     data.events.push(...JSON.parse(e.data).events);
-    frameDirty = true;
+    emit('frame');
   });
   stream.addEventListener('rows', (e) => {
     const payload = JSON.parse(e.data);
     if (payload.from !== data.length) return;            // out of order: ignore (reconnect replays)
     data.append(payload.rows);
-    frameDirty = true;
+    emit('frame');
   });
   stream.addEventListener('end', () => {
     stream.close(); stream = null;
     setTimeline();
-    frameDirty = true;
+    emit('frame');
     api(`session?session=${session}`).then((info) => {
       setStatus(info);
       log(`run ${info.status}: ${data.length} rows, ${info.wall_seconds} s wall time`, info.status === 'error' ? 'err' : 'ok');
-      if (info.metrics && Object.keys(info.metrics).length) renderMetrics(info.metrics);
     }).catch(() => {});
   });
   stream.onerror = () => { if (stream && stream.readyState === EventSource.CLOSED) stream = null; };
@@ -214,23 +253,30 @@ function setTimeline() {
   slider.value = Math.max(0, data.cursor);
 }
 
-function stopReplay() { if (replayTimer) { cancelAnimationFrame(replayTimer); replayTimer = null; $('btn-replay').textContent = '⟲ replay'; } }
+function stopReplay() {
+  if (replayTimer === null) return;
+  cancelAnimationFrame(replayTimer);
+  replayTimer = null;
+  data.replaying = false;
+  emit('frame');
+}
 
 function replay() {
-  if (replayTimer) return stopReplay();
+  if (data.replaying) return emit('stop-replay');
   if (!data.length) return toast('Nothing recorded yet: run first', true);
-  data.follow = false; $('opt-follow').checked = false;
+  data.follow = false;
+  data.replaying = true;
   const speed = Number($('opt-speed').value) || 1;
   const t0 = performance.now(), start = data.cursor >= data.length - 1 ? 0 : data.now();
-  $('btn-replay').textContent = '■ stop replay';
   const tick = () => {
     const t = start + ((performance.now() - t0) / 1000) * speed;
     data.cursor = Math.min(data.length - 1, data.indexAt(t));
-    frameDirty = true;
+    emit('frame');
     if (data.cursor >= data.length - 1) return stopReplay();
     replayTimer = requestAnimationFrame(tick);
   };
   replayTimer = requestAnimationFrame(tick);
+  emit('frame');
 }
 
 // -- frame loop -------------------------------------------------------------------------------
@@ -241,10 +287,14 @@ function frame() {
     const slider = $('time-cursor');
     slider.max = Math.max(0, data.length - 1);
     if (document.activeElement !== slider) slider.value = Math.max(0, data.cursor);
-    updateValues();
+    $('opt-follow').checked = data.follow;
+    $('btn-replay').textContent = data.replaying ? '■ stop replay' : '⟲ replay';
+    if (!windowView || windowView === 'schematic') updateValues();
     if (bb.active) updateBreadboard();
-    analyzerFrame();
-    redrawAll();
+    if (!windowView || windowView === 'analysis') {
+      analyzerFrame();
+      redrawAll();
+    }
   }
   drawScene();
   requestAnimationFrame(frame);
@@ -252,7 +302,7 @@ function frame() {
 
 function showDock(name) {
   document.querySelectorAll('#dock-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.dock === name));
-  for (const page of ['instruments', 'console', 'metrics', 'analyzer']) $('dock-' + page).classList.toggle('hidden', page !== name);
+  for (const page of DOCK_PAGES) $('dock-' + page).classList.toggle('hidden', page !== name);
   setAnalyzer(name === 'analyzer');
   if (name === 'console') $('console-badge').classList.add('hidden'), ($('console-badge').textContent = '0');
 }
@@ -260,6 +310,13 @@ function showDock(name) {
 // -- wiring up ----------------------------------------------------------------------------------
 function bind() {
   $('part-search').addEventListener('input', renderLibrary);
+  $('btn-component').onclick = () => {
+    if (!state.graph) return;
+    if (!['view-schematic', 'view-split'].includes($('views').className)) {
+      document.querySelector('#view-tabs [data-view="schematic"]').click();
+    }
+    editComponent();
+  };
   $('btn-new').onclick = async () => {
     if (state.dirty && !confirm('Discard unsaved changes?')) return;
     const name = prompt('Project name:', 'my-system');
@@ -280,11 +337,17 @@ function bind() {
   $('opt-speed').onchange = () => control('speed', { value: Number($('opt-speed').value) || 1, realtime: $('opt-realtime').checked });
   $('opt-realtime').onchange = () => control('speed', { value: Number($('opt-speed').value) || 1, realtime: $('opt-realtime').checked });
   $('opt-values').onchange = (e) => setShowValues(e.target.checked);
-  $('opt-follow').onchange = (e) => { data.follow = e.target.checked; if (data.follow) data.cursor = data.length - 1; frameDirty = true; };
+  $('opt-follow').onchange = (e) => {
+    emit('stop-replay');
+    data.follow = e.target.checked;
+    if (data.follow) data.cursor = data.length - 1;
+    emit('frame');
+  };
   $('time-cursor').addEventListener('input', (e) => {
-    stopReplay();
-    data.follow = false; $('opt-follow').checked = false;
-    data.cursor = Number(e.target.value); frameDirty = true;
+    emit('stop-replay');
+    data.follow = false;
+    data.cursor = Number(e.target.value);
+    emit('frame');
   });
   $('btn-replay').onclick = replay;
   $('btn-fit').onclick = () => (bb.active ? fitBreadboard() : $('views').className === 'view-scan' ? fitScan() : fit());
@@ -299,16 +362,43 @@ function bind() {
   }));
   document.querySelectorAll('#dock-tabs button').forEach((b) => (b.onclick = () => showDock(b.dataset.dock)));
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(false); }
-    if (e.key === 'F5') { e.preventDefault(); if (!$('btn-run').disabled) run(); }
+    if ((!windowView || windowView === 'schematic') && (e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault(); if (state.graph) save(false);
+    }
+    if (!windowView && e.key === 'F5') { e.preventDefault(); if (!$('btn-run').disabled) run(); }
     if (e.key === 'Escape') $('modal').classList.add('hidden');
   });
-  window.addEventListener('hashchange', () => {
-    const path = new URLSearchParams(location.hash.slice(1)).get('open');
-    if (path && path !== state.graph?.path) openPath(path);
+  if (!windowView) {
+    bindWindowMenu();
+    window.addEventListener('hashchange', () => {
+      const path = new URLSearchParams(location.hash.slice(1)).get('open');
+      if (path && path !== state.graph?.path) openPath(path);
+    });
+    window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
+    on('open-project', async (path) => {        // e.g. a board imported from a scanned schematic
+      await openPath(path);
+      if (state.graph?.path === path) document.querySelector('#view-tabs button[data-view="schematic"]').click();
+    });
+    bindDockResize();
+  }
+  on('graph-changed', () => { frameDirty = true; renderProjectTitle(); renderInspector(); });
+  on('graph-loaded', () => requestAnimationFrame(fit));
+  on('graph-changed-soft', () => { renderSchematic(); renderInspector(); });
+  on('selection', () => { renderInspector(); });
+  on('node-open', (id) => {
+    if (!windowView || windowView === 'analysis') { showDock('instruments'); reveal(id); }
   });
-  window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
-  // Dock resize.
+  on('status-changed', renderStatus);
+  on('run-started', analyzerRunStarted);
+  on('stop-replay', stopReplay);
+  on('frame', () => { frameDirty = true; });
+  on('control', () => { frameDirty = true; });
+  on('error', (error) => { toast(error.message || String(error), true); log(error.message || String(error), 'err'); });
+  window.addEventListener('resize', () => { frameDirty = true; });
+  window.addEventListener('pagehide', stopReplay);
+}
+
+function bindDockResize() {
   const dock = $('dock'), layout = $('layout');
   const grip = document.createElement('div'); grip.className = 'resize'; dock.appendChild(grip);
   grip.addEventListener('mousedown', (e) => {
@@ -317,21 +407,28 @@ function bind() {
     const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
   });
-  on('graph-changed', () => { frameDirty = true; renderInspector(); });
-  on('graph-changed-soft', () => { renderSchematic(); renderInspector(); });
-  on('selection', () => { renderInspector(); });
-  on('open-project', async (path) => {          // e.g. a board imported from a scanned schematic
-    await openPath(path);
-    if (state.graph?.path === path) document.querySelector('#view-tabs button[data-view="schematic"]').click();
-  });
-  on('node-open', (id) => { showDock('instruments'); reveal(id); });
-  on('control', () => { frameDirty = true; });
-  on('error', (error) => { toast(error.message || String(error), true); log(error.message || String(error), 'err'); });
-  window.addEventListener('resize', () => { frameDirty = true; });
 }
 
 async function init() {
   bind();
+  if (windowView) {
+    document.body.dataset.labWindow = windowView;
+    $('window-title').textContent = ` · ${WINDOW_LABELS[windowView]}`;
+    renderProjectTitle();
+    renderStatus();
+    if (windowView === 'scene') $('views').className = 'view-scene';
+    if (windowView === 'schematic') {
+      renderLibrary();
+      renderSchematic();
+      renderInspector();
+      requestAnimationFrame(fit);
+    }
+    if (windowView === 'analysis') {
+      const dock = new URLSearchParams(location.search).get('dock');
+      showDock(DOCK_PAGES.includes(dock) ? dock : 'instruments');
+    }
+    return;
+  }
   const info = await api('state');
   state.parts = info.parts;
   state.partsById = Object.fromEntries(info.parts.map((p) => [p.id, p]));

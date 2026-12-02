@@ -2,6 +2,7 @@
 import { deleteNode, deleteWire, refreshPorts, regraph, renameBus } from './ops.js';
 import { FAULT_PRESETS } from './analyzer.js';
 import { inspectorPanel } from './breadboard.js';
+import { editComponent } from './components.js';
 import { api, data, emit, findNode, formatValue, markDirty, nodeColor, on, signalUnit, state, toast } from './store.js';
 
 const body = document.getElementById('inspector-body');
@@ -42,7 +43,7 @@ export function render() {
   if (sel?.type === 'node') {
     const node = findNode(sel.id);
     if (node) return node.kind === 'instance' ? instancePanel(node) : node.kind === 'terminal' ? terminalPanel(node)
-      : node.kind === 'bus' ? busPanel(node) : gadgetPanel(node);
+      : node.kind === 'bus' ? busPanel(node) : node.kind === 'component' ? componentPanel(node) : gadgetPanel(node);
   }
   if (sel?.type === 'wire') {
     const wire = graph.wires.find((w) => w.id === sel.id);
@@ -235,6 +236,16 @@ function mediumEditor(topic) {
     h('div', { class: 'btn-row' }, h('button', { disabled: !Object.keys(spec).some((k) => !['seed', 'protocol'].includes(k)), onclick: () => put({ protocol: get().protocol }) }, 'Clean medium')));
 }
 
+function componentPanel(node) {
+  body.append(h('h3', {}, node.label), h('div', { class: 'note' }, 'Custom schematic component'));
+  for (const port of node.ports) {
+    body.append(field(port.name, h('span', {}, `${port.direction === 'in' ? 'Input' : 'Output'}${port.unit ? ' · ' + port.unit : ''}`)));
+  }
+  body.append(h('div', { class: 'btn-row' },
+    h('button', { onclick: () => editComponent(node) }, 'Edit component…'),
+    h('button', { class: 'danger', onclick: () => deleteNode(node.id) }, 'Delete')));
+}
+
 function gadgetPanel(node) {
   const part = state.partsById[node.part];
   node.settings = node.settings || {};
@@ -250,7 +261,7 @@ function gadgetPanel(node) {
       continue;
     }
     body.append(field(port.name, signalSelect(port.signal, (signal) => {
-      state.graph.wires = state.graph.wires.filter((w) => !(w.target.node === node.id && w.target.port === port.name));
+      state.graph.wires = state.graph.wires.filter((w) => w.kind === 'schematic' || !(w.target.node === node.id && w.target.port === port.name));
       port.signal = signal;
       if (signal) {
         const producer = state.graph.nodes.find((n) => n.id !== node.id && n.ports.some((p) => p.direction === 'out' && p.signal === signal));
@@ -292,8 +303,12 @@ function gadgetPanel(node) {
 
 function wirePanel(wire) {
   body.append(h('h3', {}, `Wire · ${wire.kind}`));
-  body.append(field('from', h('code', {}, `${wire.source.node}.${wire.source.port}`)), field('to', h('code', {}, `${wire.target.node}.${wire.target.port}`)),
-    field('signal', h('code', {}, wire.signal + (signalUnit(wire.signal) ? ` [${signalUnit(wire.signal)}]` : ''))));
+  body.append(field('from', h('code', {}, `${wire.source.node}.${wire.source.port}`)), field('to', h('code', {}, `${wire.target.node}.${wire.target.port}`)));
+  if (wire.kind === 'schematic') {
+    body.append(h('div', { class: 'note' }, 'Schematic connection saved with the drawing.'));
+  } else {
+    body.append(field('signal', h('code', {}, wire.signal + (signalUnit(wire.signal) ? ` [${signalUnit(wire.signal)}]` : ''))));
+  }
   if (wire.kind === 'coupling') {
     body.append(field('target signal', h('code', {}, wire.target_signal)));
     const spec = wire.spec = wire.spec || {};
@@ -323,7 +338,7 @@ function wirePanel(wire) {
       + 'not a sampled signal. Deleting the wire takes the pin off the bus.'));
   } else if (wire.kind === 'net') {
     body.append(h('div', { class: 'note' }, 'The input reads this signal directly. To scale it, map the input to its own signal in the options and add a coupling.'));
-  } else {
+  } else if (wire.kind === 'probe') {
     body.append(h('div', { class: 'note' }, 'Probe: the instrument or body observes the signal; the simulation is unchanged.'));
   }
   body.append(h('div', { class: 'btn-row' }, h('button', { class: 'danger', onclick: () => { deleteWire(wire.id); emit('selection'); } }, 'Delete wire')));
