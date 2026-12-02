@@ -15,7 +15,7 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = [
     ROOT / "CONTRIBUTING.md",
-    ROOT / "docs" / "README.md",
+    ROOT / "docs" / "index.md",
     ROOT / "docs" / "user" / "README.md",
     ROOT / "docs" / "contributing" / "README.md",
     ROOT / "docs" / "c4" / "README.md",
