@@ -79,11 +79,15 @@ workspace. Set `EMBEDDYN_WORKSPACE` to use a different workspace.
 
 The [Electron installers workflow](../.github/workflows/electron-installers.yml)
 builds the Windows x64 NSIS installer, macOS DMGs for Intel and Apple Silicon,
-and the Linux x64 AppImage. It runs on pushes to `codex/electron-installers`,
-on `v*` tag pushes, and on pull requests that change the backend, packaging,
-license, or workflow. Once the workflow is on the default branch, you can
-also run it manually from the **Actions** tab. Download each installer from
-the run's **Artifacts** section.
+and the Linux x64 AppImage. Push a version tag such as `v1.2.3` or
+`studio-v1.2.3` on a commit containing the workflow to build all four installers
+with that version. After all four builds pass, the workflow verifies the
+uploaded installers and publishes them as direct downloads on the GitHub
+release for the tag. A suffix such as `-rc.1` publishes a prerelease.
+
+Pushes to `codex/electron-installers`, relevant pull requests, and manual runs
+produce downloadable **Artifacts** on the workflow run. Manual runs are
+available from the **Actions** tab once the workflow is on the default branch.
 
 ## Multi-architecture container
 

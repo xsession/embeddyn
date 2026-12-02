@@ -6,7 +6,8 @@ on:
     branches:
       - codex/electron-installers
     tags:
-      - 'v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+      - 'studio-v[0-9]+.[0-9]+.[0-9]+*'
   pull_request:
     paths:
       - '.github/workflows/electron-installers.yml'
@@ -74,6 +75,13 @@ jobs:
       - name: Install Electron build dependencies
         run: npm --prefix packaging/electron ci
 
+      - name: Set the installer version from the tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=${GITHUB_REF_NAME#studio-}
+          npm --prefix packaging/electron version "${version#v}" --no-git-tag-version --allow-same-version
+
       - name: Build the Electron installer
         run: npm --prefix packaging/electron run dist -- --${{ matrix.arch }}
 
@@ -84,3 +92,90 @@ jobs:
           path: dist/electron/*.${{ matrix.extension }}
           if-no-files-found: error
           compression-level: 0
+          overwrite: true
+
+  release:
+    name: Publish the Electron release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: electron-release-${{ github.ref }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Download the installers from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: embeddyn-studio-*
+          path: downloaded
+
+      - name: Prepare release filenames
+        shell: bash
+        run: |
+          version=${GITHUB_REF_NAME#studio-}
+          version=${version#v}
+          mkdir release
+          shopt -s nullglob
+          stage_installer() {
+            local platform=$1
+            local extension=$2
+            local matches=("downloaded/embeddyn-studio-$platform/"*."$extension")
+            if (( ${#matches[@]} != 1 )) || [[ ! -s "${matches[0]}" ]]; then
+              printf 'Expected one non-empty %s installer for %s\n' "$extension" "$platform" >&2
+              return 1
+            fi
+            mv -- "${matches[0]}" "release/embeddyn-studio-${version//+/_}-$platform.$extension"
+          }
+          stage_installer windows-x64 exe
+          stage_installer macos-x64 dmg
+          stage_installer macos-arm64 dmg
+          stage_installer linux-x64 AppImage
+
+      - name: Upload, verify, and publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LC_ALL: C
+        run: |
+          tag=$GITHUB_REF_NAME
+          version=${tag#studio-}
+          version=${version#v}
+          prerelease=false
+          if [[ ${version%%+*} == *-* ]]; then prerelease=true; fi
+
+          if ! release_json=$(gh release view "$tag" --json databaseId,isDraft); then
+            notes="Installers for Windows x64, macOS Intel, macOS Apple Silicon, and Linux x64. Built by the [Electron installers workflow]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)."
+            gh release create "$tag" --verify-tag --draft --prerelease="$prerelease" \
+              --title "Embeddyn Local Studio v$version" --notes "$notes"
+            release_json=$(gh release view "$tag" --json databaseId,isDraft)
+          fi
+
+          release_id=$(jq -er '.databaseId' <<< "$release_json")
+          asset_api="repos/$GH_REPO/releases/$release_id/assets"
+          if [[ $(jq -r '.isDraft' <<< "$release_json") == false ]]; then
+            expected=$(printf '%s\n' release/* | sed 's@^release/@@' | sort)
+            uploaded=$(gh api --paginate "$asset_api" --jq '.[] | select(.state == "uploaded") | .name' | sort)
+            missing=$(comm -23 <(printf '%s\n' "$expected") <(printf '%s\n' "$uploaded"))
+            if [[ -n "$missing" ]]; then
+              printf 'Published release %s is missing installers:\n%s\n' "$tag" "$missing" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+
+          gh release upload "$tag" release/* --clobber
+          (cd release && sha256sum -- *) | sort > expected.sha256
+          gh api --paginate "$asset_api" --jq '
+            .[] | select(.state == "uploaded" and .digest != null)
+            | "\(.digest | sub("^sha256:"; ""))  \(.name)"
+          ' | sort > uploaded.sha256
+          if [[ -n $(comm -23 expected.sha256 uploaded.sha256) ]]; then
+            printf 'Release %s failed installer checksum verification.\n' "$tag" >&2
+            exit 1
+          fi
+          gh release edit "$tag" --verify-tag --prerelease="$prerelease" --draft=false
