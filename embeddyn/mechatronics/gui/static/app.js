@@ -122,6 +122,60 @@ async function openPath(path) {
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
 }
 
+// --- Wokwi projects (gui/wokwi.py): diagram.json + wokwi.toml in, and back out -----------------------------------
+function wokwiReport(report, verb) {
+  for (const line of report.mapped || []) log(`wokwi ${verb}: ${line}`, 'ok');
+  for (const line of report.kept || []) log(`wokwi ${verb}: kept ${line}`);
+  for (const line of report.warnings || []) log(`wokwi ${verb}: ${line}`, 'warn');
+  const counts = `${(report.mapped || []).length} mapped, ${(report.kept || []).length} kept, ${(report.warnings || []).length} warnings`;
+  toast(`Wokwi ${verb}: ${counts} (details in the Console)`, (report.warnings || []).length > 0);
+}
+
+async function importWokwi(body) {
+  try {
+    if (state.dirty && !confirm('Discard unsaved changes?')) return;
+    const result = await api('wokwi/import', body);
+    setGraph(result.graph);
+    state.dirty = true;                     // a new project: Save writes it as .yaml next to the Wokwi files
+    $('open-menu').parentElement.classList.remove('open');
+    wokwiReport(result.report, 'import');
+  } catch (error) { toast(error.message, true); log(error.message, 'err'); }
+}
+
+async function uploadWokwi(files) {
+  const list = [...files];
+  const diagram = list.find((f) => f.name.endsWith('.json'));
+  if (!diagram) return toast('Choose a diagram.json', true);
+  const toml = list.find((f) => f.name.endsWith('.toml'));
+  let parsed;
+  try { parsed = JSON.parse(await diagram.text()); } catch (error) { return toast(`${diagram.name}: ${error.message}`, true); }
+  await importWokwi({ diagram: parsed, toml: toml ? await toml.text() : '', root: state.graph?.root,
+    name: diagram.name === 'diagram.json' ? 'wokwi-project' : diagram.name.replace(/\.json$/, '') });
+}
+
+async function exportWokwi(download) {
+  const g = state.graph;
+  let folder = null;
+  if (!download) {
+    folder = prompt('Write diagram.json and wokwi.toml into folder (absolute or relative to the project folder):',
+      `${g.root}/wokwi`);
+    if (!folder) return;
+  }
+  try {
+    const result = await api('wokwi/export', { graph: g, folder });
+    $('open-menu').parentElement.classList.remove('open');
+    if (download) {
+      const blob = new Blob([JSON.stringify(result.diagram, null, 2) + '\n'], { type: 'application/json' });
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'diagram.json' });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } else {
+      log(`wokwi export: wrote ${result.written.join(', ')}`, 'ok');
+    }
+    wokwiReport(result.report, 'export');
+  } catch (error) { toast(error.message, true); log(error.message, 'err'); }
+}
+
 async function save(as = false) {
   const g = state.graph;
   let path = g.path;
@@ -327,6 +381,12 @@ function bind() {
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('.dropdown')) $('open-menu').parentElement.classList.remove('open'); });
   $('btn-open-path').onclick = () => openPath($('open-path').value.trim());
   $('open-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') openPath($('open-path').value.trim()); });
+  $('btn-wokwi-import').onclick = () => importWokwi({ path: $('wokwi-path').value.trim() });
+  $('wokwi-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') importWokwi({ path: $('wokwi-path').value.trim() }); });
+  $('btn-wokwi-upload').onclick = () => $('wokwi-files').click();
+  $('wokwi-files').onchange = (e) => { uploadWokwi(e.target.files); e.target.value = ''; };
+  $('btn-wokwi-export').onclick = () => exportWokwi(false);
+  $('btn-wokwi-download').onclick = () => exportWokwi(true);
   $('btn-save').onclick = () => save(false);
   $('btn-saveas').onclick = () => save(true);
   $('btn-yaml').onclick = showYaml;

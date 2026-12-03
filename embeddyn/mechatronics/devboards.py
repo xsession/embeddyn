@@ -231,6 +231,21 @@ BOARDS: tuple[DevBoard, ...] = (
              notes="Classic ESP32; also stands in for the NodeMCU-32S until its board file exists. The demo is an "
                    "Arduino sketch (esp32/build.sh) that also shows the count on the OLED. Wi-Fi and Bluetooth are "
                    "not emulated."),
+    # AVR Arduino boards (the Renode fork's AVR core): what Wokwi projects mostly use. No demo firmware: choose
+    # an arduino-cli / PlatformIO build (.elf; an imported Wokwi project's .hex is converted, see gui/wokwi.py).
+    DevBoard("arduino_uno", "Arduino Uno R3", "ATmega328P", "arduino/arduino_uno", "uno", "usart0",
+             (Led("l", "portb", 5, color=ORANGE, label="L (D13)"),), demo=False,
+             firmware_kinds="ELF (arduino-cli compile --output-dir: the sketch .elf)",
+             notes="16 MHz, cycle-exact AVR core; Serial on USART0 (D0/D1). Pins: D0-D7 PD0-7, D8-D13 PB0-5, "
+                   "A0-A5 PC0-5."),
+    DevBoard("arduino_nano", "Arduino Nano", "ATmega328P", "arduino/arduino_nano", "nano", "usart0",
+             (Led("l", "portb", 5, color=ORANGE, label="L (D13)"),), demo=False,
+             firmware_kinds="ELF (arduino-cli compile --output-dir: the sketch .elf)",
+             notes="The Uno's chip and pin map in the Nano footprint (A6/A7 are analog only)."),
+    DevBoard("arduino_mega_2560", "Arduino Mega 2560", "ATmega2560", "arduino/arduino_mega_2560", "mega",
+             "usart0", (Led("l", "portb", 7, color=ORANGE, label="L (D13)"),), demo=False,
+             firmware_kinds="ELF (arduino-cli compile --output-dir: the sketch .elf)",
+             notes="16 MHz; Serial on USART0, Serial1-3 on USART1-3."),
 )
 
 BY_ID = {b.id: b for b in BOARDS}

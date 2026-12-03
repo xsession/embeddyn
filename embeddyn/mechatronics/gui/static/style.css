@@ -58,7 +58,7 @@ label { user-select: none; }
 .menu-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; }
 .menu-item:hover { background: var(--panel2); }
 .menu-item small { display: block; color: var(--muted); }
-.menu-row { display: flex; gap: 6px; padding: 4px; } .menu-row input { flex: 1; }
+.menu-row { display: flex; gap: 6px; padding: 4px; } .menu-row input { flex: 1; } .menu-row .spacer { flex: 1; }
 #window-picker { flex: none; }
 #window-menu { left: auto; right: 0; width: max-content; min-width: 132px; }
 #window-picker.open #window-menu { display: grid; gap: 4px; }

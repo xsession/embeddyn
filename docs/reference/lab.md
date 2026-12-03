@@ -117,6 +117,35 @@ missing modules and the process output.
 API: `GET /api/pins[?refresh=1]` (status; `refresh` checks the modules again), `POST /api/pins/start`,
 `POST /api/pins/stop`, `POST /api/pins/match {"parts": [...]}`.
 
+## Wokwi projects
+
+**Open ▾ ▸ Wokwi project** imports a [Wokwi](https://wokwi.com) project and exports a Lab project back
+(`gui/wokwi.py`, API `POST /api/wokwi/import` and `/api/wokwi/export`).
+
+- **Import:** give the project's folder (or its `diagram.json`) on this computer, or upload `diagram.json` and
+  `wokwi.toml` from the browser. The Lab traces the diagram's nets: a resistor passes a logic level through, a push
+  button joins its sides when pressed. Then it builds:
+
+  | Wokwi | Lab |
+  |---|---|
+  | `wokwi-arduino-uno`, `-nano`, `-mega` | the Arduino Uno R3, Nano, Mega 2560 dev boards (AVR core in Renode) |
+  | `wokwi-pi-pico`, `board-pi-pico-w` | Raspberry Pi Pico (a Pico W runs without radio) |
+  | `wokwi-esp32-devkit-v1`, `board-esp32-devkit-c-v4` | the classic ESP32 board (T-Beam; merged flash image) |
+  | an LED between a board pin and GND (or from the supply: active low) | an LED instrument on a GPIO output binding |
+  | a push button or slide switch between a board pin and GND (pull-up) or the supply | a switch on a GPIO input binding |
+
+  The firmware named in `wokwi.toml` becomes the board's firmware: `elf` if it is there, else `firmware`. An
+  Intel HEX for an AVR board is converted to an ELF in `.embeddyn/wokwi/`. Everything else, such as resistors,
+  sensors and displays without a Lab model, is kept with the whole diagram in `metadata.wokwi`. The Console lists
+  what was mapped, kept and doubtful. The project is new and unsaved: **Save** writes it as `.yaml` in the Wokwi
+  folder.
+- **Export:** **Export…** writes `diagram.json` and `wokwi.toml` into a folder; **Download** gives `diagram.json`.
+  The export starts from the imported diagram, so kept parts and wires come back unchanged. It then moves parts to
+  their Lab positions, leaves out parts deleted in the Lab, and adds boards, LEDs and switches built in the Lab
+  that are wired to a board's GPIO bindings. A board's own LEDs and buttons belong to the Wokwi board and are not
+  added twice. `wokwi.toml` keeps the imported settings (paths moved to the export folder) until the board gets
+  another firmware.
+
 ## Building a system
 
 **Dev boards** (first in the parts library) are whole development boards: dropping one adds the board running a

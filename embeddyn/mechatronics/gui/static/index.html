@@ -20,6 +20,16 @@
         <div id="example-list"></div>
         <div class="menu-title">Project file</div>
         <div class="menu-row"><input id="open-path" placeholder="/path/to/project.yaml"><button id="btn-open-path">Open</button></div>
+        <div class="menu-title">Wokwi project</div>
+        <div class="menu-row"><input id="wokwi-path" placeholder="/path/to/wokwi-project (folder or diagram.json)"
+          title="A Wokwi project on this computer: diagram.json, wokwi.toml and its firmware build"><button id="btn-wokwi-import">Import</button></div>
+        <div class="menu-row">
+          <button id="btn-wokwi-upload" title="Pick diagram.json (and wokwi.toml) from your files">Upload diagram.json…</button>
+          <input type="file" id="wokwi-files" accept=".json,.toml" multiple hidden>
+          <span class="spacer"></span>
+          <button id="btn-wokwi-export" title="Write diagram.json and wokwi.toml into a folder">Export…</button>
+          <button id="btn-wokwi-download" title="Download this project's diagram.json">Download</button>
+        </div>
       </div>
     </div>
     <button id="btn-save" title="Save (Ctrl+S)">Save</button>

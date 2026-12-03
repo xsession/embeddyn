@@ -358,6 +358,36 @@ def make_handler(state: LabState):
                 raise ValueError("open a .yaml project file")
             return load_graph(path)
 
+        def _post_wokwi_import(self, body: dict[str, Any]) -> dict[str, Any]:
+            """A Wokwi project as an unsaved Lab project: {path} of its folder (or diagram.json) on this computer,
+            or {diagram, toml, root, name} uploaded from the browser."""
+            from . import wokwi
+            if body.get("path"):
+                path = Path(str(body["path"])).expanduser()
+                if not path.is_absolute():
+                    path = Path(os.getcwd()) / path
+                diagram, toml, folder = wokwi.read_folder(path)
+                name = folder.name
+            else:
+                diagram, toml = body.get("diagram"), str(body.get("toml") or "")
+                folder = Path(str(body.get("root") or os.getcwd())).expanduser().resolve()
+                name = str(body.get("name") or "wokwi-project")
+            result = wokwi.import_project(diagram, toml, folder, name)
+            return {"graph": graph_from_raw(result["raw"], folder), "report": result["report"]}
+
+        def _post_wokwi_export(self, body: dict[str, Any]) -> dict[str, Any]:
+            """diagram.json (+ wokwi.toml) for the graph; written into {folder} when one is given."""
+            from . import wokwi
+            folder = None
+            if body.get("folder"):
+                folder = Path(str(body["folder"])).expanduser()
+                if not folder.is_absolute():
+                    folder = Path(body["graph"].get("root") or os.getcwd()) / folder
+            result = wokwi.export_project(body["graph"], folder)
+            if folder is not None:
+                result["written"] = wokwi.write_folder(folder, result)
+            return result
+
         def _post_new(self, body: dict[str, Any]) -> dict[str, Any]:
             root = Path(str(body.get("root") or os.getcwd())).expanduser().resolve()
             graph = graph_from_raw({"name": body.get("name") or "untitled", "step_seconds": 0.001,
