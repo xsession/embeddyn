@@ -60,7 +60,7 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        ". /media/riko/model_store/renode-merge/env.sh; cd /media/riko/model_store/GIT_/embeddyn && export TMPDIR=/dev/shm && exec /media/riko/model_store/embeddyn-venv/bin/python -m embeddyn mechatronics gui --port 8718"
+        ". /media/riko/model_store/renode-merge/env.sh; cd /media/riko/model_store/GIT_/embeddyn && export TMPDIR=/dev/shm EMBEDDYN_LOCAL_DATA_DIR=/dev/shm/lab-studio EMBEDDYN_PARTS_DIR=/dev/shm/lab-studio/parts && exec /media/riko/model_store/embeddyn-venv/bin/python -m embeddyn mechatronics gui --port 8718"
       ],
       "port": 8718
     },
@@ -72,6 +72,24 @@
         ". /media/riko/model_store/renode-merge/env.sh; cd /media/riko/model_store/GIT_/embeddyn && export TMPDIR=/media/riko/model_store/tmp && exec /media/riko/model_store/embeddyn-venv/bin/python -m embeddyn mechatronics gui examples/mechatronics/giga-display-lab.yaml --port 8722"
       ],
       "port": 8722
+    },
+    {
+      "name": "embeddyn-studio",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /media/riko/model_store/GIT_/embeddyn && export TMPDIR=/dev/shm EMBEDDYN_LOCAL_DATA_DIR=/dev/shm/embeddyn-studio && exec /media/riko/model_store/embeddyn-venv/bin/python -m embeddyn.local.cli run --port 9010 --no-open-browser"
+      ],
+      "port": 9010
+    },
+    {
+      "name": "embeddyn-studio-static",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd /media/riko/model_store/GIT_/embeddyn/embeddyn/local/static && exec python3 -m http.server 9011 --bind 127.0.0.1"
+      ],
+      "port": 9011
     }
   ]
 }
