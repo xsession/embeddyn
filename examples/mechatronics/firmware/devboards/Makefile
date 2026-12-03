@@ -10,7 +10,7 @@ COMMON = common/startup.c common/demo.c
 # board:  source(s, + between)  cpu  flash-origin flash-length  ram-origin ram-length  [defines; DELAY scales the blink to the
 # emulated clock: about half a second of virtual time per LED change]
 BOARDS = nucleo_l476rg nucleo_l476rg_iks01a2 stm32l496g_disco stm32l0538_disco arduino_uno_q nrf52840_supermini raspberry_pi_pico \
-         samd10_xplained_mini lp_mspm0g3507 ek_lm3s2965 lpcxpresso812 frdm_kl05z sk_s7g2 ch32v003_board launchxl_f28069m yrpbrl78g13
+         samd10_xplained_mini lp_mspm0g3507 lp_mspm0c1104 ek_lm3s2965 lpcxpresso812 frdm_kl05z sk_s7g2 ch32v003_board launchxl_f28069m yrpbrl78g13
 nucleo_l476rg        = stm32.c      cortex-m4     0x08000000 1024K 0x20000000 96K  -DBOARD_NUCLEO_L476RG
 nucleo_l476rg_iks01a2 = stm32.c+iks01a2.c cortex-m4 0x08000000 1024K 0x20000000 96K -DBOARD_NUCLEO_L476RG
 stm32l496g_disco     = stm32.c+lcd_l496.c cortex-m4     0x08000000 1024K 0x20000000 256K -DBOARD_STM32L496G_DISCO
@@ -20,6 +20,7 @@ nrf52840_supermini   = nrf52840.c   cortex-m4     0x00000000 1024K 0x20000000 25
 raspberry_pi_pico    = rp2040.c     cortex-m0plus 0x10000000 2048K 0x20000000 256K -DDELAY=120000
 samd10_xplained_mini = samd10.c     cortex-m0plus 0x00000000 16K   0x20000000 4K   -DDELAY=15000
 lp_mspm0g3507        = mspm0g3507.c cortex-m0plus 0x00000000 128K  0x20200000 32K  -DDELAY=150000
+lp_mspm0c1104        = mspm0c1104.c cortex-m0plus 0x00000000 16K   0x20000000 1K   -DDELAY=110000
 ek_lm3s2965          = lm3s2965.c   cortex-m3     0x00000000 256K  0x20000000 64K  -DDELAY=200000
 lpcxpresso812        = lpc812.c     cortex-m0plus 0x00000000 16K   0x10000000 4K
 frdm_kl05z           = mkl05z.c     cortex-m0plus 0x00000000 32K   0x1FFFFC00 4K

@@ -194,6 +194,14 @@ CI should treat `dirty`, `drift`, and `missing` as errors unless it is intention
 
 This removes the old behavior where a routine resource acquisition could silently consume a different `main` revision on different machines.
 
+## Case-insensitive filesystem collisions
+
+Some upstream dependency repositories contain paths that differ only by letter case. Such trees cannot be represented cleanly on the default Windows and macOS filesystems: one path overwrites the other and Git reports a permanently dirty worktree.
+
+A project can declare duplicate directories to omit only on case-insensitive filesystems with `case_insensitive_skip` in `embeddyn.yml`. Embeddyn uses this for the legacy uppercase duplicate SoC directories in `embeddyn-resources`; the lowercase directories remain available and are the canonical names referenced by the resource metadata. The skip bits are local to each checkout and are not applied on case-sensitive filesystems.
+
+If an existing pre-fix checkout is already dirty because of these collisions, preserve any intentional local edits first (for example with `git stash` in the dependency checkout), then run `python bootstrap.py sync --profile studio --force` once. Subsequent synchronization is clean and does not require `--force`.
+
 ## Manifest policy
 
 For release-quality changes:

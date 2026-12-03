@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+import embeddyn.dependency_manager as dependency_manager
 from embeddyn.dependency_manager import (
     DependencyError,
     load_lock,
@@ -54,20 +55,26 @@ def advance_remote(seed: Path, text: str) -> str:
     return git(seed, "rev-parse", "HEAD")
 
 
-def write_manifest(root: Path, remote: Path, *, path: str = "deps/demo") -> Path:
+def write_manifest(
+    root: Path,
+    remote: Path,
+    *,
+    path: str = "deps/demo",
+    project_fields: dict | None = None,
+) -> Path:
+    project = {
+        "name": "demo",
+        "path": path,
+        "url": str(remote),
+        "revision": "main",
+        "groups": ["core"],
+    }
+    project.update(project_fields or {})
     manifest = {
         "manifest": {
             "version": 1,
             "profiles": {"full": {"groups": ["core"], "python_extras": []}},
-            "projects": [
-                {
-                    "name": "demo",
-                    "path": path,
-                    "url": str(remote),
-                    "revision": "main",
-                    "groups": ["core"],
-                }
-            ],
+            "projects": [project],
         }
     }
     target = root / "embeddyn.yml"
@@ -157,3 +164,53 @@ def test_lock_url_change_requires_explicit_update(tmp_path: Path) -> None:
 
     with pytest.raises(DependencyError, match="lock URL"):
         sync_projects(projects, root=root, lock_data=lock)
+
+
+def test_case_insensitive_colliding_paths_are_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seed, remote, _ = make_remote(tmp_path)
+    (seed / "case").mkdir()
+    (seed / "case/config.txt").write_text("lowercase canonical\n", encoding="utf-8")
+    git(seed, "add", "case/config.txt")
+    upper_blob = subprocess.run(
+        ["git", "-C", str(seed), "hash-object", "-w", "--stdin"],
+        input="uppercase duplicate\n",
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=True,
+    ).stdout.strip()
+    git(seed, "update-index", "--add", "--cacheinfo", f"100644,{upper_blob},Case/config.txt")
+    tree = git(seed, "write-tree")
+    parent = git(seed, "rev-parse", "HEAD")
+    collision_commit = subprocess.run(
+        ["git", "-C", str(seed), "commit-tree", tree, "-p", parent],
+        input="add case-colliding duplicate\n",
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=True,
+    ).stdout.strip()
+    git(seed, "update-ref", "refs/heads/main", collision_commit)
+    git(seed, "push", "origin", "main")
+
+    root = tmp_path / "workspace"
+    root.mkdir()
+    data = load_manifest(write_manifest(root, remote, project_fields={"case_insensitive_skip": ["Case"]}))
+    projects = projects_from_manifest(data, root=root, profile="full")
+    monkeypatch.setattr(dependency_manager, "filesystem_case_insensitive", lambda path: True)
+
+    lock, _ = sync_projects(projects, root=root, lock_data={"lock": {"version": 1, "projects": {}}})
+    checkout = root / "deps/demo"
+    assert (checkout / "case/config.txt").read_text(encoding="utf-8") == "lowercase canonical\n"
+    entries = git(checkout, "ls-files", "-v")
+    assert "S Case/config.txt" in entries
+    assert "H case/config.txt" in entries
+    assert git(checkout, "status", "--porcelain") == ""
+
+    sync_projects(projects, root=root, lock_data=lock)
+    assert git(checkout, "status", "--porcelain") == ""
+
+    (checkout / "case/config.txt").write_text("uppercase duplicate\n", encoding="utf-8")
+    sync_projects(projects, root=root, lock_data=lock, force=True)
+    assert (checkout / "case/config.txt").read_text(encoding="utf-8") == "lowercase canonical\n"
+    assert git(checkout, "status", "--porcelain") == ""

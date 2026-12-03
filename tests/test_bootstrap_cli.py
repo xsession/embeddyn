@@ -82,6 +82,29 @@ def test_cli_sync_then_status_uses_generated_lock(tmp_path: Path) -> None:
     assert "locked" in status.stdout
 
 
+def test_cli_bootstrap_options_imply_bootstrap_command(tmp_path: Path) -> None:
+    manifest, _ = _fixture_manifest(tmp_path)
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(BOOTSTRAP),
+            "--manifest",
+            str(manifest),
+            "--profile",
+            "full",
+            "--no-python",
+            "--no-sync",
+            "--skip-doctor",
+        ],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Bootstrap complete" in result.stdout
+
+
 def test_cli_help_exposes_west_style_commands() -> None:
     result = subprocess.run(
         [sys.executable, str(BOOTSTRAP), "--help"],

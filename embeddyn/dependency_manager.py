@@ -14,6 +14,7 @@ import os
 import shutil
 import stat
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
@@ -38,6 +39,7 @@ class Project:
     groups: tuple[str, ...]
     submodule: bool = False
     recursive: bool = False
+    case_insensitive_skip: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -111,6 +113,13 @@ def validate_manifest(manifest: Mapping[str, Any], root: Path) -> None:
         groups = raw.get("groups", [])
         if not isinstance(groups, list) or not all(isinstance(g, str) and g for g in groups):
             raise DependencyError(f"Project groups must be a string list: {name}")
+        collision_skip = raw.get("case_insensitive_skip", [])
+        if not isinstance(collision_skip, list) or not all(isinstance(item, str) and item for item in collision_skip):
+            raise DependencyError(f"Project case_insensitive_skip must be a string list: {name}")
+        for item in collision_skip:
+            item_path = Path(item)
+            if item_path.is_absolute() or ".." in item_path.parts:
+                raise DependencyError(f"Project case_insensitive_skip path must stay inside the checkout: {name}: {item}")
 
     profiles = manifest.get("profiles", {})
     if not isinstance(profiles, dict):
@@ -163,6 +172,7 @@ def projects_from_manifest(
                 groups=groups,
                 submodule=bool(raw.get("submodule", False)),
                 recursive=bool(raw.get("recursive", False)),
+                case_insensitive_skip=tuple(raw.get("case_insensitive_skip", [])),
             )
         )
     unknown = selected_names - known_names
@@ -255,6 +265,62 @@ def _verify_origin(project: Project) -> None:
         raise DependencyError(
             f"{project.name}: origin mismatch. Expected {project.url!r}, found {origin!r}"
         )
+
+
+def filesystem_case_insensitive(path: Path) -> bool:
+    """Probe whether the filesystem containing *path* folds filename case."""
+    base = path
+    while not base.exists() and base != base.parent:
+        base = base.parent
+    fd, probe_name = tempfile.mkstemp(prefix="EmbeddynCaseProbe-", dir=base)
+    os.close(fd)
+    probe = Path(probe_name)
+    try:
+        return probe.with_name(probe.name.swapcase()).exists()
+    finally:
+        probe.unlink(missing_ok=True)
+
+
+def _case_insensitive_skip_files(project: Project, commit: str) -> list[str]:
+    if not project.case_insensitive_skip or not filesystem_case_insensitive(project.path.parent):
+        return []
+    entries: set[str] = set()
+    for prefix in project.case_insensitive_skip:
+        proc = _git(
+            project.path,
+            "ls-tree",
+            "-r",
+            "--name-only",
+            commit,
+            "--",
+            prefix,
+            capture=True,
+        )
+        entries.update(line for line in proc.stdout.splitlines() if line)
+    return sorted(entries)
+
+
+def _case_insensitive_repair_files(project: Project, commit: str, skipped: list[str]) -> list[str]:
+    if not skipped:
+        return []
+    proc = _git(project.path, "ls-tree", "-r", "--name-only", commit, capture=True)
+    groups: dict[str, list[str]] = {}
+    for path in proc.stdout.splitlines():
+        if path:
+            groups.setdefault(path.lower(), []).append(path)
+    skipped_set = set(skipped)
+    repairs: set[str] = set()
+    for paths in groups.values():
+        if len(paths) > 1 and any(path in skipped_set for path in paths):
+            repairs.update(path for path in paths if path not in skipped_set)
+    return sorted(repairs)
+
+
+def _apply_case_insensitive_skip(project: Project, commit: str) -> list[str]:
+    entries = _case_insensitive_skip_files(project, commit)
+    for index in range(0, len(entries), 100):
+        _git(project.path, "update-index", "--skip-worktree", *entries[index : index + 100])
+    return _case_insensitive_repair_files(project, commit, entries)
 
 
 def tree_digest(path: Path) -> str:
@@ -360,6 +426,9 @@ def _resolve_and_checkout(project: Project, revision: str, *, force: bool) -> st
         checkout_args.append("--force")
     checkout_args.append(commit)
     _git(project.path, *checkout_args)
+    repair_files = _apply_case_insensitive_skip(project, commit)
+    for index in range(0, len(repair_files), 100):
+        _git(project.path, "checkout", "--force", "HEAD", "--", *repair_files[index : index + 100])
     if project.recursive:
         _git(project.path, "submodule", "sync", "--recursive")
         _git(project.path, "submodule", "update", "--init", "--recursive")

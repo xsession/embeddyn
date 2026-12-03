@@ -26,6 +26,7 @@ blink, and the sliders change what the sensors measure while it runs.
 | Raspberry Pi Pico | RP2040 | LED (GPIO25) | — | UART0 | — | yes |
 | SAMD10 Xplained Mini | ATSAMD10D14AM | LED0 | SW0 | SERCOM2 | — | yes |
 | LP-MSPM0G3507 | MSPM0G3507 | LED1, LED2 RGB | S2, S1 | UART0 | — | yes |
+| LP-MSPM0C1104 | MSPM0C1104 | LED1 | S1 | UART0 | — | yes |
 | EK-LM3S2965 | LM3S2965 | status | select | UART0 | OLED 128×96 (SSD1329) | yes |
 | LPCXpresso LPC812 | LPC812M101 | RGB | SW1 | USART0 | — | yes |
 | FRDM-KL05Z | MKL05Z32 | RGB | — | UART0 | — | yes |

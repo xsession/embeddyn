@@ -175,6 +175,11 @@ BOARDS: tuple[DevBoard, ...] = (
              (Button("s2", "iomux", 53, active_low=True, label="S2 (PB21)"),
               Button("s1", "iomux", 18, label="S1 (PA18)")),
              notes="XDS110 back-channel UART on UART0 (PA10/PA11)."),
+    DevBoard("lp_mspm0c1104", "LP-MSPM0C1104 LaunchPad", "MSPM0C1104", "ti/lp_mspm0c1104", "mspm0c1104", "uart0",
+             (Led("led1", "iomux", 22, color=RED, label="LED1 (PA22)"),),
+             (Button("s1", "iomux", 16, active_low=True, label="S1 (PA16)"),),
+             notes="XDS110 back-channel UART on UART0 (PA17/PA18). GPIOA is the only port; "
+                   "the C1103 is the same part with 8 KB flash."),
     DevBoard("ek_lm3s2965", "EK-LM3S2965", "LM3S2965", "ti/ek-lm3s2965", "lm3s2965", "uart0",
              (Led("status", "gpioPortG", 2, color=GREEN, label="status LED (PG2)"),),
              (Button("select", "gpioPortG", 4, active_low=True, label="select (PG4)"),),

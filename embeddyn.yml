@@ -72,6 +72,16 @@
         "revision": "main",
         "groups": [
           "core"
+        ],
+        "case_insensitive_skip": [
+          "zephyr-data/socs/CY8C6244LQI_S4D92",
+          "zephyr-data/socs/CY8C624ABZI_S2D44",
+          "zephyr-data/socs/CYBLE_416045_02",
+          "zephyr-data/socs/stm32f030X8",
+          "zephyr-data/socs/stm32f302Xc",
+          "zephyr-data/socs/stm32f303Xc",
+          "zephyr-data/socs/stm32f401Xc",
+          "zephyr-data/socs/stm32f411Xe"
         ]
       },
       {

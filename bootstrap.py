@@ -754,6 +754,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     if not argv:
         argv = ["bootstrap"]
+    elif argv[0].startswith("-") and argv[0] not in {"-h", "--help", "--version"}:
+        argv = ["bootstrap", *argv]
     args = parser.parse_args(argv)
     if not hasattr(args, "func"):
         parser.print_help()

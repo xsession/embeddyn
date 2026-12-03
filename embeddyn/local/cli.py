@@ -4,6 +4,8 @@ import json
 from dataclasses import asdict
 import os
 import sys
+import urllib.error
+import urllib.request
 import webbrowser
 from pathlib import Path
 from threading import Timer
@@ -14,6 +16,18 @@ import typer
 from .config import LocalConfig
 from .firmware import FirmwareAnalyzer
 from .store import LocalStore
+
+
+def _studio_running(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(f"{url}/api/health", timeout=0.8) as response:
+            if response.status != 200:
+                return False
+            payload = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError, urllib.error.URLError):
+        return False
+    return payload.get("status") == "ok" and "catalog" in payload
+
 
 studio_app = typer.Typer(
     name="studio",
@@ -51,6 +65,11 @@ def run_studio(
     if config.allow_remote and config.api_token:
         typer.echo(f"Remote API token: {config.api_token}")
     url = f"http://{host if host not in {'0.0.0.0', '::'} else '127.0.0.1'}:{port}"
+    if _studio_running(url):
+        typer.echo(f"Embeddyn Studio is already running at {url}")
+        if open_browser:
+            webbrowser.open(url)
+        return
     if open_browser:
         Timer(0.8, lambda: webbrowser.open(url)).start()
     uvicorn.run(create_app(config), host=config.host, port=config.port, log_level="info")
