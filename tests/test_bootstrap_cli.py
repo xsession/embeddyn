@@ -116,3 +116,41 @@ def test_cli_help_exposes_west_style_commands() -> None:
     assert result.returncode == 0
     for command in ("sync", "update", "status", "lock", "freeze", "doctor"):
         assert command in result.stdout
+
+
+def _bootstrap_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bootstrap_under_test", BOOTSTRAP)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _archive(entries):
+    import io
+    import tarfile
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        for name, link, kind in entries:
+            info = tarfile.TarInfo(name)
+            info.type = kind
+            info.linkname = link
+            archive.addfile(info, io.BytesIO(b"") if kind == tarfile.REGTYPE else None)
+    buffer.seek(0)
+    return tarfile.open(fileobj=buffer)
+
+
+def test_python_archive_links_inside_the_archive_are_accepted(tmp_path):
+    """python-build-standalone ships terminfo symlinks like 1/1178 -> ../a/adm1178."""
+    import tarfile
+    import pytest
+    bootstrap = _bootstrap_module()
+    safe = _archive([("python/share/terminfo/a/adm1178", "", tarfile.REGTYPE),
+                     ("python/share/terminfo/1/1178", "../a/adm1178", tarfile.SYMTYPE),
+                     ("python/lib/hard", "python/share/terminfo/a/adm1178", tarfile.LNKTYPE)])
+    assert len(list(bootstrap.safe_tar_members(safe, tmp_path))) == 3
+    for unsafe in [("python/x", "../../etc/passwd", tarfile.SYMTYPE), ("python/x", "/etc/passwd", tarfile.SYMTYPE),
+                   ("x", "../y", tarfile.SYMTYPE), ("python/x", "../outside", tarfile.LNKTYPE)]:
+        with pytest.raises(bootstrap.DependencyError, match="Unsafe archive link target"):
+            list(bootstrap.safe_tar_members(_archive([unsafe]), tmp_path))

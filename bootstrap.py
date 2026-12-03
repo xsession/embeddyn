@@ -22,6 +22,7 @@ import inspect
 import json
 import os
 import platform
+import posixpath
 import shlex
 import shutil
 import subprocess
@@ -158,8 +159,12 @@ def safe_tar_members(archive: tarfile.TarFile, destination: Path):
         if os.path.commonpath((str(destination), str(target))) != str(destination):
             raise DependencyError(f"Archive member escapes extraction directory: {member.name}")
         if member.issym() or member.islnk():
+            # A symlink is relative to its own folder, a hard link to the archive root. Relative targets with ".."
+            # are fine (python/share/terminfo/1/1178 -> ../a/adm1178) as long as they stay inside the archive.
             link_name = PurePosixPath(member.linkname)
-            if link_name.is_absolute() or ".." in link_name.parts:
+            base = member_name.parent if member.issym() else PurePosixPath()
+            resolved = posixpath.normpath(str(base / link_name))
+            if link_name.is_absolute() or resolved == ".." or resolved.startswith("../"):
                 raise DependencyError(f"Unsafe archive link target: {member.name} -> {member.linkname}")
         yield member
 
