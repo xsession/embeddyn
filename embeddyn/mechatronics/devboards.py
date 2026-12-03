@@ -553,7 +553,33 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--write-vscode", type=Path, nargs="?", const=Path(".vscode/launch.json"), default=None,
                    help="add the configuration to this launch.json (default .vscode/launch.json)")
     d.add_argument("--run", action="store_true", help="start Renode now instead of printing the command line")
+    s = sub.add_parser("setup", help="emulation environment of a firmware project: env.sh, debug.sh, gdb.sh, "
+                                     "VS Code tasks + cortex-debug launch, and a Lab project (lab.yaml)")
+    s.add_argument("board")
+    s.add_argument("project", type=Path, help="the firmware project folder")
+    s.add_argument("--elf", required=True, help="the firmware ELF, relative to the project (e.g. build/app.elf)")
+    s.add_argument("--pinout", type=Path, default=None, help="Pin Configurator project (.zpinproj): its pins "
+                                                             "become Lab parts")
+    s.add_argument("--port", type=int, default=3333)
+    s.add_argument("--build", default=None, help="the build command of the VS Code build task (default: "
+                                                 "./build.sh, generated for CMake projects)")
+    s.add_argument("--svd", default=None, help="CMSIS-SVD file for cortex-debug's peripheral view")
+    s.add_argument("--force", action="store_true", help="also rewrite env.sh, build.sh and lab.yaml")
     a = ap.parse_args(argv)
+    if a.command == "setup":
+        from .emusetup import setup as emu_setup
+        report = emu_setup(a.board, a.project, a.elf, pinout=a.pinout, port=a.port, build_command=a.build,
+                           svd=a.svd, force=a.force)
+        print(f"{report['board']} emulation set up in {report['project']}")
+        for name in report["written"]:
+            print(f"  wrote {name}")
+        for name in report["kept"]:
+            print(f"  kept  {name} (yours; --force rewrites it)")
+        for note in report["notes"]:
+            print(f"  note: {note}")
+        print("\nnext: build the firmware, then F5 in VS Code (or ./debug.sh + ./gdb.sh), "
+              "or open lab.yaml in the embeddyn Lab")
+        return 0
     if a.command == "list":
         for b in BOARDS:
             print(f"{b.id:22s} {b.name:32s} {b.mcu:16s} {'demo' if b.demo else '-'}")
