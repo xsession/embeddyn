@@ -565,7 +565,21 @@ def main(argv: list[str] | None = None) -> int:
                                                  "./build.sh, generated for CMake projects)")
     s.add_argument("--svd", default=None, help="CMSIS-SVD file for cortex-debug's peripheral view")
     s.add_argument("--force", action="store_true", help="also rewrite env.sh, build.sh and lab.yaml")
+    u = sub.add_parser("user-env", help="write ~/.config/embeddyn/env.sh: Renode and toolchain paths for run.sh, "
+                                        "embeddyn-lab and firmware projects")
+    u.add_argument("--renode", default=None, help="the Renode executable, when it is not on PATH or in RENODE_BIN")
     a = ap.parse_args(argv)
+    if a.command == "user-env":
+        from .emusetup import write_user_env
+        path, values = write_user_env(a.renode)
+        print(f"wrote {path}")
+        for key, value in values.items():
+            print(f"  {key}={value}")
+        if "RENODE_BIN" not in values:
+            print("  Renode not found: pass --renode /path/to/renode", file=sys.stderr)
+            return 1
+        print("restart the Lab (./run.sh) to use it")
+        return 0
     if a.command == "setup":
         from .emusetup import setup as emu_setup
         pinout = a.pinout

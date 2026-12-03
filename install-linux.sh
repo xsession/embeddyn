@@ -135,8 +135,10 @@ if [ "$source" = "checkout" ]; then
   [ -d "$user_config/pip" ] && ln -s "$user_config/pip" "$build_config/pip"
   XDG_CONFIG_HOME="$build_config" "$venv/bin/python" -m pip install -e "${here}[studio,pins]" || { rm -rf "$build_config"; exit 1; }
   rm -rf "$build_config"
-  printf '#!/bin/sh\nexec "%s" -m embeddyn "$@"\n' "$venv/bin/python" > "$bin_dir/embeddyn"
-  printf '#!/bin/sh\nexec "%s" -m embeddyn lab --open "$@"\n' "$venv/bin/python" > "$bin_dir/embeddyn-lab"
+  # the launchers load this user's tool paths (Renode, toolchains: `embeddyn ... devboards user-env`)
+  load='e="${XDG_CONFIG_HOME:-$HOME/.config}/embeddyn/env.sh"; [ -f "$e" ] && . "$e"'
+  printf '#!/bin/sh\n%s\nexec "%s" -m embeddyn "$@"\n' "$load" "$venv/bin/python" > "$bin_dir/embeddyn"
+  printf '#!/bin/sh\n%s\nexec "%s" -m embeddyn lab --open "$@"\n' "$load" "$venv/bin/python" > "$bin_dir/embeddyn-lab"
   chmod 0755 "$bin_dir/embeddyn" "$bin_dir/embeddyn-lab"
   write_desktop_entry embeddyn-lab "$bin_dir/embeddyn-lab" "Mechatronic co-simulation and embedded emulation lab (opens in the browser)"
   version="$("$venv/bin/python" -c 'from importlib.metadata import version; print(version("embeddyn"))')"

@@ -40,7 +40,10 @@ reverse proxy in front of it before it leaves a trusted network.
 
 The first run installs Python 3.10+ if it is missing (brew, apt, dnf, pacman, zypper; winget on Windows), runs
 `bootstrap.py bootstrap --profile studio --no-sync` (a `.venv` with the `studio` and `pins` extras) and fetches the
-`externals/pin_configurator` submodule. `EMBEDDYN_PYTHON` uses another Python environment instead; `EMBEDDYN_PORT`
+`externals/pin_configurator` submodule. It loads this user's tool paths from `~/.config/embeddyn/env.sh` (Renode and
+its own environment script, Arm toolchain, SDKs); write that file once with
+`python -m embeddyn.mechatronics.devboards user-env [--renode /path/to/renode]`, or the Emulation workspace and the
+dev boards report Renode as missing. `EMBEDDYN_PYTHON` uses another Python environment instead; `EMBEDDYN_PORT`
 another port. `start.sh` / `start.bat` still work and call `run`.
 
 ## Installer scripts

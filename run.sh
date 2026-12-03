@@ -10,6 +10,10 @@
 # pin configurator submodule. EMBEDDYN_PYTHON picks another Python environment; EMBEDDYN_PORT another port.
 set -euo pipefail
 cd "$(dirname "$0")"
+# this user's tool paths (Renode, toolchains): python -m embeddyn.mechatronics.devboards user-env
+user_env="${XDG_CONFIG_HOME:-$HOME/.config}/embeddyn/env.sh"
+# shellcheck disable=SC1090
+[ -f "$user_env" ] && . "$user_env"
 
 CHECK=0
 PROFILE="${EMBEDDYN_PROFILE:-studio}"

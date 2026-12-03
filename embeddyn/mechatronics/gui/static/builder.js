@@ -57,6 +57,7 @@ function edit(spec, dirty = true) {
   b.result = null;
   b.dirty = dirty;
   for (const key of ['id', 'name', 'category', 'domain', 'icon', 'description']) $(`bd-${key}`).value = spec[key] ?? '';
+  showFirmwareHint();
   renderTables();
   renderPreview();
   drawResult();
@@ -161,6 +162,12 @@ function renderPreview() {
 
 function readIdentity() {
   for (const key of ['id', 'name', 'category', 'domain', 'icon', 'description']) b.spec[key] = $(`bd-${key}`).value.trim();
+  showFirmwareHint();
+}
+
+// "firmware" is only the part's domain: point to where firmware files are run
+function showFirmwareHint() {
+  $('bd-firmware-hint').classList.toggle('hidden', $('bd-domain').value !== 'firmware');
 }
 
 async function runTest() {

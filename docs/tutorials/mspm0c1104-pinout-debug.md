@@ -200,6 +200,7 @@ library and wire them to the board's signals to look closer.
 
 | Symptom | Cause, fix |
 |---|---|
+| Emulation workspace or status bar: *renode missing* | the Lab's shell has no `RENODE_BIN`: `python -m embeddyn.mechatronics.devboards user-env --renode /path/to/renode` writes `~/.config/embeddyn/env.sh`, which `run.sh` loads; restart the Lab |
 | `dotnet: command not found` when Renode starts | Renode's env script was not sourced: set `RENODE_ENV` in `env.sh` to the `env.sh` of the Renode build |
 | F5 waits, nothing connects | another Renode still holds :3333: run the task *renode: stop*, or `pkill -f "StartGdbServer 3333"` |
 | `break main` never hits | that Renode was already running (an earlier gdb started it): restart `debug.sh` |

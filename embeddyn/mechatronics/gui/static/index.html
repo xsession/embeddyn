@@ -594,6 +594,10 @@
         <label>Domain <select id="bd-domain"></select></label>
         <label>Icon <select id="bd-icon"><option>chip</option><option>motor</option><option>gear</option><option>servo</option><option>sensor</option><option>box</option></select></label>
         <label class="wide">Description <input id="bd-description"></label>
+        <div id="bd-firmware-hint" class="note wide hidden">This builds an equation model in the firmware domain
+          (a software controller, for example); it runs no binary. To run a firmware file (.elf), add a board from
+          <b>Dev boards</b> in Design and set its <b>Firmware</b> field in the inspector, or use
+          <b>Pins ▸ Firmware project: emulation setup</b>.</div>
       </fieldset>
       <fieldset><legend>Input pins</legend><div id="bd-inputs"></div></fieldset>
       <fieldset><legend>Output pins</legend><div id="bd-outputs"></div></fieldset>
