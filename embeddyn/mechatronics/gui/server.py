@@ -358,6 +358,21 @@ def make_handler(state: LabState):
                 raise ValueError("open a .yaml project file")
             return load_graph(path)
 
+        def _post_emusetup(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Emulation environment of a firmware project (emusetup.setup): env.sh, debug.sh, gdb.sh, VS Code
+            tasks + cortex-debug launch and lab.yaml. Body: {board, project, elf, pinout?, port?, build?, force?}."""
+            from ..emusetup import setup
+            pinout = str(body.get("pinout") or "").strip()
+            project = Path(str(body["project"])).expanduser()
+            if pinout and not Path(pinout).expanduser().is_absolute():
+                pinout = str(project / pinout)
+            try:
+                return setup(str(body["board"]), project, str(body["elf"]), pinout=Path(pinout).expanduser() if pinout
+                             else None, port=int(body.get("port") or 3333), build_command=body.get("build") or None,
+                             force=bool(body.get("force")))
+            except FileNotFoundError as error:
+                raise ValueError(str(error)) from error
+
         def _post_wokwi_import(self, body: dict[str, Any]) -> dict[str, Any]:
             """A Wokwi project as an unsaved Lab project: {path} of its folder (or diagram.json) on this computer,
             or {diagram, toml, root, name} uploaded from the browser."""

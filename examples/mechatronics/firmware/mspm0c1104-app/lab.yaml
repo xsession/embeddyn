@@ -10,7 +10,7 @@ instances:
       launch: true
       machine: mspm0c1104
       port: auto
-      script: ../../renode/devboards/lp_mspm0c1104.resc
+      script: renode/lab.resc
       firmware: build/lp_mspm0c1104.elf
       board: lp_mspm0c1104
       variables:
@@ -42,10 +42,10 @@ instances:
         direction: output
         label: PWM (PA2, TIMA0 CCP0 duty)
       - signal: mspm0c1104.pot
-        object: sysbus.adc0
-        property: adc
-        channel: 2
-        scale: 1000000.0
+        object: sysbus
+        property: sysbus
+        address: 4034920448
+        float32: true
         direction: input
         label: POT (PA25, ADC0 channel 2, volts)
       uarts:
@@ -125,6 +125,8 @@ metadata:
       - name: value
         direction: out
         unit: ''
+      channels:
+        value: mspm0c1104.s1
     - id: mspm0c1104_console
       kind: instrument
       part: serial_monitor

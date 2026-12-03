@@ -20,6 +20,12 @@ VS Code + cortex-debug ──> arm-none-eabi-gdb ──TCP :3333──> Renode G
   steps are exact, and virtual time only advances while the CPU runs — stopping at a breakpoint freezes
   the timers and the UART exactly where they were.
 
+!!! tip "A firmware project of your own"
+    `python -m embeddyn.mechatronics.devboards setup <board> <project> --elf build/app.elf [--pinout x.zpinproj]`
+    sets up a whole project at once: `debug.sh`, `gdb.sh`, VS Code tasks that start and stop Renode around the
+    session, the cortex-debug configuration and a Lab project. See
+    [tutorial 13](../tutorials/mspm0c1104-pinout-debug.md).
+
 ## Step 1 — generate the VS Code configuration
 
 ```bash

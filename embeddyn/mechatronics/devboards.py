@@ -568,7 +568,10 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.command == "setup":
         from .emusetup import setup as emu_setup
-        report = emu_setup(a.board, a.project, a.elf, pinout=a.pinout, port=a.port, build_command=a.build,
+        pinout = a.pinout
+        if pinout is not None and not pinout.exists() and (a.project / pinout).exists():
+            pinout = a.project / pinout                  # relative to the project, like --elf
+        report = emu_setup(a.board, a.project, a.elf, pinout=pinout, port=a.port, build_command=a.build,
                            svd=a.svd, force=a.force)
         print(f"{report['board']} emulation set up in {report['project']}")
         for name in report["written"]:

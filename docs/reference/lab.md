@@ -104,6 +104,11 @@ localhost port, runs its `run.py`, waits until `/api/boards` answers and shows i
 (**⧉ Window** opens it in a browser window of its own). It stops with **Stop** or with the Lab. Its page calls
 absolute `/api/...` paths, so it is framed rather than proxied.
 
+Below them, **Firmware project: emulation setup** runs the setup builder (`emusetup.py`, also
+`python -m embeddyn.mechatronics.devboards setup`) for a firmware folder: Renode debug scripts, VS Code tasks and the
+cortex-debug launch, and `lab.yaml`, which **Open lab.yaml** opens here
+([tutorial 13](../tutorials/mspm0c1104-pinout-debug.md)).
+
 The side panel lists the configurator's board packages that fit the dev boards of the open project, best first: the
 package letter of an STM32 part number picks the pin count (STM32L476**R**G: `stm32l476_lqfp64`); click one to copy
 its name for the configurator's board list. It also shows where the configurator was found, the Python that runs it,

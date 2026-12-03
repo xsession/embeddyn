@@ -16,6 +16,7 @@ Each tutorial adds one capability, using an example that ships in `examples/mech
 | 10 | [Verifying a model](verification.md) | energy balance, convergence, golden files, scenarios | nothing |
 | 11 | [Building and running in the Lab](lab.md) | the GUI: parts, wires, instruments, 3-D | nothing |
 | 12 | [Adding a new MCU to the Lab](add_new_mcu.md) | Renode platforms, dev-board parts, demo firmware | arm-none-eabi-gcc (Renode to run) |
+| 13 | [From pinout to debugger: LP-MSPM0C1104](mspm0c1104-pinout-debug.md) | pin configurator, DriverLib project, emulation setup, cortex-debug in Renode, the firmware in the Lab | MSPM0 SDK, Arm GCC + gdb, Renode, VS Code |
 
 ```mermaid
 flowchart LR

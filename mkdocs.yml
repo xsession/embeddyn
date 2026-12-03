@@ -101,6 +101,7 @@ nav:
       - 10 · Verifying a model: tutorials/verification.md
       - 11 · Building and running in the Lab: tutorials/lab.md
       - 12 · Adding a new MCU to the Lab: tutorials/add_new_mcu.md
+      - 13 · From pinout to debugger (MSPM0C1104): tutorials/mspm0c1104-pinout-debug.md
   - Theory of operation:
       - theory/index.md
       - System model: theory/system-model.md

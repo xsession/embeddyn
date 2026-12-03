@@ -166,9 +166,12 @@ def _configurator_pins(board_id: str) -> dict[str, str]:
 
 
 def pinout_parts(b: devboards.DevBoard, node: str, assignments: list[dict[str, Any]],
-                 builtin: dict[tuple[str, int], str]) -> tuple[list[dict], dict[str, Any], list[dict], list[str]]:
+                 builtin: dict[tuple[str, int], str],
+                 feeds: list[str] | None = None) -> tuple[list[dict], dict[str, Any], list[dict], list[str]]:
     """(inline bindings, signals, Lab nodes, notes) for a pinout. ``builtin`` maps (peripheral, pin) of the board's
-    own LEDs and buttons to their signals, which the pinout reuses."""
+    own LEDs and buttons to their signals, which the pinout reuses. ``feeds`` collects PropertyFeed targets for
+    inputs a model takes through a method (MSPM0 ADC channel voltages): slot i of the feed at FEED_BASE."""
+    feeds = feeds if feeds is not None else []
     bindings: list[dict[str, Any]] = []
     signals: dict[str, Any] = {}
     nodes: list[dict[str, Any]] = []
@@ -201,9 +204,15 @@ def pinout_parts(b: devboards.DevBoard, node: str, assignments: list[dict[str, A
             nodes.append(_led(signal, label, name) if output else _button(signal, label, name))
         elif peripheral.startswith("adc") and a.get("signal", "").startswith("ch"):
             channel = int(str(a["signal"])[2:])
-            bindings.append({"signal": signal, "object": f"sysbus.{peripheral}", "property": "adc",
-                             "channel": channel, "scale": 1.0e6, "direction": "input",
-                             "label": f"{label} ({name}, {peripheral.upper()} channel {channel}, volts)"})
+            text = f"{label} ({name}, {peripheral.upper()} channel {channel}, volts)"
+            if family(b) == "mspm0":                      # the MSPM0 ADC takes voltages via SetChannelVoltage
+                bindings.append({"signal": signal, "object": "sysbus", "property": "sysbus",
+                                 "address": devboards.FEED_BASE + 4 * len(feeds), "float32": True,
+                                 "direction": "input", "label": text})
+                feeds.append(f"sysbus.{peripheral}.SetChannelVoltage({channel})")
+            else:                                         # Renode's IADC models take microvolts
+                bindings.append({"signal": signal, "object": f"sysbus.{peripheral}", "property": "adc",
+                                 "channel": channel, "scale": 1.0e6, "direction": "input", "label": text})
             signals[signal] = {"domain": "environment", "unit": "V", "initial": 1.65}
             nodes.append({"id": f"{node}_{signal_name}", "kind": "source", "part": "slider",
                           "label": f"{label} ({name}, ADC)", "icon": "slider",
@@ -264,9 +273,11 @@ def _button(signal: str, label: str, pin: str) -> dict[str, Any]:
             "ports": [{"name": "value", "direction": "out", "unit": ""}], "channels": {"value": signal}}
 
 
-def lab_project(b: devboards.DevBoard, project: Path, elf: Path,
-                assignments: list[dict[str, Any]] | None = None) -> tuple[dict[str, Any], list[str]]:
-    """The Lab project document for the firmware: the board running ``elf`` plus the pinout's parts."""
+def lab_project(b: devboards.DevBoard, project: Path, elf: Path, assignments: list[dict[str, Any]] | None = None,
+                written_files: list[str] | None = None) -> tuple[dict[str, Any], list[str]]:
+    """The Lab project document for the firmware: the board running ``elf`` plus the pinout's parts (it writes
+    ``renode/lab.resc`` + ``lab-feeds.repl`` for analog inputs; their names go to ``written_files``)."""
+    written_files = written_files if written_files is not None else []
     from .gui.parts import instantiate_part
     node = b.machine if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", b.machine) else "mcu"
     result = instantiate_part(b.part_id, node, project, {})
@@ -275,15 +286,36 @@ def lab_project(b: devboards.DevBoard, project: Path, elf: Path,
     signals = dict(result["signals"])
     builtin = {(item["object"].removeprefix("sysbus."), int(item["pin"])): item["signal"]
                for item in spec["options"]["inline_bindings"] if "pin" in item}
-    bindings, extra_signals, nodes, notes = pinout_parts(b, node, assignments or [], builtin)
+    feeds: list[str] = []
+    bindings, extra_signals, nodes, notes = pinout_parts(b, node, assignments or [], builtin, feeds)
     spec["options"]["inline_bindings"] += bindings
+    if feeds:                                             # the board's script plus the feed, in the project
+        if b.extras:
+            notes.append(f"{b.id} already has a sensor feed; the pinout's analog inputs are left out")
+        else:
+            folder = project / "renode"
+            folder.mkdir(exist_ok=True)
+            (folder / "lab-feeds.repl").write_text(
+                f"{MARK.replace('#', '//', 1)}\n// Not hardware: the Lab writes the pinout's analog inputs here "
+                f"(float32 slot i -> target i).\nfeed: Miscellaneous.PropertyFeed @ sysbus 0x{devboards.FEED_BASE:08X}\n"
+                f'    targets: "{", ".join(feeds)}"\n', encoding="utf-8")
+            # include takes no $ORIGIN: the board script's absolute path (setup rewrites this file every time)
+            (folder / "lab.resc").write_text(
+                f"{MARK}\n# {b.name} for the Lab: the board's script, then the feed for the pinout's analog inputs.\n"
+                f"include @{Path(b.script).resolve()}\n"
+                f"machine LoadPlatformDescription @{(folder / 'lab-feeds.repl').resolve()}\n",
+                encoding="utf-8")
+            written_files.extend(["renode/lab.resc", "renode/lab-feeds.repl"])
+            spec["options"]["script"] = "renode/lab.resc"
+            notes.append(f"analog inputs: renode/lab.resc adds a PropertyFeed ({', '.join(feeds)})")
     signals.update(extra_signals)
     layout: dict[str, list[float]] = {node: [0.0, 0.0]}
     gui_nodes = []
     for companion in result.get("companions", []):
         dx, dy = companion.pop("dx", 0), companion.pop("dy", 0)
         gui_nodes.append({**{k: v for k, v in companion.items() if k != "ports"},
-                          "ports": [{k: v for k, v in p.items() if k != "signal"} for p in companion["ports"]]})
+                          "ports": [{k: v for k, v in p.items() if k != "signal"} for p in companion["ports"]],
+                          "channels": {p["name"]: p["signal"] for p in companion["ports"] if p.get("signal")}})
         layout[companion["id"]] = [float(dx), float(dy)]
     for item in nodes:
         row = item.pop("position")
@@ -434,7 +466,7 @@ def setup(board_id: str, project: Path, elf: str, *, pinout: Path | None = None,
     written.append(".vscode/tasks.json")
     action = devboards.write_vscode_launch(project / ".vscode" / "launch.json", launch_configuration(b, elf, port, svd))
     written.append(f".vscode/launch.json ({action})")
-    _gitignore(project / ".gitignore", ["build/", "env.sh"])
+    _gitignore(project / ".gitignore", ["build/", "env.sh", "renode/lab.resc"])   # lab.resc: this computer's paths
 
     assignments: list[dict[str, Any]] = []
     notes: list[str] = []
@@ -442,10 +474,13 @@ def setup(board_id: str, project: Path, elf: str, *, pinout: Path | None = None,
         pinout_board, assignments = read_pinout(Path(pinout))
         if pinout_board and pinout_board != b.id:
             notes.append(f"the pinout is for {pinout_board}, the emulated board is {b.id}")
-    raw, part_notes = lab_project(b, project, project / elf, assignments)
+    raw, part_notes = lab_project(b, project, project / elf, assignments, written)
     notes += part_notes
     put("lab.yaml", "# embeddyn Lab project: open it in the Lab (Open > Project file) or "
                     "`embeddyn lab lab.yaml --open`.\n" + to_yaml(raw), own=True)
+    if "env.sh" in kept:                                  # the user's env.sh decides
+        env = {**env, **dict(re.findall(r"^export (\w+)=(.*)$", (project / "env.sh").read_text(encoding="utf-8"),
+                                        flags=re.M))}
     missing = [key for key in ("RENODE_BIN", "ARM_GCC_PATH") if key not in env]
     if missing:
         notes.append(f"not found on this computer: {', '.join(missing)}; set them in env.sh")

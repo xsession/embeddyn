@@ -269,7 +269,8 @@ def import_project(diagram: dict[str, Any] | str, toml_text: str = "", folder: P
             companion["id"] = companion_id
             ports = companion.get("ports", [])
             gui_nodes.append({**{k: v for k, v in companion.items() if k != "ports"},
-                              "ports": [{k: v for k, v in p.items() if k != "signal"} for p in ports]})
+                              "ports": [{k: v for k, v in p.items() if k != "signal"} for p in ports],
+                              "channels": {p["name"]: p["signal"] for p in ports if p.get("signal")}})
             layout[companion_id] = [layout[node_id][0] + dx, layout[node_id][1] + dy]
         note = BOARD_NOTES.get(board_id)
         report["mapped"].append(f"{part['id']} ({part['type']}) -> dev board {board_id} as {node_id}"

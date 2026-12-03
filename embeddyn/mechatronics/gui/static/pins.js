@@ -102,14 +102,52 @@ async function suggest() {
   }
 }
 
+// --- emulation setup of a firmware project (embeddyn/mechatronics/emusetup.py) ---------------------------------
+const EMU_KEY = 'embeddyn-emu-setup';
+
+function emuFill() {
+  const select = $('emu-board');
+  if (!select.options.length) {
+    const boards = (lab.parts || []).filter((p) => p.category === 'Dev boards');
+    select.innerHTML = boards.map((p) => `<option value="${esc(p.id.replace(/^devboard_/, ''))}">${esc(p.name)}</option>`).join('');
+    const saved = JSON.parse(localStorage.getItem(EMU_KEY) || '{}');
+    for (const key of ['board', 'project', 'elf', 'pinout']) if (saved[key]) $(`emu-${key}`).value = saved[key];
+    $('emu-open').disabled = !saved.project;
+  }
+}
+
+async function emuSetup() {
+  const body = { board: $('emu-board').value, project: $('emu-project').value.trim(), elf: $('emu-elf').value.trim(),
+    pinout: $('emu-pinout').value.trim(), force: $('emu-force').checked };
+  if (!body.project || !body.elf) return toast('Give the project folder and the firmware ELF', true);
+  localStorage.setItem(EMU_KEY, JSON.stringify(body));
+  try {
+    const r = await api('emusetup', body);
+    $('emu-report').textContent = [...r.written.map((f) => `wrote ${f}`), ...r.kept.map((f) => `kept  ${f}`),
+      ...r.notes.map((n) => `note: ${n}`), '', 'Debug: open the folder in VS Code, F5.', 'Lab: Open lab.yaml.'].join('\n');
+    $('emu-open').disabled = false;
+    toast(`Emulation set up in ${r.project}`);
+  } catch (error) { toast(error.message, true); $('emu-report').textContent = error.message; }
+}
+
+function emuOpenLab() {
+  const project = $('emu-project').value.trim().replace(/\/+$/, '');
+  const input = document.getElementById('open-path');
+  input.value = `${project}/lab.yaml`;
+  document.getElementById('btn-open-path').click();
+  document.querySelector('#activity [data-ws="design"]')?.click();
+}
+
 function init() {
   $('pins-start').onclick = start;
   $('pins-stop').onclick = stop;
   $('pins-check').onclick = () => refresh(true);
   $('pins-reload').onclick = () => { const f = $('pins-frame'); if (f.dataset.src) f.src = f.dataset.src; };
   $('pins-open').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
-  document.addEventListener('workspace', (e) => { if (e.detail === 'pins') refresh(); });
-  if ($('ws-pins').classList.contains('active')) refresh();     // restored as the last workspace before this loaded
+  $('emu-run').onclick = emuSetup;
+  $('emu-open').onclick = emuOpenLab;
+  document.addEventListener('workspace', (e) => { if (e.detail === 'pins') { emuFill(); refresh(); } });
+  if ($('ws-pins').classList.contains('active')) { emuFill(); refresh(); }     // restored as the last workspace before this loaded
 }
 
 init();

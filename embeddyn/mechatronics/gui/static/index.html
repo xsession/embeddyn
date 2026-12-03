@@ -626,6 +626,20 @@
   <div class="pins-body">
     <aside class="pins-side">
       <div class="bd-group">This project's boards</div><div id="pins-match"></div>
+      <div class="bd-group">Firmware project: emulation setup</div>
+      <div class="pins-emu">
+        <label>Board<select id="emu-board"></select></label>
+        <label>Project folder<input id="emu-project" placeholder="/path/to/firmware-project"></label>
+        <label>Firmware ELF<input id="emu-elf" placeholder="build/app.elf (relative to the project)"></label>
+        <label>Pinout<input id="emu-pinout" placeholder="board.zpinproj (optional)"></label>
+        <div class="pins-emu-buttons">
+          <label class="small" title="Also rewrite env.sh, build.sh and lab.yaml"><input type="checkbox" id="emu-force"> overwrite mine</label>
+          <span class="spacer"></span>
+          <button id="emu-run" class="primary" title="Write env.sh, debug.sh, gdb.sh, .vscode tasks + cortex-debug launch and lab.yaml">Set up</button>
+          <button id="emu-open" title="Open the project's lab.yaml here" disabled>Open lab.yaml</button>
+        </div>
+        <div id="emu-report" class="pins-emu-report"></div>
+      </div>
       <div class="bd-group">Setup</div><div id="pins-setup" class="pins-setup"></div>
       <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="pins-log"></pre></details>
     </aside>
