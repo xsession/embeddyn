@@ -22,8 +22,10 @@ Default data directories follow the operating system through `platformdirs`. `EM
 - `FirmwareAnalyzer`: local static firmware analysis and comparison.
 - `TelemetryHub`: bounded live subscriptions with persistent ingestion.
 - `EmulationManager`: shell-free subprocess orchestration for Renode, OpenOCD and user-selected executables.
-- FastAPI: local API and WebSocket transport.
-- Static Studio UI: no CDN, remote font, analytics or hosted database dependencies.
+- FastAPI: local API and WebSocket transport, for scripts and the desktop wrapper; `/` starts the Lab and redirects to it.
+- UI: the Studio's pages are workspaces of the embeddyn Lab (Monitor, RF / EMC, Firmware RE, Emulation, Catalog,
+  Logs, Settings, plus the component builder); the Lab serves the same services under `/api/studio` without FastAPI
+  (`embeddyn/mechatronics/gui/studio.py`). No CDN, remote font, analytics or hosted database dependencies.
 
 ## Component catalog
 

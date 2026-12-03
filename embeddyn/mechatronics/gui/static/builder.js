@@ -1,0 +1,310 @@
+// embeddyn Lab: component builder. Describe a part (pins, parameters, state equations, output equations), test its
+// step response and save it as a reusable library part (My parts), simulated by the python backend (gui/builder.py).
+import { api, state as lab, toast } from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const DOMAIN_COLORS = { electrical: '#e67e22', mechanical: '#2f80d1', thermal: '#d64541', environment: '#27ae60', firmware: '#8e5bd6' };
+const TRACE = ['#3fa7d6', '#e3a12f', '#4caf6a', '#e5484d', '#a78bfa', '#2dd4bf'];
+const b = { templates: [], parts: [], domains: [], folder: '', spec: null, dirty: false, result: null, loaded: false };
+
+const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+function blank() {
+  return { id: 'new_part', name: 'New part', category: 'My parts', domain: 'electrical', icon: 'chip', description: '',
+    inputs: [{ name: 'u', unit: '' }], outputs: [{ name: 'y', unit: '' }], parameters: [{ name: 'k', value: 1, unit: '' }],
+    states: [], equations: { y: 'k * u' } };
+}
+
+async function load() {
+  const data = await api('builder');
+  b.templates = data.templates;
+  b.parts = data.parts;
+  b.domains = data.domains;
+  b.folder = data.folder;
+  $('bd-folder').textContent = data.folder;
+  $('bd-folder').title = `Saved parts are written here: <id>.json (the spec) and <id>.py (the plant class)`;
+  $('bd-domain').innerHTML = b.domains.map((d) => `<option>${d}</option>`).join('');
+  renderList();
+  if (!b.spec) edit(clone(b.templates[1] || blank()), false);
+  b.loaded = true;
+}
+
+function renderList() {
+  const row = (spec, kind) => `<div class="bd-item ${b.spec && b.spec.id === spec.id && kind === 'part' ? 'sel' : ''}" data-kind="${kind}" data-id="${esc(spec.id)}">
+      <span class="bd-dot" style="background:${DOMAIN_COLORS[spec.domain] || '#777'}"></span>
+      <span class="bd-name">${esc(spec.name)}<small>${esc(spec.id)} · ${spec.inputs.length} in / ${spec.outputs.length} out${spec.states.length ? ` · ${spec.states.length} states` : ''}</small></span></div>`;
+  $('bd-parts').innerHTML = b.parts.map((s) => row(s, 'part')).join('') || '<div class="bd-empty">No saved parts yet.</div>';
+  $('bd-templates').innerHTML = b.templates.map((s) => row(s, 'template')).join('');
+  for (const item of document.querySelectorAll('#ws-builder .bd-item')) item.onclick = () => {
+    if (b.dirty && !confirm('Discard the unsaved changes of this part?')) return;
+    const pool = item.dataset.kind === 'part' ? b.parts : b.templates;
+    const spec = clone(pool.find((s) => s.id === item.dataset.id));
+    if (item.dataset.kind === 'template') spec.id = uniqueId(spec.id);
+    edit(spec, false);
+  };
+}
+
+function uniqueId(base) {
+  const taken = new Set(b.parts.map((p) => p.id));
+  let id = base, n = 2;
+  while (taken.has(id)) id = `${base}_${n++}`;
+  return id;
+}
+
+function edit(spec, dirty = true) {
+  b.spec = spec;
+  b.result = null;
+  b.dirty = dirty;
+  for (const key of ['id', 'name', 'category', 'domain', 'icon', 'description']) $(`bd-${key}`).value = spec[key] ?? '';
+  renderTables();
+  renderPreview();
+  drawResult();
+  renderList();
+  status(dirty ? 'edited' : 'loaded', '');
+}
+
+function status(text, kind) {
+  const el = $('bd-status');
+  el.textContent = text;
+  el.className = `pill ${kind}`;
+}
+
+// a table of rows: [{key, placeholder, width, mono, number}] columns
+function table(id, rows, columns, onChange, addLabel, make) {
+  const host = $(id);
+  host.innerHTML = `<table class="bd-table"><thead><tr>${columns.map((c) => `<th style="width:${c.width || 'auto'}">${c.label}</th>`).join('')}<th style="width:22px"></th></tr></thead>
+    <tbody>${rows.map((row, i) => `<tr>${columns.map((c) => `<td><input data-row="${i}" data-key="${c.key}" ${c.number ? 'type="number" step="any"' : ''}
+      class="${c.mono ? 'mono' : ''}" value="${esc(row[c.key])}" placeholder="${esc(c.placeholder || '')}" spellcheck="false"></td>`).join('')}
+      <td><button class="bd-x" data-del="${i}" title="Remove">×</button></td></tr>`).join('')}</tbody></table>
+    <button class="bd-add">＋ ${addLabel}</button>`;
+  host.querySelectorAll('input').forEach((input) => input.oninput = () => {
+    const row = rows[Number(input.dataset.row)];
+    const old = row[input.dataset.key];
+    row[input.dataset.key] = input.type === 'number' ? (input.value === '' ? '' : Number(input.value)) : input.value;
+    onChange(row, input.dataset.key, old);
+  });
+  host.querySelectorAll('[data-del]').forEach((button) => button.onclick = () => {
+    const [removed] = rows.splice(Number(button.dataset.del), 1);
+    onChange(removed, '__removed__');
+    renderTables();
+  });
+  host.querySelector('.bd-add').onclick = () => {
+    rows.push(make());
+    onChange(rows[rows.length - 1], '__added__');
+    renderTables();
+    host.querySelector(`tr:last-child input`)?.focus();
+  };
+}
+
+function changed() {
+  b.dirty = true;
+  b.result = null;
+  status('edited', '');
+  renderPreview();
+}
+
+function renderTables() {
+  const s = b.spec;
+  const pinCols = [{ key: 'name', label: 'Name', placeholder: 'name', mono: true }, { key: 'unit', label: 'Unit', placeholder: 'V, A, rad/s', width: '90px' }];
+  table('bd-inputs', s.inputs, pinCols, () => { changed(); renderTest(); }, 'input', () => ({ name: `in${s.inputs.length + 1}`, unit: '' }));
+  table('bd-outputs', s.outputs, pinCols, (row, key, old) => {
+    if (key === 'name' && old in s.equations) { s.equations[row.name] = s.equations[old]; delete s.equations[old]; }
+    if (key === '__removed__') delete s.equations[row.name];
+    changed();
+    renderEquations();
+  }, 'output', () => ({ name: `out${s.outputs.length + 1}`, unit: '' }));
+  table('bd-params', s.parameters, [{ key: 'name', label: 'Name', mono: true }, { key: 'value', label: 'Value', number: true, width: '110px' },
+    { key: 'unit', label: 'Unit', width: '90px' }], changed, 'parameter', () => ({ name: `p${s.parameters.length + 1}`, value: 1, unit: '' }));
+  table('bd-states', s.states, [{ key: 'name', label: 'State', mono: true, width: '90px' }, { key: 'initial', label: 'Initial', number: true, width: '80px' },
+    { key: 'derivative', label: 'd/dt =', mono: true, placeholder: '(u - x) / tau' }], changed, 'state', () => ({ name: `x${s.states.length + 1}`, initial: 0, derivative: '0' }));
+  renderEquations();
+  renderTest();
+}
+
+function renderEquations() {
+  const s = b.spec;
+  $('bd-equations').innerHTML = s.outputs.map((pin) => `<label class="bd-eq"><code>${esc(pin.name)} =</code>
+    <input class="mono" data-out="${esc(pin.name)}" value="${esc(s.equations[pin.name] ?? '')}" spellcheck="false" placeholder="expression"></label>`).join('')
+    || '<div class="bd-empty">Add an output pin.</div>';
+  $('bd-equations').querySelectorAll('input').forEach((input) => input.oninput = () => { s.equations[input.dataset.out] = input.value; changed(); });
+  $('bd-names').innerHTML = ['t', ...s.inputs.map((p) => p.name), ...s.parameters.map((p) => p.name), ...s.states.map((p) => p.name)]
+    .filter(Boolean).map((n) => `<code>${esc(n)}</code>`).join(' ');
+}
+
+function renderTest() {
+  const s = b.spec;
+  const previous = Object.fromEntries([...document.querySelectorAll('#bd-test-inputs input')].map((i) => [i.dataset.in, i.value]));
+  $('bd-test-inputs').innerHTML = s.inputs.map((pin) => `<label>${esc(pin.name)}${pin.unit ? ` [${esc(pin.unit)}]` : ''}
+    <input type="number" step="any" data-in="${esc(pin.name)}" value="${esc(previous[pin.name] ?? 1)}"></label>`).join('') || '<span class="bd-empty">No inputs: the part runs on its own.</span>';
+}
+
+// the part as the schematic will draw it
+function renderPreview() {
+  const s = b.spec;
+  const rows = Math.max(s.inputs.length, s.outputs.length, 1);
+  const w = 190, head = 30, pitch = 20, h = head + rows * pitch + 10;
+  const color = DOMAIN_COLORS[s.domain] || '#777';
+  const pins = (list, left) => list.map((p, i) => {
+    const y = head + 14 + i * pitch, x = left ? 20 : 20 + w;
+    return `<line x1="${left ? 4 : x}" y1="${y}" x2="${left ? 20 : x + 16}" y2="${y}" stroke="#1d2b3a" stroke-width="1.4"/>
+      <circle cx="${left ? 4 : x + 16}" cy="${y}" r="3.5" fill="#fff" stroke="#1d2b3a" stroke-width="1.2"/>
+      <text x="${left ? 26 : x - 6}" y="${y + 3.5}" font-size="10.5" text-anchor="${left ? 'start' : 'end'}" fill="#1d2b3a">${esc(p.name)}${p.unit ? `<tspan fill="#7a8794"> ${esc(p.unit)}</tspan>` : ''}</text>`;
+  }).join('');
+  $('bd-preview').innerHTML = `<svg viewBox="-4 -4 ${w + 48} ${h + 8}" width="100%" height="${Math.min(260, h + 30)}">
+    <rect x="20" y="0" width="${w}" height="${h}" fill="#fffef8" stroke="#1d2b3a" stroke-width="1.4"/>
+    <rect x="20" y="0" width="${w}" height="${head - 6}" fill="${color}"/>
+    <text x="28" y="16" font-size="12" font-weight="600" fill="#fff">${esc(s.name)}</text>
+    ${pins(s.inputs, true)}${pins(s.outputs, false)}</svg>`;
+  $('bd-summary').textContent = `${s.inputs.length} inputs · ${s.outputs.length} outputs · ${s.parameters.length} parameters · ${s.states.length} states`;
+}
+
+function readIdentity() {
+  for (const key of ['id', 'name', 'category', 'domain', 'icon', 'description']) b.spec[key] = $(`bd-${key}`).value.trim();
+}
+
+async function runTest() {
+  readIdentity();
+  const inputs = Object.fromEntries([...document.querySelectorAll('#bd-test-inputs input')].map((i) => [i.dataset.in, Number(i.value) || 0]));
+  status('testing…', '');
+  try {
+    b.result = await api('builder/test', { spec: b.spec, inputs, duration: Number($('bd-duration').value) || 1 });
+    status('test ok', 'ok');
+    $('bd-error').textContent = '';
+  } catch (error) {
+    b.result = null;
+    status('error', 'err');
+    $('bd-error').textContent = error.message.replace(/^\w+Error: /, '');
+  }
+  drawResult();
+}
+
+function drawResult() {
+  const canvas = $('bd-plot');
+  const rect = canvas.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, rect.width * ratio);
+  canvas.height = Math.max(1, rect.height * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const W = rect.width, H = rect.height, L = 46, R = 8, T = 8, B = 20;
+  ctx.fillStyle = '#0d0f12'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#262b31'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const y = T + i * (H - T - B) / 4; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke(); }
+  for (let i = 0; i <= 5; i++) { const x = L + i * (W - L - R) / 5; ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, H - B); ctx.stroke(); }
+  $('bd-legend').innerHTML = '';
+  const r = b.result;
+  if (!r) {
+    ctx.fillStyle = '#6b737d'; ctx.font = '11px system-ui'; ctx.fillText('Run Test to see the outputs over time (inputs held constant).', L + 6, T + 18);
+    return;
+  }
+  const names = Object.keys(r.outputs);
+  // each output on its own scale (normalized), labelled with its own min/max in the legend
+  const t1 = r.time[r.time.length - 1] || 1;
+  names.forEach((name, k) => {
+    const ys = r.outputs[name];
+    let lo = Math.min(...ys), hi = Math.max(...ys);
+    if (hi - lo < 1e-12) { lo -= 1; hi += 1; }
+    ctx.strokeStyle = TRACE[k % TRACE.length]; ctx.lineWidth = 1.5; ctx.beginPath();
+    ys.forEach((v, i) => {
+      const x = L + r.time[i] / t1 * (W - L - R), y = T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+    const last = ys[ys.length - 1];
+    $('bd-legend').insertAdjacentHTML('beforeend', `<span style="--c:${TRACE[k % TRACE.length]}"><i></i>${esc(name)} <b>${fmt(last)}</b>${r.units[name] ? ` ${esc(r.units[name])}` : ''}
+      <small>[${fmt(Math.min(...ys))} … ${fmt(Math.max(...ys))}]</small></span>`);
+  });
+  ctx.fillStyle = '#6b737d'; ctx.font = '10px ui-monospace, monospace';
+  ctx.fillText('0 s', L, H - 6); ctx.textAlign = 'right'; ctx.fillText(`${fmt(t1)} s`, W - R, H - 6); ctx.textAlign = 'left';
+  ctx.fillText('norm.', 4, T + 8);
+}
+
+const fmt = (v) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : Number(v.toPrecision(5)).toString());
+
+async function save() {
+  readIdentity();
+  try {
+    const result = await api('builder/save', { spec: b.spec });
+    b.spec = clone(result.spec);
+    b.dirty = false;
+    lab.parts = result.parts;
+    document.dispatchEvent(new Event('parts-changed'));
+    const data = await api('builder');
+    b.parts = data.parts;
+    renderList();
+    status('saved', 'ok');
+    $('bd-error').textContent = '';
+    toast(`${result.spec.name} saved: drag it from My parts in the Design workspace`);
+  } catch (error) {
+    status('error', 'err');
+    $('bd-error').textContent = error.message.replace(/^\w+Error: /, '');
+  }
+}
+
+async function remove() {
+  readIdentity();
+  if (!b.parts.some((p) => p.id === b.spec.id)) return toast('This part is not saved', true);
+  if (!confirm(`Delete the part ${b.spec.id} (its .json and .py)?`)) return;
+  try {
+    const result = await api('builder/delete', { id: b.spec.id });
+    lab.parts = result.parts;
+    document.dispatchEvent(new Event('parts-changed'));
+    b.parts = (await api('builder')).parts;
+    edit(clone(b.templates[1] || blank()), false);
+    toast('Part deleted');
+  } catch (error) { toast(error.message, true); }
+}
+
+function exportSpec() {
+  readIdentity();
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(b.spec, null, 2)], { type: 'application/json' }));
+  link.download = `${b.spec.id}.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function importSpec(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { edit(JSON.parse(reader.result)); toast('Part spec imported: test and save it'); }
+    catch (error) { toast(`Not a part spec: ${error.message}`, true); }
+  };
+  reader.readAsText(file);
+}
+
+function init() {
+  $('bd-new').onclick = () => { if (!b.dirty || confirm('Discard the unsaved changes?')) edit(blank()); };
+  $('bd-duplicate').onclick = () => { readIdentity(); const s = clone(b.spec); s.id = uniqueId(`${s.id}_copy`); s.name += ' (copy)'; edit(s); };
+  $('bd-delete').onclick = remove;
+  $('bd-test').onclick = runTest;
+  $('bd-save').onclick = save;
+  $('bd-export').onclick = exportSpec;
+  $('bd-import').onchange = (e) => { if (e.target.files[0]) importSpec(e.target.files[0]); e.target.value = ''; };
+  for (const key of ['id', 'name', 'category', 'domain', 'icon', 'description']) $(`bd-${key}`).oninput = () => { readIdentity(); changed(); renderList(); };
+  document.addEventListener('workspace', (e) => {
+    if (e.detail !== 'builder') return;
+    if (!b.loaded) load().catch((error) => toast(`Builder: ${error.message}`, true));
+    requestAnimationFrame(drawResult);
+  });
+  document.addEventListener('builder:catalog', async (e) => {
+    try {
+      if (!b.loaded) await load();
+      const spec = await api('builder/catalog', { component: e.detail });
+      const pins = spec.bus_pins || [];
+      delete spec.bus_pins;
+      spec.id = uniqueId(spec.id);
+      edit(spec);
+      if (pins.length) toast(`${e.detail.model} on ${String(e.detail.bus).toUpperCase()} (${pins.join(', ')}): shape its behaviour, test and save`);
+    } catch (error) { toast(error.message, true); }
+  });
+  window.addEventListener('resize', () => { if (document.body.dataset.workspace === 'builder') drawResult(); });
+  document.addEventListener('keydown', (e) => {
+    if (document.body.dataset.workspace !== 'builder') return;
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); e.stopPropagation(); save(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runTest(); }
+  }, true);
+}
+
+init();

@@ -261,6 +261,11 @@ def part_library() -> list[dict[str, Any]]:
         parts.append({"id": part_id, "name": name, "category": "3-D bodies", "kind": "scene", "icon": icon,
                       "description": description, "settings": {"x": 0.0, "z": 0.0, "yaw": 0.0, **settings},
                       "ports": [{"name": p, "direction": "in", "unit": ""} for p in inputs]})
+    try:                                               # the component builder's parts (My parts)
+        from .builder import library_parts
+        parts += library_parts()
+    except Exception:                                  # noqa: BLE001 - the library must load without them
+        pass
     return parts
 
 

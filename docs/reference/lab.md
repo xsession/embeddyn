@@ -27,17 +27,60 @@ the built-in mocks.
 ## Screen layout
 
 ```text
-┌ toolbar: New · Open ▾ · Save · Save as · YAML · Check │ ▶ Run ❚❚ ■ · mock hardware · real-time × │ t · status ┐
-├ parts library ┬─ Schematic │ Breadboard │ Scan │ 3-D view │ Split ──┬ inspector ─────────────┤
-│ Dev boards    │                                                       │ project / part / wire  │
-│ Electrical    │   parts with pins, wires, live values on the pins     │ parameters, options,   │
-│ Mechanical    │                                                       │ pins, transforms       │
-│ Sources …     │                                                       │                        │
-├───────────────┴───────────────────────────────────────────────────────┴────────────────────────┤
-│ Instruments │ Console │ Metrics          ⟲ replay ─────── time cursor ─────── follow · CSV       │
-│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                          │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ ◈ embeddyn Lab · WORKSPACE │ New · Open ▾ · Save · Save as · YAML · Check │ ▶ Run ❚❚ ■ · mock · real-time × │ t · status ┐
+├──┬─ parts library ┬─ Schematic │ Breadboard │ Scan │ 3-D view │ Split ──┬ inspector ─────────────────┤
+│◫ │ Dev boards     │                                                      │ project / part / wire      │
+│∿ │ My parts       │   parts with pins, wires, live values on the pins    │ parameters, options,       │
+│⌁ │ Electrical     │                                                      │ pins, transforms           │
+│▣ │ Mechanical …   │                                                      │                            │
+│▷ ├────────────────┴──────────────────────────────────────────────────────┴────────────────────────────┤
+│☰ │ Instruments │ Console │ Metrics │ Analyzer       ⟲ replay ───── time cursor ───── follow · CSV       │
+│＋│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                              │
+│≣ │                                                                                                      │
+├──┴──────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 500 · data folder   │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+The activity bar on the left switches **workspaces** (Alt+1 … Alt+9); the status bar shows the run, the tools
+the Emulation workspace finds, the component catalog and the Studio data folder. The theme is dark, flat and dense
+(12 px text, monospace for values, one amber accent for focus and selection), for long sessions at a workstation.
+
+## Workspaces
+
+| Workspace | What it does |
+|---|---|
+| **Design** | the schematic editor, breadboard, scan and 3-D views, inspector, instruments and analyzer (everything below) |
+| **Monitor** | telemetry of an emulation session as a time plot, scope, bar plot, histogram, spectrum or logic view; live filter expression and filter pipeline; test injection |
+| **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
+| **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary, findings, sections, symbols, strings, disassembly, hex |
+| **Emulation** | toolchain state; start and stop Renode, OpenOCD or native sessions with stored firmware, platform and script assets |
+| **Catalog** | the 500-component catalog (displays, sensors, actuators; bus, tier, Renode class), library import; double-click a component to build a part from it |
+| **Builder** | the component builder (below) |
+| **Logs** | session logs filtered by session, level, source and text; CSV export |
+| **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
+
+These were the Local Studio's pages (`embeddyn.local`). The Lab serves their API itself under `/api/studio/...`
+(`gui/studio.py`, same services and storage: `LocalStore`, `FirmwareAnalyzer`, `EmulationManager`, `TelemetryHub`,
+`embeddyn.rf`), so no web framework is needed; the Studio starts on the first request. `embeddyn studio run`,
+`start.sh` and the desktop app open the Lab.
+
+## Component builder
+
+Make a reusable part without writing a model by hand:
+
+1. Start from a template (linear sensor, first-order lag, integrator with limits, DC motor, heated body), from a
+   catalog component (double-click it in **Catalog**: its bus gives the interface pins), or from **New**.
+2. Give it input and output pins with units, parameters, **states** with their derivative (`d/dt = (u - x) / tau`)
+   and an **equation** for each output. Expressions are arithmetic over the pins, parameters, states and `t` with
+   `sin cos tan atan2 sqrt exp log abs min max clamp sign step` and `a if cond else b`; anything else is refused.
+3. **Test** (Ctrl+Enter) runs the part alone with the inputs held (RK4) and plots its outputs; the symbol preview
+   shows it as the schematic will.
+4. **Save part** (Ctrl+S) writes `<id>.json` (the spec) and `<id>.py` (a plant class) to the parts folder
+   (`$EMBEDDYN_PARTS_DIR`, else `parts/` in the Studio data folder). The part appears at once under its category
+   (default **My parts**) and simulates with the python backend like the built-in plants.
+
+Parts can be exported and imported as their `.json` spec.
 
 Use **Windows** in the Lab toolbar to open **Schematic**, **3-D model**, or
 **Analysis** in a separate browser window. You can move and resize each window
@@ -297,11 +340,13 @@ part exposes gets a net-label terminal.
 | `gui/sources.py` | `FunctionGenerator`, `ServoPulseGenerator` plants |
 | `gui/session.py` | `RunSession`: thread around `CoSimulationOrchestrator.iterate()`; pause, stop, real-time pacing, forced signals, metrics, CSV |
 | `gui/server.py` | `ThreadingHTTPServer`; JSON API under `/api`, Server-Sent Events at `/api/stream` |
+| `gui/studio.py` | the Studio workspaces' API under `/api/studio` (catalog, assets, firmware, RF, sessions, telemetry, logs) |
+| `gui/builder.py` | component builder: spec checks, expression whitelist, plant code generation, test run, parts folder |
 | `devboards.py` | the bench's development boards as one-piece parts: board file, LEDs, buttons, console, demo firmware |
 | `gui/pcbview.py` | Scan view, board-photo mode: read a board from photos, markings typed in by hand, SMD decoder |
 | `gui/scanview.py` | Scan view: schematic scan of uploaded or local files, pin and part positions for the overlay, import as a board |
 | `gui/breadboard.py` | SPICE netlist parser, part types and palette, automatic breadboard layout, connectivity check, netlist export, `.breadboard.yaml` sidecars |
-| `gui/static/` | `app.js` (shell), `schematic.js` (SVG editor), `breadboard.js` (breadboard view), `scan.js` (scan view), `ops.js` (edit operations), `inspector.js`, `instruments.js`, `analyzer.js` (protocol analyzer) with `bytediff.js` (changes view), `scene3d.js` (flat-shaded canvas renderer) |
+| `gui/static/` | `studio.js` (workspaces, activity and status bars, Studio pages), `builder.js` (component builder), `studio.css`; `app.js` (Design shell), `schematic.js` (SVG editor), `breadboard.js` (breadboard view), `scan.js` (scan view), `ops.js` (edit operations), `inspector.js`, `instruments.js`, `analyzer.js` (protocol analyzer) with `bytediff.js` (changes view), `scene3d.js` (flat-shaded canvas renderer) |
 
 Two core changes support the Lab:
 
@@ -309,8 +354,8 @@ Two core changes support the Lab:
 * `MechatronicProject.from_mapping()` builds a project from a parsed document.
 
 **Security:** the API opens and writes project files and launches simulators, so the
-server binds to 127.0.0.1 by default. It also refuses cross-origin POSTs and only writes
-`.yaml` files. Do not expose it on a network.
+server binds to 127.0.0.1 by default. It also refuses cross-origin POSTs and DELETEs, only writes
+`.yaml` project files, and writes built parts only to the parts folder. Do not expose it on a network.
 
 ## Example: `rc-servo-lab.yaml`
 

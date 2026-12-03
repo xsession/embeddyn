@@ -53,7 +53,7 @@ function bindWindowMenu() {
 }
 
 // -- library ------------------------------------------------------------------------
-const CATEGORY_ORDER = ['Dev boards', 'Controllers', 'Electrical', 'Mechanical', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
+const CATEGORY_ORDER = ['Dev boards', 'My parts', 'Controllers', 'Electrical', 'Mechanical', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
   'Sources', 'Instruments', '3-D bodies'];
 
 function renderLibrary() {
@@ -403,7 +403,7 @@ function bindDockResize() {
   const grip = document.createElement('div'); grip.className = 'resize'; dock.appendChild(grip);
   grip.addEventListener('mousedown', (e) => {
     const y0 = e.clientY, h0 = dock.offsetHeight;
-    const move = (m) => { const hgt = Math.max(120, Math.min(window.innerHeight - 200, h0 - (m.clientY - y0))); dock.style.height = hgt + 'px'; layout.style.bottom = hgt + 'px'; $('toast').style.bottom = hgt + 16 + 'px'; frameDirty = true; };
+    const move = (m) => { const hgt = Math.max(120, Math.min(window.innerHeight - 200, h0 - (m.clientY - y0))); dock.style.height = hgt + 'px'; layout.style.bottom = hgt + 'px'; frameDirty = true; };
     const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
   });
@@ -433,6 +433,10 @@ async function init() {
   state.parts = info.parts;
   state.partsById = Object.fromEntries(info.parts.map((p) => [p.id, p]));
   renderLibrary();
+  document.addEventListener('parts-changed', () => {        // the component builder saved or deleted a part
+    state.partsById = Object.fromEntries(state.parts.map((p) => [p.id, p]));
+    renderLibrary();
+  });
   const list = $('example-list');
   for (const ex of info.examples) {
     const item = document.createElement('div');

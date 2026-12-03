@@ -35,11 +35,17 @@ def test_board_files_and_pins_exist_in_the_renode_tree():
         repl = root / "platforms" / "boards" / f"{b.platform}.repl"
         if not repl.exists():
             pytest.skip(f"this Renode has no {repl.name}")
-        text = repl.read_text(encoding="utf-8")
-        cpu = next((line.split('"')[1] for line in text.splitlines() if line.startswith("using")), "")
-        platform = text + ((root / cpu).read_text(encoding="utf-8") if cpu and (root / cpu).exists() else "")
+        platform, pending, seen = "", [repl], set()
+        while pending:                                 # follow `using` chains (board -> cpu -> base cpu)
+            path = pending.pop()
+            if path in seen or not path.exists():
+                continue
+            seen.add(path)
+            text = path.read_text(encoding="utf-8")
+            platform += "\n" + text
+            pending += [root / line.split('"')[1] for line in text.splitlines() if line.startswith("using") and '"' in line]
         for name in {b.console, *(led.gpio for led in b.leds), *(button.gpio for button in b.buttons)}:
-            assert f"\n{name}:" in "\n" + platform, f"{b.id}: no peripheral {name!r} in {repl.name} / {cpu}"
+            assert f"\n{name}:" in "\n" + platform, f"{b.id}: no peripheral {name!r} in {repl.name} or the files it uses"
 
 
 def test_every_board_is_a_lab_part_with_its_companions(tmp_path):

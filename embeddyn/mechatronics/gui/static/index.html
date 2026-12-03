@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>embeddyn Lab</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/studio.css">
 </head>
 <body>
 <header id="toolbar">
   <div class="brand"><span class="logo">◈</span> embeddyn <b>Lab</b><span id="window-title"></span></div>
+  <span id="ws-title" class="ws-title"></span>
   <div class="group project">
     <button id="btn-new" title="New project">New</button>
     <div class="dropdown">
@@ -50,6 +52,20 @@
   </div>
 </header>
 
+<nav id="activity" aria-label="Workspaces">
+  <button data-ws="design" title="Design (Alt+1)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="6"/><rect x="14" y="14" width="7" height="6"/><path d="M10 7h4v10"/></svg></button>
+  <button data-ws="monitor" title="Monitor: telemetry plots (Alt+2)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l4-6 4 3 4-8 6 9"/><path d="M3 21h18"/></svg></button>
+  <button data-ws="rf" title="RF / EMC (Alt+3)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12v9"/><path d="M8.5 8.5a5 5 0 0 1 7 0"/><path d="M5.5 5.5a9 9 0 0 1 13 0"/><circle cx="12" cy="12" r="1"/></svg></button>
+  <button data-ws="firmware" title="Firmware RE: ELF/HEX/UF2 analysis (Alt+4)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></button>
+  <button data-ws="emulation" title="Emulation sessions: Renode, OpenOCD (Alt+5)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5l11 7-11 7z"/></svg></button>
+  <button data-ws="catalog" title="Component catalog (Alt+6)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+  <button data-ws="builder" title="Component builder (Alt+7)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg></button>
+  <button data-ws="logs" title="Logs (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
+  <span class="act-spacer"></span>
+  <button data-ws="settings" title="Settings (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+</nav>
+<div id="workspaces">
+<div class="workspace active" id="ws-design" aria-label="Design">
 <main id="layout">
   <aside id="library">
     <input id="part-search" type="search" placeholder="Search parts…">
@@ -286,9 +302,361 @@
   </div>
 </section>
 
+</div>
+<div class="workspace ws-studio" id="ws-monitor" aria-label="Monitor">
+    <section id="monitor" class="panel-view active stack-view">
+      <div class="control-grid">
+        <label>Session<select id="monitorSession"></select></label>
+        <label>Plot<select id="plotMode"><option value="time">Time plot</option><option value="scope">Scope</option><option value="bar">Bar plot</option><option value="histogram">Histogram</option><option value="spectrum">Spectrum</option><option value="logic">Logic analyzer</option></select></label>
+        <label>Channels<input id="monitorChannels" placeholder="temperature,gpio.4"></label>
+        <label>Window (s)<input id="monitorWindow" type="number" value="30" min="0.1" step="0.1"></label>
+        <label class="wide">Live expression<input id="filterExpression" placeholder='value > 0 and channel != "noise"'></label>
+        <label class="wide">Filter pipeline JSON<input id="filterPipeline" value='[]' placeholder='[{"op":"moving_average","window":8}]'></label>
+        <button id="refreshPlot" class="primary">Refresh</button>
+        <button id="pausePlot">Pause</button>
+      </div>
+      <div class="plot-card">
+        <canvas id="plotCanvas"></canvas>
+        <div id="plotLegend" class="plot-legend"></div>
+      </div>
+      <div id="plotStats" class="stats-grid"></div>
+      <details>
+        <summary>Telemetry injection / test fixture</summary>
+        <div class="control-grid">
+          <label>Channel<input id="injectChannel" value="signal"></label>
+          <label>Value<input id="injectValue" type="number" value="1" step="0.1"></label>
+          <label>Kind<select id="injectKind"><option>analog</option><option>logic</option></select></label>
+          <button id="injectPoint">Inject point</button>
+        </div>
+      </details>
+    </section>
+
+
+
+</div>
+<div class="workspace ws-studio" id="ws-rf" aria-label="RF / EMC">
+    <section id="rf" class="panel-view active stack-view rf-view">
+      <div class="rf-header">
+        <div>
+          <div class="eyebrow">RF SYSTEM PERSPECTIVE</div>
+          <h2>RF / EMC Engineering Cockpit</h2>
+          <p class="muted">See antenna construction, matching quality, likely interference sources, and spectral risk in one correlated workspace.</p>
+        </div>
+        <div id="rfCapabilities" class="rf-capabilities"></div>
+      </div>
+
+      <div class="rf-workflow" aria-label="RF analysis workflow">
+        <div class="rf-workflow-step" id="rfFlowConstruction"><span>1</span><div><strong>Construction</strong><small>Stack-up + geometry</small></div></div>
+        <div class="rf-workflow-arrow">→</div>
+        <div class="rf-workflow-step" id="rfFlowMatch"><span>2</span><div><strong>Match</strong><small>S11 + Smith chart</small></div></div>
+        <div class="rf-workflow-arrow">→</div>
+        <div class="rf-workflow-step" id="rfFlowNoise"><span>3</span><div><strong>Noise</strong><small>FFT + harmonics</small></div></div>
+        <div class="rf-workflow-arrow">→</div>
+        <div class="rf-workflow-step" id="rfFlowDecision"><span>4</span><div><strong>Decision</strong><small>Tune + verify</small></div></div>
+      </div>
+
+      <div id="rfOverviewStats" class="rf-overview-grid">
+        <article class="rf-kpi-card"><span class="rf-kpi-icon">◎</span><div><small>Target match</small><strong>Waiting for S11</strong><p>Import or simulate a Touchstone result.</p></div></article>
+        <article class="rf-kpi-card"><span class="rf-kpi-icon">↔</span><div><small>Resonance placement</small><strong>Not evaluated</strong><p>Target and measured resonance will be compared.</p></div></article>
+        <article class="rf-kpi-card"><span class="rf-kpi-icon">⌁</span><div><small>EMI headroom</small><strong>Waiting for FFT</strong><p>Add a waveform and optional engineering mask.</p></div></article>
+        <article class="rf-kpi-card"><span class="rf-kpi-icon">◇</span><div><small>Construction confidence</small><strong>Seed model</strong><p>Use actual stack-up values before fabrication.</p></div></article>
+      </div>
+
+      <div class="rf-construction-grid">
+        <article class="ws-card rf-construction-card">
+          <div class="rf-section-head">
+            <div><span class="eyebrow">PHYSICAL VIEW</span><h2>Construction overview</h2></div>
+            <span class="pill" id="rfConstructionBadge">analytical seed</span>
+          </div>
+          <div class="rf-construction-layout">
+            <div class="rf-board-visual">
+              <svg id="rfConstructionSvg" viewBox="0 0 760 400" role="img" aria-label="RF antenna and PCB construction visualization"></svg>
+              <div class="rf-visual-legend">
+                <span><i class="legend-copper"></i>Copper</span>
+                <span><i class="legend-substrate"></i>Substrate</span>
+                <span><i class="legend-ground"></i>Ground</span>
+                <span><i class="legend-keepout"></i>Keepout / margin</span>
+              </div>
+            </div>
+            <div class="rf-construction-side">
+              <div id="rfConstructionFacts" class="rf-fact-grid"></div>
+              <div class="rf-source-panel">
+                <div class="rf-section-head compact"><div><span class="eyebrow">SYSTEM CONTEXT</span><h3>Likely RF noise sources</h3></div></div>
+                <div id="rfSystemSources" class="rf-source-list"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="ws-card rf-guidance-card">
+          <div class="rf-section-head">
+            <div><span class="eyebrow">AT-A-GLANCE</span><h2>What needs attention</h2></div>
+            <span id="rfOverallBadge" class="rf-status-badge neutral">waiting</span>
+          </div>
+          <div id="rfVisualGuidance" class="rf-guidance-list">
+            <div class="rf-guidance-item neutral"><span>1</span><div><strong>Build the physical seed</strong><p>Enter the real dielectric and thickness, then calculate the patch.</p></div></div>
+            <div class="rf-guidance-item neutral"><span>2</span><div><strong>Place resonance</strong><p>Import S11 and compare the dip with the target frequency.</p></div></div>
+            <div class="rf-guidance-item neutral"><span>3</span><div><strong>Check interference</strong><p>FFT fast switching nodes and inspect harmonics near RF bands.</p></div></div>
+          </div>
+          <div class="rf-cursor-panel">
+            <span class="eyebrow">PLOT CURSOR</span>
+            <div id="rfCursorReadout">Move over an RF plot to inspect the nearest point.</div>
+          </div>
+        </article>
+      </div>
+
+      <div class="rf-analysis-grid">
+        <article class="ws-card rf-analysis-card antenna-card">
+          <div class="rf-section-head">
+            <div><span class="eyebrow">ANTENNA</span><h2>Matching & resonance</h2><p class="muted">Correlate geometry, S11, impedance and feed matching before changing the PCB.</p></div>
+            <span id="rfMatchBadge" class="rf-status-badge neutral">no data</span>
+          </div>
+
+          <details class="rf-tool-drawer" open>
+            <summary><span>Construction & measurement inputs</span><small>Stack-up, patch geometry, Touchstone and target</small></summary>
+            <div class="rf-tool-body">
+              <div class="rf-input-group">
+                <h3>Patch / PCB stack-up</h3>
+                <div class="control-grid rf-controls">
+                  <label>εr<input id="rfPatchEr" type="number" value="4.4" min="1.000001" step="0.01"></label>
+                  <label>Substrate h (mm)<input id="rfPatchH" type="number" value="1.6" min="0.001" step="0.01"></label>
+                  <label>Loss tangent<input id="rfPatchLoss" type="number" value="0.02" min="0" max="1" step="0.001"></label>
+                  <label>Patch width (mm)<input id="rfPatchWidth" type="number" min="0.001" step="0.01" placeholder="auto"></label>
+                  <label>Patch length (mm)<input id="rfPatchLength" type="number" min="0.001" step="0.01" placeholder="auto"></label>
+                  <label>Feed offset (mm)<input id="rfPatchFeed" type="number" step="0.01" placeholder="auto"></label>
+                  <button id="rfPatchSeed">Calculate seed</button>
+                  <button id="rfPatchOpenEMS">Export openEMS model</button>
+                  <button id="rfApplyTuning" title="Apply the last S11 resonance correction to the patch resonant length">Apply S11 length correction</button>
+                </div>
+                <div id="rfPatchGeometry" class="rf-report compact-report empty-state">Enter the real PCB stack-up values, then calculate a starting geometry.</div>
+              </div>
+              <div class="rf-input-group">
+                <h3>S-parameter measurement / simulation</h3>
+                <div class="control-grid rf-controls">
+                  <label class="wide">RF file<input id="rfUpload" type="file" accept=".s1p,.s2p,.s3p,.s4p,.csv,.tsv,.txt"></label>
+                  <button id="rfStoreAsset">Store locally</button>
+                  <label class="wide">Touchstone asset<select id="rfTouchstoneAsset"></select></label>
+                  <label>Target (MHz)<input id="rfTargetMHz" type="number" value="2400" min="0.001" step="0.1"></label>
+                  <label>Return loss target (dB)<input id="rfReturnLoss" type="number" value="10" min="0.1" step="0.5"></label>
+                  <label>Z0 (Ω)<input id="rfZ0" type="number" value="50" min="0.001" step="1"></label>
+                  <button id="rfAnalyzeTouchstone" class="primary">Analyze S11</button>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div class="rf-chart-grid">
+            <div class="rf-chart-shell">
+              <div class="rf-chart-head"><div><strong>S11 / return-loss view</strong><small>Green region meets the configured return-loss target</small></div><div class="rf-chart-legend"><span class="green">pass</span><span class="amber">marginal</span></div></div>
+              <canvas id="rfS11Canvas"></canvas>
+            </div>
+            <div class="rf-chart-shell smith-shell">
+              <div class="rf-chart-head"><div><strong>Smith chart</strong><small>Reflection coefficient and target impedance at a glance</small></div><span class="rf-chart-legend"><span class="cyan">trace</span></span></div>
+              <canvas id="rfSmithCanvas"></canvas>
+            </div>
+          </div>
+          <div id="rfAntennaStats" class="stats-grid rf-stats-grid"></div>
+          <div id="rfTuningReport" class="rf-report empty-state">Select a Touchstone asset and analyze it.</div>
+        </article>
+
+        <article class="ws-card rf-analysis-card noise-card">
+          <div class="rf-section-head">
+            <div><span class="eyebrow">EMI / NOISE</span><h2>Spectral risk</h2><p class="muted">Find switching fundamentals, harmonic ladders and mask margin without confusing simulation FFT with certified EMC data.</p></div>
+            <span id="rfNoiseBadge" class="rf-status-badge neutral">no data</span>
+          </div>
+
+          <details class="rf-tool-drawer" open>
+            <summary><span>Waveform & measurement assumptions</span><small>Signal source, sample rate, impedance and optional engineering mask</small></summary>
+            <div class="rf-tool-body">
+              <div class="control-grid rf-controls">
+                <label class="wide">Waveform asset<select id="rfWaveformAsset"></select></label>
+                <label>Sample rate (Hz, optional)<input id="rfSampleRate" type="number" min="0" step="1" placeholder="use CSV timestamps"></label>
+                <label>Value unit<input id="rfValueUnit" value="V"></label>
+                <label>Impedance (Ω)<input id="rfImpedance" type="number" value="50" min="0.001" step="1"></label>
+                <button id="rfAnalyzeWaveform" class="primary">FFT asset</button>
+                <label class="wide">Simulation session<select id="rfSession"></select></label>
+                <label class="wide">Telemetry channel<input id="rfChannel" placeholder="switch_node_voltage"></label>
+                <button id="rfAnalyzeSession">FFT session</button>
+                <label class="wide">Custom limit mask JSON<input id="rfLimitMask" placeholder='[{"frequency_hz":150000,"limit":66,"unit":"dBuV"}]'></label>
+              </div>
+            </div>
+          </details>
+
+          <div class="rf-chart-shell spectrum-shell">
+            <div class="rf-chart-head"><div><strong>Frequency spectrum</strong><small>Log-frequency view with peak and optional limit-mask overlays</small></div><div class="rf-chart-legend"><span class="cyan">spectrum</span><span class="red">mask / exceedance</span></div></div>
+            <canvas id="rfNoiseCanvas"></canvas>
+          </div>
+          <div id="rfNoiseStats" class="stats-grid rf-stats-grid"></div>
+          <div id="rfPeakLadder" class="rf-peak-ladder empty-state">Run an FFT to visualize the strongest harmonic family.</div>
+          <div id="rfNoiseReport" class="rf-report empty-state">Analyze a high-rate waveform to find switching harmonics and spectral peaks.</div>
+        </article>
+      </div>
+    </section>
+</div>
+<div class="workspace ws-studio" id="ws-firmware" aria-label="Firmware RE">
+    <section id="firmware" class="panel-view active split-view">
+      <div class="ws-card">
+        <h2>Local firmware analysis</h2>
+        <p class="muted">ELF, Intel HEX, UF2 and raw binaries stay in the local content-addressed store.</p>
+        <label>Upload firmware<input id="firmwareUpload" type="file"></label>
+        <button id="uploadFirmware">Store locally</button>
+        <label>Firmware asset<select id="firmwareAsset"></select></label>
+        <label>Architecture<input id="firmwareArch" placeholder="cortex_m4, arm, riscv32, x86_64 …"></label>
+        <button id="analyzeFirmware" class="primary">Analyze</button>
+        <div id="firmwareProgress" class="muted"></div>
+      </div>
+      <div class="ws-card report-card">
+        <div class="report-tabs">
+          <button data-report="summary" class="active">Summary</button>
+          <button data-report="sections">Sections</button>
+          <button data-report="symbols">Symbols</button>
+          <button data-report="strings">Strings</button>
+          <button data-report="disassembly">Disassembly</button>
+          <button data-report="hexdump">Hex</button>
+        </div>
+        <div id="firmwareReport" class="report-output empty-state">Upload and analyze a firmware image.</div>
+      </div>
+    </section>
+</div>
+<div class="workspace ws-studio" id="ws-emulation" aria-label="Emulation">
+    <section id="emulation" class="panel-view active stack-view">
+      <div id="toolchainCards" class="stats-grid"></div>
+      <div class="ws-card">
+        <h2>Start bare-metal session</h2>
+        <div class="control-grid">
+          <label>Engine<select id="sessionTarget"><option value="renode">Renode</option><option value="openocd">OpenOCD</option><option value="native">Native executable</option></select></label>
+          <label>Firmware<select id="sessionFirmware"></select></label>
+          <label>Platform .repl<select id="sessionPlatform"></select></label>
+          <label>Script .resc/.cfg<select id="sessionScript"></select></label>
+          <label class="wide">Extra arguments<input id="sessionArgs" placeholder="--plain --port 3333"></label>
+          <button id="startSession" class="primary">Start</button>
+        </div>
+      </div>
+      <div class="ws-card">
+        <h2>Sessions</h2>
+        <table><thead><tr><th>Status</th><th>Target</th><th>Started</th><th>Command</th><th></th></tr></thead><tbody id="sessionRows"></tbody></table>
+      </div>
+    </section>
+</div>
+<div class="workspace ws-studio" id="ws-catalog" aria-label="Component catalog">
+  <section id="catalog" class="panel-view active catalog-view">
+    <div class="ws-toolbar">
+      <input id="componentSearch" type="search" placeholder="Search model, vendor, ID or class" spellcheck="false">
+      <select id="componentKind" title="Kind"><option value="">all kinds</option><option>display</option><option>sensor</option><option>actuator</option></select>
+      <select id="componentBus" title="Bus"><option value="">all buses</option><option>i2c</option><option>spi</option><option>i2c+spi</option><option>uart</option><option>analog</option><option>gpio</option><option>gpio_pwm</option><option>gpio_serial</option><option>step_dir</option><option>parallel</option><option>quadrature</option><option>qspi</option><option>onewire</option><option>i2s</option><option>dsi</option></select>
+      <select id="componentTier" title="Model tier"><option value="">all tiers</option><option value="driver_compatible">driver compatible</option><option value="profiled_behavioral">profiled behavioral</option></select>
+      <span id="catalogCount" class="small"></span>
+      <span class="spacer"></span>
+      <input id="componentImport" type="file" accept=".json,.csv" title="A component library (.json or .csv)">
+      <button id="componentImportBtn">Import library</button>
+    </div>
+    <div class="catalog-body">
+      <div class="catalog-table"><table class="grid"><thead><tr><th style="width:80px">Kind</th><th>Model</th><th style="width:150px">Vendor</th>
+        <th style="width:70px">Bus</th><th style="width:150px">Tier</th><th>Renode class</th></tr></thead><tbody id="componentRows"></tbody></table></div>
+      <aside id="componentDetail" class="catalog-detail"><div class="empty-state">Select a component. Double-click one to build a Lab part from it.</div></aside>
+    </div>
+  </section>
+</div>
+<div class="workspace" id="ws-builder" aria-label="Component builder">
+  <aside class="bd-side">
+    <div class="ws-toolbar"><b>Parts</b><span class="spacer"></span><button id="bd-new" title="A new, empty part">New</button>
+      <button id="bd-duplicate" title="A copy of this part">Copy</button><button id="bd-delete" class="danger" title="Delete the saved part">Delete</button></div>
+    <div class="bd-group">My parts</div><div id="bd-parts"></div>
+    <div class="bd-group">Templates</div><div id="bd-templates"></div>
+    <div class="bd-hint">Start from a template, or from the <b>Catalog</b> (double-click a component). Saved parts appear in the
+      Design library under their category and simulate with the python backend.<br><span class="small">Folder: <code id="bd-folder"></code></span></div>
+  </aside>
+  <section class="bd-main">
+    <div class="ws-toolbar">
+      <b>Part</b><span id="bd-status" class="pill">—</span><span class="spacer"></span>
+      <label class="small" title="Import a part spec (.json)">import <input id="bd-import" type="file" accept=".json"></label>
+      <button id="bd-export" title="Download the part spec (.json)">Export</button>
+      <button id="bd-test" title="Run the part alone (Ctrl+Enter)">▶ Test</button>
+      <button id="bd-save" class="primary" title="Save to the parts folder and the library (Ctrl+S)">Save part</button>
+    </div>
+    <div class="bd-form">
+      <fieldset class="bd-identity"><legend>Identity</legend>
+        <label>ID <input id="bd-id" class="mono" spellcheck="false" title="letters, digits, _: the file name and the library id"></label>
+        <label>Name <input id="bd-name"></label>
+        <label>Category <input id="bd-category" list="bd-categories"></label>
+        <datalist id="bd-categories"><option>My parts</option><option>Electrical</option><option>Mechanical</option><option>Thermal</option><option>Sources</option></datalist>
+        <label>Domain <select id="bd-domain"></select></label>
+        <label>Icon <select id="bd-icon"><option>chip</option><option>motor</option><option>gear</option><option>servo</option><option>sensor</option><option>box</option></select></label>
+        <label class="wide">Description <input id="bd-description"></label>
+      </fieldset>
+      <fieldset><legend>Input pins</legend><div id="bd-inputs"></div></fieldset>
+      <fieldset><legend>Output pins</legend><div id="bd-outputs"></div></fieldset>
+      <fieldset><legend>Parameters</legend><div id="bd-params"></div></fieldset>
+      <fieldset class="bd-wide"><legend>States <span class="small">integrated with RK4; d/dt over the names below</span></legend><div id="bd-states"></div></fieldset>
+      <fieldset class="bd-wide"><legend>Output equations</legend><div id="bd-equations"></div>
+        <div class="bd-names small">names: <span id="bd-names"></span> · functions: <code>sin cos tan atan2 sqrt exp log abs min max clamp(v,lo,hi) sign step</code> · <code>a if cond else b</code></div>
+        <div id="bd-error" class="bd-error" role="alert"></div></fieldset>
+    </div>
+  </section>
+  <aside class="bd-right">
+    <div class="ws-toolbar"><b>Symbol</b><span class="spacer"></span><span id="bd-summary" class="small"></span></div>
+    <div id="bd-preview" class="bd-preview"></div>
+    <div class="ws-toolbar"><b>Test</b><span class="spacer"></span><label class="small">duration s <input id="bd-duration" type="number" value="1" min="0.000001" step="any" style="width:70px"></label></div>
+    <div id="bd-test-inputs" class="bd-test-inputs"></div>
+    <div class="bd-plot-wrap"><canvas id="bd-plot"></canvas></div>
+    <div id="bd-legend" class="bd-legend"></div>
+  </aside>
+</div>
+<div class="workspace ws-studio" id="ws-logs" aria-label="Logs">
+    <section id="logs" class="panel-view active stack-view">
+      <div class="control-grid">
+        <label>Session<select id="logSession"><option value="">All</option></select></label>
+        <label>Level<select id="logLevel"><option value="">All</option><option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option></select></label>
+        <label>Source<input id="logSource" placeholder="stdout, stderr, emulation"></label>
+        <label class="wide">Contains<input id="logSearch" placeholder="regex-like text search"></label>
+        <button id="refreshLogs" class="primary">Refresh</button>
+        <button id="exportLogs">Export CSV</button>
+      </div>
+      <div id="logOutput" class="log-output"></div>
+    </section>
+</div>
+<div class="workspace ws-studio" id="ws-settings" aria-label="Settings">
+    <section id="settings" class="panel-view active split-view">
+      <div class="ws-card">
+        <h2>Studio data</h2>
+        <div id="healthDetails"></div>
+        <h2>Toolchain</h2>
+        <div id="toolchainSettings" class="note">Renode, OpenOCD and the other engines the Emulation workspace starts are
+          found on <code>PATH</code> or through their environment variables (<code>RENODE_BIN</code>, ...). Their state
+          shows in the status bar.</div>
+      </div>
+      <div class="ws-card">
+        <h2>Local only</h2>
+        <ul class="note">
+          <li>The Lab binds to 127.0.0.1 and refuses cross-origin requests.</li>
+          <li>No CDN, cloud database, analytics or external requests.</li>
+          <li>Assets are deduplicated by SHA-256 and referenced from SQLite in the Studio data folder.</li>
+          <li>Firmware analysis, RF analysis and plots run on this computer.</li>
+        </ul>
+        <h2>Downloads</h2>
+        <div class="btn-row"><button id="downloadComponentModels">Renode component models (.zip)</button>
+          <button id="downloadCatalog">Component catalog (.csv)</button></div>
+        <h2>Keyboard</h2>
+        <table class="kv"><tr><td>Alt+1 … Alt+9</td><td>switch workspace</td></tr><tr><td>F5</td><td>run</td></tr>
+          <tr><td>Ctrl+S</td><td>save the project (Builder: save the part)</td></tr><tr><td>Ctrl+Enter</td><td>Builder: test the part</td></tr></table>
+      </div>
+    </section>
+</div>
+</div>
+<footer id="statusbar">
+  <span id="sb-ws" class="sb-item"></span>
+  <span id="sb-sim" class="sb-item" title="Run state"></span>
+  <span class="sb-spacer"></span>
+  <span id="sb-tools" class="sb-item"></span>
+  <span id="sb-catalog" class="sb-item"></span>
+  <span id="sb-data" class="sb-item sb-path"></span>
+  <span class="sb-item">127.0.0.1 · local</span>
+</footer>
 <div id="modal" class="modal hidden"><div class="modal-box"><div class="modal-head"><span id="modal-title"></span>
   <button id="modal-close">✕</button></div><div id="modal-body"></div></div></div>
 <div id="toast"></div>
 <script type="module" src="/app.js"></script>
+<script type="module" src="/studio.js"></script>
+<script type="module" src="/builder.js"></script>
 </body>
 </html>

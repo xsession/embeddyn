@@ -35,7 +35,9 @@ The root [`CONTRIBUTING.md`](CONTRIBUTING.md) is a short discoverable entry poin
 ## Launch Local Studio
 
 After [installing the Studio dependencies](docs/user/INSTALLATION.md), run
-`sh ./start.sh` on Linux or macOS, or `.\start.bat` on Windows. See the
+`sh ./start.sh` on Linux or macOS, or `.\start.bat` on Windows: it opens the embeddyn Lab, whose workspaces hold
+design, monitoring, RF / EMC, firmware analysis, emulation sessions, the component catalog and the component builder
+([Lab reference](docs/reference/lab.md#workspaces)). See the
 [deployment guide](docs/DEPLOYMENT_LOCAL.md#electron-desktop-app) to run the
 Electron app or build a desktop installer.
 
@@ -53,7 +55,7 @@ and [Your first simulation](docs/getting-started/first-simulation.md). The plan 
 
 ## RF / EMC simulation perspective
 
-Embeddyn Local Studio now includes an **RF / EMC** perspective for antenna tuning and generated-noise analysis. It can calculate a microstrip patch starting geometry from the PCB stack-up, generate a standalone openEMS full-wave model, inspect Touchstone S-parameters (S11, VSWR, impedance, return-loss bandwidth and first-order tuning guidance), close the geometry-tuning loop from the simulated/measured resonance, FFT simulated/session waveforms for switching harmonics, and apply custom engineering limit masks. The Studio view is an engineering cockpit with a scale-proportional antenna/stack-up drawing, workflow/status cards, project-level likely-noise-source hints, linked S11 and Smith-chart views, a log-frequency EMI spectrum with harmonic/mask markers, and stale-result warnings when analysis inputs change.
+The embeddyn Lab includes an **RF / EMC** workspace for antenna tuning and generated-noise analysis. It can calculate a microstrip patch starting geometry from the PCB stack-up, generate a standalone openEMS full-wave model, inspect Touchstone S-parameters (S11, VSWR, impedance, return-loss bandwidth and first-order tuning guidance), close the geometry-tuning loop from the simulated/measured resonance, FFT simulated/session waveforms for switching harmonics, and apply custom engineering limit masks. The workspace is an engineering cockpit with a scale-proportional antenna/stack-up drawing, workflow/status cards, project-level likely-noise-source hints, linked S11 and Smith-chart views, a log-frequency EMI spectrum with harmonic/mask markers, and stale-result warnings when analysis inputs change.
 
 ```bash
 python bootstrap.py bootstrap --profile rf

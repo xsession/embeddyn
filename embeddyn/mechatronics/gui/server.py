@@ -90,6 +90,14 @@ class LabState:
         self.lock = threading.Lock()
         self.scan_images: set[str] = set()          # overlay pictures the Scan view may fetch
         self.boards: dict[str, Any] = {}             # board-photo reads kept for marking edits
+        self._studio: Any = None                     # the Studio workspaces' services, started on first use
+
+    def studio(self) -> Any:
+        with self.lock:
+            if self._studio is None:
+                from .studio import Studio
+                self._studio = Studio()
+            return self._studio
 
     def session(self, session_id: str) -> RunSession:
         try:
@@ -113,6 +121,8 @@ class LabState:
             session.stop()
         for session in self.sessions.values():
             session.join(10)
+        if self._studio is not None:
+            self._studio.close()
 
 
 def make_handler(state: LabState):
@@ -154,11 +164,45 @@ def make_handler(state: LabState):
             host = self.headers.get("Host", "")
             return urlparse(origin).netloc == host
 
+        def _studio(self, method: str) -> None:
+            """The Studio workspaces' API (/api/studio/...): see studio.py."""
+            from .studio import Reply, StudioError
+            url = urlparse(self.path)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > 600 * 1024 * 1024:
+                    return self._json({"detail": "request too large"}, 413)
+                body = self.rfile.read(length) if length else b""
+                result = state.studio().handle(method, url.path.removeprefix("/api/studio"), parse_qs(url.query),
+                                               self.headers.get("Content-Type", ""), body)
+                if isinstance(result, Reply):
+                    return self._send(200, result.body, result.content_type, result.headers)
+                return self._json(result)
+            except StudioError as error:
+                self._json({"detail": str(error)}, error.status)
+            except LookupError as error:
+                self._json({"detail": str(error)}, 404)
+            except Exception as error:                 # noqa: BLE001
+                self._json({"detail": f"{type(error).__name__}: {error}"}, 500)
+
         # routing -------------------------------------------------------------
+        def do_DELETE(self) -> None:
+            if not self._same_origin():
+                return self._json({"error": "cross-origin request refused"}, 403)
+            if self.path.startswith("/api/studio/"):
+                return self._studio("DELETE")
+            self._json({"error": "not found"}, 404)
+
         def do_GET(self) -> None:
             url = urlparse(self.path)
             query = {k: v[-1] for k, v in parse_qs(url.query).items()}
+            if url.path.startswith("/api/studio/"):
+                return self._studio("GET")
             try:
+                if url.path == "/api/builder":
+                    from . import builder
+                    return self._json({"templates": builder.TEMPLATES, "parts": builder.saved(),
+                                       "folder": str(builder.parts_dir()), "domains": list(builder.DOMAINS)})
                 if url.path == "/api/stream":
                     return self._stream(state.session(query.get("session", "")), int(query.get("from", 0)))
                 if url.path == "/api/state":
@@ -201,6 +245,8 @@ def make_handler(state: LabState):
             if not self._same_origin():
                 return self._json({"error": "cross-origin request refused"}, 403)
             url = urlparse(self.path)
+            if url.path.startswith("/api/studio/"):
+                return self._studio("POST")
             try:
                 body = self._body()
                 handler = getattr(self, "_post_" + url.path.removeprefix("/api/").replace("/", "_"), None)
@@ -215,6 +261,24 @@ def make_handler(state: LabState):
                 self._json({"error": f"{type(error).__name__}: {error}"}, 500)
 
         # API -----------------------------------------------------------------
+        def _post_builder_test(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import builder
+            return builder.simulate(dict(body["spec"]), dict(body.get("inputs") or {}),
+                                    float(body.get("duration") or 1.0), body.get("step"))
+
+        def _post_builder_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import builder
+            result = builder.save(dict(body["spec"]))
+            return {**result, "parts": part_library()}
+
+        def _post_builder_delete(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import builder
+            return {"deleted": builder.delete(str(body["id"])), "parts": part_library()}
+
+        def _post_builder_catalog(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import builder
+            return builder.from_catalog(dict(body["component"]))
+
         def _post_open(self, body: dict[str, Any]) -> dict[str, Any]:
             path = Path(str(body["path"])).expanduser()
             if not path.is_absolute():

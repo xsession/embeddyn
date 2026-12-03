@@ -1,20 +1,13 @@
-'use strict';
-
-const TOKEN_KEY = 'embeddynStudioToken';
-const LEGACY_TOKEN_KEY = 'vsdStudioToken';
+// embeddyn Lab: the Studio workspaces (Monitor, RF / EMC, Firmware RE, Emulation, Catalog, Logs, Settings) and the
+// workspace shell (activity bar, status bar). The workspace code comes from the Local Studio (embeddyn.local); its API
+// is served by the Lab under /api/studio (see gui/studio.py).
+import { state as lab, toast } from './store.js';
 
 const state = {
-  token: localStorage.getItem(TOKEN_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY) || '',
   health: null,
   components: [],
   assets: [],
-  projects: [],
   sessions: [],
-  graph: { nodes: [], connections: [] },
-  selectedNode: null,
-  connecting: false,
-  connectionSource: null,
-  activeProjectId: null,
   firmwareReport: null,
   reportTab: 'summary',
   plotPaused: false,
@@ -27,35 +20,33 @@ const state = {
   rfPatchDirty: false,
   rfS11Dirty: false,
   rfNoiseDirty: false,
+  loaded: false,
 };
 
-const colors = ['#55d6be', '#63a8ff', '#ffca69', '#ff7c91', '#b394ff', '#8dde72', '#ff9f5a', '#66e0ff'];
+const colors = ['#3fa7d6', '#e3a12f', '#4caf6a', '#e5484d', '#a78bfa', '#2dd4bf', '#f97316', '#94a3b8'];
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-function toast(message, error = false) {
-  const element = $('#toast');
-  element.textContent = message;
-  element.style.borderColor = error ? '#ff6f7d' : '#55d6be';
-  element.classList.add('show');
-  clearTimeout(element._timer);
-  element._timer = setTimeout(() => element.classList.remove('show'), 2800);
-}
-
 async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
-  if (state.token) headers.set('Authorization', `Bearer ${state.token}`);
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const response = await fetch(path, { ...options, headers });
+  const response = await fetch(path.replace(/^\/api\//, '/api/studio/'), { ...options, headers });
   if (!response.ok) {
     let detail = `${response.status} ${response.statusText}`;
-    try { detail = (await response.json()).detail || detail; } catch (_) {}
+    try { const body = await response.json(); detail = body.detail || body.error || detail; } catch (_) {}
     throw new Error(detail);
   }
   const type = response.headers.get('content-type') || '';
   return type.includes('application/json') ? response.json() : response.text();
+}
+
+// The Lab project's parts, for the RF view's noise-source heuristics.
+function studioGraphNodes() {
+  return (lab.graph?.nodes || []).map((node) => ({
+    label: node.label || node.id, kind: node.kind || '', bus: node.part || '', componentId: node.part || '',
+  }));
 }
 
 function escapeHtml(value) {
@@ -68,391 +59,11 @@ function formatTime(timestamp) {
   return timestamp === null || timestamp === undefined ? '—' : new Date(Number(timestamp) * 1000).toLocaleString();
 }
 
-function safeCoordinate(value) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? Math.max(0, numeric) : 0;
-}
-
-function normalizeGraph(graph) {
-  const source = graph && typeof graph === 'object' ? graph : {};
-  const nodes = Array.isArray(source.nodes) ? source.nodes.map((node, index) => ({
-    ...(node && typeof node === 'object' ? node : {}),
-    id: String(node?.id ?? `node-${index}`),
-    componentId: String(node?.componentId ?? ''),
-    label: String(node?.label ?? ''),
-    kind: String(node?.kind ?? ''),
-    bus: String(node?.bus ?? ''),
-    vendor: String(node?.vendor ?? ''),
-    className: String(node?.className ?? ''),
-    x: safeCoordinate(node?.x),
-    y: safeCoordinate(node?.y),
-    properties: node?.properties && typeof node.properties === 'object' && !Array.isArray(node.properties) ? node.properties : {},
-  })) : [];
-  const nodeIds = new Set(nodes.map(node => node.id));
-  const connections = Array.isArray(source.connections) ? source.connections
-    .filter(connection => connection && typeof connection === 'object')
-    .map((connection, index) => ({
-      id: String(connection.id ?? `connection-${index}`),
-      from: String(connection.from ?? ''),
-      to: String(connection.to ?? ''),
-      type: String(connection.type ?? 'bus'),
-    }))
-    .filter(connection => nodeIds.has(connection.from) && nodeIds.has(connection.to)) : [];
-  return { nodes, connections };
-}
 
 function formatBytes(value) {
   if (value < 1024) return `${value} B`;
   if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KiB`;
   return `${(value / 1024 ** 2).toFixed(1)} MiB`;
-}
-
-async function bootstrap() {
-  installTabNavigation();
-  installLabEvents();
-  installDesignerEvents();
-  installMonitorEvents();
-  installRFEvents();
-  renderRFConstruction();
-  renderRFDashboard();
-  installFirmwareEvents();
-  installEmulationEvents();
-  installLogEvents();
-  installSettingsEvents();
-  window.addEventListener('resize', () => {
-    renderConnections();
-    if (state.lastPlot) drawPlot(state.lastPlot);
-    if (state.rfTouchstone) renderRFTouchstone(state.rfTouchstone);
-    if (state.rfNoise) renderRFNoise(state.rfNoise);
-    renderRFConstruction();
-  });
-
-  try {
-    await refreshStudioData();
-  } catch (error) {
-    toast(`Startup failed: ${error.message}`, true);
-  }
-}
-
-async function refreshStudioData() {
-  state.health = await api('/api/health');
-  renderHealth();
-  if (state.health.auth_required && !state.health.authenticated) {
-    toast('Remote Studio is locked. Enter the API token in Settings.', true);
-    return;
-  }
-  await Promise.all([loadComponents(), loadAssets(), loadProjects(), loadSessions(), loadRFCapabilities(), loadLabStatus()]);
-  renderRFConstruction();
-  renderRFDashboard();
-  startPlotLoop();
-}
-
-function installTabNavigation() {
-  $$('.tab').forEach(button => button.addEventListener('click', () => {
-    $$('.tab').forEach(item => item.classList.toggle('active', item === button));
-    $$('.panel-view').forEach(panel => panel.classList.toggle('active', panel.id === button.dataset.tab));
-    if (button.dataset.tab === 'monitor') refreshPlot();
-    if (button.dataset.tab === 'rf') { loadRFCapabilities(); renderRFConstruction(); renderRFDashboard(); }
-    if (button.dataset.tab === 'logs') refreshLogs();
-    if (button.dataset.tab === 'emulation') loadSessions();
-  }));
-}
-
-function renderLabStatus(status) {
-  const button = $('#startLab');
-  button.dataset.running = status.running ? 'true' : 'false';
-  button.dataset.url = status.url || '';
-  button.textContent = status.running ? 'Open Lab' : 'Start Lab';
-  button.title = status.running ? `Embeddyn Lab is running at ${status.url}` : 'Start Embeddyn Lab in a local browser window';
-}
-
-async function loadLabStatus() {
-  const status = await api('/api/lab/status');
-  renderLabStatus(status);
-  return status;
-}
-
-function installLabEvents() {
-  $('#startLab').addEventListener('click', async () => {
-    const button = $('#startLab');
-    if (button.dataset.running === 'true' && button.dataset.url) {
-      window.open(button.dataset.url, '_blank', 'noopener');
-      return;
-    }
-    button.disabled = true;
-    try {
-      const status = await api('/api/lab/start', { method: 'POST' });
-      renderLabStatus(status);
-      toast(status.already_running ? 'Embeddyn Lab is already running' : 'Embeddyn Lab started');
-      if (status.url) window.open(status.url, '_blank', 'noopener');
-    } catch (error) {
-      toast(`Lab: ${error.message}`, true);
-    } finally {
-      button.disabled = false;
-    }
-  });
-}
-
-function renderHealth() {
-  const health = state.health;
-  const locked = health.auth_required && !health.authenticated;
-  $('#localMode').textContent = health.local_only ? 'LOCAL' : (locked ? 'REMOTE LOCKED' : 'REMOTE TOKEN');
-  $('#localMode').className = `pill ${health.local_only ? 'ok' : 'warning'}`;
-  $('#catalogCount').textContent = locked ? 'authentication required' : `${health.catalog?.total ?? 0} components`;
-  $('#dataPath').textContent = locked ? 'Protected until authenticated' : (health.data_dir || '—');
-  $('#healthDetails').innerHTML = locked ? `
-    <div class="empty-state">Remote mode requires the bearer token. Enter it in Settings to load local data.</div>` : `
-    <table>
-      <tr><th>Data directory</th><td>${escapeHtml(health.data_dir)}</td></tr>
-      <tr><th>Workspace</th><td>${escapeHtml(health.workspace)}</td></tr>
-      <tr><th>Catalog</th><td>${Number(health.catalog?.total ?? 0)} local entries</td></tr>
-      <tr><th>Mode</th><td>${health.local_only ? 'loopback-only' : 'remote/token-protected'}</td></tr>
-    </table>`;
-  renderToolchain(health.toolchain || {});
-}
-
-function renderToolchain(toolchain) {
-  $('#toolchainCards').innerHTML = Object.entries(toolchain).map(([name, path]) => `
-    <div class="stat"><span>${escapeHtml(name)}</span><strong>${path ? 'Ready' : 'Missing'}</strong><small class="muted">${escapeHtml(path || 'configure environment variable')}</small></div>
-  `).join('');
-}
-
-async function loadComponents() {
-  const query = encodeURIComponent($('#componentSearch').value.trim());
-  const kind = encodeURIComponent($('#componentKind').value);
-  const bus = encodeURIComponent($('#componentBus').value);
-  state.components = await api(`/api/components?query=${query}&kind=${kind}&bus=${bus}&limit=250`);
-  renderComponents();
-}
-
-function renderComponents() {
-  const list = $('#componentList');
-  list.innerHTML = state.components.map(component => `
-    <article class="component-card" draggable="true" data-component="${escapeHtml(component.id)}">
-      <strong>${escapeHtml(component.model)}</strong>
-      <small>${escapeHtml(component.vendor)}</small>
-      <div class="component-meta"><span>${escapeHtml(component.kind)}</span><span>${escapeHtml(component.bus)}</span><span>${escapeHtml(component.tier)}</span></div>
-    </article>`).join('') || '<div class="empty-state">No matching components.</div>';
-  list.querySelectorAll('.component-card').forEach(card => {
-    card.addEventListener('dragstart', event => {
-      event.dataTransfer.setData('application/x-embeddyn-component', card.dataset.component);
-    });
-    card.addEventListener('dblclick', () => addComponentNode(card.dataset.component, 80, 80));
-  });
-}
-
-function installDesignerEvents() {
-  let searchTimer;
-  ['#componentSearch', '#componentKind', '#componentBus'].forEach(selector => {
-    $(selector).addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(loadComponents, 180);
-    });
-  });
-  const surface = $('#designSurface');
-  surface.addEventListener('dragover', event => event.preventDefault());
-  surface.addEventListener('drop', event => {
-    event.preventDefault();
-    const componentId = event.dataTransfer.getData('application/x-embeddyn-component');
-    if (!componentId) return;
-    const rect = surface.getBoundingClientRect();
-    addComponentNode(componentId, event.clientX - rect.left + surface.scrollLeft, event.clientY - rect.top + surface.scrollTop);
-  });
-  $('#newProject').addEventListener('click', newProject);
-  $('#saveProject').addEventListener('click', saveProject);
-  $('#loadProject').addEventListener('click', loadSelectedProject);
-  $('#connectNodes').addEventListener('click', () => {
-    state.connecting = !state.connecting;
-    state.connectionSource = null;
-    $('#connectNodes').classList.toggle('primary', state.connecting);
-    $('#designerHint').textContent = state.connecting ? 'Select two nodes to create a connection.' : 'Drag components from the catalog.';
-  });
-  $('#deleteNode').addEventListener('click', deleteSelectedNode);
-  $('#fitCanvas').addEventListener('click', fitCanvas);
-  surface.addEventListener('click', event => {
-    if (event.target === surface || event.target.classList.contains('node-layer')) selectNode(null);
-  });
-}
-
-function newProject() {
-  state.graph = { nodes: [], connections: [] };
-  state.activeProjectId = null;
-  $('#projectName').value = 'Untitled system';
-  selectNode(null);
-  renderGraph();
-}
-
-function addComponentNode(componentId, x, y) {
-  const component = state.components.find(item => item.id === componentId);
-  if (!component) return;
-  const node = {
-    id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-    componentId: component.id,
-    label: component.model,
-    kind: component.kind,
-    bus: component.bus,
-    vendor: component.vendor,
-    className: component.class_name,
-    x: Math.max(10, Math.round(x / 12) * 12),
-    y: Math.max(10, Math.round(y / 12) * 12),
-    properties: {},
-  };
-  state.graph.nodes.push(node);
-  renderGraph();
-  selectNode(node.id);
-}
-
-function renderGraph() {
-  const layer = $('#nodeLayer');
-  layer.innerHTML = state.graph.nodes.map(node => `
-    <div class="graph-node ${node.id === state.selectedNode ? 'selected' : ''}" data-node="${escapeHtml(node.id)}" style="left:${safeCoordinate(node.x)}px;top:${safeCoordinate(node.y)}px">
-      <div class="node-head"><strong>${escapeHtml(node.label)}</strong><small>${escapeHtml(node.vendor)}</small></div>
-      <div class="node-body"><span>${escapeHtml(node.kind)} · ${escapeHtml(node.bus)}</span><span class="port"></span></div>
-    </div>`).join('');
-  layer.querySelectorAll('.graph-node').forEach(element => {
-    element.addEventListener('mousedown', beginNodeDrag);
-    element.addEventListener('click', event => {
-      event.stopPropagation();
-      handleNodeClick(element.dataset.node);
-    });
-  });
-  renderConnections();
-  renderGraphSummary();
-  renderRFSystemSources();
-  renderRFDashboard();
-}
-
-function beginNodeDrag(event) {
-  if (event.button !== 0 || state.connecting) return;
-  event.preventDefault();
-  const element = event.currentTarget;
-  const node = state.graph.nodes.find(item => item.id === element.dataset.node);
-  const startX = event.clientX;
-  const startY = event.clientY;
-  const originX = node.x;
-  const originY = node.y;
-  function move(moveEvent) {
-    node.x = Math.max(0, Math.round((originX + moveEvent.clientX - startX) / 12) * 12);
-    node.y = Math.max(0, Math.round((originY + moveEvent.clientY - startY) / 12) * 12);
-    element.style.left = `${node.x}px`;
-    element.style.top = `${node.y}px`;
-    renderConnections();
-  }
-  function end() {
-    document.removeEventListener('mousemove', move);
-    document.removeEventListener('mouseup', end);
-    renderGraphSummary();
-  }
-  document.addEventListener('mousemove', move);
-  document.addEventListener('mouseup', end);
-}
-
-function handleNodeClick(nodeId) {
-  if (state.connecting) {
-    if (!state.connectionSource) {
-      state.connectionSource = nodeId;
-      selectNode(nodeId);
-      $('#designerHint').textContent = 'Select destination node.';
-    } else if (state.connectionSource !== nodeId) {
-      const exists = state.graph.connections.some(connection => connection.from === state.connectionSource && connection.to === nodeId);
-      if (!exists) state.graph.connections.push({ id: crypto.randomUUID(), from: state.connectionSource, to: nodeId, type: 'bus' });
-      state.connectionSource = null;
-      $('#designerHint').textContent = 'Select another source or disable Connect.';
-      renderGraph();
-    }
-  } else {
-    selectNode(nodeId);
-  }
-}
-
-function selectNode(nodeId) {
-  state.selectedNode = nodeId;
-  $$('.graph-node').forEach(node => node.classList.toggle('selected', node.dataset.node === nodeId));
-  const node = state.graph.nodes.find(item => item.id === nodeId);
-  if (!node) {
-    $('#nodeInspector').className = 'empty-state';
-    $('#nodeInspector').innerHTML = 'Select a node.';
-    return;
-  }
-  $('#nodeInspector').className = 'inspector-grid';
-  $('#nodeInspector').innerHTML = `
-    <label>Label<input id="nodeLabel" value="${escapeHtml(node.label)}"></label>
-    <label>Component<input value="${escapeHtml(node.componentId)}" disabled></label>
-    <label>Bus<input value="${escapeHtml(node.bus)}" disabled></label>
-    <label>Renode class<input value="${escapeHtml(node.className)}" disabled></label>
-    <label>Properties JSON<textarea id="nodeProperties" rows="8">${escapeHtml(JSON.stringify(node.properties, null, 2))}</textarea></label>`;
-  $('#nodeLabel').addEventListener('input', event => {
-    node.label = event.target.value;
-    renderGraph();
-  });
-  $('#nodeProperties').addEventListener('change', event => {
-    try { node.properties = JSON.parse(event.target.value); toast('Node properties updated'); }
-    catch (error) { toast(`Invalid JSON: ${error.message}`, true); }
-  });
-}
-
-function renderConnections() {
-  const svg = $('#connectionLayer');
-  svg.setAttribute('viewBox', '0 0 2400 1600');
-  svg.innerHTML = state.graph.connections.map(connection => {
-    const from = state.graph.nodes.find(node => node.id === connection.from);
-    const to = state.graph.nodes.find(node => node.id === connection.to);
-    if (!from || !to) return '';
-    const x1 = from.x + 190, y1 = from.y + 58;
-    const x2 = to.x, y2 = to.y + 58;
-    const bend = Math.max(50, Math.abs(x2 - x1) * .45);
-    return `<path d="M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}"></path>`;
-  }).join('');
-}
-
-function deleteSelectedNode() {
-  if (!state.selectedNode) return;
-  state.graph.nodes = state.graph.nodes.filter(node => node.id !== state.selectedNode);
-  state.graph.connections = state.graph.connections.filter(connection => connection.from !== state.selectedNode && connection.to !== state.selectedNode);
-  state.selectedNode = null;
-  renderGraph();
-  selectNode(null);
-}
-
-function fitCanvas() {
-  const surface = $('#designSurface');
-  if (!state.graph.nodes.length) { surface.scrollTo(0, 0); return; }
-  const minX = Math.min(...state.graph.nodes.map(node => node.x));
-  const minY = Math.min(...state.graph.nodes.map(node => node.y));
-  surface.scrollTo({ left: Math.max(0, minX - 40), top: Math.max(0, minY - 40), behavior: 'smooth' });
-}
-
-function renderGraphSummary() {
-  const counts = state.graph.nodes.reduce((acc, node) => { acc[node.kind] = (acc[node.kind] || 0) + 1; return acc; }, {});
-  $('#graphSummary').textContent = JSON.stringify({ nodes: state.graph.nodes.length, connections: state.graph.connections.length, byKind: counts }, null, 2);
-}
-
-async function saveProject() {
-  try {
-    const project = await api('/api/projects', {
-      method: 'POST',
-      body: JSON.stringify({ id: state.activeProjectId, name: $('#projectName').value, graph: state.graph }),
-    });
-    state.activeProjectId = project.id;
-    await loadProjects();
-    $('#projectSelect').value = project.id;
-    toast('Project saved locally');
-  } catch (error) { toast(error.message, true); }
-}
-
-async function loadProjects() {
-  state.projects = await api('/api/projects');
-  $('#projectSelect').innerHTML = '<option value="">Select…</option>' + state.projects.map(project => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.name)}</option>`).join('');
-}
-
-function loadSelectedProject() {
-  const project = state.projects.find(item => item.id === $('#projectSelect').value);
-  if (!project) return;
-  state.activeProjectId = project.id;
-  state.graph = normalizeGraph(project.graph);
-  $('#projectName').value = project.name;
-  selectNode(null);
-  renderGraph();
 }
 
 async function loadAssets() {
@@ -474,7 +85,7 @@ function installMonitorEvents() {
 function startPlotLoop() {
   clearInterval(state.plotTimer);
   state.plotTimer = setInterval(() => {
-    if (!state.plotPaused && $('#monitor').classList.contains('active')) refreshPlot();
+    if (!state.plotPaused && $('#ws-monitor').classList.contains('active')) refreshPlot();
   }, 1000);
 }
 
@@ -986,7 +597,7 @@ function rfSystemRisk(node) {
 }
 
 function rfSystemRiskSummary() {
-  const ranked = (state.graph?.nodes || []).map(node => ({ node, risk: rfSystemRisk(node) })).sort((a,b) => b.risk.score - a.risk.score);
+  const ranked = studioGraphNodes().map(node => ({ node, risk: rfSystemRisk(node) })).sort((a,b) => b.risk.score - a.risk.score);
   if (!ranked.length) return { level: 'neutral', title: 'Map system noise sources', detail: 'Load or build a project graph to highlight clocks, PWM, switch-mode power and fast digital buses.' };
   const high = ranked.filter(item => item.risk.score === 3);
   if (high.length) return { level: 'warning', title: 'Review high edge-rate sources', detail: `${high.length} node${high.length === 1 ? '' : 's'} may deserve spectral checks: ${high.slice(0,3).map(item => item.node.label).join(', ')}.` };
@@ -996,9 +607,9 @@ function rfSystemRiskSummary() {
 function renderRFSystemSources() {
   const container = $('#rfSystemSources');
   if (!container) return;
-  const ranked = (state.graph?.nodes || []).map(node => ({ node, risk: rfSystemRisk(node) })).sort((a,b) => b.risk.score - a.risk.score).slice(0, 7);
+  const ranked = studioGraphNodes().map(node => ({ node, risk: rfSystemRisk(node) })).sort((a,b) => b.risk.score - a.risk.score).slice(0, 7);
   if (!ranked.length) {
-    container.innerHTML = '<div class="empty-state">Load a system in Designer to correlate likely clocks, PWM, power switching and fast buses with the RF view.</div>';
+    container.innerHTML = '<div class="empty-state">Open or build a project in the Design workspace to correlate likely clocks, PWM, power switching and fast buses with the RF view.</div>';
     return;
   }
   container.innerHTML = ranked.map(({node, risk}) => `<div class="rf-source-item ${risk.level}"><i></i><div><strong>${escapeHtml(node.label || node.componentId || 'component')}</strong><small>${escapeHtml(`${node.kind || 'component'} · ${node.bus || 'no bus'}`)}</small></div><em>${escapeHtml(risk.label)}</em></div>`).join('');
@@ -1428,7 +1039,7 @@ function exportLogs() {
 
 async function downloadBundledAsset(name) {
   try {
-    const response = await fetch(`/api/bundled-assets/${encodeURIComponent(name)}`);
+    const response = await fetch(`/api/studio/bundled-assets/${encodeURIComponent(name)}`);
     if (!response.ok) throw new Error(await response.text());
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await response.blob());
@@ -1438,16 +1049,176 @@ async function downloadBundledAsset(name) {
   } catch (error) { toast(error.message, true); }
 }
 
-function installSettingsEvents() {
-  $('#apiToken').value = state.token;
-  $('#downloadComponentModels').addEventListener('click', () => downloadBundledAsset('renode-external-components-overlay.zip'));
-  $('#saveToken').addEventListener('click', () => {
-    state.token = $('#apiToken').value.trim();
-    if (state.token) localStorage.setItem(TOKEN_KEY, state.token); else localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(LEGACY_TOKEN_KEY);
-    toast('Browser token updated');
-    refreshStudioData().catch(error => toast(`Authentication failed: ${error.message}`, true));
+// -- workspace shell ------------------------------------------------------------------------------------------------
+const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'logs', 'settings'];
+
+export function showWorkspace(name) {
+  if (!WORKSPACES.includes(name)) name = 'design';
+  $$('#activity [data-ws]').forEach((button) => button.classList.toggle('active', button.dataset.ws === name));
+  $$('.workspace').forEach((panel) => panel.classList.toggle('active', panel.id === `ws-${name}`));
+  document.body.dataset.workspace = name;
+  localStorage.setItem('embeddynLabWorkspace', name);
+  const title = ($(`#activity [data-ws="${name}"]`)?.title || '').replace(/ \(Alt\+\d\)$/, '');
+  $('#ws-title').textContent = title.split(':')[0];
+  $('#sb-ws').textContent = title;
+  if (name !== 'design' && name !== 'builder') ensureStudio();
+  if (name === 'monitor') refreshPlot();
+  if (name === 'rf') { loadRFCapabilities(); renderRFConstruction(); renderRFDashboard(); }
+  if (name === 'logs') refreshLogs();
+  if (name === 'emulation') loadSessions().catch((error) => toast(error.message, true));
+  if (name === 'catalog' && !state.components.length) loadComponents().catch((error) => toast(error.message, true));
+  window.dispatchEvent(new Event('resize'));       // canvases of the shown workspace take their size
+  document.dispatchEvent(new CustomEvent('workspace', { detail: name }));
+}
+
+async function ensureStudio() {
+  if (state.loaded) return;
+  state.loaded = true;
+  try {
+    await refreshStudioData();
+  } catch (error) {
+    state.loaded = false;
+    toast(`Studio: ${error.message}`, true);
+  }
+}
+
+async function refreshStudioData() {
+  state.health = await api('/api/health');
+  renderHealth();
+  await Promise.all([loadAssets(), loadSessions(), loadRFCapabilities()]);
+  renderRFConstruction();
+  renderRFDashboard();
+  startPlotLoop();
+}
+
+function renderHealth() {
+  const health = state.health;
+  $('#sb-catalog').textContent = `catalog ${health.catalog?.total ?? 0}`;
+  $('#sb-data').textContent = health.data_dir || '';
+  $('#sb-data').title = `Studio data folder (SQLite and content-addressed assets): ${health.data_dir}`;
+  $('#healthDetails').innerHTML = `
+    <table class="kv">
+      <tr><td>Data folder</td><td><code>${escapeHtml(health.data_dir)}</code></td></tr>
+      <tr><td>Workspace</td><td><code>${escapeHtml(health.workspace)}</code></td></tr>
+      <tr><td>Catalog</td><td>${Number(health.catalog?.total ?? 0)} components</td></tr>
+      <tr><td>Mode</td><td>loopback only (same-origin requests)</td></tr>
+    </table>`;
+  renderToolchain(health.toolchain || {});
+}
+
+function renderToolchain(toolchain) {
+  const entries = Object.entries(toolchain);
+  $('#toolchainCards').innerHTML = entries.map(([name, path]) => `
+    <div class="stat ${path ? 'ok' : 'missing'}"><span>${escapeHtml(name)}</span><strong>${path ? 'ready' : 'missing'}</strong><small>${escapeHtml(path || 'not found on PATH / environment')}</small></div>`).join('');
+  $('#sb-tools').innerHTML = entries.map(([name, path]) => `<span class="sb-led ${path ? 'on' : ''}" title="${escapeHtml(name)}: ${escapeHtml(path || 'missing')}">${escapeHtml(name)}</span>`).join('');
+}
+
+// -- component catalog ----------------------------------------------------------------------------------------------
+async function loadComponents() {
+  const params = new URLSearchParams({
+    query: $('#componentSearch').value.trim(), kind: $('#componentKind').value, bus: $('#componentBus').value,
+    tier: $('#componentTier').value, limit: '1000',
   });
+  state.components = await api(`/api/components?${params}`);
+  renderComponents();
+}
+
+function renderComponents() {
+  $('#catalogCount').textContent = `${state.components.length} shown`;
+  $('#componentRows').innerHTML = state.components.map((component, index) => `
+    <tr data-index="${index}"><td>${escapeHtml(component.kind)}</td><td><b>${escapeHtml(component.model)}</b></td>
+      <td>${escapeHtml(component.vendor)}</td><td>${escapeHtml(component.bus)}</td><td>${escapeHtml(component.tier)}</td>
+      <td><code>${escapeHtml(component.class_name || '')}</code></td></tr>`).join('')
+    || '<tr><td colspan="6" class="empty-cell">No matching components.</td></tr>';
+  $$('#componentRows tr[data-index]').forEach((row) => {
+    row.addEventListener('click', () => selectComponent(Number(row.dataset.index)));
+    row.addEventListener('dblclick', () => buildFromComponent(state.components[Number(row.dataset.index)]));
+  });
+}
+
+function selectComponent(index) {
+  const component = state.components[index];
+  $$('#componentRows tr').forEach((row) => row.classList.toggle('sel', Number(row.dataset.index) === index));
+  if (!component) return;
+  const meta = component.metadata || {};
+  $('#componentDetail').innerHTML = `
+    <h3>${escapeHtml(component.vendor)} ${escapeHtml(component.model)}</h3>
+    <table class="kv">${[['ID', component.id], ['Kind', component.kind], ['Bus', component.bus], ['Tier', component.tier],
+      ['Renode class', component.class_name], ['Rank', component.rank],
+      ...Object.entries(meta).slice(0, 16).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : v])]
+      .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v ?? '—')}</td></tr>`).join('')}</table>
+    <div class="btn-row"><button class="primary" id="catalogBuild">Build a part from it…</button></div>`;
+  $('#catalogBuild').onclick = () => buildFromComponent(component);
+}
+
+function buildFromComponent(component) {
+  if (!component) return;
+  showWorkspace('builder');
+  document.dispatchEvent(new CustomEvent('builder:catalog', { detail: component }));
+}
+
+async function importComponentLibrary() {
+  const file = $('#componentImport').files[0];
+  if (!file) return toast('Choose a component library (.json or .csv)', true);
+  const form = new FormData();
+  form.append('file', file);
+  try {
+    const result = await api('/api/components/import', { method: 'POST', body: form });
+    toast(`${result.imported} components imported`);
+    state.health.catalog = result.catalog;
+    renderHealth();
+    await loadComponents();
+  } catch (error) { toast(error.message, true); }
+}
+
+function installCatalogEvents() {
+  let timer;
+  ['#componentSearch', '#componentKind', '#componentBus', '#componentTier'].forEach((selector) => $(selector)
+    .addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadComponents().catch((e) => toast(e.message, true)), 180); }));
+  $('#componentImportBtn').addEventListener('click', importComponentLibrary);
+}
+
+function installSettingsEvents() {
+  $('#downloadComponentModels').addEventListener('click', () => downloadBundledAsset('renode-external-components-overlay.zip'));
+  $('#downloadCatalog').addEventListener('click', () => downloadBundledAsset('components.csv'));
+}
+
+function mirrorRunState() {
+  const pill = $('#sim-status'), time = $('#sim-time');
+  const update = () => { $('#sb-sim').textContent = `${pill.textContent} · ${time.textContent}`; $('#sb-sim').className = `sb-item run-${pill.className.replace('pill', '').trim()}`; };
+  new MutationObserver(update).observe(pill, { childList: true, characterData: true, subtree: true, attributes: true });
+  new MutationObserver(update).observe(time, { childList: true, characterData: true, subtree: true });
+  update();
+}
+
+function bootstrap() {
+  mirrorRunState();
+  $$('#activity [data-ws]').forEach((button) => button.addEventListener('click', () => showWorkspace(button.dataset.ws)));
+  document.addEventListener('keydown', (event) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey) return;
+    const index = Number(event.key) - 1;
+    if (index >= 0 && index < WORKSPACES.length) { event.preventDefault(); showWorkspace(WORKSPACES[index]); }
+  });
+  installMonitorEvents();
+  installRFEvents();
+  installFirmwareEvents();
+  installEmulationEvents();
+  installLogEvents();
+  installCatalogEvents();
+  installSettingsEvents();
+  renderRFConstruction();
+  renderRFDashboard();
+  window.addEventListener('resize', () => {
+    const ws = document.body.dataset.workspace;
+    if (ws === 'monitor' && state.lastPlot) drawPlot(state.lastPlot);
+    if (ws === 'rf') {
+      if (state.rfTouchstone) renderRFTouchstone(state.rfTouchstone);
+      if (state.rfNoise) renderRFNoise(state.rfNoise);
+      renderRFConstruction();
+    }
+  });
+  showWorkspace(new URLSearchParams(location.search).get('ws') || localStorage.getItem('embeddynLabWorkspace') || 'design');
+  setTimeout(ensureStudio, 400);                    // the status bar's tool and catalog state
 }
 
 bootstrap();

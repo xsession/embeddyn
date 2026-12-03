@@ -250,8 +250,15 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
             raise HTTPException(status_code=401, detail="A valid local studio token is required")
 
     @app.get("/", include_in_schema=False)
-    async def root() -> FileResponse:
-        return FileResponse(static_dir.joinpath("index.html"))
+    async def root() -> Response:
+        """The Studio's workspaces now live in the Lab (Monitor, RF / EMC, Firmware RE, Emulation, Catalog, Builder,
+        Logs): start it and go there. This API stays for scripts and the desktop wrapper."""
+        try:
+            status = await asyncio.to_thread(lab_runtime.start)
+        except OSError as error:
+            return Response(f"<!DOCTYPE html><title>embeddyn</title><p>Could not start embeddyn Lab: {error}</p>",
+                            media_type="text/html", status_code=503)
+        return RedirectResponse(status["url"], status_code=307)
 
     @app.get("/api/health")
     async def health(authorization: str | None = Header(default=None)) -> dict[str, Any]:
