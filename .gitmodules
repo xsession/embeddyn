@@ -1,13 +1,13 @@
 [submodule "externals/renode"]
 	path = externals/renode
-	url = https://github.com/xsession/renode.git
+	url = ../renode.git
 	branch = merge-renode-1.17.1
 [submodule "externals/openFPGALoader"]
 	path = externals/openFPGALoader
-	url = https://github.com/xsession/openFPGALoader.git
+	url = ../openFPGALoader.git
 [submodule "externals/open_microchip_tools"]
 	path = externals/open_microchip_tools
-	url = https://github.com/xsession/open_microchip_tools.git
+	url = ../open_microchip_tools.git
 [submodule "externals/openocd"]
 	path = externals/openocd
-	url = https://github.com/xsession/openocd.git
+	url = ../openocd.git
