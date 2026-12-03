@@ -435,6 +435,91 @@ def _first_error(output: str) -> str:
     return output.strip().splitlines()[-1][:200] if output.strip() else ""
 
 
+# --- source-level debugging (cortex-debug, gdb) ---------------------------------------------------------
+
+def debug_monitor(b: DevBoard, port: int = 3333, firmware: Path | str | None = None) -> str:
+    """The Renode Monitor commands that boot the board and wait for a GDB client on ``port``.
+
+    No ``start``: the emulation begins when the debugger connects (StartGdbServer's autostart),
+    so the CPU is still at the reset vector and breakpoints can be set before any code runs.
+    """
+    image = Path(firmware or b.firmware or "").resolve()
+    return f"$bin=@{image}; include @{b.script}; machine StartGdbServer {port}"
+
+
+def debug_command(b: DevBoard, port: int = 3333, firmware: Path | str | None = None) -> list[str]:
+    """The full Renode command line for a debug session (interactive console, GDB server on ``port``)."""
+    exe = renode_executable() or "renode"
+    return [exe, "--disable-gui", "--console", "--plain", "-e", debug_monitor(b, port, firmware)]
+
+
+def cortex_debug_configuration(b: DevBoard, port: int = 3333, firmware: Path | str | None = None,
+                               gdb: str | None = None, svd: Path | str | None = None,
+                               root: Path | None = None) -> dict[str, Any]:
+    """A cortex-debug launch.json entry: ``servertype: external`` against Renode's GDB server.
+
+    ``attach`` (not ``launch``): the .resc already loaded the ELF into flash, so no ``load`` is needed.
+    """
+    image = Path(firmware or b.firmware or "")
+    root = root or Path.cwd()
+    try:
+        rel = image.resolve().relative_to(root.resolve())
+        executable = "${workspaceFolder}/" + rel.as_posix()
+    except ValueError:
+        executable = str(image).replace("\\", "/")
+    config: dict[str, Any] = {
+        "name": f"{b.name} (Renode)",
+        "type": "cortex-debug",
+        "request": "attach",
+        "servertype": "external",
+        "gdbTarget": f"localhost:{port}",
+        "executable": executable,
+        "runToEntryPoint": "main",
+        "showDevDebugOutput": "off",
+    }
+    if gdb:
+        config["gdbPath"] = gdb
+    if svd:
+        config["svdFile"] = str(svd).replace("\\", "/")
+    return config
+
+
+def gdb_executable() -> str | None:
+    value = os.environ.get("GDB_BIN")
+    if value and Path(value).is_file():
+        return value
+    from shutil import which
+    for name in ("arm-none-eabi-gdb", "gdb-multiarch", "gdb"):
+        found = which(name)
+        if found:
+            return found
+    return None
+
+
+def write_vscode_launch(path: Path, config: dict[str, Any]) -> str:
+    """Add or replace ``config`` (matched by name) in a .vscode/launch.json. Returns what happened."""
+    import json
+    if path.is_file():
+        try:
+            launch = json.loads(path.read_text(encoding="utf-8-sig"))
+        except ValueError as error:
+            raise ValueError(f"{path} is not plain JSON (comments?); add the printed configuration by hand") from error
+    else:
+        launch = {"version": "0.2.0", "configurations": []}
+    configurations = launch.setdefault("configurations", [])
+    for k, existing in enumerate(configurations):
+        if existing.get("name") == config["name"] and existing.get("type") == "cortex-debug":
+            configurations[k] = config
+            action = "updated"
+            break
+    else:
+        configurations.append(config)
+        action = "added"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(launch, indent=4) + "\n", encoding="utf-8")
+    return action
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="python -m embeddyn.mechatronics.devboards", description=__doc__,
@@ -445,6 +530,14 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="boot each board's demo in Renode")
     c.add_argument("boards", nargs="*")
     c.add_argument("--seconds", type=float, default=2.0)
+    d = sub.add_parser("debug", help="GDB/cortex-debug session: Renode command line and launch.json entry")
+    d.add_argument("board")
+    d.add_argument("--port", type=int, default=3333)
+    d.add_argument("--firmware", type=Path, default=None, help="debug this ELF instead of the demo")
+    d.add_argument("--svd", type=Path, default=None, help="CMSIS-SVD file for the peripheral view")
+    d.add_argument("--write-vscode", type=Path, nargs="?", const=Path(".vscode/launch.json"), default=None,
+                   help="add the configuration to this launch.json (default .vscode/launch.json)")
+    d.add_argument("--run", action="store_true", help="start Renode now instead of printing the command line")
     a = ap.parse_args(argv)
     if a.command == "list":
         for b in BOARDS:
@@ -453,6 +546,38 @@ def main(argv: list[str] | None = None) -> int:
     if a.command == "scripts":
         for path in write_scripts():
             print(path)
+        return 0
+    if a.command == "debug":
+        import json
+        b = board(a.board)
+        image = a.firmware or b.firmware
+        if image is None or not Path(image).is_file():
+            print(f"error: no firmware to debug ({image or 'none built'}); "
+                  "make -C examples/mechatronics/firmware/devboards or pass --firmware", file=sys.stderr)
+            return 1
+        config = cortex_debug_configuration(b, a.port, a.firmware, gdb_executable(), a.svd)
+        command = debug_command(b, a.port, a.firmware)
+        if a.write_vscode:
+            try:
+                action = write_vscode_launch(a.write_vscode, config)
+                print(f"{action} '{config['name']}' in {a.write_vscode}")
+            except ValueError as error:
+                print(f"error: {error}", file=sys.stderr)
+                print(json.dumps(config, indent=4))
+                return 1
+        else:
+            print("launch.json configuration (cortex-debug):\n")
+            print(json.dumps(config, indent=4))
+        print("\nstart Renode with:\n")
+        print(" ".join(f'"{part}"' if " " in part else part for part in command))
+        print("\nthen in VS Code pick the configuration and press F5; the emulation starts when the "
+              "debugger connects, halted at the reset vector.")
+        if a.run:
+            if renode_executable() is None:
+                print("error: Renode not found (set RENODE_BIN)", file=sys.stderr)
+                return 1
+            print()
+            return subprocess.call(command, cwd=renode_root(command[0]))
         return 0
     failed = 0
     for b in [board(x) for x in a.boards] or list(BOARDS):

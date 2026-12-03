@@ -83,6 +83,36 @@ def test_sensor_feeds_are_float_inputs_on_the_property_feed():
     assert "x_nucleo_iks01a2.repl" in script_text(iks)
 
 
+def test_debug_session_waits_for_the_debugger():
+    b = devboards.board("lp_mspm0c1104")
+    monitor = devboards.debug_monitor(b, 3333)
+    assert "machine StartGdbServer 3333" in monitor
+    assert "include @" in monitor and str(b.script) in monitor
+    assert "start" not in monitor.replace("StartGdbServer", "")      # emulation starts when gdb connects
+    command = devboards.debug_command(b, 3333)
+    assert command[1:4] == ["--disable-gui", "--console", "--plain"] and monitor in command
+
+
+def test_cortex_debug_configuration_is_an_external_attach(tmp_path):
+    import json
+    b = devboards.board("lp_mspm0c1104")
+    config = devboards.cortex_debug_configuration(b, 3333, gdb="arm-none-eabi-gdb", svd="mcu.svd", root=tmp_path)
+    assert config["type"] == "cortex-debug" and config["request"] == "attach"
+    assert config["servertype"] == "external" and config["gdbTarget"] == "localhost:3333"
+    assert config["gdbPath"] == "arm-none-eabi-gdb" and config["svdFile"] == "mcu.svd"
+    assert config["executable"].endswith("lp_mspm0c1104.elf")
+    launch = tmp_path / ".vscode" / "launch.json"
+    assert devboards.write_vscode_launch(launch, config) == "added"
+    assert devboards.write_vscode_launch(launch, config) == "updated"      # replaces by name, never duplicates
+    data = json.loads(launch.read_text(encoding="utf-8"))
+    assert data["version"] == "0.2.0" and len(data["configurations"]) == 1
+    data["configurations"].append({"name": "unrelated", "type": "cppdbg", "request": "launch"})
+    launch.write_text(json.dumps(data), encoding="utf-8")
+    devboards.write_vscode_launch(launch, config)
+    names = [c["name"] for c in json.loads(launch.read_text(encoding="utf-8"))["configurations"]]
+    assert names == [config["name"], "unrelated"]
+
+
 @pytest.mark.skipif(not devboards.renode_executable(), reason="Renode not installed (RENODE_BIN)")
 def test_a_demo_boots_in_renode():
     if os.environ.get("EMBEDDYN_SKIP_RENODE"):

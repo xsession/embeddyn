@@ -15,6 +15,7 @@ Each tutorial adds one capability, using an example that ships in `examples/mech
 | 9 | [Estimating parameters](estimation.md) | replaying a bench test, confidence intervals | nothing |
 | 10 | [Verifying a model](verification.md) | energy balance, convergence, golden files, scenarios | nothing |
 | 11 | [Building and running in the Lab](lab.md) | the GUI: parts, wires, instruments, 3-D | nothing |
+| 12 | [Adding a new MCU to the Lab](add_new_mcu.md) | Renode platforms, dev-board parts, demo firmware | arm-none-eabi-gcc (Renode to run) |
 
 ```mermaid
 flowchart LR
@@ -27,6 +28,7 @@ flowchart LR
   T1 --> T9[9 Estimation]
   T1 --> T10[10 Verification]
   T1 --> T11[11 Lab]
+  T4 --> T12[12 New MCU]
 ```
 
 Tutorials 1–3 and 6–11 run on any machine with the Python package. 4 and 5 need Renode (see [installation](../getting-started/installation.md#external-simulators)); 5 also needs the 1.17 protocol for SPI.

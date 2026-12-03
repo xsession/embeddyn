@@ -1,251 +1,277 @@
-Current support status
-Already present:
+# 12 · Adding a new MCU to the Lab
 
-MCU emulation profile:
-mspm0c1103.json
-Renode CPU/platform description:
-mspm0c1103.repl
-MSPM0C1103 firmware toolchain profile using the TI MSPM0 SDK.
-A closely related LP-MSPM0C1104 board description exists at
-e:\GIT\embeddyn/externals/renode/platforms/boards/ti/lp_mspm0c1104.repl.
-Not currently present:
+**Goal:** take a microcontroller that embeddyn's Renode fork already models and make it a first-class
+**Dev boards** part in the Lab — LED instruments, push buttons, serial monitor and demo firmware included —
+using the **LP-MSPM0C1104 LaunchPad** (TI MSPM0C1104, Cortex-M0+) as the worked example. Everything shown
+here ships in the repository, so you can read the real files as you follow along.
 
-No MSPM0C1103 entry in the Lab’s Dev boards list.
-No demo firmware target for a C1103 board.
-No ready-made schematic component with LEDs/buttons/console automatically wired.
-Important distinction: if you mean the LP-MSPM0C1104 LaunchPad, that is the C1104 variant, not the C1103. The two are close, but flash/SRAM and possibly pinout differ.
+**You need:** the Python package, `arm-none-eabi-gcc` for the demo firmware, and a Renode build of the
+embeddyn fork (see [Build Renode with custom cores](../guides/build-renode.md)) for the headless check and
+for actually running the board. The first two steps need neither.
 
-Option 1: Use MSPM0C1103 in the Lab today
-You can use the existing Renode MCU (generic) component without changing Embeddyn.
+## Step 0 — know what already exists
 
-1. Create a Renode script
-For example, create mspm0c1103.resc:
+Before adding anything, check what the embeddyn tree already provides. A new MCU usually needs work at
+only one or two of these layers:
 
-mach create "c1103"
-machine LoadPlatformDescription @platforms/cpus/ti/mspm0c1103.repl
+| Layer | Where | MSPM0C1104 status |
+|---|---|---|
+| Renode peripheral models (C#) | `externals/renode/src/.../Peripherals/MSPM0/` | done — `MSPM0_IOMUX`, `MSPM0_UART`, `MSPM0_GPIO`, timers, ADC, DMA, flash controller… |
+| Renode CPU platform (`.repl`) | `externals/renode/platforms/cpus/ti/mspm0c1103.repl`, `mspm0c1104.repl` | done — memory map, NVIC wiring, all peripherals |
+| Renode board file (`.repl`) | `externals/renode/platforms/boards/ti/lp_mspm0c1104.repl` | done — LED1 and button S1 wired to the pin mux |
+| MCU emulation profile (toolchain) | `embeddyn/agents/mcu_emu/profiles/mspm0c1103.json` | done — GNU Arm + TI MSPM0 SDK flags |
+| Lab dev-board part | `embeddyn/mechatronics/devboards.py` | **this tutorial** |
+| Demo firmware | `examples/mechatronics/firmware/devboards/` | **this tutorial** |
+
+If the CPU platform or the peripheral models are missing, that is a much bigger project — the
+[full-MCU emulation workflow](../guides/agent-kit-mcu-emulation.md) covers it. This tutorial assumes the
+silicon is already modelled and only the *board* and the *Lab part* are missing.
+
+!!! warning "Which Renode?"
+    The `.repl` file alone is not enough — the peripheral models are compiled into Renode itself. The
+    system-wide upstream Renode (e.g. `C:\Program Files\Renode`) does **not** contain the `MSPM0.*` models
+    and will fail with unknown-type errors, or hang. Point `RENODE_BIN` at the embeddyn fork build.
+
+## Step 1 — the quick path: Renode MCU (generic)
+
+For a one-off experiment you need no code changes at all. Write a script `mspm0c1104.resc`:
+
+```text
+mach create "c1104"
+machine LoadPlatformDescription @platforms/boards/ti/lp_mspm0c1104.repl
 sysbus LoadELF $bin
 logLevel 3
-Then in the Lab:
+```
 
-Drag Renode MCU (generic) onto the schematic.
-Set:
-script: path to mspm0c1103.resc
-firmware: your .elf
-machine: c1103
-port: auto or a unique TCP port
-bindings: your bindings YAML
-2. Create bindings
-Example mspm0c1103-bindings.yaml:
+and a bindings file `mspm0c1104-bindings.yaml`:
 
+```yaml
 adapter: renode
-machine: c1103
+machine: c1104
 bindings:
   - signal: mcu.led
-    endpoint:
-      object: sysbus.iomux
-      property: gpio_state
-      pin: 0
-      direction: output
- 
+    endpoint: {object: sysbus.iomux, property: gpio_state, pin: 22, direction: output}
   - signal: operator.button
-    endpoint:
-      object: sysbus.iomux
-      property: gpio
-      pin: 1
-      direction: input
-MSPM0 pin numbering in the Embeddyn/Renode integration is:
+    endpoint: {object: sysbus.iomux, property: gpio, pin: 16, invert: true, direction: input}
+```
 
+Then drag **Renode MCU (generic)** onto the schematic and set `script`, `firmware` (your `.elf`),
+`machine` (`c1104`), `port` (`auto`) and `bindings` in the inspector.
+
+### MSPM0 pin numbering
+
+The whole MSPM0 family is bound through the `iomux` peripheral, one flat pin number per GPIO:
+
+```text
 PA0..PA31 -> pins 0..31
-PB0..PB31 -> pins 32..63
-So:
+PB0..PB31 -> pins 32..63     (G/L series only — the C110x has GPIOA alone)
+```
 
-PA5  -> pin 5
-PB27 -> pin 59
-That matches the existing MSPM0G3507 board definition.
-devboards.py:169-176
+So PA22 → pin 22, PB27 → pin 59. The LaunchPad routes **LED1 to PA22** and **S1 to PA16** (active low);
+the board file in the Renode tree already wires them:
 
-3. Renode installation requirement
-The .repl file alone is not enough. Your Renode executable must also contain the MSPM0.* peripheral models.
+```text
+using "platforms/cpus/ti/mspm0c1104.repl"
 
-Those models exist in Embeddyn’s Renode fork under externals/renode. If Renode reports errors such as unknown types or constructors for MSPM0.MSPM0_IOMUX, MSPM0.MSPM0_UART, etc., you are using a Renode installation without those models.
+led1: Miscellaneous.LED @ iomux 22
 
-Option 2: Add MSPM0C1103 as a proper Lab dev-board component
-This makes it appear under Dev boards, with LEDs, buttons, sliders, console monitor, and wiring automatically created.
+iomux:
+    22 -> led1@0
 
-Step 1: Create or choose the board .repl
-The generated Lab scripts expect a board file below Renode’s platforms/boards tree:
+s1: Miscellaneous.Button @ iomux 16
+    invert: true
+    -> iomux@16
+```
 
-platforms/boards/ti/<your-board>.repl
-For a custom C1103 board, create something like:
+The quick path works, but every user has to redo the wiring by hand. The rest of this tutorial makes it
+permanent.
 
-// My MSPM0C1103 board
-using "platforms/cpus/ti/mspm0c1103.repl"
- 
-// Optional board-level LED/button aliases or external peripheral models can go here.
-If the exact LaunchPad board uses C1104, adapt from:
+## Step 2 — the demo firmware
 
-externals/renode/platforms/boards/ti/lp_mspm0c1104.repl
-but make sure the correct CPU platform is included:
+Each dev board runs a small bare-metal demo out of the box: LED 0 blinks, the UART console counts the
+blinks, and while the button is held the second LED lights (on one-LED boards the first stays on). The
+shared logic lives in `examples/mechatronics/firmware/devboards/common/demo.c`; each board only supplies a
+small hardware layer in `boards/<mcu>.c` implementing four functions:
 
-using "platforms/cpus/ti/mspm0c1103.repl"
-or use mspm0c1104.repl when actually targeting C1104.
+```c
+void board_init(void);        /* pin mux, GPIO directions, console UART */
+void led_set(int index, int on);
+int  button_pressed(void);
+void uart_putc(char c);
+```
 
-Step 2: Add a DevBoard entry
-Edit:
+For the C1104, copy `boards/mspm0g3507.c` and adapt it — this is the actual
+`boards/mspm0c1104.c` that ships in the tree:
 
-devboards.py
+```c
+#define GPIOA 0x400A0000u
+#define IOMUX 0x40428000u
+#define UART0 0x40108000u
+#define PINCM(n) (IOMUX + 0x4u + 4u * ((n) - 1u))
+#define KEY 0x26000001u
 
-Add an entry to BOARDS, for example:
-
-DevBoard(
-    "mspm0c1103_custom",
-    "Custom MSPM0C1103 board",
-    "MSPM0C1103",
-    "ti/mspm0c1103_custom",
-    "c1103",
-    "uart0",
-    (
-        Led("led1", "iomux", 0, color=GREEN, label="LED1 (PA0)"),
-    ),
-    (
-        Button("s1", "iomux", 1, active_low=True, label="S1 (PA1)"),
-    ),
-    notes="Console on UART0.",
-)
-The constructor arguments are:
-
-DevBoard(
-    id,
-    display_name,
-    mcu_name,
-    renode_board_platform,
-    machine_name,
-    console_uart,
-    leds,
-    buttons,
+void board_init(void)
+{
+    REG32(GPIOA + 0x800u) = KEY;                    /* PWREN */
+    REG32(UART0 + 0x800u) = KEY;
+    REG32(PINCM(23)) = (1u << 7) | 1u;              /* PA22: GPIO (LED1) */
+    REG32(PINCM(17)) = (1u << 7) | (1u << 18) | (1u << 17) | 1u;   /* PA16: input, pull-up (S1) */
+    REG32(PINCM(18)) = (1u << 7) | 2u;              /* PA17: UART0 TX */
+    REG32(GPIOA + 0x12A0u) = 1u << 22;              /* DOUTCLR */
+    REG32(GPIOA + 0x12D0u) = 1u << 22;              /* DOESET */
+    REG32(UART0 + 0x1008u) = 1u << 3;               /* CLKSEL: BUSCLK */
+    REG32(UART0 + 0x1110u) = 13;                    /* IBRD: 115200 from 24 MHz */
+    REG32(UART0 + 0x1114u) = 1;                     /* FBRD */
     ...
-)
-For MSPM0 pins:
+}
+```
 
-Led("led1", "iomux", pa_pin_number, ...)
-Button("s1", "iomux", pa_pin_number, ...)
-For PB pins use 32 + pin.
+Three things needed real adaptation — this is what you have to figure out for any new MCU:
 
-The DevBoard machinery automatically creates:
+1. **The PINCM indices are device-specific.** Pinmux register *n* does not map to pin *n*. The truth is in
+   the SDK device header, already extracted into the Renode model `MSPM0_PinMux.cs` — generated from the
+   TI MSPM0 SDK by `externals/renode/tools/mspm0/gen_pinmux.py`. On the C110x: PA16 = PINCM17,
+   PA17 = PINCM18, PA22 = PINCM23. The function-select value is the position in that table entry
+   (GPIO is always function 1; UART0_TX on PA17 is function 2).
+2. **The clock is different.** The C110x runs at 24 MHz where the G3507 runs at 32 MHz, so the UART baud
+   divisor changes: 24 MHz / (16 · 115200) ≈ 13.02 → `IBRD = 13, FBRD = 1`. The blink `DELAY` scales with
+   it (110000 vs 150000 loops).
+3. **Only GPIOA exists.** The G3507 firmware uses GPIOB for its RGB LED; the C110x has a single port, and
+   the demo must not touch `0x400A2000`.
 
-the Renode instance;
-LED instruments;
-push-button controls;
-serial-monitor instrument;
-inline Renode GPIO bindings.
-devboards.py:191-260
-Step 3: Add demo firmware
-Copy the MSPM0G3507 demo hardware layer:
+### Add the build target
 
-examples/mechatronics/firmware/devboards/boards/mspm0g3507.c
-to something like:
+In `examples/mechatronics/firmware/devboards/Makefile`, add the board id to `BOARDS` and one row —
+`source cpu flash-origin flash-length ram-origin ram-length defines`:
 
-examples/mechatronics/firmware/devboards/boards/mspm0c1103.c
-Then adapt:
+```make
+lp_mspm0c1104 = mspm0c1104.c cortex-m0plus 0x00000000 16K 0x20000000 1K -DDELAY=110000
+```
 
-board_name
-LED GPIO/pins
-button GPIO/pin
-UART TX pin
-UART clock/divider for the 24 MHz C1103
-available GPIO ports
-Important: the C1103 platform currently declares GPIOA; unlike the G3507 example, do not assume GPIOB exists unless the datasheet says your exact package/device has it.
+The memory sizes come straight from the `.repl` (`flash`/`sram` blocks) — the C1104 has 16 KB flash and
+1 KB SRAM; the C1103 variant has 8 KB. Build it:
 
-The existing MSPM0G3507 implementation is here:
-mspm0g3507.c
+```bash
+make -C examples/mechatronics/firmware/devboards bin/lp_mspm0c1104.elf
+```
 
-Step 4: Add the firmware target
-Edit:
+No `make` on Windows? The rule is one compile; this is exactly what it does:
 
-Makefile
+```bash
+cd examples/mechatronics/firmware/devboards
+printf 'MEMORY\n{\n    FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 16K\n    RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 1K\n}\nINCLUDE common/sections.ld\n' > build/lp_mspm0c1104.ld
+arm-none-eabi-gcc -mcpu=cortex-m0plus -mthumb -Os -g -Wall -Wextra -ffreestanding \
+    -ffunction-sections -fdata-sections -Icommon -DDELAY=110000 -nostdlib -nostartfiles \
+    -Wl,--gc-sections -T build/lp_mspm0c1104.ld -o bin/lp_mspm0c1104.elf \
+    common/startup.c common/demo.c boards/mspm0c1104.c -lgcc
+```
 
-Add the board id to BOARDS, then add a row similar to:
+Sanity-check the result — the vector table must sit at the flash origin, with the initial stack pointer
+at the top of RAM (`0x20000000 + 0x400` for 1 KB, little-endian `00 04 00 20`):
 
-mspm0c1103_custom = mspm0c1103.c cortex-m0plus 0x00000000 8K 0x20000000 1K -DDELAY=100000
-The existing MSPM0G3507 row is:
+```bash
+arm-none-eabi-size bin/lp_mspm0c1104.elf          # text ~1.1 KB, fits 16K/1K easily
+arm-none-eabi-objdump -s -j .vectors bin/lp_mspm0c1104.elf
+```
 
-lp_mspm0g3507 = mspm0g3507.c cortex-m0plus 0x00000000 128K 0x20200000 32K -DDELAY=150000
-Build only that firmware with:
+## Step 3 — the DevBoard entry
 
-make -C examples/mechatronics/firmware/devboards bin/mspm0c1103_custom.elf
-Step 5: Regenerate the Renode scripts
-python -m embeddyn.mechatronics.devboards scripts
-This writes:
+The Lab's dev boards are declared in `embeddyn/mechatronics/devboards.py`. The entry added for this board:
 
-examples/mechatronics/renode/devboards/mspm0c1103_custom.resc
-Step 6: Verify headlessly
-With RENODE_BIN pointing to a Renode build containing the MSPM0 models:
+```python
+DevBoard("lp_mspm0c1104", "LP-MSPM0C1104 LaunchPad", "MSPM0C1104", "ti/lp_mspm0c1104", "mspm0c1104", "uart0",
+         (Led("led1", "iomux", 22, color=RED, label="LED1 (PA22)"),),
+         (Button("s1", "iomux", 16, active_low=True, label="S1 (PA16)"),),
+         notes="XDS110 back-channel UART on UART0 (PA17/PA18). GPIOA is the only port; "
+               "the C1103 is the same part with 8 KB flash."),
+```
 
-python -m embeddyn.mechatronics.devboards check mspm0c1103_custom
-A passing check boots the demo and looks for the blink-count output on the console.
+The positional arguments are:
 
-Adding a general reusable Lab component
-The Lab part library is centralized in:
+```python
+DevBoard(id, display_name, mcu_name, renode_board_platform, machine_name, console_uart,
+         leds, buttons, ...)
+```
 
-parts.py
+* `renode_board_platform` is the board file under `platforms/boards/` **without** the `.repl` suffix.
+  If no board file exists for your hardware, write one that `using`s the CPU platform and wires the LEDs
+  and buttons as the LaunchPad file does — that is also where external sensors and displays attach.
+* `machine` is the Renode machine name; make it unique per board type.
+* LEDs and buttons name the GPIO peripheral (`iomux` on MSPM0, `gpioPortA` on STM32, `gpio0` on nRF52) and
+  the flat pin number; `active_low=True` inverts both the instrument and the stimulus so the firmware
+  sees what the real switch does.
 
-There are several component kinds.
+That one declaration is the whole job. The machinery generates the rest:
 
-Python simulation component
-Use this for a motor, sensor, controller, thermal model, or other mathematical plant.
+* the `.resc` script, the inline GPIO bindings (`gpio_state` out, `gpio` in) and the console UART hookup;
+* an **LED instrument** per LED, a momentary **switch** per button and a **serial monitor**, dropped next
+  to the board and already wired;
+* optional extras you can declare the same way: `displays=(Display(...),)` adds a `Video.DisplayFrame`
+  readout card, `feeds=(Feed(...),)` adds sliders that write sensor-model properties live, and
+  `shields=(...)` loads further `.repl` files on top (see the X-NUCLEO-IKS01A2 entry for all three).
 
-Implement a class with inputs and outputs, normally in:
-e:\GIT\embeddyn/embeddyn/mechatronics/plants.py, or
-embeddyn/mechatronics/comms/*.py for communication devices.
-Add it to _PLANTS or _BOARDS in parts.py.
-Add port units to PORT_UNITS if needed.
-Example shape:
+## Step 4 — generate and verify
 
-class MyPlant:
-    inputs = ("command",)
-    outputs = ("position", "current")
- 
-    def __init__(self, gain=1.0):
-        self.gain = gain
- 
-    def step(self, dt, inputs, state):
-        ...
-Then register it in _PLANTS:
+```bash
+python -m embeddyn.mechatronics.devboards scripts   # writes examples/mechatronics/renode/devboards/<id>.resc
+python -m embeddyn.mechatronics.devboards list      # every registered board
+python -m embeddyn.mechatronics.devboards check lp_mspm0c1104   # boots the demo headless, expects blink output
+```
 
-("embeddyn.mechatronics.plants:MyPlant",
- "my_plant",
- "My plant",
- "Mechanical",
- "mechanical",
- "motor",
- "Description shown in the part browser."),
-After restarting the Lab, it appears in the corresponding category.
+`check` needs `RENODE_BIN` pointing at the embeddyn fork build. It loads the board exactly as the Lab
+would, runs two virtual seconds and passes when the console counted at least two blinks.
 
-Instrument or control
-Simple instruments and controls are declared in parts.py:
+The regression tests in `tests/mechatronics/test_devboards.py` cover every registered board — run them
+after any change:
 
-_INSTRUMENTS: oscilloscope, meter, LED, table, display, etc.
-source parts such as slider and switch.
-If the existing instrument behavior is sufficient, registration is easy. Completely new visual behavior requires frontend support as well.
+```bash
+pytest tests/mechatronics/test_devboards.py -q
+```
 
-Firmware/board component
-For MCU boards, prefer the DevBoard path rather than adding directly to parts.py. The dev-board abstraction already handles:
+They verify that the generated scripts are in sync with the registry, the demo ELFs are built, the board
+files and peripherals exist in the Renode tree, and every board instantiates as a Lab part with its
+companions correctly wired. Nothing MSPM0-specific was needed: adding the entry makes the board part of
+all of them.
 
-Renode bindings;
-UART console;
-LED/button companion nodes;
-generated .resc scripts;
-headless verification.
-Practical recommendation
-For a quick experiment, use Renode MCU (generic) with a small .resc and bindings file.
+Finally, document the board in the table in [Dev boards in the Lab](../guides/dev-boards.md).
 
-For long-term support, add a proper DevBoard entry. To do that accurately, the required board-specific information is:
+## Beyond dev boards: other reusable Lab parts
 
-exact board or custom PCB name;
-LED pins and active level;
-button pins and active level;
-UART TX/RX pins;
-whether the target is really C1103 or the C1104 LaunchPad;
-which MSPM0 SDK version you use;
-whether you want the simple demo firmware or your own firmware only.
-The core MSPM0C1103 emulation support is already present; the work is mostly board definition, firmware adaptation, and Lab registration.
+Not every component is a firmware board. The Lab's part library lives in
+`embeddyn/mechatronics/gui/parts.py` and has four kinds:
+
+| Kind | What it is | How to add |
+|---|---|---|
+| `instance` | a co-simulation instance: Python plant, Renode MCU, ngspice circuit, FMU… | write the model class, register it in `_PLANTS` or `_BOARDS` |
+| `source` | a live operator control (slider, switch) | declaration only |
+| `instrument` | an observer (scope, meter, LED, serial monitor) | declaration if existing rendering suffices; frontend work otherwise |
+| `scene` | a 3-D body whose pose follows signals | declaration in `_SCENE` |
+
+For a Python plant — a motor, a sensor, a thermal mass — implement the class contract from
+[Write a Python plant](../guides/python-plant.md) in `embeddyn/mechatronics/plants.py` (or
+`comms/*.py` for a bus device), add port units to `PORT_UNITS`, and register one tuple:
+
+```python
+("embeddyn.mechatronics.plants:MyPlant", "my_plant", "My plant", "Mechanical", "mechanical",
+ "motor", "Description shown in the part browser."),
+```
+
+Constructor defaults become editable parameters; `inputs`/`outputs` become the schematic pins. After
+restarting the Lab it appears in the part browser under its category.
+
+For MCU boards, prefer the DevBoard path of this tutorial over hand-registering in `parts.py`: it already
+handles bindings, console, companions, script generation and headless verification.
+
+## Checklist for your own board
+
+1. Silicon modelled? Look for `platforms/cpus/<vendor>/<mcu>.repl` in the Renode fork. Missing → the
+   full-MCU workflow, not this tutorial.
+2. Board file at `platforms/boards/<vendor>/<board>.repl` with LEDs/buttons wired, or write one.
+3. LED pins (+ active level), button pins (+ active level), console UART and its TX/RX pins — from the
+   schematic or the vendor SDK board files, not guesswork.
+4. `boards/<mcu>.c` hardware layer: pinmux indices, peripheral clock, baud divisor, existing ports only.
+5. Makefile row with the exact flash/RAM layout from the `.repl`.
+6. `DevBoard` entry, `devboards scripts`, `devboards check`, `pytest tests/mechatronics/test_devboards.py`.
+
+To debug the firmware at source level once it runs, continue with
+[Debug emulated firmware with cortex-debug](../guides/debug-firmware-cortex-debug.md).
