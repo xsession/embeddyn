@@ -7,6 +7,7 @@ project files and launches simulators, so it is a local tool.
 from __future__ import annotations
 
 import copy
+import hmac
 import json
 import mimetypes
 import os
@@ -16,7 +17,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import yaml
 
@@ -91,6 +92,8 @@ class LabState:
         self.scan_images: set[str] = set()          # overlay pictures the Scan view may fetch
         self.boards: dict[str, Any] = {}             # board-photo reads kept for marking edits
         self._studio: Any = None                     # the Studio workspaces' services, started on first use
+        self.pins: Any = None                        # the pin configurator process (Pins workspace)
+        self.token: str | None = None                # access token: required when the Lab listens beyond localhost
 
     def studio(self) -> Any:
         with self.lock:
@@ -123,6 +126,8 @@ class LabState:
             session.join(10)
         if self._studio is not None:
             self._studio.close()
+        if self.pins is not None:
+            self.pins.stop()
 
 
 def make_handler(state: LabState):
@@ -164,6 +169,34 @@ def make_handler(state: LabState):
             host = self.headers.get("Host", "")
             return urlparse(origin).netloc == host
 
+        def _authorized(self) -> bool:
+            """With an access token set (server, Docker, desktop), every request carries it: an
+            ``Authorization: Bearer`` header, or the cookie that opening ``/?token=...`` once sets."""
+            token = state.token
+            if not token or urlparse(self.path).path == "/api/health":
+                return True
+            header = self.headers.get("Authorization", "")
+            if header.startswith("Bearer ") and hmac.compare_digest(header[7:].strip(), token):
+                return True
+            for item in self.headers.get("Cookie", "").split(";"):
+                name, _, value = item.strip().partition("=")
+                if name == COOKIE and hmac.compare_digest(value, token):
+                    return True
+            return False
+
+        def _refuse(self) -> None:
+            url = urlparse(self.path)
+            query = {k: v[-1] for k, v in parse_qs(url.query).items()}
+            given = query.pop("token", None)
+            if self.command == "GET" and given and state.token and hmac.compare_digest(given, state.token):
+                target = url.path + (f"?{urlencode(query)}" if query else "")
+                return self._send(303, b"", "text/plain", {
+                    "Location": target or "/",
+                    "Set-Cookie": f"{COOKIE}={state.token}; Path=/; HttpOnly; SameSite=Strict"})
+            if self.command == "GET" and not url.path.startswith("/api/"):
+                return self._send(401, LOGIN_PAGE, "text/html; charset=utf-8")
+            self._json({"error": "this Lab needs its access token (open it as /?token=...)"}, 401)
+
         def _studio(self, method: str) -> None:
             """The Studio workspaces' API (/api/studio/...): see studio.py."""
             from .studio import Reply, StudioError
@@ -187,6 +220,8 @@ def make_handler(state: LabState):
 
         # routing -------------------------------------------------------------
         def do_DELETE(self) -> None:
+            if not self._authorized():
+                return self._refuse()
             if not self._same_origin():
                 return self._json({"error": "cross-origin request refused"}, 403)
             if self.path.startswith("/api/studio/"):
@@ -194,11 +229,17 @@ def make_handler(state: LabState):
             self._json({"error": "not found"}, 404)
 
         def do_GET(self) -> None:
+            if not self._authorized():
+                return self._refuse()
             url = urlparse(self.path)
             query = {k: v[-1] for k, v in parse_qs(url.query).items()}
             if url.path.startswith("/api/studio/"):
                 return self._studio("GET")
             try:
+                if url.path == "/api/health":
+                    return self._json({"ok": True, "app": "embeddyn-lab", "version": _version()})
+                if url.path == "/api/pins":
+                    return self._json(self._pins().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/builder":
                     from . import builder
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.saved(),
@@ -242,6 +283,8 @@ def make_handler(state: LabState):
                 self._json({"error": f"{type(error).__name__}: {error}"}, 500)
 
         def do_POST(self) -> None:
+            if not self._authorized():
+                return self._refuse()
             if not self._same_origin():
                 return self._json({"error": "cross-origin request refused"}, 403)
             url = urlparse(self.path)
@@ -261,6 +304,34 @@ def make_handler(state: LabState):
                 self._json({"error": f"{type(error).__name__}: {error}"}, 500)
 
         # API -----------------------------------------------------------------
+        def _pins(self) -> Any:
+            from .pins import PinConfigurator
+            with state.lock:
+                if state.pins is None:
+                    state.pins = PinConfigurator()
+                return state.pins
+
+        def _post_pins_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return self._pins().start()
+            except (FileNotFoundError, RuntimeError, TimeoutError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_pins_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._pins().stop(), **self._pins().status()}
+
+        def _post_pins_match(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Board packages of the pin configurator for the project's dev boards (by their MCU)."""
+            from .. import devboards
+            from .pins import board_matches
+            mcus = []
+            for part in body.get("parts") or []:
+                board = devboards.BY_ID.get(str(part).removeprefix("devboard_"))
+                if board and board.mcu not in mcus:
+                    mcus.append(board.mcu)
+            packages = [b.get("id") or b.get("name", "") for b in self._pins().boards()]
+            return {"packages": packages, "matches": board_matches(mcus, packages)}
+
         def _post_builder_test(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
             return builder.simulate(dict(body["spec"]), dict(body.get("inputs") or {}),
@@ -701,9 +772,29 @@ def _pcap(session: RunSession, proto: str) -> bytes:
     return buffer.getvalue()
 
 
-def serve(project: Path | None = None, host: str = "127.0.0.1", port: int = 8710) -> ThreadingHTTPServer:
-    """Create the server (not yet serving). `serve_forever()` runs it."""
+COOKIE = "embeddyn_lab"
+LOGIN_PAGE = b"""<!DOCTYPE html><meta charset="utf-8"><title>embeddyn Lab</title>
+<body style="font:14px system-ui;background:#16181b;color:#d5d9de;display:grid;place-content:center;height:90vh">
+<form onsubmit="location.href='/?token='+encodeURIComponent(this.t.value);return false">
+<p><b style="color:#e3a12f">&#9672; embeddyn Lab</b> needs its access token.</p>
+<input name="t" type="password" autofocus placeholder="token" style="width:320px;padding:4px">
+<button>Open</button></form>"""
+
+
+def _version() -> str:
+    try:
+        from importlib.metadata import version
+        return version("embeddyn")
+    except Exception:                                  # noqa: BLE001 - a source checkout that is not installed
+        return "0+unknown"
+
+
+def serve(project: Path | None = None, host: str = "127.0.0.1", port: int = 8710,
+          token: str | None = None) -> ThreadingHTTPServer:
+    """Create the server (not yet serving). `serve_forever()` runs it. With `token` every request must carry it
+    (see ``_authorized``): give one whenever the Lab listens beyond localhost."""
     state = LabState(project)
+    state.token = token or None
     server = ThreadingHTTPServer((host, port), make_handler(state))
     server.daemon_threads = True
     server.lab_state = state                     # type: ignore[attr-defined]

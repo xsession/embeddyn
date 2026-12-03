@@ -60,9 +60,10 @@
   <button data-ws="emulation" title="Emulation sessions: Renode, OpenOCD (Alt+5)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5l11 7-11 7z"/></svg></button>
   <button data-ws="catalog" title="Component catalog (Alt+6)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button data-ws="builder" title="Component builder (Alt+7)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg></button>
-  <button data-ws="logs" title="Logs (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
+  <button data-ws="pins" title="Pins: pin configurator, devicetree, clocks (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
+  <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
-  <button data-ws="settings" title="Settings (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+  <button data-ws="settings" title="Settings (Alt+0)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
 </nav>
 <div id="workspaces">
 <div class="workspace active" id="ws-design" aria-label="Design">
@@ -602,6 +603,31 @@
     <div id="bd-legend" class="bd-legend"></div>
   </aside>
 </div>
+<div class="workspace" id="ws-pins" aria-label="Pin configurator">
+  <div class="ws-toolbar">
+    <b>Pin configurator</b><span id="pins-state" class="pill">—</span><span id="pins-version" class="small"></span>
+    <span class="spacer"></span>
+    <button id="pins-check" title="Look for the configurator and its Python modules again">Check again</button>
+    <button id="pins-start" class="primary" disabled title="Start the configurator (a child process of the Lab, localhost only)">▶ Start</button>
+    <button id="pins-stop" disabled title="Stop the configurator">■ Stop</button>
+    <button id="pins-reload" disabled title="Reload its page">⟳</button>
+    <button id="pins-open" disabled title="Open it in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="pins-body">
+    <aside class="pins-side">
+      <div class="bd-group">This project's boards</div><div id="pins-match"></div>
+      <div class="bd-group">Setup</div><div id="pins-setup" class="pins-setup"></div>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="pins-log"></pre></details>
+    </aside>
+    <section class="pins-main">
+      <iframe id="pins-frame" title="Pin configurator" src="about:blank"></iframe>
+      <div id="pins-empty" class="pins-empty"><div>The pin configurator (<code>externals/pin_configurator</code>): pin assignment
+        with conflict checks, devicetree overlay and <code>prj.conf</code> generation, peripherals, clock trees, Kconfig
+        modules, Zephyr / Arduino / PlatformIO export, CANopen, LVGL, state machines, FPGA bring-up.<br><br>
+        Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.</div></div>
+    </section>
+  </div>
+</div>
 <div class="workspace ws-studio" id="ws-logs" aria-label="Logs">
     <section id="logs" class="panel-view active stack-view">
       <div class="control-grid">
@@ -637,7 +663,7 @@
         <div class="btn-row"><button id="downloadComponentModels">Renode component models (.zip)</button>
           <button id="downloadCatalog">Component catalog (.csv)</button></div>
         <h2>Keyboard</h2>
-        <table class="kv"><tr><td>Alt+1 … Alt+9</td><td>switch workspace</td></tr><tr><td>F5</td><td>run</td></tr>
+        <table class="kv"><tr><td>Alt+1 … Alt+9, Alt+0</td><td>switch workspace</td></tr><tr><td>F5</td><td>run</td></tr>
           <tr><td>Ctrl+S</td><td>save the project (Builder: save the part)</td></tr><tr><td>Ctrl+Enter</td><td>Builder: test the part</td></tr></table>
       </div>
     </section>
@@ -658,5 +684,6 @@
 <script type="module" src="/app.js"></script>
 <script type="module" src="/studio.js"></script>
 <script type="module" src="/builder.js"></script>
+<script type="module" src="/pins.js"></script>
 </body>
 </html>

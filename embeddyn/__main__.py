@@ -19,13 +19,14 @@ import typer
 from embeddyn.init import init, embeddyn_update_workspace, embeddyn_workspace_info
 from embeddyn.library.cli import library_app
 from embeddyn.local.cli import studio_app
-from embeddyn.mechatronics.cli import mechatronics_app
+from embeddyn.mechatronics.cli import gui_command, mechatronics_app
 from embeddyn.rf.cli import rf_app
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.command()(init)
 app.command("info")(embeddyn_workspace_info)
 app.command("update")(embeddyn_update_workspace)
+app.command("lab")(gui_command)          # = `embeddyn mechatronics gui`: what the launchers and installers start
 app.add_typer(library_app)
 app.add_typer(studio_app)
 app.add_typer(mechatronics_app)

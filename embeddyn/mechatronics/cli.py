@@ -370,11 +370,32 @@ def gui_command(
     host: str = typer.Option("127.0.0.1", "--host", help="Interface to bind (keep it local: the API runs simulators)."),
     port: int = typer.Option(8710, "--port"),
     open_browser: bool = typer.Option(False, "--open", help="Open the Lab in the default browser."),
+    allow_remote: bool = typer.Option(False, "--allow-remote",
+                                      help="Allow a non-loopback --host (a server or container); needs a token."),
+    token: Optional[str] = typer.Option(None, "--token", envvar="EMBEDDYN_LAB_TOKEN",
+                                        help="Access token every request must carry (generated with --allow-remote)."),
+    token_file: Optional[Path] = typer.Option(None, "--token-file", envvar="EMBEDDYN_LAB_TOKEN_FILE", dir_okay=False,
+                                              help="Read the token from this file; a generated one is kept there."),
 ) -> None:
     """Embeddyn Lab: schematic editor, virtual instruments and 3-D view in the browser."""
+    import secrets
     from .gui.server import serve
-    server = serve(project_file.resolve() if project_file else None, host, port)
-    url = f"http://{host}:{server.server_address[1]}/"
+    loopback = host in {"127.0.0.1", "localhost", "::1"}
+    if not loopback and not allow_remote:
+        raise typer.BadParameter(f"--host {host} exposes the Lab (it runs simulators and tools): add --allow-remote",
+                                 param_hint="--host")
+    if not token and token_file and token_file.is_file():          # a token that survives restarts (containers, services)
+        token = token_file.read_text(encoding="utf-8").strip() or None
+    if not loopback and not token:
+        token = secrets.token_hex(24)
+        if token_file:
+            token_file.parent.mkdir(parents=True, exist_ok=True)
+            token_file.touch(mode=0o600)
+            token_file.write_text(token + "\n", encoding="utf-8")
+        typer.echo(f"access token: {token}" + (f"  (kept in {token_file})" if token_file else ""))
+    server = serve(project_file.resolve() if project_file else None, host, port, token=token)
+    shown = "127.0.0.1" if host in {"0.0.0.0", "::"} else host
+    url = f"http://{shown}:{server.server_address[1]}/" + (f"?token={token}" if token else "")
     if project_file:
         url += f"#open={project_file.resolve()}"
     typer.echo(f"embeddyn Lab on {url}  (Ctrl+C to stop)")

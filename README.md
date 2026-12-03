@@ -32,14 +32,24 @@ Every plot in the docs comes from a real run of `examples/mechatronics/` (`tools
 
 The root [`CONTRIBUTING.md`](CONTRIBUTING.md) is a short discoverable entry point for contributors.
 
-## Launch Local Studio
+## Launch the Lab
 
-After [installing the Studio dependencies](docs/user/INSTALLATION.md), run
-`sh ./start.sh` on Linux or macOS, or `.\start.bat` on Windows: it opens the embeddyn Lab, whose workspaces hold
-design, monitoring, RF / EMC, firmware analysis, emulation sessions, the component catalog and the component builder
-([Lab reference](docs/reference/lab.md#workspaces)). See the
-[deployment guide](docs/DEPLOYMENT_LOCAL.md#electron-desktop-app) to run the
-Electron app or build a desktop installer.
+```bash
+./run.sh            # Linux/macOS (Windows: .\run.bat): sets up .venv on the first run, opens http://127.0.0.1:8710
+```
+
+The embeddyn Lab holds design, monitoring, RF / EMC, firmware analysis, emulation sessions, the component catalog,
+the component builder and the pin configurator ([Lab reference](docs/reference/lab.md#workspaces)).
+
+| Install | |
+|---|---|
+| `./install-linux.sh` / `.\install-windows.bat` | this checkout for your user: `embeddyn`, `embeddyn-lab`, a menu entry |
+| `./install-linux.sh --release` / `.\install-windows.ps1 -Release` | the desktop app from the latest GitHub release |
+| `./starter-electron.sh` | the desktop app (Electron) from this checkout; `--packager` builds its installers |
+| `installers/server/`, `docker compose up -d` | the Lab as a service or container, with an access token |
+
+See the [deployment guide](docs/DEPLOYMENT_LOCAL.md) for all of them and for releases (`python tools/release.py`,
+a `v*` tag).
 
 ## Mechatronic co-simulation
 

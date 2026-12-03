@@ -16,8 +16,9 @@ JavaScript with no build step and no CDN, served by Python's standard library.
 It needs nothing beyond embeddyn's own dependencies.
 
 ```bash
-embeddyn mechatronics gui examples/mechatronics/rc-servo-lab.yaml --open
-# or: python -m embeddyn mechatronics gui [project.yaml] [--port 8710] [--host 127.0.0.1]
+embeddyn lab examples/mechatronics/rc-servo-lab.yaml --open
+# = embeddyn mechatronics gui [project.yaml] [--port 8710] [--host 127.0.0.1]
+# another --host needs --allow-remote and an access token (see the deployment guide)
 ```
 
 To use Renode parts, start the Lab with `RENODE_BIN` set (see [RENODE.md](renode.md)),
@@ -42,7 +43,7 @@ the built-in mocks.
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The activity bar on the left switches **workspaces** (Alt+1 … Alt+9); the status bar shows the run, the tools
+The activity bar on the left switches **workspaces** (Alt+1 … Alt+9, Alt+0); the status bar shows the run, the tools
 the Emulation workspace finds, the component catalog and the Studio data folder. The theme is dark, flat and dense
 (12 px text, monospace for values, one amber accent for focus and selection), for long sessions at a workstation.
 
@@ -57,13 +58,15 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **Emulation** | toolchain state; start and stop Renode, OpenOCD or native sessions with stored firmware, platform and script assets |
 | **Catalog** | the 500-component catalog (displays, sensors, actuators; bus, tier, Renode class), library import; double-click a component to build a part from it |
 | **Builder** | the component builder (below) |
+| **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
 | **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
 These were the Local Studio's pages (`embeddyn.local`). The Lab serves their API itself under `/api/studio/...`
 (`gui/studio.py`, same services and storage: `LocalStore`, `FirmwareAnalyzer`, `EmulationManager`, `TelemetryHub`,
-`embeddyn.rf`), so no web framework is needed; the Studio starts on the first request. `embeddyn studio run`,
-`start.sh` and the desktop app open the Lab.
+`embeddyn.rf`), so no web framework is needed; the Studio starts on the first request. `embeddyn lab`, `run.sh`,
+the installed `embeddyn-lab`, the desktop app, the service and the container all run the Lab
+([deployment guide](../DEPLOYMENT_LOCAL.md)); `embeddyn studio run` still opens it too.
 
 ## Component builder
 
@@ -91,6 +94,28 @@ The windows share the open project, live simulation, and time cursor. Use the
 main Lab window to start or stop a run. The Lab session stays open when you
 close a separate window. Closing the main window closes its separate windows.
 If the browser blocks a window, allow pop-ups for the Lab address.
+
+## Pins workspace
+
+The pin configurator (the `externals/pin_configurator` submodule, a Flask application of its own) assigns pins with
+conflict checks and generates the devicetree overlay, `prj.conf`, clock trees, peripheral and Kconfig settings and
+Zephyr / Arduino / PlatformIO projects. The Lab runs it as a child process (`gui/pins.py`): **Start** picks a free
+localhost port, runs its `run.py`, waits until `/api/boards` answers and shows it in the workspace's frame
+(**⧉ Window** opens it in a browser window of its own). It stops with **Stop** or with the Lab. Its page calls
+absolute `/api/...` paths, so it is framed rather than proxied.
+
+The side panel lists the configurator's board packages that fit the dev boards of the open project, best first: the
+package letter of an STM32 part number picks the pin count (STM32L476**R**G: `stm32l476_lqfp64`); click one to copy
+its name for the configurator's board list. It also shows where the configurator was found, the Python that runs it,
+missing modules and the process output.
+
+| Setting | Default |
+|---|---|
+| `PIN_CONFIGURATOR_HOME` | `externals/pin_configurator` of this checkout (`git submodule update --init externals/pin_configurator`) |
+| `PIN_CONFIGURATOR_PYTHON` | the Lab's own Python, which then needs the `pins` extra: `pip install -e '.[pins]'` (Flask, Werkzeug, pdfplumber, requests, PyYAML; part of the studio, full and dev bootstrap profiles) |
+
+API: `GET /api/pins[?refresh=1]` (status; `refresh` checks the modules again), `POST /api/pins/start`,
+`POST /api/pins/stop`, `POST /api/pins/match {"parts": [...]}`.
 
 ## Building a system
 

@@ -31,7 +31,7 @@ function fail(error) {
   if (quitting || failed) return;
   failed = true;
   console.error(error);
-  dialog.showErrorBox('Embeddyn Local Studio', error.message);
+  dialog.showErrorBox('embeddyn Lab', error.message);
   app.quit();
 }
 
@@ -58,7 +58,7 @@ async function startBackend(token) {
       backend = undefined;
       resolve();
       const error = new Error(
-        `The Studio backend exited (${signal ?? code}).\n${diagnostics.trim()}`.trim(),
+        `The embeddyn Lab backend exited (${signal ?? code}).\n${diagnostics.trim()}`.trim(),
       );
       onExit(error);
     });
@@ -69,7 +69,7 @@ async function startBackend(token) {
     const port = await new Promise((resolve, reject) => {
       onExit = reject;
       child.once('error', reject);
-      timer = setTimeout(() => reject(new Error('The Studio backend did not start within 60 seconds.')), 60_000);
+      timer = setTimeout(() => reject(new Error('The embeddyn Lab backend did not start within 60 seconds.')), 60_000);
       createInterface({ input: child.stdout }).on('line', line => {
         const match = /^EMBEDDYN_READY ([0-9]{1,5})$/.exec(line);
         const port = Number(match?.[1]);
@@ -81,6 +81,11 @@ async function startBackend(token) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function sameOrLoopback(url) {
+  const target = new URL(url);
+  return target.hostname === '127.0.0.1' || target.hostname === 'localhost';
 }
 
 async function openStudio() {
@@ -95,7 +100,8 @@ async function openStudio() {
   studioSession.setPermissionCheckHandler(() => false);
   studioSession.webRequest.onBeforeRequest(
     { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
-    (request, respond) => respond({ cancel: new URL(request.url).origin !== origin }),
+    // The Lab itself, and the local tools it starts and frames (the pin configurator on its own loopback port).
+    (request, respond) => respond({ cancel: !sameOrLoopback(request.url) }),
   );
   studioSession.webRequest.onBeforeSendHeaders((request, respond) => {
     const requestHeaders = request.requestHeaders;
@@ -109,7 +115,7 @@ async function openStudio() {
   });
 
   studioWindow = new BrowserWindow({
-    title: 'Embeddyn Local Studio',
+    title: 'embeddyn Lab',
     width: 1440,
     height: 900,
     show: false,
@@ -122,12 +128,27 @@ async function openStudio() {
   });
   const guardNavigation = event => {
     const target = new URL(event.url);
-    if (!event.isMainFrame || target.origin !== origin || target.pathname !== '/') event.preventDefault();
+    if (!event.isMainFrame) {
+      // frames: the Lab's own pages and the local tools it starts (Pins workspace)
+      if (target.protocol !== 'about:' && !sameOrLoopback(event.url)) event.preventDefault();
+      return;
+    }
+    if (target.origin !== origin || target.pathname !== '/') event.preventDefault();
   };
   studioWindow.webContents.on('will-frame-navigate', guardNavigation);
   studioWindow.webContents.on('will-redirect', guardNavigation);
+  studioWindow.webContents.on('did-create-window', popup => {
+    popup.webContents.on('will-frame-navigate', guardNavigation);
+    popup.webContents.on('will-redirect', guardNavigation);
+    popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  });
   studioWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url === `${origin}/api/docs`) shell.openExternal(url).catch(console.error);
+    // Pins ▸ Window and links to local tools open in the system browser.
+    if (url.startsWith('http') && sameOrLoopback(url) && new URL(url).origin !== origin) shell.openExternal(url).catch(console.error);
+    // the Lab's own pop-out views (scene, instruments) open as windows of the same session
+    if (url.startsWith(`${origin}/`)) {
+      return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { session: studioSession, nodeIntegration: false, contextIsolation: true, sandbox: true } } };
+    }
     return { action: 'deny' };
   });
   const window = studioWindow;
@@ -156,6 +177,8 @@ if (app.requestSingleInstanceLock()) {
       app.quit();
     });
   });
+  // logout, shutdown, `kill`, Ctrl+C: quit like closing the window, so the backend and its tools stop too
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => app.quit());
   app.whenReady().then(openStudio).catch(fail);
 } else {
   app.quit();

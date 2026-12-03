@@ -1,28 +1,14 @@
-"""Serve Local Studio for the Electron parent process."""
+"""The desktop app's backend: the embeddyn Lab, served for the Electron parent process.
+
+Electron (packaging/electron/main.cjs) starts this with a fresh token in ``EMBEDDYN_DESKTOP_TOKEN``. It listens on a free
+loopback port, prints ``EMBEDDYN_READY <port>`` when it accepts requests, and exits when Electron closes its stdin
+(or dies). Every request must carry the token, which Electron adds as an ``Authorization`` header.
+"""
 from __future__ import annotations
 
 import os
-import socket
 import sys
-from dataclasses import replace
 from threading import Thread
-
-import uvicorn
-
-from .api import create_app
-from .config import LocalConfig
-
-
-class DesktopServer(uvicorn.Server):
-    async def startup(self, sockets=None):
-        await super().startup(sockets=sockets)
-        if self.started and not self.should_exit:
-            print(f"EMBEDDYN_READY {self.config.port}", flush=True)
-
-    def watch_parent(self) -> None:
-        # Electron owns the write end of this pipe. EOF also handles a parent crash.
-        os.read(sys.stdin.fileno(), 1)
-        self.should_exit = True
 
 
 def main() -> int:
@@ -30,19 +16,25 @@ def main() -> int:
     if not token:
         raise SystemExit("Launch the desktop backend through Electron.")
 
-    host = "127.0.0.1"
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-        if sys.platform == "win32":
-            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        listener.bind((host, 0))
-        port = listener.getsockname()[1]
-        config = replace(LocalConfig.from_env(host=host, port=port), api_token=token)
-        server = DesktopServer(
-            uvicorn.Config(create_app(config), host=host, port=port, proxy_headers=False)
-        )
-        Thread(target=server.watch_parent, daemon=True).start()
-        server.run(sockets=[listener])
-    return 0 if server.started else 1
+    from embeddyn.mechatronics.gui.server import serve
+
+    server = serve(None, "127.0.0.1", 0, token=token)
+
+    def watch_parent() -> None:
+        # Electron owns the write end of this pipe: EOF (a normal quit or a crash) stops the server.
+        try:
+            os.read(sys.stdin.fileno(), 1)
+        finally:
+            server.shutdown()
+
+    Thread(target=watch_parent, daemon=True).start()
+    print(f"EMBEDDYN_READY {server.server_address[1]}", flush=True)
+    try:
+        server.serve_forever(poll_interval=0.2)
+    finally:
+        server.lab_state.stop_all()
+        server.server_close()
+    return 0
 
 
 if __name__ == "__main__":

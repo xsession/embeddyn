@@ -1,0 +1,180 @@
+"""The pin configurator (externals/pin_configurator) inside the Lab: the Pins workspace.
+
+The pin configurator is a separate Flask application (pin assignment, devicetree and prj.conf generation, clock
+trees, peripherals, CANopen, FPGA bring-up...). Its front end calls absolute ``/api/...`` paths, so the Lab does not
+proxy it: it starts it as a child process on a free localhost port and shows it in a frame. The process stops with
+the Lab.
+
+Where it comes from: ``$PIN_CONFIGURATOR_HOME``, else the ``externals/pin_configurator`` submodule of this checkout.
+The Python that runs it: ``$PIN_CONFIGURATOR_PYTHON``, else the Lab's own (it needs the ``pins`` extra: Flask,
+pdfplumber, requests, PyYAML).
+"""
+from __future__ import annotations
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+REQUIRED_MODULES = ("flask", "werkzeug", "pdfplumber", "requests", "yaml")
+
+
+def home() -> Path | None:
+    configured = os.environ.get("PIN_CONFIGURATOR_HOME")
+    candidates = [Path(configured).expanduser()] if configured else []
+    candidates.append(Path(__file__).resolve().parents[3] / "externals" / "pin_configurator")
+    for path in candidates:
+        if (path / "server.py").is_file() and (path / "run.py").is_file():
+            return path.resolve()
+    return None
+
+
+def python() -> str:
+    configured = os.environ.get("PIN_CONFIGURATOR_PYTHON")
+    if configured:
+        return configured
+    if getattr(sys, "frozen", False):                  # the desktop app's bundled backend is no Python to run with
+        import shutil
+        return shutil.which("python3") or shutil.which("python") or "python3"
+    return sys.executable
+
+
+def missing_modules(interpreter: str | None = None) -> list[str]:
+    """The pin configurator's modules the interpreter cannot import."""
+    code = ("import importlib.util, sys; print(','.join(m for m in sys.argv[1:] "
+            "if importlib.util.find_spec(m) is None))")
+    try:
+        out = subprocess.run([interpreter or python(), "-c", code, *REQUIRED_MODULES], capture_output=True, text=True,
+                             timeout=30, check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError) as error:
+        return [f"python ({error})"]
+    return [m for m in out.split(",") if m]
+
+
+def _free_port(host: str) -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((host, 0))
+        return s.getsockname()[1]
+
+
+class PinConfigurator:
+    """One pin configurator process, started on demand."""
+
+    def __init__(self, host: str = "127.0.0.1") -> None:
+        self.host = host
+        self.process: subprocess.Popen | None = None
+        self.port: int | None = None
+        self.log: list[str] = []
+        self.lock = threading.Lock()
+        self._missing: list[str] | None = None
+
+    @property
+    def url(self) -> str | None:
+        return f"http://{self.host}:{self.port}/" if self.port else None
+
+    def running(self) -> bool:
+        return self.process is not None and self.process.poll() is None
+
+    def status(self, refresh: bool = False) -> dict[str, Any]:
+        path = home()
+        if refresh or self._missing is None:
+            self._missing = missing_modules() if path else []
+        version = (path / "VERSION").read_text(encoding="utf-8").strip() if path and (path / "VERSION").is_file() else ""
+        return {"available": path is not None, "path": str(path) if path else None, "version": version,
+                "python": python(), "missing": self._missing, "running": self.running(),
+                "url": self.url if self.running() else None, "log": self.log[-40:],
+                "install": "pip install -e '.[pins]'  (or: python bootstrap.py bootstrap --profile studio)"}
+
+    def start(self, timeout: float = 45.0) -> dict[str, Any]:
+        with self.lock:
+            if self.running():
+                return self.status()
+            path = home()
+            if path is None:
+                raise FileNotFoundError("pin_configurator not found: run `git submodule update --init "
+                                        "externals/pin_configurator` or set PIN_CONFIGURATOR_HOME")
+            missing = missing_modules()
+            self._missing = missing
+            if missing:
+                raise RuntimeError(f"the pin configurator needs {', '.join(missing)}: pip install -e '.[pins]'")
+            self.port = _free_port(self.host)
+            env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(path), os.environ.get("PYTHONPATH")])),
+                   "PYTHONUNBUFFERED": "1"}
+            self.log = []
+            self.process = subprocess.Popen(
+                [python(), "run.py", "--host", self.host, "--port", str(self.port)], cwd=path, env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+            threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                if self.process.poll() is not None:
+                    raise RuntimeError("the pin configurator exited: " + " | ".join(self.log[-6:]))
+                try:
+                    with urllib.request.urlopen(f"{self.url}api/boards", timeout=2) as response:
+                        if response.status == 200:
+                            return self.status()
+                except (urllib.error.URLError, OSError):
+                    time.sleep(0.3)
+            self.stop()
+            raise TimeoutError(f"the pin configurator did not answer within {timeout:.0f} s")
+
+    def _pump(self, process: subprocess.Popen) -> None:
+        for line in process.stdout or []:
+            self.log.append(line.rstrip())
+            del self.log[:-400]
+
+    def stop(self) -> bool:
+        process = self.process
+        self.process = None
+        if process is None or process.poll() is not None:
+            return False
+        process.terminate()
+        try:
+            process.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        return True
+
+    def boards(self) -> list[dict[str, Any]]:
+        """The pin configurator's board packages (its ``/api/boards``: id, soc name, board, package, pin count)."""
+        if not self.running():
+            return []
+        import json
+        with urllib.request.urlopen(f"{self.url}api/boards", timeout=10) as response:
+            data = json.loads(response.read())
+        items = data if isinstance(data, list) else data.get("boards", [])
+        return [item if isinstance(item, dict) else {"name": str(item)} for item in items]
+
+
+ALIASES = {"rp2040": "rpi_pico"}
+STM32_PINS = {"f": "20", "g": "28", "k": "32", "t": "36", "c": "48", "r": "64", "v": "100", "z": "144", "a": "169",
+              "i": "176", "b": "208", "n": "216", "q": "132", "m": "81"}
+
+
+def board_matches(mcus: list[str], packages: list[str]) -> dict[str, list[str]]:
+    """Pin configurator board packages for each MCU name, best first: STM32L476RG -> stm32l476_lqfp64 (the R of the
+    part number is its 64-pin package), nRF52840 -> nrf52840_qfn48, RP2040 -> rpi_pico."""
+    norm = lambda text: re.sub(r"[^a-z0-9]", "", text.lower())     # noqa: E731
+    matches: dict[str, list[str]] = {}
+    for mcu in mcus:
+        name = norm(mcu.split("(")[0])
+        hits = []
+        for package in packages:
+            stem = norm(ALIASES.get(name, "")) or None
+            base = norm(package.split("_")[0])
+            if (stem and norm(package).startswith(stem)) or (len(base) >= 5 and name.startswith(base)):
+                hits.append(package)
+        pins = ""
+        found = re.match(r"stm32[a-z]\d{3}([a-z])", name)
+        if found:
+            pins = STM32_PINS.get(found.group(1), "")
+        hits.sort(key=lambda package: (0 if pins and package.endswith(pins) else 1, package))
+        matches[mcu] = hits
+    return matches

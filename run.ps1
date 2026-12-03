@@ -1,0 +1,73 @@
+<#
+embeddyn launcher (Windows): sets this checkout up when needed, then starts the Lab in the browser.
+
+  .\run.ps1                     set up (first time) + start the Lab, open http://127.0.0.1:8710
+  .\run.ps1 -Check              set up only, do not start
+  .\run.ps1 -Profile full       set up with another bootstrap profile (studio, full, dev, rf)
+  .\run.ps1 --port 8800         other arguments go to `embeddyn lab`
+
+Setup = bootstrap.py bootstrap --profile studio (a .venv with the Lab's Python packages) and the pin configurator
+submodule. EMBEDDYN_PYTHON picks another Python environment; EMBEDDYN_PORT another port.
+#>
+param(
+  [switch]$Check,
+  [Alias('Profile')][string]$SetupProfile = $(if ($env:EMBEDDYN_PROFILE) { $env:EMBEDDYN_PROFILE } else { 'studio' }),
+  [Parameter(ValueFromRemainingArguments = $true)][string[]]$LabArgs
+)
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath $PSScriptRoot
+
+function Step($text) { Write-Host "`n== $text ==" }
+function Have($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
+
+function Find-Python {
+  foreach ($candidate in @(@('py', '-3'), @('python'), @('python3'))) {
+    if (-not (Have $candidate[0])) { continue }
+    $argv = @($candidate | Select-Object -Skip 1) + @('-c', 'import sys; sys.exit(sys.version_info < (3, 10))')
+    & $candidate[0] @argv 2>$null
+    if ($LASTEXITCODE -eq 0) { return , $candidate }
+  }
+  return $null
+}
+
+if ($env:EMBEDDYN_PYTHON) {
+  $python = $env:EMBEDDYN_PYTHON
+  Step "Using $python"
+} else {
+  Step 'Checking prerequisites'
+  $system = Find-Python
+  if (-not $system) {
+    if (-not (Have 'winget')) { throw 'Python 3.10+ not found and winget is missing: install Python from python.org and run .\run.ps1 again' }
+    Write-Host 'Python 3.10+ not found - installing with winget...'
+    winget install --id Python.Python.3.12 --exact --silent --accept-package-agreements --accept-source-agreements
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+    $system = Find-Python
+    if (-not $system) { throw 'Python 3.10+ is still missing (open a new terminal and try again)' }
+  }
+  if (-not (Have 'git')) { throw 'git not found on PATH: install Git and run .\run.ps1 again' }
+  $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+  $ready = $false
+  if (Test-Path $python) { & $python -c 'import fastapi, flask' 2>$null; $ready = ($LASTEXITCODE -eq 0) }
+  if (-not $ready) {
+    Step "Setting up the '$SetupProfile' profile (.venv)"
+    $bootstrap = @($system | Select-Object -Skip 1) + @('bootstrap.py', 'bootstrap', '--profile', $SetupProfile, '--no-sync', '--skip-doctor')
+    & $system[0] @bootstrap
+    if ($LASTEXITCODE -ne 0) { throw "bootstrap failed ($LASTEXITCODE)" }
+  }
+}
+
+if ((Test-Path .git) -and -not (Test-Path externals\pin_configurator\run.py)) {
+  Step 'Fetching the pin configurator'
+  git submodule update --init externals/pin_configurator
+  if ($LASTEXITCODE -ne 0) { Write-Host 'note: could not fetch it; the Pins workspace will say how' }
+}
+
+& $python -c 'import embeddyn.mechatronics.gui.server'
+if ($LASTEXITCODE -ne 0) { throw "the Lab does not import with $python (run .\run.ps1 -Check again)" }
+
+if ($Check) { Write-Host "`nCheck complete - run .\run.ps1 (without -Check) to start the Lab."; exit 0 }
+
+Step 'Starting embeddyn Lab'
+$port = if ($env:EMBEDDYN_PORT) { $env:EMBEDDYN_PORT } else { '8710' }
+& $python -m embeddyn lab --port $port --open @LabArgs
+exit $LASTEXITCODE

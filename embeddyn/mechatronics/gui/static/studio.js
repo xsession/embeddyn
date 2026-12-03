@@ -1050,7 +1050,7 @@ async function downloadBundledAsset(name) {
 }
 
 // -- workspace shell ------------------------------------------------------------------------------------------------
-const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'logs', 'settings'];
+const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'pins', 'logs', 'settings'];
 
 export function showWorkspace(name) {
   if (!WORKSPACES.includes(name)) name = 'design';
@@ -1061,7 +1061,7 @@ export function showWorkspace(name) {
   const title = ($(`#activity [data-ws="${name}"]`)?.title || '').replace(/ \(Alt\+\d\)$/, '');
   $('#ws-title').textContent = title.split(':')[0];
   $('#sb-ws').textContent = title;
-  if (name !== 'design' && name !== 'builder') ensureStudio();
+  if (!['design', 'builder', 'pins'].includes(name)) ensureStudio();
   if (name === 'monitor') refreshPlot();
   if (name === 'rf') { loadRFCapabilities(); renderRFConstruction(); renderRFDashboard(); }
   if (name === 'logs') refreshLogs();
@@ -1196,8 +1196,8 @@ function bootstrap() {
   $$('#activity [data-ws]').forEach((button) => button.addEventListener('click', () => showWorkspace(button.dataset.ws)));
   document.addEventListener('keydown', (event) => {
     if (!event.altKey || event.ctrlKey || event.metaKey) return;
-    const index = Number(event.key) - 1;
-    if (index >= 0 && index < WORKSPACES.length) { event.preventDefault(); showWorkspace(WORKSPACES[index]); }
+    const index = event.key === '0' ? 9 : Number(event.key) - 1;     // Alt+1 … Alt+9, Alt+0
+    if (/^[0-9]$/.test(event.key) && index >= 0 && index < WORKSPACES.length) { event.preventDefault(); showWorkspace(WORKSPACES[index]); }
   });
   installMonitorEvents();
   installRFEvents();

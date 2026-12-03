@@ -1,0 +1,25 @@
+# embeddyn Lab server from the published image.
+#   docker compose up -d
+#   docker compose logs embeddyn | grep token     -> open http://127.0.0.1:8710/?token=... once
+# Optional: EMBEDDYN_LAB_TOKEN (else generated and kept in the data volume), EMBEDDYN_WORKSPACE (a host folder),
+# EMBEDDYN_TOOLCHAINS (a folder with renode/ in it), EMBEDDYN_VERSION (an image tag; default latest).
+services:
+  embeddyn:
+    image: ghcr.io/xsession/embeddyn:${EMBEDDYN_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8710:8710"     # localhost only: put a TLS reverse proxy in front for remote use
+    environment:
+      EMBEDDYN_LAB_TOKEN: ${EMBEDDYN_LAB_TOKEN:-}
+    volumes:
+      - embeddyn-data:/data
+      - ${EMBEDDYN_WORKSPACE:-./workspace}:/workspace
+      - ${EMBEDDYN_TOOLCHAINS:-./toolchains}:/toolchains:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+volumes:
+  embeddyn-data:

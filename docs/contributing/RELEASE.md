@@ -58,7 +58,7 @@ Build the Python wheel/sdist using the project build backend in a controlled env
 
 - `embeddyn/templates/*`,
 - `embeddyn/spec_mods/*.json`,
-- `embeddyn/local/static/*`,
+- `embeddyn/mechatronics/gui/static/*`,
 - `embeddyn/local/assets/*`,
 - all new runtime modules.
 
@@ -66,7 +66,11 @@ A packaging regression test should cover resource paths used through `importlib.
 
 ## Desktop/Studio packaging
 
-`packaging/` contains Studio/desktop helpers. When changing package paths or compatibility names, run packaging smoke tests; do not rely on the source checkout masking missing wheel resources.
+`packaging/` contains the desktop app (Electron shell, PyInstaller backend, icons). When changing package paths or compatibility names, run packaging smoke tests; do not rely on the source checkout masking missing wheel resources.
+
+## Publishing a release
+
+`python tools/release.py version X.Y.Z` sets the product version everywhere it is declared; pushing the tag `vX.Y.Z` runs the [Release workflow](../../.github/workflows/release.yml), which builds and publishes the desktop installers, the server archive, the wheel and the container image. The [deployment guide](../DEPLOYMENT_LOCAL.md#releases) describes the steps; `tests/local/test_deploy.py` covers the version check, the archive contents and the scripts.
 
 ## Release validation matrix
 

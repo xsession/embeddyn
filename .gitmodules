@@ -10,4 +10,4 @@
 	url = ../openocd.git
 [submodule "externals/pin_configurator"]
 	path = externals/pin_configurator
-	url = https://github.com/xsession/pin_configurator.git
+	url = ../pin_configurator.git

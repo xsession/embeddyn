@@ -1,94 +1,160 @@
 # Deployment
 
-## Native development
+embeddyn deploys one application, the **embeddyn Lab** (the browser GUI with all its workspaces and its API), in five
+ways:
 
-```bash
-pip install -r packaging/requirements-studio.txt pytest httpx pytest-asyncio
-pip install --no-deps -e .
-pytest -q tests/local
-embeddyn studio run
+| Way | For | Start |
+|---|---|---|
+| [Run from a checkout](#run-from-a-checkout) | developers, trying it out | `./run.sh` / `.\run.bat` |
+| [Install for your user](#installer-scripts) | daily use from a checkout | `./install-linux.sh` / `.\install-windows.bat` |
+| [Desktop app](#desktop-app-electron) | the Lab in its own window, no Python needed | `./starter-electron.sh`, or an installer from a release |
+| [Server](#server) | a shared machine, a lab PC, remote use | `installers/server/`, the [container](#container) |
+| [Release](#releases) | publishing all of the above | push a `v*` tag |
+
+All of them run the same command, `embeddyn lab` (= `embeddyn mechatronics gui`):
+
+```text
+embeddyn lab [project.yaml] [--host 127.0.0.1] [--port 8710] [--open] [--allow-remote] [--token T | --token-file F]
 ```
 
-## Start Local Studio from a checkout
+It listens on 127.0.0.1 by default. Another `--host` needs `--allow-remote` and then an **access token**: one is
+generated (and printed) unless you give `--token`, `EMBEDDYN_LAB_TOKEN`, or `--token-file` / `EMBEDDYN_LAB_TOKEN_FILE`
+(a generated token is kept in that file, so it survives restarts). Every request must carry it: open the printed
+`http://host:8710/?token=...` once, which stores it in a cookie (HttpOnly, SameSite=Strict), or send
+`Authorization: Bearer <token>`. `GET /api/health` needs no token (health checks). The Lab starts simulators,
+emulators and tools on the machine it runs on: give the token only to people you would give a shell, and put a TLS
+reverse proxy in front of it before it leaves a trusted network.
 
-After installing the Studio dependencies above or running the Studio bootstrap
-profile, run `sh ./start.sh` on Linux or macOS, or `.\start.bat` on Windows. The
-launcher uses the checkout's `.venv` if present and opens Local Studio in your
-browser. Set `EMBEDDYN_PYTHON` to use a specific Python executable.
-
-The launchers forward Studio options, for example
-`sh ./start.sh --port 9020 --no-open-browser` or `.\start.bat --workspace "C:\Projects"`.
-
-## Docker
+## Run from a checkout
 
 ```bash
-docker compose build
-docker compose up -d
+./run.sh                    # Linux/macOS: first run sets up .venv, then opens http://127.0.0.1:8710
+./run.sh --check            # set up only
+./run.sh --profile full     # set up with another bootstrap profile (studio, full, dev, rf)
+./run.sh --port 8800 examples/mechatronics/rc-servo-lab.yaml   # other arguments go to `embeddyn lab`
 ```
 
-Persistent paths:
+```powershell
+.\run.bat                   # Windows (run.ps1: -Check, -Profile full)
+```
 
-- `./local-data` -> `/data`
-- `./workspace` -> `/workspace`
-- `./toolchains` -> `/toolchains` (read-only)
+The first run installs Python 3.10+ if it is missing (brew, apt, dnf, pacman, zypper; winget on Windows), runs
+`bootstrap.py bootstrap --profile studio --no-sync` (a `.venv` with the `studio` and `pins` extras) and fetches the
+`externals/pin_configurator` submodule. `EMBEDDYN_PYTHON` uses another Python environment instead; `EMBEDDYN_PORT`
+another port. `start.sh` / `start.bat` still work and call `run`.
 
-The default host binding is `127.0.0.1:9010`. Renode is mounted as a local toolchain instead of downloaded at container startup. This keeps runtime deployment deterministic and permits a custom Renode build.
-
-## Desktop executable
+## Installer scripts
 
 ```bash
-pip install -r packaging/requirements-studio.txt pyinstaller
-pip install --no-deps -e .
-python packaging/build_desktop.py --clean
+./install-linux.sh                    # this checkout for your user (no sudo)
+./install-linux.sh --desktop          # build the desktop app here and install it as a package
+./install-linux.sh --release [v0.2.0] # download the desktop app from a GitHub release (latest if no tag)
+./install-linux.sh --file Embeddyn-0.2.0-linux-amd64.deb   # a package you already have
+./install-linux.sh --user             # with --desktop/--release/--file: per-user AppImage, no sudo
+./install-linux.sh --service          # also run the Lab as a systemd user service
+./install-linux.sh --uninstall        # projects, parts and settings are kept
 ```
 
-PyInstaller must run on each target operating system and architecture. The
-executable contains the static UI and component catalog. External emulators and
-debuggers are discovered from the host PATH or variables such as `RENODE_BIN`
-and `OPENOCD_BIN`.
+```powershell
+.\install-windows.bat                 # (install-windows.ps1) this checkout for your user
+.\install-windows.ps1 -Desktop | -Release [-Tag v0.2.0] | -File setup.exe | -Service | -Uninstall
+```
 
-## Electron desktop app
+**Checkout install.** A virtual environment in `~/.local/share/embeddyn-app/venv` (`%LOCALAPPDATA%\embeddyn-app\venv`) with
+this checkout installed in editable mode, so a `git pull` updates it (run the script again when dependencies change).
+It adds `embeddyn` and `embeddyn-lab` to `~/.local/bin` (`%LOCALAPPDATA%\embeddyn-app\bin`, added to the user PATH) and an
+**Embeddyn Lab** menu entry with the icon, which opens the Lab in the browser.
 
-Use Node.js 24 and Python with the Studio dependencies installed. The app
-uses the launcher's Python selection, including an activated virtual environment.
-Install the pinned desktop dependencies and open the app from the repository root.
+**Desktop package.** Debian/Ubuntu get the `.deb` through apt and Fedora/openSUSE the `.rpm` through dnf/zypper
+(both install to `/opt/Embeddyn`, command `embeddyn-desktop`, asks for sudo once); other distributions, and
+`--user`, get the AppImage in `~/.local/opt/embeddyn` (needs libfuse2). On Windows the NSIS installer is per user.
+
+## Desktop app (Electron)
+
+The desktop app is the Lab in its own window. Its main process (`packaging/electron/main.cjs`) starts the Lab backend
+(`embeddyn.local.desktop`) on a free loopback port with a fresh token, adds the token to every request, and stops the
+backend (and the tools it started, such as the pin configurator) when the last window closes. The window loads only
+the Lab and the local tools it frames; the Lab's pop-out views open as windows of the same session; links to other
+local tools open in the system browser.
 
 ```bash
-npm --prefix packaging/electron ci
-npm --prefix packaging/electron start
+./starter-electron.sh             # set up (.venv, Node.js 20+, Electron) and open the app from this checkout
+./starter-electron.sh --check     # set up only
+./starter-electron.sh --packager  # build the installers for this OS into dist/electron/
+./starter-electron.sh --packager deb   # only one Linux target (AppImage, deb, rpm, tar.gz)
 ```
 
-For distribution, run the following on each target operating system with
-matching Python and Node.js architectures:
+On Windows: `.\starter-electron.bat` (`starter-electron.ps1 -Check | -Packager`).
+
+`--packager` bundles the backend with PyInstaller (`packaging/build_desktop.py --onedir`): the `embeddyn` package and
+its data, `examples/mechatronics` and the pin configurator's application files, laid out like the checkout. It must
+run on each target OS and architecture. The packaged app needs no Python, except for the Pins workspace: it runs the
+pin configurator with a `python3` from PATH that has Flask and pdfplumber, or with `PIN_CONFIGURATOR_PYTHON`.
+External emulators and debuggers come from PATH or `RENODE_BIN`, `OPENOCD_BIN`. Installer files are named
+`Embeddyn-<version>-<os>-<arch>.<ext>`.
+
+## Server
+
+Run the Lab as a background service of your user:
 
 ```bash
-python -m pip install -r packaging/requirements-studio.txt pyinstaller
-python packaging/build_desktop.py --clean --onedir --name embeddyn-studio-backend
-npm --prefix packaging/electron ci
-npm --prefix packaging/electron run dist
+installers/server/install-linux-service.sh               # systemd user service on 127.0.0.1:8710
+installers/server/install-linux-service.sh --remote      # 0.0.0.0, token in ~/.config/embeddyn/lab.token
+installers/server/install-linux-service.sh --port 8800 --uninstall
 ```
 
-The build writes a Windows NSIS installer, macOS DMG, or Linux AppImage for the
-current platform under `dist/electron/`. The app bundles the Studio backend and
-its Python runtime. It starts a private loopback server and shuts it down when
-you close the window. It uses the same Studio data directory as the browser
-launcher. The installed app defaults to the user's home directory as its
-workspace. Set `EMBEDDYN_WORKSPACE` to use a different workspace.
+Logs: `journalctl --user -u embeddyn-lab`. `loginctl enable-linger $USER` keeps it running without a login. The
+Python is `EMBEDDYN_PYTHON`, else the checkout's `.venv`, else the checkout install's venv.
 
-### GitHub Actions
+On Windows, `installers\server\install-windows-service.ps1 [-Remote] [-Port 8800] [-Uninstall]` registers a
+scheduled task that starts the Lab at logon (no administrator rights; token in `%APPDATA%\embeddyn\lab.token`).
 
-The [Electron installers workflow](../.github/workflows/electron-installers.yml)
-builds the Windows x64 NSIS installer, macOS DMGs for Intel and Apple Silicon,
-and the Linux x64 AppImage. Push a version tag such as `v1.2.3` or
-`studio-v1.2.3` on a commit containing the workflow to build all four installers
-with that version. After all four builds pass, the workflow verifies the
-uploaded installers and publishes them as direct downloads on the GitHub
-release for the tag. A suffix such as `-rc.1` publishes a prerelease.
+The server archive of a release (`embeddyn-server-<version>.tar.gz`, made by `python tools/release.py server`) has
+the Lab without the desktop shell: unpack it, then `./run.sh --check` and one of the service installers.
 
-Pushes to `codex/electron-installers`, relevant pull requests, and manual runs
-produce downloadable **Artifacts** on the workflow run. Manual runs are
-available from the **Actions** tab once the workflow is on the default branch.
+### Container
 
-## Multi-architecture container
+```bash
+docker compose up -d --build                       # from this checkout (docker-compose.yml)
+docker compose logs embeddyn | grep token          # open http://127.0.0.1:8710/?token=... once
+```
 
-The release workflow builds an OCI archive for Linux `amd64` and `arm64` using Buildx/QEMU. It does not publish automatically; registry credentials and an explicit push policy can be added by the repository owner.
+The published image: `installers/server/docker-compose.yml` runs `ghcr.io/xsession/embeddyn:<version|latest>`.
+
+| Path | Holds |
+|---|---|
+| `/data` | Studio data, your parts (`/data/parts`), the token (`/data/lab.token`) |
+| `/workspace` | projects and firmware (the working directory) |
+| `/toolchains` | read-only tools: a portable Renode in `/toolchains/renode` (`RENODE_BIN`) |
+
+The port is published on `127.0.0.1:8710` only. OpenOCD, `gdb-multiarch` and the ARM binutils are in the image;
+Renode is mounted, not downloaded, so you choose its build. In a container the Pins workspace's configurator listens
+inside the container only: use it from the desktop app or a checkout.
+
+## Releases
+
+A release is a tag. The version is declared in `pyproject.toml` and `packaging/electron/package.json` (and its lock);
+`tools/release.py` keeps them in step:
+
+```bash
+python tools/release.py version                  # the current version
+python tools/release.py version 0.2.0            # set it everywhere
+python tools/release.py version --check v0.2.0   # what CI runs: fail unless every declaration matches
+git commit -am "Release 0.2.0" && git tag v0.2.0 && git push --follow-tags
+```
+
+The [Release workflow](../.github/workflows/release.yml) then:
+
+1. checks the version and runs the Lab and deployment tests,
+2. builds the desktop installers on every OS (the reusable
+   [Electron installers workflow](../.github/workflows/electron-installers.yml)): Windows x64 `.exe`, macOS `.dmg`
+   (Intel and Apple Silicon), Linux x64 AppImage, `.deb`, `.rpm`, `.tar.gz`,
+3. builds the server archive and the wheel (`tools/release.py server`, `tools/release.py wheel`),
+4. builds the container image, checks it starts, and pushes `ghcr.io/<owner>/embeddyn:<version>` (and `:latest` for
+   a final release),
+5. uploads everything with `SHA256SUMS` to the GitHub release, verifies the uploaded checksums and publishes it.
+
+A tag with a suffix (`v0.2.0-rc.1`) becomes a pre-release. **Actions ▸ Release ▸ Run workflow** rebuilds an existing
+tag. Pull requests that touch `embeddyn/` or `packaging/` build the installers as workflow artifacts.
+
+Locally, `./starter-electron.sh --packager` and `python tools/release.py server` produce the same files.

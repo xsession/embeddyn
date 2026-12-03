@@ -11,3 +11,15 @@ local-data
 workspace
 toolchains
 *.egg-info
+# the image needs only the pin configurator of the external trees
+externals/*
+!externals/pin_configurator
+externals/pin_configurator/.git
+externals/pin_configurator/review_artifacts
+externals/pin_configurator/vscode-extension
+externals/pin_configurator/backend_ts
+**/node_modules
+release
+reports
+research_notes
+.embeddyn

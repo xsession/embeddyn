@@ -1,0 +1,161 @@
+name: Release
+
+# Push a tag like v0.2.0 (matching every declared version) to publish a release:
+#   python tools/release.py version 0.2.0 && git commit -am "Release 0.2.0" && git tag v0.2.0 && git push --follow-tags
+# Tags with a suffix (v0.2.0-rc.1) are published as pre-releases.
+#
+# What it publishes: the desktop app (Windows .exe, macOS .dmg x64/arm64, Linux AppImage/.deb/.rpm/.tar.gz), the
+# server archive (embeddyn-server-<v>.tar.gz), the Python wheel, SHA256SUMS, and the container image
+# ghcr.io/<owner>/embeddyn:<v> (and :latest for a final release).
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, e.g. v0.2.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  verify:
+    name: Verify version and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - id: version
+        run: |
+          python tools/release.py version --check "$RELEASE_TAG"
+          echo "version=$(python tools/release.py version)" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$(python tools/release.py version --prerelease)" >> "$GITHUB_OUTPUT"
+      - name: Lab and deployment tests
+        run: |
+          git submodule update --init --depth 1 externals/pin_configurator || true
+          python -m pip install -e '.[studio,pins,test]'
+          python -m pytest -q tests/mechatronics/test_gui.py tests/mechatronics/test_builder_studio.py \
+            tests/mechatronics/test_pins.py tests/local/test_deploy.py
+
+  installers:
+    name: Installers
+    needs: verify
+    uses: ./.github/workflows/electron-installers.yml
+    with:
+      ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+  python:
+    name: Server archive and wheel
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 externals/pin_configurator
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python tools/release.py server
+          python tools/release.py wheel
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: embeddyn-python
+          path: |
+            release/embeddyn-server-*.tar.gz
+            release/embeddyn-*.whl
+          if-no-files-found: error
+
+  image:
+    name: Container image
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 externals/pin_configurator
+      - name: Build and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/embeddyn"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --build-arg VERSION="$VERSION" -t "$image:$VERSION" .
+          docker run --rm --entrypoint python "$image:$VERSION" -m embeddyn lab --help >/dev/null
+          docker push "$image:$VERSION"
+          if [ "$PRERELEASE" = false ]; then docker tag "$image:$VERSION" "$image:latest" && docker push "$image:latest"; fi
+
+  publish:
+    name: Publish the release
+    needs: [verify, installers, python, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: embeddyn-*
+          path: downloaded
+          merge-multiple: true
+      - name: Upload, verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+          LC_ALL: C
+        run: |
+          set -euo pipefail
+          mkdir release
+          find downloaded -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \
+            -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.whl' \) -exec mv -t release {} +
+          for want in 'win-x64.exe' 'mac-x64.dmg' 'mac-arm64.dmg' 'linux-x86_64.AppImage' 'linux-amd64.deb' \
+                      'linux-x86_64.rpm' 'linux-x64.tar.gz' "embeddyn-server-$VERSION.tar.gz" '.whl'; do
+            ls release | grep -q -- "$want\$" || { echo "missing release file: *$want" >&2; exit 1; }
+          done
+          (cd release && sha256sum -- * | sort -k2) > SHA256SUMS && mv SHA256SUMS release/
+
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            notes="embeddyn $VERSION. Desktop app for Windows, macOS and Linux; server archive; Python wheel; container image \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/embeddyn:$VERSION\`. Install: \`./install-linux.sh --release $RELEASE_TAG\` or \`.\\install-windows.ps1 -Release -Tag $RELEASE_TAG\`."
+            gh release create "$RELEASE_TAG" --verify-tag --draft --prerelease="$PRERELEASE" --title "embeddyn $VERSION" --notes "$notes"
+          fi
+          gh release upload "$RELEASE_TAG" release/* --clobber
+          release_id=$(gh release view "$RELEASE_TAG" --json databaseId --jq .databaseId)
+          gh api --paginate "repos/$GH_REPO/releases/$release_id/assets" \
+            --jq '.[] | select(.state == "uploaded" and .digest != null) | "\(.digest | sub("^sha256:"; ""))  \(.name)"' \
+            | sort > uploaded.sha256
+          if [ -n "$(comm -23 <(sort release/SHA256SUMS) uploaded.sha256 | grep -v ' SHA256SUMS$' || true)" ]; then
+            echo "release $RELEASE_TAG failed checksum verification" >&2; exit 1
+          fi
+          gh release edit "$RELEASE_TAG" --verify-tag --prerelease="$PRERELEASE" --draft=false

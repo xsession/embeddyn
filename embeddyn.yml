@@ -14,7 +14,8 @@
           "core"
         ],
         "python_extras": [
-          "studio"
+          "studio",
+          "pins"
         ]
       },
       "full": {
@@ -26,6 +27,7 @@
         "python_extras": [
           "classic",
           "studio",
+          "pins",
           "mechatronics-storage",
           "rf"
         ]
@@ -39,6 +41,7 @@
         "python_extras": [
           "classic",
           "studio",
+          "pins",
           "mechatronics-storage",
           "test",
           "rf"
@@ -133,6 +136,16 @@
           "rf-tools"
         ],
         "recursive": true
+      },
+      {
+        "name": "pin_configurator",
+        "path": "externals/pin_configurator",
+        "url": "https://github.com/xsession/pin_configurator.git",
+        "revision": "HEAD",
+        "groups": [
+          "tools"
+        ],
+        "submodule": true
       }
     ],
     "system": {
