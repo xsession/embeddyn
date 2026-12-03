@@ -5,9 +5,6 @@
 [submodule "externals/openFPGALoader"]
 	path = externals/openFPGALoader
 	url = ../openFPGALoader.git
-[submodule "externals/open_microchip_tools"]
-	path = externals/open_microchip_tools
-	url = ../open_microchip_tools.git
 [submodule "externals/openocd"]
 	path = externals/openocd
 	url = ../openocd.git
