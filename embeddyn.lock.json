@@ -1,6 +1,12 @@
 {
   "lock": {
     "projects": {
+      "embeddyn-resources": {
+        "commit": "4a94c8af0fb8b0426b3465f5eeffc44e8142769e",
+        "revision": "main",
+        "source": "git",
+        "url": "https://github.com/antmicro/visual-system-designer-resources.git"
+      },
       "openFPGALoader": {
         "revision": "HEAD",
         "source": "bundled",

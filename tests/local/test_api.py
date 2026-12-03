@@ -56,3 +56,24 @@ def test_api_catalog_project_telemetry(tmp_path):
         plot = client.get(f"/api/sessions/{sid}/telemetry", params={"plot": "histogram"})
         assert plot.status_code == 200
         assert plot.json()["plot"]["mode"] == "histogram"
+
+
+def test_api_starts_embeddyn_lab(tmp_path):
+    config = LocalConfig.from_env(data_dir=tmp_path / "data", workspace=tmp_path / "workspace")
+    with TestClient(create_app(config)) as client:
+        initial = client.get("/api/lab/status")
+        assert initial.status_code == 200
+        assert initial.json() == {"running": False, "url": None, "host": "127.0.0.1", "port": None}
+
+        started = client.post("/api/lab/start")
+        assert started.status_code == 200
+        payload = started.json()
+        assert payload["running"] is True
+        assert payload["host"] == "127.0.0.1"
+        assert payload["port"] > 0
+        assert payload["url"] == f"http://127.0.0.1:{payload['port']}/"
+
+        repeated = client.post("/api/lab/start")
+        assert repeated.status_code == 200
+        assert repeated.json()["port"] == payload["port"]
+        assert repeated.json()["already_running"] is True

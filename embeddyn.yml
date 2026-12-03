@@ -24,6 +24,7 @@
           "rf-tools"
         ],
         "python_extras": [
+          "classic",
           "studio",
           "mechatronics-storage",
           "rf"
@@ -36,6 +37,7 @@
           "rf-tools"
         ],
         "python_extras": [
+          "classic",
           "studio",
           "mechatronics-storage",
           "test",

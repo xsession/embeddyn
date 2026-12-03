@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import secrets
+import threading
 import time
 from contextlib import asynccontextmanager
 from importlib.resources import files
@@ -138,6 +139,68 @@ class RFNoiseSessionPayload(BaseModel):
     limit_mask: list[RFNoiseLimitPoint] = Field(default_factory=list)
 
 
+class LabRuntime:
+    def __init__(self, host: str = "127.0.0.1", port: int = 0) -> None:
+        self.host = host
+        self.port = port
+        self.server = None
+        self.thread = None
+        self.lock = threading.Lock()
+
+    def _running_unlocked(self) -> bool:
+        return bool(self.server is not None and self.thread is not None and self.thread.is_alive())
+
+    def _status_unlocked(self) -> dict[str, Any]:
+        running = self._running_unlocked()
+        port = self.server.server_address[1] if running and self.server is not None else None
+        return {
+            "running": running,
+            "host": self.host,
+            "port": port,
+            "url": f"http://{self.host}:{port}/" if running else None,
+        }
+
+    def status(self) -> dict[str, Any]:
+        with self.lock:
+            return self._status_unlocked()
+
+    def start(self) -> dict[str, Any]:
+        with self.lock:
+            if self._running_unlocked():
+                return {**self._status_unlocked(), "already_running": True}
+            if self.server is not None:
+                self.server.server_close()
+                self.server = None
+                self.thread = None
+            from embeddyn.mechatronics.gui.server import serve
+
+            server = serve(None, self.host, self.port)
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
+            try:
+                thread.start()
+            except Exception:
+                server.server_close()
+                raise
+            self.server = server
+            self.thread = thread
+            return {**self._status_unlocked(), "already_running": False}
+
+    def stop(self) -> bool:
+        with self.lock:
+            server = self.server
+            thread = self.thread
+            self.server = None
+            self.thread = None
+        if server is None:
+            return False
+        if thread is not None and thread.is_alive():
+            server.shutdown()
+            thread.join(timeout=2.0)
+        server.server_close()
+        server.lab_state.stop_all()
+        return True
+
+
 def create_app(config: LocalConfig | None = None) -> FastAPI:
     config = config or LocalConfig.from_env()
     store = LocalStore(config.data_dir)
@@ -146,12 +209,14 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
     telemetry = TelemetryHub(store)
     emulation = EmulationManager(store, telemetry)
     analyzer = FirmwareAnalyzer()
+    lab_runtime = LabRuntime()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         try:
             yield
         finally:
+            await asyncio.to_thread(lab_runtime.stop)
             await emulation.stop_all()
 
     app = FastAPI(
@@ -166,6 +231,7 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
     app.state.telemetry = telemetry
     app.state.emulation = emulation
     app.state.analyzer = analyzer
+    app.state.lab_runtime = lab_runtime
 
     static_dir = files("embeddyn.local.static")
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
@@ -204,6 +270,17 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
             "catalog": store.component_stats(),
             "toolchain": emulation.toolchain.as_dict(),
         }
+
+    @app.get("/api/lab/status", dependencies=[Depends(require_token)])
+    async def lab_status() -> dict[str, Any]:
+        return lab_runtime.status()
+
+    @app.post("/api/lab/start", dependencies=[Depends(require_token)])
+    async def start_lab() -> dict[str, Any]:
+        try:
+            return await asyncio.to_thread(lab_runtime.start)
+        except OSError as error:
+            raise HTTPException(status_code=409, detail=f"Could not start Embeddyn Lab: {error}") from error
 
     @app.get("/api/components", dependencies=[Depends(require_token)])
     async def components(

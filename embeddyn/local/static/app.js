@@ -109,6 +109,7 @@ function formatBytes(value) {
 
 async function bootstrap() {
   installTabNavigation();
+  installLabEvents();
   installDesignerEvents();
   installMonitorEvents();
   installRFEvents();
@@ -140,7 +141,7 @@ async function refreshStudioData() {
     toast('Remote Studio is locked. Enter the API token in Settings.', true);
     return;
   }
-  await Promise.all([loadComponents(), loadAssets(), loadProjects(), loadSessions(), loadRFCapabilities()]);
+  await Promise.all([loadComponents(), loadAssets(), loadProjects(), loadSessions(), loadRFCapabilities(), loadLabStatus()]);
   renderRFConstruction();
   renderRFDashboard();
   startPlotLoop();
@@ -155,6 +156,41 @@ function installTabNavigation() {
     if (button.dataset.tab === 'logs') refreshLogs();
     if (button.dataset.tab === 'emulation') loadSessions();
   }));
+}
+
+function renderLabStatus(status) {
+  const button = $('#startLab');
+  button.dataset.running = status.running ? 'true' : 'false';
+  button.dataset.url = status.url || '';
+  button.textContent = status.running ? 'Open Lab' : 'Start Lab';
+  button.title = status.running ? `Embeddyn Lab is running at ${status.url}` : 'Start Embeddyn Lab in a local browser window';
+}
+
+async function loadLabStatus() {
+  const status = await api('/api/lab/status');
+  renderLabStatus(status);
+  return status;
+}
+
+function installLabEvents() {
+  $('#startLab').addEventListener('click', async () => {
+    const button = $('#startLab');
+    if (button.dataset.running === 'true' && button.dataset.url) {
+      window.open(button.dataset.url, '_blank', 'noopener');
+      return;
+    }
+    button.disabled = true;
+    try {
+      const status = await api('/api/lab/start', { method: 'POST' });
+      renderLabStatus(status);
+      toast(status.already_running ? 'Embeddyn Lab is already running' : 'Embeddyn Lab started');
+      if (status.url) window.open(status.url, '_blank', 'noopener');
+    } catch (error) {
+      toast(`Lab: ${error.message}`, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 function renderHealth() {
