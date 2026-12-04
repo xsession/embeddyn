@@ -337,6 +337,7 @@ class RenodeAdapter(SimulatorAdapter):
         can: dict[str, Any] | None = None,
         spi: list[dict[str, Any]] | None = None,
         displays: list[dict[str, Any]] | None = None,
+        network: str | None = None,
     ) -> None:
         self.host, self.port, self.timeout = host, int(port), float(timeout)
         self.machine = machine
@@ -372,6 +373,16 @@ class RenodeAdapter(SimulatorAdapter):
         self.spi = [_parse_spi(spec) for spec in spi or []]
         self.displays = [DisplayGrabber.from_spec(dict(spec)) for spec in displays or []]
         self._spi_devices: list[SpiDevice] = []
+        # a multi-drop UART network (uartnet.py): every node in this Renode, the line's frames as events
+        self.network = None
+        if network:
+            from ..uartnet import FrameAssembler, TapReader, load_spec
+            self.network = load_spec(network)
+            self.machine = self.machine or self.network.nodes[0].name
+            self._net_reader: Any = None
+            self._net_frames = FrameAssembler(self.network.protocol, self.network.char_seconds)
+            self._net_pending: list[tuple[float, str, int]] = []
+            self._tap_reader_class = TapReader
         self.uarts: list[_Uart] = []
         for spec in uarts or []:
             name, peripheral = str(spec["name"]), str(spec["peripheral"])
@@ -387,6 +398,14 @@ class RenodeAdapter(SimulatorAdapter):
         self.bindings = load_renode_bindings(self.bindings_path, self.machine, self.inline_bindings)
 
     def launch_command(self) -> list[str]:
+        if self.network is not None:
+            from ..uartnet import write_script
+            firmware = Path(self.firmware) if self.firmware else None
+            self.script = str(write_script(self.network, tag="lab", firmware=firmware))
+            self.firmware = None                     # the network script loads it into every node
+            tap = Path(self.script).with_suffix(".tap")
+            tap.unlink(missing_ok=True)
+            self._net_reader = self._tap_reader_class(tap)
         if not self.script:
             raise ValueError("Renode launch requires 'script' (a .resc that loads the machine and firmware)")
         script = Path(self.script).resolve()
@@ -530,6 +549,8 @@ class RenodeAdapter(SimulatorAdapter):
         diagnostics: dict[str, Any] = {"renode_time_us": target_us, "run_for_us": interval}
         if self.uarts:
             diagnostics["events"] = self._drain_uarts((target_us - self._origin_us) / 1_000_000)
+        if self.network is not None:
+            diagnostics.setdefault("events", []).extend(self._network_events(target_us))
         for spec, device in zip(self.spi, self._spi_devices):
             values = device.output_values()
             outputs.update({signal: values[field] for field, signal in spec["outputs"].items()})
@@ -543,6 +564,18 @@ class RenodeAdapter(SimulatorAdapter):
                 if event:
                     diagnostics.setdefault("events", []).append(event)
         return StepResult(outputs, diagnostics)
+
+    def _network_events(self, target_us: int) -> list[dict[str, Any]]:
+        """Frames on the network's line up to this step's end, as analyzer events (UART, src/peer: nodes)."""
+        from ..uartnet import frame_event
+        if self._net_reader is None:
+            return []
+        self._net_pending += self._net_reader.read()
+        limit = target_us / 1e6
+        due = [item for item in self._net_pending if item[0] <= limit]
+        self._net_pending = [item for item in self._net_pending if item[0] > limit]
+        frames = self._net_frames.feed(due) + self._net_frames.flush(limit)
+        return [frame_event(self.network, frame, self._origin_us / 1e6) for frame in frames]
 
     def _bus_word(self, address: int) -> int:
         return self.client.bus_read(self.machine or "", address, 4)
@@ -606,7 +639,8 @@ class RenodeAdapter(SimulatorAdapter):
 
     def capabilities(self) -> dict[str, bool]:
         return {"deterministic_step": True, "variable_step": True, "checkpoint": False,
-                "real_time": False, "events": True, "buses": bool(self.uarts), "firmware_in_the_loop": True}
+                "real_time": False, "events": True, "buses": bool(self.uarts) or self.network is not None,
+                "firmware_in_the_loop": True}
 
     def health(self) -> dict[str, object]:
         return {

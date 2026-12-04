@@ -1,0 +1,14 @@
+# 124 LP-MSPM0C1104 nodes on one multi-drop UART line, all running build/lp_mspm0c1104.elf.
+#   python -m embeddyn.mechatronics.uartnet run uartnet.yaml       # start, monitor the line (Ctrl+C stops)
+#   python -m embeddyn.mechatronics.uartnet deploy uartnet.yaml    # build + load into every running node
+name: line
+board: lp_mspm0c1104
+nodes: 124
+firmware: build/lp_mspm0c1104.elf
+build: ./build.sh release
+uart: sysbus.uart0
+baud: 115200
+node_id: {address: 0x3FF8, width: 4, count: true}   # NODE_ID_ADDR in main.c: id | count << 16
+quantum: 0.0001                           # <= one character time (87 us at 115200): see uartnet.py
+line: {}                                  # e.g. {bit_flip_rate: 1.0e-5, dropped_rate: 1.0e-4}
+monitor: {protocol: uartnet, topic: net}

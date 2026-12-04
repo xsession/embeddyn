@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "board_id": "lp_mspm0c1104",
+  "pin_states": {
+    "17": {
+      "af": {
+        "function_id": 1,
+        "pincm": 23,
+        "peripheral": "gpioa",
+        "signal": "22",
+        "direction": "out",
+        "name": "GPIOA22"
+      },
+      "props": {},
+      "custom_name": "LED1"
+    },
+    "12": {
+      "af": {
+        "function_id": 1,
+        "pincm": 17,
+        "peripheral": "gpioa",
+        "signal": "16",
+        "direction": "in",
+        "name": "GPIOA16"
+      },
+      "props": {
+        "bias_pull_up": true,
+        "input_enable": true
+      },
+      "custom_name": "S1"
+    },
+    "13": {
+      "af": {
+        "function_id": 2,
+        "pincm": 18,
+        "peripheral": "uart0",
+        "signal": "tx",
+        "direction": "out",
+        "name": "UART0_TX"
+      },
+      "props": {}
+    },
+    "14": {
+      "af": {
+        "function_id": 2,
+        "pincm": 19,
+        "peripheral": "uart0",
+        "signal": "rx",
+        "direction": "in",
+        "name": "UART0_RX"
+      },
+      "props": {}
+    },
+    "8": {
+      "af": {
+        "function_id": 4,
+        "pincm": 3,
+        "peripheral": "tima0",
+        "signal": "ccp0",
+        "direction": "out",
+        "name": "TIMA0_CCP0"
+      },
+      "props": {},
+      "custom_name": "PWM"
+    },
+    "20": {
+      "af": {
+        "function_id": 0,
+        "pincm": 26,
+        "peripheral": "adc0",
+        "signal": "ch2",
+        "direction": "analog",
+        "name": "ADC0_CH2"
+      },
+      "props": {},
+      "custom_name": "POT"
+    },
+    "4": {
+      "af": {
+        "function_id": 3,
+        "pincm": 1,
+        "peripheral": "i2c0",
+        "signal": "sda",
+        "direction": "io",
+        "name": "I2C0_SDA"
+      },
+      "props": {}
+    },
+    "11": {
+      "af": {
+        "function_id": 4,
+        "pincm": 12,
+        "peripheral": "i2c0",
+        "signal": "scl",
+        "direction": "io",
+        "name": "I2C0_SCL"
+      },
+      "props": {}
+    }
+  },
+  "periph_states": {
+    "gpioa": true,
+    "uart0": true,
+    "spi0": false,
+    "i2c0": true,
+    "tima0": true,
+    "timg8": false,
+    "timg14": false,
+    "adc0": true
+  },
+  "periph_core_states": {},
+  "external_device_states": {},
+  "protocol_editor": {},
+  "lvgl_layout": {},
+  "generated_overlay": "",
+  "generated_conf": "",
+  "generated_fragments": {},
+  "sensor_jobs": [],
+  "sensor_selected": "",
+  "mcu_jobs": [],
+  "mcu_selected": "",
+  "arduino_workspace": {},
+  "chsm_workspace": {},
+  "renode": {
+    "enabled": false,
+    "platform": "",
+    "resc": "",
+    "robot": "",
+    "uart": "sysbus.uart0",
+    "boot_line": "Pin Configurator demo boot",
+    "appbench_target": "appbench",
+    "robot_target": "robotbench"
+  },
+  "tabs": {}
+}

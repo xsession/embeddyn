@@ -71,7 +71,15 @@ def validate_integrations(project: MechatronicProject) -> dict[str, Any]:
             from .factory import renode_kwargs
 
             kwargs = renode_kwargs(project, config)
-            if kwargs["launch"] and not (kwargs["script"] and Path(kwargs["script"]).exists()):
+            if kwargs["network"]:
+                try:
+                    from .uartnet import load_spec
+                    network = load_spec(kwargs["network"])
+                    if not (Path(kwargs["firmware"]) if kwargs["firmware"] else network.firmware).exists():
+                        warnings.append(f"network firmware not built yet: {network.firmware}")
+                except (OSError, ValueError, KeyError) as exc:
+                    errors.append(f"network {kwargs['network']}: {exc}")
+            elif kwargs["launch"] and not (kwargs["script"] and Path(kwargs["script"]).exists()):
                 errors.append(f"Renode launch script does not exist: {kwargs['script']}")
             if kwargs["firmware"] and not Path(kwargs["firmware"]).exists():
                 warnings.append(f"firmware image not built yet: {kwargs['firmware']}")

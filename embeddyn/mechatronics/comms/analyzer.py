@@ -227,7 +227,10 @@ def _decode_wired(proto: str, row: dict[str, Any], data: bytes, payload: Mapping
         text = data.decode("latin-1")
         uart_config = config.get("uart") or {}
         printable = sum(32 <= b < 127 or b in (9, 10, 13) for b in data) >= 0.8 * max(1, len(data))
-        if uart_config.get("protocol", "nmea" if text.startswith("$") else "text") == "nmea" and text.startswith("$"):
+        if uart_config.get("protocol") == "uartnet":       # uartnet.py frames: SOF dst src len .. CRC-8
+            from ..uartnet import decode_frame
+            decoded = decode_frame(data)
+        elif uart_config.get("protocol", "nmea" if text.startswith("$") else "text") == "nmea" and text.startswith("$"):
             decoded = serial.decode_nmea(text)
         elif printable:
             decoded = {"ok": True, "type": "text", "summary": repr(text.strip("\r\n"))[1:-1][:100], "fields": []}

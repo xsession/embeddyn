@@ -1,0 +1,31 @@
+# embeddyn Lab project: the whole network (uartnet.yaml) as one Renode instance. Open it in the Lab and Run:
+# the Analyzer tab lists every frame on the line (POLL / STATUS / SUMMARY, sender and addressee by node name).
+name: mspm0c1104-uartnet
+step_seconds: 0.05                    # Renode runs 124 nodes per step: long steps, frames keep their own times
+duration_seconds: 3.0
+instances:
+  line:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      port: auto
+      network: uartnet.yaml            # 124 nodes, one firmware: build/lp_mspm0c1104.elf
+      startup_timeout: 300.0
+      inline_bindings:                 # pins of single nodes: machine = the node's name
+        - {signal: line.master_led, machine: node001, object: sysbus.iomux, property: gpio_state, pin: 22,
+           direction: output, label: "node001 LED1 (PA22)"}
+        - {signal: line.last_led, machine: node124, object: sysbus.iomux, property: gpio_state, pin: 22,
+           direction: output, label: "node124 LED1 (PA22)"}
+signals:
+  line.master_led: {domain: firmware, unit: '', initial: 0.0}
+  line.last_led: {domain: firmware, unit: '', initial: 0.0}
+metadata:
+  description: >-
+    124 LP-MSPM0C1104 boards in one Renode emulation on a multi-drop UART line (115200 8N1), all running the
+    same firmware: node 1 polls the others, each answers with its status, and the master sends a summary after
+    every round. Each node's address is the configuration word Renode writes after loading. Rebuild and
+    redeploy to every node with `python -m embeddyn.mechatronics.uartnet deploy uartnet.yaml`.
+  analyzer:
+    topics: [net]
+    uart: {protocol: uartnet}

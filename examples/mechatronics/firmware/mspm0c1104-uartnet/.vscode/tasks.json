@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "network: run",
+      "detail": "124 nodes in Renode on one UART line; the terminal shows the line's status every second",
+      "type": "shell",
+      "command": "[ -f env.sh ] && . ./env.sh; PYTHONPATH=\"${EMBEDDYN_HOME:-}\" \"${EMBEDDYN_PYTHON:-python3}\" -m embeddyn.mechatronics.uartnet run uartnet.yaml --log .uartnet/frames.jsonl",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "network: deploy",
+      "detail": "build, then load the firmware into every running node and restart them all",
+      "type": "shell",
+      "command": "[ -f env.sh ] && . ./env.sh; PYTHONPATH=\"${EMBEDDYN_HOME:-}\" \"${EMBEDDYN_PYTHON:-python3}\" -m embeddyn.mechatronics.uartnet deploy uartnet.yaml",
+      "group": {"kind": "build", "isDefault": true},
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "network: monitor (every frame)",
+      "type": "shell",
+      "command": "[ -f env.sh ] && . ./env.sh; PYTHONPATH=\"${EMBEDDYN_HOME:-}\" \"${EMBEDDYN_PYTHON:-python3}\" -m embeddyn.mechatronics.uartnet monitor uartnet.yaml --all",
+      "problemMatcher": []
+    },
+    {
+      "label": "network: stop",
+      "type": "shell",
+      "command": "[ -f env.sh ] && . ./env.sh; PYTHONPATH=\"${EMBEDDYN_HOME:-}\" \"${EMBEDDYN_PYTHON:-python3}\" -m embeddyn.mechatronics.uartnet stop uartnet.yaml",
+      "problemMatcher": []
+    }
+  ]
+}

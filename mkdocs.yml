@@ -124,6 +124,7 @@ nav:
       - Run many simulations in parallel: guides/parallel-runs.md
       - Build Renode with custom cores: guides/build-renode.md
       - Debug emulated firmware with cortex-debug: guides/debug-firmware-cortex-debug.md
+      - Emulate a UART network of many MCUs: guides/uart-network.md
       - Emulate a real product end to end: guides/emulate-a-product.md
       - 'Agent kit: full MCU emulation with Hermes': guides/agent-kit-mcu-emulation.md
       - Import a board project (KiCad + CubeMX): guides/import-a-board.md
