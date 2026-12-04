@@ -146,6 +146,7 @@ function init() {
   $('pins-open').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
   $('emu-run').onclick = emuSetup;
   $('emu-open').onclick = emuOpenLab;
+  for (const type of ['mousedown', 'focus']) $('emu-board').addEventListener(type, emuFill);   // parts may load after Pins opened
   document.addEventListener('workspace', (e) => { if (e.detail === 'pins') { emuFill(); refresh(); } });
   if ($('ws-pins').classList.contains('active')) { emuFill(); refresh(); }     // restored as the last workspace before this loaded
 }
