@@ -1,0 +1,6264 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Emulate, test and tune whole embedded systems — firmware, electronics and mechanics in one deterministic co-simulation.">
+      
+      
+      
+        <link rel="canonical" href="https://xsession.github.io/embeddyn/project/research/notes/comms-hil-ci-and-twin/">
+      
+      
+        <link rel="prev" href="../model-exchange-and-modelica/">
+      
+      
+        <link rel="next" href="../../../history/implementation-status/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../images/logo.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Notes: comms, HIL, CI, digital twin - embeddyn</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#communication-middleware-hil-ci-and-digital-twin-integration-candidates-for-embeddyn" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../.." title="embeddyn" class="md-header__button md-logo" aria-label="embeddyn" data-md-component="logo">
+      
+  <img src="../../../../images/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            embeddyn
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Notes: comms, HIL, CI, digital twin
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/xsession/embeddyn" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    xsession/embeddyn
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../getting-started/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../tutorials/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../theory/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Theory of operation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  How-to guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../user/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Platform
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../../contributing/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Contributing
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../.." title="embeddyn" class="md-nav__button md-logo" aria-label="embeddyn" data-md-component="logo">
+      
+  <img src="../../../../images/logo.svg" alt="logo">
+
+    </a>
+    embeddyn
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/xsession/embeddyn" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    xsession/embeddyn
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../getting-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../getting-started/first-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first simulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../tutorials/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../embeddyn-tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Video tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/dc-motor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1 · DC motor speed loop
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/ngspice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2 · A switching bridge in ngspice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/mujoco-arm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3 · A robot arm in MuJoCo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/rc-servo-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4 · Firmware in the loop — RC servo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/arm-joint-sensors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5 · Arm joint with SPI and I²C sensors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/instances-and-fmus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6 · Several instances and FMUs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7 · Tuning controller gains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/tolerance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8 · Tolerances and yield
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/estimation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9 · Estimating parameters from a bench test
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10 · Verifying a model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/lab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11 · Building and running in the Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/add_new_mcu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12 · Adding a new MCU to the Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../tutorials/mspm0c1104-pinout-debug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13 · From pinout to debugger (MSPM0C1104)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../theory/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theory of operation
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Theory of operation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/system-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/master-algorithm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Master algorithm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firmware emulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/electronics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Electronics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/mechanics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mechanics and plants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/fmi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FMI co-simulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/optimisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optimisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/uncertainty/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uncertainty and sensitivity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/estimation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parameter estimation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../theory/lab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/python-plant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a Python plant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/spi-device/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add an SPI sensor model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/firmware-bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bind firmware variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/parallel-runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run many simulations in parallel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/build-renode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build Renode with custom cores
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/debug-firmware-cortex-debug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug emulated firmware with cortex-debug
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/uart-network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Emulate a UART network of many MCUs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/dev-boards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dev boards in the Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/pcb-photo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reverse engineer a board from photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/schematic-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Import a printed schematic
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/emulate-a-product/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Emulate a real product end to end
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/agent-kit-mcu-emulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent kit: full MCU emulation with Hermes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/import-a-board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Import a board project (KiCad + CubeMX)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/kicad/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Export a KiCad schematic to SPICE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../guides/docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rebuild these docs and figures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/project-file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/renode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renode adapter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/ngspice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ngspice adapter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/mujoco/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MuJoCo adapter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/light-curtain-bench/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Light-curtain bench and Webots
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/multiboard-comms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-board buses, radios and analyzer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/instances-and-fmi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Instances and FMI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics and tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/tolerance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tolerance analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/estimation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parameter estimation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/faults/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fault injection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/lab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/rc-servo-l476/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example: STM32L476 RC servo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../reference/examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../user/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platform
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Platform
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user/INSTALLATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation and bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user/QUICKSTART/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user/STUDIO/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user/CLI_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio CLI reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user/PROJECTS_AND_DATA/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projects and data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user/MECHATRONICS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distributed runs, HIL and digital twin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user/RF_EMC/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RF / EMC workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../RF_EMC_PERSPECTIVE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RF / EMC perspective
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../BOOTSTRAP_AND_DEPENDENCY_VERSIONING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bootstrap and dependency versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../LOCAL_STUDIO_ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Studio architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../OBSERVABILITY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../REVERSE_ENGINEERING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reverse engineering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../SECURITY_LOCAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../DEPLOYMENT_LOCAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../user/TROUBLESHOOTING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../contributing/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/DEVELOPMENT_SETUP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/CODE_ORGANIZATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code organization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/TESTING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/EXTENDING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extension recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/DATA_AND_MIGRATIONS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/SECURITY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/RELEASE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../../c4/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C4 architecture
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8_10" id="__nav_8_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    C4 architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../c4/C1_CONTEXT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C1 · Context
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../c4/C2_CONTAINERS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C2 · Containers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../c4/C3_COMPONENTS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C3 · Components
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../c4/DYNAMIC_VIEWS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../c4/DEPLOYMENT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../c4/DECISIONS_AND_BOUNDARIES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions and boundaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../renode-1-17-merge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renode 1.17 merge record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../body-contour-dspic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design: body contour on dsPIC30F5011
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../architecture-and-parameter-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture and parameter storage spec
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../EMBEDDYN_FEATURES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature set
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../EMBEDDYN_BRANDING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../EMBEDDYN_MIGRATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating from VSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../EMBEDDYN_UNIFIED_RELEASE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unified release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../DEEP_REVIEW_2026-08-26/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deep review (2026-08)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_11" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9_11" id="__nav_9_11_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_11_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Research
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../integration-candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration candidates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../firmware-and-digital-hw-emulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: firmware and digital HW emulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../circuits-power-electronics-and-eda/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: circuits, power electronics, EDA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mechanics-physics-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: mechanics, physics, 3-D
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model-exchange-and-modelica/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: model exchange and Modelica
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: comms, HIL, CI, digital twin
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: comms, HIL, CI, digital twin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#can-can-fd-lin-ethernet-between-emulated-ecus-and-real-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CAN / CAN-FD / LIN / Ethernet between emulated ECUs and real tools
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CAN / CAN-FD / LIN / Ethernet between emulated ECUs and real tools">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uart-serial-consoles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UART / serial consoles
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="UART / serial consoles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ros-2-micro-ros-zenoh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ROS 2 / micro-ROS / Zenoh
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ROS 2 / micro-ROS / Zenoh">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hil-and-test-automation-swapping-an-emulated-domain-for-real-hardware" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HIL and test automation (swapping an emulated domain for real hardware)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="HIL and test automation (swapping an emulated domain for real hardware)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#digital-twin-and-iot-ditto-basyxaas-opc-ua-mqtt-node-red" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Digital twin and IoT (Ditto, BaSyx/AAS, OPC UA, MQTT, Node-RED)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Digital twin and IoT (Ditto, BaSyx/AAS, OPC UA, MQTT, Node-RED)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#telemetry-storage-and-dashboards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Telemetry storage and dashboards
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Telemetry storage and dashboards">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ci-reproducible-images-renode-ngspice-webots-nix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CI: reproducible images (Renode, ngspice, Webots, Nix)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CI: reproducible images (Renode, ngspice, Webots, Nix)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recommendation-prioritized-shortlist-for-embeddyn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recommendation: prioritized shortlist for embeddyn
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Recommendation: prioritized shortlist for embeddyn">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_12" id="__nav_9_12_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    History
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/implementation-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Implementation status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/integration-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/feature-pack-merge-report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature-pack merge report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/phase1-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/phase2-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 2 changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/phase3-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/phase3-completion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 completion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/phase4-completion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 4 completion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/phase5-completion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 completion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/phase5-operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/phase6-completion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 6 completion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#can-can-fd-lin-ethernet-between-emulated-ecus-and-real-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CAN / CAN-FD / LIN / Ethernet between emulated ECUs and real tools
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CAN / CAN-FD / LIN / Ethernet between emulated ECUs and real tools">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#uart-serial-consoles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UART / serial consoles
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="UART / serial consoles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ros-2-micro-ros-zenoh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ROS 2 / micro-ROS / Zenoh
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ROS 2 / micro-ROS / Zenoh">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hil-and-test-automation-swapping-an-emulated-domain-for-real-hardware" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HIL and test automation (swapping an emulated domain for real hardware)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="HIL and test automation (swapping an emulated domain for real hardware)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#digital-twin-and-iot-ditto-basyxaas-opc-ua-mqtt-node-red" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Digital twin and IoT (Ditto, BaSyx/AAS, OPC UA, MQTT, Node-RED)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Digital twin and IoT (Ditto, BaSyx/AAS, OPC UA, MQTT, Node-RED)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#telemetry-storage-and-dashboards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Telemetry storage and dashboards
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Telemetry storage and dashboards">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ci-reproducible-images-renode-ngspice-webots-nix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CI: reproducible images (Renode, ngspice, Webots, Nix)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CI: reproducible images (Renode, ngspice, Webots, Nix)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recommendation-prioritized-shortlist-for-embeddyn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recommendation: prioritized shortlist for embeddyn
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Recommendation: prioritized shortlist for embeddyn">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#takeaway_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Takeaway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cited-findings_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cited Findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inferences_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inferences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="communication-middleware-hil-ci-and-digital-twin-integration-candidates-for-embeddyn">Communication, middleware, HIL, CI and digital-twin integration candidates for embeddyn<a class="headerlink" href="#communication-middleware-hil-ci-and-digital-twin-integration-candidates-for-embeddyn" title="Permanent link">&para;</a></h1>
+<p>Scope note: research was done on 2026-11-23 with about 15 web queries. Facts marked [src] have an inline source. Licence and maturity details marked <strong>[bg]</strong> come from background knowledge and were NOT re-checked this session. The report writer should treat them as probable but unverified, or check them before publishing.</p>
+<hr />
+<h2 id="can-can-fd-lin-ethernet-between-emulated-ecus-and-real-tools">CAN / CAN-FD / LIN / Ethernet between emulated ECUs and real tools<a class="headerlink" href="#can-can-fd-lin-ethernet-between-emulated-ecus-and-real-tools" title="Permanent link">&para;</a></h2>
+<h3 id="takeaway">Takeaway<a class="headerlink" href="#takeaway" title="Permanent link">&para;</a></h3>
+<p>Renode has a native, Linux-only SocketCAN bridge for Classical CAN and CAN-FD. Combined with python-can and cantools, it gives embeddyn a near-zero-effort route from emulated ECUs to vcan/real adapters and to standard tools (candump, Wireshark, SavvyCAN). The open issue is timing: the bridge is not tied to virtual time, so lock-step determinism is lost once frames cross into real time. LIN exists in Renode (1.15.1+) but its host-bridging story is undocumented. No turnkey Renode to ns-3/OMNeT++ co-simulation was found.</p>
+<h3 id="cited-findings">Cited Findings<a class="headerlink" href="#cited-findings" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Renode connects simulated CAN networks to host SocketCAN interfaces (native, virtual, or SLCAN) through an internal bridge. It is created with <code>CreateSocketCANBridge</code> (default <code>vcan0</code>) or declared in <code>.repl</code> with <code>canInterfaceName</code>, <code>ensureFdFrames</code>, <code>ensureXlFrames</code>. It is Linux only. — <a href="https://renode.readthedocs.io/en/latest/host-integration/can.html">Renode CAN integration docs</a></li>
+<li>Classical CAN and CAN-FD frames are forwarded. CAN XL frames are accepted by the bridge but not forwarded, because Renode does not support XL internally yet. — <a href="https://renode.readthedocs.io/en/latest/host-integration/can.html">Renode CAN docs</a></li>
+<li>Caveat: two bridges on the same vcan network can create packet loops, so topologies must avoid cycles. The docs say nothing about timing or real-time behaviour of the bridge. — <a href="https://renode.readthedocs.io/en/latest/host-integration/can.html">Renode CAN docs</a></li>
+<li>Antmicro demonstrated CAN in Renode with SocketCAN and Wireshark in Nov 2024, using a Nucleo H743ZI demo where packets from vcan0 are routed to a <code>canHub</code>. — <a href="https://antmicro.com/blog/2024/11/demonstrating-can-support-in-renode">Antmicro blog 2024-11</a>; <a href="https://codex.ac6.fr/Renode/raw/Renode-v1.15.3-c57714d/scripts/complex/socketcan_bridge/README.rst">socketcan_bridge demo README</a></li>
+<li>In Aug 2026, Antmicro ran Toyota's RAMN (an open automotive CAN testbed board) in Renode together with the CARLA driving simulator. Through the bridge, the virtual RAMN can be used like a physical USB-CAN device with standard Linux CAN tools. This is a direct precedent for embeddyn's "emulated ECU + physics sim + real tools" use case. — <a href="https://antmicro.com/blog/2026/08/toyota-ramn-and-carla-in-renode">Antmicro blog 2026-08</a></li>
+<li>python-can: the latest stable release is 4.6.1 (12 Aug 2025). Dev docs are at 4.6.2.dev (June 2026), and the unreleased changelog drops Python 3.9. No stable 2026 release was found. — <a href="https://pepy.tech/project/python-can">pepy python-can</a>; <a href="https://python-can.readthedocs.io/en/main/changelog.html">python-can changelog</a></li>
+<li>cannelloni tunnels SocketCAN over UDP, TCP or SCTP (C++11). UDP is meant for loss-free links and SCTP for lossy ones. A python-can backend (<code>can-cannelloni</code>, TCP client) exists. An ESP32 port exists but is beta and standard-frames only. — <a href="https://awesome.ecosyste.ms/projects/github.com%2Fmguentner%2Fcannelloni">cannelloni (ecosyste.ms)</a>; <a href="https://pypi.org/project/can-cannelloni/">can-cannelloni PyPI</a>; <a href="https://github.imc.re/MyHomeMyData/ESP32cannelloni">ESP32cannelloni</a></li>
+<li>Alternative tunnel: Lely <code>can2udp</code> (CiA 315 generic frames over UDP). — <a href="https://opensource.lely.com/canopen/docs/can2udp/">Lely can2udp</a></li>
+<li>Users report timing distortion when CAN is tunnelled over UDP/VPN. — <a href="https://github.imc.re/linux-can/can-utils/issues/436">can-utils issue 436</a></li>
+<li>LIN: the Renode 1.15.1 changelog lists LIN protocol support. How it bridges to the host was not documented in what was found. — <a href="https://opensecura.googlesource.com/3p/renode/renode/+/a9c9cecfade9876d487188704948f956e6df7e5d/CHANGELOG.rst">Renode CHANGELOG</a></li>
+<li>Host-side LIN on Linux: the slLIN TTY line discipline maps UART-based LIN to the SocketCAN API. An upstream kernel LIN patch series (hexdev, 2024) was posted to netdev. — <a href="https://github.com/lin-bus/linux-lin">linux-lin</a>; <a href="https://lwn.net/Articles/972207/">LWN 2024</a>; <a href="https://patchwork.kernel.org/project/netdevbpf/cover/20240502075534.882628-1-christoph.fritz@hexdev.de/mbox">netdev patchwork</a></li>
+<li>Ethernet/network co-simulation: no Renode + ns-3/OMNeT++ integration was found. Relevant generic frameworks are SimBricks (synchronised ns-3/OMNeT++ adapters), NSB2 (2026 arXiv, app/network co-sim middleware with ns-3/OMNeT++ helpers), and NIST's ns-3 gateway module for runtime exchange with external processes. — <a href="https://arxiv.org/pdf/2012.14219">SimBricks</a>; <a href="https://arxiv.org/pdf/2610.35872">NSB2</a>; <a href="https://catalog-old.data.gov/dataset/gateway-for-co-simulation-using-ns-3">NIST ns-3 gateway</a></li>
+</ul>
+<h3 id="inferences">Inferences<a class="headerlink" href="#inferences" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Recommended embeddyn design</strong>: add a "CAN bus" domain in embeddyn that owns a virtual-time-stamped frame queue. It would connect Renode <code>canHub</code>s (via pyrenode3 or the Renode monitor) to each other inside the lock-step, and optionally mirror traffic out to <code>vcan0</code> with python-can for tools. Out-bound mirroring is harmless. In-bound frames from real tools must be timestamped at the next sync point, which loses determinism, so log them for replay.</li>
+<li>cantools (DBC/KCD/ARXML/SYM decode and encode), canopen (CANopen master/slave in Python) and udsoncan + can-isotp (UDS diagnostics over ISO-TP) all sit on top of python-can. They fit naturally as a "signal layer" for the GUI: DBC signals become plot channels. Licences <strong>[bg]</strong>: python-can LGPL-3.0, cantools MIT, canopen MIT, udsoncan MIT, can-isotp MIT, cannelloni GPL-2.0.</li>
+<li>For Ethernet/TSN, the realistic short-term path is Renode's own internal switch plus TAP to host. ns-3 co-sim would be a research project; SimBricks' sync protocol is the closest design reference.</li>
+</ul>
+<h3 id="gaps">Gaps<a class="headerlink" href="#gaps" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The bridge latency/jitter of Renode's SocketCAN bridge and its interaction with <code>AdvanceImmediately</code> are undocumented.</li>
+<li>Renode LIN model details and host bridging were not found. The current cantools, canopen and udsoncan versions were not re-checked.</li>
+<li>There was no source on Renode TSN or ns-3 coupling.</li>
+</ul>
+<hr />
+<h2 id="uart-serial-consoles">UART / serial consoles<a class="headerlink" href="#uart-serial-consoles" title="Permanent link">&para;</a></h2>
+<h3 id="takeaway_1">Takeaway<a class="headerlink" href="#takeaway_1" title="Permanent link">&para;</a></h3>
+<p>Renode exposes UARTs to the host as a pty (Linux/macOS) or a TCP server socket (all platforms). That is enough for embeddyn to connect a browser terminal (xterm.js over WebSocket) or pyserial/pexpect test scripts.</p>
+<h3 id="cited-findings_1">Cited Findings<a class="headerlink" href="#cited-findings_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>emulation CreateUartPtyTerminal "term" "/tmp/uart"</code> plus <code>connector Connect sysbus.uart0 term</code> gives a host pty. <code>emulation CreateServerSocketTerminal 3456 "term"</code> gives a TCP port, and the server sends telnet-style setup bytes to new clients unless an optional argument suppresses them. — <a href="https://renode.readthedocs.io/en/latest/host-integration/uart.html">Renode UART integration</a></li>
+</ul>
+<h3 id="inferences_1">Inferences<a class="headerlink" href="#inferences_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Use the socket terminal with the telnet bytes suppressed for the browser GUI. That avoids pty portability issues and lets you proxy the port through the existing embeddyn web server. A pty lets real tools (minicom, picocom, a vendor flasher GUI) connect as if to real hardware.</li>
+<li>The same pty or socket is the hook for HIL swap: a real board's <code>/dev/ttyUSB0</code> can be presented to embeddyn with the same interface.</li>
+</ul>
+<h3 id="gaps_1">Gaps<a class="headerlink" href="#gaps_1" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Baud-rate and timing fidelity of Renode UART models to the host were not researched.</li>
+</ul>
+<hr />
+<h2 id="ros-2-micro-ros-zenoh">ROS 2 / micro-ROS / Zenoh<a class="headerlink" href="#ros-2-micro-ros-zenoh" title="Permanent link">&para;</a></h2>
+<h3 id="takeaway_2">Takeaway<a class="headerlink" href="#takeaway_2" title="Permanent link">&para;</a></h3>
+<p>Renode can already run micro-ROS-on-Zephyr firmware talking to a host ROS 2 agent (Antmicro demos, 2022). ROS 2 Kilted (May 2025) made rmw_zenoh Tier-1. That makes Zenoh, with zenoh-pico on MCUs, a strong lightweight transport candidate even outside ROS. Embeddyn could expose its own signals on Zenoh/ROS 2 topics without hard-depending on a ROS install.</p>
+<h3 id="cited-findings_2">Cited Findings<a class="headerlink" href="#cited-findings_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Antmicro and Zephyr: test-driven development of multi-node Zephyr + micro-ROS in Renode, with a publisher/subscriber demo that publishes into ROS 2 topics on the host OS. — <a href="https://zephyrproject.org/test-driven-development-of-multi-node-zephyr-micro-ros-solutions-with-renode/">Zephyr Project blog</a></li>
+<li>A deterministic test setup ran two emulated STM32F4 nodes with micro-ROS plus a Linux node in one Renode simulation (2022, older info). — <a href="https://antmicro.com/blog/2022/07/fully-deterministic-linux-zephyr-micro-ros-testing-in-renode">Antmicro blog 2022-07</a></li>
+<li>The micro-ROS Zephyr module docs say it was tested on Zephyr 2.7.0 and 3.1.0. Those versions are old, so expect porting work on current Zephyr 4.x. — <a href="https://www.github.com/micro-ROS/micro_ros_zephyr_module">micro_ros_zephyr_module</a></li>
+<li>A third-party project simulates STM32H755 + micro-ROS firmware in Renode. — <a href="https://rovertech-team.github.io/Stm-Micro_ros-eth/simulation/overview.html">rovertech simulation overview</a></li>
+<li>ROS 2 Kilted Kaiju is the first release with Eclipse Zenoh as a Tier-1 middleware. — <a href="https://discourse.ros.org/t/ros-2-kilted-kaiju-release/43902">Kilted release announcement</a></li>
+<li>Zenoh 1.9.0 "Longwang" was released in 2026 (regions, QUIC multistream, Go binding) and affects rmw_zenoh. Zenoh 1.8.0 packages appeared on the OSRF prerelease repo in April 2026. — <a href="https://discourse.openrobotics.org/t/eclipse-zenoh-1-9-0-longwang-released-regions-quic-multistream-go-binding-rmw-zenoh-impact-inside/54135">Zenoh 1.9.0 post</a>; <a href="https://discourse.openrobotics.org/t/update-rmw-zenoh-pico-for-zenoh-1-4-0/50364">rmw_zenoh_pico update</a></li>
+<li>The eSOL community "rmw_zenoh_pico" targets micro-ROS, latest tag 1.4.0. It is not official upstream. — <a href="https://discourse.openrobotics.org/t/reference-implementation-of-zenoh-pico-to-micro-ros/40750">Reference implementation thread</a>; <a href="https://discourse.ros.org/t/integrating-ros-2-with-microcontrollers-when-using-zenoh/43463">Integrating ROS 2 with MCUs via Zenoh</a></li>
+<li>ZettaScale says zenoh-nostd lacks liveliness tokens and advanced pub/sub needed for rmw_zenoh interop. — <a href="https://discourse.openrobotics.org/t/introducing-hiroz-by-zettascale/55081">Hiroz announcement</a></li>
+</ul>
+<h3 id="inferences_2">Inferences<a class="headerlink" href="#inferences_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Integration pattern</strong>: an embeddyn "ROS 2 gateway" process (rclpy, or zenoh-python, which needs no ROS install) publishes sim signals and subscribes to commands at each sync step. Put <code>/clock</code> on the sim time so ROS nodes run in lock-step (<code>use_sim_time</code>). This is the standard ROS mechanism for slaving ROS to a simulator.</li>
+<li>micro-ROS firmware in Renode needs an XRCE-DDS agent on the host, connected over a Renode UART (pty/socket) or emulated Ethernet. That fits embeddyn's existing Renode domain.</li>
+<li>ros2_control: an embeddyn-backed <code>SystemInterface</code> hardware plugin (C++) would let ROS controllers drive the simulated plant, then switch to real hardware by changing the plugin. That is a clean HIL-swap story. This is an inference only: no source on an existing generic co-sim ros2_control plugin was gathered.</li>
+<li>Licences <strong>[bg]</strong>: ROS 2/rclpy/micro-ROS Apache-2.0; Zenoh EPL-2.0 OR Apache-2.0.</li>
+</ul>
+<h3 id="gaps_2">Gaps<a class="headerlink" href="#gaps_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li>No 2024-2026 confirmation that micro-ROS on current Zephyr runs in current Renode.</li>
+<li>The official zenoh-pico 1.x release status and its interop with rmw_zenoh on Kilted are unconfirmed.</li>
+<li>Gazebo-ROS bridge (ros_gz) and ros2_control specifics were not researched this session.</li>
+</ul>
+<hr />
+<h2 id="hil-and-test-automation-swapping-an-emulated-domain-for-real-hardware">HIL and test automation (swapping an emulated domain for real hardware)<a class="headerlink" href="#hil-and-test-automation-swapping-an-emulated-domain-for-real-hardware" title="Permanent link">&para;</a></h2>
+<h3 id="takeaway_3">Takeaway<a class="headerlink" href="#takeaway_3" title="Permanent link">&para;</a></h3>
+<p>labgrid (Pengutronix, pytest-native, active with 25.0 in 2025) is the best fit for orchestrating real boards: power, serial, flashing, and remote place reservation. pyOCD and probe-rs are actively released (2026) and scriptable for flashing and debugging. Renode's own CI uses Robot Framework. libsigrok appears stagnant (no upstream release found since 0.5.2). For a lock-step co-sim, real hardware breaks determinism, so the HIL swap must switch embeddyn into a wall-clock-paced mode.</p>
+<h3 id="cited-findings_3">Cited Findings<a class="headerlink" href="#cited-findings_3" title="Permanent link">&para;</a></h3>
+<ul>
+<li>labgrid is an "embedded board control python library with a focus on testing, development and general automation", intended to be combined with pytest. Its pytest plugin runs tests on real hardware. — <a href="https://github.com/labgrid-project/labgrid">labgrid GitHub</a></li>
+<li>labgrid 25.0 was released 7 May 2025, and 25.0.1 shows in Debian in Oct 2025. — <a href="https://labgrid.readthedocs.io/en/v25.0/index.html">labgrid docs v25.0</a>; <a href="https://ftp-master.debian.org/new/labgrid_25.0.1-1.html">Debian NEW 25.0.1</a></li>
+<li>Pengutronix ran a labgrid demonstrator at Embedded World 2025 and a hands-on training at Embedded Recipes 2025. — <a href="https://pengutronix.de/en/blog/2025-02-28-pengutronix-at-the-embedded-world-2025.html">Pengutronix EW2025</a>; <a href="https://pengutronix.de/en/blog/2025-04-10-labgrid-hands-on-training-at-embedded-recipes-2025.html">ER2025 training</a></li>
+<li>pyOCD releases: 0.42.0 (16 Dec 2025), 0.43.0 (Feb 2026), 0.44.0 (1 Apr 2026, adds Open-CMSIS-Pack default debug sequences). — <a href="https://pyocd.io/posts/2026/04-01-pyocd-0.44.0-released.html">pyOCD 0.44.0</a>; <a href="https://pyocd.io/posts/2026/02-23-pyocd-0.43.0-released.html">pyOCD 0.43.0</a></li>
+<li>probe-rs 0.31.0 was released 17 Jan 2026, and docs.rs indexes 0.32.0. — <a href="https://github.com/probe-rs/probe-rs/releases/tag/v0.31.0">probe-rs v0.31.0</a>; <a href="https://docs.rs/crate/probe-rs/latest">docs.rs probe-rs</a></li>
+<li>libsigrok: Debian is at 0.5.2 (last upgraded 2024). No 2025-2026 upstream release was found. — <a href="https://tracker.debian.org/pkg/libsigrok">Debian libsigrok</a></li>
+<li>Renode test flows use Robot Framework keywords. Antmicro combines Zephyr Twister + Renode + Robot Framework. — <a href="https://antmicro.com/blog/2023/05/building-advanced-testing-suites-with-zephyr-twister-renode-and-robot-framework">Antmicro blog 2023-05</a></li>
+<li>Renode real-time behaviour: by default Renode slows down when virtual time runs ahead of real time. <code>AdvanceImmediately</code> disables pacing. Pausing any time-domain member blocks virtual time for all. Quanta are fixed between sync phases, and a zero quantum is illegal. — <a href="https://renode.readthedocs.io/en/latest/advanced/time_framework.html">Renode time framework</a></li>
+<li>Renode programmatic control: pyrenode3 (Python.NET CLR bindings, a full Python wrapper of Renode). A C external-control client exposes <code>renode_run_for</code> and <code>renode_get_current_time</code> on virtual time. — <a href="https://antmicro.com/blog/2023/11/python-driven-automation-and-scripting-in-renode-with-pyrenode3/">pyrenode3 blog</a>; <a href="https://renode.readthedocs.io/en/latest/api-description/external-control.html">External control API</a></li>
+</ul>
+<h3 id="inferences_3">Inferences<a class="headerlink" href="#inferences_3" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Safe HIL swap pattern for embeddyn</strong>: (1) define each domain behind one interface (step(dt), get/set signals). (2) A "hardware proxy" domain implements that interface against real I/O (serial, CAN via python-can, GPIO/ADC via a cheap MCU board, instruments via PyVISA). (3) When any real domain is present, switch the master clock from "as fast as possible" to wall-clock pacing, and record overruns. (4) Add safety interlocks: watchdog on the proxy, limits on actuator commands, an e-stop signal, and a dry-run mode using pyvisa-sim or a Renode stand-in. labgrid handles power-cycling and serial; pyOCD/probe-rs handle flashing the same ELF that runs in Renode.</li>
+<li>Low-cost HIL I/O: an RP2040 or STM32 board running simple firmware that exposes GPIO, PWM and ADC over USB-CDC, driven by a Python driver. This is an inference/design suggestion; no specific off-the-shelf open project was verified this session.</li>
+<li>Licences <strong>[bg]</strong>: labgrid LGPL-2.1+; pytest-embedded (Espressif) MIT; OpenHTF (Google) Apache-2.0; Robot Framework Apache-2.0; probe-rs MIT/Apache-2.0; pyOCD Apache-2.0; OpenOCD GPL-2.0; Black Magic Probe GPL-3.0; libsigrok GPL-3.0 (sigrok-cli/PulseView GPL-3.0); PyVISA and pyvisa-sim MIT.</li>
+</ul>
+<h3 id="gaps_3">Gaps<a class="headerlink" href="#gaps_3" title="Permanent link">&para;</a></h3>
+<ul>
+<li>pytest-embedded, OpenHTF, PyVISA/pyvisa-sim and Black Magic current versions and activity were not checked.</li>
+<li>Whether sigrok has a 2025/2026 release outside Debian is unconfirmed; check the sigrok git and nightly builds.</li>
+<li>No source on BeagleBone- or RP2040-based open HIL I/O projects.</li>
+</ul>
+<hr />
+<h2 id="digital-twin-and-iot-ditto-basyxaas-opc-ua-mqtt-node-red">Digital twin and IoT (Ditto, BaSyx/AAS, OPC UA, MQTT, Node-RED)<a class="headerlink" href="#digital-twin-and-iot-ditto-basyxaas-opc-ua-mqtt-node-red" title="Permanent link">&para;</a></h2>
+<h3 id="takeaway_4">Takeaway<a class="headerlink" href="#takeaway_4" title="Permanent link">&para;</a></h3>
+<p>BaSyx Python SDK 2.x (Dec 2025, AAS metamodel v3.1) is a fitting, pure-Python way to describe embeddyn models as Asset Administration Shells. Eclipse Ditto (3.x, JVM, heavyweight) suits device-fleet twin sync rather than a desktop co-sim tool. For live sync with real devices, MQTT (Mosquitto + paho) and OPC UA (asyncua / open62541) are the pragmatic transports.</p>
+<h3 id="cited-findings_4">Cited Findings<a class="headerlink" href="#cited-findings_4" title="Permanent link">&para;</a></h3>
+<ul>
+<li>BaSyx Python SDK: 1.2.0 (2025-04-24), 2.0.0 (2025-12-05), and 2.1.0, which aligns with AAS spec v3.1 and implements Part 1 Metamodel v3.1.2. Version 1.0.0 had Metamodel v3.0 and no Part 2 API. — <a href="https://projects.eclipse.org/node/35987">BaSyx 2.1.0 Python</a>; <a href="https://projects.eclipse.org/projects/dt.basyx/releases/1.0.0-python/review">BaSyx 1.0.0 review</a></li>
+<li>Eclipse Ditto 3.6.0 (Oct 2024) adds validation against linked WoT Thing Models. The Ditto feed mentions a 3.9.0 release, details unverified. The Python client (<code>ditto-client</code> 0.3.0 on PyPI) has no GitHub releases, so it is low maturity. — <a href="https://eclipse.dev/ditto/release_notes_360.html">Ditto 3.6.0 notes</a>; <a href="https://eclipse.dev/ditto/feed.xml">Ditto feed</a>; <a href="https://pypi.org/project/ditto-client/">ditto-client PyPI</a>; <a href="https://github.com/eclipse/ditto-clients-python">ditto-clients-python</a></li>
+</ul>
+<h3 id="inferences_4">Inferences<a class="headerlink" href="#inferences_4" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Fit for embeddyn</strong>: (a) An MQTT bridge (paho-mqtt) publishing selected signals at sync points, with Node-RED or Ditto consuming them, is the cheapest "live twin" path and works with real devices that already speak MQTT. (b) An OPC UA server (asyncua) embedded in embeddyn exposes the sim as an industrial asset, so SCADA/PLC tools can read and write it. Mapping sim time to OPC UA SourceTimestamp keeps traces comparable. (c) AAS via BaSyx gives model metadata and interchange (nameplate, technical data, sim-model submodels), not real-time data.</li>
+<li>Ditto's WoT Thing Model support could double as a schema for embeddyn device signals.</li>
+<li>Licences <strong>[bg]</strong>: Ditto EPL-2.0; BaSyx Python SDK MIT; open62541 MPL-2.0; asyncua (opcua-asyncio) LGPL-3.0; Mosquitto EPL-2.0/EDL-1.0; paho-mqtt EPL-2.0/EDL-1.0; Node-RED Apache-2.0.</li>
+</ul>
+<h3 id="gaps_4">Gaps<a class="headerlink" href="#gaps_4" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The current versions of asyncua, open62541, Mosquitto and Node-RED (2025-2026) were not checked. The latest Ditto version is unconfirmed (3.9.0 seen only in a feed title).</li>
+</ul>
+<hr />
+<h2 id="telemetry-storage-and-dashboards">Telemetry storage and dashboards<a class="headerlink" href="#telemetry-storage-and-dashboards" title="Permanent link">&para;</a></h2>
+<h3 id="takeaway_5">Takeaway<a class="headerlink" href="#takeaway_5" title="Permanent link">&para;</a></h3>
+<p>For embeddyn, MCAP files plus Rerun or Foxglove/PlotJuggler for viewing are the best fit for run logs. MCAP is self-describing and timestamped, and Rerun reads it natively since 0.30. Parquet/Arrow suits post-run analysis, and InfluxDB 3 Core (MIT/Apache, GA April 2025) + Grafana suits live, long-running twin telemetry.</p>
+<h3 id="cited-findings_5">Cited Findings<a class="headerlink" href="#cited-findings_5" title="Permanent link">&para;</a></h3>
+<ul>
+<li>InfluxDB 3 Core is dual MIT/Apache-2.0 and has been GA since April 2025 (alpha Jan 2025). Wikipedia lists 3.9.2 (30 Apr 2026), unverified. Core has a 5-database limit and no compactor; Enterprise is commercial. — <a href="https://www.influxdata.com/blog/influxdb-3-oss-ga">InfluxData GA blog</a>; <a href="https://influxdata.com/blog/influxdb3-open-source-public-alpha">InfluxDB 3 alpha blog</a>; <a href="https://en.wikipedia.org/wiki/InfluxDB">Wikipedia InfluxDB</a></li>
+<li>Foxglove SDK (shared Rust core; C++, Python, Rust; Python 3.10+) first shipped at v0.7.0, and the changelog has reached v0.10.0 with breaking changes. Foxglove schema packages are MIT. The Foxglove 2.0 app went closed-source/commercial, which the community discussed. — <a href="https://pypi.org/project/foxglove-sdk/">foxglove-sdk PyPI</a>; <a href="https://docs.foxglove.dev/changelog/tags/sdk">Foxglove SDK changelog</a>; <a href="https://discourse.openrobotics.org/t/foxglove-2-0-integrated-ui-new-pricing-and-open-source-changes/36583">Foxglove 2.0 thread</a>; <a href="https://foxglove.dev/blog/using-the-foxglove-sdk-to-generate-mcap">Using the Foxglove SDK to generate MCAP</a></li>
+<li>Rerun: rerun-sdk is in the 0.3x line in 2026 (0.35.1rc1 on PyPI). 0.30 added Foxglove Protobuf schemas to its MCAP loader, and 0.32 made the MCAP decoder multithreaded and added a PyTorch dataloader. — <a href="https://pypi.org/project/rerun-sdk/0.35.1rc1/">rerun-sdk 0.35.1rc1</a>; <a href="https://sourceforge.net/projects/rerun.mirror/files/0.32.0/">Rerun 0.32.0</a>; <a href="https://sourceforge.net/projects/rerun.mirror/files/0.30.0">Rerun 0.30.0</a></li>
+</ul>
+<h3 id="inferences_5">Inferences<a class="headerlink" href="#inferences_5" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Recommended</strong>: embeddyn writes one MCAP per run, with channels per domain (Renode GPIO/UART/CAN frames, ngspice node voltages, mechanics state) on sim-time timestamps. Viewers include Rerun (open, embeddable web viewer), PlotJuggler (open, desktop), and Foxglove (free tier, commercial app). Export Parquet for pandas/polars analysis. Use InfluxDB 3 Core/QuestDB/TimescaleDB + Grafana only for the live-twin deployment.</li>
+<li>Licences <strong>[bg]</strong>: MCAP MIT; Rerun MIT/Apache-2.0; PlotJuggler MPL-2.0; Apache Arrow/Parquet Apache-2.0; Grafana AGPL-3.0; QuestDB Apache-2.0; TimescaleDB Apache-2.0 core + Timescale License for some features.</li>
+</ul>
+<h3 id="gaps_5">Gaps<a class="headerlink" href="#gaps_5" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The Foxglove SDK licence was not confirmed (likely MIT, unverified). Current QuestDB, TimescaleDB, PlotJuggler and Grafana versions were not checked.</li>
+</ul>
+<hr />
+<h2 id="ci-reproducible-images-renode-ngspice-webots-nix">CI: reproducible images (Renode, ngspice, Webots, Nix)<a class="headerlink" href="#ci-reproducible-images-renode-ngspice-webots-nix" title="Permanent link">&para;</a></h2>
+<h3 id="takeaway_6">Takeaway<a class="headerlink" href="#takeaway_6" title="Permanent link">&para;</a></h3>
+<p>Use <code>antmicro/renode-test-action@v5</code> for Robot-based Renode tests, or the <code>antmicro/renode</code> Docker image (tags nightly, latest, 1.16.1) as a base, adding ngspice from distro packages. The Webots image is stale-ish (<code>R2025a-ubuntu22.04</code>) and GPU-oriented, so headless CI needs <code>--batch</code> plus Xvfb.</p>
+<h3 id="cited-findings_6">Cited Findings<a class="headerlink" href="#cited-findings_6" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>antmicro/renode</code> Docker image: built on Microsoft .NET runtime, installs a Renode release package. Tags include nightly, latest and 1.16.1. — <a href="https://hub.docker.com/r/antmicro/renode">Docker Hub antmicro/renode</a>; <a href="https://hub.docker.com/r/antmicro/renode/tags">tags</a></li>
+<li><code>antmicro/renode-test-action</code> (v5) runs Robot Framework tests with Renode keywords and caches Renode builds. The older <code>antmicro/renode-actions</code> is obsolete. <code>renode-linux-runner-action</code> exists for running commands in emulated Linux. — <a href="https://antmicro.com/blog/2024/10/renode-github-action-for-automated-testing-in-simulation">Antmicro blog 2024-10</a>; <a href="https://www.github.com/antmicro/renode-actions">renode-actions (obsolete)</a>; <a href="https://github.com/antmicro/renode-linux-runner-action">renode-linux-runner-action</a>; <a href="https://devops-actions.github.io/github-actions-marketplace-news/blog/2026/01/13/run-tests-in-renode">marketplace note 2026-01</a></li>
+<li><code>cyberbotics/webots</code> is a GPU-accelerated Ubuntu image, latest listed tag <code>R2025a-ubuntu22.04</code>, with an old <code>latest</code> tag, so pin a version. Headless running uses <code>webots --batch &lt;world&gt;</code>. — <a href="https://hub.docker.com/r/cyberbotics/webots/tags">Docker Hub cyberbotics/webots</a>; <a href="https://github.com/cyberbotics/webots-cloud/wiki/Running-Webots-in-a-Docker-container">Running Webots in Docker</a></li>
+</ul>
+<h3 id="inferences_6">Inferences<a class="headerlink" href="#inferences_6" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Recommended</strong>: one multi-stage <code>embeddyn-ci</code> image: FROM <code>antmicro/renode:&lt;pinned&gt;</code>, plus <code>libngspice0</code>, plus a Python venv with embeddyn, python-can, cantools, mcap. A separate optional Webots image, run under <code>xvfb-run</code>. Pin digests for reproducibility. On GitHub runners, <code>vcan</code> may not be loadable (kernel modules), so CAN tests should use Renode-internal hubs or python-can's <code>virtual</code> interface in CI. That is an inference, not verified.</li>
+<li>Nix: nixpkgs packages for renode and ngspice would give bit-reproducible dev shells. Not verified this session.</li>
+<li>Licences <strong>[bg]</strong>: Renode MIT; ngspice modified BSD (mixed); Webots Apache-2.0.</li>
+</ul>
+<h3 id="gaps_6">Gaps<a class="headerlink" href="#gaps_6" title="Permanent link">&para;</a></h3>
+<ul>
+<li>No verification of Nix packaging state for Renode, ngspice or Webots, of Webots CI without GPU, or of vcan availability on GitHub-hosted runners.</li>
+</ul>
+<hr />
+<h2 id="recommendation-prioritized-shortlist-for-embeddyn">Recommendation: prioritized shortlist for embeddyn<a class="headerlink" href="#recommendation-prioritized-shortlist-for-embeddyn" title="Permanent link">&para;</a></h2>
+<h3 id="takeaway_7">Takeaway<a class="headerlink" href="#takeaway_7" title="Permanent link">&para;</a></h3>
+<p>Priority order by value versus effort for a lock-step co-sim that must also bridge to real-time tools:
+1. <strong>python-can + cantools</strong> with an embeddyn CAN domain and Renode SocketCAN mirroring.
+2. <strong>Renode UART socket/pty to browser terminal</strong> (xterm.js).
+3. <strong>MCAP run logs + Rerun/PlotJuggler</strong>, with Parquet export.
+4. <strong>Docker CI image based on antmicro/renode</strong> plus renode-test-action.
+5. <strong>ROS 2 / Zenoh gateway</strong> with sim-time <code>/clock</code>.
+6. <strong>HIL proxy domain using labgrid + pyOCD/probe-rs + PyVISA</strong>, with wall-clock pacing and safety interlocks.
+7. <strong>MQTT / OPC UA (asyncua) live-twin bridge</strong>.
+8. Later: BaSyx AAS export, InfluxDB 3/Grafana, Ditto, ns-3/SimBricks network co-sim.</p>
+<h3 id="cited-findings_7">Cited Findings<a class="headerlink" href="#cited-findings_7" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Precedent for emulated ECU + physics sim + real CAN tools: Renode + RAMN + CARLA (2026). — <a href="https://antmicro.com/blog/2026/08/toyota-ramn-and-carla-in-renode">Antmicro blog 2026-08</a></li>
+<li>Renode's real-time pacing and pause semantics, which constrain bridging: <a href="https://renode.readthedocs.io/en/latest/advanced/time_framework.html">Renode time framework</a></li>
+</ul>
+<h3 id="inferences_7">Inferences<a class="headerlink" href="#inferences_7" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The key architectural rule: <strong>inside the lock-step, everything is virtual-time-stamped and deterministic. Every bridge to a real-time tool or device is a "boundary adapter" that either only observes (safe, deterministic) or injects at sync points (non-deterministic, must be logged for replay).</strong> Once any real hardware is in the loop, switch the master scheduler to wall-clock pacing (Renode's default slow-down behaviour helps) and monitor <code>CurrentLoad</code> for overruns.</li>
+<li>Comparison summary (licence <strong>[bg]</strong> unless cited; RT = real-time behaviour):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Licence</th>
+<th>Maturity/activity</th>
+<th>Python API</th>
+<th>RT behaviour</th>
+<th>Lock-step fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Renode SocketCAN bridge</td>
+<td>MIT [bg]</td>
+<td>Active, docs updated 2026</td>
+<td>via pyrenode3/monitor</td>
+<td>wall-clock, untimed</td>
+<td>Good for observe; inject = nondeterministic</td>
+</tr>
+<tr>
+<td>python-can / cantools</td>
+<td>LGPL-3 / MIT [bg]</td>
+<td>4.6.1 (Aug 2025), dev ongoing [src]</td>
+<td>native</td>
+<td>host-timed</td>
+<td>Excellent as signal layer</td>
+</tr>
+<tr>
+<td>cannelloni</td>
+<td>GPL-2 [bg]</td>
+<td>stable, small</td>
+<td>python-can backend</td>
+<td>UDP jitter</td>
+<td>Remote real-tool bridge only</td>
+</tr>
+<tr>
+<td>rclpy / rmw_zenoh</td>
+<td>Apache-2 / EPL-2+Apache-2 [bg]</td>
+<td>Zenoh Tier-1 since Kilted [src]</td>
+<td>native</td>
+<td>soft RT</td>
+<td>Good with <code>/clock</code> sim time</td>
+</tr>
+<tr>
+<td>micro-ROS in Renode</td>
+<td>Apache-2 [bg]</td>
+<td>demos 2022, stale [src]</td>
+<td>via agent</td>
+<td>virtual time</td>
+<td>Good, needs porting check</td>
+</tr>
+<tr>
+<td>labgrid</td>
+<td>LGPL-2.1 [bg]</td>
+<td>25.0 (2025) [src]</td>
+<td>native, pytest</td>
+<td>real HW</td>
+<td>HIL orchestration</td>
+</tr>
+<tr>
+<td>pyOCD / probe-rs</td>
+<td>Apache-2 / MIT-Apache [bg]</td>
+<td>0.44 (Apr 2026) / 0.31 (Jan 2026) [src]</td>
+<td>native / CLI+Rust (Python bindings unverified)</td>
+<td>real HW</td>
+<td>flashing/debug in HIL</td>
+</tr>
+<tr>
+<td>sigrok</td>
+<td>GPL-3 [bg]</td>
+<td>upstream release stagnant [src]</td>
+<td>limited bindings</td>
+<td>real HW</td>
+<td>capture only</td>
+</tr>
+<tr>
+<td>BaSyx Python SDK</td>
+<td>MIT [bg]</td>
+<td>2.1 (AAS 3.1) [src]</td>
+<td>native</td>
+<td>n/a</td>
+<td>metadata/interchange</td>
+</tr>
+<tr>
+<td>Ditto</td>
+<td>EPL-2 [bg]</td>
+<td>3.x active [src]</td>
+<td>weak client [src]</td>
+<td>cloud, soft</td>
+<td>fleet twin, heavy</td>
+</tr>
+<tr>
+<td>asyncua / open62541</td>
+<td>LGPL-3 / MPL-2 [bg]</td>
+<td>active [bg]</td>
+<td>native / C</td>
+<td>soft RT</td>
+<td>live twin to industrial tools</td>
+</tr>
+<tr>
+<td>MQTT (Mosquitto/paho)</td>
+<td>EPL-2 [bg]</td>
+<td>very mature [bg]</td>
+<td>native</td>
+<td>soft</td>
+<td>simplest live twin</td>
+</tr>
+<tr>
+<td>MCAP + Rerun</td>
+<td>MIT / MIT-Apache [bg]</td>
+<td>Rerun 0.3x 2026 [src]</td>
+<td>native</td>
+<td>offline/live</td>
+<td>excellent run logs</td>
+</tr>
+<tr>
+<td>InfluxDB 3 Core + Grafana</td>
+<td>MIT-Apache [src] / AGPL [bg]</td>
+<td>GA Apr 2025 [src]</td>
+<td>client libs</td>
+<td>live</td>
+<td>live twin dashboards</td>
+</tr>
+<tr>
+<td>antmicro/renode image + renode-test-action</td>
+<td>MIT [bg]</td>
+<td>v5 action active [src]</td>
+<td>n/a</td>
+<td>n/a</td>
+<td>CI base</td>
+</tr>
+<tr>
+<td>cyberbotics/webots image</td>
+<td>Apache-2 [bg]</td>
+<td>R2025a tag [src]</td>
+<td>n/a</td>
+<td>GPU/X needed</td>
+<td>optional CI</td>
+</tr>
+</tbody>
+</table>
+<h3 id="gaps_7">Gaps<a class="headerlink" href="#gaps_7" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The prioritisation is the researcher's judgement from the evidence above. There are no benchmarks of bridge latency or throughput for any candidate inside a lock-step loop.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../model-exchange-and-modelica/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Notes: model exchange and Modelica">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Notes: model exchange and Modelica
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../../history/implementation-status/" class="md-footer__link md-footer__link--next" aria-label="Next: Implementation status">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Implementation status
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "navigation.instant", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../../../javascripts/mathjax.js"></script>
+      
+        <script src="../../../../javascripts/video.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
