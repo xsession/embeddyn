@@ -1,0 +1,10 @@
+* Motor current sense for the MSPM0 ADC (PA25): 50 mohm shunt, x5 amplifier around
+* mid-rail (1.65 V = 0 A), 1 kohm / 1 uF low-pass (160 Hz) at the ADC pin.
+* Input (set by embeddyn each step):  Imot  motor current in A
+* Outputs: V(sh) shunt voltage, V(amp) amplifier output, V(adc) the ADC pin
+Imot 0 sh dc 0 external
+Rsh sh 0 0.05
+Bamp amp 0 V = max(0, min(3.3, 1.65 + 5 * V(sh)))
+Rf amp adc 1k
+Cf adc 0 1u
+.end

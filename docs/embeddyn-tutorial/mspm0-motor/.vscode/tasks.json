@@ -1,0 +1,54 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "./build.sh",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": "absolute"
+      }
+    },
+    {
+      "label": "renode: gdb server",
+      "type": "shell",
+      "command": "./debug.sh",
+      "dependsOn": "build",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "renode",
+        "pattern": {
+          "regexp": "^__never_matches__$"
+        },
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "start Renode with",
+          "endsPattern": "GDB server with all CPUs started|Monitor available"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "renode: stop",
+      "type": "shell",
+      "command": "echo ${input:stopRenode}",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "stopRenode",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "renode: gdb server"
+    }
+  ]
+}

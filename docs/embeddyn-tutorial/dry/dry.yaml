@@ -1,0 +1,159 @@
+name: mspm0c1104-app-lab
+step_seconds: 0.001
+duration_seconds: 6.0
+instances:
+  mspm0c1104:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: mspm0c1104
+      port: auto
+      script: renode/lab.resc
+      firmware: build/lp_mspm0c1104.elf
+      board: lp_mspm0c1104
+      variables:
+        quantum: '0.00001'
+      inline_bindings:
+      - signal: mspm0c1104.led1
+        object: sysbus.iomux
+        property: gpio_state
+        pin: 22
+        invert: false
+        direction: output
+        label: LED1 (PA22)
+      - signal: mspm0c1104.s1
+        object: sysbus.iomux
+        property: gpio
+        pin: 16
+        invert: true
+        direction: input
+        label: S1 (PA16)
+      - signal: mspm0c1104.pwm
+        object: sysbus
+        property: register_ratio
+        address: 1082529808
+        denominator_address: 1082529800
+        denominator_offset: 1
+        scale: -1.0
+        offset: 1.0
+        mask: 65535
+        direction: output
+        label: PWM (PA2, TIMA0 CCP0 duty)
+      - signal: mspm0c1104.pot
+        object: sysbus
+        property: sysbus
+        address: 4034920448
+        float32: true
+        direction: input
+        label: POT (PA25, ADC0 channel 2, volts)
+      uarts:
+      - name: console
+        peripheral: sysbus.uart0
+        signal: mspm0c1104.console
+  soft:
+    domain: firmware
+    model: /home/riko/embeddyn-tutorial/data/parts/soft_start.py:Part_soft_start
+    options:
+      backend: python
+      max_step: 0.0001
+      inputs:
+        duty_cmd: mspm0c1104.pwm
+      outputs:
+        duty: soft.duty
+  motor:
+    domain: electrical
+    model: embeddyn.mechatronics.plants:DCMotorRL
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters: {}
+      inputs:
+        duty: soft.duty
+        supply: supply.value
+        speed: drive.motor_speed
+      outputs:
+        current: motor.current
+        torque: motor.torque
+  drive:
+    domain: mechanical
+    model: embeddyn.mechatronics.plants:GearedDrivetrain
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        motor_inertia: 0.0005
+        load_inertia: 0.02
+      inputs:
+        motor_torque: motor.torque
+      outputs:
+        motor_speed: drive.motor_speed
+        motor_angle: drive.motor_angle
+  sense:
+    domain: electrical
+    model: circuits/current-sense.cir
+    options:
+      backend: ngspice-shared
+      bindings: bindings/current-sense.yaml
+      max_step: 2.0e-05
+signals:
+  mspm0c1104.led1:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mspm0c1104.s1:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  mspm0c1104.console:
+    domain: firmware
+    kind: event
+  mspm0c1104.pwm:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mspm0c1104.pot:
+    domain: environment
+    unit: V
+    initial: 1.65
+  soft.duty:
+    domain: firmware
+    unit: ''
+    initial: 0
+  supply.value:
+    domain: environment
+    unit: V
+    initial: 12.0
+  motor.current:
+    domain: electrical
+    unit: A
+    initial: 0
+  motor.torque:
+    domain: electrical
+    unit: N*m
+    initial: 0
+  drive.motor_speed:
+    domain: mechanical
+    unit: rad/s
+    initial: 0
+  drive.motor_angle:
+    domain: mechanical
+    unit: rad
+    initial: 0
+  sense.motor_current:
+    domain: electrical
+    unit: A
+    initial: 0
+  sense.shunt:
+    domain: electrical
+    unit: V
+    initial: 0
+  sense.adc:
+    domain: electrical
+    unit: V
+    initial: 1.65
+couplings:
+- source: motor.current
+  target: sense.motor_current
+- source: sense.adc
+  target: mspm0c1104.pot

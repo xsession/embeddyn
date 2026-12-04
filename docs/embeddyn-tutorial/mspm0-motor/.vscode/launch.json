@@ -1,0 +1,18 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "LP-MSPM0C1104 LaunchPad (Renode)",
+            "type": "cortex-debug",
+            "request": "attach",
+            "servertype": "external",
+            "gdbTarget": "localhost:3333",
+            "executable": "${workspaceFolder}/build/lp_mspm0c1104.elf",
+            "gdbPath": "${workspaceFolder}/gdb.sh",
+            "runToEntryPoint": "main",
+            "preLaunchTask": "renode: gdb server",
+            "postDebugTask": "renode: stop",
+            "showDevDebugOutput": "none"
+        }
+    ]
+}

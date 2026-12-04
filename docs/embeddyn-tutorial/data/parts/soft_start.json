@@ -1,0 +1,37 @@
+{
+  "id": "soft_start",
+  "name": "Soft-start ramp",
+  "category": "My parts",
+  "domain": "firmware",
+  "icon": "chip",
+  "description": "Rate-limits a PWM duty command, so the motor never sees a step",
+  "inputs": [
+    {
+      "name": "duty_cmd",
+      "unit": ""
+    }
+  ],
+  "outputs": [
+    {
+      "name": "duty",
+      "unit": ""
+    }
+  ],
+  "parameters": [
+    {
+      "name": "rate",
+      "value": 2.0,
+      "unit": "1/s"
+    }
+  ],
+  "states": [
+    {
+      "name": "d",
+      "initial": 0.0,
+      "derivative": "clamp((duty_cmd - d) / 0.005, -rate, rate)"
+    }
+  ],
+  "equations": {
+    "duty": "clamp(d, 0, 1)"
+  }
+}

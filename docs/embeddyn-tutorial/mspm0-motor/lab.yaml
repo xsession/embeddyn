@@ -1,0 +1,402 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: mspm0-motor-lab
+step_seconds: 0.001
+duration_seconds: 8.0
+instances:
+  mspm0c1104:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: mspm0c1104
+      port: auto
+      script: renode/lab.resc
+      firmware: build/lp_mspm0c1104.elf
+      board: lp_mspm0c1104
+      variables:
+        quantum: '0.00001'
+      inline_bindings:
+      - signal: mspm0c1104.led1
+        object: sysbus.iomux
+        property: gpio_state
+        pin: 22
+        invert: false
+        direction: output
+        label: LED1 (PA22)
+      - signal: mspm0c1104.s1
+        object: sysbus.iomux
+        property: gpio
+        pin: 16
+        invert: true
+        direction: input
+        label: S1 (PA16)
+      - signal: mspm0c1104.pwm
+        object: sysbus
+        property: register_ratio
+        address: 1082529808
+        denominator_address: 1082529800
+        denominator_offset: 1
+        scale: -1
+        offset: 1
+        mask: 65535
+        direction: output
+        label: PWM (PA2, TIMA0 CCP0)
+      - signal: mspm0c1104.isense
+        object: sysbus
+        property: sysbus
+        address: 4034920448
+        float32: true
+        direction: input
+        label: ISENSE (PA25, ADC0 ch2, V)
+      uarts:
+      - name: console
+        peripheral: sysbus.uart0
+        signal: mspm0c1104.console
+  user_soft_start1:
+    domain: firmware
+    model: ../data/parts/soft_start.py:Part_soft_start
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters: {}
+      inputs:
+        duty_cmd: mspm0c1104.pwm
+      outputs:
+        duty: user_soft_start1.duty
+  motor1:
+    domain: electrical
+    model: embeddyn.mechatronics.plants:DCMotorRL
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters: {}
+      inputs:
+        duty: user_soft_start1.duty
+        supply: slider1.value
+        speed: drive1.motor_speed
+      outputs:
+        current: motor1.current
+        voltage: motor1.voltage
+        power: motor1.power
+        torque: motor1.torque
+        back_emf: motor1.back_emf
+  drive1:
+    domain: mechanical
+    model: embeddyn.mechatronics.plants:GearedDrivetrain
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        motor_inertia: 0.0005
+        load_inertia: 0.02
+        load_damping: 0.2
+      inputs:
+        motor_torque: motor1.torque
+      outputs:
+        motor_angle: drive1.motor_angle
+        motor_speed: drive1.motor_speed
+        motor_acceleration: drive1.motor_acceleration
+        load_angle: drive1.load_angle
+        load_speed: drive1.load_speed
+        shaft_torque: drive1.shaft_torque
+        friction_torque: drive1.friction_torque
+        encoder_count: drive1.encoder_count
+        backlash_contact: drive1.backlash_contact
+        dissipated_power: drive1.dissipated_power
+        stored_energy: drive1.stored_energy
+  circuit1:
+    domain: electrical
+    model: circuits/current-sense.cir
+    options:
+      backend: ngspice-shared
+      bindings: bindings/current-sense.yaml
+      max_step: 2.0e-05
+signals:
+  mspm0c1104.led1:
+    domain: firmware
+    unit: ''
+    initial: 0
+  mspm0c1104.s1:
+    domain: environment
+    unit: ''
+    initial: 0
+  mspm0c1104.console:
+    domain: firmware
+    kind: event
+  mspm0c1104.pwm:
+    domain: firmware
+    unit: ''
+    initial: 0
+  mspm0c1104.isense:
+    domain: environment
+    unit: V
+    initial: 2.871
+  user_soft_start1.duty:
+    domain: firmware
+    unit: ''
+    initial: 0
+  motor1.current:
+    domain: electrical
+    unit: A
+    initial: 0
+  motor1.voltage:
+    domain: electrical
+    unit: V
+    initial: 0
+  motor1.power:
+    domain: electrical
+    unit: W
+    initial: 0
+  motor1.torque:
+    domain: electrical
+    unit: N*m
+    initial: 0
+  motor1.back_emf:
+    domain: electrical
+    unit: V
+    initial: 0
+  drive1.motor_angle:
+    domain: mechanical
+    unit: rad
+    initial: 0
+  drive1.motor_speed:
+    domain: mechanical
+    unit: rad/s
+    initial: 0
+  drive1.motor_acceleration:
+    domain: mechanical
+    unit: rad/s^2
+    initial: 0
+  drive1.load_angle:
+    domain: mechanical
+    unit: rad
+    initial: 0
+  drive1.load_speed:
+    domain: mechanical
+    unit: rad/s
+    initial: 0
+  drive1.shaft_torque:
+    domain: mechanical
+    unit: N*m
+    initial: 0
+  drive1.friction_torque:
+    domain: mechanical
+    unit: N*m
+    initial: 0
+  drive1.encoder_count:
+    domain: mechanical
+    unit: ''
+    initial: 0
+  drive1.backlash_contact:
+    domain: mechanical
+    unit: ''
+    initial: 0
+  drive1.dissipated_power:
+    domain: mechanical
+    unit: W
+    initial: 0
+  drive1.stored_energy:
+    domain: mechanical
+    unit: J
+    initial: 0
+  slider1.value:
+    domain: environment
+    unit: V
+    initial: 0
+  sense.motor_current:
+    domain: electrical
+    unit: ''
+    initial: 0
+  sense.shunt:
+    domain: electrical
+    unit: ''
+    initial: 0
+  sense.adc:
+    domain: electrical
+    unit: ''
+    initial: 0
+couplings:
+- source: motor1.current
+  target: sense.motor_current
+  transform: {}
+- source: sense.adc
+  target: mspm0c1104.isense
+  transform: {}
+metadata:
+  description: LP-MSPM0C1104 LaunchPad running lp_mspm0c1104.elf (the firmware project's build) in Renode, with
+    its pinout as Lab parts. Generated by `python -m embeddyn.mechatronics.devboards setup`.
+  gui:
+    layout:
+      mspm0c1104:
+      - 0.0
+      - 0.0
+      mspm0c1104_led1:
+      - 440.0
+      - 0.0
+      mspm0c1104_s1:
+      - -240.0
+      - 0.0
+      mspm0c1104_console:
+      - 440.0
+      - 70.0
+      mspm0c1104_pwm:
+      - 700.0
+      - 120.0
+      user_soft_start1:
+      - -240.0
+      - 320.0
+      motor1:
+      - 60.0
+      - 320.0
+      drive1:
+      - 380.0
+      - 320.0
+      slider1:
+      - -240.0
+      - 440.0
+      circuit1:
+      - 60.0
+      - 520.0
+      scope1:
+      - 720.0
+      - 320.0
+      dmm1:
+      - 720.0
+      - 480.0
+      motor2:
+      - 720.0
+      - 580.0
+    nodes:
+    - id: mspm0c1104_led1
+      kind: instrument
+      part: led
+      label: 'LP-MSPM0C1104 LaunchPad: LED1 (PA22)'
+      icon: led
+      settings:
+        threshold: 0.5
+        color: '#ff3b30'
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: mspm0c1104.led1
+    - id: mspm0c1104_s1
+      kind: source
+      part: switch
+      label: 'LP-MSPM0C1104 LaunchPad: S1 (PA16)'
+      icon: switch
+      settings:
+        'off': 0
+        'on': 1
+        value: 0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: mspm0c1104.s1
+    - id: mspm0c1104_console
+      kind: instrument
+      part: serial_monitor
+      label: 'LP-MSPM0C1104 LaunchPad: console (uart0)'
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: mspm0c1104.console
+    - id: mspm0c1104_pwm
+      kind: instrument
+      part: gauge
+      label: PWM (PA2, PWM duty)
+      icon: gauge
+      settings:
+        minimum: 0
+        maximum: 1
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: mspm0c1104.pwm
+    - id: slider1
+      kind: source
+      part: slider
+      label: slider1
+      icon: slider
+      settings:
+        minimum: 0
+        maximum: 12
+        value: 12
+        unit: V
+        step: 0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: slider1.value
+    - id: scope1
+      kind: instrument
+      part: oscilloscope
+      label: scope1
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: mspm0c1104.pwm
+        B: user_soft_start1.duty
+        C: motor1.current
+        D: sense.adc
+    - id: dmm1
+      kind: instrument
+      part: multimeter
+      label: dmm1
+      icon: meter
+      settings:
+        mode: value
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: drive1.motor_speed
+    - id: motor2
+      kind: scene
+      part: scene_motor
+      label: motor2
+      icon: motor
+      settings:
+        x: 0
+        z: 0
+        yaw: 0
+        radius: 0.05
+        unit: auto
+        color: '#9a9a9a'
+      ports:
+      - name: angle
+        direction: in
+        unit: ''
+      channels:
+        angle: drive1.motor_angle

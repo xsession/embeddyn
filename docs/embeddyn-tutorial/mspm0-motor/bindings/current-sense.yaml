@@ -1,0 +1,5 @@
+# Signal bindings for circuits/current-sense.cir (backend: ngspice-shared).
+bindings:
+  - {signal: sense.motor_current, direction: input, current_source: Imot}
+  - {signal: sense.shunt, direction: output, vector: "V(sh)", mode: last}
+  - {signal: sense.adc, direction: output, vector: "V(adc)", mode: last}
