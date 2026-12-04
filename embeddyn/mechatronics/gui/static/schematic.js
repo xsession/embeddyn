@@ -19,11 +19,16 @@ const el = (tag, attrs = {}, parent) => {
   return e;
 };
 
+const LABEL_CHAR = 6.1;                       // average advance of a .pin-label character
 export function nodeSize(node) {
   const ins = node.ports.filter((p) => p.direction === 'in').length;
   const outs = node.ports.filter((p) => p.direction === 'out').length;
   const wide = node.kind === 'instance' && node.ports.some((p) => !p.mappable && p.kind !== 'event');
-  const width = node.kind === 'terminal' ? 170 : node.kind === 'bus' ? 150 : node.kind === 'instance' ? (wide ? 250 : 210) : 160;
+  let width = node.kind === 'terminal' ? 170 : node.kind === 'bus' ? 150 : node.kind === 'instance' ? (wide ? 250 : 210) : 160;
+  if (node.kind === 'instance') {             // room for the longest input and output labels side by side
+    const longest = (dir) => Math.max(0, ...node.ports.filter((p) => p.direction === dir).map((p) => pinLabel(node, p).length));
+    width = Math.min(440, Math.max(width, Math.ceil(((longest('in') + longest('out')) * LABEL_CHAR + 34) / 10) * 10));
+  }
   return { width, height: HEAD + Math.max(ins, outs, 1) * PITCH + PAD + (node.kind === 'bus' ? 16 : 0) };
 }
 
@@ -102,7 +107,10 @@ function drawNode(node, connected) {
   const glyph = el('text', { x: 9, y: 21, class: 'title', 'font-size': 15 }, g);
   glyph.textContent = GLYPHS[node.icon] || '▢';
   const title = el('text', { x: 30, y: 14, class: 'title' }, g);
-  title.textContent = node.label || node.id;
+  const name = node.label || node.id;
+  const room = Math.max(8, Math.floor((width - 38) / 6.6));   // characters of the bold title that fit the header
+  title.textContent = name.length > room ? name.slice(0, room - 1) + '…' : name;
+  if (name.length > room) el('title', {}, title).textContent = name;
   const sub = el('text', { x: 30, y: 26, class: 'subtitle' }, g);
   const part = state.partsById[node.part];
   sub.textContent = node.kind === 'instance'

@@ -1,5 +1,5 @@
 # embeddyn Lab project: open it in the Lab (Open > Project file) or `embeddyn lab lab.yaml --open`.
-name: mspm0c1104-app-lab
+name: exapp-lab
 step_seconds: 0.001
 duration_seconds: 30.0
 instances:
@@ -40,14 +40,14 @@ instances:
         offset: 1.0
         mask: 65535
         direction: output
-        label: PWM (PA2, TIMA0 CCP0 duty)
+        label: PWM (PA2, TIMA0 CCP0)
       - signal: mspm0c1104.pot
         object: sysbus
         property: sysbus
         address: 4034920448
         float32: true
         direction: input
-        label: POT (PA25, ADC0 channel 2, volts)
+        label: POT (PA25, ADC0 ch2, V)
       uarts:
       - name: console
         peripheral: sysbus.uart0
@@ -81,16 +81,16 @@ metadata:
       - 0.0
       - 0.0
       mspm0c1104_led1:
-      - 260.0
+      - 420.0
       - 0.0
       mspm0c1104_s1:
       - -240.0
       - 0.0
       mspm0c1104_console:
-      - 260.0
+      - 420.0
       - 70.0
       mspm0c1104_pwm:
-      - 520.0
+      - 680.0
       - 120.0
       mspm0c1104_pot:
       - -240.0

@@ -21,6 +21,7 @@ the VS Code entries are refreshed every time (tasks and launch configurations ar
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -228,7 +229,7 @@ def pinout_parts(b: devboards.DevBoard, node: str, assignments: list[dict[str, A
             nodes.append(_led(signal, label, name) if output else _button(signal, label, name))
         elif peripheral.startswith("adc") and a.get("signal", "").startswith("ch"):
             channel = int(str(a["signal"])[2:])
-            text = f"{label} ({name}, {peripheral.upper()} channel {channel}, volts)"
+            text = f"{label} ({name}, {peripheral.upper()} ch{channel}, V)"
             if family(b) == "mspm0":                      # the MSPM0 ADC takes voltages via SetChannelVoltage
                 bindings.append({"signal": signal, "object": "sysbus", "property": "sysbus",
                                  "address": devboards.FEED_BASE + 4 * len(feeds), "float32": True,
@@ -250,7 +251,7 @@ def pinout_parts(b: devboards.DevBoard, node: str, assignments: list[dict[str, A
             bindings.append({"signal": signal, "object": "sysbus", "property": "register_ratio",
                              "address": base + 0x1810 + 4 * index, "denominator_address": base + 0x1808,
                              "denominator_offset": 1, "scale": -1.0, "offset": 1.0, "mask": 0xFFFF,
-                             "direction": "output", "label": f"{label} ({name}, {peripheral.upper()} CCP{index} duty)"})
+                             "direction": "output", "label": f"{label} ({name}, {peripheral.upper()} CCP{index})"})
             signals[signal] = {"domain": "firmware", "unit": "", "initial": 0.0}
             nodes.append({"id": f"{node}_{signal_name}", "kind": "instrument", "part": "gauge",
                           "label": f"{label} ({name}, PWM duty)", "icon": "gauge",
@@ -283,6 +284,16 @@ def _timer_bases(b: devboards.DevBoard) -> dict[str, int]:
             for name, value in re.findall(r"#define (TIM[AG]\d+)_BASE\s+\(0x([0-9A-F]+)U\)", header.read_text()):
                 bases[name.lower()] = int(value, 16)
     return bases
+
+
+def _board_width(bindings: list[dict[str, Any]], console: bool = False) -> float:
+    """The schematic's width of a board node (gui/static/schematic.js nodeSize): its longest input and output pin
+    labels side by side (a console's event pin label is long), at least 250."""
+    def longest(direction: str) -> int:
+        return max((min(28, len(str(b.get("label") or b["signal"]))) for b in bindings
+                    if b.get("direction", "input") in (direction, "bidirectional")), default=0)
+    out = max(longest("output"), 28 if console else 0)
+    return float(min(440, max(250, math.ceil(((longest("input") + out) * 6.1 + 34) / 10) * 10)))
 
 
 def _led(signal: str, label: str, pin: str) -> dict[str, Any]:
@@ -335,8 +346,11 @@ def lab_project(b: devboards.DevBoard, project: Path, elf: Path, assignments: li
     signals.update(extra_signals)
     layout: dict[str, list[float]] = {node: [0.0, 0.0]}
     gui_nodes = []
+    width = _board_width(spec["options"]["inline_bindings"], bool(spec["options"].get("uarts")))
+    shift = width - 250.0 + (60.0 if width > 250 else 0.0)   # parts right of a board wider than usual
     for companion in result.get("companions", []):
         dx, dy = companion.pop("dx", 0), companion.pop("dy", 0)
+        dx = dx + shift if dx > 0 else dx
         gui_nodes.append({**{k: v for k, v in companion.items() if k != "ports"},
                           "ports": [{k: v for k, v in p.items() if k != "signal"} for p in companion["ports"]],
                           "channels": {p["name"]: p["signal"] for p in companion["ports"] if p.get("signal")}})
@@ -344,7 +358,7 @@ def lab_project(b: devboards.DevBoard, project: Path, elf: Path, assignments: li
     for item in nodes:
         row = item.pop("position")
         gui_nodes.append(item)
-        layout[item["id"]] = [520.0 if item["kind"] == "instrument" else -240.0, 120.0 + 70.0 * row]
+        layout[item["id"]] = [520.0 + shift if item["kind"] == "instrument" else -240.0, 120.0 + 70.0 * row]
     raw = {
         "name": f"{project.name}-lab",
         "step_seconds": 0.001,

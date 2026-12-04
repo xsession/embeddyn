@@ -168,3 +168,18 @@ def test_user_env_is_written_and_loaded_by_run_sh(tmp_path, monkeypatch):
     assert shell.stdout.split() == [str(exe.resolve()), "/x"]
     run_sh = (ROOT / "run.sh").read_text()
     assert '. "$user_env"' in run_sh and "embeddyn/env.sh" in run_sh
+
+
+@pytest.mark.skipif(configurator_home() is None, reason="externals/pin_configurator is not checked out")
+def test_parts_right_of_a_wide_board_clear_it(project):
+    """Long pin labels widen the board node (gui/static/schematic.js): the LED, console and gauge move right."""
+    emusetup.setup("lp_mspm0c1104", project, "build/app.elf", pinout=PINOUT)
+    raw = yaml.safe_load((project / "lab.yaml").read_text())
+    (name, spec), = raw["instances"].items()
+    width = emusetup._board_width(spec["options"]["inline_bindings"], True)
+    assert width > 250
+    labels = [b["label"] for b in spec["options"]["inline_bindings"]]
+    assert "POT (PA25, ADC0 ch2, V)" in labels and "PWM (PA2, TIMA0 CCP0)" in labels
+    layout = raw["metadata"]["gui"]["layout"]
+    right = [xy[0] for node, xy in layout.items() if node != name and xy[0] > 0]
+    assert right and min(right) >= width + 40
