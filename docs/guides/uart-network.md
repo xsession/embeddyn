@@ -5,6 +5,15 @@
 receives, like RS-485). It monitors the line, decodes the frames, and deploys a new build to every node in one
 step. The worked example is `examples/mechatronics/firmware/mspm0c1104-uartnet`: 124 LP-MSPM0C1104 nodes.
 
+<figure class="video" markdown="span">
+<video controls preload="metadata" poster="../../embeddyn-tutorial/images/embeddyn-uartnet-tutorial-poster.jpg">
+<source src="../../embeddyn-tutorial/video/embeddyn-uartnet-tutorial.mp4" type="video/mp4">
+<track kind="subtitles" srclang="en" label="English" src="../../embeddyn-tutorial/video/embeddyn-uartnet-tutorial.vtt">
+</video>
+<figcaption>The video version (6 min): from a pinout to 124 nodes, deploy and the Analyzer.
+Chapters on the <a href="../../embeddyn-tutorial/#a-uart-network-of-124-mcus">video tutorials</a> page.</figcaption>
+</figure>
+
 ## The network file
 
 ```yaml

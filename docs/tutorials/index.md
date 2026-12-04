@@ -2,6 +2,11 @@
 
 Each tutorial adds one capability, using an example that ships in `examples/mechatronics/`. Run the commands from the embeddyn root. Every figure here was produced from exactly these commands.
 
+!!! tip "Video tutorials"
+    Two narrated recordings of real Lab sessions: [from firmware to a working motor drive](../embeddyn-tutorial/index.md#the-lab-from-firmware-to-a-working-motor-drive)
+    (Component builder, pin configurator, Renode, ngspice, instruments) and
+    [a UART network of 124 MCUs](../embeddyn-tutorial/index.md#a-uart-network-of-124-mcus) (one firmware, line monitor, deploy to every node).
+
 | # | Tutorial | You learn | Needs |
 |---|---|---|---|
 | 1 | [DC motor speed loop](dc-motor.md) | signals, couplings, delays, metrics, run outputs | nothing (`--mock`) |

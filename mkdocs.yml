@@ -1,5 +1,9 @@
 site_name: embeddyn
 site_description: Emulate, test and tune whole embedded systems — firmware, electronics and mechanics in one deterministic co-simulation.
+site_url: https://xsession.github.io/embeddyn/
+repo_url: https://github.com/xsession/embeddyn
+repo_name: xsession/embeddyn
+edit_uri: edit/main/docs/
 docs_dir: docs
 site_dir: site
 strict: true
@@ -7,19 +11,22 @@ strict: true
 theme:
   name: material
   language: en
-  palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: indigo
-      accent: deep orange
-      toggle: {icon: material/weather-night, name: Dark mode}
+  palette:                             # the Lab's colours: docs/stylesheets/extra.css
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: deep orange
+      primary: custom
+      accent: custom
       toggle: {icon: material/weather-sunny, name: Light mode}
-  icon:
-    logo: material/chip
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-night, name: Dark mode}
+  font:
+    text: Inter
+    code: JetBrains Mono
+  logo: images/logo.svg
+  favicon: images/logo.svg
   features:
     - navigation.tabs
     - navigation.tabs.sticky
@@ -67,6 +74,7 @@ markdown_extensions:
 
 extra_javascript:
   - javascripts/mathjax.js
+  - javascripts/video.js
   - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 extra_css:
   - stylesheets/extra.css
@@ -79,6 +87,14 @@ validation:
 
 not_in_nav: |
   /C4.md
+  /project/hardware-inventory.md
+
+exclude_docs: |                       # chat logs (kept in the repository) and the video recorder's workspace
+  /chats/
+  /embeddyn-tutorial/data/
+  /embeddyn-tutorial/dry/
+  /embeddyn-tutorial/mspm0-motor/
+  /embeddyn-tutorial/uartnet-demo/
 
 nav:
   - Home: index.md
@@ -89,6 +105,7 @@ nav:
       - Core concepts: getting-started/concepts.md
   - Tutorials:
       - tutorials/index.md
+      - Video tutorials: embeddyn-tutorial/index.md
       - 1 · DC motor speed loop: tutorials/dc-motor.md
       - 2 · A switching bridge in ngspice: tutorials/ngspice.md
       - 3 · A robot arm in MuJoCo: tutorials/mujoco-arm.md
@@ -125,6 +142,9 @@ nav:
       - Build Renode with custom cores: guides/build-renode.md
       - Debug emulated firmware with cortex-debug: guides/debug-firmware-cortex-debug.md
       - Emulate a UART network of many MCUs: guides/uart-network.md
+      - Dev boards in the Lab: guides/dev-boards.md
+      - Reverse engineer a board from photos: guides/pcb-photo.md
+      - Import a printed schematic: guides/schematic-scan.md
       - Emulate a real product end to end: guides/emulate-a-product.md
       - 'Agent kit: full MCU emulation with Hermes': guides/agent-kit-mcu-emulation.md
       - Import a board project (KiCad + CubeMX): guides/import-a-board.md

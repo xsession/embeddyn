@@ -1,7 +1,7 @@
 # 13 · From pinout to debugger: LP-MSPM0C1104
 
 This tutorial takes one MCU from an empty pin diagram to firmware you step through in VS Code, and runs the same
-firmware in the embeddyn Lab:
+firmware in the embeddyn Lab ([video version](../embeddyn-tutorial/index.md#the-lab-from-firmware-to-a-working-motor-drive)):
 
 ```mermaid
 flowchart LR

@@ -1,7 +1,7 @@
 """Assemble a recording (timeline.json from tutorial.py) into an MP4: frames with their durations, the narration
 clips placed at their start times, captions as subtitles (also written as .srt) and chapters.
 
-    python3 assemble.py TAKE_DIR OUT.mp4 [--fps 30] [--crf 22]
+    python3 assemble.py TAKE_DIR OUT.mp4 [--fps 30] [--crf 22] [--title TITLE]
 """
 import argparse, array, json, re, subprocess, wave
 from pathlib import Path
@@ -60,11 +60,11 @@ def subtitles(clips, ends, length, path):
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def chapters(marks, length, path, intro="Introduction", outro="Summary"):
+def chapters(marks, length, path, title, intro="Introduction", outro="Summary"):
     marks = [list(m) for m in marks]
     if not marks or marks[0][0] > 0.5:
         marks.insert(0, [0.0, intro])
-    out = [";FFMETADATA1", "title=embeddyn Lab: firmware to a working motor drive"]
+    out = [";FFMETADATA1", f"title={title}"]
     for i, (start, title) in enumerate(marks):
         end = marks[i + 1][0] if i + 1 < len(marks) else length
         if end - start < 0.5:
@@ -80,6 +80,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--crf", type=int, default=22)
+    ap.add_argument("--title", default="embeddyn Lab: firmware to a working motor drive")
     a = ap.parse_args()
     take, out = Path(a.take), Path(a.out)
     tl = json.loads((take / "timeline.json").read_text())
@@ -93,7 +94,7 @@ def main():
     wav, srt, meta = take / "narration.wav", out.with_suffix(".srt"), take / "chapters.txt"
     ends = narration(tl["clips"], length, wav)
     subtitles(tl["clips"], ends, length, srt)
-    chapters(tl["chapters"], length, meta)
+    chapters(tl["chapters"], length, meta, a.title)
     w, h = tl["size"]
     subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "warning",
                     "-f", "concat", "-safe", "0", "-i", str(listing), "-i", str(wav), "-i", str(meta), "-i", str(srt),

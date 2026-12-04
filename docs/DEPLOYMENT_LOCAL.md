@@ -146,11 +146,11 @@ python tools/release.py version --check v0.2.0   # what CI runs: fail unless eve
 git commit -am "Release 0.2.0" && git tag v0.2.0 && git push --follow-tags
 ```
 
-The [Release workflow](../.github/workflows/release.yml) then:
+The [Release workflow](https://github.com/xsession/embeddyn/blob/main/.github/workflows/release.yml) then:
 
 1. checks the version and runs the Lab and deployment tests,
 2. builds the desktop installers on every OS (the reusable
-   [Electron installers workflow](../.github/workflows/electron-installers.yml)): Windows x64 `.exe`, macOS `.dmg`
+   [Electron installers workflow](https://github.com/xsession/embeddyn/blob/main/.github/workflows/electron-installers.yml)): Windows x64 `.exe`, macOS `.dmg`
    (Intel and Apple Silicon), Linux x64 AppImage, `.deb`, `.rpm`, `.tar.gz`,
 3. builds the server archive and the wheel (`tools/release.py server`, `tools/release.py wheel`),
 4. builds the container image, checks it starts, and pushes `ghcr.io/<owner>/embeddyn:<version>` (and `:latest` for
