@@ -1,0 +1,526 @@
+From c415dba784dc876ea06a911116226ff4eaf12a6b Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
+Date: Sun, 6 Dec 2026 22:52:39 +0100
+Subject: [PATCH 1/5] bfd: pic30 (Microchip XC16 ELF) target
+
+Read XC16 -omf=elf objects for dsPIC30F/33F/33E and PIC24.
+
+Program sections and symbols move to the GDB program address
+0x01000000 + 2 * PC (4 octets per instruction word), data stays at its
+raw address. Debug sections carry a padding byte after every byte; they
+are read without it. The ELF entry point is mapped the same way.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ bfd/Makefile.am        |   4 +
+ bfd/Makefile.in        |   6 ++
+ bfd/archures.c         |   4 +
+ bfd/bfd-in2.h          |   2 +
+ bfd/config.bfd         |   4 +
+ bfd/configure          |   1 +
+ bfd/configure.ac       |   1 +
+ bfd/cpu-pic30.c        |  59 ++++++++++++
+ bfd/elf32-pic30.c      | 201 +++++++++++++++++++++++++++++++++++++++++
+ bfd/po/SRC-POTFILES.in |   2 +
+ bfd/targets.c          |   2 +
+ config.sub             |   1 +
+ 12 files changed, 287 insertions(+)
+ create mode 100644 bfd/cpu-pic30.c
+ create mode 100644 bfd/elf32-pic30.c
+
+diff --git a/bfd/Makefile.am b/bfd/Makefile.am
+index 0dc733eaba9..1d78219ba41 100644
+--- a/bfd/Makefile.am
++++ b/bfd/Makefile.am
+@@ -140,6 +140,7 @@ ALL_MACHINES = \
+ 	cpu-mips.lo \
+ 	cpu-mmix.lo \
+ 	cpu-moxie.lo \
++	cpu-pic30.lo \
+ 	cpu-msp430.lo \
+ 	cpu-mt.lo \
+ 	cpu-nds32.lo \
+@@ -224,6 +225,7 @@ ALL_MACHINES_CFILES = \
+ 	cpu-mips.c \
+ 	cpu-mmix.c \
+ 	cpu-moxie.c \
++	cpu-pic30.c \
+ 	cpu-msp430.c \
+ 	cpu-mt.c \
+ 	cpu-nds32.c \
+@@ -330,6 +332,7 @@ BFD32_BACKENDS = \
+ 	elf32-metag.lo \
+ 	elf32-microblaze.lo \
+ 	elf32-moxie.lo \
++	elf32-pic30.lo \
+ 	elf32-msp430.lo \
+ 	elf32-mt.lo \
+ 	elf32-nds32.lo \
+@@ -465,6 +468,7 @@ BFD32_BACKENDS_CFILES = \
+ 	elf32-metag.c \
+ 	elf32-microblaze.c \
+ 	elf32-moxie.c \
++	elf32-pic30.c \
+ 	elf32-msp430.c \
+ 	elf32-mt.c \
+ 	elf32-nds32.c \
+diff --git a/bfd/Makefile.in b/bfd/Makefile.in
+index b3d97d478ea..39e1f4f4bc4 100644
+--- a/bfd/Makefile.in
++++ b/bfd/Makefile.in
+@@ -606,6 +606,7 @@ ALL_MACHINES = \
+ 	cpu-mips.lo \
+ 	cpu-mmix.lo \
+ 	cpu-moxie.lo \
++	cpu-pic30.lo \
+ 	cpu-msp430.lo \
+ 	cpu-mt.lo \
+ 	cpu-nds32.lo \
+@@ -690,6 +691,7 @@ ALL_MACHINES_CFILES = \
+ 	cpu-mips.c \
+ 	cpu-mmix.c \
+ 	cpu-moxie.c \
++	cpu-pic30.c \
+ 	cpu-msp430.c \
+ 	cpu-mt.c \
+ 	cpu-nds32.c \
+@@ -797,6 +799,7 @@ BFD32_BACKENDS = \
+ 	elf32-metag.lo \
+ 	elf32-microblaze.lo \
+ 	elf32-moxie.lo \
++	elf32-pic30.lo \
+ 	elf32-msp430.lo \
+ 	elf32-mt.lo \
+ 	elf32-nds32.lo \
+@@ -932,6 +935,7 @@ BFD32_BACKENDS_CFILES = \
+ 	elf32-metag.c \
+ 	elf32-microblaze.c \
+ 	elf32-moxie.c \
++	elf32-pic30.c \
+ 	elf32-msp430.c \
+ 	elf32-mt.c \
+ 	elf32-nds32.c \
+@@ -1520,6 +1524,7 @@ distclean-compile:
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-mips.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-mmix.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-moxie.Plo@am__quote@
++@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-pic30.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-msp430.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-mt.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-nds32.Plo@am__quote@
+@@ -1611,6 +1616,7 @@ distclean-compile:
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-microblaze.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-mips.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-moxie.Plo@am__quote@
++@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-pic30.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-msp430.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-mt.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-nds32.Plo@am__quote@
+diff --git a/bfd/archures.c b/bfd/archures.c
+index 94118b8d2cf..bff0c6b461e 100644
+--- a/bfd/archures.c
++++ b/bfd/archures.c
+@@ -386,6 +386,8 @@ DESCRIPTION
+ .#define bfd_mach_fr550		550
+ .  bfd_arch_moxie,     {* The moxie processor.  *}
+ .#define bfd_mach_moxie		1
++.  bfd_arch_pic30,     {* Microchip dsPIC30F/dsPIC33F/PIC24 (16-bit PIC).  *}
++.#define bfd_mach_pic30		1
+ .  bfd_arch_ft32,      {* The ft32 processor.  *}
+ .#define bfd_mach_ft32		1
+ .#define bfd_mach_ft32b		2
+@@ -676,6 +678,7 @@ extern const bfd_arch_info_type bfd_mmix_arch;
+ extern const bfd_arch_info_type bfd_mn10200_arch;
+ extern const bfd_arch_info_type bfd_mn10300_arch;
+ extern const bfd_arch_info_type bfd_moxie_arch;
++extern const bfd_arch_info_type bfd_pic30_arch;
+ extern const bfd_arch_info_type bfd_ft32_arch;
+ extern const bfd_arch_info_type bfd_msp430_arch;
+ extern const bfd_arch_info_type bfd_mt_arch;
+@@ -765,6 +768,7 @@ static const bfd_arch_info_type * const bfd_archures_list[] =
+     &bfd_mn10200_arch,
+     &bfd_mn10300_arch,
+     &bfd_moxie_arch,
++    &bfd_pic30_arch,
+     &bfd_ft32_arch,
+     &bfd_msp430_arch,
+     &bfd_mt_arch,
+diff --git a/bfd/bfd-in2.h b/bfd/bfd-in2.h
+index 109de767a39..4eeb69bf353 100644
+--- a/bfd/bfd-in2.h
++++ b/bfd/bfd-in2.h
+@@ -1647,6 +1647,8 @@ enum bfd_architecture
+ #define bfd_mach_fr550         550
+   bfd_arch_moxie,     /* The moxie processor.  */
+ #define bfd_mach_moxie         1
++  bfd_arch_pic30,     /* Microchip dsPIC30F/dsPIC33F/PIC24 (16-bit PIC).  */
++#define bfd_mach_pic30         1
+   bfd_arch_ft32,      /* The ft32 processor.  */
+ #define bfd_mach_ft32          1
+ #define bfd_mach_ft32b         2
+diff --git a/bfd/config.bfd b/bfd/config.bfd
+index 6553aac1e99..a49ce5d6cea 100644
+--- a/bfd/config.bfd
++++ b/bfd/config.bfd
+@@ -535,6 +535,10 @@ case "${targ}" in
+     targ_selvecs=moxie_elf32_le_vec
+     ;;
+ 
++  pic30-*-*)
++    targ_defvec=pic30_elf32_vec
++    ;;
++
+   moxie-*-moxiebox*)
+     targ_defvec=moxie_elf32_le_vec
+     ;;
+diff --git a/bfd/configure b/bfd/configure
+index 89fe4388171..f522c842eb6 100755
+--- a/bfd/configure
++++ b/bfd/configure
+@@ -15971,6 +15971,7 @@ do
+     mn10300_elf32_vec)		 tb="$tb elf-m10300.lo elf32.lo $elf" ;;
+     moxie_elf32_be_vec)		 tb="$tb elf32-moxie.lo elf32.lo $elf" ;;
+     moxie_elf32_le_vec)		 tb="$tb elf32-moxie.lo elf32.lo $elf" ;;
++    pic30_elf32_vec)		 tb="$tb elf32-pic30.lo elf32.lo $elf" ;;
+     msp430_elf32_vec)		 tb="$tb elf32-msp430.lo elf32.lo $elf" ;;
+     msp430_elf32_ti_vec)	 tb="$tb elf32-msp430.lo elf32.lo $elf" ;;
+     mt_elf32_vec)		 tb="$tb elf32-mt.lo elf32.lo $elf" ;;
+diff --git a/bfd/configure.ac b/bfd/configure.ac
+index 29ede92b993..123934af738 100644
+--- a/bfd/configure.ac
++++ b/bfd/configure.ac
+@@ -556,6 +556,7 @@ do
+     mn10300_elf32_vec)		 tb="$tb elf-m10300.lo elf32.lo $elf" ;;
+     moxie_elf32_be_vec)		 tb="$tb elf32-moxie.lo elf32.lo $elf" ;;
+     moxie_elf32_le_vec)		 tb="$tb elf32-moxie.lo elf32.lo $elf" ;;
++    pic30_elf32_vec)		 tb="$tb elf32-pic30.lo elf32.lo $elf" ;;
+     msp430_elf32_vec)		 tb="$tb elf32-msp430.lo elf32.lo $elf" ;;
+     msp430_elf32_ti_vec)	 tb="$tb elf32-msp430.lo elf32.lo $elf" ;;
+     mt_elf32_vec)		 tb="$tb elf32-mt.lo elf32.lo $elf" ;;
+diff --git a/bfd/cpu-pic30.c b/bfd/cpu-pic30.c
+new file mode 100644
+index 00000000000..bc79edd02fc
+--- /dev/null
++++ b/bfd/cpu-pic30.c
+@@ -0,0 +1,59 @@
++/* BFD support for the Microchip 16-bit PIC (dsPIC30F, dsPIC33F, PIC24).
++   Copyright (C) 2026 Free Software Foundation, Inc.
++
++   This file is part of BFD, the Binary File Descriptor library.
++
++   This program is free software; you can redistribute it and/or modify
++   it under the terms of the GNU General Public License as published by
++   the Free Software Foundation; either version 3 of the License, or
++   (at your option) any later version.
++
++   This program is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++   GNU General Public License for more details.
++
++   You should have received a copy of the GNU General Public License
++   along with this program; if not, write to the Free Software
++   Foundation, Inc., 51 Franklin Street - Fifth Floor, Boston,
++   MA 02110-1301, USA.  */
++
++#include "sysdep.h"
++#include "bfd.h"
++#include "libbfd.h"
++
++/* Accept the names used by XC16 ("pic30") and by debug servers
++   ("dspic", "dspic30", "dspic33", "pic24").  */
++
++static bool
++pic30_scan (const bfd_arch_info_type *info, const char *string)
++{
++  static const char *const names[] = {
++    "pic30", "dspic", "dspic30", "dspic30f", "dspic33", "dspic33f", "pic24"
++  };
++
++  if (bfd_default_scan (info, string))
++    return true;
++  for (size_t i = 0; i < sizeof (names) / sizeof (names[0]); i++)
++    if (strcasecmp (string, names[i]) == 0)
++      return true;
++  return false;
++}
++
++const bfd_arch_info_type bfd_pic30_arch =
++{
++  16,			/* Bits in a word.  */
++  32,			/* Bits in an address (see elf32-pic30.c).  */
++  8,			/* Bits in a byte.  */
++  bfd_arch_pic30,	/* Architecture number.  */
++  bfd_mach_pic30,	/* Machine number.  */
++  "pic30",		/* Arch name.  */
++  "pic30",		/* Printable name.  */
++  1,			/* Section alignment power.  */
++  true,			/* The one and only.  */
++  bfd_default_compatible,
++  pic30_scan,
++  bfd_arch_default_fill,
++  NULL,
++  0
++};
+diff --git a/bfd/elf32-pic30.c b/bfd/elf32-pic30.c
+new file mode 100644
+index 00000000000..7614584367b
+--- /dev/null
++++ b/bfd/elf32-pic30.c
+@@ -0,0 +1,201 @@
++/* Microchip 16-bit PIC (dsPIC30F/dsPIC33F/PIC24) ELF support for BFD.
++   Copyright (C) 2026 Free Software Foundation, Inc.
++
++   This file is part of BFD, the Binary File Descriptor library.
++
++   This program is free software; you can redistribute it and/or modify
++   it under the terms of the GNU General Public License as published by
++   the Free Software Foundation; either version 3 of the License, or
++   (at your option) any later version.
++
++   This program is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++   GNU General Public License for more details.
++
++   You should have received a copy of the GNU General Public License
++   along with this program; if not, write to the Free Software
++   Foundation, Inc., 51 Franklin Street - Fifth Floor, Boston,
++   MA 02110-1301, USA.  */
++
++/* This backend reads executables produced by Microchip XC16 so that GDB
++   can debug them.  It does not link.
++
++   XC16 places program-memory sections at their PC address: one 24-bit
++   instruction word occupies two PC units and four octets in the file
++   (three instruction bytes and a "phantom" byte).  Data-memory sections
++   use plain data-space byte addresses, which overlap the PC range.
++
++   To give program and data memory distinct addresses in one flat space,
++   program-memory (SHF_EXECINSTR) sections are presented at
++
++       PIC30_PROGRAM_BASE + 2 * PC
++
++   which makes the address of every octet equal to its file offset within
++   the section.  Data sections keep their data-space address.  The same
++   convention is used by the dsPIC GDB server in Renode and by the OpenOCD
++   RI4 bridge.  */
++
++#include "sysdep.h"
++#include "bfd.h"
++#include "libbfd.h"
++#include "elf-bfd.h"
++#include "elf/common.h"
++
++#define PIC30_PROGRAM_BASE 0x01000000
++
++#define R_PIC30_NONE 0
++
++/* Section flag set by XC16 on sections kept in program-memory format.
++   For non-ALLOC sections (DWARF) it means every byte of contents is
++   followed by one padding byte in the file.  */
++#define SHF_PIC30_PMEM 0x40000000
++
++static bool
++pic30_padded_section_p (asection *sec)
++{
++  struct bfd_elf_section_data *esd = elf_section_data (sec);
++
++  return (esd != NULL
++	  && (esd->this_hdr.sh_flags & SHF_PIC30_PMEM) != 0
++	  && (esd->this_hdr.sh_flags & SHF_ALLOC) == 0);
++}
++
++/* Read section contents, removing the padding bytes of DWARF sections.  */
++
++static bool
++pic30_get_section_contents (bfd *abfd, asection *sec, void *location,
++			    file_ptr offset, bfd_size_type count)
++{
++  bfd_byte *raw, *out = (bfd_byte *) location;
++  bfd_size_type i;
++
++  if (!pic30_padded_section_p (sec))
++    return _bfd_generic_get_section_contents (abfd, sec, location, offset,
++						     count);
++
++  if (count == 0)
++    return true;
++  if (offset < 0 || (bfd_size_type) offset + count > sec->size)
++    {
++      bfd_set_error (bfd_error_invalid_operation);
++      return false;
++    }
++  raw = (bfd_byte *) bfd_malloc (2 * count);
++  if (raw == NULL)
++    return false;
++  if (bfd_seek (abfd, sec->filepos + 2 * offset, SEEK_SET) != 0
++      || bfd_read (raw, 2 * count, abfd) != 2 * count)
++    {
++      free (raw);
++      return false;
++    }
++  for (i = 0; i < count; i++)
++    out[i] = raw[2 * i];
++  free (raw);
++  return true;
++}
++
++static reloc_howto_type pic30_elf_howto_table[] =
++{
++  HOWTO (R_PIC30_NONE, 0, 0, 0, false, 0, complain_overflow_dont,
++	 bfd_elf_generic_reloc, "R_PIC30_NONE", false, 0, 0, false),
++};
++
++static reloc_howto_type *
++pic30_reloc_type_lookup (bfd *abfd ATTRIBUTE_UNUSED,
++			 bfd_reloc_code_real_type code)
++{
++  if (code == BFD_RELOC_NONE)
++    return &pic30_elf_howto_table[R_PIC30_NONE];
++  return NULL;
++}
++
++static reloc_howto_type *
++pic30_reloc_name_lookup (bfd *abfd ATTRIBUTE_UNUSED, const char *r_name)
++{
++  if (strcasecmp (pic30_elf_howto_table[0].name, r_name) == 0)
++    return &pic30_elf_howto_table[0];
++  return NULL;
++}
++
++/* XC16 relocations are only needed for linking; GDB reads executables.
++   Treat every relocation type as R_PIC30_NONE.  */
++
++static bool
++pic30_info_to_howto_rela (bfd *abfd ATTRIBUTE_UNUSED, arelent *cache_ptr,
++			  Elf_Internal_Rela *dst ATTRIBUTE_UNUSED)
++{
++  cache_ptr->howto = &pic30_elf_howto_table[R_PIC30_NONE];
++  return true;
++}
++
++
++/* Symbols in program-memory sections hold PC addresses; move them into
++   the program window like their sections.  */
++
++static void
++pic30_symbol_processing (bfd *abfd ATTRIBUTE_UNUSED, asymbol *sym)
++{
++  elf_symbol_type *esym = (elf_symbol_type *) sym;
++  asection *sec = sym->section;
++
++  if (sec == NULL || bfd_is_abs_section (sec) || bfd_is_und_section (sec)
++      || bfd_is_com_section (sec) || (sec->flags & SEC_CODE) == 0)
++    return;
++
++  bfd_vma pc = esym->internal_elf_sym.st_value;
++  sym->value = PIC30_PROGRAM_BASE + 2 * pc - sec->vma;
++  /* Sizes are in PC units too.  */
++  esym->internal_elf_sym.st_size *= 2;
++}
++
++/* Called once all sections exist: move program-memory sections into the
++   program window.  Their LMA from the program headers is in PC units
++   offset by file position, so recompute it the same way.  */
++
++static bool
++pic30_object_p (bfd *abfd)
++{
++  asection *sec;
++
++  for (sec = abfd->sections; sec != NULL; sec = sec->next)
++    {
++      Elf_Internal_Shdr *hdr = &elf_section_data (sec)->this_hdr;
++
++      if ((hdr->sh_flags & (SHF_EXECINSTR | SHF_ALLOC))
++	  == (SHF_EXECINSTR | SHF_ALLOC))
++	{
++	  bfd_vma addr = PIC30_PROGRAM_BASE + 2 * (bfd_vma) hdr->sh_addr;
++	  sec->vma = addr;
++	  sec->lma = addr;
++	}
++      else if (pic30_padded_section_p (sec))
++	{
++	  sec->size = hdr->sh_size / 2;
++	  sec->vma = sec->lma = 0;
++	}
++    }
++  /* e_entry is a PC value; GDB wants the program bus address.  */
++  if (elf_elfheader (abfd)->e_entry < PIC30_PROGRAM_BASE)
++    elf_elfheader (abfd)->e_entry
++      = PIC30_PROGRAM_BASE + 2 * elf_elfheader (abfd)->e_entry;
++  return bfd_default_set_arch_mach (abfd, bfd_arch_pic30, bfd_mach_pic30);
++}
++
++#define ELF_ARCH		bfd_arch_pic30
++#define ELF_MACHINE_CODE	EM_DSPIC30F
++#define ELF_MAXPAGESIZE		0x2
++
++#define TARGET_LITTLE_SYM	pic30_elf32_vec
++#define TARGET_LITTLE_NAME	"elf32-pic30"
++
++#define elf_info_to_howto			pic30_info_to_howto_rela
++#define elf_info_to_howto_rel			pic30_info_to_howto_rela
++#define bfd_elf32_bfd_reloc_type_lookup		pic30_reloc_type_lookup
++#define bfd_elf32_bfd_reloc_name_lookup		pic30_reloc_name_lookup
++#define elf_backend_symbol_processing		pic30_symbol_processing
++#define elf_backend_object_p			pic30_object_p
++#define bfd_elf32_get_section_contents		pic30_get_section_contents
++
++#include "elf32-target.h"
+diff --git a/bfd/po/SRC-POTFILES.in b/bfd/po/SRC-POTFILES.in
+index ccc2dcbe54d..f7ea52eecb8 100644
+--- a/bfd/po/SRC-POTFILES.in
++++ b/bfd/po/SRC-POTFILES.in
+@@ -88,6 +88,7 @@ cpu-microblaze.c
+ cpu-mips.c
+ cpu-mmix.c
+ cpu-moxie.c
++cpu-pic30.c
+ cpu-msp430.c
+ cpu-mt.c
+ cpu-nds32.c
+@@ -195,6 +196,7 @@ elf32-metag.h
+ elf32-microblaze.c
+ elf32-mips.c
+ elf32-moxie.c
++elf32-pic30.c
+ elf32-msp430.c
+ elf32-mt.c
+ elf32-nds32.c
+diff --git a/bfd/targets.c b/bfd/targets.c
+index 532b6465a61..16ebfeaca0a 100644
+--- a/bfd/targets.c
++++ b/bfd/targets.c
+@@ -825,6 +825,7 @@ extern const bfd_target mn10200_elf32_vec;
+ extern const bfd_target mn10300_elf32_vec;
+ extern const bfd_target moxie_elf32_be_vec;
+ extern const bfd_target moxie_elf32_le_vec;
++extern const bfd_target pic30_elf32_vec;
+ extern const bfd_target msp430_elf32_vec;
+ extern const bfd_target msp430_elf32_ti_vec;
+ extern const bfd_target mt_elf32_vec;
+@@ -1202,6 +1203,7 @@ static const bfd_target * const _bfd_target_vector[] =
+ 
+ 	&moxie_elf32_be_vec,
+ 	&moxie_elf32_le_vec,
++	&pic30_elf32_vec,
+ 
+ 	&msp430_elf32_vec,
+ 	&msp430_elf32_ti_vec,
+diff --git a/config.sub b/config.sub
+index defe52c0c87..d2d8306b347 100755
+--- a/config.sub
++++ b/config.sub
+@@ -1224,6 +1224,7 @@ case $cpu-$vendor in
+ 			| msp430 \
+ 			| nds32 | nds32le | nds32be \
+ 			| nfp \
++			| pic30 \
+ 			| nios | nios2 | nios2eb | nios2el \
+ 			| none | np1 | ns16k | ns32k | nvptx \
+ 			| open8 \
+-- 
+2.43.0
+

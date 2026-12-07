@@ -1,0 +1,598 @@
+From 9635c4ecd314c74f5f5e4494c582541e2a35dc2a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
+Date: Sun, 6 Dec 2026 22:52:40 +0100
+Subject: [PATCH 3/5] gdb: pic30 (dsPIC30F/33F) target
+
+28 registers (W0-W15, PC as a 32-bit program address, SR, TBLPAG,
+PSVPAG, RCOUNT, DCOUNT, CORCON, DISICNT, SPLIM, INTCON1, ISAPC, MODCON)
+in the order the Renode dspic33 GDB stub and OpenOCD mchp_ri4 use.
+DWARF addresses are PC units and are mapped to program addresses; the
+CFI is unusable, so frames come from a LNK/PUSH prologue analyser.
+Software breakpoints are BREAK (0xda4000).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ gdb/Makefile.in   |   1 +
+ gdb/configure.tgt |   5 +
+ gdb/pic30-tdep.c  | 541 ++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 547 insertions(+)
+ create mode 100644 gdb/pic30-tdep.c
+
+diff --git a/gdb/Makefile.in b/gdb/Makefile.in
+index 23894ea4a4d..e0ca34fc11a 100644
+--- a/gdb/Makefile.in
++++ b/gdb/Makefile.in
+@@ -860,6 +860,7 @@ ALL_TARGET_OBS = \
+ 	obsd-tdep.o \
+ 	or1k-linux-tdep.o \
+ 	or1k-tdep.o \
++	pic30-tdep.o \
+ 	ppc-fbsd-tdep.o \
+ 	ppc-linux-tdep.o \
+ 	ppc-netbsd-tdep.o \
+diff --git a/gdb/configure.tgt b/gdb/configure.tgt
+index 47a674201f9..55719c064a0 100644
+--- a/gdb/configure.tgt
++++ b/gdb/configure.tgt
+@@ -222,6 +222,11 @@ avr-*-*)
+ 	gdb_target_obs="avr-tdep.o"
+ 	;;
+ 
++pic30-*-*)
++	# Target: Microchip dsPIC30F/dsPIC33F/PIC24
++	gdb_target_obs="pic30-tdep.o"
++	;;
++
+ bfin-*-*linux*)
+ 	# Target: Blackfin Linux
+ 	gdb_target_obs="bfin-tdep.o bfin-linux-tdep.o linux-tdep.o"
+diff --git a/gdb/pic30-tdep.c b/gdb/pic30-tdep.c
+new file mode 100644
+index 00000000000..3578d06154d
+--- /dev/null
++++ b/gdb/pic30-tdep.c
+@@ -0,0 +1,541 @@
++/* Target-dependent code for the Microchip dsPIC30F/dsPIC33F/PIC24 (pic30).
++
++   Copyright (C) 2026 Free Software Foundation, Inc.
++
++   This file is part of GDB.
++
++   This program is free software; you can redistribute it and/or modify
++   it under the terms of the GNU General Public License as published by
++   the Free Software Foundation; either version 3 of the License, or
++   (at your option) any later version.
++
++   This program is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++   GNU General Public License for more details.
++
++   You should have received a copy of the GNU General Public License
++   along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
++
++/* Address spaces.  Data memory (16-bit pointers) keeps its own byte
++   addresses, 0x0000-0xffff.  Program memory is 24 bits wide and addressed
++   in PC units (two per instruction word); GDB sees it at
++
++     PIC30_PROGRAM_BASE + 2 * PC
++
++   four octets per instruction word (three instruction bytes and a phantom
++   byte), the layout BFD (elf32-pic30.c) gives XC16 executables and the
++   one the remote stubs use (Renode's dsPIC GDB server, OpenOCD's RI4
++   bridge).  The PC register holds that bus address.
++
++   The stack grows upward.  CALL pushes PC<15:0> then PC<22:16>; LNK #k
++   pushes W14, sets W14 = W15 and adds k to W15.  XC16's DWARF CFI counts
++   in PC units and names an odd return-address column, so frames are
++   unwound by prologue analysis.  */
++
++#include "arch-utils.h"
++#include "dis-asm.h"
++#include "disasm.h"
++#include "dwarf2/frame.h"
++#include "frame-base.h"
++#include "frame-unwind.h"
++#include "gdbcore.h"
++#include "gdbtypes.h"
++#include "inferior.h"
++#include "objfiles.h"
++#include "regcache.h"
++#include "symtab.h"
++#include "trad-frame.h"
++#include "value.h"
++#include "gdbarch.h"
++
++#define PIC30_PROGRAM_BASE 0x01000000
++
++enum pic30_regnum
++{
++  PIC30_W0_REGNUM = 0,
++  PIC30_W1_REGNUM,
++  PIC30_W8_REGNUM = 8,
++  PIC30_W14_REGNUM = 14,
++  PIC30_W15_REGNUM = 15,
++  PIC30_SP_REGNUM = PIC30_W15_REGNUM,
++  PIC30_PC_REGNUM = 16,
++  PIC30_SR_REGNUM,
++  PIC30_TBLPAG_REGNUM,
++  PIC30_PSVPAG_REGNUM,
++  PIC30_RCOUNT_REGNUM,
++  PIC30_DCOUNT_REGNUM,
++  PIC30_CORCON_REGNUM,
++  PIC30_DISICNT_REGNUM,
++  PIC30_SPLIM_REGNUM,
++  PIC30_INTCON1_REGNUM,
++  PIC30_ISAPC_REGNUM,
++  PIC30_MODCON_REGNUM,
++  PIC30_NUM_REGS
++};
++
++static const char *const pic30_register_names[PIC30_NUM_REGS] =
++{
++  "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7",
++  "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15",
++  "pc", "sr", "tblpag", "psvpag", "rcount", "dcount", "corcon", "disicnt",
++  "splim", "intcon1", "isapc", "modcon"
++};
++
++struct pic30_gdbarch_tdep : gdbarch_tdep_base
++{
++  struct type *code_ptr_type = nullptr;	/* 32-bit, for the PC register.  */
++};
++
++/* Program memory <-> GDB address.  */
++
++static CORE_ADDR
++pic30_pc_to_addr (CORE_ADDR pc)
++{
++  return PIC30_PROGRAM_BASE + 2 * (pc & 0x7fffff);
++}
++
++static CORE_ADDR
++pic30_addr_to_pc (CORE_ADDR addr)
++{
++  return addr >= PIC30_PROGRAM_BASE ? (addr - PIC30_PROGRAM_BASE) / 2 : addr;
++}
++
++static const char *
++pic30_register_name (struct gdbarch *gdbarch, int regnum)
++{
++  return pic30_register_names[regnum];
++}
++
++static struct type *
++pic30_register_type (struct gdbarch *gdbarch, int regnum)
++{
++  pic30_gdbarch_tdep *tdep = gdbarch_tdep<pic30_gdbarch_tdep> (gdbarch);
++
++  if (regnum == PIC30_PC_REGNUM)
++    return tdep->code_ptr_type;
++  if (regnum == PIC30_ISAPC_REGNUM)
++    return builtin_type (gdbarch)->builtin_uint32;
++  if (regnum == PIC30_W14_REGNUM || regnum == PIC30_SP_REGNUM)
++    return builtin_type (gdbarch)->builtin_data_ptr;
++  if (regnum < PIC30_W14_REGNUM)
++    return builtin_type (gdbarch)->builtin_int16;
++  return builtin_type (gdbarch)->builtin_uint16;
++}
++
++/* XC16 numbers W0-W15 as DWARF registers 0-15.  */
++
++static int
++pic30_dwarf_reg_to_regnum (struct gdbarch *gdbarch, int reg)
++{
++  if (reg >= 0 && reg <= 15)
++    return reg;
++  return -1;
++}
++
++/* Pointers.  Data pointers are 16-bit data addresses.  A 16-bit pointer
++   to a function holds a PC address (XC16's small code model; larger
++   targets go through jump tables in low memory).  32-bit code pointers
++   (the PC register) already hold GDB addresses.  */
++
++static int
++pic30_code_type_p (struct type *type)
++{
++  struct type *target = check_typedef (type->target_type ());
++
++  return (target->code () == TYPE_CODE_FUNC
++	  || target->code () == TYPE_CODE_METHOD);
++}
++
++static CORE_ADDR
++pic30_pointer_to_address (struct gdbarch *gdbarch, struct type *type,
++			  const gdb_byte *buf)
++{
++  enum bfd_endian byte_order = gdbarch_byte_order (gdbarch);
++  CORE_ADDR addr = extract_unsigned_integer (buf, type->length (), byte_order);
++
++  if (type->length () > 2)
++    return addr;
++  if (pic30_code_type_p (type))
++    return pic30_pc_to_addr (addr);
++  return addr;
++}
++
++static void
++pic30_address_to_pointer (struct gdbarch *gdbarch, struct type *type,
++			  gdb_byte *buf, CORE_ADDR addr)
++{
++  enum bfd_endian byte_order = gdbarch_byte_order (gdbarch);
++
++  if (type->length () <= 2 && pic30_code_type_p (type))
++    addr = pic30_addr_to_pc (addr);
++  store_unsigned_integer (buf, type->length (), byte_order, addr);
++}
++
++/* DWARF code addresses are PC units.  */
++
++static CORE_ADDR
++pic30_adjust_dwarf2_addr (CORE_ADDR pc)
++{
++  /* GDB may adjust an address twice (dwarf2_per_objfile::adjust, then
++     ::relocate); PC values are always below the program base.  */
++  if (pc >= PIC30_PROGRAM_BASE)
++    return pc;
++  return pic30_pc_to_addr (pc);
++}
++
++/* As mips_adjust_dwarf2_line: line-program deltas are relative to the
++   previous unadjusted address.  */
++
++static CORE_ADDR
++pic30_adjust_dwarf2_line (CORE_ADDR addr, int rel)
++{
++  static CORE_ADDR adj_pc;
++  static CORE_ADDR pc;
++  CORE_ADDR new_adj;
++
++  pc = rel ? pc + addr : addr;
++  new_adj = PIC30_PROGRAM_BASE + 2 * pc;
++  addr = rel ? new_adj - adj_pc : new_adj;
++  adj_pc = new_adj;
++  return addr;
++}
++
++/* Instruction access.  */
++
++static ULONGEST
++pic30_read_insn (CORE_ADDR addr)
++{
++  gdb_byte buf[3];
++
++  if (target_read_code (addr, buf, 3) != 0)
++    return (ULONGEST) -1;
++  return buf[0] | (buf[1] << 8) | ((ULONGEST) buf[2] << 16);
++}
++
++/* Breakpoints: BREAK is 0xDA4000.  */
++
++constexpr gdb_byte pic30_break_insn[] = { 0x00, 0x40, 0xda, 0x00 };
++
++typedef BP_MANIPULATION (pic30_break_insn) pic30_breakpoint;
++
++/* Prologue analysis.  */
++
++struct pic30_prologue
++{
++  /* Offsets from the stack pointer at entry (the byte after the return
++     address), valid once the instruction at the given address ran.  */
++  CORE_ADDR lnk_addr = 0;	/* Address of LNK, 0 if none.  */
++  int fp_offset = -1;		/* W14 - entry SP after LNK.  */
++  int frame_size = 0;		/* LNK literal.  */
++  int sp_offset = 0;		/* W15 - entry SP at END.  */
++  int saved[PIC30_NUM_REGS];	/* Offset of saved register, or -1.  */
++  CORE_ADDR end = 0;		/* First instruction after the prologue.  */
++};
++
++/* Scan from START, stopping at LIMIT.  Recognises LNK #k and pushes of
++   W registers (PUSH Wn, PUSH.D Wn) in any order, as XC16 emits them.  */
++
++static void
++pic30_analyze_prologue (CORE_ADDR start, CORE_ADDR limit,
++			struct pic30_prologue *p)
++{
++  CORE_ADDR addr;
++  int i;
++
++  for (i = 0; i < PIC30_NUM_REGS; i++)
++    p->saved[i] = -1;
++  p->end = start;
++  for (addr = start; addr < limit && addr < start + 4 * 32; )
++    {
++      ULONGEST insn = pic30_read_insn (addr);
++
++      if (insn == (ULONGEST) -1)
++	break;
++      if ((insn & 0xffc001) == 0xfa0000)	/* LNK #lit14 */
++	{
++	  if (p->fp_offset >= 0)
++	    break;
++	  p->lnk_addr = addr;
++	  p->saved[PIC30_W14_REGNUM] = p->sp_offset;
++	  p->sp_offset += 2;
++	  p->fp_offset = p->sp_offset;
++	  p->frame_size = insn & 0x3ffe;
++	  p->sp_offset += p->frame_size;
++	}
++      else if ((insn & 0xfffff0) == 0x781f80)	/* MOV Wn, [W15++] */
++	{
++	  int reg = insn & 0xf;
++
++	  if (reg == PIC30_SP_REGNUM)
++	    break;
++	  if (p->saved[reg] < 0)
++	    p->saved[reg] = p->sp_offset;
++	  p->sp_offset += 2;
++	}
++      else if ((insn & 0xfffff1) == 0xbe9f80)	/* MOV.D Wn, [W15++] */
++	{
++	  int reg = insn & 0xe;
++
++	  if (p->saved[reg] < 0)
++	    p->saved[reg] = p->sp_offset;
++	  if (p->saved[reg + 1] < 0)
++	    p->saved[reg + 1] = p->sp_offset + 2;
++	  p->sp_offset += 4;
++	}
++      else
++	break;
++      addr += 4;
++      p->end = addr;
++    }
++}
++
++static CORE_ADDR
++pic30_skip_prologue (struct gdbarch *gdbarch, CORE_ADDR pc)
++{
++  CORE_ADDR func_addr, func_end;
++
++  if (find_pc_partial_function (pc, NULL, &func_addr, &func_end))
++    {
++      CORE_ADDR post = skip_prologue_using_sal (gdbarch, func_addr);
++
++      if (post != 0)
++	return std::max (pc, post);
++      struct pic30_prologue p;
++      pic30_analyze_prologue (func_addr, func_end, &p);
++      return std::max (pc, p.end);
++    }
++  struct pic30_prologue p;
++  pic30_analyze_prologue (pc, pc + 4 * 32, &p);
++  return p.end;
++}
++
++/* Frame unwinding.  */
++
++struct pic30_frame_cache
++{
++  CORE_ADDR entry_sp = 0;	/* W15 at function entry.  */
++  CORE_ADDR func = 0;
++  bool valid = false;
++  trad_frame_saved_reg *saved_regs = nullptr;
++};
++
++static struct pic30_frame_cache *
++pic30_frame_cache (const frame_info_ptr &this_frame, void **this_cache)
++{
++  struct gdbarch *gdbarch = get_frame_arch (this_frame);
++  enum bfd_endian byte_order = gdbarch_byte_order (gdbarch);
++  struct pic30_frame_cache *cache;
++  CORE_ADDR pc, limit;
++  struct pic30_prologue p;
++  int i;
++
++  if (*this_cache != NULL)
++    return (struct pic30_frame_cache *) *this_cache;
++
++  cache = FRAME_OBSTACK_ZALLOC (struct pic30_frame_cache);
++  *this_cache = cache;
++  cache->saved_regs = trad_frame_alloc_saved_regs (this_frame);
++
++  pc = get_frame_pc (this_frame);
++  cache->func = get_frame_func (this_frame);
++  if (cache->func == 0)
++    cache->func = pc;
++
++  /* Effects of the prologue instructions that already ran.  */
++  limit = pc;
++  pic30_analyze_prologue (cache->func, limit, &p);
++
++  CORE_ADDR w14 = get_frame_register_unsigned (this_frame, PIC30_W14_REGNUM);
++  CORE_ADDR w15 = get_frame_register_unsigned (this_frame, PIC30_SP_REGNUM);
++
++  if (p.fp_offset >= 0 && pc > p.lnk_addr)
++    cache->entry_sp = (w14 - p.fp_offset) & 0xffff;
++  else
++    cache->entry_sp = (w15 - p.sp_offset) & 0xffff;
++
++  for (i = 0; i < PIC30_NUM_REGS; i++)
++    if (p.saved[i] >= 0)
++      cache->saved_regs[i].set_addr (cache->entry_sp + p.saved[i]);
++
++  /* The return address sits just below the entry SP.  */
++  CORE_ADDR ra_addr = cache->entry_sp - 4;
++  gdb_byte buf[4];
++  if (cache->entry_sp >= 4
++      && target_read_memory (ra_addr, buf, 4) == 0)
++    {
++      ULONGEST lo = extract_unsigned_integer (buf, 2, byte_order);
++      ULONGEST hi = extract_unsigned_integer (buf + 2, 2, byte_order);
++      ULONGEST ret = ((hi & 0x7f) << 16) | (lo & 0xfffe);
++
++      cache->saved_regs[PIC30_PC_REGNUM].set_value (pic30_pc_to_addr (ret));
++      cache->saved_regs[PIC30_ISAPC_REGNUM].set_value (ret);
++      cache->saved_regs[PIC30_SP_REGNUM].set_value (ra_addr);
++      cache->valid = ret != 0;
++    }
++  return cache;
++}
++
++static enum unwind_stop_reason
++pic30_frame_unwind_stop_reason (const frame_info_ptr &this_frame,
++				void **this_cache)
++{
++  struct pic30_frame_cache *cache = pic30_frame_cache (this_frame, this_cache);
++
++  return cache->valid ? UNWIND_NO_REASON : UNWIND_OUTERMOST;
++}
++
++static void
++pic30_frame_this_id (const frame_info_ptr &this_frame, void **this_cache,
++		     struct frame_id *this_id)
++{
++  struct pic30_frame_cache *cache = pic30_frame_cache (this_frame, this_cache);
++
++  if (!cache->valid)
++    *this_id = outer_frame_id;
++  else
++    *this_id = frame_id_build (cache->entry_sp - 4, cache->func);
++}
++
++static struct value *
++pic30_frame_prev_register (const frame_info_ptr &this_frame,
++			   void **this_cache, int regnum)
++{
++  struct pic30_frame_cache *cache = pic30_frame_cache (this_frame, this_cache);
++
++  return trad_frame_get_prev_register (this_frame, cache->saved_regs, regnum);
++}
++
++static const struct frame_unwind pic30_frame_unwind = {
++  "pic30 prologue",
++  NORMAL_FRAME,
++  pic30_frame_unwind_stop_reason,
++  pic30_frame_this_id,
++  pic30_frame_prev_register,
++  NULL,
++  default_frame_sniffer
++};
++
++static CORE_ADDR
++pic30_frame_base_address (const frame_info_ptr &this_frame, void **this_cache)
++{
++  return get_frame_register_unsigned (this_frame, PIC30_W14_REGNUM);
++}
++
++static const struct frame_base pic30_frame_base = {
++  &pic30_frame_unwind,
++  pic30_frame_base_address,
++  pic30_frame_base_address,
++  pic30_frame_base_address
++};
++
++/* Return values: W0, W0:W1, W0-W3; larger values are returned in memory.  */
++
++static enum return_value_convention
++pic30_return_value (struct gdbarch *gdbarch, struct value *function,
++		    struct type *valtype, struct regcache *regcache,
++		    gdb_byte *readbuf, const gdb_byte *writebuf)
++{
++  int len = valtype->length ();
++  int i;
++
++  if (len > 8 || valtype->code () == TYPE_CODE_STRUCT
++      || valtype->code () == TYPE_CODE_UNION
++      || valtype->code () == TYPE_CODE_ARRAY)
++    return RETURN_VALUE_STRUCT_CONVENTION;
++
++  for (i = 0; i < len; i += 2)
++    {
++      gdb_byte buf[2];
++      int n = std::min (2, len - i);
++
++      if (readbuf != NULL)
++	{
++	  regcache->cooked_read (PIC30_W0_REGNUM + i / 2, buf);
++	  memcpy (readbuf + i, buf, n);
++	}
++      if (writebuf != NULL)
++	{
++	  memset (buf, 0, sizeof buf);
++	  memcpy (buf, writebuf + i, n);
++	  regcache->cooked_write (PIC30_W0_REGNUM + i / 2, buf);
++	}
++    }
++  return RETURN_VALUE_REGISTER_CONVENTION;
++}
++
++/* Software single step is not needed: the stubs single-step in hardware.
++   Instruction length is still needed for "next"/"until" over two-word
++   instructions; GDB gets it from the disassembler.  */
++
++static struct gdbarch *
++pic30_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
++{
++  arches = gdbarch_list_lookup_by_info (arches, &info);
++  if (arches != NULL)
++    return arches->gdbarch;
++
++  gdbarch *gdbarch
++    = gdbarch_alloc (&info, gdbarch_tdep_up (new pic30_gdbarch_tdep));
++  pic30_gdbarch_tdep *tdep = gdbarch_tdep<pic30_gdbarch_tdep> (gdbarch);
++
++  type_allocator alloc (gdbarch);
++  struct type *void_type
++    = alloc.new_type (TYPE_CODE_VOID, TARGET_CHAR_BIT, "void");
++  struct type *func_type = make_function_type (void_type, NULL);
++  tdep->code_ptr_type = init_pointer_type (alloc, 32, "code_ptr", func_type);
++
++  set_gdbarch_short_bit (gdbarch, 16);
++  set_gdbarch_int_bit (gdbarch, 16);
++  set_gdbarch_long_bit (gdbarch, 32);
++  set_gdbarch_long_long_bit (gdbarch, 64);
++  set_gdbarch_ptr_bit (gdbarch, 16);
++  set_gdbarch_addr_bit (gdbarch, 32);
++  set_gdbarch_wchar_bit (gdbarch, 16);
++  set_gdbarch_wchar_signed (gdbarch, 0);
++  set_gdbarch_char_signed (gdbarch, 1);
++  set_gdbarch_float_bit (gdbarch, 32);
++  set_gdbarch_float_format (gdbarch, floatformats_ieee_single);
++  /* XC16 uses 32-bit double unless -fno-short-double.  */
++  set_gdbarch_double_bit (gdbarch, 32);
++  set_gdbarch_double_format (gdbarch, floatformats_ieee_single);
++  set_gdbarch_long_double_bit (gdbarch, 64);
++  set_gdbarch_long_double_format (gdbarch, floatformats_ieee_double);
++
++  set_gdbarch_num_regs (gdbarch, PIC30_NUM_REGS);
++  set_gdbarch_sp_regnum (gdbarch, PIC30_SP_REGNUM);
++  set_gdbarch_pc_regnum (gdbarch, PIC30_PC_REGNUM);
++  set_gdbarch_register_name (gdbarch, pic30_register_name);
++  set_gdbarch_register_type (gdbarch, pic30_register_type);
++  set_gdbarch_dwarf2_reg_to_regnum (gdbarch, pic30_dwarf_reg_to_regnum);
++
++  set_gdbarch_pointer_to_address (gdbarch, pic30_pointer_to_address);
++  set_gdbarch_address_to_pointer (gdbarch, pic30_address_to_pointer);
++  set_gdbarch_adjust_dwarf2_addr (gdbarch, pic30_adjust_dwarf2_addr);
++  set_gdbarch_adjust_dwarf2_line (gdbarch, pic30_adjust_dwarf2_line);
++
++  set_gdbarch_return_value (gdbarch, pic30_return_value);
++  set_gdbarch_skip_prologue (gdbarch, pic30_skip_prologue);
++  set_gdbarch_inner_than (gdbarch, core_addr_greaterthan);
++  set_gdbarch_frame_args_skip (gdbarch, 0);
++
++  set_gdbarch_breakpoint_kind_from_pc (gdbarch,
++				       pic30_breakpoint::kind_from_pc);
++  set_gdbarch_sw_breakpoint_from_kind (gdbarch,
++				       pic30_breakpoint::bp_from_kind);
++  set_gdbarch_decr_pc_after_break (gdbarch, 0);
++
++  /* Disassembly uses the default printer from opcodes (print_insn_pic30).  */
++
++  frame_unwind_append_unwinder (gdbarch, &pic30_frame_unwind);
++  frame_base_set_default (gdbarch, &pic30_frame_base);
++
++  return gdbarch;
++}
++
++void _initialize_pic30_tdep ();
++void
++_initialize_pic30_tdep ()
++{
++  gdbarch_register (bfd_arch_pic30, pic30_gdbarch_init);
++}
+-- 
+2.43.0
+

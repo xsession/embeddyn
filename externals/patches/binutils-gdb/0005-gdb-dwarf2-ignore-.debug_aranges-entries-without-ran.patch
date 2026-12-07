@@ -1,0 +1,44 @@
+From b6ef83cbd1e57d88ab8aab130072b76434c80f04 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
+Date: Sun, 6 Dec 2026 22:52:40 +0100
+Subject: [PATCH 5/5] gdb/dwarf2: ignore .debug_aranges entries without ranges
+
+XC16 writes only the terminating pair for each CU. Marking such a CU as
+having its addresses seen made GDB skip the DIE ranges, so PCs inside
+the CU had no symtab and no line information.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ gdb/dwarf2/aranges.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/gdb/dwarf2/aranges.c b/gdb/dwarf2/aranges.c
+index d577db62726..90e28aacb59 100644
+--- a/gdb/dwarf2/aranges.c
++++ b/gdb/dwarf2/aranges.c
+@@ -158,6 +158,9 @@ read_addrmap_from_aranges (dwarf2_per_objfile *per_objfile,
+ 	 bytes.  */
+       addr += (entry_end - addr) % (2 * address_size);
+ 
++      /* Some compilers (XC16) emit only the terminating pair; such a CU
++	 must still get its ranges from the DIEs.  */
++      bool any_range = false;
+       while (addr < entry_end)
+ 	{
+ 	  if (addr + 2 * address_size > entry_end)
+@@ -193,9 +196,11 @@ read_addrmap_from_aranges (dwarf2_per_objfile *per_objfile,
+ 	  start = (ULONGEST) per_objfile->adjust ((unrelocated_addr) start);
+ 	  end = (ULONGEST) per_objfile->adjust ((unrelocated_addr) end);
+ 	  mutable_map->set_empty (start, end - 1, per_cu);
++	  any_range = true;
+ 	}
+ 
+-      per_cu->addresses_seen = true;
++      if (any_range)
++	per_cu->addresses_seen = true;
+     }
+ 
+   return true;
+-- 
+2.43.0
+
