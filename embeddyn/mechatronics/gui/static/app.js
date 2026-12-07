@@ -434,6 +434,10 @@ function bind() {
       const path = new URLSearchParams(location.hash.slice(1)).get('open');
       if (path && path !== state.graph?.path) openPath(path);
     });
+    window.addEventListener('message', (event) => {      // editor integrations (the VS Code extension) post this
+      const data = event.data;
+      if (data?.type === 'embeddyn-open-project' && typeof data.path === 'string') openPath(data.path);
+    });
     window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
     on('open-project', async (path) => {        // e.g. a board imported from a scanned schematic
       await openPath(path);

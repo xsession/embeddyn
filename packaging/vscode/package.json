@@ -1,0 +1,133 @@
+{
+  "name": "embeddyn-vscode",
+  "displayName": "Embeddyn Lab",
+  "description": "Open and control embeddyn Lab projects inside VS Code.",
+  "version": "0.0.1",
+  "publisher": "embeddyn",
+  "license": "Apache-2.0",
+  "icon": "media/icon.png",
+  "homepage": "https://github.com/xsession/embeddyn#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xsession/embeddyn.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xsession/embeddyn/issues"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Embeddyn starts a local Python backend and opens project files from the filesystem."
+    }
+  },
+  "categories": [
+    "Other",
+    "Visualization",
+    "Testing"
+  ],
+  "keywords": [
+    "embeddyn",
+    "embedded",
+    "simulation",
+    "mechatronics",
+    "renode",
+    "digital-twin"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onCommand:embeddyn.openLab",
+    "onCommand:embeddyn.openProject",
+    "onCommand:embeddyn.restartBackend",
+    "onCommand:embeddyn.stopBackend",
+    "onCommand:embeddyn.openInBrowser",
+    "onCommand:embeddyn.showOutput"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "embeddyn.openLab",
+        "title": "Open Lab",
+        "category": "Embeddyn"
+      },
+      {
+        "command": "embeddyn.openProject",
+        "title": "Open Lab Project…",
+        "category": "Embeddyn"
+      },
+      {
+        "command": "embeddyn.restartBackend",
+        "title": "Restart Lab Backend",
+        "category": "Embeddyn"
+      },
+      {
+        "command": "embeddyn.stopBackend",
+        "title": "Stop Lab Backend",
+        "category": "Embeddyn"
+      },
+      {
+        "command": "embeddyn.openInBrowser",
+        "title": "Open Lab in Browser",
+        "category": "Embeddyn"
+      },
+      {
+        "command": "embeddyn.showOutput",
+        "title": "Show Lab Output",
+        "category": "Embeddyn"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "embeddyn.openProject",
+          "when": "resourceExtname == .yaml || resourceExtname == .yml",
+          "group": "embeddyn@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Embeddyn Lab",
+      "properties": {
+        "embeddyn.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Python executable with the embeddyn package installed. Leave empty to use EMBEDDYN_PYTHON, the workspace .venv, or Python from PATH."
+        },
+        "embeddyn.host": {
+          "type": "string",
+          "enum": [
+            "127.0.0.1",
+            "localhost",
+            "::1"
+          ],
+          "default": "127.0.0.1",
+          "description": "Loopback interface used by the Lab backend started by VS Code."
+        },
+        "embeddyn.preferredPort": {
+          "type": "number",
+          "default": 8710,
+          "minimum": 1024,
+          "maximum": 65535,
+          "description": "Preferred Lab backend port. A free loopback port is selected instead when it is occupied."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "build": "npm run compile",
+    "watch": "tsc -w -p .",
+    "package:vsix": "npm run build && node -e \"require('node:fs').mkdirSync('dist', { recursive: true })\" && vsce package --allow-missing-repository --out dist/embeddyn-vscode.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.17",
+    "@types/vscode": "1.100.0",
+    "@vscode/vsce": "3.9.1",
+    "typescript": "5.9.3"
+  }
+}

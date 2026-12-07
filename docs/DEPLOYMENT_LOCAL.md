@@ -1,6 +1,6 @@
 # Deployment
 
-embeddyn deploys one application, the **embeddyn Lab** (the browser GUI with all its workspaces and its API), in five
+embeddyn deploys one application, the **embeddyn Lab** (the browser GUI with all its workspaces and its API), in six
 ways:
 
 | Way | For | Start |
@@ -8,6 +8,7 @@ ways:
 | [Run from a checkout](#run-from-a-checkout) | developers, trying it out | `./run.sh` / `.\run.bat` |
 | [Install for your user](#installer-scripts) | daily use from a checkout | `./install-linux.sh` / `.\install-windows.bat` |
 | [Desktop app](#desktop-app-electron) | the Lab in its own window, no Python needed | `./starter-electron.sh`, or an installer from a release |
+| [VS Code extension](#vs-code-extension) | the Lab in an editor tab, filesystem project opening | `bash build-vscode-extension.sh`, or the `.vsix` from a release |
 | [Server](#server) | a shared machine, a lab PC, remote use | `installers/server/`, the [container](#container) |
 | [Release](#releases) | publishing all of the above | push a `v*` tag |
 
@@ -96,6 +97,23 @@ pin configurator with a `python3` from PATH that has Flask and pdfplumber, or wi
 External emulators and debuggers come from PATH or `RENODE_BIN`, `OPENOCD_BIN`. Installer files are named
 `Embeddyn-<version>-<os>-<arch>.<ext>`.
 
+## VS Code extension
+
+The VS Code extension hosts the same Lab in an editor tab. It starts `embeddyn.local.vscode` with a Python that has
+the `studio` dependencies installed, chooses a free loopback port, and shuts the backend down cleanly through stdin.
+**Embeddyn: Open Lab Project…** opens any `.yaml` / `.yml` project from the filesystem; YAML files also have an
+Explorer context-menu entry. The open request goes through the Lab's normal `openPath()` flow, so unsaved-changes
+confirmation still applies.
+
+```bash
+bash build-vscode-extension.sh       # Linux/macOS, from the checkout root
+.\build-vscode-extension.bat         # Windows
+code --install-extension packaging/vscode/dist/embeddyn-vscode.vsix
+```
+
+A release also carries the built `embeddyn-vscode.vsix`. The extension uses `EMBEDDYN_PYTHON`, the workspace `.venv`,
+or `embeddyn.pythonPath` when Python is not the checkout's environment.
+
 ## Server
 
 Run the Lab as a background service of your user:
@@ -136,8 +154,8 @@ inside the container only: use it from the desktop app or a checkout.
 
 ## Releases
 
-A release is a tag. The version is declared in `pyproject.toml` and `packaging/electron/package.json` (and its lock);
-`tools/release.py` keeps them in step:
+A release is a tag. The version is declared in `pyproject.toml`, `packaging/electron/package.json` and
+`packaging/vscode/package.json` (and their locks); `tools/release.py` keeps them in step:
 
 ```bash
 python tools/release.py version                  # the current version
@@ -152,12 +170,16 @@ The [Release workflow](https://github.com/xsession/embeddyn/blob/main/.github/wo
 2. builds the desktop installers on every OS (the reusable
    [Electron installers workflow](https://github.com/xsession/embeddyn/blob/main/.github/workflows/electron-installers.yml)): Windows x64 `.exe`, macOS `.dmg`
    (Intel and Apple Silicon), Linux x64 AppImage, `.deb`, `.rpm`, `.tar.gz`,
-3. builds the server archive and the wheel (`tools/release.py server`, `tools/release.py wheel`),
-4. builds the container image, checks it starts, and pushes `ghcr.io/<owner>/embeddyn:<version>` (and `:latest` for
+3. builds the VS Code extension (the reusable
+   [VS Code extension workflow](https://github.com/xsession/embeddyn/blob/main/.github/workflows/vscode-extension.yml)) as `embeddyn-vscode.vsix`,
+4. builds the server archive and the wheel (`tools/release.py server`, `tools/release.py wheel`),
+5. builds the container image, checks it starts, and pushes `ghcr.io/<owner>/embeddyn:<version>` (and `:latest` for
    a final release),
-5. uploads everything with `SHA256SUMS` to the GitHub release, verifies the uploaded checksums and publishes it.
+6. uploads everything with `SHA256SUMS` to the GitHub release, verifies the uploaded checksums and publishes it.
 
 A tag with a suffix (`v0.2.0-rc.1`) becomes a pre-release. **Actions ▸ Release ▸ Run workflow** rebuilds an existing
-tag. Pull requests that touch `embeddyn/` or `packaging/` build the installers as workflow artifacts.
+tag. Pull requests that touch `embeddyn/` or `packaging/` build the installers as workflow artifacts; pull requests
+that touch the extension build the VSIX as a workflow artifact.
 
-Locally, `./starter-electron.sh --packager` and `python tools/release.py server` produce the same files.
+Locally, `./starter-electron.sh --packager`, `bash build-vscode-extension.sh` and `python tools/release.py server`
+produce the same files.

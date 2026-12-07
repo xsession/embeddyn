@@ -2,6 +2,9 @@ workspace
 build
 /dist/
 /packaging/electron/node_modules/
+/packaging/vscode/node_modules/
+/packaging/vscode/out/
+/packaging/vscode/dist/
 *.egg-info
 
 embeddyn/__pycache__/
@@ -23,3 +26,4 @@ site/
 
 # Webots per-world GUI state
 *.wbproj
+/wslubuntu-backup.tar

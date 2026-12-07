@@ -50,5 +50,6 @@ if ($Packager) {
 
 Step 'Starting the embeddyn desktop app'
 $env:EMBEDDYN_PYTHON = $python
+Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 & packaging\electron\node_modules\.bin\electron.cmd packaging\electron
 exit $LASTEXITCODE

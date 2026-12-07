@@ -66,11 +66,11 @@ A packaging regression test should cover resource paths used through `importlib.
 
 ## Desktop/Studio packaging
 
-`packaging/` contains the desktop app (Electron shell, PyInstaller backend, icons). When changing package paths or compatibility names, run packaging smoke tests; do not rely on the source checkout masking missing wheel resources.
+`packaging/` contains the desktop app (Electron shell, PyInstaller backend, icons) and the VS Code extension. When changing package paths or compatibility names, run packaging smoke tests; do not rely on the source checkout masking missing wheel resources.
 
 ## Publishing a release
 
-`python tools/release.py version X.Y.Z` sets the product version everywhere it is declared; pushing the tag `vX.Y.Z` runs the [Release workflow](https://github.com/xsession/embeddyn/blob/main/.github/workflows/release.yml), which builds and publishes the desktop installers, the server archive, the wheel and the container image. The [deployment guide](../DEPLOYMENT_LOCAL.md#releases) describes the steps; `tests/local/test_deploy.py` covers the version check, the archive contents and the scripts.
+`python tools/release.py version X.Y.Z` sets the product version everywhere it is declared; pushing the tag `vX.Y.Z` runs the [Release workflow](https://github.com/xsession/embeddyn/blob/main/.github/workflows/release.yml), which builds and publishes the desktop installers, the VS Code extension, the server archive, the wheel and the container image. The [deployment guide](../DEPLOYMENT_LOCAL.md#releases) describes the steps; `tests/local/test_deploy.py` covers the version check, the archive contents and the scripts.
 
 ## Release validation matrix
 

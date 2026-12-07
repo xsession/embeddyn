@@ -2,15 +2,15 @@
 """embeddyn releases: the version everywhere it is declared, and the release archives.
 
     python tools/release.py version                 print the version (pyproject.toml)
-    python tools/release.py version 0.2.0           set it in pyproject.toml and the desktop app (packaging/electron)
+    python tools/release.py version 0.2.0           set it in pyproject.toml, the desktop app and the VS Code extension
     python tools/release.py version --check v0.2.0  fail unless a tag matches every declared version
     python tools/release.py server                  release/embeddyn-server-<version>.tar.gz: the Lab without the
                                                     desktop shell (embeddyn package, examples, launchers, installers)
     python tools/release.py wheel                   release/embeddyn-<version>-py3-none-any.whl
 
 A release is a tag: `python tools/release.py version 0.2.0`, commit, `git tag v0.2.0`, push the tag. The Release
-workflow (.github/workflows/release.yml) builds the installers, the server archive, the wheel and the container image
-and publishes them. Tags with a suffix (v0.2.0-rc.1) become pre-releases.
+workflow (.github/workflows/release.yml) builds the installers, the VS Code extension, the server archive, the wheel
+and the container image and publishes them. Tags with a suffix (v0.2.0-rc.1) become pre-releases.
 """
 from __future__ import annotations
 
@@ -56,12 +56,13 @@ def declared(root: Path = ROOT) -> dict[str, str]:
     project = PROJECT_VERSION.search((root / "pyproject.toml").read_text(encoding="utf-8"))
     if project:
         found["pyproject.toml"] = project[2]
-    electron = root / "packaging" / "electron"
-    if (electron / "package.json").is_file():
-        found["packaging/electron/package.json"] = json.loads((electron / "package.json").read_text(encoding="utf-8"))["version"]
-    if (electron / "package-lock.json").is_file():
-        lock = json.loads((electron / "package-lock.json").read_text(encoding="utf-8"))
-        found["packaging/electron/package-lock.json"] = lock.get("packages", {}).get("", {}).get("version", lock.get("version"))
+    for package in ("electron", "vscode"):
+        directory = root / "packaging" / package
+        if (directory / "package.json").is_file():
+            found[f"packaging/{package}/package.json"] = json.loads((directory / "package.json").read_text(encoding="utf-8"))["version"]
+        if (directory / "package-lock.json").is_file():
+            lock = json.loads((directory / "package-lock.json").read_text(encoding="utf-8"))
+            found[f"packaging/{package}/package-lock.json"] = lock.get("packages", {}).get("", {}).get("version", lock.get("version"))
     return found
 
 
@@ -77,16 +78,17 @@ def set_version(value: str, root: Path = ROOT) -> str:
     if count != 1:
         raise ReleaseError("no version line in pyproject.toml")
     path.write_text(text, encoding="utf-8")
-    electron = root / "packaging" / "electron"
-    for name in ("package.json", "package-lock.json"):
-        file = electron / name
-        if not file.is_file():
-            continue
-        data = json.loads(file.read_text(encoding="utf-8"))
-        data["version"] = version
-        if "" in data.get("packages", {}):
-            data["packages"][""]["version"] = version
-        file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    for package in ("electron", "vscode"):
+        directory = root / "packaging" / package
+        for name in ("package.json", "package-lock.json"):
+            file = directory / name
+            if not file.is_file():
+                continue
+            data = json.loads(file.read_text(encoding="utf-8"))
+            data["version"] = version
+            if "" in data.get("packages", {}):
+                data["packages"][""]["version"] = version
+            file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return version
 
 

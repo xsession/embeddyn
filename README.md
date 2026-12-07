@@ -46,6 +46,7 @@ the component builder and the pin configurator ([Lab reference](docs/reference/l
 | `./install-linux.sh` / `.\install-windows.bat` | this checkout for your user: `embeddyn`, `embeddyn-lab`, a menu entry |
 | `./install-linux.sh --release` / `.\install-windows.ps1 -Release` | the desktop app from the latest GitHub release |
 | `./starter-electron.sh` | the desktop app (Electron) from this checkout; `--packager` builds its installers |
+| `bash build-vscode-extension.sh` / `.\build-vscode-extension.bat` | the VS Code extension (`packaging/vscode/dist/embeddyn-vscode.vsix`): Lab in an editor tab, YAML projects openable from the filesystem |
 | `installers/server/`, `docker compose up -d` | the Lab as a service or container, with an access token |
 
 See the [deployment guide](docs/DEPLOYMENT_LOCAL.md) for all of them and for releases (`python tools/release.py`,

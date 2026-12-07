@@ -107,6 +107,8 @@ def test_set_version_rewrites_every_declaration(tmp_path):
     shutil.copy(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
     shutil.copytree(ROOT / "packaging" / "electron", tmp_path / "packaging" / "electron",
                     ignore=shutil.ignore_patterns("node_modules"))
+    shutil.copytree(ROOT / "packaging" / "vscode", tmp_path / "packaging" / "vscode",
+                    ignore=shutil.ignore_patterns("node_modules", "out", "dist"))
     release.set_version("2.3.4-rc.1", tmp_path)
     assert set(release.declared(tmp_path).values()) == {"2.3.4-rc.1"}
     assert 'name = "embeddyn"' in (tmp_path / "pyproject.toml").read_text()
@@ -124,7 +126,8 @@ def test_the_server_archive_holds_tracked_files_only(tmp_path):
     assert {name.split("/")[0] for name in relative} <= roots
 
 
-SCRIPTS = ["run.sh", "start.sh", "starter-electron.sh", "install-linux.sh", "installers/server/install-linux-service.sh"]
+SCRIPTS = ["run.sh", "start.sh", "starter-electron.sh", "build-vscode-extension.sh", "install-linux.sh",
+           "installers/server/install-linux-service.sh"]
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
@@ -133,7 +136,7 @@ def test_shell_scripts_parse(script):
     subprocess.run([shell, "-n", str(ROOT / script)], check=True)
 
 
-@pytest.mark.parametrize("script", ["run.sh", "starter-electron.sh", "install-linux.sh",
+@pytest.mark.parametrize("script", ["run.sh", "starter-electron.sh", "build-vscode-extension.sh", "install-linux.sh",
                                     "installers/server/install-linux-service.sh"])
 def test_shell_scripts_explain_themselves(script):
     result = subprocess.run(["bash", str(ROOT / script), "--help"], capture_output=True, text=True, timeout=30)
