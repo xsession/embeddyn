@@ -1,4 +1,4 @@
-From 9635c4ecd314c74f5f5e4494c582541e2a35dc2a Mon Sep 17 00:00:00 2001
+From f6505221968868ac87d21f57b9ac4725ae4ec78d Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
 Date: Sun, 6 Dec 2026 22:52:40 +0100
 Subject: [PATCH 3/5] gdb: pic30 (dsPIC30F/33F) target
@@ -14,8 +14,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  gdb/Makefile.in   |   1 +
  gdb/configure.tgt |   5 +
- gdb/pic30-tdep.c  | 541 ++++++++++++++++++++++++++++++++++++++++++++++
- 3 files changed, 547 insertions(+)
+ gdb/pic30-tdep.c  | 583 ++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 589 insertions(+)
  create mode 100644 gdb/pic30-tdep.c
 
 diff --git a/gdb/Makefile.in b/gdb/Makefile.in
@@ -48,10 +48,10 @@ index 47a674201f9..55719c064a0 100644
  	gdb_target_obs="bfin-tdep.o bfin-linux-tdep.o linux-tdep.o"
 diff --git a/gdb/pic30-tdep.c b/gdb/pic30-tdep.c
 new file mode 100644
-index 00000000000..3578d06154d
+index 00000000000..f1d3a71684e
 --- /dev/null
 +++ b/gdb/pic30-tdep.c
-@@ -0,0 +1,541 @@
+@@ -0,0 +1,583 @@
 +/* Target-dependent code for the Microchip dsPIC30F/dsPIC33F/PIC24 (pic30).
 +
 +   Copyright (C) 2026 Free Software Foundation, Inc.
@@ -396,21 +396,63 @@ index 00000000000..3578d06154d
 +  if (cache->func == 0)
 +    cache->func = pc;
 +
-+  /* Effects of the prologue instructions that already ran.  */
-+  limit = pc;
-+  pic30_analyze_prologue (cache->func, limit, &p);
-+
 +  CORE_ADDR w14 = get_frame_register_unsigned (this_frame, PIC30_W14_REGNUM);
 +  CORE_ADDR w15 = get_frame_register_unsigned (this_frame, PIC30_SP_REGNUM);
 +
-+  if (p.fp_offset >= 0 && pc > p.lnk_addr)
-+    cache->entry_sp = (w14 - p.fp_offset) & 0xffff;
-+  else
-+    cache->entry_sp = (w15 - p.sp_offset) & 0xffff;
++  /* In the epilogue after ULNK only pops and RETURN remain: the frame is
++     gone and W15 is the entry SP plus what is still to be popped.  */
++  int pending = 0;
++  int pops[PIC30_NUM_REGS];
++  int npops = 0;
++  bool epilogue = false;
++  for (CORE_ADDR addr = pc; addr < pc + 4 * 16; addr += 4)
++    {
++      ULONGEST insn = pic30_read_insn (addr);
 +
-+  for (i = 0; i < PIC30_NUM_REGS; i++)
-+    if (p.saved[i] >= 0)
-+      cache->saved_regs[i].set_addr (cache->entry_sp + p.saved[i]);
++      if (insn == 0x060000)			/* RETURN */
++	{
++	  epilogue = true;
++	  break;
++	}
++      if ((insn & 0xfff87f) == 0x78004f && npops < PIC30_NUM_REGS)
++	{					/* MOV [--W15], Wd (POP) */
++	  pops[npops++] = (insn >> 7) & 0xf;
++	  pending += 2;
++	}
++      else if ((insn & 0xfff8ff) == 0xbe004f && npops + 1 < PIC30_NUM_REGS)
++	{					/* MOV.D [--W15], Wd (POP.D) */
++	  int reg = (insn >> 7) & 0xe;
++
++	  pops[npops++] = reg + 1;		/* popped from the top first */
++	  pops[npops++] = reg;
++	  pending += 4;
++	}
++      else
++	break;
++    }
++
++  if (epilogue)
++    {
++      cache->entry_sp = (w15 - pending) & 0xffff;
++      /* The next pop reads the word just below W15.  */
++      for (i = 0; i < npops; i++)
++	cache->saved_regs[pops[i]].set_addr ((w15 - 2 * (i + 1)) & 0xffff);
++    }
++  else
++    {
++      /* Effects of the prologue instructions that already ran.  */
++      limit = pc;
++      pic30_analyze_prologue (cache->func, limit, &p);
++
++      if (p.fp_offset >= 0 && pc > p.lnk_addr)
++	cache->entry_sp = (w14 - p.fp_offset) & 0xffff;
++      else
++	cache->entry_sp = (w15 - p.sp_offset) & 0xffff;
++
++      for (i = 0; i < PIC30_NUM_REGS; i++)
++	if (p.saved[i] >= 0)
++	  cache->saved_regs[i].set_addr (cache->entry_sp + p.saved[i]);
++    }
 +
 +  /* The return address sits just below the entry SP.  */
 +  CORE_ADDR ra_addr = cache->entry_sp - 4;
