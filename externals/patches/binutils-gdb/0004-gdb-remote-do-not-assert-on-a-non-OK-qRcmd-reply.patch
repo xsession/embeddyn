@@ -1,4 +1,4 @@
-From 49cc196018da8d4caa05f1015ea9a547e7498b54 Mon Sep 17 00:00:00 2001
+From 35f5963282780a67a6d2f34bfa755809c326853c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
 Date: Sun, 6 Dec 2026 22:52:40 +0100
 Subject: [PATCH 4/5] gdb/remote: do not assert on a non-OK qRcmd reply

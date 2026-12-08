@@ -1,4 +1,4 @@
-From f6505221968868ac87d21f57b9ac4725ae4ec78d Mon Sep 17 00:00:00 2001
+From c2a6eb371a76c94455c5205fd5004d6543060d19 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
 Date: Sun, 6 Dec 2026 22:52:40 +0100
 Subject: [PATCH 3/5] gdb: pic30 (dsPIC30F/33F) target
@@ -14,8 +14,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  gdb/Makefile.in   |   1 +
  gdb/configure.tgt |   5 +
+ gdb/gdb_bfd.c     |  11 +-
  gdb/pic30-tdep.c  | 583 ++++++++++++++++++++++++++++++++++++++++++++++
- 3 files changed, 589 insertions(+)
+ 4 files changed, 599 insertions(+), 1 deletion(-)
  create mode 100644 gdb/pic30-tdep.c
 
 diff --git a/gdb/Makefile.in b/gdb/Makefile.in
@@ -46,6 +47,35 @@ index 47a674201f9..55719c064a0 100644
  bfin-*-*linux*)
  	# Target: Blackfin Linux
  	gdb_target_obs="bfin-tdep.o bfin-linux-tdep.o linux-tdep.o"
+diff --git a/gdb/gdb_bfd.c b/gdb/gdb_bfd.c
+index 0120dd034fa..a7a36be4597 100644
+--- a/gdb/gdb_bfd.c
++++ b/gdb/gdb_bfd.c
+@@ -32,6 +32,11 @@
+ #include "gdbsupport/fileio.h"
+ #include "inferior.h"
+ #include "cli/cli-style.h"
++
++/* BFD's reader for section contents stored verbatim (libbfd.h is
++   internal to BFD).  */
++extern "C" bool _bfd_generic_get_section_contents (bfd *, asection *, void *,
++						   file_ptr, bfd_size_type);
+ #include <unordered_map>
+ 
+ #if CXX_STD_THREAD
+@@ -782,7 +787,11 @@ gdb_bfd_map_section (asection *sectp, bfd_size_type *size)
+     goto done;
+ 
+ #ifdef HAVE_MMAP
+-  if (!bfd_is_section_compressed (abfd, sectp))
++  /* Map the file directly only when the target reads section contents
++     verbatim.  Some targets (pic30) transform them while reading.  */
++  if (!bfd_is_section_compressed (abfd, sectp)
++      && (abfd->xvec->_bfd_get_section_contents
++	  == _bfd_generic_get_section_contents))
+     {
+       /* The page size, used when mmapping.  */
+       static int pagesize;
 diff --git a/gdb/pic30-tdep.c b/gdb/pic30-tdep.c
 new file mode 100644
 index 00000000000..f1d3a71684e

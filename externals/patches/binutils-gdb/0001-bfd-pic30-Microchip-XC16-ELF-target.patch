@@ -1,4 +1,4 @@
-From c415dba784dc876ea06a911116226ff4eaf12a6b Mon Sep 17 00:00:00 2001
+From f77942510efdb28f25a724fc0f06068817a83882 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
 Date: Sun, 6 Dec 2026 22:52:39 +0100
 Subject: [PATCH 1/5] bfd: pic30 (Microchip XC16 ELF) target
@@ -19,12 +19,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  bfd/config.bfd         |   4 +
  bfd/configure          |   1 +
  bfd/configure.ac       |   1 +
- bfd/cpu-pic30.c        |  59 ++++++++++++
- bfd/elf32-pic30.c      | 201 +++++++++++++++++++++++++++++++++++++++++
+ bfd/cpu-pic30.c        |  59 +++++++++++
+ bfd/elf32-pic30.c      | 216 +++++++++++++++++++++++++++++++++++++++++
  bfd/po/SRC-POTFILES.in |   2 +
  bfd/targets.c          |   2 +
  config.sub             |   1 +
- 12 files changed, 287 insertions(+)
+ 12 files changed, 302 insertions(+)
  create mode 100644 bfd/cpu-pic30.c
  create mode 100644 bfd/elf32-pic30.c
 
@@ -264,10 +264,10 @@ index 00000000000..bc79edd02fc
 +};
 diff --git a/bfd/elf32-pic30.c b/bfd/elf32-pic30.c
 new file mode 100644
-index 00000000000..7614584367b
+index 00000000000..06ec7011a40
 --- /dev/null
 +++ b/bfd/elf32-pic30.c
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,216 @@
 +/* Microchip 16-bit PIC (dsPIC30F/dsPIC33F/PIC24) ELF support for BFD.
 +   Copyright (C) 2026 Free Software Foundation, Inc.
 +
@@ -331,6 +331,19 @@ index 00000000000..7614584367b
 +	  && (esd->this_hdr.sh_flags & SHF_ALLOC) == 0);
 +}
 +
++/* True once pic30_object_p has set the section's size to its unpadded
++   length.  Before that (XC16 marks DWARF sections SHT_NOTE, which
++   elf.c reads while it creates the sections) contents are read as
++   stored.  */
++
++static bool
++pic30_unpadded_size_p (asection *sec)
++{
++  return (pic30_padded_section_p (sec)
++	  && 2 * sec->size == elf_section_data (sec)->this_hdr.sh_size
++	  && sec->size != 0);
++}
++
 +/* Read section contents, removing the padding bytes of DWARF sections.  */
 +
 +static bool
@@ -340,7 +353,7 @@ index 00000000000..7614584367b
 +  bfd_byte *raw, *out = (bfd_byte *) location;
 +  bfd_size_type i;
 +
-+  if (!pic30_padded_section_p (sec))
++  if (!pic30_unpadded_size_p (sec))
 +    return _bfd_generic_get_section_contents (abfd, sec, location, offset,
 +						     count);
 +
@@ -466,6 +479,8 @@ index 00000000000..7614584367b
 +#define bfd_elf32_bfd_reloc_name_lookup		pic30_reloc_name_lookup
 +#define elf_backend_symbol_processing		pic30_symbol_processing
 +#define elf_backend_object_p			pic30_object_p
++/* XC16 prefixes C names with an underscore (main is _main).  */
++#define elf_symbol_leading_char			'_'
 +#define bfd_elf32_get_section_contents		pic30_get_section_contents
 +
 +#include "elf32-target.h"
