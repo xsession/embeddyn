@@ -1,7 +1,7 @@
-From c2a6eb371a76c94455c5205fd5004d6543060d19 Mon Sep 17 00:00:00 2001
+From 5d203c19713c9cd4c036c6e1cb7db8a537ba65bc Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
 Date: Sun, 6 Dec 2026 22:52:40 +0100
-Subject: [PATCH 3/5] gdb: pic30 (dsPIC30F/33F) target
+Subject: [PATCH 3/6] gdb: pic30 (dsPIC30F/33F) target
 
 28 registers (W0-W15, PC as a 32-bit program address, SR, TBLPAG,
 PSVPAG, RCOUNT, DCOUNT, CORCON, DISICNT, SPLIM, INTCON1, ISAPC, MODCON)
@@ -15,8 +15,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  gdb/Makefile.in   |   1 +
  gdb/configure.tgt |   5 +
  gdb/gdb_bfd.c     |  11 +-
- gdb/pic30-tdep.c  | 583 ++++++++++++++++++++++++++++++++++++++++++++++
- 4 files changed, 599 insertions(+), 1 deletion(-)
+ gdb/pic30-tdep.c  | 592 ++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 608 insertions(+), 1 deletion(-)
  create mode 100644 gdb/pic30-tdep.c
 
 diff --git a/gdb/Makefile.in b/gdb/Makefile.in
@@ -78,10 +78,10 @@ index 0120dd034fa..a7a36be4597 100644
        static int pagesize;
 diff --git a/gdb/pic30-tdep.c b/gdb/pic30-tdep.c
 new file mode 100644
-index 00000000000..f1d3a71684e
+index 00000000000..c6fd79bb5ab
 --- /dev/null
 +++ b/gdb/pic30-tdep.c
-@@ -0,0 +1,583 @@
+@@ -0,0 +1,592 @@
 +/* Target-dependent code for the Microchip dsPIC30F/dsPIC33F/PIC24 (pic30).
 +
 +   Copyright (C) 2026 Free Software Foundation, Inc.
@@ -357,6 +357,9 @@ index 00000000000..f1d3a71684e
 +	    p->saved[reg] = p->sp_offset;
 +	  p->sp_offset += 2;
 +	}
++      else if ((insn & 0xff0001) == 0xf80000)	/* PUSH f (an SFR, e.g. RCOUNT
++						   in an interrupt prologue) */
++	p->sp_offset += 2;
 +      else if ((insn & 0xfffff1) == 0xbe9f80)	/* MOV.D Wn, [W15++] */
 +	{
 +	  int reg = insn & 0xe;
@@ -433,27 +436,33 @@ index 00000000000..f1d3a71684e
 +     gone and W15 is the entry SP plus what is still to be popped.  */
 +  int pending = 0;
 +  int pops[PIC30_NUM_REGS];
++  int pop_off[PIC30_NUM_REGS];	/* Bytes popped before each one.  */
 +  int npops = 0;
 +  bool epilogue = false;
 +  for (CORE_ADDR addr = pc; addr < pc + 4 * 16; addr += 4)
 +    {
 +      ULONGEST insn = pic30_read_insn (addr);
 +
-+      if (insn == 0x060000)			/* RETURN */
++      if (insn == 0x060000 || insn == 0x064000)	/* RETURN, RETFIE */
 +	{
 +	  epilogue = true;
 +	  break;
 +	}
 +      if ((insn & 0xfff87f) == 0x78004f && npops < PIC30_NUM_REGS)
 +	{					/* MOV [--W15], Wd (POP) */
++	  pop_off[npops] = pending;
 +	  pops[npops++] = (insn >> 7) & 0xf;
 +	  pending += 2;
 +	}
++      else if ((insn & 0xff0001) == 0xf90000)	/* POP f */
++	pending += 2;
 +      else if ((insn & 0xfff8ff) == 0xbe004f && npops + 1 < PIC30_NUM_REGS)
 +	{					/* MOV.D [--W15], Wd (POP.D) */
 +	  int reg = (insn >> 7) & 0xe;
 +
++	  pop_off[npops] = pending;
 +	  pops[npops++] = reg + 1;		/* popped from the top first */
++	  pop_off[npops] = pending + 2;
 +	  pops[npops++] = reg;
 +	  pending += 4;
 +	}
@@ -466,7 +475,7 @@ index 00000000000..f1d3a71684e
 +      cache->entry_sp = (w15 - pending) & 0xffff;
 +      /* The next pop reads the word just below W15.  */
 +      for (i = 0; i < npops; i++)
-+	cache->saved_regs[pops[i]].set_addr ((w15 - 2 * (i + 1)) & 0xffff);
++	cache->saved_regs[pops[i]].set_addr ((w15 - 2 - pop_off[i]) & 0xffff);
 +    }
 +  else
 +    {

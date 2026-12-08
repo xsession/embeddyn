@@ -1,0 +1,74 @@
+From 6a99412de38ed1924a40bca7857c7e210003c4d8 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
+Date: Tue, 8 Dec 2026 22:07:24 +0100
+Subject: [PATCH 6/6] gdb/dwarf2: widen pic30 compile unit bounds with its
+ subprograms
+
+XC16 (GCC 4.5) gives a compile unit DW_AT_low_pc/DW_AT_high_pc that
+only cover its .text output section.  Interrupt handlers are placed in
+another section, so no PC inside them found the unit: no line, no
+source in the debugger.  For pic30 objects, let the subprograms add
+their ranges to the index address map and widen the unit's block.
+---
+ gdb/dwarf2/read.c | 27 ++++++++++++++++++++++-----
+ 1 file changed, 22 insertions(+), 5 deletions(-)
+
+diff --git a/gdb/dwarf2/read.c b/gdb/dwarf2/read.c
+index 9e37011ddf0..a6e2d084a4b 100644
+--- a/gdb/dwarf2/read.c
++++ b/gdb/dwarf2/read.c
+@@ -11191,6 +11191,18 @@ dwarf2_get_subprogram_pc_bounds (struct die_info *die,
+    them in *LOWPC and *HIGHPC.  If the correct values can't be
+    determined, set *LOWPC to -1 and *HIGHPC to 0.  */
+ 
++/* XC16 (pic30) gives a compile unit DW_AT_low_pc/DW_AT_high_pc that only
++   cover its .text; interrupt handlers live in other sections, outside
++   them.  For such objects the unit's bounds are widened with those of
++   its subprograms.  */
++
++static bool
++dwarf2_cu_bounds_partial (struct dwarf2_cu *cu)
++{
++  bfd *abfd = cu->per_objfile->objfile->obfd.get ();
++  return abfd != nullptr && bfd_get_arch (abfd) == bfd_arch_pic30;
++}
++
+ static void
+ get_scope_pc_bounds (struct die_info *die,
+ 		     unrelocated_addr *lowpc, unrelocated_addr *highpc,
+@@ -11200,14 +11212,17 @@ get_scope_pc_bounds (struct die_info *die,
+   unrelocated_addr best_high = {};
+   unrelocated_addr current_low, current_high;
+ 
+-  if (dwarf2_get_pc_bounds (die, &current_low, &current_high, cu,
+-			    nullptr, nullptr)
+-      >= PC_BOUNDS_RANGES)
++  enum pc_bounds_kind kind
++    = dwarf2_get_pc_bounds (die, &current_low, &current_high, cu,
++			    nullptr, nullptr);
++  if (kind >= PC_BOUNDS_RANGES)
+     {
+       best_low = current_low;
+       best_high = current_high;
+     }
+-  else
++  if (kind < PC_BOUNDS_RANGES
++      || (kind == PC_BOUNDS_HIGH_LOW && die->tag == DW_TAG_compile_unit
++	  && dwarf2_cu_bounds_partial (cu)))
+     {
+       struct die_info *child = die->child;
+ 
+@@ -16015,7 +16030,9 @@ cooked_indexer::check_bounds (cutu_reader *reader)
+ 						  (CORE_ADDR) high - 1,
+ 						  cu->per_cu);
+ 
+-      cu->per_cu->addresses_seen = true;
++      /* Let the subprograms add the code outside these bounds.  */
++      if (!dwarf2_cu_bounds_partial (cu))
++	cu->per_cu->addresses_seen = true;
+     }
+ }
+ 
+-- 
+2.43.0
+
