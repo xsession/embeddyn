@@ -1,13 +1,13 @@
-name: dsPIC GDB
+name: MCU GDB (dsPIC, C28x)
 
-# Builds pic30-elf-gdb/-objdump/-nm (tools/gdb-dspic) on Linux, macOS and Windows (MSYS2 UCRT64) and checks
-# that the result runs and knows the pic30 architecture.
+# Builds pic30-elf and c28x-elf gdb/objdump/nm (tools/gdb-mcu) on Linux, macOS and Windows (MSYS2 UCRT64) and
+# checks that the results run and know their architectures.
 on:
   workflow_dispatch:
   pull_request:
     paths:
-      - '.github/workflows/gdb-dspic.yml'
-      - 'tools/gdb-dspic/**'
+      - '.github/workflows/gdb-mcu.yml'
+      - 'tools/gdb-mcu/**'
       - 'externals/patches/binutils-gdb/**'
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
   unix:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -35,16 +35,18 @@ jobs:
           brew install gmp mpfr expat bison
           echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
       - name: Build
-        run: tools/gdb-dspic/build.sh "$RUNNER_TEMP/gdb-dspic"
+        run: tools/gdb-mcu/build.sh "$RUNNER_TEMP/gdb-mcu"
       - name: Check
         run: |
-          "$RUNNER_TEMP/gdb-dspic/inst/bin/pic30-elf-gdb" -nx -batch -ex "set architecture pic30" -ex "show architecture"
-          "$RUNNER_TEMP/gdb-dspic/inst/bin/pic30-elf-objdump" --version | head -1
+          "$RUNNER_TEMP/gdb-mcu/inst/bin/pic30-elf-gdb" -nx -batch -ex "set architecture pic30" -ex "show architecture"
+          "$RUNNER_TEMP/gdb-mcu/inst/bin/pic30-elf-objdump" --version | head -1
+          "$RUNNER_TEMP/gdb-mcu/inst/bin/c28x-elf-gdb" -nx -batch -ex "set architecture c28x" -ex "show architecture"
+          "$RUNNER_TEMP/gdb-mcu/inst/bin/c28x-elf-objdump" --version | head -1
 
   windows:
     name: windows-2025 (MSYS2 UCRT64)
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 200
     defaults:
       run:
         shell: msys2 {0}
@@ -61,7 +63,8 @@ jobs:
             mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-gmp
             mingw-w64-ucrt-x86_64-mpfr mingw-w64-ucrt-x86_64-expat
       - name: Build
-        run: tools/gdb-dspic/build.sh "$(cygpath -u "$RUNNER_TEMP")/gdb-dspic"
+        run: tools/gdb-mcu/build.sh "$(cygpath -u "$RUNNER_TEMP")/gdb-mcu"
       - name: Check
         run: |
-          "$(cygpath -u "$RUNNER_TEMP")/gdb-dspic/inst/bin/pic30-elf-gdb.exe" -nx -batch -ex "set architecture pic30" -ex "show architecture"
+          "$(cygpath -u "$RUNNER_TEMP")/gdb-mcu/inst/bin/pic30-elf-gdb.exe" -nx -batch -ex "set architecture pic30" -ex "show architecture"
+          "$(cygpath -u "$RUNNER_TEMP")/gdb-mcu/inst/bin/c28x-elf-gdb.exe" -nx -batch -ex "set architecture c28x" -ex "show architecture"

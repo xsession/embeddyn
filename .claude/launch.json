@@ -90,6 +90,16 @@
         "cd /media/riko/model_store/GIT_/embeddyn/embeddyn/local/static && exec python3 -m http.server 9011 --bind 127.0.0.1"
       ],
       "port": 9011
+    },
+    {
+      "name": "embeddyn-docs-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "/dev/shm/docs-preview/serve.py",
+        "8724",
+        "/dev/shm/docs-site"
+      ],
+      "port": 8724
     }
   ]
 }

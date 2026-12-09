@@ -1,8 +1,14 @@
-# GDB for dsPIC30F/33F (pic30-elf)
+# GDB for dsPIC30F/33F and TI C28x
 
-`build.sh` builds `pic30-elf-gdb`, `pic30-elf-objdump`, `pic30-elf-nm` (and the
-other binutils) from upstream binutils-gdb plus the patches in
-`externals/patches/binutils-gdb`:
+Neither Microchip nor TI ships a GDB for these cores.  `build.sh` builds one,
+with the matching binutils, from upstream binutils-gdb plus the patches in
+`externals/patches/binutils-gdb`, so debugging needs no MPLAB X, XC16, CCS or
+TI emulation DLLs (the compilers still build the firmware):
+
+| Target | Tools | Core |
+|---|---|---|
+| `pic30-elf` | `pic30-elf-gdb`, `-objdump`, `-nm`, ... | dsPIC30F/33F, XC16 `-omf=elf` files |
+| `c28x-elf` | `c28x-elf-gdb`, `-objdump`, `-nm`, ... | TI TMS320C28x (C2000), ELF from `c28x_coff_to_elf.py` |
 
 | Patch | What it does |
 |---|---|
@@ -11,9 +17,13 @@ other binutils) from upstream binutils-gdb plus the patches in
 | 0003 gdb | The `pic30` architecture: 28 registers, DWARF PC-unit mapping, a prologue unwinder (the XC16 CFI is unusable), and BREAK software breakpoints. |
 | 0004 gdb/remote | Fixes a GDB assertion when a stub answers `monitor` with an error. |
 | 0005 gdb/dwarf2 | Fixes missing line information: XC16's empty `.debug_aranges` hid the compile units' address ranges. |
+| 0006 gdb/dwarf2 | Widens XC16 compile-unit bounds to their functions (interrupt handlers live outside `.text`). |
+| 0007 bfd | The `c28x` architecture and an ELF vector for `EM_TI_C2000`. |
+| 0008 opcodes | C28x disassembler; branch targets as byte addresses. |
+| 0009 gdb | The `c28x` architecture: byte addresses (2 x word address), 30 registers, TI DWARF register numbers, CFI and fallback unwinders, ESTOP0 breakpoints. |
 
 ```bash
-tools/gdb-dspic/build.sh /dev/shm/gdb-dspic
+tools/gdb-mcu/build.sh /dev/shm/gdb-mcu
 ```
 
 Hosts:
@@ -24,13 +34,14 @@ Hosts:
   the script picks up Homebrew's gmp and mpfr.
 - **Windows**: run the script in an MSYS2 UCRT64 shell after
   `pacman -S --needed base-devel git mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-gmp mingw-w64-ucrt-x86_64-mpfr mingw-w64-ucrt-x86_64-expat`.
-  The result is a native `pic30-elf-gdb.exe`.
+  The results are native `pic30-elf-gdb.exe` and `c28x-elf-gdb.exe`.
 
-Set `BINUTILS_GDB_REPO=/path/to/binutils-gdb` to borrow objects from a local
+`TARGETS=pic30-elf` (or `c28x-elf`) builds only one target.  Set
+`BINUTILS_GDB_REPO=/path/to/binutils-gdb` to borrow objects from a local
 clone instead of cloning from sourceware. A host without `libmpfr-dev` but with
 `libmpfr.so.6` uses the declaration shim in `mpfr-shim/`.
 
-## Addresses
+## dsPIC addresses
 
 The same convention is used by BFD, GDB, the Renode `dspic33` core and the
 OpenOCD `mchp_ri4` dsPIC30F layer:
@@ -41,13 +52,13 @@ OpenOCD `mchp_ri4` dsPIC30F layer:
   `x/4xw 0x01000200` work as on other targets.
 - `$pc` is that program address; `$isapc` is the raw PC (PC units).
 
-## Registers
+## dsPIC registers
 
 `w0`–`w15`, `pc`, `sr`, `tblpag`, `psvpag`, `rcount`, `dcount`, `corcon`,
 `disicnt`, `splim`, `intcon1`, `isapc`, `modcon`. That is the order and size of
 the `g` packet: 16-bit registers, except `pc` and `isapc`, which are 32-bit.
 
-## Debugging
+## dsPIC debugging
 
 - Hardware: a PICkit 4 through OpenOCD. See
   `externals/openocd/docs/development/dspic30_debug.md`.
@@ -56,3 +67,19 @@ the `g` packet: 16-bit registers, except `pc` and `isapc`, which are 32-bit.
 
 Both work from VS Code with cortex-debug. See
 `externals/openocd/examples/microchip/dspic30f5011-cortex-debug.launch.json`.
+
+In cortex-debug set `"gdbPath"` to `pic30-elf-gdb` and `"toolchainPrefix":
+"pic30-elf"` (with the install directory in `"armToolchainPath"`), so the
+symbol and disassembly tools are these too, not XC16's.
+
+## C28x
+
+- Addresses are bytes: byte address = 2 x C28x word address, as on Renode's
+  C2000 bus.  Pointers in target memory stay word addresses; GDB doubles them.
+- Convert the TI COFF `.out` with
+  `externals/openocd/contrib/c28x_c2prog_interop/scripts/c28x_coff_to_elf.py`
+  (needs the TI C2000 code generation tools for `ofd2000`/`nm2000`).
+- Hardware: OpenOCD's C28x target and the RSP proxy with `--profile c28x`;
+  simulation: Renode's F28069 GDB server.  Both work from cortex-debug with
+  `"gdbPath": "c28x-elf-gdb"`; see
+  `externals/openocd/docs/targets/ti_c2000_support.md` ("Native C28x GDB").
