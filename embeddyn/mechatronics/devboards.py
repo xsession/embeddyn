@@ -404,7 +404,17 @@ def renode_executable() -> str | None:
         if value and Path(value).is_file():
             return value
     from shutil import which
-    return which("renode")
+    found = which("renode")
+    if found:
+        return found
+    # the official installers do not always put renode on PATH
+    candidates = {"nt": [Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Renode" / "bin" / "renode.exe"],
+                  "darwin": [Path("/Applications/Renode.app/Contents/MacOS/macos_run.command")]}
+    key = "darwin" if sys.platform == "darwin" else os.name
+    for candidate in candidates.get(key, []):
+        if candidate.is_file():
+            return str(candidate)
+    return None
 
 
 def renode_root(executable: str) -> Path:

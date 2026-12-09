@@ -16,6 +16,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+# this user's tool paths (Renode, toolchains): python -m embeddyn.mechatronics.devboards user-env
+$userEnv = Join-Path $(if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }) 'embeddyn\env.ps1'
+if (Test-Path -LiteralPath $userEnv) { . $userEnv }
 
 function Step($text) { Write-Host "`n== $text ==" }
 function Have($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }

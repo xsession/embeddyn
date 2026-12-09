@@ -16,6 +16,16 @@ other binutils) from upstream binutils-gdb plus the patches in
 tools/gdb-dspic/build.sh /dev/shm/gdb-dspic
 ```
 
+Hosts:
+
+- **Linux**: a C/C++ compiler, make, bison, flex, texinfo is not needed;
+  `libgmp-dev`, `libmpfr-dev` (or the shim below), `libexpat1-dev`.
+- **macOS**: Xcode command-line tools and `brew install gmp mpfr expat bison`;
+  the script picks up Homebrew's gmp and mpfr.
+- **Windows**: run the script in an MSYS2 UCRT64 shell after
+  `pacman -S --needed base-devel git mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-gmp mingw-w64-ucrt-x86_64-mpfr mingw-w64-ucrt-x86_64-expat`.
+  The result is a native `pic30-elf-gdb.exe`.
+
 Set `BINUTILS_GDB_REPO=/path/to/binutils-gdb` to borrow objects from a local
 clone instead of cloning from sourceware. A host without `libmpfr-dev` but with
 `libmpfr.so.6` uses the declaration shim in `mpfr-shim/`.

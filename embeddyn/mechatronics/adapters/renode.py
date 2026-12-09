@@ -90,6 +90,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Mapping
 
+from ...proctree import terminate_tree
 from .base import SimulatorAdapter, StepResult
 from .renode_api import GpioEvent, RenodeExternalControl
 from ..spi_devices import SpiDevice, create_device
@@ -168,12 +169,8 @@ def _stop_process_tree(process: subprocess.Popen, timeout: float = 10.0) -> None
     so the next run can bind the same External Control port."""
     if os.name != "posix":
         if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=5)
+            terminate_tree(process.pid, timeout)  # the dotnet host's children hold the ports
+            process.wait(timeout=5)
         return
     group = process.pid                       # start_new_session: the group id is the leader's pid
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Build Renode from the xsession/renode `custom-cores` branch on a Linux host
-# with a user-local .NET 8 SDK (no Docker, no root), applying the fixes the
-# branch currently needs to build and run with Embeddyn.
+# Build Renode from the xsession/renode `custom-cores` branch with a user-local
+# .NET 8 SDK (no Docker, no root), applying the fixes the branch currently needs
+# to build and run with Embeddyn. Hosts: Linux, macOS (Xcode command-line
+# tools, cmake) and Windows (Git Bash or MSYS2, with cmake and a MinGW gcc).
 #
 # Usage: tools/renode/build-custom-cores.sh <workdir>
 #   <workdir> gets: src/ (Renode checkout), dotnet/, nuget/, env.sh, build.log
@@ -11,6 +12,22 @@
 # ("Building the custom-cores branch"). Upstreaming them to the fork makes
 # this script reduce to clone + ./build.sh.
 set -euo pipefail
+
+case "$(uname -s)" in
+    Linux*)  HOST=linux ;;
+    Darwin*) HOST=osx ;;
+    MINGW*|MSYS*|CYGWIN*) HOST=windows ;;
+    *) echo "unsupported host $(uname -s)" >&2; exit 1 ;;
+esac
+case "$(uname -m)" in
+    arm64|aarch64) ARCH=arm64 ;;
+    *) ARCH=x64 ;;
+esac
+case "$HOST" in
+    linux)   RID="linux-$ARCH"; DISAS=libllvm-disas.so;    EXE= ;;
+    osx)     RID="osx-$ARCH";   DISAS=libllvm-disas.dylib; EXE= ;;
+    windows) RID="win-$ARCH";   DISAS=libllvm-disas.dll;   EXE=.exe ;;
+esac
 
 WORK="$(mkdir -p "${1:?usage: $0 <workdir>}" && cd "$1" && pwd)"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -35,10 +52,16 @@ export TMPDIR="$WORK/tmp"
 
 step() { printf '\n==> %s\n' "$*"; }
 
-if [[ ! -x "$WORK/dotnet/dotnet" ]]; then
+if [[ ! -x "$WORK/dotnet/dotnet$EXE" ]]; then
     step "Installing .NET 8 SDK into $WORK/dotnet"
-    curl -sSfL https://dot.net/v1/dotnet-install.sh -o "$WORK/dotnet-install.sh"
-    bash "$WORK/dotnet-install.sh" --channel 8.0 --install-dir "$WORK/dotnet" --no-path
+    if [[ $HOST == windows ]]; then
+        curl -sSfL https://dot.net/v1/dotnet-install.ps1 -o "$WORK/dotnet-install.ps1"
+        powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$WORK/dotnet-install.ps1")" \
+            -Channel 8.0 -InstallDir "$(cygpath -w "$WORK/dotnet")" -NoPath
+    else
+        curl -sSfL https://dot.net/v1/dotnet-install.sh -o "$WORK/dotnet-install.sh"
+        bash "$WORK/dotnet-install.sh" --channel 8.0 --install-dir "$WORK/dotnet" --no-path
+    fi
 fi
 
 if [[ ! -d "$WORK/src/.git" && ! -f "$WORK/src/.git" ]]; then
@@ -125,14 +148,14 @@ for path, replacements in fixes.items():
 PY
 # Projects of this generation import output/properties.csproj (older build.sh created it).
 mkdir -p output
-cp src/Infrastructure/src/Emulator/Cores/linux-properties.csproj output/properties.csproj
+cp "src/Infrastructure/src/Emulator/Cores/$HOST-properties.csproj" output/properties.csproj
 
 step "Building native cores (tlib)"
 ./build.sh --no-gui --skip-fetch > "$WORK/build.log" 2>&1 || true
-# Older Infrastructure_NET embeds cores from Cores/bin/<cfg>/lib; the build writes linux-x64.
+# Older Infrastructure_NET embeds cores from Cores/bin/<cfg>/lib; the build writes <rid>.
 CORES_BIN="src/Infrastructure/src/Emulator/Cores/bin/Release"
-if [[ -d "$CORES_BIN/linux-x64" && ! -e "$CORES_BIN/lib" ]]; then
-    ln -s linux-x64 "$CORES_BIN/lib"
+if [[ -d "$CORES_BIN/$RID" && ! -e "$CORES_BIN/lib" ]]; then
+    if [[ $HOST == windows ]]; then cp -r "$CORES_BIN/$RID" "$CORES_BIN/lib"; else ln -s "$RID" "$CORES_BIN/lib"; fi
 fi
 
 step "Building Renode (.NET)"
@@ -148,7 +171,9 @@ if [[ -L "$OUT/RenodeWPF.dll" ]]; then
     unlink "$OUT/RenodeWPF.dll"
 fi
 # Needed for execution tracing / disassembly.
-cp lib/resources/llvm/libllvm-disas.so "$OUT/libllvm-disas.so"
+SRC_DISAS="$DISAS"                    # arm64 Linux/macOS ship libllvm-disas-aarch64.<ext>
+[[ $ARCH == arm64 && $HOST != windows ]] && SRC_DISAS="${DISAS/libllvm-disas/libllvm-disas-aarch64}"
+cp "lib/resources/llvm/$SRC_DISAS" "$OUT/$DISAS"
 
 step "Smoke test"
 ./renode --disable-gui --console --plain -e "quit" < /dev/null | grep -m1 "Renode, version"

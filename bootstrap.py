@@ -539,6 +539,7 @@ def _write_environment_helpers(root: Path, data: dict, venv_dir: Path | None) ->
         f"export EMBEDDYN_WORKSPACE={shlex.quote(str(workspace))}\n"
         + (f". {shlex.quote(str(sh_activate))}\n" if sh_activate.exists() else ""),
         encoding="utf-8",
+        newline="",                                       # LF, also when written on Windows (Git Bash, WSL)
     )
     (state_dir / "env.ps1").write_text(
         f"$env:EMBEDDYN_WORKSPACE = {json.dumps(str(workspace))}\n"
@@ -549,6 +550,7 @@ def _write_environment_helpers(root: Path, data: dict, venv_dir: Path | None) ->
         f"@set \"EMBEDDYN_WORKSPACE={workspace}\"\r\n"
         + (f"@call \"{cmd_activate}\"\r\n" if cmd_activate.exists() else ""),
         encoding="utf-8",
+        newline="",                                       # already CRLF: no second translation on Windows
     )
 
 

@@ -52,6 +52,7 @@ from typing import Any, Iterable, Iterator
 
 import yaml
 
+from ..proctree import signal_tree, terminate_tree
 from . import devboards
 
 SOF = 0x7E
@@ -612,12 +613,15 @@ def run(spec: NetworkSpec, seconds: float | None = None, log: Path | None = None
 
 
 def stop_process(process: subprocess.Popen) -> None:
+    if os.name != "posix":
+        terminate_tree(process.pid)              # Renode's children too, not only the leader
+        return
     try:
-        os.killpg(process.pid, signal.SIGTERM) if os.name == "posix" else process.terminate()
+        os.killpg(process.pid, signal.SIGTERM)
         process.wait(10)
     except (OSError, subprocess.TimeoutExpired):
         try:
-            os.killpg(process.pid, signal.SIGKILL) if os.name == "posix" else process.kill()
+            os.killpg(process.pid, signal.SIGKILL)
         except OSError:
             pass
 
@@ -627,9 +631,9 @@ def stop(spec: NetworkSpec) -> bool:
     if not state:
         return False
     try:
-        os.killpg(int(state["pid"]), signal.SIGTERM)
+        signal_tree(int(state["pid"]))
     except OSError:
-        os.kill(int(state["pid"]), signal.SIGTERM)
+        return False
     return True
 
 

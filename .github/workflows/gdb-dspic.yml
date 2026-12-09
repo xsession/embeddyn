@@ -1,0 +1,67 @@
+name: dsPIC GDB
+
+# Builds pic30-elf-gdb/-objdump/-nm (tools/gdb-dspic) on Linux, macOS and Windows (MSYS2 UCRT64) and checks
+# that the result runs and knows the pic30 architecture.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/gdb-dspic.yml'
+      - 'tools/gdb-dspic/**'
+      - 'externals/patches/binutils-gdb/**'
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential bison flex libgmp-dev libmpfr-dev libexpat1-dev
+      - name: Install build dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install gmp mpfr expat bison
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: tools/gdb-dspic/build.sh "$RUNNER_TEMP/gdb-dspic"
+      - name: Check
+        run: |
+          "$RUNNER_TEMP/gdb-dspic/inst/bin/pic30-elf-gdb" -nx -batch -ex "set architecture pic30" -ex "show architecture"
+          "$RUNNER_TEMP/gdb-dspic/inst/bin/pic30-elf-objdump" --version | head -1
+
+  windows:
+    name: windows-2025 (MSYS2 UCRT64)
+    runs-on: windows-2025
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            base-devel git bison flex
+            mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-gmp
+            mingw-w64-ucrt-x86_64-mpfr mingw-w64-ucrt-x86_64-expat
+      - name: Build
+        run: tools/gdb-dspic/build.sh "$(cygpath -u "$RUNNER_TEMP")/gdb-dspic"
+      - name: Check
+        run: |
+          "$(cygpath -u "$RUNNER_TEMP")/gdb-dspic/inst/bin/pic30-elf-gdb.exe" -nx -batch -ex "set architecture pic30" -ex "show architecture"

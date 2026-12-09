@@ -14,7 +14,6 @@ else:
     from enum import Enum
     class StrEnum(str, Enum):
         pass
-from importlib.resources import files
 from pathlib import Path
 from dataclasses import replace
 from typing import Optional, Annotated
@@ -152,14 +151,31 @@ def init_zephyr(workspace):
 
     logging.info(f"Initializing Zephyr workspace in {workspace}")
 
-    init_zephyr_sh = files("embeddyn.scripts") / "init_zephyr.sh"
     try:
-        subprocess.check_call(["bash", "--", str(init_zephyr_sh), str(workspace), zephyr_version])
+        _init_zephyr_checkout(Path(workspace), zephyr_version)
     except CalledProcessError as e:
         logging.error(f"Zephyr initialization failed. (exitcode: {e.returncode})")
         sys.exit(e.returncode)
 
     return workspace / "zephyr"
+
+
+def _init_zephyr_checkout(workspace: Path, version: str) -> None:
+    """A shallow Zephyr checkout at ``version`` plus its west workspace (any OS; was init_zephyr.sh)."""
+    zephyr_dir = workspace / "zephyr"
+    if not zephyr_dir.is_dir():
+        zephyr_dir.mkdir(parents=True)
+        subprocess.check_call(["git", "-C", str(zephyr_dir), "init", "-q"])
+        subprocess.check_call(["git", "-C", str(zephyr_dir), "remote", "add", "origin",
+                               "https://github.com/zephyrproject-rtos/zephyr"])
+    current = subprocess.run(["git", "-C", str(zephyr_dir), "rev-parse", "HEAD"], capture_output=True, text=True)
+    if current.returncode != 0 or current.stdout.strip() != version:
+        subprocess.check_call(["git", "-C", str(zephyr_dir), "fetch", "-q", "--depth", "1", "origin", version])
+        subprocess.check_call(["git", "-C", str(zephyr_dir), "checkout", "-q", "FETCH_HEAD"])
+    if not (workspace / ".west").is_dir():
+        subprocess.check_call(["west", "init", "-l", "zephyr"], cwd=workspace)
+    subprocess.check_call(["west", "update"], cwd=workspace)      # the Zephyr revision may have changed
+    subprocess.check_call(["west", "zephyr-export"], cwd=workspace)
 
 
 def update_zephyr(zephyr_dir, zephyr_version):
@@ -181,8 +197,46 @@ def update_zephyr(zephyr_dir, zephyr_version):
         sys.exit(e.returncode)
 
 
+def zephyr_sdk_asset(sdk_version: str, system: Optional[str] = None, machine: Optional[str] = None) -> str:
+    """The minimal Zephyr SDK archive for this host, as named on the sdk-ng releases page."""
+    import platform
+    system = (system or platform.system()).lower()
+    machine = (machine or platform.machine()).lower()
+    arch = "aarch64" if machine in {"arm64", "aarch64"} else "x86_64"
+    if system == "windows":
+        return f"zephyr-sdk-{sdk_version}_windows-x86_64_minimal.7z"
+    host = "macos" if system == "darwin" else "linux"
+    return f"zephyr-sdk-{sdk_version}_{host}-{arch}_minimal.tar.xz"
+
+
+def _install_zephyr_sdk(sdk_version: str, install_dir: Path) -> None:
+    """Download, unpack and set up the Zephyr SDK (any OS; was get_zephyr_sdk.sh)."""
+    import shutil
+    import tempfile
+    import urllib.request
+    asset = zephyr_sdk_asset(sdk_version)
+    url = f"https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v{sdk_version}/{asset}"
+    install_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="zephyr-sdk-") as tmp:
+        archive = Path(tmp) / asset
+        with urllib.request.urlopen(url) as response, open(archive, "wb") as out:
+            shutil.copyfileobj(response, out)
+        unpacked = Path(tmp) / "unpacked"
+        unpacked.mkdir()
+        # tar unpacks .tar.xz everywhere and .7z with the bsdtar that Windows 10+ ships
+        subprocess.check_call(["tar", "-xf", str(archive), "-C", str(unpacked)])
+        top = [p for p in unpacked.iterdir()]
+        source = top[0] if len(top) == 1 and top[0].is_dir() else unpacked
+        for item in source.iterdir():
+            shutil.move(str(item), str(install_dir / item.name))
+    if os.name == "nt":
+        subprocess.check_call(["cmd", "/c", "setup.cmd", "/t", "all", "/h", "/c"], cwd=install_dir)
+    else:
+        subprocess.check_call(["./setup.sh", "-t", "all", "-h", "-c"], cwd=install_dir)
+
+
 def get_zephyr_sdk(sdk_version):
-    home = Path(os.environ["HOME"])
+    home = Path.home()
     sdk_install_dir = Path(os.environ.get("ZEPHYR_SDK_INSTALL_DIR", home / f"zephyr-sdk-{sdk_version}"))
 
     def read_sdk_version(dir):
@@ -200,9 +254,8 @@ def get_zephyr_sdk(sdk_version):
     logging.info(f"Installing Zephyr SDK v{sdk_version} in {sdk_install_dir}")
     os.makedirs(sdk_install_dir, exist_ok=True)
 
-    get_zephyr_sdk_sh = files("embeddyn.scripts") / "get_zephyr_sdk.sh"
     try:
-        subprocess.check_call(["bash", "--", str(get_zephyr_sdk_sh), str(sdk_version), str(sdk_install_dir)])
+        _install_zephyr_sdk(str(sdk_version), sdk_install_dir)
     except CalledProcessError as e:
         logging.error(f"Installing Zephyr SDK failed. (exitcode: {e.returncode})")
         sys.exit(e.returncode)

@@ -22,7 +22,7 @@ PATCHES="$ROOT/externals/patches/binutils-gdb"
 WORK="${1:-/dev/shm/gdb-dspic}"
 REPO="${BINUTILS_GDB_REPO:-https://sourceware.org/git/binutils-gdb.git}"
 BASE=4ad25f3bed6	# upstream master, 2024-04-13 (GDB 15 development)
-JOBS="${JOBS:-$(nproc)}"
+JOBS="${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 
 mkdir -p "$WORK"
 SRC="$WORK/src"
@@ -46,8 +46,11 @@ else
 fi
 
 MPFR_OPT=()
-if ! echo '#include <mpfr.h>' | cc -E - >/dev/null 2>&1; then
-	LIBMPFR="$(ldconfig -p | awk '/libmpfr\.so\.6 /{p = $NF} END {print p}')"
+if command -v brew >/dev/null 2>&1 && [ -f "$(brew --prefix)/include/mpfr.h" ]; then
+	# macOS: Homebrew's gmp and mpfr (brew install gmp mpfr)
+	MPFR_OPT=(--with-mpfr="$(brew --prefix mpfr)" --with-gmp="$(brew --prefix gmp)")
+elif ! echo '#include <mpfr.h>' | cc -E - >/dev/null 2>&1; then
+	LIBMPFR="$( (ldconfig -p 2>/dev/null || true) | awk '/libmpfr\.so\.6 /{p = $NF} END {print p}')"
 	if [ -z "$LIBMPFR" ]; then
 		echo "error: neither mpfr.h nor libmpfr.so.6 found (install libmpfr-dev)" >&2
 		exit 1

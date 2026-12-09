@@ -183,3 +183,20 @@ def test_parts_right_of_a_wide_board_clear_it(project):
     layout = raw["metadata"]["gui"]["layout"]
     right = [xy[0] for node, xy in layout.items() if node != name and xy[0] > 0]
     assert right and min(right) >= width + 40
+
+
+def test_setup_writes_windows_helpers(project):
+    report = emusetup.setup("lp_mspm0c1104", project, "build/app.elf")
+    for name in ("env.cmd", "env.cmd.example", "debug.cmd", "gdb.cmd", "build.cmd"):
+        assert name in report["written"], name
+    debug = (project / "debug.cmd").read_bytes().decode("utf-8")
+    assert "\r\n" in debug and "build\\app.elf" in debug and "--port %GDB_PORT% --run" in debug
+    env = (project / "env.cmd").read_text(encoding="utf-8")
+    assert "RENODE_ENV" not in env and '@set "EMBEDDYN_PYTHON=' in env
+    tasks = json.loads((project / ".vscode" / "tasks.json").read_text(encoding="utf-8"))["tasks"]
+    by_label = {t["label"]: t for t in tasks}
+    assert by_label[emusetup.TASK_BUILD]["windows"]["command"] == ".\\build.cmd"
+    assert by_label[emusetup.TASK_SERVER]["windows"]["command"] == ".\\debug.cmd"
+    launch = json.loads((project / ".vscode" / "launch.json").read_text(encoding="utf-8"))["configurations"][0]
+    assert launch["windows"]["gdbPath"].endswith("arm-none-eabi-gdb.exe")
+    assert "env.cmd" in (project / ".gitignore").read_text(encoding="utf-8").splitlines()

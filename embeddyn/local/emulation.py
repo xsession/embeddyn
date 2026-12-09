@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Sequence
 
+from ..proctree import terminate_tree
 from .models import TelemetryPoint
 from .store import LocalStore
 from .telemetry import TelemetryHub, parse_telemetry_line
@@ -212,7 +213,7 @@ class EmulationManager:
             except (ProcessLookupError, asyncio.TimeoutError):
                 if process.returncode is None:
                     if os.name == "nt":
-                        process.kill()
+                        await asyncio.to_thread(terminate_tree, process.pid, 5.0)
                     else:
                         try:
                             os.killpg(process.pid, signal.SIGKILL)

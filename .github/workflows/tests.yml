@@ -1,0 +1,55 @@
+name: Tests
+
+# The Python test suite on Linux, macOS and Windows (x64 and Apple silicon), so platform-specific code
+# (process trees, generated scripts, paths) is exercised where it runs.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/tests.yml'
+      - 'embeddyn/**'
+      - 'tests/**'
+      - 'bootstrap.py'
+      - 'pyproject.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
+        python: ['3.12']
+        include:
+          - os: ubuntu-24.04
+            python: '3.10'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Fetch the pin configurator
+        shell: bash
+        run: git submodule update --init --depth 1 externals/pin_configurator || echo "::warning::no pin configurator"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install embeddyn with the test extras
+        run: python -m pip install -e ".[studio,pins,test,comms,rf,mechatronics-storage]"
+
+      - name: Run the tests
+        run: python -m pytest -q -ra
