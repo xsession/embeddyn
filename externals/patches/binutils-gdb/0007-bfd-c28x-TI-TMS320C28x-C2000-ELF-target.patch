@@ -1,0 +1,401 @@
+From b397caa84ea7c041fc1b27d36921118fb8964cef Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
+Date: Wed, 9 Dec 2026 04:32:24 +0100
+Subject: [PATCH 7/9] bfd: c28x, TI TMS320C28x (C2000) ELF target
+
+Architecture c28x (also c2000, tms320c28x) and a generic ELF vector for
+EM_TI_C2000 images, as written by the C28x COFF converter.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ bfd/Makefile.am        |  4 +++
+ bfd/Makefile.in        |  6 ++++
+ bfd/archures.c         |  4 +++
+ bfd/bfd-in2.h          |  2 ++
+ bfd/config.bfd         |  3 ++
+ bfd/configure          |  1 +
+ bfd/configure.ac       |  1 +
+ bfd/cpu-c28x.c         | 60 ++++++++++++++++++++++++++++++++
+ bfd/elf32-c28x.c       | 78 ++++++++++++++++++++++++++++++++++++++++++
+ bfd/po/SRC-POTFILES.in |  2 ++
+ bfd/targets.c          |  2 ++
+ config.sub             |  1 +
+ 12 files changed, 164 insertions(+)
+ create mode 100644 bfd/cpu-c28x.c
+ create mode 100644 bfd/elf32-c28x.c
+
+diff --git a/bfd/Makefile.am b/bfd/Makefile.am
+index 1d78219ba41..c9e5f51eca7 100644
+--- a/bfd/Makefile.am
++++ b/bfd/Makefile.am
+@@ -141,6 +141,7 @@ ALL_MACHINES = \
+ 	cpu-mmix.lo \
+ 	cpu-moxie.lo \
+ 	cpu-pic30.lo \
++	cpu-c28x.lo \
+ 	cpu-msp430.lo \
+ 	cpu-mt.lo \
+ 	cpu-nds32.lo \
+@@ -226,6 +227,7 @@ ALL_MACHINES_CFILES = \
+ 	cpu-mmix.c \
+ 	cpu-moxie.c \
+ 	cpu-pic30.c \
++	cpu-c28x.c \
+ 	cpu-msp430.c \
+ 	cpu-mt.c \
+ 	cpu-nds32.c \
+@@ -333,6 +335,7 @@ BFD32_BACKENDS = \
+ 	elf32-microblaze.lo \
+ 	elf32-moxie.lo \
+ 	elf32-pic30.lo \
++	elf32-c28x.lo \
+ 	elf32-msp430.lo \
+ 	elf32-mt.lo \
+ 	elf32-nds32.lo \
+@@ -469,6 +472,7 @@ BFD32_BACKENDS_CFILES = \
+ 	elf32-microblaze.c \
+ 	elf32-moxie.c \
+ 	elf32-pic30.c \
++	elf32-c28x.c \
+ 	elf32-msp430.c \
+ 	elf32-mt.c \
+ 	elf32-nds32.c \
+diff --git a/bfd/Makefile.in b/bfd/Makefile.in
+index 39e1f4f4bc4..021c39eccd8 100644
+--- a/bfd/Makefile.in
++++ b/bfd/Makefile.in
+@@ -607,6 +607,7 @@ ALL_MACHINES = \
+ 	cpu-mmix.lo \
+ 	cpu-moxie.lo \
+ 	cpu-pic30.lo \
++	cpu-c28x.lo \
+ 	cpu-msp430.lo \
+ 	cpu-mt.lo \
+ 	cpu-nds32.lo \
+@@ -692,6 +693,7 @@ ALL_MACHINES_CFILES = \
+ 	cpu-mmix.c \
+ 	cpu-moxie.c \
+ 	cpu-pic30.c \
++	cpu-c28x.c \
+ 	cpu-msp430.c \
+ 	cpu-mt.c \
+ 	cpu-nds32.c \
+@@ -800,6 +802,7 @@ BFD32_BACKENDS = \
+ 	elf32-microblaze.lo \
+ 	elf32-moxie.lo \
+ 	elf32-pic30.lo \
++	elf32-c28x.lo \
+ 	elf32-msp430.lo \
+ 	elf32-mt.lo \
+ 	elf32-nds32.lo \
+@@ -936,6 +939,7 @@ BFD32_BACKENDS_CFILES = \
+ 	elf32-microblaze.c \
+ 	elf32-moxie.c \
+ 	elf32-pic30.c \
++	elf32-c28x.c \
+ 	elf32-msp430.c \
+ 	elf32-mt.c \
+ 	elf32-nds32.c \
+@@ -1525,6 +1529,7 @@ distclean-compile:
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-mmix.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-moxie.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-pic30.Plo@am__quote@
++@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-c28x.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-msp430.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-mt.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cpu-nds32.Plo@am__quote@
+@@ -1617,6 +1622,7 @@ distclean-compile:
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-mips.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-moxie.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-pic30.Plo@am__quote@
++@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-c28x.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-msp430.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-mt.Plo@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/elf32-nds32.Plo@am__quote@
+diff --git a/bfd/archures.c b/bfd/archures.c
+index bff0c6b461e..fea7001cd3a 100644
+--- a/bfd/archures.c
++++ b/bfd/archures.c
+@@ -387,7 +387,9 @@ DESCRIPTION
+ .  bfd_arch_moxie,     {* The moxie processor.  *}
+ .#define bfd_mach_moxie		1
+ .  bfd_arch_pic30,     {* Microchip dsPIC30F/dsPIC33F/PIC24 (16-bit PIC).  *}
++.  bfd_arch_c28x,     {* TI TMS320C28x (C2000).  *}
+ .#define bfd_mach_pic30		1
++.#define bfd_mach_c28x		1
+ .  bfd_arch_ft32,      {* The ft32 processor.  *}
+ .#define bfd_mach_ft32		1
+ .#define bfd_mach_ft32b		2
+@@ -679,6 +681,7 @@ extern const bfd_arch_info_type bfd_mn10200_arch;
+ extern const bfd_arch_info_type bfd_mn10300_arch;
+ extern const bfd_arch_info_type bfd_moxie_arch;
+ extern const bfd_arch_info_type bfd_pic30_arch;
++extern const bfd_arch_info_type bfd_c28x_arch;
+ extern const bfd_arch_info_type bfd_ft32_arch;
+ extern const bfd_arch_info_type bfd_msp430_arch;
+ extern const bfd_arch_info_type bfd_mt_arch;
+@@ -769,6 +772,7 @@ static const bfd_arch_info_type * const bfd_archures_list[] =
+     &bfd_mn10300_arch,
+     &bfd_moxie_arch,
+     &bfd_pic30_arch,
++    &bfd_c28x_arch,
+     &bfd_ft32_arch,
+     &bfd_msp430_arch,
+     &bfd_mt_arch,
+diff --git a/bfd/bfd-in2.h b/bfd/bfd-in2.h
+index 4eeb69bf353..dc545d22523 100644
+--- a/bfd/bfd-in2.h
++++ b/bfd/bfd-in2.h
+@@ -1648,7 +1648,9 @@ enum bfd_architecture
+   bfd_arch_moxie,     /* The moxie processor.  */
+ #define bfd_mach_moxie         1
+   bfd_arch_pic30,     /* Microchip dsPIC30F/dsPIC33F/PIC24 (16-bit PIC).  */
++  bfd_arch_c28x,     /* TI TMS320C28x (C2000).  */
+ #define bfd_mach_pic30         1
++#define bfd_mach_c28x         1
+   bfd_arch_ft32,      /* The ft32 processor.  */
+ #define bfd_mach_ft32          1
+ #define bfd_mach_ft32b         2
+diff --git a/bfd/config.bfd b/bfd/config.bfd
+index a49ce5d6cea..0ba68e416d5 100644
+--- a/bfd/config.bfd
++++ b/bfd/config.bfd
+@@ -538,6 +538,9 @@ case "${targ}" in
+   pic30-*-*)
+     targ_defvec=pic30_elf32_vec
+     ;;
++  c28x-*-*)
++    targ_defvec=c28x_elf32_vec
++    ;;
+ 
+   moxie-*-moxiebox*)
+     targ_defvec=moxie_elf32_le_vec
+diff --git a/bfd/configure b/bfd/configure
+index f522c842eb6..4a038a88851 100755
+--- a/bfd/configure
++++ b/bfd/configure
+@@ -15972,6 +15972,7 @@ do
+     moxie_elf32_be_vec)		 tb="$tb elf32-moxie.lo elf32.lo $elf" ;;
+     moxie_elf32_le_vec)		 tb="$tb elf32-moxie.lo elf32.lo $elf" ;;
+     pic30_elf32_vec)		 tb="$tb elf32-pic30.lo elf32.lo $elf" ;;
++    c28x_elf32_vec)		 tb="$tb elf32-c28x.lo elf32.lo $elf" ;;
+     msp430_elf32_vec)		 tb="$tb elf32-msp430.lo elf32.lo $elf" ;;
+     msp430_elf32_ti_vec)	 tb="$tb elf32-msp430.lo elf32.lo $elf" ;;
+     mt_elf32_vec)		 tb="$tb elf32-mt.lo elf32.lo $elf" ;;
+diff --git a/bfd/configure.ac b/bfd/configure.ac
+index 123934af738..d47f5a06e5f 100644
+--- a/bfd/configure.ac
++++ b/bfd/configure.ac
+@@ -557,6 +557,7 @@ do
+     moxie_elf32_be_vec)		 tb="$tb elf32-moxie.lo elf32.lo $elf" ;;
+     moxie_elf32_le_vec)		 tb="$tb elf32-moxie.lo elf32.lo $elf" ;;
+     pic30_elf32_vec)		 tb="$tb elf32-pic30.lo elf32.lo $elf" ;;
++    c28x_elf32_vec)		 tb="$tb elf32-c28x.lo elf32.lo $elf" ;;
+     msp430_elf32_vec)		 tb="$tb elf32-msp430.lo elf32.lo $elf" ;;
+     msp430_elf32_ti_vec)	 tb="$tb elf32-msp430.lo elf32.lo $elf" ;;
+     mt_elf32_vec)		 tb="$tb elf32-mt.lo elf32.lo $elf" ;;
+diff --git a/bfd/cpu-c28x.c b/bfd/cpu-c28x.c
+new file mode 100644
+index 00000000000..5f6aede3829
+--- /dev/null
++++ b/bfd/cpu-c28x.c
+@@ -0,0 +1,60 @@
++/* BFD support for the TI TMS320C28x (C2000).
++   Copyright (C) 2026 Free Software Foundation, Inc.
++
++   This file is part of BFD, the Binary File Descriptor library.
++
++   This program is free software; you can redistribute it and/or modify
++   it under the terms of the GNU General Public License as published by
++   the Free Software Foundation; either version 3 of the License, or
++   (at your option) any later version.
++
++   This program is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++   GNU General Public License for more details.
++
++   You should have received a copy of the GNU General Public License
++   along with this program; if not, write to the Free Software
++   Foundation, Inc., 51 Franklin Street - Fifth Floor, Boston,
++   MA 02110-1301, USA.  */
++
++#include "sysdep.h"
++#include "bfd.h"
++#include "libbfd.h"
++
++/* Accept the names debug servers report: Renode says "c2000".  */
++
++static bool
++c28x_scan (const bfd_arch_info_type *info, const char *string)
++{
++  static const char *const names[] = {
++    "c28x", "c2000", "tms320c28x", "tms320c28xx", "c28"
++  };
++
++  if (bfd_default_scan (info, string))
++    return true;
++  for (size_t i = 0; i < sizeof (names) / sizeof (names[0]); i++)
++    if (strcasecmp (string, names[i]) == 0)
++      return true;
++  return false;
++}
++
++/* GDB uses octet addresses: byte address = 2 * C28x word address.  */
++
++const bfd_arch_info_type bfd_c28x_arch =
++{
++  16,			/* Bits in a word.  */
++  32,			/* Bits in an address.  */
++  8,			/* Bits in a byte.  */
++  bfd_arch_c28x,	/* Architecture number.  */
++  bfd_mach_c28x,	/* Machine number.  */
++  "c28x",		/* Arch name.  */
++  "c28x",		/* Printable name.  */
++  1,			/* Section alignment power.  */
++  true,			/* The one and only.  */
++  bfd_default_compatible,
++  c28x_scan,
++  bfd_arch_default_fill,
++  NULL,
++  0
++};
+diff --git a/bfd/elf32-c28x.c b/bfd/elf32-c28x.c
+new file mode 100644
+index 00000000000..3fa07c63b5e
+--- /dev/null
++++ b/bfd/elf32-c28x.c
+@@ -0,0 +1,78 @@
++/* TI TMS320C28x (C2000) ELF support for BFD.
++   Copyright (C) 2026 Free Software Foundation, Inc.
++
++   This file is part of BFD, the Binary File Descriptor library.
++
++   This program is free software; you can redistribute it and/or modify
++   it under the terms of the GNU General Public License as published by
++   the Free Software Foundation; either version 3 of the License, or
++   (at your option) any later version.
++
++   This program is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++   GNU General Public License for more details.
++
++   You should have received a copy of the GNU General Public License
++   along with this program; if not, write to the Free Software
++   Foundation, Inc., 51 Franklin Street - Fifth Floor, Boston,
++   MA 02110-1301, USA.  */
++
++/* This backend reads executables for GDB.  It does not link.
++
++   The C28x addresses 16-bit words.  GDB, like Renode's C2000 bus, sees
++   8-bit bytes at byte address = 2 * word address.  TI's tools write COFF
++   or word-addressed ELF; contrib/c28x_c2prog_interop/scripts/
++   c28x_coff_to_elf.py in OpenOCD converts a TI .out, DWARF included, to
++   the byte-addressed ELF this backend reads.  */
++
++#include "sysdep.h"
++#include "bfd.h"
++#include "libbfd.h"
++#include "elf-bfd.h"
++#include "elf/common.h"
++
++static reloc_howto_type c28x_elf_howto_table[] =
++{
++  HOWTO (0, 0, 0, 0, false, 0, complain_overflow_dont,
++	 bfd_elf_generic_reloc, "R_C28X_NONE", false, 0, 0, false),
++};
++
++static reloc_howto_type *
++c28x_reloc_type_lookup (bfd *abfd ATTRIBUTE_UNUSED,
++			bfd_reloc_code_real_type code)
++{
++  if (code == BFD_RELOC_NONE)
++    return &c28x_elf_howto_table[0];
++  return NULL;
++}
++
++static reloc_howto_type *
++c28x_reloc_name_lookup (bfd *abfd ATTRIBUTE_UNUSED, const char *r_name)
++{
++  if (strcasecmp (c28x_elf_howto_table[0].name, r_name) == 0)
++    return &c28x_elf_howto_table[0];
++  return NULL;
++}
++
++static bool
++c28x_info_to_howto_rela (bfd *abfd ATTRIBUTE_UNUSED, arelent *cache_ptr,
++			 Elf_Internal_Rela *dst ATTRIBUTE_UNUSED)
++{
++  cache_ptr->howto = &c28x_elf_howto_table[0];
++  return true;
++}
++
++#define ELF_ARCH		bfd_arch_c28x
++#define ELF_MACHINE_CODE	EM_TI_C2000
++#define ELF_MAXPAGESIZE		0x2
++
++#define TARGET_LITTLE_SYM	c28x_elf32_vec
++#define TARGET_LITTLE_NAME	"elf32-c28x"
++
++#define elf_info_to_howto			c28x_info_to_howto_rela
++#define elf_info_to_howto_rel			c28x_info_to_howto_rela
++#define bfd_elf32_bfd_reloc_type_lookup		c28x_reloc_type_lookup
++#define bfd_elf32_bfd_reloc_name_lookup		c28x_reloc_name_lookup
++
++#include "elf32-target.h"
+diff --git a/bfd/po/SRC-POTFILES.in b/bfd/po/SRC-POTFILES.in
+index f7ea52eecb8..7c054e14dcc 100644
+--- a/bfd/po/SRC-POTFILES.in
++++ b/bfd/po/SRC-POTFILES.in
+@@ -89,6 +89,7 @@ cpu-mips.c
+ cpu-mmix.c
+ cpu-moxie.c
+ cpu-pic30.c
++cpu-c28x.c
+ cpu-msp430.c
+ cpu-mt.c
+ cpu-nds32.c
+@@ -197,6 +198,7 @@ elf32-microblaze.c
+ elf32-mips.c
+ elf32-moxie.c
+ elf32-pic30.c
++elf32-c28x.c
+ elf32-msp430.c
+ elf32-mt.c
+ elf32-nds32.c
+diff --git a/bfd/targets.c b/bfd/targets.c
+index 16ebfeaca0a..720f4d3e043 100644
+--- a/bfd/targets.c
++++ b/bfd/targets.c
+@@ -826,6 +826,7 @@ extern const bfd_target mn10300_elf32_vec;
+ extern const bfd_target moxie_elf32_be_vec;
+ extern const bfd_target moxie_elf32_le_vec;
+ extern const bfd_target pic30_elf32_vec;
++extern const bfd_target c28x_elf32_vec;
+ extern const bfd_target msp430_elf32_vec;
+ extern const bfd_target msp430_elf32_ti_vec;
+ extern const bfd_target mt_elf32_vec;
+@@ -1204,6 +1205,7 @@ static const bfd_target * const _bfd_target_vector[] =
+ 	&moxie_elf32_be_vec,
+ 	&moxie_elf32_le_vec,
+ 	&pic30_elf32_vec,
++	&c28x_elf32_vec,
+ 
+ 	&msp430_elf32_vec,
+ 	&msp430_elf32_ti_vec,
+diff --git a/config.sub b/config.sub
+index d2d8306b347..dcd1bdb1e16 100755
+--- a/config.sub
++++ b/config.sub
+@@ -1225,6 +1225,7 @@ case $cpu-$vendor in
+ 			| nds32 | nds32le | nds32be \
+ 			| nfp \
+ 			| pic30 \
++			| c28x \
+ 			| nios | nios2 | nios2eb | nios2el \
+ 			| none | np1 | ns16k | ns32k | nvptx \
+ 			| open8 \
+-- 
+2.43.0
+

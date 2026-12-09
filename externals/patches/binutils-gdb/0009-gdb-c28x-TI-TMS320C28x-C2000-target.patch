@@ -1,0 +1,531 @@
+From 2beea70acf1172c7b405374699f9237f906843e5 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Iv=C3=A1nyi=20L=C3=A1szl=C3=B3?= <k9eqto@gmail.com>
+Date: Wed, 9 Dec 2026 04:32:25 +0100
+Subject: [PATCH 9/9] gdb: c28x, TI TMS320C28x (C2000) target
+
+Byte-addressed C28x port: registers in Renode/OpenOCD order with a
+target description, word pointers doubled, 16-bit registers, TI DWARF
+register numbers, CFI and fallback unwinders (caller PC from RPC),
+ESTOP0 breakpoints, return values in ACC/XAR4/R0H.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ gdb/Makefile.in   |   1 +
+ gdb/c28x-tdep.c   | 477 ++++++++++++++++++++++++++++++++++++++++++++++
+ gdb/configure.tgt |   4 +
+ 3 files changed, 482 insertions(+)
+ create mode 100644 gdb/c28x-tdep.c
+
+diff --git a/gdb/Makefile.in b/gdb/Makefile.in
+index e0ca34fc11a..e804f42c541 100644
+--- a/gdb/Makefile.in
++++ b/gdb/Makefile.in
+@@ -861,6 +861,7 @@ ALL_TARGET_OBS = \
+ 	or1k-linux-tdep.o \
+ 	or1k-tdep.o \
+ 	pic30-tdep.o \
++	c28x-tdep.o \
+ 	ppc-fbsd-tdep.o \
+ 	ppc-linux-tdep.o \
+ 	ppc-netbsd-tdep.o \
+diff --git a/gdb/c28x-tdep.c b/gdb/c28x-tdep.c
+new file mode 100644
+index 00000000000..8cc50080908
+--- /dev/null
++++ b/gdb/c28x-tdep.c
+@@ -0,0 +1,477 @@
++/* Target-dependent code for the TI TMS320C28x (C2000).
++
++   Copyright (C) 2026 Free Software Foundation, Inc.
++
++   This file is part of GDB.
++
++   This program is free software; you can redistribute it and/or modify
++   it under the terms of the GNU General Public License as published by
++   the Free Software Foundation; either version 3 of the License, or
++   (at your option) any later version.
++
++   This program is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++   GNU General Public License for more details.
++
++   You should have received a copy of the GNU General Public License
++   along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
++
++/* Addresses.  The C28x addresses 16-bit words.  GDB sees 8-bit bytes at
++
++     byte address = 2 * word address
++
++   the layout of Renode's C2000 bus and of OpenOCD's C28x GDB proxy in its
++   "c28x" profile, and the one contrib/c28x_c2prog_interop/scripts/
++   c28x_coff_to_elf.py in OpenOCD gives a TI executable and its DWARF.
++   The PC register holds the byte address.  Every other address register
++   (XARn, SP, RPC) and every pointer in memory holds a word address, so
++   pointer_to_address doubles it.  DWARF register-relative locations read
++   registers as pointers, so they double too.
++
++   The stack grows upward.  LCR pushes RPC and loads it with the return
++   address; LRETR returns through RPC.  TI's CFI names RPC as the
++   return-address column with the caller's RPC saved at the CFA, so the
++   caller's PC is this frame's RPC.  An interrupt saves 14 words of
++   context and leaves RPC alone; the converter describes those frames in
++   CFI.  */
++
++#include "arch-utils.h"
++#include "dis-asm.h"
++#include "disasm.h"
++#include "dwarf2/frame.h"
++#include "frame-base.h"
++#include "frame-unwind.h"
++#include "gdbcore.h"
++#include "gdbtypes.h"
++#include "inferior.h"
++#include "objfiles.h"
++#include "regcache.h"
++#include "symtab.h"
++#include "target-descriptions.h"
++#include "value.h"
++#include "gdbarch.h"
++
++/* Register numbers: the order of Renode's C2000 GDB feature
++   org.gnu.gdb.c28x.core.  */
++
++enum c28x_regnum
++{
++  C28X_XAR0_REGNUM = 0,
++  C28X_XAR4_REGNUM = 4,
++  C28X_XAR7_REGNUM = 7,
++  C28X_ACC_REGNUM,
++  C28X_P_REGNUM,
++  C28X_XT_REGNUM,
++  C28X_SP_REGNUM,
++  C28X_DP_REGNUM,
++  C28X_ST0_REGNUM,
++  C28X_ST1_REGNUM,
++  C28X_IER_REGNUM,
++  C28X_IFR_REGNUM,
++  C28X_DBGIER_REGNUM,
++  C28X_PC_REGNUM,
++  C28X_RPC_REGNUM,
++  C28X_R0H_REGNUM,
++  C28X_R7H_REGNUM = C28X_R0H_REGNUM + 7,
++  C28X_STF_REGNUM,
++  C28X_RB_REGNUM,
++  C28X_NUM_REGS
++};
++
++static const char *const c28x_register_names[C28X_NUM_REGS] =
++{
++  "xar0", "xar1", "xar2", "xar3", "xar4", "xar5", "xar6", "xar7",
++  "acc", "p", "xt", "sp", "dp", "st0", "st1", "ier", "ifr", "dbgier",
++  "pc", "rpc",
++  "r0h", "r1h", "r2h", "r3h", "r4h", "r5h", "r6h", "r7h",
++  "stf", "rb"
++};
++
++struct c28x_gdbarch_tdep : gdbarch_tdep_base
++{
++  /* Type of the PC register: a pointer that already holds a byte
++     address.  */
++  struct type *code_ptr_type = nullptr;
++};
++
++/* The description Renode reports; used when the target sends none.  */
++
++static const struct target_desc *
++c28x_default_tdesc (void)
++{
++  static target_desc_up tdesc;
++
++  if (tdesc == nullptr)
++    {
++      tdesc = allocate_target_description ();
++      set_tdesc_architecture (tdesc.get (), "c28x");
++      tdesc_feature *f = tdesc_create_feature (tdesc.get (),
++					       "org.gnu.gdb.c28x.core");
++      for (int i = 0; i < C28X_NUM_REGS; i++)
++	{
++	  int bits = (i >= C28X_SP_REGNUM && i <= C28X_DBGIER_REGNUM) ? 16 : 32;
++	  const char *type = (i == C28X_PC_REGNUM ? "code_ptr"
++			      : i >= C28X_R0H_REGNUM && i <= C28X_R7H_REGNUM
++			      ? "ieee_single" : bits == 16 ? "uint16" : "uint32");
++
++	  tdesc_create_reg (f, c28x_register_names[i], i, 1,
++			    i >= C28X_R0H_REGNUM ? "float" : "general",
++			    bits, type);
++	}
++    }
++  return tdesc.get ();
++}
++
++static const char *
++c28x_register_name (struct gdbarch *gdbarch, int regnum)
++{
++  return c28x_register_names[regnum];
++}
++
++static struct type *
++c28x_register_type (struct gdbarch *gdbarch, int regnum)
++{
++  c28x_gdbarch_tdep *tdep = gdbarch_tdep<c28x_gdbarch_tdep> (gdbarch);
++  const struct builtin_type *bt = builtin_type (gdbarch);
++
++  if (regnum == C28X_PC_REGNUM)
++    return tdep->code_ptr_type;
++  if (regnum >= C28X_SP_REGNUM && regnum <= C28X_DBGIER_REGNUM)
++    return bt->builtin_uint16;
++  if (regnum == C28X_ACC_REGNUM || regnum == C28X_P_REGNUM
++      || regnum == C28X_XT_REGNUM)
++    return bt->builtin_int32;
++  if (regnum >= C28X_R0H_REGNUM && regnum <= C28X_R7H_REGNUM)
++    return bt->builtin_float;
++  return bt->builtin_uint32;
++}
++
++/* TI's DWARF register numbers (from DW_TAG_TI_assign_register).  The
++   16-bit halves AL/AH, PL/PH, ARn and T map to their 32-bit registers.  */
++
++static int
++c28x_dwarf_reg_to_regnum (struct gdbarch *gdbarch, int reg)
++{
++  if (reg >= 0 && reg <= 1)
++    return C28X_ACC_REGNUM;
++  if (reg >= 2 && reg <= 3)
++    return C28X_P_REGNUM;
++  if (reg >= 4 && reg <= 19)
++    return C28X_XAR0_REGNUM + (reg - 4) / 2;
++  switch (reg)
++    {
++    case 20: return C28X_SP_REGNUM;
++    case 21: case 22: return C28X_XT_REGNUM;
++    case 23: return C28X_ST0_REGNUM;
++    case 24: return C28X_ST1_REGNUM;
++    case 25: return C28X_PC_REGNUM;
++    case 26: return C28X_RPC_REGNUM;
++    case 29: return C28X_DP_REGNUM;
++    case 36: return C28X_IFR_REGNUM;
++    case 37: return C28X_IER_REGNUM;
++    case 40: return C28X_STF_REGNUM;
++    case 74: return C28X_RB_REGNUM;
++    }
++  if (reg >= 43 && reg <= 71 && (reg - 43) % 4 == 0)
++    return C28X_R0H_REGNUM + (reg - 43) / 4;
++  return -1;
++}
++
++/* Pointers hold word addresses, except the PC register's type, which
++   holds the byte address.  */
++
++static int
++c28x_byte_pointer_p (struct gdbarch *gdbarch, struct type *type)
++{
++  c28x_gdbarch_tdep *tdep = gdbarch_tdep<c28x_gdbarch_tdep> (gdbarch);
++
++  return (type == tdep->code_ptr_type
++	  || type == builtin_type (gdbarch)->builtin_func_ptr);
++}
++
++static CORE_ADDR
++c28x_pointer_to_address (struct gdbarch *gdbarch, struct type *type,
++			 const gdb_byte *buf)
++{
++  CORE_ADDR addr = extract_unsigned_integer (buf, type->length (),
++					     BFD_ENDIAN_LITTLE);
++
++  if (c28x_byte_pointer_p (gdbarch, type))
++    return addr;
++  return (addr * 2) & 0xffffffff;
++}
++
++static void
++c28x_address_to_pointer (struct gdbarch *gdbarch, struct type *type,
++			 gdb_byte *buf, CORE_ADDR addr)
++{
++  if (!c28x_byte_pointer_p (gdbarch, type))
++    addr /= 2;
++  store_unsigned_integer (buf, type->length (), BFD_ENDIAN_LITTLE, addr);
++}
++
++/* SP and the other 16-bit registers read as wider values (DWARF reads SP
++   as a 32-bit pointer): zero-extend.  */
++
++static int
++c28x_convert_register_p (struct gdbarch *gdbarch, int regnum,
++			 struct type *type)
++{
++  return (regnum >= C28X_SP_REGNUM && regnum <= C28X_DBGIER_REGNUM
++	  && type->length () > 2
++	  && (is_integral_type (type) || type->code () == TYPE_CODE_PTR));
++}
++
++static int
++c28x_register_to_value (const frame_info_ptr &frame, int regnum,
++			struct type *type, gdb_byte *to, int *optimizedp,
++			int *unavailablep)
++{
++  gdb_byte buf[2];
++
++  frame_info_ptr next_frame = get_next_frame_sentinel_okay (frame);
++
++  if (!get_frame_register_bytes (next_frame, regnum, 0,
++				 gdb::make_array_view (buf, 2),
++				 optimizedp, unavailablep))
++    return 0;
++  store_unsigned_integer (to, type->length (), BFD_ENDIAN_LITTLE,
++			  extract_unsigned_integer (buf, 2, BFD_ENDIAN_LITTLE));
++  *optimizedp = *unavailablep = 0;
++  return 1;
++}
++
++static void
++c28x_value_to_register (const frame_info_ptr &frame, int regnum,
++			struct type *type, const gdb_byte *from)
++{
++  gdb_byte buf[2];
++
++  store_unsigned_integer (buf, 2, BFD_ENDIAN_LITTLE,
++			  extract_unsigned_integer (from, type->length (),
++						    BFD_ENDIAN_LITTLE));
++  put_frame_register (get_next_frame_sentinel_okay (frame), regnum,
++		      gdb::make_array_view (buf, 2));
++}
++
++/* ESTOP0.  */
++
++constexpr gdb_byte c28x_break_insn[] = { 0x25, 0x76 };
++
++typedef BP_MANIPULATION (c28x_break_insn) c28x_breakpoint;
++
++static CORE_ADDR
++c28x_skip_prologue (struct gdbarch *gdbarch, CORE_ADDR pc)
++{
++  CORE_ADDR func_addr;
++
++  if (find_pc_partial_function (pc, NULL, &func_addr, NULL))
++    {
++      CORE_ADDR post = skip_prologue_using_sal (gdbarch, func_addr);
++
++      if (post != 0)
++	return std::max (pc, post);
++    }
++  return pc;
++}
++
++/* Frames.  The caller's PC is 2 * this frame's RPC.  The caller's SP
++   (in words) is CFA / 2; the converter states that in the CIE, since the
++   CFA is not available while GDB builds the frame.  */
++
++static struct value *
++c28x_dwarf2_prev_register (const frame_info_ptr &this_frame,
++			   void **this_cache, int regnum)
++{
++  if (regnum == C28X_PC_REGNUM)
++    {
++      ULONGEST rpc = get_frame_register_unsigned (this_frame,
++						  C28X_RPC_REGNUM);
++
++      return frame_unwind_got_constant (this_frame, regnum,
++					(rpc & 0x3fffff) * 2);
++    }
++  internal_error (_("Unexpected register %d"), regnum);
++}
++
++static void
++c28x_dwarf2_init_reg (struct gdbarch *gdbarch, int regnum,
++		      struct dwarf2_frame_state_reg *reg,
++		      const frame_info_ptr &this_frame)
++{
++  if (regnum == C28X_PC_REGNUM)
++    {
++      reg->how = DWARF2_FRAME_REG_FN;
++      reg->loc.fn = c28x_dwarf2_prev_register;
++    }
++}
++
++/* Code without CFI (reset and start-up code, assembly): the outermost
++   frame.  */
++
++static enum unwind_stop_reason
++c28x_fallback_stop_reason (const frame_info_ptr &this_frame, void **this_cache)
++{
++  return UNWIND_OUTERMOST;
++}
++
++static void
++c28x_fallback_this_id (const frame_info_ptr &this_frame, void **this_cache,
++		       struct frame_id *this_id)
++{
++  CORE_ADDR func = get_frame_func (this_frame);
++
++  if (func == 0)
++    func = get_frame_pc (this_frame);
++  *this_id = frame_id_build (get_frame_register_unsigned (this_frame,
++							  C28X_SP_REGNUM) * 2,
++			     func);
++}
++
++static struct value *
++c28x_fallback_prev_register (const frame_info_ptr &this_frame,
++			     void **this_cache, int regnum)
++{
++  return frame_unwind_got_optimized (this_frame, regnum);
++}
++
++static const struct frame_unwind c28x_fallback_unwind = {
++  "c28x outermost",
++  NORMAL_FRAME,
++  c28x_fallback_stop_reason,
++  c28x_fallback_this_id,
++  c28x_fallback_prev_register,
++  NULL,
++  default_frame_sniffer
++};
++
++/* Return values: 16- and 32-bit integers in ACC (AL), pointers in XAR4,
++   float in R0H with the FPU (TI's EABI and COFF ABI for -v28 --float_support
++   fpu32), larger values through memory.  */
++
++static enum return_value_convention
++c28x_return_value (struct gdbarch *gdbarch, struct value *function,
++		   struct type *valtype, struct regcache *regcache,
++		   gdb_byte *readbuf, const gdb_byte *writebuf)
++{
++  int len = valtype->length ();
++  int regnum = C28X_ACC_REGNUM;
++  gdb_byte buf[4];
++
++  if (len > 4 || valtype->code () == TYPE_CODE_STRUCT
++      || valtype->code () == TYPE_CODE_UNION
++      || valtype->code () == TYPE_CODE_ARRAY)
++    return RETURN_VALUE_STRUCT_CONVENTION;
++  if (valtype->code () == TYPE_CODE_PTR)
++    regnum = C28X_XAR4_REGNUM;
++  else if (valtype->code () == TYPE_CODE_FLT)
++    regnum = C28X_R0H_REGNUM;
++
++  if (readbuf != NULL)
++    {
++      regcache->cooked_read (regnum, buf);
++      memcpy (readbuf, buf, len);
++    }
++  if (writebuf != NULL)
++    {
++      memset (buf, 0, sizeof buf);
++      memcpy (buf, writebuf, len);
++      regcache->cooked_write (regnum, buf);
++    }
++  return RETURN_VALUE_REGISTER_CONVENTION;
++}
++
++static struct gdbarch *
++c28x_gdbarch_init (struct gdbarch_info info, struct gdbarch_list *arches)
++{
++  const struct target_desc *tdesc = info.target_desc;
++
++  if (!tdesc_has_registers (tdesc))
++    tdesc = c28x_default_tdesc ();
++  const struct tdesc_feature *feature
++    = tdesc_find_feature (tdesc, "org.gnu.gdb.c28x.core");
++  if (feature == NULL)
++    return NULL;
++  tdesc_arch_data_up tdesc_data = tdesc_data_alloc ();
++  for (int i = 0; i < C28X_NUM_REGS; i++)
++    if (!tdesc_numbered_register (feature, tdesc_data.get (), i,
++				  c28x_register_names[i]))
++      return NULL;
++
++  arches = gdbarch_list_lookup_by_info (arches, &info);
++  if (arches != NULL)
++    return arches->gdbarch;
++
++  gdbarch *gdbarch
++    = gdbarch_alloc (&info, gdbarch_tdep_up (new c28x_gdbarch_tdep));
++  c28x_gdbarch_tdep *tdep = gdbarch_tdep<c28x_gdbarch_tdep> (gdbarch);
++
++  type_allocator alloc (gdbarch);
++  struct type *void_type
++    = alloc.new_type (TYPE_CODE_VOID, TARGET_CHAR_BIT, "void");
++  struct type *func_type = make_function_type (void_type, NULL);
++  tdep->code_ptr_type = init_pointer_type (alloc, 32, "code_ptr", func_type);
++
++  /* TI's C28x types; DWARF gives the program's own.  char is 16 bits on
++     the target, which GDB cannot express here.  */
++  set_gdbarch_short_bit (gdbarch, 16);
++  set_gdbarch_int_bit (gdbarch, 16);
++  set_gdbarch_long_bit (gdbarch, 32);
++  set_gdbarch_long_long_bit (gdbarch, 64);
++  set_gdbarch_ptr_bit (gdbarch, 32);
++  set_gdbarch_addr_bit (gdbarch, 32);
++  set_gdbarch_wchar_bit (gdbarch, 16);
++  set_gdbarch_wchar_signed (gdbarch, 0);
++  set_gdbarch_float_bit (gdbarch, 32);
++  set_gdbarch_float_format (gdbarch, floatformats_ieee_single);
++  set_gdbarch_double_bit (gdbarch, 32);
++  set_gdbarch_double_format (gdbarch, floatformats_ieee_single);
++  set_gdbarch_long_double_bit (gdbarch, 64);
++  set_gdbarch_long_double_format (gdbarch, floatformats_ieee_double);
++
++  set_gdbarch_num_regs (gdbarch, C28X_NUM_REGS);
++  set_gdbarch_sp_regnum (gdbarch, C28X_SP_REGNUM);
++  set_gdbarch_pc_regnum (gdbarch, C28X_PC_REGNUM);
++  set_gdbarch_register_name (gdbarch, c28x_register_name);
++  set_gdbarch_register_type (gdbarch, c28x_register_type);
++  set_gdbarch_dwarf2_reg_to_regnum (gdbarch, c28x_dwarf_reg_to_regnum);
++  set_gdbarch_convert_register_p (gdbarch, c28x_convert_register_p);
++  set_gdbarch_register_to_value (gdbarch, c28x_register_to_value);
++  set_gdbarch_value_to_register (gdbarch, c28x_value_to_register);
++
++  set_gdbarch_pointer_to_address (gdbarch, c28x_pointer_to_address);
++  set_gdbarch_address_to_pointer (gdbarch, c28x_address_to_pointer);
++
++  set_gdbarch_return_value (gdbarch, c28x_return_value);
++  set_gdbarch_skip_prologue (gdbarch, c28x_skip_prologue);
++  set_gdbarch_inner_than (gdbarch, core_addr_greaterthan);
++  set_gdbarch_frame_args_skip (gdbarch, 0);
++
++  set_gdbarch_breakpoint_kind_from_pc (gdbarch,
++				       c28x_breakpoint::kind_from_pc);
++  set_gdbarch_sw_breakpoint_from_kind (gdbarch,
++				       c28x_breakpoint::bp_from_kind);
++  set_gdbarch_decr_pc_after_break (gdbarch, 0);
++
++  tdesc_use_registers (gdbarch, tdesc, std::move (tdesc_data));
++  /* Keep our types: PC holds a byte address, the rest word values.  */
++  set_gdbarch_register_type (gdbarch, c28x_register_type);
++
++  /* Disassembly uses the default printer from opcodes (print_insn_c28x).
++     The stubs single-step in hardware.  */
++
++  dwarf2_frame_set_init_reg (gdbarch, c28x_dwarf2_init_reg);
++  dwarf2_append_unwinders (gdbarch);
++  frame_unwind_append_unwinder (gdbarch, &c28x_fallback_unwind);
++  frame_base_append_sniffer (gdbarch, dwarf2_frame_base_sniffer);
++
++  return gdbarch;
++}
++
++void _initialize_c28x_tdep ();
++void
++_initialize_c28x_tdep ()
++{
++  gdbarch_register (bfd_arch_c28x, c28x_gdbarch_init);
++}
+diff --git a/gdb/configure.tgt b/gdb/configure.tgt
+index 55719c064a0..c0b0435ab1a 100644
+--- a/gdb/configure.tgt
++++ b/gdb/configure.tgt
+@@ -226,6 +226,10 @@ pic30-*-*)
+ 	# Target: Microchip dsPIC30F/dsPIC33F/PIC24
+ 	gdb_target_obs="pic30-tdep.o"
+ 	;;
++c28x-*-*)
++	# Target: TI TMS320C28x (C2000)
++	gdb_target_obs="c28x-tdep.o"
++	;;
+ 
+ bfin-*-*linux*)
+ 	# Target: Blackfin Linux
+-- 
+2.43.0
+
