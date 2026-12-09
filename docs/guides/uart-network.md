@@ -72,6 +72,33 @@ bad CRCs flagged) and can be exported as a pcap. Bindings with `machine: <node>`
 registers. Run uses the newest build. Keep `step_seconds` long (50 ms): each step runs all nodes; frames keep
 their own times.
 
+## Several servers
+
+One Renode stops scaling at some node count: every node is a host thread, and all of them meet at each
+synchronisation point. `servers:` splits the network into shards, one Renode each, on this machine or on others:
+
+```yaml
+listen: 192.168.1.10:47800           # where the other servers reach this machine (default: 127.0.0.1, any port)
+servers:                             # or just `servers: 4` for four local shards
+  - {name: a, nodes: 62}             # a local Renode with the first 62 nodes
+  - {name: b, nodes: 62, ssh: user@lab2, python: /opt/embeddyn/bin/python}
+  - {name: c, manual: true}          # the rest; `run` prints the command to start it by hand
+```
+
+`run` is then the coordinator. Each server runs an agent (`python -m embeddyn.mechatronics.uartnet shard`) that
+fetches the network file and the firmware from the coordinator, so a remote server needs only embeddyn and Renode
+(`RENODE_BIN`), no project files. At every synchronisation point each shard reports the bytes its nodes sent and
+receives the bytes of the others, so no server runs ahead by more than a quantum and the line behaves as in one
+Renode: the same bytes in the same order (checked with 124 nodes on 2, 4 and 6 shards). The merged traffic goes to
+the usual tap file: `monitor`, `stop`, the statistics and the frame log work unchanged.
+
+- `ssh:` starts the agent over SSH (key login, `BatchMode`); `manual: true` waits for you to start it.
+- The link is plain TCP with a per-run token: use it on a trusted network or through an SSH tunnel.
+- `line:` impairments act inside a shard only. `deploy` into a running split network is not supported: stop,
+  then run again.
+- On one host, shards already help a little (124 nodes, 1 s of virtual time: 47 s in one Renode, 31 s in four);
+  the real gain comes from more hosts, each with its own cores.
+
 ## Timing and limits
 
 - Renode runs the nodes in lock-step quanta; a byte reaches the other nodes at their next synchronisation point.
@@ -80,7 +107,7 @@ their own times.
 - The MSPM0 UART model receives at most one character per character time (`PaceReceive`, default on), as a real
   UART does; enable the 4-entry FIFO in firmware (`DL_UART_Main_enableFIFOs`).
 - Nodes should sleep (`__WFI()`) between events: busy-wait firmware costs host CPU for every node. With the
-  example, 124 nodes need about 1 GB of RAM, 20 s to load and run about 110 times slower than real time on a
-  12-core host (one poll round of 123 nodes, 0.24 s of virtual time, in about 25 s).
+  example, 124 nodes need about 1 GB of RAM, 15 s to load and run about 55 times slower than real time on a
+  12-core host (one poll round of 123 nodes, 0.24 s of virtual time, in about 13 s).
 - The hub has no collisions: two nodes talking at once interleave their bytes at the receivers. Protocols must
   keep one talker at a time (polling, tokens, time slots), as on RS-485.
