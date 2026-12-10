@@ -30,6 +30,22 @@ GECKODRIVER=/snap/bin/geckodriver python tools/docs/capture_lab.py http://127.0.
 
 `capture_lab.py` drives a headless Firefox through Selenium: it opens the example projects, runs them, switches views and saves `docs/images/lab-*.png` at 1600×980. Absolute paths on screen are rewritten relative to the embeddyn root before each shot.
 
+## Retake the FPGA tutorial's screenshots and video
+
+```bash
+embeddyn mechatronics gui --port 8710 &
+CHROME=/usr/bin/chromium node tools/docs/fpga_spi_tutorial.mjs http://127.0.0.1:8710/ --out docs
+```
+
+`fpga_spi_tutorial.mjs` walks through [An FPGA beside an MCU on SPI](fpga-mcu-spi.md) in a headless Chrome: it
+saves `docs/images/fpga-spi-*.png` and records `docs/embeddyn-tutorial/video/embeddyn-fpga-spi-tutorial.mp4` with
+its subtitle file (`--no-video` takes the screenshots only). It needs Node 22 or newer, Chrome or Chromium and
+ffmpeg, and no npm packages; the Lab needs the tools the guide lists, and the designer's projects folder must hold
+`spartan6-spi-bridge/project.ohdl.json`. The helper behind it, `tools/docs/capture.mjs`, drives Chrome over its
+debugging protocol and draws the pointer, the captions and the title cards into the page; waits (a build, a run)
+are shortened in the video. `CAPTURE_HIDE="/home/me/embeddyn=embeddyn,/home/me=~"` rewrites the folders of
+your computer where the Lab shows them (text only, longest first).
+
 ## Writing conventions
 
 * **Tutorials** are step-by-step and end with a result the reader can check. **Theory** pages explain how and why, with equations. **Guides** solve one task. **Reference** pages list every option.

@@ -43,6 +43,7 @@ embeddyn = [
     "local/static/*",
     "local/assets/*",
     "mechatronics/gui/static/*",
+    "mechatronics/fpga/runtime/*",
     "mechatronics/importer/*.yaml",
 ]
 

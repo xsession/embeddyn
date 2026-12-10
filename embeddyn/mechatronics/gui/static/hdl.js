@@ -7,8 +7,12 @@ const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
 let status = null;
 let busy = false;
+let listed = false;
+let side = false;           // the setup panel shown while the designer runs
+let chosen = '';            // the saved project the frame opens (the Project list)
 
-const address = (s) => `${s.url}?theme=dark&workspace=${encodeURIComponent($('hdl-view').value)}`;
+const address = (s) => `${s.url}?theme=dark&workspace=${encodeURIComponent($('hdl-view').value)}`
+  + (chosen ? `&project=${encodeURIComponent(chosen)}` : '');
 
 function render() {
   const s = status;
@@ -22,6 +26,10 @@ function render() {
   $('hdl-stop').disabled = busy || !s.running;
   $('hdl-reload').disabled = !s.running;
   $('hdl-open').disabled = !s.running;
+  $('hdl-project').disabled = !s.running;
+  $('hdl-emulate').disabled = busy || !s.running || !$('hdl-project').value;
+  if (s.running && !listed) projects();
+  if (!s.running) listed = false;
   const frame = $('hdl-frame');
   if (s.running && frame.dataset.src !== s.url) {
     frame.dataset.src = s.url;
@@ -32,6 +40,7 @@ function render() {
     frame.src = 'about:blank';
   }
   $('hdl-empty').classList.toggle('hidden', s.running);
+  document.querySelector('.hdl-body').classList.toggle('wide', s.running && !side);   // running: the frame takes the width
   $('hdl-setup').innerHTML = `
     <table class="kv">
       <tr><td>Source</td><td><code>${esc(s.path || 'not found')}</code></td></tr>
@@ -46,6 +55,35 @@ function render() {
     ${s.available && s.missing.length ? `<p class="note">Build it once in its folder: <code>${esc(s.build)}</code>, then
       <b>Check again</b>. Simulation and the FPGA flow need OSS CAD Suite (<code>OSS_CAD_SUITE_ROOT</code>).</p>` : ''}`;
   $('hdl-log').textContent = (s.log || []).join('\n');
+}
+
+// the projects saved in the designer, for "Use in the Lab"
+async function projects() {
+  listed = true;
+  const select = $('hdl-project');
+  const before = select.value;
+  try {
+    const found = (await api('hdl/projects', {})).projects;
+    select.innerHTML = found.map((p) => `<option value="${esc(p.path)}">${esc(p.path.replace(/\/?project\.ohdl\.json$/, '') || p.name || p.path)}</option>`).join('');
+    select.innerHTML = '<option value="">(as last left)</option>' + select.innerHTML;
+    select.value = found.some((p) => p.path === before) ? before : '';
+  } catch (error) {
+    select.innerHTML = '';
+  }
+  $('hdl-emulate').disabled = busy || !status?.running || !select.value;
+}
+
+async function emulate() {
+  busy = true;
+  render();
+  try {
+    const r = await api('hdl/emulation', { project: $('hdl-project').value });
+    toast(`${r.name} (${r.top}, ${r.model} model) is the FPGA of new FPGA boards: drop "${r.boards[0]}" from Dev boards`);
+  } catch (error) {
+    toast(error.message, true);
+  }
+  busy = false;
+  render();
 }
 
 async function refresh(full = false) {
@@ -76,8 +114,16 @@ function init() {
   $('hdl-start').onclick = () => run('start', 'OpenHDL Designer started');
   $('hdl-stop').onclick = () => run('stop');
   $('hdl-check').onclick = () => refresh(true);
+  $('hdl-side').onclick = () => { side = !side; render(); };
   $('hdl-reload').onclick = () => { if (status?.running) $('hdl-frame').src = address(status); };
   $('hdl-view').onchange = () => { if (status?.running) $('hdl-frame').src = address(status); };
+  $('hdl-project').onfocus = projects;
+  $('hdl-project').onchange = () => {              // the designer shows the chosen project
+    chosen = $('hdl-project').value;
+    if (status?.running) $('hdl-frame').src = address(status);
+    render();
+  };
+  $('hdl-emulate').onclick = emulate;
   $('hdl-open').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === 'hdl') refresh(); });
   if ($('ws-hdl').classList.contains('active')) refresh();

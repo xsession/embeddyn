@@ -132,7 +132,14 @@ constraint files, simulation with a wave window, and a build flow (Yosys, nextpn
 viewer. Its **Debug** view runs a design on an emulator (the built bitstream decoded to a model) or on the
 physical FPGA (openFPGALoader, with a generated probe to read and force pins); one switch changes the target. The
 ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when that is checked out. The Lab runs its built server as a child process (`gui/hdl.py`): **Start** picks a free localhost port and
-shows the designer in the workspace; it stops with the Lab. **Open in** chooses the view it starts in.
+shows the designer in the workspace; it stops with the Lab. **Open in** chooses the view it starts in, **Project**
+opens one of the designer's saved projects, **Setup** shows the setup panel again.
+
+**⇢ Use in the Lab** makes the chosen project the FPGA of the FPGA dev boards (F28069M + Spartan-6) dropped from
+then on: the Lab fetches the project and its generated HDL from the designer and writes them, with a model
+description, into `emulation/` next to the project (`POST /api/hdl/emulation`, `POST /api/hdl/projects`). The
+model is compiled with Verilator at the first run. [An FPGA beside an MCU on SPI](../guides/fpga-mcu-spi.md)
+walks through it.
 
 It has to be built once, in its folder: `corepack pnpm install && corepack pnpm build` (Node 20 or newer). The side
 panel says what is missing.

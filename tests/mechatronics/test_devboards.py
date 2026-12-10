@@ -63,7 +63,9 @@ def test_every_board_is_a_lab_part_with_its_companions(tmp_path):
         assert ports["brd.console"]["kind"] == "event"
         assert set(signals) == set(ports)
         kinds = [c["part"] for c in companions]
-        assert kinds.count("led") == len(b.leds) and kinds.count("switch") == len(b.buttons)
+        design = devboards.fpga_design(b) if b.fpga else None       # an FPGA's pins come as LEDs and switches too
+        assert kinds.count("led") == len(b.leds) + (len(design.outputs) if design else 0)
+        assert kinds.count("switch") == len(b.buttons) + (len(design.inputs) if design else 0)
         assert kinds.count("slider") == len(b.feeds) and kinds.count("display") == len(b.displays)
         assert kinds.count("serial_monitor") == 1
         for c in companions:                              # every companion is wired to one of the board's signals

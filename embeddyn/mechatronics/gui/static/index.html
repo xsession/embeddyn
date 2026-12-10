@@ -663,7 +663,10 @@
     <label class="small">Open in <select id="hdl-view" title="The view the designer opens in">
       <option>Design</option><option>Library</option><option>Component</option><option>Memory</option><option>Pins</option>
       <option>HDL</option><option>Simulation</option><option>Build</option><option>Debug</option><option>Project</option></select></label>
+    <label class="small">Project <select id="hdl-project" disabled title="A project saved in the designer: choosing one opens it in the frame"></select></label>
+    <button id="hdl-emulate" disabled title="Make this project the FPGA of the FPGA boards you drop on the schematic (Dev boards: F28069M + Spartan-6). Save the project in the designer first.">⇢ Use in the Lab</button>
     <span class="spacer"></span>
+    <button id="hdl-side" title="Show or hide the setup panel (source, Node, projects folder, process output)">Setup</button>
     <button id="hdl-check" title="Look for the designer, Node and its build again">Check again</button>
     <button id="hdl-start" class="primary" disabled title="Start the designer (a child process of the Lab, localhost only)">▶ Start</button>
     <button id="hdl-stop" disabled title="Stop the designer">■ Stop</button>

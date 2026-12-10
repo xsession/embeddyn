@@ -244,4 +244,6 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .pins-emu-report { font: 11px/1.5 var(--mono); color: var(--muted); white-space: pre-wrap; word-break: break-all; }
 
 .hdl-body { grid-template-columns: 230px minmax(0, 1fr); }
+.hdl-body.wide { grid-template-columns: minmax(0, 1fr); }   /* the designer running: its frame takes the width */
+.hdl-body.wide .pins-side { display: none; }
 #ws-hdl .ws-toolbar label { display: flex; gap: 4px; align-items: center; margin-left: 10px; }

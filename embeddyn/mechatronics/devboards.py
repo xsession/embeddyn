@@ -48,6 +48,18 @@ class Button:
 
 
 @dataclass(frozen=True)
+class FpgaSlot:
+    """An FPGA beside the MCU: a design (embeddyn.mechatronics.fpga) on one of the MCU's SPI controllers."""
+    design: str                   # the design description, relative to examples/mechatronics
+    controller: str               # the SPI controller in the board file
+    wires: tuple[tuple[str, str], ...] = ()    # FPGA output pin -> GPIO input of the machine, e.g. ("irq", "gpio@25")
+
+    @property
+    def path(self) -> Path:
+        return EXAMPLES / self.design
+
+
+@dataclass(frozen=True)
 class Display:
     name: str
     source: str           # the display model in the board file (Renode peripheral name)
@@ -85,6 +97,7 @@ class DevBoard:
     displays: tuple[Display, ...] = ()
     shields: tuple[str, ...] = ()     # board files loaded on top (shields, add-on boards), without .repl
     feeds: tuple[Feed, ...] = ()
+    fpga: FpgaSlot | None = None
     demo: bool = True             # examples/mechatronics/firmware/devboards/bin/<id>.elf exists
     load: str = "sysbus LoadELF $bin"
     before: tuple[str, ...] = ()  # monitor lines before the program is loaded (boot ROMs)
@@ -103,7 +116,7 @@ class DevBoard:
     @property
     def extras(self) -> Path | None:
         """The generated .repl with the board's display frames and sensor feed (None when it needs none)."""
-        return SCRIPTS / f"{self.id}.repl" if self.displays or self.feeds else None
+        return SCRIPTS / f"{self.id}.repl" if self.displays or self.feeds or self.fpga else None
 
     @property
     def firmware(self) -> Path | None:
@@ -114,6 +127,9 @@ class DevBoard:
 
 
 GREEN, RED, BLUE, ORANGE, YELLOW = "#34c759", "#ff3b30", "#0a84ff", "#ff9f0a", "#ffd60a"
+FPGA_BASE = 0xF0900000     # an FPGA's pin window (SPI.FpgaSpiBridge): output lane k at +4 k, input lane k at +0x100 + 4 k
+fpga_design_for_new_boards: Path | None = None    # a design sent from the HDL workspace: new FPGA boards take it
+
 
 BOARDS: tuple[DevBoard, ...] = (
     DevBoard("nucleo_l476rg", "NUCLEO-L476RG", "STM32L476RG", "st/nucleo_l476rg", "nucleo", "usart2",
@@ -221,6 +237,19 @@ BOARDS: tuple[DevBoard, ...] = (
              firmware_kinds="ELF from cl2000 (--abi=eabi)",
              notes="The demo is built with TI cl2000 and starts from flash through the boot ROM. No user button "
                    "(S1 is reset)."),
+    DevBoard("launchxl_f28069m_fpga", "F28069M + Spartan-6 (SPI)", "TMS320F28069M + XC6SLX9",
+             "ti/launchxl_f28069m", "f28069", "scia",
+             (Led("ld2", "gpio", 34, active_low=True, color=RED, label="LD2 (GPIO34)"),
+              Led("ld3", "gpio", 39, active_low=True, color=BLUE, label="LD3 (GPIO39): FPGA irq")),
+             fpga=FpgaSlot("fpga/spi_bridge/design.json", "spia", (("irq", "gpio@25"),)),
+             load="cpu LoadTIProgram $bin false\ncpu Reset",
+             firmware_kinds="ELF from cl2000 (--abi=eabi)",
+             notes="A LAUNCHXL-F28069M with an FPGA on SPI-A (GPIO16-19). The FPGA design runs as a compiled model; "
+                   "its other pins show as LEDs and switches, and an output named irq goes to GPIO25. The design "
+                   "that comes with it (examples/mechatronics/fpga/spi_bridge) is an SPI register bank with eight "
+                   "LEDs, four buttons and an interrupt line; the firmware checks its ID and walks a light over the "
+                   "LEDs. Send your own design from the HDL workspace. Building the model needs Verilator, Yosys "
+                   "and a C++ compiler."),
     DevBoard("ttgo_t_beam", "LilyGO T-Beam V1.1 (ESP32)", "ESP32-D0WDQ6", "lilygo/ttgo_t_beam_v1_1", "tbeam", "uart0",
              (Led("led", "gpio", 4, active_low=True, color=BLUE, label="LED (GPIO4)"),),
              (Button("io38", "gpio", 38, active_low=True, label="IO38 user button"),),
@@ -260,21 +289,56 @@ def board(board_id: str) -> DevBoard:
 
 # --- Renode scripts ---------------------------------------------------------------------------------------------
 
-def script_text(b: DevBoard) -> str:
+def fpga_design(b: DevBoard, options: dict[str, Any] | None = None):
+    """The FPGA design of a board instance: its options', else one sent from the HDL workspace, else the board's."""
+    from . import fpga
+    chosen = ((options or {}).get("fpga") or {}).get("design") or fpga_design_for_new_boards or b.fpga.path
+    return fpga.load(chosen)
+
+
+def fpga_wires(b: DevBoard, design) -> dict[str, str]:
+    """The board's FPGA-to-MCU wires that this design has a pin for."""
+    names = {pin.name for pin in design.outputs}
+    return {pin: target for pin, target in b.fpga.wires if pin in names}
+
+
+def write_fpga_board(b: DevBoard, design, directory: Path) -> Path:
+    """The board's Renode script and platform lines for a design other than the one it comes with."""
+    directory.mkdir(parents=True, exist_ok=True)
+    script = directory / f"{b.id}.resc"
+    script.write_text(script_text(b, design, directory), encoding="utf-8")
+    (directory / f"{b.id}.repl").write_text(extras_text(b, design), encoding="utf-8")
+    return script
+
+
+def script_text(b: DevBoard, design=None, directory: Path = SCRIPTS) -> str:
     demo = f"$bin?=$ORIGIN/../../firmware/devboards/bin/{b.firmware.name}\n" if b.firmware else \
         "# No demo firmware for this board: the Lab passes the firmware you choose as $bin.\n"
     before = "".join(line + "\n" for line in b.before)
     shields = "".join(f"machine LoadPlatformDescription @platforms/boards/{shield}.repl\n" for shield in b.shields)
     extras = f"machine LoadPlatformDescription $ORIGIN/{b.id}.repl\n" if b.extras else ""
+    fpga_before = fpga_after = ""
+    if b.fpga:
+        from . import fpga
+        design = design or fpga.load(b.fpga.path)
+        bridge = (f"$ORIGIN/{os.path.relpath(fpga.PERIPHERAL, SCRIPTS).replace(os.sep, '/')}" if directory == SCRIPTS
+                  else f"@{fpga.PERIPHERAL}")
+        fpga_before = ("# The FPGA: embeddyn builds the model and passes it as $fpga; $fpga_bridge is the peripheral's "
+                       "source.\n"
+                       f"$fpga_bridge?={bridge}\n"
+                       "include $fpga_bridge\n")
+        if directory != SCRIPTS:
+            demo = f"$bin?=@{b.firmware}\n" if b.firmware else demo
+        fpga_after = "".join(line + "\n" for line in fpga.script_lines(b.fpga.controller, design))
     return (f"# {b.name} ({b.mcu}): generated by `python -m embeddyn.mechatronics.devboards scripts` - do not edit.\n"
             f"# Embeddyn runs Renode with -e '$bin=@<firmware>; include @<this file>; ...' and advances time itself.\n"
-            f'mach create "{b.machine}"\n'
+            f'{fpga_before}mach create "{b.machine}"\n'
             f"machine LoadPlatformDescription @platforms/boards/{b.platform}.repl\n"
-            f"{shields}{extras}{before}{demo}{b.load}\n"
+            f"{shields}{extras}{fpga_after}{before}{demo}{b.load}\n"
             f"logLevel 3\n")
 
 
-def extras_text(b: DevBoard) -> str:
+def extras_text(b: DevBoard, design=None) -> str:
     """The board's additions for the Lab: display frames (read on demand) and the sensor feed. Not hardware."""
     lines = [f"// {b.name}: what the Lab reads and sets - generated by `python -m embeddyn.mechatronics.devboards "
              "scripts`, do not edit.", "// Not hardware: the firmware has no reason to use these addresses.", ""]
@@ -285,6 +349,12 @@ def extras_text(b: DevBoard) -> str:
         targets = ", ".join(f.target for f in b.feeds)
         lines += ["// physical values the Lab sets: slot i (float32 at +4 i) -> the i-th property",
                   f"feed: Miscellaneous.PropertyFeed @ sysbus 0x{FEED_BASE:08X}", f'    targets: "{targets}"', ""]
+    if b.fpga:
+        from . import fpga
+        design = design or fpga.load(b.fpga.path)
+        lines = [f"// {b.name}: the FPGA beside the MCU - generated by `python -m embeddyn.mechatronics.devboards "
+                 "scripts`, do not edit.", "",
+                 fpga.platform_text(b.fpga.controller, design, FPGA_BASE, wires=fpga_wires(b, design))]
     return "\n".join(lines)
 
 
@@ -307,9 +377,20 @@ def write_scripts(directory: Path = SCRIPTS) -> list[Path]:
 
 # --- Lab part ---------------------------------------------------------------------------------------------------
 
-def bindings(b: DevBoard, node: str) -> list[dict[str, Any]]:
-    """Renode bindings for a board instance named ``node``: LEDs out (pin level, 1 = lit), buttons in (1 = held)."""
+def bindings(b: DevBoard, node: str, design=None) -> list[dict[str, Any]]:
+    """Renode bindings for a board instance named ``node``: LEDs out (pin level, 1 = lit), buttons in (1 = held),
+    and the pins of the board's FPGA design through its bus window."""
     out: list[dict[str, Any]] = []
+    if b.fpga:
+        design = design or fpga_design(b)
+        for pin in design.outputs:
+            out.append({"signal": f"{node}.fpga_{pin.name}", "object": "sysbus", "property": "sysbus",
+                        "address": design.output_address(pin.name, FPGA_BASE), "width": 4, "direction": "output",
+                        "label": f"FPGA {pin.name}"})
+        for pin in design.inputs:
+            out.append({"signal": f"{node}.fpga_{pin.name}", "object": "sysbus", "property": "sysbus",
+                        "address": design.input_address(pin.name, FPGA_BASE), "width": 4, "direction": "input",
+                        "label": f"FPGA {pin.name}"})
     for led in b.leds:
         out.append({"signal": f"{node}.{led.name}", "object": f"sysbus.{led.gpio}", "property": "gpio_state",
                     "pin": led.pin, "invert": led.active_low, "direction": "output", "label": led.label or led.name})
@@ -340,7 +421,13 @@ def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str,
     """Fill a board instance named ``node``: its bindings and console, the signals they use, and the companion
     nodes (LED instruments, push buttons, serial monitor) already wired to them."""
     options = spec.setdefault("options", {})
-    options["inline_bindings"] = bindings(b, node)
+    design = None
+    if b.fpga:
+        design = fpga_design(b, options)
+        options["fpga"] = {**(options.get("fpga") or {}), "design": str(design.path)}
+        if design.path != b.fpga.path.resolve():          # not the design the board's own script is written for
+            options["script"] = str(write_fpga_board(b, design, design.path.parent / "renode"))
+    options["inline_bindings"] = bindings(b, node, design)
     options["uarts"] = [{"name": "console", "peripheral": f"sysbus.{b.console}", "signal": f"{node}.console"}]
     if b.displays:
         options["displays"] = [{"name": d.name, "signal": f"{node}.{d.name}", "controller": "frame",
@@ -357,12 +444,30 @@ def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str,
     for d in b.displays:
         signals[f"{node}.{d.name}"] = {"domain": "firmware", "kind": "event"}
     companions: list[dict[str, Any]] = []
+    near, title = (340, "MCU") if b.fpga else (260, b.name)    # an FPGA board is a wide part with many pins
+    if design is not None:                                 # the FPGA's pins: a lamp per output, a switch per input
+        for k, pin in enumerate(design.outputs):
+            signal = f"{node}.fpga_{pin.name}"
+            signals[signal] = {"domain": "firmware", "unit": "", "initial": 0.0}
+            companions.append({"id": f"{node}_fpga_{pin.name}", "kind": "instrument", "part": "led",
+                               "label": f"FPGA {pin.name}", "icon": "led",
+                               "settings": {"threshold": 0.5, "color": GREEN if pin.port.startswith("led") else ORANGE},
+                               "ports": [{"name": "A", "direction": "in", "unit": "", "signal": signal}],
+                               "channels": {"A": signal}, "dx": 620, "dy": 70 * k})
+        for k, pin in enumerate(design.inputs):
+            signal = f"{node}.fpga_{pin.name}"
+            signals[signal] = {"domain": "environment", "unit": "", "initial": 0.0}
+            companions.append({"id": f"{node}_fpga_{pin.name}", "kind": "source", "part": "switch",
+                               "label": f"FPGA {pin.name}", "icon": "switch",
+                               "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": False, "unit": ""},
+                               "ports": [{"name": "value", "direction": "out", "unit": "", "signal": signal}],
+                               "dx": -240, "dy": 70 * (len(b.buttons) + k)})
     for k, led in enumerate(b.leds):
         companions.append({"id": f"{node}_{led.name}", "kind": "instrument", "part": "led",
-                           "label": f"{b.name}: {led.label or led.name}", "icon": "led",
+                           "label": f"{title}: {led.label or led.name}", "icon": "led",
                            "settings": {"threshold": 0.5, "color": led.color},
                            "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.{led.name}"}],
-                           "channels": {"A": f"{node}.{led.name}"}, "dx": 260, "dy": 70 * k})
+                           "channels": {"A": f"{node}.{led.name}"}, "dx": near, "dy": 70 * k})
     for k, button in enumerate(b.buttons):
         companions.append({"id": f"{node}_{button.name}", "kind": "source", "part": "switch",
                            "label": f"{b.name}: {button.label or button.name}", "icon": "switch",
@@ -385,10 +490,10 @@ def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str,
                            "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.{d.name}"}],
                            "channels": {"A": f"{node}.{d.name}"}, "dx": 520, "dy": 160 * k})
     companions.append({"id": f"{node}_console", "kind": "instrument", "part": "serial_monitor",
-                       "label": f"{b.name}: console ({b.console})", "icon": "terminal",
+                       "label": f"{title}: console ({b.console})", "icon": "terminal",
                        "settings": {"line_end": "CRLF"},
                        "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.console"}],
-                       "channels": {"A": f"{node}.console"}, "dx": 260, "dy": 70 * max(1, len(b.leds))})
+                       "channels": {"A": f"{node}.console"}, "dx": near, "dy": 70 * max(1, len(b.leds))})
     return signals, companions
 
 
@@ -439,7 +544,14 @@ def check(b: DevBoard, seconds: float = 2.0, firmware: Path | None = None, timeo
         feeds = "".join(f"sysbus WriteDoubleWord 0x{FEED_BASE + 4 * k:08X} "
                         f"0x{struct.unpack('<I', struct.pack('<f', f.initial))[0]:08X}; "
                         for k, f in enumerate(b.feeds))            # the sensors' values, as the Lab sets them
-        monitor = (f"$bin=@{Path(image).resolve()}; include @{b.script}; {feeds}"
+        model = ""
+        if b.fpga:
+            from . import fpga
+            try:
+                model = f'$fpga="{fpga.build(b.fpga.path)["library"]}"; '
+            except fpga.FpgaError as error:
+                return {"board": b.id, "ok": False, "error": str(error)}
+        monitor = (f"{model}$bin=@{Path(image).resolve()}; include @{b.script}; {feeds}"
                    f"{b.console} CreateFileBackend @{log} true; "
                    f'emulation RunFor "{seconds}"; quit')
         started = time.time()
@@ -469,7 +581,11 @@ def debug_monitor(b: DevBoard, port: int = 3333, firmware: Path | str | None = N
     so the CPU is still at the reset vector and breakpoints can be set before any code runs.
     """
     image = Path(firmware or b.firmware or "").resolve()
-    return f"$bin=@{image}; include @{b.script}; machine StartGdbServer {port}"
+    model = ""
+    if b.fpga:
+        from . import fpga
+        model = f'$fpga="{fpga.build(b.fpga.path)["library"]}"; '
+    return f"{model}$bin=@{image}; include @{b.script}; machine StartGdbServer {port}"
 
 
 def debug_command(b: DevBoard, port: int = 3333, firmware: Path | str | None = None) -> list[str]:

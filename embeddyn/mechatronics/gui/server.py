@@ -341,6 +341,23 @@ def make_handler(state: LabState):
         def _post_hdl_stop(self, body: dict[str, Any]) -> dict[str, Any]:
             return {"stopped": self._hdl().stop(), **self._hdl().status()}
 
+        def _post_hdl_projects(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return {"projects": self._hdl().projects()}
+            except (RuntimeError, OSError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_hdl_emulation(self, body: dict[str, Any]) -> dict[str, Any]:
+            """A designer project becomes the FPGA of the FPGA boards dropped from now on."""
+            from .. import devboards, fpga
+            try:
+                result = self._hdl().emulation(str(body.get("project") or ""))
+            except (RuntimeError, OSError, fpga.FpgaError) as error:
+                raise ValueError(str(error)) from error
+            devboards.fpga_design_for_new_boards = Path(result["design"])
+            result["boards"] = [b.name for b in devboards.BOARDS if b.fpga]
+            return result
+
         def _post_pins_match(self, body: dict[str, Any]) -> dict[str, Any]:
             """Board packages of the pin configurator for the project's dev boards (by their MCU)."""
             from .. import devboards

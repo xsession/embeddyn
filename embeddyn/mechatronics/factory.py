@@ -34,6 +34,16 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         resolved = project.resolve(options.get(key))
         return str(resolved) if resolved else None
 
+    variables = dict(options.get("variables", {}))
+    if options.get("fpga") and options.get("launch"):
+        # an FPGA beside the MCU: compile its model (cached) and hand the library to the board's script
+        from . import fpga
+        slot = options["fpga"]
+        design = fpga.load(project.resolve(slot["design"]))
+        if slot.get("model"):
+            design = fpga.Design(**{**design.__dict__, "model": str(slot["model"])})
+        variables["fpga"] = fpga.build(design)["library"]
+
     return {
         "host": str(options.get("host", "127.0.0.1")),
         "port": _port(options),
@@ -44,7 +54,7 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         "launch": bool(options.get("launch", False)),
         "script": path("script") or (str(project.resolve(cfg.model)) if cfg.model else None),
         "firmware": path("firmware"),
-        "variables": dict(options.get("variables", {})),
+        "variables": variables,
         "executable": cfg.executable or options.get("executable"),
         "renode_args": options.get("renode_args"),
         "server_name": str(options.get("server_name", "embeddyn")),
