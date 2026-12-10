@@ -32,7 +32,7 @@
         "url": "https://github.com/xsession/openocd.git"
       },
       "openhdl-designer": {
-        "commit": "575c1c58e5f298f878529f819ad0fcf501e43aa3",
+        "commit": "1dff98fb8590572fd573de6d79afad3762aaf37a",
         "revision": "HEAD",
         "source": "submodule",
         "url": "https://github.com/xsession/openhdl-designer.git"

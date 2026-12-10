@@ -129,7 +129,9 @@ OpenHDL Designer (the `externals/openhdl-designer` submodule, a Node application
 workbench: a library of components with bus interfaces, memory maps and registers, hierarchical designs wired bus to
 bus, IP-XACT import and export, HDL and register bank generation, a pin planner that reads and writes the vendors'
 constraint files, simulation with a wave window, and a build flow (Yosys, nextpnr) with flow summary and netlist
-viewer. The Lab runs its built server as a child process (`gui/hdl.py`): **Start** picks a free localhost port and
+viewer. Its **Debug** view runs a design on an emulator (the built bitstream decoded to a model) or on the
+physical FPGA (openFPGALoader, with a generated probe to read and force pins); one switch changes the target. The
+ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when that is checked out. The Lab runs its built server as a child process (`gui/hdl.py`): **Start** picks a free localhost port and
 shows the designer in the workspace; it stops with the Lab. **Open in** chooses the view it starts in.
 
 It has to be built once, in its folder: `corepack pnpm install && corepack pnpm build` (Node 20 or newer). The side

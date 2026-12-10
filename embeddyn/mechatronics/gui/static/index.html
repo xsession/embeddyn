@@ -662,7 +662,7 @@
     <b>HDL designer</b><span id="hdl-state" class="pill">—</span><span id="hdl-version" class="small"></span>
     <label class="small">Open in <select id="hdl-view" title="The view the designer opens in">
       <option>Design</option><option>Library</option><option>Component</option><option>Memory</option><option>Pins</option>
-      <option>HDL</option><option>Simulation</option><option>Build</option><option>Project</option></select></label>
+      <option>HDL</option><option>Simulation</option><option>Build</option><option>Debug</option><option>Project</option></select></label>
     <span class="spacer"></span>
     <button id="hdl-check" title="Look for the designer, Node and its build again">Check again</button>
     <button id="hdl-start" class="primary" disabled title="Start the designer (a child process of the Lab, localhost only)">▶ Start</button>
@@ -680,7 +680,8 @@
       <div id="hdl-empty" class="pins-empty"><div>OpenHDL Designer (<code>externals/openhdl-designer</code>): components
         with bus interfaces, memory maps and registers, hierarchical designs, IP-XACT import and export, HDL and register
         bank generation, pin planner and constraint files, simulation with a wave window, and the FPGA build flow
-        (Yosys, nextpnr) with flow summary and netlist viewer.<br><br>
+        (Yosys, nextpnr) with flow summary and netlist viewer, and debugging on an emulator or on the physical FPGA with
+        one switch.<br><br>
         Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.</div></div>
     </section>
   </div>

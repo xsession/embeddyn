@@ -2,7 +2,7 @@
 
 OpenHDL Designer is a separate Node application: an IP-XACT style component and design editor (bus interfaces, memory
 maps, registers), HDL and register bank generation, a pin planner, simulation with a wave window and an FPGA build
-flow (Yosys, nextpnr). Its built server serves both its API and its page, so the Lab starts it as a child process on
+flow (Yosys, nextpnr), and debug sessions on an emulator or on the physical FPGA. Its built server serves both its API and its page, so the Lab starts it as a child process on
 a free localhost port and shows it in a frame, like the pin configurator. The process stops with the Lab.
 
 Where it comes from: ``$OPENHDL_DESIGNER_HOME``, else the ``externals/openhdl-designer`` submodule of this checkout.
@@ -133,7 +133,9 @@ class HdlDesigner:
             self.port = _free_port(self.host)
             data = data_dir()
             data.mkdir(parents=True, exist_ok=True)
-            env = {**os.environ, "OPENHDL_HOST": self.host, "OPENHDL_PORT": str(self.port), "OPENHDL_DATA": str(data),
+            pilot = Path(__file__).resolve().parents[3] / "externals" / "renode" / "tools" / "fpga_emulator" / "FPGA-Emulation-Pilot"
+            emulator = {"FPGA_EMULATOR_HOME": str(pilot)} if (pilot / "lattice").is_dir() else {}   # ECP5 image reader
+            env = {**emulator, **os.environ, "OPENHDL_HOST": self.host, "OPENHDL_PORT": str(self.port), "OPENHDL_DATA": str(data),
                    "OPENHDL_WEB": str(path / PAGE.parent), "OPENHDL_LOG": "0"}
             self.log = []
             self.process = subprocess.Popen(
