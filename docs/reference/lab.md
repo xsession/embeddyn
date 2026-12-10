@@ -61,6 +61,8 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
 | **HDL** | OpenHDL Designer (`externals/openhdl-designer`): components with bus interfaces and registers, designs, HDL generation, pin planner, simulation with waves, FPGA build flow (below) |
 | **Harness** | RouteCore (`externals/route_core`): a wiring-harness editor; the schematic's parts and wires become a harness project. See [Harness workspace](#harness-workspace) |
+| **Mechanical** | SolidCraft (`externals/solidcraft`): parametric 3-D CAD with assemblies and a Multiphysics workspace; designs, their mass and studies, exports for the other engines. See [Mechanical workspace](#mechanical-workspace) |
+| **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
 | **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
@@ -195,6 +197,66 @@ API: `GET /api/harness[?refresh=1]` (status), `POST /api/harness/start`, `POST /
 `replace` is not set). Without the GUI:
 `node externals/route_core/scripts/import-netlist.mjs netlist.json --output harness.routecore`; the netlist format
 is in RouteCore's README, and `embeddyn.mechatronics.gui.harness.netlist(graph)` writes it for a Lab graph.
+
+## Mechanical workspace
+
+SolidCraft (the `externals/solidcraft` submodule, a Rust application of its own) is a parametric 3-D CAD program:
+sketches and features on a timeline, assemblies with joints and motion studies, sheet metal, STEP and mesh exchange.
+This fork adds a **Multiphysics** workspace whose studies are saved in the design file. It is a native program with
+its own window, so the Lab does not show it in a frame; the workspace is the Lab's side of it. The guide
+[Mechanical design and physical simulation](../guides/mechanical-multiphysics.md) walks through it.
+
+![The Mechanical workspace with a design, its mass and its exports](../images/lab-mechanical.png)
+
+| Control | What it does |
+|---|---|
+| **Designs** | the `.sc` designs and STEP files of the designs folder; picking one shows its preview, bodies, volume, surface, mass, parameters and Multiphysics studies with their runs |
+| **＋ New design**, **Add file…** | an empty design, or a copy of a design or STEP file from this computer |
+| **▶ Open in SolidCraft** | starts the SolidCraft window on the design, with the companion flow solver named so that studies run; **■ Close window** stops it |
+| **Export for the other engines** | STEP, GLB and STL (geometry and meshes), URDF, SDF and MJCF (links and joints for Webots, Gazebo and MuJoCo), and the analysis snapshot (a welded mesh per body with named faces, materials and parameters) into `exports/<design>/` |
+
+Everything the workspace reads comes from the headless `solidcraft-cli`, so it works without the window. While the
+window is open the Lab can also talk to it over SolidCraft's control channel (JSON lines on localhost, a token per
+launch): `POST /api/mechanical/request` with `{method, params}`, for example `document.inspect` or
+`engine.execute` with a command.
+
+| Variable | Default |
+|---|---|
+| `SOLIDCRAFT_HOME` | `externals/solidcraft` of this checkout, built there |
+| `SOLIDCRAFT_APP`, `SOLIDCRAFT_CLI`, `SOLIDCRAFT_CFD_SOLVE` | the programs in that tree's `target/release` (the solver in `companion/cfd-solvers-rs/target/release`), else from the path |
+| `EMBEDDYN_MECHANICAL_HOME` | `~/.local/share/embeddyn/mechanical` (the designs and their exports) |
+
+Build it once in its folder with Rust 1.95 or newer: `cargo build --release -p solidcraft -p solidcraft-cli`, and
+for the solver `cd companion/cfd-solvers-rs && cargo build --release --locked --target-dir target`. The submodule
+is large (about 20,000 files); a checkout elsewhere works as well when `SOLIDCRAFT_HOME` names it.
+
+The API: `GET /api/mechanical` (status and designs), `GET /api/mechanical/preview?name=`, and `POST
+/api/mechanical/new`, `add`, `inspect`, `export`, `open`, `close` and `request`. From Python:
+`embeddyn.mechatronics.gui.mechanical.Mechanical`.
+
+## UI workspace
+
+Universal UI Designer (the `externals/astro_ui_designer` submodule, a Node application of its own) is a visual
+editor for user interfaces that reads and writes real sources: web pages (Astro, React, Vue, Svelte, HTML), Qt
+Quick, Python GUIs and LVGL screens for embedded displays, with prototypes and a simulation of the designed
+screens. The Lab runs its server as a child process on a free localhost port and shows it in the **UI** workspace;
+it stops with the Lab.
+
+![The UI workspace with the designer's start page](../images/lab-ui.png)
+
+The designer guards its page and its file API with a token made for each launch. The Lab makes that token and opens
+the frame with it; the bare address stays locked for anything else on the computer, and only the Lab's own page may
+frame the designer. **Open folder…** makes a folder of this computer the designer's workspace: the sources of an
+operator panel, or the screens of a display firmware. It starts on `~/.local/share/embeddyn/ui`.
+
+| Variable | Default |
+|---|---|
+| `ASTRO_UI_DESIGNER_HOME` | `externals/astro_ui_designer` of this checkout |
+| `ASTRO_UI_DESIGNER_NODE` | `node` from the path (22 or newer) |
+| `EMBEDDYN_UI_HOME` | `~/.local/share/embeddyn/ui` |
+
+The API: `GET /api/uidesign`, `POST /api/uidesign/start`, `stop` and `open` with `{folder}`. A designer older than
+the one that knows `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the workspace then offers **⧉ Window**.
 
 ## Wokwi projects
 

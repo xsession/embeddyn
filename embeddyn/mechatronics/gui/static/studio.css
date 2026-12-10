@@ -223,7 +223,7 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .mono { font-family: var(--mono) !important; }
 
 /* -- Pins (the pin configurator in a frame) ------------------------------------------------------------------- */
-#ws-pins.active, #ws-hdl.active, #ws-harness.active { display: flex; flex-direction: column; }
+#ws-pins.active, #ws-hdl.active, #ws-harness.active, #ws-mechanical.active, #ws-uidesign.active { display: flex; flex-direction: column; }
 .pins-body { flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 0; }
 .pins-side { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; }
 .pins-mcu { padding: 3px 8px; line-height: 1.7; } .pins-mcu b { display: block; font-size: 12px; }
@@ -233,7 +233,7 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .pins-setup { padding: 0 8px 6px; font-size: 12px; } .pins-setup code { font: 11px var(--mono); word-break: break-all; }
 .pins-logbox pre { margin: 0; padding: 4px 8px; font: 10px/1.4 var(--mono); color: var(--muted); white-space: pre-wrap; max-height: 260px; overflow: auto; }
 .pins-main { position: relative; min-width: 0; background: #fff; }
-#pins-frame, #hdl-frame, #harness-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+#pins-frame, #hdl-frame, #harness-frame, #ui-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
 .pins-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px 80px;
   background: var(--bg); color: var(--muted); line-height: 1.7; }
 .pins-emu { padding: 0 8px 6px; display: grid; gap: 4px; font-size: 12px; }
@@ -247,3 +247,20 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .hdl-body.wide { grid-template-columns: minmax(0, 1fr); }   /* the designer running: its frame takes the width */
 .hdl-body.wide .pins-side { display: none; }
 #ws-hdl .ws-toolbar label { display: flex; gap: 4px; align-items: center; margin-left: 10px; }
+
+/* Mechanical workspace (SolidCraft) */
+.mech-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.mech-list { padding: 0 6px; }
+.mech-list button { display: block; width: 100%; height: auto; min-height: 0; line-height: 1.35; white-space: normal; text-align: left; padding: 6px 8px; border: 1px solid transparent; background: none; color: inherit; border-radius: 4px; cursor: pointer; }
+.mech-list button:hover { background: rgba(127,127,127,.12); }
+.mech-list button.active { border-color: var(--accent); background: rgba(127,127,127,.16); }
+.mech-list .small { display: block; opacity: .7; }
+.mech-main { overflow: auto; background: var(--bg); }
+.mech-detail { display: grid; grid-template-columns: minmax(320px, 1.4fr) minmax(300px, 1fr); gap: 16px; padding: 16px; align-items: start; }
+.mech-detail.hidden { display: none; }
+.mech-preview { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); min-height: 240px; display: flex; align-items: center; justify-content: center; }
+.mech-preview img { max-width: 100%; display: block; border-radius: 6px; }
+.mech-facts h3 { margin: 0 0 8px; }
+.mech-facts table { width: 100%; margin-bottom: 10px; }
+.mech-exports { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+@media (max-width: 1000px) { .mech-detail { grid-template-columns: 1fr; } }

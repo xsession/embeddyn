@@ -31,6 +31,12 @@
         "tree_sha256": "b55da6749fe91329f63bd0a66518d67f5a32ded239a0e16e84ec5c3bb2eba464",
         "url": "https://github.com/xsession/openocd.git"
       },
+      "astro_ui_designer": {
+        "commit": "d7d8c913b2602045e38db9b02ae3cbcae42f2a59",
+        "revision": "HEAD",
+        "source": "submodule",
+        "url": "https://github.com/xsession/astro_ui_designer.git"
+      },
       "openhdl-designer": {
         "commit": "2f28edb40b14cb5163f3c06b3d83dcd36527d2b9",
         "revision": "HEAD",
@@ -54,6 +60,12 @@
         "revision": "HEAD",
         "source": "submodule",
         "url": "https://github.com/xsession/route_core.git"
+      },
+      "solidcraft": {
+        "commit": "280189ff1f6cec8200d2d63d694e0cd8c3bedf9f",
+        "revision": "HEAD",
+        "source": "submodule",
+        "url": "https://github.com/xsession/solidcraft.git"
       }
     },
     "version": 1

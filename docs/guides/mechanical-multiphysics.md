@@ -1,0 +1,84 @@
+# Mechanical design and physical simulation
+
+How the mechanical side of a product connects to embeddyn: draw and change parts and assemblies in SolidCraft,
+keep them with the Lab, and take them into the physical simulations.
+
+## What is connected
+
+SolidCraft is the `externals/solidcraft` submodule: a parametric 3-D CAD program with a **Multiphysics** workspace.
+The Lab's **Mechanical** workspace keeps the designs, opens them in SolidCraft and hands them to the other engines.
+
+```mermaid
+flowchart LR
+  subgraph Lab
+    M[Mechanical workspace]
+    P[Project: plants, firmware, circuits]
+    RF[RF / EMC workspace]
+  end
+  SC[SolidCraft window<br>Design and Multiphysics]
+  CLI[solidcraft-cli]
+  M -- "open, control channel" --> SC
+  M -- "preview, mass, studies" --> CLI
+  SC -- "flow and heat study" --> CFD[cfd-solve companion]
+  CLI -- "MJCF" --> MJ[MuJoCo plant]
+  CLI -- "URDF / SDF" --> WB[Webots, Gazebo]
+  CLI -- "STEP, snapshot" --> EXT[FEM and field solvers]
+  MJ --> P
+  WB --> P
+```
+
+## Which physics runs where today
+
+| Physics | Where it runs | State |
+|---|---|---|
+| Flow and heat (CFD): airflow through an enclosure, fans, porous zones, heat sources | SolidCraft's Multiphysics workspace with the `cfd-solve` companion; the study and its results are saved in the design | works: finite-volume incompressible flow on a structured grid, single CPU thread |
+| Rigid bodies, joints, contacts | SolidCraft assemblies and motion studies; exported as MJCF to the Lab's MuJoCo plant or as URDF to Webots, where firmware and circuits act on it | works |
+| Circuits and firmware | the Lab: ngspice, Renode | works, independent of the CAD |
+| RF and EMC | the Lab's RF / EMC workspace (antenna construction, matching, interference estimates) | works on its own models; it does not read the CAD geometry yet |
+| Structural FEM (stress, modes) | no solver in either tool | not available; the STEP file and the analysis snapshot are the hand-over to an external solver |
+| Full-wave EM | no solver in either tool | not available; same hand-over |
+
+SolidCraft's Multiphysics catalogue lists more method families than it can run. Its own notes mark them as a design
+catalogue, not as working solvers, and this page follows that.
+
+## Step by step
+
+1. Build SolidCraft once, or point `SOLIDCRAFT_HOME` at a built checkout (see the
+   [Lab reference](../reference/lab.md#mechanical-workspace)).
+2. Open the Lab and the **Mechanical** workspace. **＋ New design** makes an empty design; **Add file…** copies a
+   `.sc` design or a STEP file in.
+3. **▶ Open in SolidCraft**. Model in its Design workspace; save there.
+4. For a flow and heat study, switch to **Multiphysics** in SolidCraft: the Wizard sets the domain, fluid,
+   boundaries and goals; **Run** solves; **Keep result** saves the run in the design. Back in the Lab, **Check
+   again** lists the study with its runs.
+5. Export for the simulation that needs the geometry:
+
+   | For | Export | Use |
+   |---|---|---|
+   | a mechanism driven by firmware | **MJCF** | name the file as the model of a MuJoCo plant in the project |
+   | a robot in a 3-D world | **URDF** | convert for Webots (`urdf2webots`) or load in another robot simulator |
+   | another CAD, a mesher | **STEP** | exact geometry |
+   | an FEM or field solver | **Analysis snapshot** | per body a welded mesh with named faces, the materials and parameters |
+
+Exports land in `exports/<design>/` of the designs folder.
+
+## Without the GUI
+
+```python
+from embeddyn.mechatronics.gui.mechanical import Mechanical
+
+studio = Mechanical()
+studio.create("bracket", "externals/solidcraft/examples/bracket.json")   # a command script builds it
+print(studio.inspect("bracket.sc")["total"]["mass_g"])
+print(studio.export("bracket.sc", "mjcf")["file"])
+```
+
+While a window is open, `studio.request("engine.execute", {"command": "multiphysics.study.list", "params": {}})`
+runs any SolidCraft command in it.
+
+## What is not connected yet
+
+- A Lab project does not name a design: the link from an exported MJCF or URDF to a plant is made by hand.
+- Studies are started in the SolidCraft window, not from the Lab.
+- Results of a study do not flow back into a Lab run (a temperature into a component model, for one).
+- The RF / EMC workspace and SolidCraft do not share geometry.

@@ -144,6 +144,7 @@ nav:
       - Emulate a UART network of many MCUs: guides/uart-network.md
       - Dev boards in the Lab: guides/dev-boards.md
       - An FPGA beside an MCU on SPI: guides/fpga-mcu-spi.md
+      - Mechanical design and physical simulation: guides/mechanical-multiphysics.md
       - Reverse engineer a board from photos: guides/pcb-photo.md
       - Import a printed schematic: guides/schematic-scan.md
       - Emulate a real product end to end: guides/emulate-a-product.md

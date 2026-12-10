@@ -73,6 +73,8 @@
   <button data-ws="pins" title="Pins: pin configurator, devicetree, clocks (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
   <button data-ws="hdl" title="HDL: FPGA designer, registers, simulation, build"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3v8H3"/><path d="M6 12h4"/><rect x="10" y="7" width="6" height="10"/><path d="M16 10h5M16 14h5"/></svg></button>
   <button data-ws="harness" title="Harness: wiring harness editor (RouteCore)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="5" height="14"/><rect x="17" y="8" width="5" height="8"/><path d="M7 8h4c2 0 2 2 4 2h2M7 12h10M7 16h4c2 0 2-2 4-2h2"/></svg></button>
+  <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+  <button data-ws="uidesign" title="UI: visual designer for operator panels and display screens (Universal UI Designer)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 8h18M7 12h6M7 15h3M16 11v5"/><path d="M9 21h6"/></svg></button>
   <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
   <button data-ws="settings" title="Settings (Alt+0)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -686,6 +688,72 @@
     </section>
   </div>
 </div>
+<div class="workspace" id="ws-mechanical" aria-label="Mechanical">
+  <div class="ws-toolbar">
+    <b>Mechanical</b><span id="mech-state" class="pill">—</span><span id="mech-version" class="small"></span>
+    <span id="mech-window" class="small" title="The design open in the SolidCraft window"></span>
+    <span class="spacer"></span>
+    <button id="mech-new" disabled title="A new, empty design in the designs folder">＋ New design</button>
+    <button id="mech-add" disabled title="Copy a design (.sc) or a STEP file from this computer into the designs folder">Add file…</button>
+    <button id="mech-check" title="Look for SolidCraft and the designs again">Check again</button>
+    <button id="mech-open" class="primary" disabled title="Open the selected design in the SolidCraft window: model there, and run flow and heat studies in its Multiphysics workspace">▶ Open in SolidCraft</button>
+    <button id="mech-close" disabled title="Close the SolidCraft window (unsaved changes are lost: save there first)">■ Close window</button>
+  </div>
+  <div class="pins-body mech-body">
+    <aside class="pins-side">
+      <div class="bd-group">Designs</div><div id="mech-list" class="mech-list"></div>
+      <div class="bd-group">Setup</div><div id="mech-setup" class="pins-setup"></div>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="mech-log"></pre></details>
+    </aside>
+    <section class="pins-main mech-main">
+      <div id="mech-empty" class="pins-empty"><div>SolidCraft (<code>externals/solidcraft</code>): parametric 3-D CAD.
+        Sketches and features on a timeline, assemblies with joints and motion studies, sheet metal, STEP and mesh
+        exchange, and a <b>Multiphysics</b> workspace for flow and heat studies saved in the design.<br><br>
+        Pick a design on the left, or make one. <b>Open in SolidCraft</b> starts its window on this computer; the Lab
+        shows the design's bodies, mass and studies here and exports it for the 3-D view, the robot simulators and
+        the field solvers.</div></div>
+      <div id="mech-detail" class="mech-detail hidden">
+        <div class="mech-preview"><img id="mech-picture" alt="Preview of the design"></div>
+        <div class="mech-facts">
+          <h3 id="mech-name"></h3>
+          <div id="mech-measures"></div>
+          <div class="bd-group">Multiphysics studies</div><div id="mech-studies"></div>
+          <div class="bd-group">Export for the other engines</div>
+          <div id="mech-exports" class="mech-exports"></div>
+          <div id="mech-exported" class="small"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="workspace" id="ws-uidesign" aria-label="UI designer">
+  <div class="ws-toolbar">
+    <b>UI</b><span id="ui-state" class="pill">—</span><span id="ui-version" class="small"></span>
+    <span id="ui-workspace" class="small" title="The folder open in the designer"></span>
+    <span class="spacer"></span>
+    <button id="ui-folder" disabled title="Open another folder of this computer as the designer's workspace">Open folder…</button>
+    <button id="ui-side" title="Show or hide the setup panel (source, Node, folder, process output)">Setup</button>
+    <button id="ui-check" title="Look for the designer and Node again">Check again</button>
+    <button id="ui-start" class="primary" disabled title="Start the designer (a child process of the Lab, localhost only)">▶ Start</button>
+    <button id="ui-stop" disabled title="Stop the designer">■ Stop</button>
+    <button id="ui-reload" disabled title="Reload its page">⟳</button>
+    <button id="ui-window" disabled title="Open it in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="pins-body hdl-body ui-body">
+    <aside class="pins-side">
+      <div class="bd-group">Setup</div><div id="ui-setup" class="pins-setup"></div>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="ui-log"></pre></details>
+    </aside>
+    <section class="pins-main">
+      <iframe id="ui-frame" title="Universal UI Designer" src="about:blank"></iframe>
+      <div id="ui-empty" class="pins-empty"><div>Universal UI Designer (<code>externals/astro_ui_designer</code>): a
+        visual editor for user interfaces that reads and writes real sources: web pages (Astro, React, Vue, Svelte,
+        HTML), Qt Quick, Python GUIs and LVGL screens for embedded displays, with prototypes and a simulation of the
+        designed screens.<br><br>
+        Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.</div></div>
+    </section>
+  </div>
+</div>
 <div class="workspace" id="ws-hdl" aria-label="HDL designer">
   <div class="ws-toolbar">
     <b>HDL designer</b><span id="hdl-state" class="pill">—</span><span id="hdl-version" class="small"></span>
@@ -777,5 +845,7 @@
 <script type="module" src="/pins.js"></script>
 <script type="module" src="/hdl.js"></script>
 <script type="module" src="/harness.js"></script>
+<script type="module" src="/mechanical.js"></script>
+<script type="module" src="/uidesign.js"></script>
 </body>
 </html>
