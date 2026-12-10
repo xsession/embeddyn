@@ -1,0 +1,86 @@
+// embeddyn Lab: the HDL workspace. OpenHDL Designer (externals/openhdl-designer: IP-XACT style components and designs,
+// registers, HDL generation, pin planner, simulation with waves, FPGA build flow) runs as a child process of the Lab
+// (gui/hdl.py) and shows here in a frame.
+import { api, toast } from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
+let status = null;
+let busy = false;
+
+const address = (s) => `${s.url}?theme=dark&workspace=${encodeURIComponent($('hdl-view').value)}`;
+
+function render() {
+  const s = status;
+  if (!s) return;
+  const blocked = !s.available || s.missing.length > 0;
+  const pill = $('hdl-state');
+  pill.textContent = !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
+  pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
+  $('hdl-version').textContent = s.version ? `v${s.version}` : '';
+  $('hdl-start').disabled = busy || s.running || blocked;
+  $('hdl-stop').disabled = busy || !s.running;
+  $('hdl-reload').disabled = !s.running;
+  $('hdl-open').disabled = !s.running;
+  const frame = $('hdl-frame');
+  if (s.running && frame.dataset.src !== s.url) {
+    frame.dataset.src = s.url;
+    frame.src = address(s);
+  }
+  if (!s.running && frame.dataset.src) {
+    frame.dataset.src = '';
+    frame.src = 'about:blank';
+  }
+  $('hdl-empty').classList.toggle('hidden', s.running);
+  $('hdl-setup').innerHTML = `
+    <table class="kv">
+      <tr><td>Source</td><td><code>${esc(s.path || 'not found')}</code></td></tr>
+      <tr><td>Node</td><td>${s.node ? `<code>${esc(s.node)}</code>` : '<span class="danger-text">not found</span>'}</td></tr>
+      <tr><td>Build</td><td>${s.missing.length ? `<span class="danger-text">missing ${esc(s.missing.join(', '))}</span>` : 'complete'}</td></tr>
+      <tr><td>Projects</td><td><code>${esc(s.data)}</code></td></tr>
+      <tr><td>Tools</td><td><code>${esc(s.suite || 'from the path')}</code></td></tr>
+      ${s.running ? `<tr><td>Address</td><td><code>${esc(s.url)}</code></td></tr>` : ''}
+    </table>
+    ${!s.available ? `<p class="note">Fetch it: <code>git submodule update --init externals/openhdl-designer</code>, or set
+      <code>OPENHDL_DESIGNER_HOME</code>.</p>` : ''}
+    ${s.available && s.missing.length ? `<p class="note">Build it once in its folder: <code>${esc(s.build)}</code>, then
+      <b>Check again</b>. Simulation and the FPGA flow need OSS CAD Suite (<code>OSS_CAD_SUITE_ROOT</code>).</p>` : ''}`;
+  $('hdl-log').textContent = (s.log || []).join('\n');
+}
+
+async function refresh(full = false) {
+  try {
+    status = await api(`hdl${full ? '?refresh=1' : ''}`);
+  } catch (error) {
+    toast(`HDL: ${error.message}`, true);
+  }
+  render();
+}
+
+async function run(action, done) {
+  busy = true;
+  render();
+  if (action === 'start') $('hdl-state').textContent = 'starting…';
+  try {
+    status = await api(`hdl/${action}`, {});
+    if (done) toast(done);
+  } catch (error) {
+    toast(error.message, true);
+    await refresh(true);
+  }
+  busy = false;
+  render();
+}
+
+function init() {
+  $('hdl-start').onclick = () => run('start', 'OpenHDL Designer started');
+  $('hdl-stop').onclick = () => run('stop');
+  $('hdl-check').onclick = () => refresh(true);
+  $('hdl-reload').onclick = () => { if (status?.running) $('hdl-frame').src = address(status); };
+  $('hdl-view').onchange = () => { if (status?.running) $('hdl-frame').src = address(status); };
+  $('hdl-open').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
+  document.addEventListener('workspace', (e) => { if (e.detail === 'hdl') refresh(); });
+  if ($('ws-hdl').classList.contains('active')) refresh();
+}
+
+init();
