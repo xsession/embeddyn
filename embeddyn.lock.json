@@ -50,7 +50,7 @@
         "url": "https://github.com/xsession/renode.git"
       },
       "route_core": {
-        "commit": "d924b16330c9bfa8de9479a2f44b86530ed1fa8e",
+        "commit": "5e0292986f847d5ceb42114471d8e59a94543c65",
         "revision": "HEAD",
         "source": "submodule",
         "url": "https://github.com/xsession/route_core.git"
