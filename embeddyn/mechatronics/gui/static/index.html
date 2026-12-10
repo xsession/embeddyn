@@ -72,6 +72,7 @@
   <button data-ws="builder" title="Component builder (Alt+7)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button data-ws="pins" title="Pins: pin configurator, devicetree, clocks (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
   <button data-ws="hdl" title="HDL: FPGA designer, registers, simulation, build"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3v8H3"/><path d="M6 12h4"/><rect x="10" y="7" width="6" height="10"/><path d="M16 10h5M16 14h5"/></svg></button>
+  <button data-ws="harness" title="Harness: wiring harness editor (RouteCore)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="5" height="14"/><rect x="17" y="8" width="5" height="8"/><path d="M7 8h4c2 0 2 2 4 2h2M7 12h10M7 16h4c2 0 2-2 4-2h2"/></svg></button>
   <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
   <button data-ws="settings" title="Settings (Alt+0)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -657,6 +658,34 @@
     </section>
   </div>
 </div>
+<div class="workspace" id="ws-harness" aria-label="Harness editor">
+  <div class="ws-toolbar">
+    <b>Harness</b><span id="harness-state" class="pill">—</span><span id="harness-version" class="small"></span>
+    <span id="harness-project" class="small" title="The project open in RouteCore"></span>
+    <button id="harness-export" disabled title="Make a RouteCore project of the Lab schematic: a component for every part, a pin for every port, a wire for every wire. It opens here; lengths, bundles, routes and parts are then worked out in RouteCore.">⇢ Harness from the schematic</button>
+    <span class="spacer"></span>
+    <button id="harness-side" title="Show or hide the setup panel (source, Node, projects folder, process output)">Setup</button>
+    <button id="harness-check" title="Look for RouteCore and Node again">Check again</button>
+    <button id="harness-start" class="primary" disabled title="Start RouteCore (a child process of the Lab, localhost only)">▶ Start</button>
+    <button id="harness-stop" disabled title="Stop RouteCore">■ Stop</button>
+    <button id="harness-reload" disabled title="Reload its page">⟳</button>
+    <button id="harness-open" disabled title="Open it in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="pins-body hdl-body harness-body">
+    <aside class="pins-side">
+      <div class="bd-group">Setup</div><div id="harness-setup" class="pins-setup"></div>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="harness-log"></pre></details>
+    </aside>
+    <section class="pins-main">
+      <iframe id="harness-frame" title="RouteCore" src="about:blank"></iframe>
+      <div id="harness-empty" class="pins-empty"><div>RouteCore Offline Studio (<code>externals/route_core</code>): a
+        wiring-harness editor. Connectors and devices with pin banks, wires and cables with routing patterns and
+        colours, bundles, a 3-D spatial view, BOM, formboard, revisions and exports, in one project file.<br><br>
+        Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.
+        <b>Harness from the schematic</b> starts it with the parts and wires of the open Lab project.</div></div>
+    </section>
+  </div>
+</div>
 <div class="workspace" id="ws-hdl" aria-label="HDL designer">
   <div class="ws-toolbar">
     <b>HDL designer</b><span id="hdl-state" class="pill">—</span><span id="hdl-version" class="small"></span>
@@ -747,5 +776,6 @@
 <script type="module" src="/builder.js"></script>
 <script type="module" src="/pins.js"></script>
 <script type="module" src="/hdl.js"></script>
+<script type="module" src="/harness.js"></script>
 </body>
 </html>

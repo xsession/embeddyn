@@ -94,6 +94,7 @@ class LabState:
         self._studio: Any = None                     # the Studio workspaces' services, started on first use
         self.pins: Any = None                        # the pin configurator process (Pins workspace)
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
+        self.harness: Any = None                     # the RouteCore process (Harness workspace)
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
 
     def studio(self) -> Any:
@@ -131,6 +132,8 @@ class LabState:
             self.pins.stop()
         if self.hdl is not None:
             self.hdl.stop()
+        if self.harness is not None:
+            self.harness.stop()
 
 
 def make_handler(state: LabState):
@@ -245,6 +248,8 @@ def make_handler(state: LabState):
                     return self._json(self._pins().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/hdl":
                     return self._json(self._hdl().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/harness":
+                    return self._json(self._harness().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/builder":
                     from . import builder
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.saved(),
@@ -340,6 +345,33 @@ def make_handler(state: LabState):
 
         def _post_hdl_stop(self, body: dict[str, Any]) -> dict[str, Any]:
             return {"stopped": self._hdl().stop(), **self._hdl().status()}
+
+        def _harness(self) -> Any:
+            from .harness import HarnessStudio
+            with state.lock:
+                if state.harness is None:
+                    state.harness = HarnessStudio()
+                port = self.server.server_address[1]       # only the Lab's own page may show the studio in a frame
+                state.harness.embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
+                return state.harness
+
+        def _post_harness_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return self._harness().start()
+            except (FileNotFoundError, RuntimeError, TimeoutError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_harness_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._harness().stop(), **self._harness().status()}
+
+        def _post_harness_export(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The schematic as a RouteCore project, opened in the studio."""
+            try:
+                return self._harness().export(body["graph"], replace=bool(body.get("replace")))
+            except FileExistsError as error:
+                return {"exists": True, "message": str(error)}
+            except (FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
+                raise ValueError(str(error)) from error
 
         def _post_hdl_projects(self, body: dict[str, Any]) -> dict[str, Any]:
             try:

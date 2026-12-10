@@ -156,6 +156,16 @@
           "tools"
         ],
         "submodule": true
+      },
+      {
+        "name": "route_core",
+        "path": "externals/route_core",
+        "url": "https://github.com/xsession/route_core.git",
+        "revision": "HEAD",
+        "groups": [
+          "tools"
+        ],
+        "submodule": true
       }
     ],
     "system": {

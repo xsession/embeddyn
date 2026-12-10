@@ -60,6 +60,7 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
 | **HDL** | OpenHDL Designer (`externals/openhdl-designer`): components with bus interfaces and registers, designs, HDL generation, pin planner, simulation with waves, FPGA build flow (below) |
+| **Harness** | RouteCore (`externals/route_core`): a wiring-harness editor; the schematic's parts and wires become a harness project. See [Harness workspace](#harness-workspace) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
 | **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
@@ -153,6 +154,47 @@ panel says what is missing.
 
 API: `GET /api/hdl[?refresh=1]` (status; `refresh` looks for Node and the build again), `POST /api/hdl/start`,
 `POST /api/hdl/stop`.
+
+## Harness workspace
+
+RouteCore Offline Studio (the `externals/route_core` submodule, a Node application of its own) is a wiring-harness
+editor: connectors and devices with pin banks, wires and cables with routing patterns and colours, bundles, a 3-D
+spatial view, BOM, formboard, revisions and exports, with a project in one SQLite `.routecore` file. The Lab runs
+its server as a child process (`gui/harness.py`): **Start** picks a free localhost port and shows the studio in the
+workspace; it stops with the Lab. RouteCore lets only the Lab's own page show it in a frame.
+
+![The Harness workspace with a project made from a Lab schematic](../images/lab-harness.png)
+
+**⇢ Harness from the schematic** turns the open Lab project into a RouteCore project and opens it:
+
+| Lab schematic | RouteCore |
+|---|---|
+| a part with pins (simulator, source, instrument, terminal) | a component at the same place |
+| an input port | a pin on the west side, class signal input |
+| an output port | a pin on the east side, class signal output |
+| a wire | a wire between the two pins, labelled with the signal, one colour per signal |
+| buses and 3-D bodies | left out: a bus is a medium of the simulation, its cable is drawn in RouteCore |
+
+The project is `<project name>.routecore` in RouteCore's `projects` folder, next to the netlist it was made from
+(`<project name>.netlist.json`). An existing project is kept unless you confirm: the harness work done in it
+(routes, lengths, parts) would be lost. From there the work is RouteCore's: choose connectors and cables, route,
+bundle, and export.
+
+RouteCore needs Node 22.5 or newer (it uses Node's built-in SQLite) and no packages. Its compiled files are in
+the repository; to rebuild them, in its folder:
+`git submodule update --init references/editor-core && npm install && npm run build`.
+
+| Variable | Default |
+| --- | --- |
+| `ROUTECORE_STUDIO_HOME` | `externals/route_core` of this checkout |
+| `ROUTECORE_NODE` | `node` from the path |
+| `ROUTECORE_HOME` | `~/.local/share/embeddyn/routecore` (its settings, part libraries and projects) |
+
+API: `GET /api/harness[?refresh=1]` (status), `POST /api/harness/start`, `POST /api/harness/stop`,
+`POST /api/harness/export` with `{graph, replace}` (answers `{exists: true}` when the project is there and
+`replace` is not set). Without the GUI:
+`node externals/route_core/scripts/import-netlist.mjs netlist.json --output harness.routecore`; the netlist format
+is in RouteCore's README, and `embeddyn.mechatronics.gui.harness.netlist(graph)` writes it for a Lab graph.
 
 ## Wokwi projects
 

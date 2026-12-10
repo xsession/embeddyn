@@ -323,6 +323,8 @@ export async function launch({ width = 1440, height = 900, port = 9333, scale = 
   const page = new Page(socket, { width, height });
   await page.send('Page.enable');
   await page.send('Runtime.enable');
+  page.dialogs = [];                                    // confirm and alert boxes are accepted, and kept to look at
+  page.on('Page.javascriptDialogOpening', (dialog) => { page.dialogs.push(dialog.message); page.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => undefined); });
   await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
   const close = async () => { socket.close(); child.kill(); await sleep(300); fs.rmSync(profile, { recursive: true, force: true }); };
   return { page, close };

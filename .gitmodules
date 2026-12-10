@@ -14,3 +14,6 @@
 [submodule "externals/openhdl-designer"]
 	path = externals/openhdl-designer
 	url = ../openhdl-designer.git
+[submodule "externals/route_core"]
+	path = externals/route_core
+	url = ../route_core.git

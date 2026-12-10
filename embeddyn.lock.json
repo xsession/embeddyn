@@ -48,6 +48,12 @@
         "source": "bundled",
         "tree_sha256": "54134d64e187627cf98e05c4f5cb4626dccc08492c6d60b91cd7e77982135d73",
         "url": "https://github.com/xsession/renode.git"
+      },
+      "route_core": {
+        "commit": "2125111d14f59eefe2353e927576bfed436fb7d1",
+        "revision": "HEAD",
+        "source": "submodule",
+        "url": "https://github.com/xsession/route_core.git"
       }
     },
     "version": 1
