@@ -86,6 +86,9 @@ class NetworkSpec:
     topic: str = "net"
     hub: str = "net"
     warnings: list[str] = field(default_factory=list)
+    servers: Any = None                  # `servers:` as written: the network split over several Renodes (uartnet_servers.py)
+    listen: str | None = None            # where the servers reach the coordinator
+    total_nodes: int | None = None       # a shard: the size of the whole network (for node_id.count)
 
     @property
     def folder(self) -> Path:
@@ -161,7 +164,8 @@ def load_spec(path: Path | str) -> NetworkSpec:
         node_id_address=int(str(node_id["address"]), 0) if node_id.get("address") is not None else None,
         node_id_width=int(node_id.get("width", 4)), node_id_count=bool(node_id.get("count", False)), quantum=float(raw.get("quantum", 0.0001)),
         line={k: float(v) for k, v in (raw.get("line") or {}).items()},
-        protocol=str(monitor.get("protocol", "uartnet")), topic=str(monitor.get("topic", "net")))
+        protocol=str(monitor.get("protocol", "uartnet")), topic=str(monitor.get("topic", "net")),
+        servers=raw.get("servers"), listen=raw.get("listen"))
     if not re.fullmatch(r"[A-Za-z0-9_-]+", spec.name):
         raise ValueError(f"name {spec.name!r}: letters, digits, _ or -")
     if spec.node_id_width not in (1, 2, 4):
@@ -185,7 +189,7 @@ def _write_id(spec: NetworkSpec, node: Node) -> str:
     if spec.node_id_address is None:
         return ""
     op = {1: "WriteByte", 2: "WriteWord", 4: "WriteDoubleWord"}[spec.node_id_width]
-    value = node.id | (len(spec.nodes) << 16 if spec.node_id_count else 0)
+    value = node.id | ((spec.total_nodes or len(spec.nodes)) << 16 if spec.node_id_count else 0)
     return f"sysbus {op} 0x{spec.node_id_address:X} 0x{value:X}\n"
 
 
@@ -545,6 +549,8 @@ def deploy(spec: NetworkSpec, do_build: bool = True) -> dict[str, Any]:
     if state is None:
         print(f"built {spec.firmware.name}; no running network: `run {spec.path.name}` starts it with this firmware")
         return {"deployed": 0}
+    if state.get("servers"):
+        raise SystemExit("deploy into a running multi-server network is not supported: stop it, then run again")
     t0 = time.time()
     monitor = Monitor(int(state["monitor_port"]), timeout=120.0)
     errors = []
@@ -577,14 +583,26 @@ def run(spec: NetworkSpec, seconds: float | None = None, log: Path | None = None
                                    stdout=handle, stderr=subprocess.STDOUT, start_new_session=os.name == "posix")
     spec.run_state.write_text(json.dumps({"pid": process.pid, "monitor_port": port, "tap": str(spec.tap_path),
                                           "script": str(script), "started": time.time()}), encoding="utf-8")
-    reader, assembler, stats = TapReader(spec.tap_path), FrameAssembler(spec.protocol, spec.char_seconds), NetworkStats(spec)
-    log_handle = open(log, "w", encoding="utf-8") if log else None
     print(f"{spec.name}: {len(spec.nodes)} x {spec.board.name}, firmware {spec.firmware.name}; Renode monitor on "
           f"port {port}; log {renode_log}", flush=True)
+    try:
+        return follow_run(spec, lambda: process.poll() is None, log, quiet, status_every)
+    finally:
+        if process.poll() is None:
+            stop_process(process)
+        spec.run_state.unlink(missing_ok=True)
+
+
+def follow_run(spec: NetworkSpec, alive, log: Path | None = None, quiet: bool = False,
+               status_every: float = 1.0) -> NetworkStats:
+    """Follow the tap of a network this process runs until `alive()` is false and the tap is read out."""
+    reader, assembler, stats = TapReader(spec.tap_path), FrameAssembler(spec.protocol, spec.char_seconds), NetworkStats(spec)
+    log_handle = open(log, "w", encoding="utf-8") if log else None
     last = 0.0
     now = 0.0
     try:
         while True:
+            ended = not alive()
             items = reader.read()
             if items:
                 now = max(now, items[-1][0])
@@ -597,15 +615,12 @@ def run(spec: NetworkSpec, seconds: float | None = None, log: Path | None = None
             if not quiet and time.time() - last >= status_every:
                 print(stats.line(now), flush=True)
                 last = time.time()
-            if process.poll() is not None and not items:
+            if ended and not items:
                 break
             time.sleep(0.05)
     except KeyboardInterrupt:
         pass
     finally:
-        if process.poll() is None:
-            stop_process(process)
-        spec.run_state.unlink(missing_ok=True)
         if log_handle:
             log_handle.close()
     print(stats.line(now), flush=True)
@@ -668,11 +683,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("spec")
     p = sub.add_parser("stop", help="stop the running network")
     p.add_argument("spec")
+    p = sub.add_parser("shard", help="one server of a split network: started by `run` (see servers: in uartnet_servers.py)")
+    p.add_argument("--connect", required=True, help="the coordinator, host:port")
+    p.add_argument("--server", required=True, help="this server's name in servers:")
+    p.add_argument("--workdir", help="where to keep the shard's files (default: a temporary folder)")
     args = parser.parse_args(argv)
+    if args.command == "shard":
+        from . import uartnet_servers
+        return uartnet_servers.shard(args.connect, args.server, Path(args.workdir) if args.workdir else None)
     spec = load_spec(args.spec)
     for warning in spec.warnings:
         print(f"warning: {warning}", file=sys.stderr)
-    if args.command == "run":
+    if args.command == "run" and spec.servers:
+        from . import uartnet_servers
+        uartnet_servers.run(spec, uartnet_servers.parse_servers(spec.servers, spec.nodes),
+                            uartnet_servers.parse_listen(spec.listen), args.seconds,
+                            Path(args.log) if args.log else None, args.quiet)
+    elif args.command == "run":
         run(spec, args.seconds, Path(args.log) if args.log else None, args.quiet)
     elif args.command == "deploy":
         deploy(spec, not args.no_build)

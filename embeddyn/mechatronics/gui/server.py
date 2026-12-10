@@ -93,6 +93,7 @@ class LabState:
         self.boards: dict[str, Any] = {}             # board-photo reads kept for marking edits
         self._studio: Any = None                     # the Studio workspaces' services, started on first use
         self.pins: Any = None                        # the pin configurator process (Pins workspace)
+        self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
 
     def studio(self) -> Any:
@@ -128,6 +129,8 @@ class LabState:
             self._studio.close()
         if self.pins is not None:
             self.pins.stop()
+        if self.hdl is not None:
+            self.hdl.stop()
 
 
 def make_handler(state: LabState):
@@ -240,6 +243,8 @@ def make_handler(state: LabState):
                     return self._json({"ok": True, "app": "embeddyn-lab", "version": _version()})
                 if url.path == "/api/pins":
                     return self._json(self._pins().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/hdl":
+                    return self._json(self._hdl().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/builder":
                     from . import builder
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.saved(),
@@ -319,6 +324,22 @@ def make_handler(state: LabState):
 
         def _post_pins_stop(self, body: dict[str, Any]) -> dict[str, Any]:
             return {"stopped": self._pins().stop(), **self._pins().status()}
+
+        def _hdl(self) -> Any:
+            from .hdl import HdlDesigner
+            with state.lock:
+                if state.hdl is None:
+                    state.hdl = HdlDesigner()
+                return state.hdl
+
+        def _post_hdl_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return self._hdl().start()
+            except (FileNotFoundError, RuntimeError, TimeoutError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_hdl_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._hdl().stop(), **self._hdl().status()}
 
         def _post_pins_match(self, body: dict[str, Any]) -> dict[str, Any]:
             """Board packages of the pin configurator for the project's dev boards (by their MCU)."""

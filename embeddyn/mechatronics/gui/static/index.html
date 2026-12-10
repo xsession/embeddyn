@@ -71,6 +71,7 @@
   <button data-ws="catalog" title="Component catalog (Alt+6)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   <button data-ws="builder" title="Component builder (Alt+7)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button data-ws="pins" title="Pins: pin configurator, devicetree, clocks (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
+  <button data-ws="hdl" title="HDL: FPGA designer, registers, simulation, build"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3v8H3"/><path d="M6 12h4"/><rect x="10" y="7" width="6" height="10"/><path d="M16 10h5M16 14h5"/></svg></button>
   <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
   <button data-ws="settings" title="Settings (Alt+0)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -656,6 +657,35 @@
     </section>
   </div>
 </div>
+<div class="workspace" id="ws-hdl" aria-label="HDL designer">
+  <div class="ws-toolbar">
+    <b>HDL designer</b><span id="hdl-state" class="pill">—</span><span id="hdl-version" class="small"></span>
+    <label class="small">Open in <select id="hdl-view" title="The view the designer opens in">
+      <option>Design</option><option>Library</option><option>Component</option><option>Memory</option><option>Pins</option>
+      <option>HDL</option><option>Simulation</option><option>Build</option><option>Debug</option><option>Project</option></select></label>
+    <span class="spacer"></span>
+    <button id="hdl-check" title="Look for the designer, Node and its build again">Check again</button>
+    <button id="hdl-start" class="primary" disabled title="Start the designer (a child process of the Lab, localhost only)">▶ Start</button>
+    <button id="hdl-stop" disabled title="Stop the designer">■ Stop</button>
+    <button id="hdl-reload" disabled title="Reload its page">⟳</button>
+    <button id="hdl-open" disabled title="Open it in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="pins-body hdl-body">
+    <aside class="pins-side">
+      <div class="bd-group">Setup</div><div id="hdl-setup" class="pins-setup"></div>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="hdl-log"></pre></details>
+    </aside>
+    <section class="pins-main">
+      <iframe id="hdl-frame" title="OpenHDL Designer" src="about:blank"></iframe>
+      <div id="hdl-empty" class="pins-empty"><div>OpenHDL Designer (<code>externals/openhdl-designer</code>): components
+        with bus interfaces, memory maps and registers, hierarchical designs, IP-XACT import and export, HDL and register
+        bank generation, pin planner and constraint files, simulation with a wave window, and the FPGA build flow
+        (Yosys, nextpnr) with flow summary and netlist viewer, and debugging on an emulator or on the physical FPGA with
+        one switch.<br><br>
+        Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.</div></div>
+    </section>
+  </div>
+</div>
 <div class="workspace ws-studio" id="ws-logs" aria-label="Logs">
     <section id="logs" class="panel-view active stack-view">
       <div class="control-grid">
@@ -713,5 +743,6 @@
 <script type="module" src="/studio.js"></script>
 <script type="module" src="/builder.js"></script>
 <script type="module" src="/pins.js"></script>
+<script type="module" src="/hdl.js"></script>
 </body>
 </html>

@@ -146,6 +146,16 @@
           "tools"
         ],
         "submodule": true
+      },
+      {
+        "name": "openhdl-designer",
+        "path": "externals/openhdl-designer",
+        "url": "https://github.com/xsession/openhdl-designer.git",
+        "revision": "HEAD",
+        "groups": [
+          "tools"
+        ],
+        "submodule": true
       }
     ],
     "system": {

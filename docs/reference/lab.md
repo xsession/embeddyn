@@ -59,6 +59,7 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **Catalog** | the 500-component catalog (displays, sensors, actuators; bus, tier, Renode class), library import; double-click a component to build a part from it |
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
+| **HDL** | OpenHDL Designer (`externals/openhdl-designer`): components with bus interfaces and registers, designs, HDL generation, pin planner, simulation with waves, FPGA build flow (below) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
 | **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
@@ -121,6 +122,30 @@ missing modules and the process output.
 
 API: `GET /api/pins[?refresh=1]` (status; `refresh` checks the modules again), `POST /api/pins/start`,
 `POST /api/pins/stop`, `POST /api/pins/match {"parts": [...]}`.
+
+## HDL workspace
+
+OpenHDL Designer (the `externals/openhdl-designer` submodule, a Node application of its own) is an FPGA design
+workbench: a library of components with bus interfaces, memory maps and registers, hierarchical designs wired bus to
+bus, IP-XACT import and export, HDL and register bank generation, a pin planner that reads and writes the vendors'
+constraint files, simulation with a wave window, and a build flow (Yosys, nextpnr) with flow summary and netlist
+viewer. Its **Debug** view runs a design on an emulator (the built bitstream decoded to a model) or on the
+physical FPGA (openFPGALoader, with a generated probe to read and force pins); one switch changes the target. The
+ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when that is checked out. The Lab runs its built server as a child process (`gui/hdl.py`): **Start** picks a free localhost port and
+shows the designer in the workspace; it stops with the Lab. **Open in** chooses the view it starts in.
+
+It has to be built once, in its folder: `corepack pnpm install && corepack pnpm build` (Node 20 or newer). The side
+panel says what is missing.
+
+| Variable | Default |
+| --- | --- |
+| `OPENHDL_DESIGNER_HOME` | `externals/openhdl-designer` of this checkout |
+| `OPENHDL_NODE` | `node` from the path |
+| `OPENHDL_DATA` | `~/.local/share/embeddyn/openhdl` (its projects and work folders) |
+| `OSS_CAD_SUITE_ROOT` | none: simulation and the build flow then use the tools on the path |
+
+API: `GET /api/hdl[?refresh=1]` (status; `refresh` looks for Node and the build again), `POST /api/hdl/start`,
+`POST /api/hdl/stop`.
 
 ## Wokwi projects
 

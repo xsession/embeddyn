@@ -11,3 +11,6 @@
 [submodule "externals/pin_configurator"]
 	path = externals/pin_configurator
 	url = ../pin_configurator.git
+[submodule "externals/openhdl-designer"]
+	path = externals/openhdl-designer
+	url = ../openhdl-designer.git

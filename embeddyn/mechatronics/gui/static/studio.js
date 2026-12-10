@@ -1050,7 +1050,7 @@ async function downloadBundledAsset(name) {
 }
 
 // -- workspace shell ------------------------------------------------------------------------------------------------
-const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'pins', 'logs', 'settings'];
+const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'pins', 'logs', 'settings', 'hdl'];
 
 export function showWorkspace(name) {
   if (!WORKSPACES.includes(name)) name = 'design';

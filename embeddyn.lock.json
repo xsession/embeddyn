@@ -31,6 +31,12 @@
         "tree_sha256": "b55da6749fe91329f63bd0a66518d67f5a32ded239a0e16e84ec5c3bb2eba464",
         "url": "https://github.com/xsession/openocd.git"
       },
+      "openhdl-designer": {
+        "commit": "1dff98fb8590572fd573de6d79afad3762aaf37a",
+        "revision": "HEAD",
+        "source": "submodule",
+        "url": "https://github.com/xsession/openhdl-designer.git"
+      },
       "pin_configurator": {
         "commit": "24e64c97af805a970b72e9417de15063e2e7dbd7",
         "revision": "HEAD",

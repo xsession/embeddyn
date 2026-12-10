@@ -73,6 +73,10 @@ if [ -d .git ] || [ -f .git ]; then
     step "Fetching the pin configurator"
     git submodule update --init externals/pin_configurator || echo "note: could not fetch it; the Pins workspace will say how"
   fi
+  if [ ! -f externals/openhdl-designer/pnpm-workspace.yaml ]; then
+    step "Fetching OpenHDL Designer"
+    git submodule update --init externals/openhdl-designer || echo "note: could not fetch it; the HDL workspace will say how"
+  fi
 fi
 
 "$python" -c 'import embeddyn.mechatronics.gui.server' || die "the Lab does not import with $python (run ./run.sh --check again)"
