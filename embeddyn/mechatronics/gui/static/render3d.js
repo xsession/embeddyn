@@ -70,7 +70,7 @@ export function loadShapes() {
 const hex = (c) => rgb(c);
 function testPattern(panel) {
   const [w, h] = panel.pixels, data = new Uint8ClampedArray(w * h * 4);
-  const colour = !['mono', 'bw', 'grey4'].includes(panel.color);
+  const colour = !['mono', 'bw', 'grey4', 'epaper'].includes(panel.color);
   const set = (x, y, r, g, b) => { if (x >= 0 && y >= 0 && x < w && y < h) { const o = (y * w + x) * 4; data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255; } };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
@@ -100,21 +100,31 @@ export function glassTexture(panel, frame = null) {
   const canvas = document.createElement('canvas');
   canvas.width = w * k; canvas.height = h * k;
   const ctx = canvas.getContext('2d'), out = ctx.createImageData(w * k, h * k), o = out.data;
-  const on = hex(panel.on), off = hex(panel.off), mono = ['mono', 'bw', 'grey4'].includes(panel.color);
+  const on = hex(panel.on), off = hex(panel.off), mono = ['mono', 'bw', 'grey4'].includes(panel.color) || (panel.color === 'epaper' && !frame);
+  const direct = ['epaper', 'rgb'].includes(panel.color) && frame;   // frames that are the colours of the glass itself (e-paper, a backlit RGB character LCD)
+  const zones = (panel.zones || []).map(([a, b, c]) => [a, b, hex(c)]);
+  const roundGlass = panel.round, cx = w / 2, cy = h / 2, rr = Math.min(w, h) / 2;
   const gap = k >= 3 ? Math.max(0, Math.round(k * (1 - panel.fill))) : 0, round = panel.dot === 'round' && k >= 4;
   const cells = panel.cells?.dots, radius = (k * panel.fill) / 2;
+  // a backlit RGB character LCD: the gaps glow in the backlight colour, which the frame carries between the cells
+  const backlit = direct && panel.color === 'rgb' && cells && src.width > cells[0] ? [0, 1, 2].map((c) => src.data[cells[0] * 4 + c]) : null;
+  const base = backlit || off;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     let r = off[0], g = off[1], b = off[2];
-    const dotHere = !cells || (i % (cells[0] + 1) < cells[0] && j % (cells[1] + 1) < cells[1]);
+    const outside = roundGlass && Math.hypot(i + 0.5 - cx, j + 0.5 - cy) > rr;
+    const dotHere = !outside && (!cells || (i % (cells[0] + 1) < cells[0] && j % (cells[1] + 1) < cells[1]));
+    const lit = zones.find(([a, b2]) => j >= a && j < b2)?.[2] || on;
     if (dotHere && i < src.width && j < src.height) {
       const s = (j * src.width + i) * 4, R = src.data[s], G = src.data[s + 1], B = src.data[s + 2];
-      if (mono) { const l = Math.max(R, G, B) / 255; r = off[0] + (on[0] - off[0]) * l; g = off[1] + (on[1] - off[1]) * l; b = off[2] + (on[2] - off[2]) * l; }
+      if (direct) { r = R; g = G; b = B; }
+      else if (mono) { const l = Math.max(R, G, B) / 255; r = off[0] + (lit[0] - off[0]) * l; g = off[1] + (lit[1] - off[1]) * l; b = off[2] + (lit[2] - off[2]) * l; }
       else { r = Math.max(R, off[0] * 0.6); g = Math.max(G, off[1] * 0.6); b = Math.max(B, off[2] * 0.6); }
     }
     for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) {
       const p = ((j * k + y) * w * k + i * k + x) * 4;
       const inside = dotHere && (round ? Math.hypot(x + 0.5 - k / 2, y + 0.5 - k / 2) <= radius : x < k - gap && y < k - gap);
-      o[p] = inside ? r : off[0] * 0.7; o[p + 1] = inside ? g : off[1] * 0.7; o[p + 2] = inside ? b : off[2] * 0.7; o[p + 3] = 255;
+      const gapShade = panel.color === 'epaper' || backlit ? 1 : 0.7;
+      o[p] = inside ? r : base[0] * gapShade; o[p + 1] = inside ? g : base[1] * gapShade; o[p + 2] = inside ? b : base[2] * gapShade; o[p + 3] = outside ? 0 : 255;
     }
   }
   ctx.putImageData(out, 0, 0);
@@ -149,6 +159,7 @@ export function primBodies(prims, base = I(), { unit = 0.001, value = 0, lit = 1
     out.push({ quad: [at(0, 0), at(aw, 0), at(aw, ah), at(0, ah)], texture });
   }
   for (const prim of prims || []) {
+    if (prim.hide) continue;                     // e.g. the square behind a round glass
     let m = I();
     if (prim.m && value) {
       const [px, pz] = prim.o || [prim.p[0], prim.p[2]];

@@ -250,6 +250,22 @@ def tft(length: float, width: float, screen: tuple[float, float], color: str = R
     return out + (header(pins, -length / 2 + 1.5, 0, along="z") if pins else [])
 
 
+def epaper(length: float, width: float, screen: tuple[float, float], color: str = BLACK_PCB, pins: int = 8,
+           x: float = 0) -> list[Prim]:
+    """An e-paper module: the glass (wider than its active area, with the FPC side) on the driver board."""
+    out = pcb(length, width, color)
+    out += [box(screen[0] + 5, 1.0, screen[1] + 6, x, 1.6, 0, "#cfcdc6"),
+            box(screen[0], 0.1, screen[1], x, 2.6, 0, "#f2f1ec", scr=True)]
+    return out + (header(pins, -length / 2 + 1.5, 0, along="z") if pins else [])
+
+
+def round_lcd(d: float = 40, screen: float = 32.4, color: str = BLACK_PCB, pins: int = 8) -> list[Prim]:
+    """A round LCD module (GC9A01): round board, round glass; the square screen primitive is only the dot matrix."""
+    out = [cyl(d, 1.6, 0, 0, 0, color), cyl(screen + 3, 1.4, 0, 1.6, 0, "#101216"),
+           box(screen, 0.1, screen, 0, 3.0, 0, "#05070a", scr=True, hide=True)]
+    return out + (header(pins, -d / 2 + 4, 0, along="z") if pins else [])
+
+
 def seven_segment(digits: int = 4) -> list[Prim]:
     out = pcb(42, 24, "#12306b")
     out.append(box(30, 7, 14, 2, 1.6, 0, "#1a1a1c"))
@@ -397,7 +413,7 @@ SHAPES: dict[str, Callable[..., list[Prim]]] = {
     "led": led, "button": tact_button, "pot": potentiometer, "joystick": joystick, "encoder": encoder, "buzzer": buzzer,
     "keypad": keypad, "soil": soil_probe, "ldr": ldr, "pump": pump, "solenoid": solenoid, "fan": fan, "speaker": speaker,
     "breadboard": breadboard_shape, "shield": shield, "camera": camera_module, "gps": gps, "load_cell": load_cell,
-    "rfid": rfid, "sd": sd_module, "l298": motor_driver_l298,
+    "rfid": rfid, "sd": sd_module, "l298": motor_driver_l298, "epaper": epaper, "round_lcd": round_lcd,
 }
 
 # --- pins --------------------------------------------------------------------------------------------------------
@@ -595,18 +611,18 @@ def _displays() -> list[dict[str, Any]]:
         d("lcd-2004-i2c", "LCD 2004 with I2C backpack (PCF8574)", "Hitachi", "i2c", "lcd_char", {"cols": 20, "rows": 4}, renode_class="HD44780", library="LiquidCrystal I2C", webots=("Display", {"width": 100, "height": 32})),
         d("oled-096-ssd1306", "OLED 0.96 in 128 x 64 (SSD1306)", "Solomon Systech", "i2c", "oled", renode_class="SSD1306", library="Adafruit SSD1306", webots=("Display", {"width": 128, "height": 64}), wokwi="board-ssd1306"),
         d("oled-091-ssd1306", "OLED 0.91 in 128 x 32 (SSD1306)", "Solomon Systech", "i2c", "oled", {"length": 38, "width": 12, "screen": (23, 6)}, renode_class="SSD1306", library="Adafruit SSD1306", webots=("Display", {"width": 128, "height": 32})),
-        d("oled-13-sh1106", "OLED 1.3 in 128 x 64 (SH1106)", "Sino Wealth", "i2c", "oled", {"length": 35.4, "width": 33.5, "screen": (30, 15)}, library="U8g2", webots=("Display", {"width": 128, "height": 64})),
-        d("oled-15-ssd1327", "OLED 1.5 in 128 x 128 greyscale (SSD1327)", "Solomon Systech", "i2c", "oled", {"length": 44, "width": 37, "screen": (27, 27)}, renode_class="SSD1329", library="Adafruit SSD1327", webots=("Display", {"width": 128, "height": 128})),
-        d("tft-18-st7735", "TFT 1.8 in 128 x 160 (ST7735)", "Sitronix", "spi", "tft", {"length": 58, "width": 34.5, "screen": (35, 28)}, library="Adafruit ST7735 and ST7789 Library", webots=("Display", {"width": 160, "height": 128})),
-        d("tft-13-st7789", "TFT 1.3 in 240 x 240 IPS (ST7789)", "Sitronix", "spi", "tft", {"length": 39, "width": 28, "screen": (23.4, 23.4), "color": BLUE, "pins": 7}, library="Adafruit ST7735 and ST7789 Library", webots=("Display", {"width": 240, "height": 240})),
+        d("oled-13-sh1106", "OLED 1.3 in 128 x 64 (SH1106)", "Sino Wealth", "i2c", "oled", {"length": 35.4, "width": 33.5, "screen": (30, 15)}, renode_class="SH1106", library="U8g2", webots=("Display", {"width": 128, "height": 64})),
+        d("oled-15-ssd1327", "OLED 1.5 in 128 x 128 greyscale (SSD1327)", "Solomon Systech", "i2c", "oled", {"length": 44, "width": 37, "screen": (27, 27)}, renode_class="SSD1327", library="Adafruit SSD1327", webots=("Display", {"width": 128, "height": 128})),
+        d("tft-18-st7735", "TFT 1.8 in 128 x 160 (ST7735)", "Sitronix", "spi", "tft", {"length": 58, "width": 34.5, "screen": (35, 28)}, renode_class="Video.MipiTftPanel", library="Adafruit ST7735 and ST7789 Library", webots=("Display", {"width": 160, "height": 128})),
+        d("tft-13-st7789", "TFT 1.3 in 240 x 240 IPS (ST7789)", "Sitronix", "spi", "tft", {"length": 39, "width": 28, "screen": (23.4, 23.4), "color": BLUE, "pins": 7}, renode_class="Video.MipiTftPanel", library="Adafruit ST7735 and ST7789 Library", webots=("Display", {"width": 240, "height": 240})),
         d("tft-24-ili9341", "TFT 2.4 in 240 x 320 (ILI9341)", "Ilitek", "spi", "tft", {"length": 77, "width": 42.7, "screen": (49, 36.7), "pins": 9}, renode_class="Video.ILI9341", library="Adafruit ILI9341", webots=("Display", {"width": 320, "height": 240}), wokwi="wokwi-ili9341"),
         d("tft-28-ili9341-touch", "TFT 2.8 in 240 x 320 touch (ILI9341 + XPT2046)", "Ilitek", "spi", "tft", {"length": 86, "width": 50, "screen": (57.6, 43.2), "pins": 14}, renode_class="Video.ILI9341", library="Adafruit ILI9341", webots=("Display", {"width": 320, "height": 240})),
-        d("tft-35-ili9488", "TFT 3.5 in 320 x 480 (ILI9488)", "Ilitek", "spi", "tft", {"length": 98, "width": 56, "screen": (73.4, 49), "pins": 14}, library="TFT_eSPI", webots=("Display", {"width": 480, "height": 320})),
+        d("tft-35-ili9488", "TFT 3.5 in 320 x 480 (ILI9488)", "Ilitek", "spi", "tft", {"length": 98, "width": 56, "screen": (73.4, 49), "pins": 14}, renode_class="Video.MipiTftPanel", library="TFT_eSPI", webots=("Display", {"width": 480, "height": 320})),
         d("tft-24-shield", "TFT 2.4 in touch shield for UNO (parallel)", GEN, "parallel", "shield", {"color": RED, "top": [box(60, 4, 43, 0, 10, 0, WHITE), box(49, 0.2, 36.7, 0, 14, 0, "#0b0f14", e=True)]}, ["LCD_RD", "LCD_WR", "LCD_RS", "LCD_CS", "LCD_RST"] + [f"LCD_D{i}" for i in range(8)], library="MCUFRIEND_kbv", webots=("Display", {"width": 320, "height": 240})),
         d("nokia-5110", "Nokia 5110 LCD 84 x 48 (PCD8544)", "Philips", "spi", "tft", {"length": 45, "width": 43, "screen": (36, 26), "color": BLUE}, ["RST", "CE", "DC", "DIN", "CLK", "VCC", "BL", "GND"], library="Adafruit PCD8544 Nokia 5110 LCD library", webots=("Display", {"width": 84, "height": 48})),
         d("lcd-12864-st7920", "Graphic LCD 128 x 64 (ST7920)", "Sitronix", "spi", "tft", {"length": 93, "width": 70, "screen": (72, 40), "color": GREEN, "pins": 20}, library="U8g2", webots=("Display", {"width": 128, "height": 64})),
-        d("epaper-29", "E-paper 2.9 in 296 x 128", "Waveshare", "spi", "tft", {"length": 89.5, "width": 38, "screen": (66.9, 29), "color": BLUE}, ["VCC", "GND", "DIN", "CLK", "CS", "DC", "RST", "BUSY"], library="GxEPD2", webots=("Display", {"width": 296, "height": 128})),
-        d("epaper-154", "E-paper 1.54 in 200 x 200", "Waveshare", "spi", "tft", {"length": 48, "width": 33, "screen": (27.6, 27.6), "color": BLUE}, ["VCC", "GND", "DIN", "CLK", "CS", "DC", "RST", "BUSY"], library="GxEPD2", webots=("Display", {"width": 200, "height": 200})),
+        d("epaper-29", "E-paper 2.9 in 296 x 128 V2 (SSD1680)", "Waveshare", "spi", "epaper", {"length": 89.5, "width": 38, "screen": (66.89, 29.06), "color": BLACK_PCB}, ["VCC", "GND", "DIN", "CLK", "CS", "DC", "RST", "BUSY"], renode_class="SSD168x", library="GxEPD2", webots=("Display", {"width": 296, "height": 128})),
+        d("epaper-154", "E-paper 1.54 in 200 x 200 V2 (SSD1681)", "Waveshare", "spi", "epaper", {"length": 48, "width": 33, "screen": (27.6, 27.6), "color": BLACK_PCB, "x": 4}, ["VCC", "GND", "DIN", "CLK", "CS", "DC", "RST", "BUSY"], renode_class="SSD168x", library="GxEPD2", webots=("Display", {"width": 200, "height": 200})),
         d("tm1637-4digit", "TM1637 four-digit seven-segment display", "Titan Micro", "gpio_serial", "seven_segment", pins=["CLK", "DIO", "VCC", "GND"], renode_class="TM1637", library="TM1637Display", wokwi="wokwi-tm1637-7segment"),
         d("seven-segment-1digit", "Seven-segment display, one digit", GEN, "gpio", "module", {"length": 19, "width": 12.6, "color": "#1a1a1c", "pins": 0, "chip": None, "thick": 8, "top": [box(8, 0.3, 12, 0, 8, 0, "#c81818", e=True, r=[0, 90, 0])]}, list("ABCDEFG") + ["DP", "COM"], library="SevSeg", wokwi="wokwi-7segment"),
         d("max7219-matrix-8x8", "MAX7219 8 x 8 LED matrix module", "Analog Devices", "spi", "matrix8x8", pins=["VCC", "GND", "DIN", "CS", "CLK"], renode_class="MAX7219", library="MD_MAX72XX", wokwi="wokwi-max7219-matrix"),
@@ -686,8 +702,58 @@ def _actuators() -> list[dict[str, Any]]:
     ]
 
 
+WS = "Waveshare"
+EPD_PINS = ["VCC", "GND", "DIN", "CLK", "CS", "DC", "RST", "BUSY"]
+LCD_PINS = ["VCC", "GND", "DIN", "CLK", "CS", "DC", "RST", "BL"]
+OLED_PINS = ["VCC", "GND", "DIN", "CLK", "CS", "DC", "RST"]
+
+
+def _waveshare() -> list[dict[str, Any]]:
+    """Waveshare's e-paper, OLED and LCD modules (the glass and controller of each is in PANELS)."""
+    def w(i, m, bus, shape_name, args, pins, cls, lib, **k):
+        return _p(i, "display", m, WS, bus, shape_name, args, pins, renode_class=cls, library=lib, webots=("Display", {}), **k)
+    epd, oled_lib, lcd_lib = "GxEPD2 (or Waveshare e-Paper demo)", "U8g2", "TFT_eSPI (or Waveshare LCD demo)"
+    return [
+        w("ws-epaper-154b-v2", "e-Paper 1.54 in (B) V2 200 x 200 black/white/red (SSD1681)", "spi", "epaper", {"length": 48, "width": 33, "screen": (27.6, 27.6), "x": 4}, EPD_PINS, "SSD168x", epd),
+        w("ws-epaper-213-v4", "e-Paper 2.13 in V4 250 x 122 (SSD1680)", "spi", "epaper", {"length": 65, "width": 30.2, "screen": (48.55, 23.71), "x": 2}, EPD_PINS, "SSD168x", epd),
+        w("ws-epaper-213b-v4", "e-Paper 2.13 in (B) V4 250 x 122 black/white/red (SSD1680)", "spi", "epaper", {"length": 65, "width": 30.2, "screen": (48.55, 23.71), "x": 2}, EPD_PINS, "SSD168x", epd),
+        w("ws-epaper-266", "e-Paper 2.66 in 296 x 152 (SSD1680)", "spi", "epaper", {"length": 75, "width": 36, "screen": (60.09, 30.7), "x": 2}, EPD_PINS, "SSD168x", epd),
+        w("ws-epaper-27-v2", "e-Paper 2.7 in V2 264 x 176 (SSD1680)", "spi", "epaper", {"length": 85, "width": 56, "screen": (57.29, 38.19), "x": 3}, EPD_PINS, "SSD168x", epd),
+        w("ws-epaper-29b-v4", "e-Paper 2.9 in (B) V4 296 x 128 black/white/red (SSD1680)", "spi", "epaper", {"length": 89.5, "width": 38, "screen": (66.89, 29.06)}, EPD_PINS, "SSD168x", epd),
+        w("ws-epaper-42-v2", "e-Paper 4.2 in V2 400 x 300 (SSD1683)", "spi", "epaper", {"length": 103, "width": 78.5, "screen": (84.8, 63.6), "x": 3}, EPD_PINS, "SSD168x", epd),
+        w("ws-epaper-42b-v2", "e-Paper 4.2 in (B) V2 400 x 300 black/white/red (SSD1683)", "spi", "epaper", {"length": 103, "width": 78.5, "screen": (84.8, 63.6), "x": 3}, EPD_PINS, "SSD168x", epd),
+        w("ws-epaper-583-v2", "e-Paper 5.83 in V2 648 x 480 (UC8179)", "spi", "epaper", {"length": 125.4, "width": 99.5, "screen": (118.8, 88.26)}, EPD_PINS, "UC81xx", epd),
+        w("ws-epaper-75-v2", "e-Paper 7.5 in V2 800 x 480 (UC8179)", "spi", "epaper", {"length": 170.2, "width": 111.2, "screen": (163.2, 97.92)}, EPD_PINS, "UC81xx", epd),
+        w("ws-epaper-75b-v2", "e-Paper 7.5 in (B) V2 800 x 480 black/white/red (UC8179)", "spi", "epaper", {"length": 170.2, "width": 111.2, "screen": (163.2, 97.92)}, EPD_PINS, "UC81xx", epd),
+        w("ws-epaper-213-flex", "e-Paper 2.13 in (D) flexible 212 x 104 (UC8151)", "spi", "epaper", {"length": 59.2, "width": 29.2, "screen": (48.55, 23.71)}, EPD_PINS, "UC81xx", epd),
+        w("ws-oled-091", "OLED 0.91 in 128 x 32 (SSD1306, I2C)", "i2c", "oled", {"length": 38, "width": 12, "screen": (22.38, 5.58)}, I2C, "SSD1306", oled_lib),
+        w("ws-oled-096", "OLED 0.96 in 128 x 64 white (SSD1306, SPI/I2C)", "spi", "oled", {"length": 33, "width": 30, "screen": (21.74, 10.86)}, OLED_PINS, "SSD1306", oled_lib),
+        w("ws-oled-096-yb", "OLED 0.96 in 128 x 64 yellow/blue (SSD1306, SPI/I2C)", "spi", "oled", {"length": 33, "width": 30, "screen": (21.74, 10.86)}, OLED_PINS, "SSD1306", oled_lib),
+        w("ws-oled-13", "OLED 1.3 in 128 x 64 (SH1106, SPI/I2C)", "spi", "oled", {"length": 36, "width": 33, "screen": (29.42, 14.7)}, OLED_PINS, "SH1106", oled_lib),
+        w("ws-oled-15", "OLED 1.5 in 128 x 128 16 grey levels (SSD1327, SPI/I2C)", "spi", "oled", {"length": 44.5, "width": 37, "screen": (26.86, 26.86)}, OLED_PINS, "SSD1327", oled_lib),
+        w("ws-oled-15-rgb", "OLED 1.5 in RGB 128 x 128 (SSD1351)", "spi", "oled", {"length": 45, "width": 37, "screen": (26.86, 26.86)}, OLED_PINS, "SSD1351", "Adafruit SSD1351"),
+        w("ws-oled-127-rgb", "OLED 1.27 in RGB 128 x 96 (SSD1351)", "spi", "oled", {"length": 40, "width": 30, "screen": (25.58, 19.18)}, OLED_PINS, "SSD1351", "Adafruit SSD1351"),
+        w("ws-oled-151-transparent", "OLED 1.51 in transparent 128 x 64 (SSD1309)", "spi", "oled", {"length": 44, "width": 33, "screen": (35.05, 17.51)}, OLED_PINS, "SSD1306", oled_lib),
+        w("ws-oled-242", "OLED 2.42 in 128 x 64 (SSD1309, SPI/I2C)", "spi", "oled", {"length": 70, "width": 45, "screen": (55.01, 27.49)}, OLED_PINS, "SSD1306", oled_lib),
+        w("ws-lcd-096", "LCD 0.96 in IPS 160 x 80 (ST7735S)", "spi", "tft", {"length": 24, "width": 30, "screen": (10.8, 21.7), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-114", "LCD 1.14 in IPS 240 x 135 (ST7789)", "spi", "tft", {"length": 25, "width": 36, "screen": (14.86, 26.42), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-128-round", "LCD 1.28 in round IPS 240 x 240 (GC9A01)", "spi", "round_lcd", {"d": 40, "screen": 32.4}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-13", "LCD 1.3 in IPS 240 x 240 (ST7789)", "spi", "tft", {"length": 37, "width": 31, "screen": (23.4, 23.4), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-144", "LCD 1.44 in 128 x 128 (ST7735S)", "spi", "tft", {"length": 37, "width": 34, "screen": (25.5, 26.5), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-147", "LCD 1.47 in IPS 320 x 172 (ST7789V3)", "spi", "tft", {"length": 24, "width": 40, "screen": (17.39, 32.35), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-154", "LCD 1.54 in IPS 240 x 240 (ST7789)", "spi", "tft", {"length": 40, "width": 38, "screen": (27.72, 27.72), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-169", "LCD 1.69 in IPS 280 x 240 (ST7789V2)", "spi", "tft", {"length": 38, "width": 42, "screen": (27.97, 32.63), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-18", "LCD 1.8 in 160 x 128 (ST7735S)", "spi", "tft", {"length": 56.5, "width": 34, "screen": (35.04, 28.03), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-19", "LCD 1.9 in IPS 320 x 170 (ST7789V2)", "spi", "tft", {"length": 30, "width": 52, "screen": (22.7, 42.72), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-20", "LCD 2.0 in IPS 320 x 240 (ST7789V)", "spi", "tft", {"length": 58, "width": 35, "screen": (40.8, 30.6), "color": BLUE, "pins": 8}, LCD_PINS, "Video.MipiTftPanel", lcd_lib),
+        w("ws-lcd-24", "LCD 2.4 in 320 x 240 (ILI9341)", "spi", "tft", {"length": 70.5, "width": 43, "screen": (48.96, 36.72), "color": BLUE, "pins": 8}, LCD_PINS, "Video.ILI9341", lcd_lib),
+        w("ws-lcd1602-i2c", "LCD1602 I2C module 16 x 2 (AiP31068L)", "i2c", "lcd_char", {}, I2C, "AIP31068", "Waveshare LCD1602 I2C (or Wire)"),
+        w("ws-lcd1602-rgb", "LCD1602 RGB backlight module 16 x 2 (AiP31068L)", "i2c", "lcd_char", {}, I2C, "AIP31068", "Waveshare LCD1602 RGB"),
+    ]
+
+
 def parts() -> list[dict[str, Any]]:
-    return _boards() + _sensors() + _displays() + _actuators()
+    return _boards() + _sensors() + _displays() + _waveshare() + _actuators()
 
 
 BY_ID = {p["id"]: p for p in parts()}
@@ -706,7 +772,8 @@ BY_ID = {p["id"]: p for p in parts()}
 def _panel(controller: str, pixels: tuple[int, int], active: tuple[float, float], ram: tuple[int, int] | None = None,
            offset: tuple[int, int] = (0, 0), mount: int = 0, color: str = "mono", on: str = "#eaf6ff", off: str = "#05070a",
            dot: str = "square", fill: float = 0.92, frames: str = "", at: tuple[float, float, float] | None = None,
-           cells: tuple[int, int] | None = None, note: str = "") -> dict[str, Any]:
+           cells: tuple[int, int] | None = None, note: str = "", renode: dict[str, Any] | None = None,
+           zones: list[tuple[int, int, str]] | None = None, round_glass: bool = False) -> dict[str, Any]:
     panel: dict[str, Any] = {"controller": controller, "pixels": list(pixels), "active_mm": list(active),
                              "pitch_mm": [round(active[0] / pixels[0], 4), round(active[1] / pixels[1], 4)],
                              "ram": list(ram or pixels), "ram_offset": list(offset), "mount": mount % 4, "color": color,
@@ -719,46 +786,171 @@ def _panel(controller: str, pixels: tuple[int, int], active: tuple[float, float]
         panel["cells"] = {"cols": cells[0], "rows": cells[1], "dots": [5, 8]}
     if note:
         panel["note"] = note
+    if renode:
+        panel["renode"] = renode                # the Renode model with the settings that make it this module
+    if zones:
+        panel["zones"] = [list(z) for z in zones]   # glass rows [first, last + 1) lit in their own colour
+    if round_glass:
+        panel["round"] = True
     return panel
 
 
-def _char(cols: int, rows: int, active: tuple[float, float], on: str, off: str) -> dict[str, Any]:
-    return _panel("HD44780", (cols * 6 - 1, rows * 9 - 1), active, ram=(40, 2), on=on, off=off, fill=0.9, cells=(cols, rows), frames="HD44780",
-                  note="DDRAM is 40 x 2 characters; rows 3 and 4 of a 20 x 4 glass continue rows 1 and 2 (addresses 0x14, 0x54)")
+def _r(cls: str, **settings: Any) -> dict[str, Any]:
+    return {"class": cls, "settings": settings} if settings else {"class": cls}
+
+
+def _epd(controller: str, pixels: tuple[int, int], active: tuple[float, float], model: dict[str, Any], mount: int = 0,
+         red: bool = False, note: str = "") -> dict[str, Any]:
+    return _panel(controller, pixels, active, ram=(model["settings"].get("sources", pixels[0]), model["settings"].get("gates", pixels[1])),
+                  offset=(model["settings"].get("firstSource", 0), 0), mount=mount, color="epaper", on="#161616", off="#f2f1ec",
+                  fill=1.0, frames=model["class"].split(".")[-1], renode=model,
+                  note=("black, white and red; " if red else "") + "the picture changes only on a display update and stays without power"
+                  + ("; four grey levels from the two RAMs once the host loads its 4-grey waveform (0x32)"
+                     if model["class"].endswith("SSD168x") and not red else "")
+                  + (f"; {note}" if note else ""))
+
+
+def _ssd168x(w: int, h: int, sources: int, gates: int, first: int, red: bool = False, full: float = 2.0, partial: float = 0.3) -> dict[str, Any]:
+    settings: dict[str, Any] = {"width": w, "height": h, "sources": sources, "gates": gates, "firstSource": first}
+    if red:
+        settings.update(red=True, fullRefresh=15.0)
+    else:
+        settings.update(fullRefresh=full, partialRefresh=partial)
+    return _r("Parts.SSD168x", **settings)
+
+
+def _uc81(w: int, h: int, family: int, red: bool = False, full: float = 4.0, partial: float = 1.0) -> dict[str, Any]:
+    settings: dict[str, Any] = {"width": w, "height": h, "family": family}
+    settings.update(red=True, fullRefresh=16.0) if red else settings.update(fullRefresh=full, partialRefresh=partial)
+    return _r("Parts.UC81xx", **settings)
+
+
+def _tft(controller: str, pixels: tuple[int, int], active: tuple[float, float], ram: tuple[int, int], offset: tuple[int, int] = (0, 0),
+         mount: int = 0, mirror: tuple[bool, bool] = (False, False), bgr: bool = False, ips: bool = True, round_glass: bool = False,
+         note: str = "") -> dict[str, Any]:
+    settings: dict[str, Any] = {"width": pixels[0], "height": pixels[1]}
+    if tuple(ram) != tuple(pixels):
+        settings.update(ramWidth=ram[0], ramHeight=ram[1])
+    if offset != (0, 0):
+        settings.update(columnOffset=offset[0], rowOffset=offset[1])
+    if mirror[0]:
+        settings["mirrorX"] = True
+    if mirror[1]:
+        settings["mirrorY"] = True
+    if bgr:
+        settings["bgrGlass"] = True
+    if ips:
+        settings["invertedGlass"] = True
+    if round_glass:
+        settings["round"] = True
+    upright = 0x40 * mirror[0] | 0x80 * mirror[1] | 0x08 * bgr
+    text = (f"upright with MADCTL 0x{upright:02X}" + (", inversion on (0x21) for the right colours (IPS)" if ips else "")
+            + (f"; glass from RAM column {offset[0]}, row {offset[1]}" if offset != (0, 0) else "") + (f"; {note}" if note else ""))
+    return _panel(controller, pixels, active, ram=ram, offset=offset, mount=mount, color="rgb565", off="#0b0f14",
+                  frames="MipiTftPanel", renode=_r("Video.MipiTftPanel", **settings), round_glass=round_glass, note=text)
+
+
+def _char(cols: int, rows: int, active: tuple[float, float], on: str, off: str, controller: str = "HD44780", frames: str = "HD44780",
+          note: str = "") -> dict[str, Any]:
+    return _panel(controller, (cols * 6 - 1, rows * 9 - 1), active, ram=(40, 2), on=on, off=off, fill=0.9, cells=(cols, rows), frames=frames,
+                  renode=_r(f"Parts.{frames}") if frames != "HD44780" else None,
+                  note="DDRAM is 40 x 2 characters; rows 3 and 4 of a 20 x 4 glass continue rows 1 and 2 (addresses 0x14, 0x54)"
+                  + (f"; {note}" if note else ""))
 
 
 _ILI = ("MADCTL (0x36) turns and mirrors the scan; the glass is portrait, 240 columns wide, upright with MX set (0x48) "
         "and BGR colour order")
 PANELS: dict[str, dict[str, Any]] = {
     "lcd-1602": _char(16, 2, (56.2, 11.5), "#1c2a10", "#8fd12a"),
-    "lcd-1602-i2c": _char(16, 2, (56.2, 11.5), "#1c2a10", "#8fd12a"),
+    "lcd-1602-i2c": _char(16, 2, (56.2, 11.5), "#1c2a10", "#8fd12a", frames="LCD_PCF8574"),
     "lcd-keypad-shield": _char(16, 2, (56.2, 11.5), "#f4f7ff", "#2848d8"),
     "lcd-2004": _char(20, 4, (70.4, 20.8), "#f4f7ff", "#2848d8"),
-    "lcd-2004-i2c": _char(20, 4, (70.4, 20.8), "#f4f7ff", "#2848d8"),
-    "oled-096-ssd1306": _panel("SSD1306", (128, 64), (21.744, 10.864), frames="SSD1306"),
-    "oled-091-ssd1306": _panel("SSD1306", (128, 32), (22.384, 5.584), ram=(128, 64), frames="SSD1306",
+    "lcd-2004-i2c": _char(20, 4, (70.4, 20.8), "#f4f7ff", "#2848d8", frames="LCD_PCF8574"),
+    "oled-096-ssd1306": _panel("SSD1306", (128, 64), (21.744, 10.864), frames="SSD1306", renode=_r("Parts.SSD1306"),
+                               note="glass wired for alternative COM pins (0xDA 0x12), upright with 0xA1 and 0xC8"),
+    "oled-091-ssd1306": _panel("SSD1306", (128, 32), (22.384, 5.584), ram=(128, 64), frames="SSD1306", renode=_r("Parts.SSD1306", height=32),
                                note="32 of the controller's 64 COM lines are bonded: sequential COM pins (0xDA 0x02), multiplex 0xA8 0x1F"),
-    "oled-13-sh1106": _panel("SH1106", (128, 64), (29.42, 14.7), ram=(132, 64), offset=(2, 0),
+    "oled-13-sh1106": _panel("SH1106", (128, 64), (29.42, 14.7), ram=(132, 64), offset=(2, 0), frames="SH1106", renode=_r("Parts.SH1106"),
                              note="the 128 columns of the glass are RAM columns 2 to 129; no horizontal addressing mode"),
-    "oled-15-ssd1327": _panel("SSD1327", (128, 128), (26.855, 26.855), color="grey4", frames="SSD1329"),
-    "tft-18-st7735": _panel("ST7735S", (128, 160), (28.03, 35.04), ram=(132, 162), offset=(2, 1), mount=1, color="rgb565", off="#0b0f14",
-                            note="green-tab glass: column offset 2, row offset 1; MADCTL (0x36) turns the scan"),
-    "tft-13-st7789": _panel("ST7789V", (240, 240), (23.4, 23.4), ram=(240, 320), color="rgb565", off="#0b0f14",
-                            note="240 of the 320 RAM rows are bonded; turned by 180 or 270 degrees the row offset is 80"),
-    "tft-24-ili9341": _panel("ILI9341", (240, 320), (36.72, 48.96), mount=1, color="rgb565", off="#0b0f14", frames="ILI9341", note=_ILI),
-    "tft-28-ili9341-touch": _panel("ILI9341", (240, 320), (43.2, 57.6), mount=1, color="rgb565", off="#0b0f14", frames="ILI9341", note=_ILI),
+    "oled-15-ssd1327": _panel("SSD1327", (128, 128), (26.855, 26.855), color="grey4", frames="SSD1327", renode=_r("Parts.SSD1327"),
+                              note="glass wired for remap 0x51 (column remap, COM remap, COM split)"),
+    "tft-18-st7735": _tft("ST7735S", (128, 160), (28.03, 35.04), (132, 162), (2, 1), mount=1, mirror=(True, True), bgr=True, ips=False,
+                          note="green-tab glass"),
+    "tft-13-st7789": _tft("ST7789V", (240, 240), (23.4, 23.4), (240, 320),
+                          note="240 of the 320 RAM rows are bonded; turned by 180 or 270 degrees the row offset is 80"),
+    "tft-24-ili9341": _panel("ILI9341", (240, 320), (36.72, 48.96), mount=1, color="rgb565", off="#0b0f14", frames="ILI9341",
+                             renode=_r("Video.ILI9341"), note=_ILI),
+    "tft-28-ili9341-touch": _panel("ILI9341", (240, 320), (43.2, 57.6), mount=1, color="rgb565", off="#0b0f14", frames="ILI9341",
+                                   renode=_r("Video.ILI9341"), note=_ILI),
     "tft-24-shield": _panel("ILI9341 (8-bit parallel)", (240, 320), (36.72, 48.96), mount=1, color="rgb565", off="#0b0f14", note=_ILI),
-    "tft-35-ili9488": _panel("ILI9488", (320, 480), (48.96, 73.44), mount=1, color="rgb666", off="#0b0f14",
-                             note="18-bit colour over SPI (three bytes per pixel)"),
-    "nokia-5110": _panel("PCD8544", (84, 48), (29.0, 19.5), on="#1a2410", off="#9aa890", fill=0.88),
+    "tft-35-ili9488": _tft("ILI9488", (320, 480), (48.96, 73.44), (320, 480), mount=1, mirror=(True, False), bgr=True, ips=False,
+                           note="18-bit colour over SPI (three bytes per pixel, 0x3A 0x66)"),
+    "nokia-5110": _panel("PCD8544", (84, 48), (29.0, 19.5), on="#1a2410", off="#9aa890", fill=0.88, frames="PCD8544", renode=_r("Parts.PCD8544"),
+                         note="six banks of 84 bytes, bit 0 of a byte the top dot; powered down and blank until function set 0x20 and display control 0x0C"),
     "lcd-12864-st7920": _panel("ST7920", (128, 64), (66.52, 33.24), ram=(256, 32), on="#10182a", off="#7fa0e8", fill=0.88,
-                               note="graphic RAM is 256 x 32: the lower half of the glass is the right half of the RAM rows"),
-    "epaper-29": _panel("SSD1680", (128, 296), (29.06, 66.9), ram=(176, 296), mount=1, color="bw", on="#141414", off="#e6e4dc", fill=1.0,
-                        note="the picture stays without power; a full refresh takes about 2 s"),
-    "epaper-154": _panel("SSD1681", (200, 200), (27.6, 27.6), color="bw", on="#141414", off="#e6e4dc", fill=1.0),
+                               frames="ST7920", renode=_r("Parts.ST7920"),
+                               note="serial mode; graphic RAM is 256 x 32: the lower half of the glass is the right half of the RAM rows; "
+                                    "text is drawn with stand-in 5 x 7 glyphs, not the chip's own font"),
+    "epaper-29": _epd("SSD1680", (128, 296), (29.06, 66.89), _ssd168x(128, 296, 176, 296, 8, full=3.0), mount=1,
+                      note="glass on sources S8 to S135: drivers select S8-S167 (0x21 second byte 0x80)"),
+    "epaper-154": _epd("SSD1681", (200, 200), (27.6, 27.6), _ssd168x(200, 200, 200, 200, 0)),
+    # --- Waveshare
+    "ws-epaper-154b-v2": _epd("SSD1681", (200, 200), (27.6, 27.6), _ssd168x(200, 200, 200, 200, 0, red=True), red=True),
+    "ws-epaper-213-v4": _epd("SSD1680", (122, 250), (23.71, 48.55), _ssd168x(122, 250, 176, 296, 8), mount=1,
+                             note="glass on sources S8 to S129 (0x21 second byte 0x80), 250 gates (0x01 0xF9)"),
+    "ws-epaper-213b-v4": _epd("SSD1680", (122, 250), (23.71, 48.55), _ssd168x(122, 250, 176, 296, 8, red=True), mount=1, red=True),
+    "ws-epaper-266": _epd("SSD1680", (152, 296), (30.7, 60.09), _ssd168x(152, 296, 176, 296, 8), mount=1),
+    "ws-epaper-27-v2": _epd("SSD1680", (176, 264), (38.19, 57.29), _ssd168x(176, 264, 176, 296, 0, full=3.0), mount=1),
+    "ws-epaper-29b-v4": _epd("SSD1680", (128, 296), (29.06, 66.89), _ssd168x(128, 296, 176, 296, 8, red=True), mount=1, red=True),
+    "ws-epaper-42-v2": _epd("SSD1683", (400, 300), (84.8, 63.6), _ssd168x(400, 300, 400, 300, 0, full=3.5, partial=0.5)),
+    "ws-epaper-42b-v2": _epd("SSD1683", (400, 300), (84.8, 63.6), _ssd168x(400, 300, 400, 300, 0, red=True), red=True),
+    "ws-epaper-583-v2": _epd("UC8179", (648, 480), (118.8, 88.26), _uc81(648, 480, 8179)),
+    "ws-epaper-75-v2": _epd("UC8179", (800, 480), (163.2, 97.92), _uc81(800, 480, 8179),
+                            note="BUSY is low while busy; refresh only after power on (0x04)"),
+    "ws-epaper-75b-v2": _epd("UC8179", (800, 480), (163.2, 97.92), _uc81(800, 480, 8179, red=True), red=True),
+    "ws-epaper-213-flex": _epd("UC8151 (IL0373)", (104, 212), (23.71, 48.55), _uc81(104, 212, 8151, full=2.0, partial=0.4), mount=1),
+    "ws-oled-091": _panel("SSD1306", (128, 32), (22.38, 5.58), ram=(128, 64), frames="SSD1306", renode=_r("Parts.SSD1306", height=32),
+                          note="sequential COM pins (0xDA 0x02), multiplex 0xA8 0x1F"),
+    "ws-oled-096": _panel("SSD1306", (128, 64), (21.74, 10.86), frames="SSD1306", renode=_r("Parts.SSD1306"), on="#f4f8ff"),
+    "ws-oled-096-yb": _panel("SSD1306", (128, 64), (21.74, 10.86), frames="SSD1306", renode=_r("Parts.SSD1306"),
+                             zones=[(0, 16, "#ffd21e"), (16, 64, "#3ec8ff")], note="the top 16 rows glow yellow, the rest blue"),
+    "ws-oled-13": _panel("SH1106", (128, 64), (29.42, 14.7), ram=(132, 64), offset=(2, 0), frames="SH1106", renode=_r("Parts.SH1106"),
+                         note="the 128 columns of the glass are RAM columns 2 to 129; no horizontal addressing mode"),
+    "ws-oled-15": _panel("SSD1327", (128, 128), (26.86, 26.86), color="grey4", frames="SSD1327", renode=_r("Parts.SSD1327"),
+                         note="glass wired for remap 0x51 (column remap, COM remap, COM split)"),
+    "ws-oled-15-rgb": _panel("SSD1351", (128, 128), (26.86, 26.86), color="rgb565", frames="SSD1351", renode=_r("Parts.SSD1351"),
+                             note="glass wired for remap 0x74 (65k colours, COM split, reverse scan, C-B-A); display offset resets to 0x60"),
+    "ws-oled-127-rgb": _panel("SSD1351", (128, 96), (25.58, 19.18), ram=(128, 128), color="rgb565", frames="SSD1351",
+                              renode=_r("Parts.SSD1351", height=96),
+                              note="96 of the 128 COM lines are bonded: with remap 0x74, multiplex 127 and display offset 0 the glass shows RAM rows 0 to 95"),
+    "ws-oled-151-transparent": _panel("SSD1309", (128, 64), (35.05, 17.51), frames="SSD1306", renode=_r("Parts.SSD1306"),
+                                      on="#cfe8ff", off="#1c232b", note="SSD1306 command set without the charge pump (8D)"),
+    "ws-oled-242": _panel("SSD1309", (128, 64), (55.01, 27.49), frames="SSD1306", renode=_r("Parts.SSD1306"), on="#f4f8ff",
+                          note="SSD1306 command set without the charge pump (8D)"),
+    "ws-lcd-096": _tft("ST7735S", (80, 160), (10.8, 21.7), (132, 162), (26, 1), bgr=True),
+    "ws-lcd-114": _tft("ST7789V", (135, 240), (14.86, 26.42), (240, 320), (52, 40)),
+    "ws-lcd-128-round": _tft("GC9A01", (240, 240), (32.4, 32.4), (240, 240), bgr=True, round_glass=True, note="round glass, no dots in the corners"),
+    "ws-lcd-13": _tft("ST7789V", (240, 240), (23.4, 23.4), (240, 320), note="turned by 180 or 270 degrees the row offset is 80"),
+    "ws-lcd-144": _tft("ST7735S", (128, 128), (25.5, 26.5), (132, 162), (2, 3), mirror=(True, True), bgr=True, ips=False),
+    "ws-lcd-147": _tft("ST7789V3", (172, 320), (17.39, 32.35), (240, 320), (34, 0)),
+    "ws-lcd-154": _tft("ST7789V", (240, 240), (27.72, 27.72), (240, 320), note="turned by 180 or 270 degrees the row offset is 80"),
+    "ws-lcd-169": _tft("ST7789V2", (240, 280), (27.97, 32.63), (240, 320), (0, 20)),
+    "ws-lcd-18": _tft("ST7735S", (128, 160), (28.03, 35.04), (132, 162), (2, 1), mount=1, mirror=(True, True), bgr=True, ips=False),
+    "ws-lcd-19": _tft("ST7789V2", (170, 320), (22.7, 42.72), (240, 320), (35, 0)),
+    "ws-lcd-20": _tft("ST7789V", (240, 320), (30.6, 40.8), (240, 320), mount=1),
+    "ws-lcd-24": _panel("ILI9341", (240, 320), (36.72, 48.96), mount=1, color="rgb565", off="#0b0f14", frames="ILI9341",
+                        renode=_r("Video.ILI9341"), note=_ILI),
+    "ws-lcd1602-i2c": _char(16, 2, (56.2, 11.5), "#f4f7ff", "#2848d8", "AiP31068L", "AIP31068", "I2C address 0x3E"),
+    "ws-lcd1602-rgb": {**_char(16, 2, (56.2, 11.5), "#181818", "#dfe9f3", "AiP31068L", "AIP31068",
+                               "I2C address 0x3E; the backlight is a PCA9633 at 0x60 (PWM2 red, PWM1 green, PWM0 blue) and the frame is "
+                               "dark characters on its colour"),
+                       "color": "rgb", "renode": {"class": "Parts.AIP31068", "settings": {"backlight": "backlight"},
+                                                  "with": [{"name": "backlight", "class": "Parts.PCA9633", "address": "0x60"}]}},
     "max7219-matrix-8x8": _panel("MAX7219", (8, 8), (32.0, 32.0), on="#ff2a1a", off="#3a0c0c", dot="round", fill=0.75, at=(9, 8.15, 0), frames="MAX7219",
+                                 renode=_r("Parts.MAX7219"),
                                  note="digit registers 1 to 8 are the rows, segment bits DP,A..G the columns of an FC-16 module"),
     "max7219-matrix-4in1": _panel("MAX7219 x 4", (32, 8), (128.0, 32.0), ram=(8, 8), on="#ff2a1a", off="#3a0c0c", dot="round", fill=0.75, frames="MAX7219",
+                                  renode=_r("Parts.MAX7219", devices=4),
                                   at=(0, 8.15, 0), note="four cascaded controllers, the first one is the rightmost module"),
     "led-matrix-8x8": _panel("none (row and column pins)", (8, 8), (32.0, 32.0), on="#ff2a1a", off="#3a0c0c", dot="round", fill=0.75, at=(0, 8.15, 0)),
     "giga-display-shield": _panel("ST7701 (DSI) behind the STM32 LTDC", (480, 800), (51.84, 86.4), mount=1, color="rgb565", off="#0b0f14",
@@ -791,6 +983,8 @@ def shape(part: dict[str, Any] | str) -> list[Prim]:
             prims.append(screen)
         screen["s"] = [along_x, screen["s"][1], along_z]
         screen["c"], screen["scr"] = spec["off"], True
+        if spec.get("round"):
+            screen["hide"] = True
     return prims
 
 
@@ -896,8 +1090,8 @@ def _webots_prim(prim: Prim, indent: str) -> str:
 def _device(part: dict[str, Any], body: str, bounding: str, name: str) -> str:
     """The Webots node of the part: a device where Webots has one, else a Solid."""
     device, options = part.get("webots") or ("Solid", {})
-    moving = "".join(_webots_prim(p, "            ") for p in shape(part) if p.get("m"))
-    fixed = "".join(_webots_prim(p, "    ") for p in shape(part) if not p.get("m"))
+    moving = "".join(_webots_prim(p, "            ") for p in shape(part) if p.get("m") and not p.get("hide"))
+    fixed = "".join(_webots_prim(p, "    ") for p in shape(part) if not p.get("m") and not p.get("hide"))
     if device in ("RotationalMotor", "LinearMotor", "PositionSensor"):
         mover = next((p for p in shape(part) if p.get("m")), {"p": [0, 0, 0]})
         pivot = mover.get("o") or [mover["p"][0], mover["p"][2]]
@@ -961,7 +1155,7 @@ def webots_proto(part: dict[str, Any] | str) -> str:
     centre = [(high[i] + low[i]) / 2000 for i in range(3)]
     bounding = (f"boundingObject Pose {{ translation {centre[0]:.5f} {-centre[2]:.5f} {centre[1]:.5f} "
                 f"children [ Box {{ size {size[0]:.5f} {size[2]:.5f} {size[1]:.5f} }} ] }}")
-    body = "".join(_webots_prim(p, "      ") for p in prims)
+    body = "".join(_webots_prim(p, "      ") for p in prims if not p.get("hide"))
     name = proto_name(part["id"])
     device = (part.get("webots") or ("Solid",))[0]
     return (f"#VRML_SIM R2023b utf8\n# {part['model']} ({part['vendor']}). Written by embeddyn.mechatronics.arduino_parts.\n"

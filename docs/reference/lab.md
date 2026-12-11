@@ -39,7 +39,7 @@ the built-in mocks.
 │＋│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                              │
 │≣ │                                                                                                      │
 ├──┴──────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 1932 · data folder   │
+│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 1967 · data folder   │
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -465,15 +465,15 @@ and a saved project behaves the same from the CLI.
 
 `embeddyn/mechatronics/arduino_parts.py` is one table of what sits on a maker's desk: 57 boards and shields (the
 Arduino UNO, Mega, Nano, MKR, GIGA and Portenta lines, ESP32 and ESP8266 kits, Pico, Teensy, Blue Pill, XIAO,
-Feather, micro:bit, breadboards, motor, Ethernet, CNC and display shields), 89 sensor modules, 38 displays and LEDs
+Feather, micro:bit, breadboards, motor, Ethernet, CNC and display shields), 89 sensor modules, 73 displays and LEDs (35 of them Waveshare e-paper, OLED and LCD modules)
 and 48 actuators and drivers. Every part has its pins, its size, a 3-D shape built from boxes and cylinders in
 millimetres, and what runs it:
 
 | Tier | Meaning | Count |
 |---|---|---|
 | `lab_devboard` | the board is one of the Lab's [dev boards](../guides/dev-boards.md): it boots firmware in Renode | 8 |
-| `driver_compatible` | the embeddyn Renode build has a model of the part (`Peripherals/Parts`, the class is in the row) or a board file for it, written against the real Arduino library | 140 |
-| `shape_only` | geometry, pins and a Webots device; no electrical model yet | 84 |
+| `driver_compatible` | the embeddyn Renode build has a model of the part (`Peripherals/Parts`, the class is in the row) or a board file for it, written against the real Arduino library | 183 |
+| `shape_only` | geometry, pins and a Webots device; no electrical model yet | 76 |
 
 The rows also name the Arduino library and core (`fqbn`), the Wokwi part type and the Webots device where there is
 one. `python -m embeddyn.mechatronics.arduino_parts write` regenerates the catalog file
@@ -492,7 +492,7 @@ dims the LEDs of a part that glows (0 to 1).
 
 ![Arduino parts as bodies of the 3-D view](../images/lab-arduino-scene.png)
 
-**Displays.** Every dot-matrix display of the bench (23: character LCDs, OLEDs, TFTs, e-paper, the Nokia 5110,
+**Displays.** Every dot-matrix display of the bench (58: character LCDs, OLEDs, TFTs, e-paper, the Nokia 5110,
 ST7920, MAX7219 matrices, the GIGA Display Shield) carries its glass in the catalog row (`panel`): the dot matrix
 (`pixels`), the area it covers (`active_mm`, so `pitch_mm`), how the glass sits on the module (`mount`, a portrait
 TFT on a landscape board is a quarter turn), the controller and its display RAM (`ram`, `ram_offset`: the SH1106's
@@ -505,14 +505,38 @@ mirrored as on the real module. Until a frame comes, the glass shows a test patt
 NeoPixel parts take the colours of their LEDs, in chain order, from the same kind of frame. Webots PROTOs of the
 displays are `Display` devices of the glass's resolution whose picture lands on a quad of the active area.
 
+Each panel also names the Renode model and the settings that make the controller this module (`renode`: class and
+`settings` for the platform description), plus `zones` for glass lit in two colours (the yellow/blue 0.96 in OLED,
+top 16 rows yellow), `round` for the GC9A01 (no dots in the corners), and `color: epaper`, whose frames are the
+colours of the glass itself (paper white, ink black, red).
+
+| Glass | Model | What the model does like the chip |
+|---|---|---|
+| SSD1306 128 x 64 / 128 x 32, SSD1309 | `Parts.SSD1306` (`height: 32` for the 0.91 in) | the glass is bonded to 64 or 32 COM lines in alternative or sequential order: a 128 x 32 glass needs `0xDA 0x02` and multiplex `0xA8 0x1F`, a wrong value shows the interleaved rows the real module shows; display offset, start line, segment and COM remap |
+| SH1106 1.3 in | `Parts.SH1106` | 132-column RAM, glass from column 2, page addressing only (0x20 is no command) |
+| SSD1327 1.5 in grey | `Parts.SSD1327` | 16 grey levels, nibble order and COM split from remap (glass wired for 0x51), I2C and SPI |
+| SSD1351 1.5 in RGB | `Parts.SSD1351` | 65k / 262k colour, command lock, C-B-A order (glass wired for 0x74), display offset 0x60 at reset |
+| ST7735S, ST7789, GC9A01, ILI9488, ILI9341 | `Video.MipiTftPanel` (`Video.ILI9341` is its preset) | RAM larger than the glass with the module's offsets (0.96 in: 26/1, 1.14 in: 52/40, 1.47 in: 34/0, 1.69 in: 0/20, 1.9 in: 35/0, 1.44 in: 2/3), MADCTL turns and mirrors, BGR, 16/18 bit, IPS glass needs inversion on (0x21) for the right colours, vertical scrolling, partial and idle modes, ID reads; off or asleep the glass is black (IPS) or white (TN) |
+| SSD1680 / SSD1681 / SSD1683 e-paper | `Parts.SSD168x` | black-white and red RAM (0x24, 0x26), window and counters, auto fill, RAM options (0x21: bypass, inverse, source S8 start), the picture changes only on a display update (0x22, 0x20) after the full or partial refresh time, with BUSY high meanwhile; deep sleep ignores commands; after the host loads a 4-grey waveform (0x32) a black-and-white panel shows four grey levels from the two RAMs |
+| UC8179 / UC8151 e-paper | `Parts.UC81xx` | DTM1/DTM2, resolution and partial window, panel setting (scan direction), VCOM/data interval (which bit value is black), refresh only after power on (0x04), BUSY_N low while busy |
+| LCD1602 I2C / RGB (AiP31068L) | `Parts.AIP31068` | HD44780 instruction set over I2C with the Co/RS control byte, same A00 font and CGRAM; with `backlight:` a `Parts.PCA9633` (the RGB module's LED driver at 0x60: MODE1 sleep, LEDOUT, PWM, group dimming or blinking) and the frame is dark characters on the backlight colour |
+| SSD1351 1.27 in 128 x 96 | `Parts.SSD1351` (`height: 96`) | 96 of the 128 COM lines: with the drivers' set-up (remap 0x74, multiplex 127, offset 0) RAM rows 0 to 95 are on the glass |
+| PCD8544 (Nokia 5110) | `Parts.PCD8544` | 6 banks x 84 bytes, horizontal or vertical addressing, power down, blank / all on / normal / inverse, extended set (Vop, bias, temperature) |
+| ST7920 (12864) | `Parts.ST7920` | serial mode (sync byte, nibbles), basic and extended sets, 256 x 32 graphic RAM folded into the 128 x 64 glass, DDRAM text ORed in |
+
+`tests/mechatronics/test_display_models.py` sends each model the bytes a driver sends (and some wrong ones) in
+Renode and reads the glass back through `Video.DisplayFrame` (opt-in: needs `RENODE_BIN`).
+
 Controller level, in the Renode models that serve frames (`Video.DisplayFrame`): the ILI9341 keeps its memory in
 glass coordinates and maps the address counter through memory access control (0x36: MV, MX, MY; upright with MX,
 the value 0x48 the Arduino libraries send), BGR order, 16 or 18 bits per pixel (0x3A), inversion and sleep; the
 HD44780 (parallel and PCF8574) shows its glass dot for dot through the A00 character ROM and the eight CGRAM
 characters, with display shift and the cursor line; a MAX7219 chain is one row of 8 x 8 matrices, device 0 on the
 right as on FC-16 boards, the dots as bright as the intensity register says. The SSD1306, SSD1329 and the STM32
-LTDC served frames before. The SH1106, ST7735, ST7789, ILI9488, PCD8544, ST7920 and the e-paper controllers of
-the list have no Renode model yet: their glass shows only the test pattern.
+LTDC served frames before. Every dot-matrix display of the bench except the 8 x 8 matrix without a controller now has a
+model that serves its frames. Still approximations: the ST7920's text mode draws the A00 5 x 7 glyphs, not the
+chip's own 8 x 16 font, and the e-paper models change the picture in one step after the refresh time instead of
+showing the flashing of a real waveform.
 
 `examples/mechatronics/giga-display-lab.yaml` shows it with real firmware: the Arduino GIGA R1 draws with
 Arduino_GigaDisplay_GFX, and the shield in the 3-D view shows what the LTDC scans out.
@@ -535,7 +559,7 @@ and a `PositionSensor` (torque, speed and travel from the datasheet), solenoids 
 `SliderJoint` with a `LinearMotor`, LEDs an `LED`, displays a `Display`, cameras a `Camera`, IMUs, compasses, GPS,
 light, touch and force sensors their own nodes, buzzers a `Speaker`; the rest a `Solid`. Devices must sit below a
 `Robot` (Webots refuses them elsewhere): the generated world puts all parts under one robot named `bench`, and a
-controller reaches each device by the part's id. All 232 load in Webots R2025a without a warning, except that a
+controller reaches each device by the part's id. All 267 load in Webots R2025a without a warning, except that a
 force sensor asks for `physics` before it measures.
 
 API: `GET /api/arduino/parts` (every part by id: shape, size, pins, backends), `GET /api/arduino/proto?id=…`,
