@@ -11,7 +11,7 @@ def test_api_catalog_project_telemetry(tmp_path):
     with TestClient(create_app(config)) as client:
         health = client.get("/api/health")
         assert health.status_code == 200
-        assert health.json()["catalog"]["total"] == 1700          # 500 emulated parts and 1,200 programming targets
+        assert health.json()["catalog"]["total"] == 1932          # 500 emulated parts, 1,200 programming targets, 232 Arduino parts
         targets = client.get("/api/components", params={"kind": "fpga", "query": "xc7a35"}).json()
         assert targets and targets[0]["tier"] == "programming_target" and "openFPGALoader" in targets[0]["metadata"]["tools"]
 

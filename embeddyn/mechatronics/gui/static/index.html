@@ -114,9 +114,12 @@
           <button id="bb-netlist" title="Show the netlist the board makes">Netlist…</button>
           <button id="bb-save" title="Save the layout next to the netlist">Save layout</button>
           <button id="bb-export" title="Write the board back as a SPICE netlist">Export .cir</button>
+          <button id="bb-3d" title="Show the board in 3-D: parts, jumpers, modules and the Arduino parts set next to it (drag to orbit, shift-drag to pan, wheel to zoom, double-click to reset)">3-D</button>
+          <select id="bb-3d-add" style="display:none" title="Set an Arduino catalog part next to the board (saved with the layout)"></select>
+          <button id="bb-3d-undo" style="display:none" title="Take the last Arduino part away">− part</button>
           <span id="bb-status"></span>
         </div>
-        <svg id="breadboard" tabindex="0"></svg><div id="bb-tip"></div>
+        <svg id="breadboard" tabindex="0"></svg><canvas id="bb-3d-canvas" style="display:none"></canvas><div id="bb-tip"></div>
       </div>
       <div id="scan-wrap">
         <div id="sc-toolbar">
@@ -559,9 +562,9 @@
   <section id="catalog" class="panel-view active catalog-view">
     <div class="ws-toolbar">
       <input id="componentSearch" type="search" placeholder="Search model, vendor, ID or class" spellcheck="false">
-      <select id="componentKind" title="Kind"><option value="">all kinds</option><option>display</option><option>sensor</option><option>actuator</option><option value="fpga">fpga (programmable)</option><option value="memory">memory chip</option><option value="mcu">mcu (debug target)</option></select>
-      <select id="componentBus" title="Bus"><option value="">all buses</option><option>i2c</option><option>spi</option><option>i2c+spi</option><option>uart</option><option>analog</option><option>gpio</option><option>gpio_pwm</option><option>gpio_serial</option><option>step_dir</option><option>parallel</option><option>quadrature</option><option>qspi</option><option>onewire</option><option>i2s</option><option>dsi</option><option>jtag</option><option>swd+jtag</option><option>swd</option><option>nand</option></select>
-      <select id="componentTier" title="Model tier"><option value="">all tiers</option><option value="driver_compatible">driver compatible</option><option value="profiled_behavioral">profiled behavioral</option><option value="programming_target">programming target (OpenOCD, openFPGALoader)</option></select>
+      <select id="componentKind" title="Kind"><option value="">all kinds</option><option>display</option><option>sensor</option><option>actuator</option><option value="devboard">devboard (Arduino and friends)</option><option value="fpga">fpga (programmable)</option><option value="memory">memory chip</option><option value="mcu">mcu (debug target)</option></select>
+      <select id="componentBus" title="Bus"><option value="">all buses</option><option>usb</option><option>i2c</option><option>spi</option><option>i2c+spi</option><option>uart</option><option>analog</option><option>gpio</option><option>gpio_pwm</option><option>gpio_serial</option><option>step_dir</option><option>parallel</option><option>quadrature</option><option>qspi</option><option>onewire</option><option>i2s</option><option>dsi</option><option>jtag</option><option>swd+jtag</option><option>swd</option><option>nand</option></select>
+      <select id="componentTier" title="Model tier"><option value="">all tiers</option><option value="driver_compatible">driver compatible</option><option value="profiled_behavioral">profiled behavioral</option><option value="programming_target">programming target (OpenOCD, openFPGALoader)</option><option value="lab_devboard">Lab dev board (boots firmware)</option><option value="shape_only">shape only (3-D, pins, Webots)</option></select>
       <span id="catalogCount" class="small"></span>
       <span class="spacer"></span>
       <input id="componentImport" type="file" accept=".json,.csv" title="A component library (.json or .csv)">

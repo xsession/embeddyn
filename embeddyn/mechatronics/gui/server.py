@@ -259,6 +259,15 @@ def make_handler(state: LabState):
                     return self._json(self._hdl().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/harness":
                     return self._json(self._harness().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/arduino/parts":
+                    return self._json(self._arduino_parts())
+                if url.path == "/api/arduino/proto":
+                    from ..arduino_parts import BY_ID, proto_name, webots_proto
+                    part_id = query.get("id", "")
+                    if part_id not in BY_ID:
+                        return self._json({"error": f"unknown part {part_id!r}"}, 404)
+                    return self._send(200, webots_proto(part_id).encode(), "text/plain; charset=utf-8",
+                                      {"Content-Disposition": f'attachment; filename="{proto_name(part_id)}.proto"'})
                 if url.path in ("/api/probe", "/api/loader"):
                     return self._json(self._programmer(url.path[5:]).status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/mechanical":
@@ -375,6 +384,32 @@ def make_handler(state: LabState):
                 port = self.server.server_address[1]       # only the Lab's own page may show the studio in a frame
                 state.harness.embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
                 return state.harness
+
+        def _arduino_parts(self) -> dict[str, Any]:
+            """The Arduino bench by id: what the 3-D views draw (shape, size) and what a part is (pins, backends)."""
+            from ..arduino_parts import catalog_items
+            return {item["id"]: {"id": item["id"], "kind": item["kind"], "model": item["model"], "vendor": item["vendor"],
+                                 "bus": item["bus"], "tier": item["tier"], "class": item["class"],
+                                 **{k: v for k, v in item["metadata"].items() if k != "source"}}
+                    for item in catalog_items()}
+
+        def _post_arduino_webots(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Webots files for the given parts (all of them without ``ids``): a PROTO each and a world that shows them.
+            They go to ``folder`` (default: ``webots/arduino`` under the project's folder, else the Lab data folder)."""
+            from ..arduino_parts import BY_ID, webots_world
+            ids = [str(i) for i in body.get("ids") or []] or None
+            unknown = [i for i in ids or [] if i not in BY_ID]
+            if unknown:
+                raise ValueError(f"unknown parts: {', '.join(unknown)}")
+            if body.get("folder"):
+                base = Path(str(body["folder"])).expanduser()
+            elif body.get("root"):
+                base = Path(str(body["root"])) / "webots" / "arduino"
+            else:
+                data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+                base = data / "embeddyn" / "webots" / "arduino"
+            world = webots_world(base / "arduino_parts.wbt", ids)
+            return {"world": str(world), "protos": str(base / "protos"), "count": len(ids or BY_ID)}
 
         def _programmer(self, key: str) -> Any:
             from .programmers import TOOLS

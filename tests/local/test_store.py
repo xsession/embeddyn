@@ -90,7 +90,7 @@ def test_programming_targets_are_bundled_and_current(tmp_path):
     from pathlib import Path
 
     store = LocalStore(tmp_path)
-    assert store.import_bundled_catalogs() == 1700
+    assert store.import_bundled_catalogs() == 1932
     kinds = store.component_stats()["by_kind"]
     assert (kinds["fpga"], kinds["memory"], kinds["mcu"]) == (320, 279, 601)
     flash = store.search_components("W25Q128", kind="memory")[0]

@@ -158,16 +158,18 @@ class LocalStore:
             )
 
     def import_bundled_catalogs(self) -> int:
-        """Load the catalogues shipped with the package: the emulated parts (``components.csv``) and what OpenOCD
-        and openFPGALoader can program or debug (``programmer-targets.json``, written by
-        ``tools/programmer_catalog.py``). Loading again only refreshes the rows."""
+        """Load the catalogues shipped with the package: the emulated parts (``components.csv``), what OpenOCD and
+        openFPGALoader can program or debug (``programmer-targets.json``, written by ``tools/programmer_catalog.py``)
+        and the Arduino bench with its 3-D shapes (``arduino-parts.json``, written by
+        ``python -m embeddyn.mechatronics.arduino_parts write``). Loading again only refreshes the rows."""
         from importlib.resources import files
 
         assets = files("embeddyn.local.assets")
         count = self.import_component_catalog(assets.joinpath("components.csv"))
-        targets = assets.joinpath("programmer-targets.json")
-        if targets.is_file():
-            count += self.import_component_json(targets)
+        for name in ("programmer-targets.json", "arduino-parts.json"):
+            extra = assets.joinpath(name)
+            if extra.is_file():
+                count += self.import_component_json(extra)
         return count
 
     def import_component_library(self, path: str | Path) -> int:

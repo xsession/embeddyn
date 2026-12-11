@@ -2,6 +2,7 @@
 // workspace shell (activity bar, status bar). The workspace code comes from the Local Studio (embeddyn.local); its API
 // is served by the Lab under /api/studio (see gui/studio.py).
 import { state as lab, toast } from './store.js';
+import { cameraFor, orbit, paint, patternFor, primBodies } from './render3d.js';
 
 const state = {
   health: null,
@@ -1141,18 +1142,58 @@ function selectComponent(index) {
   $$('#componentRows tr').forEach((row) => row.classList.toggle('sel', Number(row.dataset.index) === index));
   if (!component) return;
   const meta = component.metadata || {};
+  const shaped = Array.isArray(meta.shape);
   $('#componentDetail').innerHTML = `
     <h3>${escapeHtml(component.vendor)} ${escapeHtml(component.model)}</h3>
+    ${shaped ? `<canvas id="componentShape" title="Drag to turn, wheel to zoom"></canvas>
+      <div class="btn-row"><button class="primary" id="catalogScene" title="Add it to the open project as a body of the Design workspace's 3-D view">Add to the 3-D view</button>
+        <button id="catalogProto" title="Download its Webots PROTO (${escapeHtml(meta.webots?.device || 'Solid')})">Webots PROTO</button>
+        ${meta.lab_board ? '<button id="catalogBoard" title="Add the board to the open project: it boots firmware in Renode">Add the dev board</button>' : ''}</div>` : ''}
     <table class="kv">${[['ID', component.id], ['Kind', component.kind], ['Bus', component.bus], ['Tier', component.tier],
       ['Renode class', component.class_name], ['Rank', component.rank],
-      ...Object.entries(meta).slice(0, 16).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : v])]
+      ...Object.entries(meta).filter(([k]) => k !== 'shape').slice(0, 16).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : v])]
       .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v ?? '—')}</td></tr>`).join('')}</table>
     <div class="btn-row">${programmerButtons(component).map(([tool, label]) => `<button class="primary" data-programmer="${tool}">${label}</button>`).join('')}
       <button class="${programmerButtons(component).length ? '' : 'primary'}" id="catalogBuild">Build a part from it…</button></div>`;
   $('#catalogBuild').onclick = () => buildFromComponent(component);
+  if (shaped) showShape(component);
   $$('#componentDetail [data-programmer]').forEach((button) => {
     button.onclick = () => openInProgrammer(component, button.dataset.programmer);
   });
+}
+
+// An Arduino catalog part (embeddyn/mechatronics/arduino_parts.py): its shape turns in the detail panel, and it goes
+// into the open project as a 3-D body, as a dev board, or out to Webots as a PROTO.
+function showShape(component) {
+  const meta = component.metadata, canvas = $('#componentShape');
+  const camera = cameraFor(meta.size_mm || [40, 20, 20]);
+  const low = Math.min(0, ...meta.shape.map((p) => p.p[1] - p.s[1] / 2));
+  const slugOf = meta.slug || component.id.split(':').pop();
+  const bodies = primBodies(meta.shape, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -low * 0.001, 0, 1],
+    meta.panel ? { panel: meta.panel, texture: patternFor(slugOf, meta.panel) } : {});
+  const draw = () => paint(canvas, camera, bodies, { sky: ['#3b4250', '#20242a'], floor: { size: 0.4, tile: 0.01, y: 0 } });
+  orbit(canvas, camera, draw, { min: 0.01, max: 1 });
+  requestAnimationFrame(draw);
+  const slug = meta.slug || component.id.split(':').pop();
+  $('#catalogProto').onclick = () => { window.location.href = `/api/arduino/proto?id=${encodeURIComponent(slug)}`; };
+  const add = async (partId, change) => {
+    if (!lab.graph) return toast('Open or create a project first', true);
+    try {
+      const { addPart } = await import('./ops.js');
+      const nodes = lab.graph.nodes || [];
+      const y = nodes.length ? Math.max(...nodes.map((n) => n.y + 60 + 10 * n.ports.length)) + 40 : 60;
+      const node = await addPart(partId, (nodes.length ? Math.min(...nodes.map((n) => n.x)) : 60) + 80, y + 20);
+      change?.(node);
+      showWorkspace('design');
+      document.dispatchEvent(new CustomEvent('catalog:added', { detail: node.id }));
+    } catch (error) { toast(error.message, true); }
+  };
+  $('#catalogScene').onclick = () => add('scene_part', (node) => {
+    node.settings.component = slug;
+    const taken = lab.graph.nodes.filter((n) => n.kind === 'scene' && n !== node);
+    node.settings.x = Math.round((taken.length ? Math.max(...taken.map((n) => Number(n.settings.x || 0))) + 0.12 : 0) * 100) / 100;
+  });
+  if ($('#catalogBoard')) $('#catalogBoard').onclick = () => add(`devboard_${meta.lab_board}`);
 }
 
 // A programming target (tools/programmer_catalog.py) opens in the GUI of the tool that knows it.

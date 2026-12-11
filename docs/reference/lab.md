@@ -39,7 +39,7 @@ the built-in mocks.
 │＋│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                              │
 │≣ │                                                                                                      │
 ├──┴──────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 1700 · data folder   │
+│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 1932 · data folder   │
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -56,7 +56,7 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
 | **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary, findings, sections, symbols, strings, disassembly, hex |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
-| **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) and 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know); library import; double-click a component to build a part from it, or open a programming target in its tool |
+| **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 232 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
 | **HDL** | OpenHDL Designer (`externals/openhdl-designer`): components with bus interfaces and registers, designs, HDL generation, pin planner, simulation with waves, FPGA build flow (below) |
@@ -423,7 +423,7 @@ wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boa
 | Radio boards | CANopen → BLE gateway, BLE → Wi-Fi bridge, open and WPA2 access points, WPA2 station, deauther, BLE beacon / sensor / phone, NFC reader and NTAG213, EM4100 card, UHF Gen2 reader and tags, LoRaWAN node and gateway |
 | Sources | function generator (sine, square, triangle, sawtooth, step, ramp, pulse, DC), CSV replay, slider, switch |
 | Instruments | oscilloscope, multimeter, logic analyser, X-Y plotter, gauge, LED, watch table, serial monitor (Renode UART console with a send box) |
-| 3-D bodies | servo + arm, motor shaft, pendulum, wheeled cart, linear slide, lamp, bar |
+| 3-D bodies | servo + arm, motor shaft, pendulum, wheeled cart, linear slide, lamp, bar, Arduino part (any part of the [Arduino bench](#arduino-bench), to scale) |
 
 The function generator runs inside the simulation as a python plant
 (`embeddyn.mechatronics.gui.sources:FunctionGenerator`), so it is exact at every step
@@ -460,6 +460,89 @@ and a saved project behaves the same from the CLI.
   [Multi-board buses, radios and the analyzer](multiboard-comms.md#in-the-lab).
 * **3-D view:** drag to orbit, shift- or right-drag to pan, wheel to zoom, double-click to
   re-frame. Angles follow the signal unit (deg or rad) unless the body's `unit` is set.
+
+## Arduino bench
+
+`embeddyn/mechatronics/arduino_parts.py` is one table of what sits on a maker's desk: 57 boards and shields (the
+Arduino UNO, Mega, Nano, MKR, GIGA and Portenta lines, ESP32 and ESP8266 kits, Pico, Teensy, Blue Pill, XIAO,
+Feather, micro:bit, breadboards, motor, Ethernet, CNC and display shields), 89 sensor modules, 38 displays and LEDs
+and 48 actuators and drivers. Every part has its pins, its size, a 3-D shape built from boxes and cylinders in
+millimetres, and what runs it:
+
+| Tier | Meaning | Count |
+|---|---|---|
+| `lab_devboard` | the board is one of the Lab's [dev boards](../guides/dev-boards.md): it boots firmware in Renode | 8 |
+| `driver_compatible` | the embeddyn Renode build has a model of the part (`Peripherals/Parts`, the class is in the row) or a board file for it, written against the real Arduino library | 140 |
+| `shape_only` | geometry, pins and a Webots device; no electrical model yet | 84 |
+
+The rows also name the Arduino library and core (`fqbn`), the Wokwi part type and the Webots device where there is
+one. `python -m embeddyn.mechatronics.arduino_parts write` regenerates the catalog file
+(`embeddyn/local/assets/arduino-parts.json`); the tests fail when it is out of date.
+
+![An Arduino UNO in the catalog with its 3-D preview](../images/lab-arduino-catalog.png)
+
+**In the catalog.** Filter by kind `devboard`, `sensor`, `display` or `actuator`, or by tier. A part with a shape
+shows it in the detail panel (drag to turn, wheel to zoom) with three buttons: **Add to the 3-D view** (a body in the
+open project), **Webots PROTO** (downloads the part's PROTO) and, for a Lab dev board, **Add the dev board**.
+
+**In the 3-D view.** The body **Arduino part** (library, *3-D bodies*) draws any part to scale: set `component` to
+the catalog id (`servo-sg90`, `hc-sr04`, `arduino-uno-r3`). A signal wired to `value` turns the moving piece of a
+servo, motor, stepper or potentiometer (degrees or radians), slides a solenoid or linear actuator (metres), or
+dims the LEDs of a part that glows (0 to 1).
+
+![Arduino parts as bodies of the 3-D view](../images/lab-arduino-scene.png)
+
+**Displays.** Every dot-matrix display of the bench (23: character LCDs, OLEDs, TFTs, e-paper, the Nokia 5110,
+ST7920, MAX7219 matrices, the GIGA Display Shield) carries its glass in the catalog row (`panel`): the dot matrix
+(`pixels`), the area it covers (`active_mm`, so `pitch_mm`), how the glass sits on the module (`mount`, a portrait
+TFT on a landscape board is a quarter turn), the controller and its display RAM (`ram`, `ram_offset`: the SH1106's
+132 columns, the ST7735 green tab's 2/1 offset, the HD44780's 40 x 2 DDRAM) and how a dot looks (`dot`, `fill`,
+`on`, `off`). The screen of the 3-D shape is exactly the active area, and dot (0, 0) is where the controller shows
+its first RAM cell with its reset scan direction. Wire a display signal (a `displays` binding of a Renode
+instance, the same one the LCD card plays) to the part's `frame` input and the 3-D view puts each frame on the
+glass, one block of texels per dot with the gap between dots, so a turned or mirrored picture looks turned or
+mirrored as on the real module. Until a frame comes, the glass shows a test pattern with a marked dot (0, 0).
+NeoPixel parts take the colours of their LEDs, in chain order, from the same kind of frame. Webots PROTOs of the
+displays are `Display` devices of the glass's resolution whose picture lands on a quad of the active area.
+
+Controller level, in the Renode models that serve frames (`Video.DisplayFrame`): the ILI9341 keeps its memory in
+glass coordinates and maps the address counter through memory access control (0x36: MV, MX, MY; upright with MX,
+the value 0x48 the Arduino libraries send), BGR order, 16 or 18 bits per pixel (0x3A), inversion and sleep; the
+HD44780 (parallel and PCF8574) shows its glass dot for dot through the A00 character ROM and the eight CGRAM
+characters, with display shift and the cursor line; a MAX7219 chain is one row of 8 x 8 matrices, device 0 on the
+right as on FC-16 boards, the dots as bright as the intensity register says. The SSD1306, SSD1329 and the STM32
+LTDC served frames before. The SH1106, ST7735, ST7789, ILI9488, PCD8544, ST7920 and the e-paper controllers of
+the list have no Renode model yet: their glass shows only the test pattern.
+
+`examples/mechatronics/giga-display-lab.yaml` shows it with real firmware: the Arduino GIGA R1 draws with
+Arduino_GigaDisplay_GFX, and the shield in the 3-D view shows what the LTDC scans out.
+
+![The GIGA Display Shield in the 3-D view, showing the firmware's frame](../images/lab-display-glass.png)
+
+**On the breadboard.** The **3-D** button of the Breadboard tab shows the board as a model: resistors, capacitors,
+LEDs (lit by the measured current), transistors and DIP bodies in their holes, jumpers as arcs, supplies and
+generators as bench boxes, and an Arduino UNO for the pins the firmware drives. **＋ Arduino part…** sets catalog
+parts next to the board (a Nano, a servo, a display); they are kept in the layout file as `props`. They are scenery:
+the circuit is still the netlist.
+
+![The breadboard in 3-D with Arduino parts beside it](../images/lab-breadboard-3d.png)
+
+**In Webots.** `python -m embeddyn.mechatronics.arduino_parts world bench.wbt [id ...]` writes a world and one
+PROTO per part (`proto DIR [id ...]` writes only the PROTOs; the Lab does the same with
+`POST /api/arduino/webots`). A part becomes the Webots node that matches it: range finders a `DistanceSensor`
+(sonar, laser or infra-red, with their range), servos, motors and steppers a `HingeJoint` with a `RotationalMotor`
+and a `PositionSensor` (torque, speed and travel from the datasheet), solenoids and linear actuators a
+`SliderJoint` with a `LinearMotor`, LEDs an `LED`, displays a `Display`, cameras a `Camera`, IMUs, compasses, GPS,
+light, touch and force sensors their own nodes, buzzers a `Speaker`; the rest a `Solid`. Devices must sit below a
+`Robot` (Webots refuses them elsewhere): the generated world puts all parts under one robot named `bench`, and a
+controller reaches each device by the part's id. All 232 load in Webots R2025a without a warning, except that a
+force sensor asks for `physics` before it measures.
+
+API: `GET /api/arduino/parts` (every part by id: shape, size, pins, backends), `GET /api/arduino/proto?id=…`,
+`POST /api/arduino/webots` with `{ids?, folder? | root?}`.
+
+What is not there: the shapes are simplified blocks, not CAD models; sizes of generic modules are typical ones;
+the breadboard's Arduino parts are not wired into the circuit; and a `shape_only` part has no behaviour in a run.
 
 ## Breadboard view
 
@@ -595,6 +678,7 @@ part exposes gets a net-label terminal.
 | `gui/sources.py` | `FunctionGenerator`, `ServoPulseGenerator` plants |
 | `gui/session.py` | `RunSession`: thread around `CoSimulationOrchestrator.iterate()`; pause, stop, real-time pacing, forced signals, metrics, CSV |
 | `gui/server.py` | `ThreadingHTTPServer`; JSON API under `/api`, Server-Sent Events at `/api/stream` |
+| `arduino_parts.py` | the Arduino bench: parts table, 3-D shapes, catalog file, Webots PROTOs and world |
 | `gui/programmers.py` | OpenOCD Studio and the openFPGALoader Control Center as child processes (`/api/probe`, `/api/loader`) |
 | `gui/studio.py` | the Studio workspaces' API under `/api/studio` (catalog, assets, firmware, RF, sessions, telemetry, logs) |
 | `gui/builder.py` | component builder: spec checks, expression whitelist, plant code generation, test run, parts folder |
