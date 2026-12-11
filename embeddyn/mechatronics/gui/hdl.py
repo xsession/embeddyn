@@ -16,9 +16,11 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -135,6 +137,7 @@ class HdlDesigner:
             data.mkdir(parents=True, exist_ok=True)
             pilot = Path(__file__).resolve().parents[3] / "externals" / "renode" / "tools" / "fpga_emulator" / "FPGA-Emulation-Pilot"
             emulator = {"FPGA_EMULATOR_HOME": str(pilot)} if (pilot / "lattice").is_dir() else {}   # ECP5 image reader
+            emulator.setdefault("OPENHDL_PYTHON", sys.executable)      # the image readers need Python 3.12
             env = {**emulator, **os.environ, "OPENHDL_HOST": self.host, "OPENHDL_PORT": str(self.port), "OPENHDL_DATA": str(data),
                    "OPENHDL_WEB": str(path / PAGE.parent), "OPENHDL_LOG": "0"}
             self.log = []
@@ -154,6 +157,32 @@ class HdlDesigner:
                     time.sleep(0.3)
             self.stop()
             raise TimeoutError(f"OpenHDL Designer did not answer within {timeout:.0f} s")
+
+    def _call(self, path: str, body: dict[str, Any] | None = None, timeout: float = 60.0) -> Any:
+        if not self.running():
+            raise RuntimeError("OpenHDL Designer is not running: press Start in the HDL workspace")
+        request = urllib.request.Request(f"{self.url}api/{path}", method="POST" if body is not None else "GET",
+                                         data=json.dumps(body).encode() if body is not None else None,
+                                         headers={"content-type": "application/json"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    def projects(self) -> list[dict[str, Any]]:
+        """The projects saved in the designer."""
+        return list(self._call("projects").get("projects") or [])
+
+    def emulation(self, project_path: str) -> dict[str, Any]:
+        """Write a saved project's generated HDL and its model description next to it, for a board in the Lab."""
+        from .. import fpga
+        if not project_path or ".." in Path(project_path).parts or Path(project_path).is_absolute():
+            raise ValueError(f"not a project of the designer: {project_path!r}")
+        project = self._call("project/" + urllib.parse.quote(project_path))
+        files = self._call("hdl/generate-project", {"project": project}).get("files") or {}
+        folder = data_dir() / Path(project_path).parent / "emulation"
+        design = fpga.load(fpga.from_designer(project, files, folder))
+        return {"design": str(design.path), "name": design.name, "part": design.part, "top": design.top,
+                "model": design.model, "clock_hz": design.clock_hz, "spi": design.spi,
+                "inputs": [pin.name for pin in design.inputs], "outputs": [pin.name for pin in design.outputs]}
 
     def _pump(self, process: subprocess.Popen) -> None:
         for line in process.stdout or []:

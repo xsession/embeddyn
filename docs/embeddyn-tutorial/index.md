@@ -70,3 +70,22 @@ time-lapse. The written version is the [UART network guide](../guides/uart-netwo
 | [5:48](#){ data-seek="348.9" } | Summary | ![Summary](images/embeddyn-uartnet-tutorial-08.jpg){ loading=lazy } |
 
 </div>
+
+## An FPGA beside an MCU on SPI
+
+A Spartan-6 (XC6SLX9) SPI register bank in the HDL workspace: its ports, Verilog and pins, synthesis to device
+cells, a debug session on the emulator with an SPI master, then the same design as a compiled model next to
+TMS320F28069 firmware in the Lab, up to the interrupt line reaching the firmware. The written version is the
+[FPGA and MCU guide](../guides/fpga-mcu-spi.md).
+
+This one is recorded by a script (`tools/docs/fpga_spi_tutorial.mjs`) in a headless Chrome: it has captions and
+no narration, the board is dropped by a scripted drag event, and waits (the build, the runs) are shortened.
+
+<figure class="video" markdown="span">
+<video id="vid-fpga-spi" controls preload="metadata" poster="images/embeddyn-fpga-spi-tutorial-poster.jpg">
+<source src="video/embeddyn-fpga-spi-tutorial.mp4" type="video/mp4">
+<track kind="subtitles" srclang="en" label="English" src="video/embeddyn-fpga-spi-tutorial.vtt">
+</video>
+<figcaption>1 min 58 s · <a href="video/embeddyn-fpga-spi-tutorial.mp4" download>MP4</a> ·
+<a href="video/embeddyn-fpga-spi-tutorial.vtt" download>subtitles (WebVTT)</a></figcaption>
+</figure>

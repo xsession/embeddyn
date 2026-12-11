@@ -157,6 +157,12 @@ _SCENE = [
      {"threshold": 0.5, "color": "#ffd60a"}),
     ("scene_gauge", "3-D bar", "bar", ["value"], "Bar whose height follows a signal.",
      {"minimum": 0.0, "maximum": 1.0, "color": "#7d5fff"}),
+    ("scene_part", "Arduino part", "part", ["value", "frame"],
+     "A part of the Arduino catalog drawn to scale (set `component` to its catalog id, e.g. servo-sg90, hc-sr04, "
+     "arduino-uno-r3). The value turns its moving piece (servo horn, motor shaft; deg or rad) or lights its LEDs (0..1). "
+     "A display shows the frames of the display signal wired to `frame` on its glass, dot for dot; NeoPixels take the "
+     "colours of their LEDs from it.",
+     {"component": "servo-sg90", "scale": 1.0, "unit": "auto"}),
 ]
 
 

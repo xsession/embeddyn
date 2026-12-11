@@ -82,3 +82,23 @@ def test_component_library_rejects_unknown_format_and_bad_metadata(tmp_path):
     malformed.write_text(json.dumps({"components": [{"id": "bad", "metadata": "not-an-object"}]}), encoding="utf-8")
     with pytest.raises(ValueError, match="metadata must be an object"):
         store.import_component_library(malformed)
+
+
+def test_programming_targets_are_bundled_and_current(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    store = LocalStore(tmp_path)
+    assert store.import_bundled_catalogs() == 1967
+    kinds = store.component_stats()["by_kind"]
+    assert (kinds["fpga"], kinds["memory"], kinds["mcu"]) == (320, 279, 601)
+    flash = store.search_components("W25Q128", kind="memory")[0]
+    assert flash.vendor == "Winbond" and flash.bus == "spi" and flash.metadata["size"] == "16 MiB"
+    assert flash.metadata["source"] == "programmer-targets"
+    target = store.search_components("stm32f4x", kind="mcu")[0]
+    assert target.metadata["openocd_config"] == "target/stm32f4x.cfg" and "stm32f2x" in target.metadata["flash_drivers"]
+    root = Path(__file__).resolve().parents[2]
+    if (root / "externals" / "openocd" / "tcl").is_dir() and (root / "externals" / "openFPGALoader" / "src").is_dir():
+        done = subprocess.run([sys.executable, str(root / "tools" / "programmer_catalog.py"), "--check"], capture_output=True, text=True)
+        assert done.returncode == 0, done.stdout

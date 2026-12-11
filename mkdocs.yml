@@ -143,6 +143,8 @@ nav:
       - Debug emulated firmware with cortex-debug: guides/debug-firmware-cortex-debug.md
       - Emulate a UART network of many MCUs: guides/uart-network.md
       - Dev boards in the Lab: guides/dev-boards.md
+      - An FPGA beside an MCU on SPI: guides/fpga-mcu-spi.md
+      - Mechanical design and physical simulation: guides/mechanical-multiphysics.md
       - Reverse engineer a board from photos: guides/pcb-photo.md
       - Import a printed schematic: guides/schematic-scan.md
       - Emulate a real product end to end: guides/emulate-a-product.md
@@ -168,6 +170,16 @@ nav:
       - The Lab: reference/lab.md
       - "Example: STM32L476 RC servo": reference/rc-servo-l476.md
       - Examples catalogue: reference/examples.md
+  - Tools:
+      - tools/index.md
+      - Pin configurator: tools/pin-configurator.md
+      - OpenHDL Designer: tools/openhdl-designer.md
+      - openFPGALoader: tools/openfpgaloader.md
+      - RouteCore harness studio: tools/routecore.md
+      - SolidCraft CAD: tools/solidcraft.md
+      - SolidCraft Multiphysics: tools/solidcraft-multiphysics.md
+      - Universal UI Designer: tools/ui-designer.md
+      - OpenOCD and debug extensions: tools/openocd.md
   - Platform:
       - user/README.md
       - Installation and bootstrap: user/INSTALLATION.md
@@ -221,6 +233,7 @@ nav:
           - "Notes: mechanics, physics, 3-D": project/research/notes/mechanics-physics-and-3d.md
           - "Notes: model exchange and Modelica": project/research/notes/model-exchange-and-modelica.md
           - "Notes: comms, HIL, CI, digital twin": project/research/notes/comms-hil-ci-and-twin.md
+          - "Study: GPU offload for large emulated networks": project/research/notes/gpu-offload-large-networks.md
       - History:
           - Implementation status: project/history/implementation-status.md
           - Integration plan: project/history/integration-plan.md

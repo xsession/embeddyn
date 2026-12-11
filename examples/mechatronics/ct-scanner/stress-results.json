@@ -1,0 +1,278 @@
+{
+  "host": "Host: 12 hardware threads, 31 GB memory.",
+  "results": [
+    {
+      "level": "1",
+      "sensors_per_segment": 6,
+      "modules_per_ring": 16,
+      "rings": 1,
+      "servers": 1,
+      "can_nodes": 56,
+      "mcus": 16,
+      "can_virtual_s": 3.0,
+      "ring_virtual_s": 0.5,
+      "wall_s": 19.9,
+      "cpu_s": 44.5,
+      "peak_rss_mb": 718,
+      "processes": {
+        "ring1": {
+          "wall_s": 10.81,
+          "cpu_s": 25.22,
+          "peak_rss_mb": 598.7,
+          "exit": 0,
+          "timed_out": false
+        },
+        "can": {
+          "wall_s": 19.82,
+          "cpu_s": 19.29,
+          "peak_rss_mb": 119.6,
+          "exit": 0,
+          "timed_out": false
+        }
+      },
+      "problems": [],
+      "can_slowdown": 6.6,
+      "can_frames": 22218,
+      "ring_frames": 497,
+      "ring_slowdown": 21.6
+    },
+    {
+      "level": "2",
+      "sensors_per_segment": 20,
+      "modules_per_ring": 32,
+      "rings": 2,
+      "servers": 1,
+      "can_nodes": 154,
+      "mcus": 64,
+      "can_virtual_s": 3.0,
+      "ring_virtual_s": 0.5,
+      "wall_s": 44.4,
+      "cpu_s": 126.2,
+      "peak_rss_mb": 1444,
+      "processes": {
+        "ring1": {
+          "wall_s": 18.53,
+          "cpu_s": 41.25,
+          "peak_rss_mb": 641.2,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring2": {
+          "wall_s": 18.63,
+          "cpu_s": 41.4,
+          "peak_rss_mb": 630.4,
+          "exit": 0,
+          "timed_out": false
+        },
+        "can": {
+          "wall_s": 44.26,
+          "cpu_s": 43.57,
+          "peak_rss_mb": 171.9,
+          "exit": 0,
+          "timed_out": false
+        }
+      },
+      "problems": [],
+      "can_slowdown": 14.8,
+      "can_frames": 37450,
+      "ring_frames": 996,
+      "ring_slowdown": 37.3
+    },
+    {
+      "level": "3",
+      "sensors_per_segment": 60,
+      "modules_per_ring": 62,
+      "rings": 4,
+      "servers": 1,
+      "can_nodes": 434,
+      "mcus": 248,
+      "can_virtual_s": 3.0,
+      "ring_virtual_s": 0.5,
+      "wall_s": 134.1,
+      "cpu_s": 448.0,
+      "peak_rss_mb": 3649,
+      "processes": {
+        "ring4": {
+          "wall_s": 41.78,
+          "cpu_s": 80.23,
+          "peak_rss_mb": 830.2,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring1": {
+          "wall_s": 42.08,
+          "cpu_s": 79.9,
+          "peak_rss_mb": 833.2,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring3": {
+          "wall_s": 42.08,
+          "cpu_s": 80.84,
+          "peak_rss_mb": 836.0,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring2": {
+          "wall_s": 42.18,
+          "cpu_s": 79.72,
+          "peak_rss_mb": 837.8,
+          "exit": 0,
+          "timed_out": false
+        },
+        "can": {
+          "wall_s": 133.98,
+          "cpu_s": 127.31,
+          "peak_rss_mb": 312.1,
+          "exit": 0,
+          "timed_out": false
+        }
+      },
+      "problems": [],
+      "can_slowdown": 44.7,
+      "can_frames": 78449,
+      "ring_frames": 1996,
+      "ring_slowdown": 84.4
+    },
+    {
+      "level": "4",
+      "sensors_per_segment": 124,
+      "modules_per_ring": 124,
+      "rings": 4,
+      "servers": 1,
+      "can_nodes": 882,
+      "mcus": 496,
+      "can_virtual_s": 3.0,
+      "ring_virtual_s": 0.5,
+      "wall_s": 279.0,
+      "cpu_s": 877.5,
+      "peak_rss_mb": 4804,
+      "processes": {
+        "ring1": {
+          "wall_s": 69.38,
+          "cpu_s": 153.03,
+          "peak_rss_mb": 1098.5,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring2": {
+          "wall_s": 69.48,
+          "cpu_s": 153.99,
+          "peak_rss_mb": 1117.8,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring4": {
+          "wall_s": 69.58,
+          "cpu_s": 150.54,
+          "peak_rss_mb": 1057.5,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring3": {
+          "wall_s": 69.68,
+          "cpu_s": 159.35,
+          "peak_rss_mb": 994.4,
+          "exit": 0,
+          "timed_out": false
+        },
+        "can": {
+          "wall_s": 278.91,
+          "cpu_s": 260.61,
+          "peak_rss_mb": 535.8,
+          "exit": 0,
+          "timed_out": false
+        }
+      },
+      "problems": [],
+      "can_slowdown": 93.0,
+      "can_frames": 127351,
+      "ring_frames": 1996,
+      "ring_slowdown": 139.4
+    },
+    {
+      "level": "5",
+      "sensors_per_segment": 124,
+      "modules_per_ring": 124,
+      "rings": 8,
+      "servers": 1,
+      "can_nodes": 882,
+      "mcus": 992,
+      "can_virtual_s": 3.0,
+      "ring_virtual_s": 0.5,
+      "wall_s": 332.5,
+      "cpu_s": 1598.6,
+      "peak_rss_mb": 9468,
+      "processes": {
+        "ring2": {
+          "wall_s": 125.48,
+          "cpu_s": 166.44,
+          "peak_rss_mb": 1115.9,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring6": {
+          "wall_s": 127.19,
+          "cpu_s": 162.77,
+          "peak_rss_mb": 1115.4,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring4": {
+          "wall_s": 127.99,
+          "cpu_s": 164.84,
+          "peak_rss_mb": 1117.9,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring8": {
+          "wall_s": 127.99,
+          "cpu_s": 162.72,
+          "peak_rss_mb": 1076.0,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring1": {
+          "wall_s": 128.09,
+          "cpu_s": 162.46,
+          "peak_rss_mb": 1069.5,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring5": {
+          "wall_s": 128.19,
+          "cpu_s": 162.13,
+          "peak_rss_mb": 1117.1,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring3": {
+          "wall_s": 128.49,
+          "cpu_s": 166.44,
+          "peak_rss_mb": 1170.8,
+          "exit": 0,
+          "timed_out": false
+        },
+        "ring7": {
+          "wall_s": 128.49,
+          "cpu_s": 162.73,
+          "peak_rss_mb": 1149.9,
+          "exit": 0,
+          "timed_out": false
+        },
+        "can": {
+          "wall_s": 332.42,
+          "cpu_s": 288.03,
+          "peak_rss_mb": 536.0,
+          "exit": 0,
+          "timed_out": false
+        }
+      },
+      "problems": [],
+      "can_slowdown": 110.8,
+      "can_frames": 127351,
+      "ring_frames": 3992,
+      "ring_slowdown": 257.0
+    }
+  ]
+}

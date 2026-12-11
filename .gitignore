@@ -27,3 +27,4 @@ site/
 # Webots per-world GUI state
 *.wbproj
 /wslubuntu-backup.tar
+/.claude/launch.json

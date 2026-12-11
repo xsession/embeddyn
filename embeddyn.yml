@@ -156,6 +156,36 @@
           "tools"
         ],
         "submodule": true
+      },
+      {
+        "name": "route_core",
+        "path": "externals/route_core",
+        "url": "https://github.com/xsession/route_core.git",
+        "revision": "HEAD",
+        "groups": [
+          "tools"
+        ],
+        "submodule": true
+      },
+      {
+        "name": "solidcraft",
+        "path": "externals/solidcraft",
+        "url": "https://github.com/xsession/solidcraft.git",
+        "revision": "HEAD",
+        "groups": [
+          "tools"
+        ],
+        "submodule": true
+      },
+      {
+        "name": "astro_ui_designer",
+        "path": "externals/astro_ui_designer",
+        "url": "https://github.com/xsession/astro_ui_designer.git",
+        "revision": "HEAD",
+        "groups": [
+          "tools"
+        ],
+        "submodule": true
       }
     ],
     "system": {

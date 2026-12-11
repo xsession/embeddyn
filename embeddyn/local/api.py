@@ -204,8 +204,7 @@ class LabRuntime:
 def create_app(config: LocalConfig | None = None) -> FastAPI:
     config = config or LocalConfig.from_env()
     store = LocalStore(config.data_dir)
-    catalog_path = files("embeddyn.local.assets").joinpath("components.csv")
-    store.import_component_catalog(catalog_path)
+    store.import_bundled_catalogs()
     telemetry = TelemetryHub(store)
     emulation = EmulationManager(store, telemetry)
     analyzer = FirmwareAnalyzer()

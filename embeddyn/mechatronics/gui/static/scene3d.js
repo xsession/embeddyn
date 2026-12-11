@@ -1,6 +1,7 @@
 // A small dependency-free 3-D view (flat-shaded painter's renderer) for the mechanism.
 // Bodies come from "scene" parts on the schematic; their pose follows wired signals.
-import { signalUnit, signalValue, state } from './store.js';
+import { data, signalUnit, signalValue, state } from './store.js';
+import { decodeFrame, drawGlass, glassTexture, loadShapes, patternFor, primBodies, shapes } from './render3d.js';
 
 const canvas = document.getElementById('scene');
 const HOME = { yaw: -0.7, pitch: 0.5, dist: 0.35, target: [0, 0.03, 0] };
@@ -61,6 +62,39 @@ function angleOf(node, portName) {
 function valueOf(node, portName) {
   const port = node.ports.find((p) => p.name === portName);
   return port?.signal ? Number(signalValue(port.signal) ?? 0) : 0;
+}
+
+// The picture a display part shows: the latest frame on the signal wired to its `frame` pin (the same events and
+// /api/display pictures as the LCD instrument), put on the glass dot for dot; the test pattern until a frame is there.
+// A NeoPixel part reads the same kind of frame as the colours of its LEDs, in chain order.
+const glass = new Map();        // node id -> {key, texture, chain}
+function picture(node, part) {
+  const signal = node.ports.find((p) => p.name === 'frame')?.signal, session = state.session;
+  const idle = { texture: part.panel ? patternFor(part.id, part.panel) : null, chain: null };
+  if (!signal || !session) return idle;
+  const now = data.now();
+  let last = null;
+  for (let i = data.events.length - 1; i >= 0; i--) {
+    const e = data.events[i];
+    if (e.topic === signal && e.time_seconds <= now + 1e-9) { last = e; break; }
+  }
+  if (!last) return idle;
+  const key = `${session.session}:${signal}:${last.payload?.frame}`;
+  let entry = glass.get(node.id);
+  if (entry?.key !== key) {
+    entry = { key, texture: entry?.texture || idle.texture, chain: entry?.chain || null };
+    glass.set(node.id, entry);
+    const image = new Image();
+    image.onload = () => {
+      if (glass.get(node.id) !== entry) return;        // a newer frame overtook this one
+      const frame = decodeFrame(image);
+      if (part.panel) entry.texture = glassTexture(part.panel, frame);
+      else if (part.chain) entry.chain = Array.from({ length: part.chain.leds }, (_, n) => [frame.data[n * 4], frame.data[n * 4 + 1], frame.data[n * 4 + 2]]);
+      draw();
+    };
+    image.src = `/api/display?session=${encodeURIComponent(session.session)}&signal=${encodeURIComponent(signal)}&f=${last.payload?.frame}`;
+  }
+  return entry;
 }
 
 function bodies(node) {
@@ -126,6 +160,21 @@ function bodies(node) {
       add(BOX, chain(T(0, hgt / 2, 0), S(0.03, hgt, 0.03)), color);
       break;
     }
+    case 'part': {                 // a catalog part to scale: the value turns its moving piece or lights its LEDs
+      const table = shapes();
+      if (!table) { loadShapes().then(draw).catch(() => undefined); break; }
+      const part = table[s.component];
+      if (!part) break;
+      const wired = node.ports.find((p) => p.name === 'value')?.signal;
+      const slides = part.shape.some((p) => p.m && p.a === 'slide'), moves = part.shape.some((p) => p.m);
+      const value = !wired ? 0 : slides ? valueOf(node, 'value') : angleOf(node, 'value');
+      const low = Math.min(0, ...part.shape.map((p) => p.p[1] - p.s[1] / 2)), k = 0.001 * Number(s.scale || 1);
+      const shown = part.panel || part.chain ? picture(node, part) : null;
+      out.push(...primBodies(part.shape, mul(base, T(0, -low * k, 0)), { unit: k, value: moves ? value : 0,
+        lit: !wired || moves ? 1 : Math.max(0, Math.min(1, valueOf(node, 'value'))),
+        panel: part.panel, texture: shown?.texture, leds: shown?.chain }));
+      break;
+    }
     default: break;
   }
   return out;
@@ -139,7 +188,9 @@ function frame(nodes) {
   const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
   const big = nodes.some((n) => ['pendulum', 'cart', 'linear'].includes(n.icon));
   camera.target = [(Math.max(...xs) + Math.min(...xs)) / 2, big ? 0.16 : 0.03, (Math.max(...zs) + Math.min(...zs)) / 2];
-  camera.dist = Math.max(big ? 0.8 : 0.35, span * 1.6);
+  const small = nodes.every((n) => n.icon === 'part');          // catalog parts are a few centimetres: come closer
+  camera.dist = Math.max(big ? 0.8 : small ? 0.2 : 0.35, span * (small ? 1.25 : 1.6));
+  if (small) camera.target[1] = 0.01;
 }
 
 // -- rendering -------------------------------------------------------------------------
@@ -177,6 +228,12 @@ export function draw() {
   if (key !== framed) { framed = key; frame(nodes); }
   for (const node of nodes) {
     for (const body of bodies(node)) {
+      if (body.quad) {                                      // a display's glass with its picture
+        const pts = body.quad, n = normalize(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0])));
+        const center = pts.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4, a[2] + p[2] / 4], [0, 0, 0]);
+        if (dot(n, sub(e, center)) < 0) faces.push({ pts, texture: body.texture, center });
+        continue;
+      }
       for (const face of body.mesh.f) {
         const pts = face.map((k) => apply(body.m, body.mesh.v[k]));
         const n = normalize(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
@@ -186,14 +243,16 @@ export function draw() {
         faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center });
       }
     }
-    labels.push({ text: node.label || node.id, p: [Number(node.settings.x || 0), 0.17, Number(node.settings.z || 0)] });
+    const tall = node.icon === 'part' ? ((shapes()?.[node.settings.component]?.size_mm[1] || 30) * Number(node.settings.scale || 1)) / 1000 + 0.015 : 0.17;
+    labels.push({ text: node.label || node.id, p: [Number(node.settings.x || 0), tall, Number(node.settings.z || 0)] });
   }
   const projected = faces.map((f) => {
     const p = f.pts.map(project);
-    return { ...f, p, depth: f.floor ? Infinity : Math.max(...p.map((q) => q.z)) };
+    return { ...f, p, depth: f.floor ? Infinity : Math.max(...p.map((q) => q.z)) - (f.texture ? 1e-4 : 0) };
   }).filter((f) => f.p.every((q) => q.z > 0.01));
   projected.sort((a, b) => b.depth - a.depth);
   for (const f of projected) {
+    if (f.texture) { drawGlass(ctx, f.texture, f.pts, project); continue; }
     ctx.beginPath();
     f.p.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
     ctx.closePath();

@@ -39,7 +39,7 @@ the built-in mocks.
 │＋│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                              │
 │≣ │                                                                                                      │
 ├──┴──────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 500 · data folder   │
+│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 1967 · data folder   │
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -55,11 +55,16 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **Monitor** | telemetry of an emulation session as a time plot, scope, bar plot, histogram, spectrum or logic view; live filter expression and filter pipeline; test injection |
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
 | **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary, findings, sections, symbols, strings, disassembly, hex |
-| **Emulation** | toolchain state; start and stop Renode, OpenOCD or native sessions with stored firmware, platform and script assets |
-| **Catalog** | the 500-component catalog (displays, sensors, actuators; bus, tier, Renode class), library import; double-click a component to build a part from it |
+| **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
+| **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 232 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
 | **HDL** | OpenHDL Designer (`externals/openhdl-designer`): components with bus interfaces and registers, designs, HDL generation, pin planner, simulation with waves, FPGA build flow (below) |
+| **Harness** | RouteCore (`externals/route_core`): a wiring-harness editor; the schematic's parts and wires become a harness project. See [Harness workspace](#harness-workspace) |
+| **Debug probe** | OpenOCD Studio (`externals/openocd/gui`): adapters, targets, flash, memory, registers, run control. See [Debug probe and FPGA loader workspaces](#debug-probe-and-fpga-loader-workspaces) |
+| **FPGA loader** | openFPGALoader Control Center (`externals/openFPGALoader/gui`): programmers, chain detection, SRAM and flash loads. Same section |
+| **Mechanical** | SolidCraft (`externals/solidcraft`): parametric 3-D CAD with assemblies and a Multiphysics workspace; designs, their mass and studies, exports for the other engines. See [Mechanical workspace](#mechanical-workspace) |
+| **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
 | **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
@@ -98,6 +103,9 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 
 ## Pins workspace
 
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [Pin configurator](../tools/pin-configurator.md).
+
 The pin configurator (the `externals/pin_configurator` submodule, a Flask application of its own) assigns pins with
 conflict checks and generates the devicetree overlay, `prj.conf`, clock trees, peripheral and Kconfig settings and
 Zephyr / Arduino / PlatformIO projects. The Lab runs it as a child process (`gui/pins.py`): **Start** picks a free
@@ -125,6 +133,9 @@ API: `GET /api/pins[?refresh=1]` (status; `refresh` checks the modules again), `
 
 ## HDL workspace
 
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [OpenHDL Designer](../tools/openhdl-designer.md) and [openFPGALoader](../tools/openfpgaloader.md).
+
 OpenHDL Designer (the `externals/openhdl-designer` submodule, a Node application of its own) is an FPGA design
 workbench: a library of components with bus interfaces, memory maps and registers, hierarchical designs wired bus to
 bus, IP-XACT import and export, HDL and register bank generation, a pin planner that reads and writes the vendors'
@@ -132,7 +143,14 @@ constraint files, simulation with a wave window, and a build flow (Yosys, nextpn
 viewer. Its **Debug** view runs a design on an emulator (the built bitstream decoded to a model) or on the
 physical FPGA (openFPGALoader, with a generated probe to read and force pins); one switch changes the target. The
 ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when that is checked out. The Lab runs its built server as a child process (`gui/hdl.py`): **Start** picks a free localhost port and
-shows the designer in the workspace; it stops with the Lab. **Open in** chooses the view it starts in.
+shows the designer in the workspace; it stops with the Lab. **Open in** chooses the view it starts in, **Project**
+opens one of the designer's saved projects, **Setup** shows the setup panel again.
+
+**⇢ Use in the Lab** makes the chosen project the FPGA of the FPGA dev boards (F28069M + Spartan-6) dropped from
+then on: the Lab fetches the project and its generated HDL from the designer and writes them, with a model
+description, into `emulation/` next to the project (`POST /api/hdl/emulation`, `POST /api/hdl/projects`). The
+model is compiled with Verilator at the first run. [An FPGA beside an MCU on SPI](../guides/fpga-mcu-spi.md)
+walks through it.
 
 It has to be built once, in its folder: `corepack pnpm install && corepack pnpm build` (Node 20 or newer). The side
 panel says what is missing.
@@ -146,6 +164,159 @@ panel says what is missing.
 
 API: `GET /api/hdl[?refresh=1]` (status; `refresh` looks for Node and the build again), `POST /api/hdl/start`,
 `POST /api/hdl/stop`.
+
+## Harness workspace
+
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [RouteCore](../tools/routecore.md).
+
+RouteCore Offline Studio (the `externals/route_core` submodule, a Node application of its own) is a wiring-harness
+editor: connectors and devices with pin banks, wires and cables with routing patterns and colours, bundles, a 3-D
+spatial view, BOM, formboard, revisions and exports, with a project in one SQLite `.routecore` file. The Lab runs
+its server as a child process (`gui/harness.py`): **Start** picks a free localhost port and shows the studio in the
+workspace; it stops with the Lab. RouteCore lets only the Lab's own page show it in a frame.
+
+![The Harness workspace with a project made from a Lab schematic](../images/lab-harness.png)
+
+**⇢ Harness from the schematic** turns the open Lab project into a RouteCore project and opens it:
+
+| Lab schematic | RouteCore |
+|---|---|
+| a part with pins (simulator, source, instrument, terminal) | a component at the same place |
+| an input port | a pin on the west side, class signal input |
+| an output port | a pin on the east side, class signal output |
+| a wire | a wire between the two pins, labelled with the signal, one colour per signal |
+| buses and 3-D bodies | left out: a bus is a medium of the simulation, its cable is drawn in RouteCore |
+
+The project is `<project name>.routecore` in RouteCore's `projects` folder, next to the netlist it was made from
+(`<project name>.netlist.json`). An existing project is kept unless you confirm: the harness work done in it
+(routes, lengths, parts) would be lost. From there the work is RouteCore's: choose connectors and cables, route,
+bundle, and export.
+
+RouteCore needs Node 22.5 or newer (it uses Node's built-in SQLite) and no packages. Its compiled files are in
+the repository; to rebuild them, in its folder:
+`git submodule update --init references/editor-core && npm install && npm run build`.
+
+| Variable | Default |
+| --- | --- |
+| `ROUTECORE_STUDIO_HOME` | `externals/route_core` of this checkout |
+| `ROUTECORE_NODE` | `node` from the path |
+| `ROUTECORE_HOME` | `~/.local/share/embeddyn/routecore` (its settings, part libraries and projects) |
+
+API: `GET /api/harness[?refresh=1]` (status), `POST /api/harness/start`, `POST /api/harness/stop`,
+`POST /api/harness/export` with `{graph, replace}` (answers `{exists: true}` when the project is there and
+`replace` is not set). Without the GUI:
+`node externals/route_core/scripts/import-netlist.mjs netlist.json --output harness.routecore`; the netlist format
+is in RouteCore's README, and `embeddyn.mechatronics.gui.harness.netlist(graph)` writes it for a Lab graph.
+
+## Debug probe and FPGA loader workspaces
+
+!!! info "The tools themselves"
+    [OpenOCD](../tools/openocd.md) and [openFPGALoader](../tools/openfpgaloader.md) each carry a browser GUI in
+    their `gui/` folder. This section is about how the Lab runs them.
+
+Both GUIs are a React page with a small Node server that starts the tool, streams its output and reads its lists.
+The Lab starts that server as a child process (`gui/programmers.py`) on a free localhost port and shows the page in
+a frame; only the Lab's own page may frame it, and the process stops with the Lab.
+
+![OpenOCD Studio in the Debug probe workspace, opened from a catalog target](../images/lab-probe.png)
+
+![The openFPGALoader Control Center in the FPGA loader workspace](../images/lab-loader.png)
+
+**Programming targets in the catalog.** `tools/programmer_catalog.py` reads the two submodules' own tables
+(openFPGALoader's FPGA and SPI-flash lists; OpenOCD's SPI and NAND flash tables and its `tcl/target`, `tcl/fpga`
+and `tcl/cpld` scripts) and writes `embeddyn/local/assets/programmer-targets.json`: 320 FPGAs, 279 memory chips and
+601 microcontroller targets, tier `programming_target`, with IDCODEs or JEDEC ids, sizes and the OpenOCD script.
+After updating a submodule, run it again; `--check` (and the test suite) fails when the file is out of date. In the
+**Catalog** workspace, filter by kind `fpga`, `memory` or `mcu`. A target that OpenOCD has a script for gets
+**Open in OpenOCD Studio**, which starts the studio on Session Setup with that target chosen; an FPGA gets
+**Open in FPGA loader**, which fills in the part (the family name: add the package for a flash write, since the
+bridge image depends on it).
+
+Each GUI needs its build, which is not in the submodule: in its `gui/` folder, `npm ci && npm run build` (Node 20
+or newer). A build made elsewhere works too.
+
+| Variable | Default |
+|---|---|
+| `OPENOCD_GUI_HOME` | `externals/openocd/gui` (needs `dist/index.html` and `dist-electron/server.mjs`) |
+| `OPENOCD_SCRIPTS` | `externals/openocd/tcl`: the scripts the studio lists and passes with `-s` |
+| `OPENOCD_BIN` | `openocd` from the path (shown in the toolbar; the studio's own executable field decides what is started) |
+| `OPENFPGALOADER_GUI_HOME` | `externals/openFPGALoader/gui` (needs `dist/public/index.html` and `dist/electron-backend/server.mjs`) |
+| `OPENFPGALOADER_EXECUTABLE` | a build in the submodule, then `$OSS_CAD_SUITE_ROOT/bin`, then the path |
+| `EMBEDDYN_NODE` | `node` from the path |
+
+Uploaded images and the Control Center's settings go to `~/.local/share/embeddyn/openfpgaloader`.
+
+API: `GET /api/probe[?refresh=1]` and `GET /api/loader[?refresh=1]` (status: build, Node, the tool and its
+version), `POST /api/probe/start` and `POST /api/loader/start` with an optional `{choice: {...}}` that comes back
+as `link` (the page with that chosen: `target`, `interface`, `board`, `page` for the studio; `part`, `board`,
+`cable`, `mode`, `tab` for the Control Center), `POST /api/probe/stop`, `POST /api/loader/stop`.
+
+## Mechanical workspace
+
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [SolidCraft](../tools/solidcraft.md) and [SolidCraft Multiphysics](../tools/solidcraft-multiphysics.md).
+
+SolidCraft (the `externals/solidcraft` submodule, a Rust application of its own) is a parametric 3-D CAD program:
+sketches and features on a timeline, assemblies with joints and motion studies, sheet metal, STEP and mesh exchange.
+This fork adds a **Multiphysics** workspace whose studies are saved in the design file. It is a native program with
+its own window, so the Lab does not show it in a frame; the workspace is the Lab's side of it. The guide
+[Mechanical design and physical simulation](../guides/mechanical-multiphysics.md) walks through it.
+
+![The Mechanical workspace with a design, its mass and its exports](../images/lab-mechanical.png)
+
+| Control | What it does |
+|---|---|
+| **Designs** | the `.sc` designs and STEP files of the designs folder; picking one shows its preview, bodies, volume, surface, mass, parameters and Multiphysics studies with their runs |
+| **＋ New design**, **Add file…** | an empty design, or a copy of a design or STEP file from this computer |
+| **▶ Open in SolidCraft** | starts the SolidCraft window on the design, with the companion flow solver named so that studies run; **■ Close window** stops it |
+| **Export for the other engines** | STEP, GLB and STL (geometry and meshes), URDF, SDF and MJCF (links and joints for Webots, Gazebo and MuJoCo), and the analysis snapshot (a welded mesh per body with named faces, materials and parameters) into `exports/<design>/` |
+
+Everything the workspace reads comes from the headless `solidcraft-cli`, so it works without the window. While the
+window is open the Lab can also talk to it over SolidCraft's control channel (JSON lines on localhost, a token per
+launch): `POST /api/mechanical/request` with `{method, params}`, for example `document.inspect` or
+`engine.execute` with a command.
+
+| Variable | Default |
+|---|---|
+| `SOLIDCRAFT_HOME` | `externals/solidcraft` of this checkout, built there |
+| `SOLIDCRAFT_APP`, `SOLIDCRAFT_CLI`, `SOLIDCRAFT_CFD_SOLVE` | the programs in that tree's `target/release` (the solver in `companion/cfd-solvers-rs/target/release`), else from the path |
+| `EMBEDDYN_MECHANICAL_HOME` | `~/.local/share/embeddyn/mechanical` (the designs and their exports) |
+
+Build it once in its folder with Rust 1.95 or newer: `cargo build --release -p solidcraft -p solidcraft-cli`, and
+for the solver `cd companion/cfd-solvers-rs && cargo build --release --locked --target-dir target`. The submodule
+is large (about 20,000 files); a checkout elsewhere works as well when `SOLIDCRAFT_HOME` names it.
+
+The API: `GET /api/mechanical` (status and designs), `GET /api/mechanical/preview?name=`, and `POST
+/api/mechanical/new`, `add`, `inspect`, `export`, `open`, `close` and `request`. From Python:
+`embeddyn.mechatronics.gui.mechanical.Mechanical`.
+
+## UI workspace
+
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [Universal UI Designer](../tools/ui-designer.md).
+
+Universal UI Designer (the `externals/astro_ui_designer` submodule, a Node application of its own) is a visual
+editor for user interfaces that reads and writes real sources: web pages (Astro, React, Vue, Svelte, HTML), Qt
+Quick, Python GUIs and LVGL screens for embedded displays, with prototypes and a simulation of the designed
+screens. The Lab runs its server as a child process on a free localhost port and shows it in the **UI** workspace;
+it stops with the Lab.
+
+![The UI workspace with the designer's start page](../images/lab-ui.png)
+
+The designer guards its page and its file API with a token made for each launch. The Lab makes that token and opens
+the frame with it; the bare address stays locked for anything else on the computer, and only the Lab's own page may
+frame the designer. **Open folder…** makes a folder of this computer the designer's workspace: the sources of an
+operator panel, or the screens of a display firmware. It starts on `~/.local/share/embeddyn/ui`.
+
+| Variable | Default |
+|---|---|
+| `ASTRO_UI_DESIGNER_HOME` | `externals/astro_ui_designer` of this checkout |
+| `ASTRO_UI_DESIGNER_NODE` | `node` from the path (22 or newer) |
+| `EMBEDDYN_UI_HOME` | `~/.local/share/embeddyn/ui` |
+
+The API: `GET /api/uidesign`, `POST /api/uidesign/start`, `stop` and `open` with `{folder}`. A designer older than
+the one that knows `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the workspace then offers **⧉ Window**.
 
 ## Wokwi projects
 
@@ -252,7 +423,7 @@ wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boa
 | Radio boards | CANopen → BLE gateway, BLE → Wi-Fi bridge, open and WPA2 access points, WPA2 station, deauther, BLE beacon / sensor / phone, NFC reader and NTAG213, EM4100 card, UHF Gen2 reader and tags, LoRaWAN node and gateway |
 | Sources | function generator (sine, square, triangle, sawtooth, step, ramp, pulse, DC), CSV replay, slider, switch |
 | Instruments | oscilloscope, multimeter, logic analyser, X-Y plotter, gauge, LED, watch table, serial monitor (Renode UART console with a send box) |
-| 3-D bodies | servo + arm, motor shaft, pendulum, wheeled cart, linear slide, lamp, bar |
+| 3-D bodies | servo + arm, motor shaft, pendulum, wheeled cart, linear slide, lamp, bar, Arduino part (any part of the [Arduino bench](#arduino-bench), to scale) |
 
 The function generator runs inside the simulation as a python plant
 (`embeddyn.mechatronics.gui.sources:FunctionGenerator`), so it is exact at every step
@@ -289,6 +460,113 @@ and a saved project behaves the same from the CLI.
   [Multi-board buses, radios and the analyzer](multiboard-comms.md#in-the-lab).
 * **3-D view:** drag to orbit, shift- or right-drag to pan, wheel to zoom, double-click to
   re-frame. Angles follow the signal unit (deg or rad) unless the body's `unit` is set.
+
+## Arduino bench
+
+`embeddyn/mechatronics/arduino_parts.py` is one table of what sits on a maker's desk: 57 boards and shields (the
+Arduino UNO, Mega, Nano, MKR, GIGA and Portenta lines, ESP32 and ESP8266 kits, Pico, Teensy, Blue Pill, XIAO,
+Feather, micro:bit, breadboards, motor, Ethernet, CNC and display shields), 89 sensor modules, 73 displays and LEDs (35 of them Waveshare e-paper, OLED and LCD modules)
+and 48 actuators and drivers. Every part has its pins, its size, a 3-D shape built from boxes and cylinders in
+millimetres, and what runs it:
+
+| Tier | Meaning | Count |
+|---|---|---|
+| `lab_devboard` | the board is one of the Lab's [dev boards](../guides/dev-boards.md): it boots firmware in Renode | 8 |
+| `driver_compatible` | the embeddyn Renode build has a model of the part (`Peripherals/Parts`, the class is in the row) or a board file for it, written against the real Arduino library | 183 |
+| `shape_only` | geometry, pins and a Webots device; no electrical model yet | 76 |
+
+The rows also name the Arduino library and core (`fqbn`), the Wokwi part type and the Webots device where there is
+one. `python -m embeddyn.mechatronics.arduino_parts write` regenerates the catalog file
+(`embeddyn/local/assets/arduino-parts.json`); the tests fail when it is out of date.
+
+![An Arduino UNO in the catalog with its 3-D preview](../images/lab-arduino-catalog.png)
+
+**In the catalog.** Filter by kind `devboard`, `sensor`, `display` or `actuator`, or by tier. A part with a shape
+shows it in the detail panel (drag to turn, wheel to zoom) with three buttons: **Add to the 3-D view** (a body in the
+open project), **Webots PROTO** (downloads the part's PROTO) and, for a Lab dev board, **Add the dev board**.
+
+**In the 3-D view.** The body **Arduino part** (library, *3-D bodies*) draws any part to scale: set `component` to
+the catalog id (`servo-sg90`, `hc-sr04`, `arduino-uno-r3`). A signal wired to `value` turns the moving piece of a
+servo, motor, stepper or potentiometer (degrees or radians), slides a solenoid or linear actuator (metres), or
+dims the LEDs of a part that glows (0 to 1).
+
+![Arduino parts as bodies of the 3-D view](../images/lab-arduino-scene.png)
+
+**Displays.** Every dot-matrix display of the bench (58: character LCDs, OLEDs, TFTs, e-paper, the Nokia 5110,
+ST7920, MAX7219 matrices, the GIGA Display Shield) carries its glass in the catalog row (`panel`): the dot matrix
+(`pixels`), the area it covers (`active_mm`, so `pitch_mm`), how the glass sits on the module (`mount`, a portrait
+TFT on a landscape board is a quarter turn), the controller and its display RAM (`ram`, `ram_offset`: the SH1106's
+132 columns, the ST7735 green tab's 2/1 offset, the HD44780's 40 x 2 DDRAM) and how a dot looks (`dot`, `fill`,
+`on`, `off`). The screen of the 3-D shape is exactly the active area, and dot (0, 0) is where the controller shows
+its first RAM cell with its reset scan direction. Wire a display signal (a `displays` binding of a Renode
+instance, the same one the LCD card plays) to the part's `frame` input and the 3-D view puts each frame on the
+glass, one block of texels per dot with the gap between dots, so a turned or mirrored picture looks turned or
+mirrored as on the real module. Until a frame comes, the glass shows a test pattern with a marked dot (0, 0).
+NeoPixel parts take the colours of their LEDs, in chain order, from the same kind of frame. Webots PROTOs of the
+displays are `Display` devices of the glass's resolution whose picture lands on a quad of the active area.
+
+Each panel also names the Renode model and the settings that make the controller this module (`renode`: class and
+`settings` for the platform description), plus `zones` for glass lit in two colours (the yellow/blue 0.96 in OLED,
+top 16 rows yellow), `round` for the GC9A01 (no dots in the corners), and `color: epaper`, whose frames are the
+colours of the glass itself (paper white, ink black, red).
+
+| Glass | Model | What the model does like the chip |
+|---|---|---|
+| SSD1306 128 x 64 / 128 x 32, SSD1309 | `Parts.SSD1306` (`height: 32` for the 0.91 in) | the glass is bonded to 64 or 32 COM lines in alternative or sequential order: a 128 x 32 glass needs `0xDA 0x02` and multiplex `0xA8 0x1F`, a wrong value shows the interleaved rows the real module shows; display offset, start line, segment and COM remap |
+| SH1106 1.3 in | `Parts.SH1106` | 132-column RAM, glass from column 2, page addressing only (0x20 is no command) |
+| SSD1327 1.5 in grey | `Parts.SSD1327` | 16 grey levels, nibble order and COM split from remap (glass wired for 0x51), I2C and SPI |
+| SSD1351 1.5 in RGB | `Parts.SSD1351` | 65k / 262k colour, command lock, C-B-A order (glass wired for 0x74), display offset 0x60 at reset |
+| ST7735S, ST7789, GC9A01, ILI9488, ILI9341 | `Video.MipiTftPanel` (`Video.ILI9341` is its preset) | RAM larger than the glass with the module's offsets (0.96 in: 26/1, 1.14 in: 52/40, 1.47 in: 34/0, 1.69 in: 0/20, 1.9 in: 35/0, 1.44 in: 2/3), MADCTL turns and mirrors, BGR, 16/18 bit, IPS glass needs inversion on (0x21) for the right colours, vertical scrolling, partial and idle modes, ID reads; off or asleep the glass is black (IPS) or white (TN) |
+| SSD1680 / SSD1681 / SSD1683 e-paper | `Parts.SSD168x` | black-white and red RAM (0x24, 0x26), window and counters, auto fill, RAM options (0x21: bypass, inverse, source S8 start), the picture changes only on a display update (0x22, 0x20) after the full or partial refresh time, with BUSY high meanwhile; deep sleep ignores commands; after the host loads a 4-grey waveform (0x32) a black-and-white panel shows four grey levels from the two RAMs |
+| UC8179 / UC8151 e-paper | `Parts.UC81xx` | DTM1/DTM2, resolution and partial window, panel setting (scan direction), VCOM/data interval (which bit value is black), refresh only after power on (0x04), BUSY_N low while busy |
+| LCD1602 I2C / RGB (AiP31068L) | `Parts.AIP31068` | HD44780 instruction set over I2C with the Co/RS control byte, same A00 font and CGRAM; with `backlight:` a `Parts.PCA9633` (the RGB module's LED driver at 0x60: MODE1 sleep, LEDOUT, PWM, group dimming or blinking) and the frame is dark characters on the backlight colour |
+| SSD1351 1.27 in 128 x 96 | `Parts.SSD1351` (`height: 96`) | 96 of the 128 COM lines: with the drivers' set-up (remap 0x74, multiplex 127, offset 0) RAM rows 0 to 95 are on the glass |
+| PCD8544 (Nokia 5110) | `Parts.PCD8544` | 6 banks x 84 bytes, horizontal or vertical addressing, power down, blank / all on / normal / inverse, extended set (Vop, bias, temperature) |
+| ST7920 (12864) | `Parts.ST7920` | serial mode (sync byte, nibbles), basic and extended sets, 256 x 32 graphic RAM folded into the 128 x 64 glass, DDRAM text ORed in |
+
+`tests/mechatronics/test_display_models.py` sends each model the bytes a driver sends (and some wrong ones) in
+Renode and reads the glass back through `Video.DisplayFrame` (opt-in: needs `RENODE_BIN`).
+
+Controller level, in the Renode models that serve frames (`Video.DisplayFrame`): the ILI9341 keeps its memory in
+glass coordinates and maps the address counter through memory access control (0x36: MV, MX, MY; upright with MX,
+the value 0x48 the Arduino libraries send), BGR order, 16 or 18 bits per pixel (0x3A), inversion and sleep; the
+HD44780 (parallel and PCF8574) shows its glass dot for dot through the A00 character ROM and the eight CGRAM
+characters, with display shift and the cursor line; a MAX7219 chain is one row of 8 x 8 matrices, device 0 on the
+right as on FC-16 boards, the dots as bright as the intensity register says. The SSD1306, SSD1329 and the STM32
+LTDC served frames before. Every dot-matrix display of the bench except the 8 x 8 matrix without a controller now has a
+model that serves its frames. Still approximations: the ST7920's text mode draws the A00 5 x 7 glyphs, not the
+chip's own 8 x 16 font, and the e-paper models change the picture in one step after the refresh time instead of
+showing the flashing of a real waveform.
+
+`examples/mechatronics/giga-display-lab.yaml` shows it with real firmware: the Arduino GIGA R1 draws with
+Arduino_GigaDisplay_GFX, and the shield in the 3-D view shows what the LTDC scans out.
+
+![The GIGA Display Shield in the 3-D view, showing the firmware's frame](../images/lab-display-glass.png)
+
+**On the breadboard.** The **3-D** button of the Breadboard tab shows the board as a model: resistors, capacitors,
+LEDs (lit by the measured current), transistors and DIP bodies in their holes, jumpers as arcs, supplies and
+generators as bench boxes, and an Arduino UNO for the pins the firmware drives. **＋ Arduino part…** sets catalog
+parts next to the board (a Nano, a servo, a display); they are kept in the layout file as `props`. They are scenery:
+the circuit is still the netlist.
+
+![The breadboard in 3-D with Arduino parts beside it](../images/lab-breadboard-3d.png)
+
+**In Webots.** `python -m embeddyn.mechatronics.arduino_parts world bench.wbt [id ...]` writes a world and one
+PROTO per part (`proto DIR [id ...]` writes only the PROTOs; the Lab does the same with
+`POST /api/arduino/webots`). A part becomes the Webots node that matches it: range finders a `DistanceSensor`
+(sonar, laser or infra-red, with their range), servos, motors and steppers a `HingeJoint` with a `RotationalMotor`
+and a `PositionSensor` (torque, speed and travel from the datasheet), solenoids and linear actuators a
+`SliderJoint` with a `LinearMotor`, LEDs an `LED`, displays a `Display`, cameras a `Camera`, IMUs, compasses, GPS,
+light, touch and force sensors their own nodes, buzzers a `Speaker`; the rest a `Solid`. Devices must sit below a
+`Robot` (Webots refuses them elsewhere): the generated world puts all parts under one robot named `bench`, and a
+controller reaches each device by the part's id. All 267 load in Webots R2025a without a warning, except that a
+force sensor asks for `physics` before it measures.
+
+API: `GET /api/arduino/parts` (every part by id: shape, size, pins, backends), `GET /api/arduino/proto?id=…`,
+`POST /api/arduino/webots` with `{ids?, folder? | root?}`.
+
+What is not there: the shapes are simplified blocks, not CAD models; sizes of generic modules are typical ones;
+the breadboard's Arduino parts are not wired into the circuit; and a `shape_only` part has no behaviour in a run.
 
 ## Breadboard view
 
@@ -424,6 +702,8 @@ part exposes gets a net-label terminal.
 | `gui/sources.py` | `FunctionGenerator`, `ServoPulseGenerator` plants |
 | `gui/session.py` | `RunSession`: thread around `CoSimulationOrchestrator.iterate()`; pause, stop, real-time pacing, forced signals, metrics, CSV |
 | `gui/server.py` | `ThreadingHTTPServer`; JSON API under `/api`, Server-Sent Events at `/api/stream` |
+| `arduino_parts.py` | the Arduino bench: parts table, 3-D shapes, catalog file, Webots PROTOs and world |
+| `gui/programmers.py` | OpenOCD Studio and the openFPGALoader Control Center as child processes (`/api/probe`, `/api/loader`) |
 | `gui/studio.py` | the Studio workspaces' API under `/api/studio` (catalog, assets, firmware, RF, sessions, telemetry, logs) |
 | `gui/builder.py` | component builder: spec checks, expression whitelist, plant code generation, test run, parts folder |
 | `devboards.py` | the bench's development boards as one-piece parts: board file, LEDs, buttons, console, demo firmware |

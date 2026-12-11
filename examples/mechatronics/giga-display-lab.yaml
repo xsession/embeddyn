@@ -7,7 +7,7 @@ metadata:
     draws an animation with Arduino_GigaDisplay_GFX (bouncing ball, rotating wheel, scrolling sine, frame
     counter): Adafruit GFX into an SDRAM back buffer, DMA2D copy into the LTDC frame buffer, ST7701 panel over
     DSI. The Lab reads the frame the LTDC shows straight out of the emulated SDRAM (a `displays` binding) and
-    the LCD card plays it; Serial1 logs the frame count. Needs a Renode build with the Arduino support
+    the LCD card plays it, and the 3-D view shows it on the shield's glass dot for dot; Serial1 logs the frame count. Needs a Renode build with the Arduino support
     (RENODE_BIN). Rebuild the firmware with
     arduino-cli compile -b arduino:mbed_giga:giga examples/mechatronics/firmware/giga-display-demo
   gui:
@@ -28,6 +28,14 @@ metadata:
         settings: {line_end: LF}
         ports: [{name: A, direction: in, unit: ''}]
         channels: {A: mcu.console}
+      - id: shield
+        kind: scene
+        part: scene_part
+        label: GIGA Display Shield
+        icon: part
+        settings: {x: 0.0, z: 0.0, yaw: 0.0, component: giga-display-shield, scale: 1.0, unit: auto}
+        ports: [{name: value, direction: in, unit: ''}, {name: frame, direction: in, unit: ''}]
+        channels: {frame: mcu.display}
 
 instances:
   mcu:

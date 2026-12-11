@@ -86,7 +86,7 @@ def doctor(
 
     config = LocalConfig.from_env(data_dir=data_dir, workspace=workspace)
     store = LocalStore(config.data_dir)
-    imported = store.import_component_catalog(files("embeddyn.local.assets").joinpath("components.csv"))
+    imported = store.import_bundled_catalogs()
     payload = {
         "data_dir": str(config.data_dir),
         "workspace": str(config.workspace),
@@ -127,7 +127,7 @@ def catalog(
 
     config = LocalConfig.from_env(data_dir=data_dir)
     store = LocalStore(config.data_dir)
-    store.import_component_catalog(files("embeddyn.local.assets").joinpath("components.csv"))
+    store.import_bundled_catalogs()
     records = store.search_components(query, kind=kind, bus=bus, limit=limit)
     typer.echo(json.dumps([asdict(record) for record in records], indent=2))
 

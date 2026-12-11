@@ -6,6 +6,7 @@
 // column half form a strip, a rail is one conductor, a wire joins its ends. Hovering shows a net,
 // the check compares the board with the netlist, and bound ngspice vectors show live values.
 import { api, data, log, on, signalValue, state, toast } from './store.js';
+import * as bb3d from './breadboard3d.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const P = 18;                                  // hole pitch (0.1 inch) in drawing units
@@ -247,6 +248,7 @@ function applyView() { root?.setAttribute('transform', `translate(${view.x},${vi
 
 export function render() {
   if (!svg) return;
+  queueMicrotask(bb3d.draw);
   svg.innerHTML = '';
   live = [];
   const defs = el('defs', {}, svg);
@@ -563,7 +565,7 @@ function drawProbes(layer) {
   }
 }
 
-export function updateLive() { for (const fn of live) { try { fn(); } catch { /* a stale element */ } } }
+export function updateLive() { for (const fn of live) { try { fn(); } catch { /* a stale element */ } } bb3d.draw(); }
 
 // Net highlight under the cursor.
 function highlight() {
@@ -636,6 +638,7 @@ function snapshot() {
 function changed() {
   bb.dirty = true;
   render();
+  bb3d.draw();
   if (bb.selection) refreshInspector();
 }
 
@@ -1095,6 +1098,8 @@ function bind() {
   $('bb-netlist').onclick = showNetlist;
   $('bb-export').onclick = exportNetlist;
   $('bb-undo').onclick = undo;
+  bb3d.attach({ bb, P, columns, holeXY, ledCurrent, snapshot, changed,
+    isMcu: (part) => moduleStyle(part).cls === 'mcu' });
   on('graph-loaded', () => { bb.loadedFor = null; bb.path = null; bb.board = null; if (bb.active) loadCircuits(); });
 }
 

@@ -1,0 +1,423 @@
+// An FPGA design next to a microcontroller: its SPI pins hang on the controller this peripheral is registered
+// at, its other pins are reachable as GPIO lines and through a window on the system bus.
+//
+// The design is a native library with the pin interface of the FPGA emulation runner (fpga_create, fpga_advance,
+// fpga_drive, fpga_outputs). Input lanes 0, 1 and 2 are SCLK, MOSI and chip select (active low); output lane 0
+// is MISO. Every byte the controller sends is clocked into the design bit by bit, at SpiHz, in the design's own
+// time, which may run a few bit times ahead of the machine's virtual time and waits for it afterwards.
+//
+// Bus window (not hardware; for the bench):
+//   0x000 + 4 k   output lane k, 0 or 1 (read)
+//   0x100 + 4 k   input lane k, 0 or 1 (read, write)
+//   0x200         all output lanes        0x204  all input lanes        0x208  SPI frames so far
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using Antmicro.Migrant;
+using Antmicro.Renode.Core;
+using Antmicro.Renode.Exceptions;
+using Antmicro.Renode.Logging;
+using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Peripherals.SPI;
+using Antmicro.Renode.Peripherals.Timers;
+using Antmicro.Renode.Time;
+
+namespace Antmicro.Renode.Peripherals.SPI
+{
+    public sealed class FpgaSpiBridge : ISPIPeripheral, IDoubleWordPeripheral, IKnownSize, INumberedGPIOOutput,
+        IGPIOReceiver, IDisposable
+    {
+        public FpgaSpiBridge(IMachine machine, int mode = 0, uint spiHz = 1000000, uint pollHz = 1000)
+        {
+            if(mode < 0 || mode > 3 || spiHz == 0 || pollHz == 0)
+            {
+                throw new ConstructionException("mode is 0 to 3; spiHz and pollHz are above zero.");
+            }
+            this.machine = machine;
+            this.mode = mode;
+            half = Math.Max(1, 500000000UL / spiHz);
+            var lines = new Dictionary<int, IGPIO>();
+            for(var i = 0; i < Lanes; i++)
+            {
+                lines[i] = new GPIO();
+            }
+            Connections = new ReadOnlyDictionary<int, IGPIO>(lines);
+            poll = new LimitTimer(machine.ClockSource, pollHz, this, "poll", 1, Direction.Ascending, false,
+                WorkMode.Periodic, true, true);
+            poll.LimitReached += () => { lock(gate) { if(model != IntPtr.Zero) { Synchronize(); } } };
+        }
+
+        public void Load(string path, uint clockHz)
+        {
+            lock(gate)
+            {
+                if(library != IntPtr.Zero)
+                {
+                    throw new RecoverableException("Unload the current FPGA model first.");
+                }
+                try
+                {
+                    library = NativeLibrary.Load(path);
+                    if(Export<Abi>("fpga_abi")() != 1)
+                    {
+                        throw new InvalidOperationException("unsupported pin interface");
+                    }
+                    create = Export<Create>("fpga_create");
+                    destroy = Export<Destroy>("fpga_destroy");
+                    advance = Export<Advance>("fpga_advance");
+                    drive = Export<DrivePins>("fpga_drive");
+                    read = Export<ReadPins>("fpga_outputs");
+                    hz = clockHz;
+                    Restart();
+                }
+                catch(Exception e)
+                {
+                    Unload();
+                    throw new RecoverableException("Could not load the FPGA model: " + e.Message);
+                }
+            }
+            poll.Enabled = true;
+        }
+
+        public void Unload()
+        {
+            lock(gate)
+            {
+                CloseTrace();
+                if(model != IntPtr.Zero)
+                {
+                    destroy(model);
+                    model = IntPtr.Zero;
+                }
+                if(library != IntPtr.Zero)
+                {
+                    NativeLibrary.Free(library);
+                    library = IntPtr.Zero;
+                }
+            }
+        }
+
+        public void Dispose() { Unload(); }
+
+        public void Reset()
+        {
+            lock(gate)
+            {
+                if(library != IntPtr.Zero)
+                {
+                    Restart();
+                }
+            }
+        }
+
+        // Names for the wave file: "sclk,mosi,cs_n,btn0" and "miso,led0,led1".
+        public void NamePins(string inputs, string outputs)
+        {
+            inputNames = inputs.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            outputNames = outputs.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        // Write every pin change to a VCD file, with the design's time in nanoseconds.
+        public void Trace(string path)
+        {
+            lock(gate)
+            {
+                CloseTrace();
+                trace = new StreamWriter(path, false, new UTF8Encoding(false));
+                trace.WriteLine("$timescale 1ns $end");
+                trace.WriteLine("$scope module fpga $end");
+                for(var i = 0; i < inputNames.Length && i < Lanes; i++)
+                {
+                    trace.WriteLine("$var wire 1 {0} {1} $end", Code(i), inputNames[i]);
+                }
+                for(var i = 0; i < outputNames.Length && i < Lanes; i++)
+                {
+                    trace.WriteLine("$var wire 1 {0} {1} $end", Code(Lanes + i), outputNames[i]);
+                }
+                trace.WriteLine("$upscope $end");
+                trace.WriteLine("$enddefinitions $end");
+                tracedIn = ~inputs;
+                tracedOut = ~outputs;
+                Record();
+            }
+        }
+
+        public void StopTrace()
+        {
+            lock(gate)
+            {
+                CloseTrace();
+            }
+        }
+
+        public byte Transmit(byte data)
+        {
+            lock(gate)
+            {
+                if(model == IntPtr.Zero)
+                {
+                    return 0xFF;
+                }
+                Synchronize();
+                var idle = (mode & 2) != 0;
+                if(!selected)
+                {
+                    Set(Sclk, idle);
+                    Set(ChipSelect, false);
+                    Step(half);
+                    selected = true;
+                }
+                var result = 0;
+                for(var bit = 7; bit >= 0; bit--)
+                {
+                    var level = ((data >> bit) & 1) != 0;
+                    if((mode & 1) == 0)
+                    {
+                        Set(Mosi, level);
+                        Step(half);
+                        result = (result << 1) | (int)(outputs & 1);    // sampled at the leading edge
+                        Set(Sclk, !idle);
+                        Step(half);
+                        Set(Sclk, idle);
+                    }
+                    else
+                    {
+                        Set(Sclk, !idle);
+                        Set(Mosi, level);
+                        Step(half);
+                        result = (result << 1) | (int)(outputs & 1);    // sampled at the trailing edge
+                        Set(Sclk, idle);
+                        Step(half);
+                    }
+                }
+                Publish();
+                return (byte)result;
+            }
+        }
+
+        public void FinishTransmission()
+        {
+            lock(gate)
+            {
+                if(model == IntPtr.Zero || !selected)
+                {
+                    return;
+                }
+                Step(half);
+                Set(ChipSelect, true);
+                Step(half);
+                selected = false;
+                Frames++;
+                Publish();
+            }
+        }
+
+        public void OnGPIO(int number, bool value)
+        {
+            if(number < 0 || number >= Lanes)
+            {
+                this.Log(LogLevel.Warning, "No input lane {0}.", number);
+                return;
+            }
+            lock(gate)
+            {
+                if(model == IntPtr.Zero)
+                {
+                    inputs = value ? inputs | (1u << number) : inputs & ~(1u << number);
+                    return;
+                }
+                Synchronize();
+                Set(number, value);
+                Publish();
+            }
+        }
+
+        public uint ReadDoubleWord(long offset)
+        {
+            lock(gate)
+            {
+                if(model != IntPtr.Zero)
+                {
+                    Synchronize();
+                }
+                if(offset >= 0 && offset < 4 * Lanes)
+                {
+                    return (outputs >> (int)(offset / 4)) & 1;
+                }
+                if(offset >= 0x100 && offset < 0x100 + 4 * Lanes)
+                {
+                    return (inputs >> (int)((offset - 0x100) / 4)) & 1;
+                }
+                switch(offset)
+                {
+                case 0x200:
+                    return outputs;
+                case 0x204:
+                    return inputs;
+                case 0x208:
+                    return Frames;
+                default:
+                    return 0;
+                }
+            }
+        }
+
+        public void WriteDoubleWord(long offset, uint value)
+        {
+            if(offset >= 0x100 && offset < 0x100 + 4 * Lanes)
+            {
+                OnGPIO((int)((offset - 0x100) / 4), (value & 1) != 0);
+            }
+        }
+
+        public long Size => 0x400;
+        public IReadOnlyDictionary<int, IGPIO> Connections { get; }
+        public uint Frames { get; private set; }
+        public uint Outputs { get { lock(gate) { return outputs; } } }
+        public uint Inputs { get { lock(gate) { return inputs; } } }
+
+        private void Restart()
+        {
+            var fresh = create(hz, 0);
+            if(fresh == IntPtr.Zero)
+            {
+                throw new RecoverableException("Could not create an FPGA instance for this clock.");
+            }
+            if(model != IntPtr.Zero)
+            {
+                destroy(model);
+            }
+            model = fresh;
+            epoch = Now;
+            time = 0;
+            selected = false;
+            Frames = 0;
+            inputs = (inputs & ~7u) | (1u << ChipSelect) | ((mode & 2) != 0 ? 1u << Sclk : 0);
+            drive(model, inputs);
+            outputs = (uint)read(model);
+            Publish();
+        }
+
+        private void Synchronize()
+        {
+            var now = Now;
+            var elapsed = now > epoch ? now - epoch : 0;
+            if(elapsed > time)
+            {
+                time = elapsed;
+                advance(model, time);
+                outputs = (uint)read(model);
+                Record();
+                Publish();
+            }
+        }
+
+        private void Step(ulong ns)
+        {
+            time += ns;
+            advance(model, time);
+            outputs = (uint)read(model);
+            Record();
+        }
+
+        private void Set(int lane, bool level)
+        {
+            var next = level ? inputs | (1u << lane) : inputs & ~(1u << lane);
+            if(next == inputs)
+            {
+                return;
+            }
+            inputs = next;
+            drive(model, inputs);
+            outputs = (uint)read(model);
+            Record();
+        }
+
+        private void Publish()
+        {
+            var changed = outputs ^ published;
+            published = outputs;
+            for(var i = 0; changed != 0; i++, changed >>= 1)
+            {
+                if((changed & 1) != 0)
+                {
+                    Connections[i].Set(((outputs >> i) & 1) != 0);
+                }
+            }
+        }
+
+        private void Record()
+        {
+            if(trace == null || (inputs == tracedIn && outputs == tracedOut))
+            {
+                return;
+            }
+            trace.WriteLine("#{0}", time);
+            for(var i = 0; i < inputNames.Length && i < Lanes; i++)
+            {
+                if((((inputs ^ tracedIn) >> i) & 1) != 0)
+                {
+                    trace.WriteLine("{0}{1}", (inputs >> i) & 1, Code(i));
+                }
+            }
+            for(var i = 0; i < outputNames.Length && i < Lanes; i++)
+            {
+                if((((outputs ^ tracedOut) >> i) & 1) != 0)
+                {
+                    trace.WriteLine("{0}{1}", (outputs >> i) & 1, Code(Lanes + i));
+                }
+            }
+            tracedIn = inputs;
+            tracedOut = outputs;
+        }
+
+        private void CloseTrace()
+        {
+            if(trace != null)
+            {
+                trace.WriteLine("#{0}", time);
+                trace.Dispose();
+                trace = null;
+            }
+        }
+
+        private static string Code(int index)
+        {
+            return ((char)('!' + index)).ToString();
+        }
+
+        private ulong Now => machine.ElapsedVirtualTime.TimeElapsed.TotalNanoseconds;
+
+        private T Export<T>(string name) where T : Delegate =>
+            Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint Abi();
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate IntPtr Create(uint a, uint b);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(IntPtr instance);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint Advance(IntPtr instance, ulong ns);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DrivePins(IntPtr instance, uint value);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong ReadPins(IntPtr instance);
+
+        private const int Lanes = 32;
+        private const int Sclk = 0, Mosi = 1, ChipSelect = 2;
+        private readonly object gate = new object();
+        private readonly IMachine machine;
+        private readonly LimitTimer poll;
+        private readonly int mode;
+        private readonly ulong half;
+        private uint hz, inputs, outputs, published, tracedIn, tracedOut;
+        private ulong epoch, time;
+        private bool selected;
+        private string[] inputNames = new string[0], outputNames = new string[0];
+        [Transient] private StreamWriter trace;
+        [Transient] private IntPtr library, model;
+        [Transient] private Create create;
+        [Transient] private Destroy destroy;
+        [Transient] private Advance advance;
+        [Transient] private DrivePins drive;
+        [Transient] private ReadPins read;
+    }
+}

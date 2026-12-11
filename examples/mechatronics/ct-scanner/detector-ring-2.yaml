@@ -1,0 +1,15 @@
+name: detector-ring-2
+board: lp_mspm0c1104
+nodes: 32
+firmware: ../firmware/mspm0c1104-uartnet/build/lp_mspm0c1104.elf
+uart: sysbus.uart0
+baud: 115200
+node_id:
+  address: 16376
+  width: 4
+  count: true
+quantum: 0.0001
+line: {}
+monitor:
+  protocol: uartnet
+  topic: ring2

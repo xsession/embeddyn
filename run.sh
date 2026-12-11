@@ -77,6 +77,10 @@ if [ -d .git ] || [ -f .git ]; then
     step "Fetching OpenHDL Designer"
     git submodule update --init externals/openhdl-designer || echo "note: could not fetch it; the HDL workspace will say how"
   fi
+  if [ ! -f externals/route_core/apps/studio/server/main.mjs ]; then
+    step "Fetching RouteCore"
+    git submodule update --init externals/route_core || echo "note: could not fetch it; the Harness workspace will say how"
+  fi
 fi
 
 "$python" -c 'import embeddyn.mechatronics.gui.server' || die "the Lab does not import with $python (run ./run.sh --check again)"

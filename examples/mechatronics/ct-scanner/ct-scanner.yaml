@@ -1,0 +1,1598 @@
+name: ct-scanner
+step_seconds: 0.0005
+duration_seconds: 2.0
+metadata:
+  description: 'Dummy CT scanner load test: 7 CANopen segments (1 Mbit/s), each a master, a drive and 6 sensor nodes: 56 nodes.
+    Written by generate.py.'
+instances:
+  rotation_setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters:
+        waveform: sawtooth
+        amplitude: 180.0
+        offset: 180.0
+        frequency: 2.0
+      outputs:
+        value: rotation.target
+  rotation_can:
+    domain: electrical
+    model: embeddyn.mechatronics.comms.can:CanBus
+    options:
+      backend: python
+      parameters:
+        bitrate: 1000000
+      outputs:
+        load: rotation_can.load
+        load_avg: rotation_can.load_avg
+        frames: rotation_can.frames
+      subscribe:
+        tx: rotation_can.tx
+      events:
+        wire: rotation_can
+  rotation_master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters:
+        node_id: 1
+        nodes:
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        sync_ms: 5.0
+      inputs:
+        target_mm: rotation.target
+      outputs:
+        nodes_operational: rotation.nodes_operational
+        axis_position_mm: rotation.reported
+        nodes_lost: rotation.nodes_lost
+      events:
+        can_tx: rotation_can.tx
+      subscribe:
+        can_rx: rotation_can
+  rotation_drive:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:AxisNode
+    options:
+      backend: python
+      parameters:
+        node_id: 2
+        max_speed: 2000.0
+        acceleration: 20000.0
+      outputs:
+        position_mm: rotation.position
+        velocity_mm_s: rotation.velocity
+      events:
+        can_tx: rotation_can.tx
+      subscribe:
+        can_rx: rotation_can
+  rotation_sensor003:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 3
+        period_ms: 10.0
+        temp_limit: 60.0
+      inputs:
+        distance_mm: rotation.position
+      outputs:
+        temperature_c: rotation_sensor003.temperature_c
+      events:
+        can_tx: rotation_can.tx
+      subscribe:
+        can_rx: rotation_can
+  rotation_sensor004:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 4
+        period_ms: 20.0
+        temp_limit: 61.0
+      inputs:
+        distance_mm: rotation.position
+      outputs:
+        temperature_c: rotation_sensor004.temperature_c
+      events:
+        can_tx: rotation_can.tx
+      subscribe:
+        can_rx: rotation_can
+  rotation_sensor005:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 5
+        period_ms: 30.0
+        temp_limit: 62.0
+      inputs:
+        distance_mm: rotation.position
+      outputs:
+        temperature_c: rotation_sensor005.temperature_c
+      events:
+        can_tx: rotation_can.tx
+      subscribe:
+        can_rx: rotation_can
+  rotation_sensor006:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 6
+        period_ms: 40.0
+        temp_limit: 63.0
+      inputs:
+        distance_mm: rotation.position
+      outputs:
+        temperature_c: rotation_sensor006.temperature_c
+      events:
+        can_tx: rotation_can.tx
+      subscribe:
+        can_rx: rotation_can
+  rotation_sensor007:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 7
+        period_ms: 50.0
+        temp_limit: 64.0
+      inputs:
+        distance_mm: rotation.position
+      outputs:
+        temperature_c: rotation_sensor007.temperature_c
+      events:
+        can_tx: rotation_can.tx
+      subscribe:
+        can_rx: rotation_can
+  rotation_sensor008:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 8
+        period_ms: 10.0
+        temp_limit: 65.0
+      inputs:
+        distance_mm: rotation.position
+      outputs:
+        temperature_c: rotation_sensor008.temperature_c
+      events:
+        can_tx: rotation_can.tx
+      subscribe:
+        can_rx: rotation_can
+  tilt_setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters:
+        waveform: sine
+        amplitude: 15.0
+        offset: 0.0
+        frequency: 0.2
+      outputs:
+        value: tilt.target
+  tilt_can:
+    domain: electrical
+    model: embeddyn.mechatronics.comms.can:CanBus
+    options:
+      backend: python
+      parameters:
+        bitrate: 1000000
+      outputs:
+        load: tilt_can.load
+        load_avg: tilt_can.load_avg
+        frames: tilt_can.frames
+      subscribe:
+        tx: tilt_can.tx
+      events:
+        wire: tilt_can
+  tilt_master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters:
+        node_id: 1
+        nodes:
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        sync_ms: 5.0
+      inputs:
+        target_mm: tilt.target
+      outputs:
+        nodes_operational: tilt.nodes_operational
+        axis_position_mm: tilt.reported
+        nodes_lost: tilt.nodes_lost
+      events:
+        can_tx: tilt_can.tx
+      subscribe:
+        can_rx: tilt_can
+  tilt_drive:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:AxisNode
+    options:
+      backend: python
+      parameters:
+        node_id: 2
+        max_speed: 2000.0
+        acceleration: 20000.0
+      outputs:
+        position_mm: tilt.position
+        velocity_mm_s: tilt.velocity
+      events:
+        can_tx: tilt_can.tx
+      subscribe:
+        can_rx: tilt_can
+  tilt_sensor003:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 3
+        period_ms: 10.0
+        temp_limit: 60.0
+      inputs:
+        distance_mm: tilt.position
+      outputs:
+        temperature_c: tilt_sensor003.temperature_c
+      events:
+        can_tx: tilt_can.tx
+      subscribe:
+        can_rx: tilt_can
+  tilt_sensor004:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 4
+        period_ms: 20.0
+        temp_limit: 61.0
+      inputs:
+        distance_mm: tilt.position
+      outputs:
+        temperature_c: tilt_sensor004.temperature_c
+      events:
+        can_tx: tilt_can.tx
+      subscribe:
+        can_rx: tilt_can
+  tilt_sensor005:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 5
+        period_ms: 30.0
+        temp_limit: 62.0
+      inputs:
+        distance_mm: tilt.position
+      outputs:
+        temperature_c: tilt_sensor005.temperature_c
+      events:
+        can_tx: tilt_can.tx
+      subscribe:
+        can_rx: tilt_can
+  tilt_sensor006:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 6
+        period_ms: 40.0
+        temp_limit: 63.0
+      inputs:
+        distance_mm: tilt.position
+      outputs:
+        temperature_c: tilt_sensor006.temperature_c
+      events:
+        can_tx: tilt_can.tx
+      subscribe:
+        can_rx: tilt_can
+  tilt_sensor007:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 7
+        period_ms: 50.0
+        temp_limit: 64.0
+      inputs:
+        distance_mm: tilt.position
+      outputs:
+        temperature_c: tilt_sensor007.temperature_c
+      events:
+        can_tx: tilt_can.tx
+      subscribe:
+        can_rx: tilt_can
+  tilt_sensor008:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 8
+        period_ms: 10.0
+        temp_limit: 65.0
+      inputs:
+        distance_mm: tilt.position
+      outputs:
+        temperature_c: tilt_sensor008.temperature_c
+      events:
+        can_tx: tilt_can.tx
+      subscribe:
+        can_rx: tilt_can
+  table_height_setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters:
+        waveform: square
+        amplitude: 60.0
+        offset: 700.0
+        frequency: 0.25
+      outputs:
+        value: table_height.target
+  table_height_can:
+    domain: electrical
+    model: embeddyn.mechatronics.comms.can:CanBus
+    options:
+      backend: python
+      parameters:
+        bitrate: 1000000
+      outputs:
+        load: table_height_can.load
+        load_avg: table_height_can.load_avg
+        frames: table_height_can.frames
+      subscribe:
+        tx: table_height_can.tx
+      events:
+        wire: table_height_can
+  table_height_master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters:
+        node_id: 1
+        nodes:
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        sync_ms: 5.0
+      inputs:
+        target_mm: table_height.target
+      outputs:
+        nodes_operational: table_height.nodes_operational
+        axis_position_mm: table_height.reported
+        nodes_lost: table_height.nodes_lost
+      events:
+        can_tx: table_height_can.tx
+      subscribe:
+        can_rx: table_height_can
+  table_height_drive:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:AxisNode
+    options:
+      backend: python
+      parameters:
+        node_id: 2
+        max_speed: 2000.0
+        acceleration: 20000.0
+      outputs:
+        position_mm: table_height.position
+        velocity_mm_s: table_height.velocity
+      events:
+        can_tx: table_height_can.tx
+      subscribe:
+        can_rx: table_height_can
+  table_height_sensor003:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 3
+        period_ms: 10.0
+        temp_limit: 60.0
+      inputs:
+        distance_mm: table_height.position
+      outputs:
+        temperature_c: table_height_sensor003.temperature_c
+      events:
+        can_tx: table_height_can.tx
+      subscribe:
+        can_rx: table_height_can
+  table_height_sensor004:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 4
+        period_ms: 20.0
+        temp_limit: 61.0
+      inputs:
+        distance_mm: table_height.position
+      outputs:
+        temperature_c: table_height_sensor004.temperature_c
+      events:
+        can_tx: table_height_can.tx
+      subscribe:
+        can_rx: table_height_can
+  table_height_sensor005:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 5
+        period_ms: 30.0
+        temp_limit: 62.0
+      inputs:
+        distance_mm: table_height.position
+      outputs:
+        temperature_c: table_height_sensor005.temperature_c
+      events:
+        can_tx: table_height_can.tx
+      subscribe:
+        can_rx: table_height_can
+  table_height_sensor006:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 6
+        period_ms: 40.0
+        temp_limit: 63.0
+      inputs:
+        distance_mm: table_height.position
+      outputs:
+        temperature_c: table_height_sensor006.temperature_c
+      events:
+        can_tx: table_height_can.tx
+      subscribe:
+        can_rx: table_height_can
+  table_height_sensor007:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 7
+        period_ms: 50.0
+        temp_limit: 64.0
+      inputs:
+        distance_mm: table_height.position
+      outputs:
+        temperature_c: table_height_sensor007.temperature_c
+      events:
+        can_tx: table_height_can.tx
+      subscribe:
+        can_rx: table_height_can
+  table_height_sensor008:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 8
+        period_ms: 10.0
+        temp_limit: 65.0
+      inputs:
+        distance_mm: table_height.position
+      outputs:
+        temperature_c: table_height_sensor008.temperature_c
+      events:
+        can_tx: table_height_can.tx
+      subscribe:
+        can_rx: table_height_can
+  table_travel_setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters:
+        waveform: sawtooth
+        amplitude: 400.0
+        offset: 400.0
+        frequency: 0.5
+      outputs:
+        value: table_travel.target
+  table_travel_can:
+    domain: electrical
+    model: embeddyn.mechatronics.comms.can:CanBus
+    options:
+      backend: python
+      parameters:
+        bitrate: 1000000
+      outputs:
+        load: table_travel_can.load
+        load_avg: table_travel_can.load_avg
+        frames: table_travel_can.frames
+      subscribe:
+        tx: table_travel_can.tx
+      events:
+        wire: table_travel_can
+  table_travel_master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters:
+        node_id: 1
+        nodes:
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        sync_ms: 5.0
+      inputs:
+        target_mm: table_travel.target
+      outputs:
+        nodes_operational: table_travel.nodes_operational
+        axis_position_mm: table_travel.reported
+        nodes_lost: table_travel.nodes_lost
+      events:
+        can_tx: table_travel_can.tx
+      subscribe:
+        can_rx: table_travel_can
+  table_travel_drive:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:AxisNode
+    options:
+      backend: python
+      parameters:
+        node_id: 2
+        max_speed: 2000.0
+        acceleration: 20000.0
+      outputs:
+        position_mm: table_travel.position
+        velocity_mm_s: table_travel.velocity
+      events:
+        can_tx: table_travel_can.tx
+      subscribe:
+        can_rx: table_travel_can
+  table_travel_sensor003:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 3
+        period_ms: 10.0
+        temp_limit: 60.0
+      inputs:
+        distance_mm: table_travel.position
+      outputs:
+        temperature_c: table_travel_sensor003.temperature_c
+      events:
+        can_tx: table_travel_can.tx
+      subscribe:
+        can_rx: table_travel_can
+  table_travel_sensor004:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 4
+        period_ms: 20.0
+        temp_limit: 61.0
+      inputs:
+        distance_mm: table_travel.position
+      outputs:
+        temperature_c: table_travel_sensor004.temperature_c
+      events:
+        can_tx: table_travel_can.tx
+      subscribe:
+        can_rx: table_travel_can
+  table_travel_sensor005:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 5
+        period_ms: 30.0
+        temp_limit: 62.0
+      inputs:
+        distance_mm: table_travel.position
+      outputs:
+        temperature_c: table_travel_sensor005.temperature_c
+      events:
+        can_tx: table_travel_can.tx
+      subscribe:
+        can_rx: table_travel_can
+  table_travel_sensor006:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 6
+        period_ms: 40.0
+        temp_limit: 63.0
+      inputs:
+        distance_mm: table_travel.position
+      outputs:
+        temperature_c: table_travel_sensor006.temperature_c
+      events:
+        can_tx: table_travel_can.tx
+      subscribe:
+        can_rx: table_travel_can
+  table_travel_sensor007:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 7
+        period_ms: 50.0
+        temp_limit: 64.0
+      inputs:
+        distance_mm: table_travel.position
+      outputs:
+        temperature_c: table_travel_sensor007.temperature_c
+      events:
+        can_tx: table_travel_can.tx
+      subscribe:
+        can_rx: table_travel_can
+  table_travel_sensor008:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 8
+        period_ms: 10.0
+        temp_limit: 65.0
+      inputs:
+        distance_mm: table_travel.position
+      outputs:
+        temperature_c: table_travel_sensor008.temperature_c
+      events:
+        can_tx: table_travel_can.tx
+      subscribe:
+        can_rx: table_travel_can
+  collimator_a_setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters:
+        waveform: square
+        amplitude: 10.0
+        offset: 20.0
+        frequency: 1.0
+      outputs:
+        value: collimator_a.target
+  collimator_a_can:
+    domain: electrical
+    model: embeddyn.mechatronics.comms.can:CanBus
+    options:
+      backend: python
+      parameters:
+        bitrate: 1000000
+      outputs:
+        load: collimator_a_can.load
+        load_avg: collimator_a_can.load_avg
+        frames: collimator_a_can.frames
+      subscribe:
+        tx: collimator_a_can.tx
+      events:
+        wire: collimator_a_can
+  collimator_a_master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters:
+        node_id: 1
+        nodes:
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        sync_ms: 5.0
+      inputs:
+        target_mm: collimator_a.target
+      outputs:
+        nodes_operational: collimator_a.nodes_operational
+        axis_position_mm: collimator_a.reported
+        nodes_lost: collimator_a.nodes_lost
+      events:
+        can_tx: collimator_a_can.tx
+      subscribe:
+        can_rx: collimator_a_can
+  collimator_a_drive:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:AxisNode
+    options:
+      backend: python
+      parameters:
+        node_id: 2
+        max_speed: 2000.0
+        acceleration: 20000.0
+      outputs:
+        position_mm: collimator_a.position
+        velocity_mm_s: collimator_a.velocity
+      events:
+        can_tx: collimator_a_can.tx
+      subscribe:
+        can_rx: collimator_a_can
+  collimator_a_sensor003:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 3
+        period_ms: 10.0
+        temp_limit: 60.0
+      inputs:
+        distance_mm: collimator_a.position
+      outputs:
+        temperature_c: collimator_a_sensor003.temperature_c
+      events:
+        can_tx: collimator_a_can.tx
+      subscribe:
+        can_rx: collimator_a_can
+  collimator_a_sensor004:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 4
+        period_ms: 20.0
+        temp_limit: 61.0
+      inputs:
+        distance_mm: collimator_a.position
+      outputs:
+        temperature_c: collimator_a_sensor004.temperature_c
+      events:
+        can_tx: collimator_a_can.tx
+      subscribe:
+        can_rx: collimator_a_can
+  collimator_a_sensor005:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 5
+        period_ms: 30.0
+        temp_limit: 62.0
+      inputs:
+        distance_mm: collimator_a.position
+      outputs:
+        temperature_c: collimator_a_sensor005.temperature_c
+      events:
+        can_tx: collimator_a_can.tx
+      subscribe:
+        can_rx: collimator_a_can
+  collimator_a_sensor006:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 6
+        period_ms: 40.0
+        temp_limit: 63.0
+      inputs:
+        distance_mm: collimator_a.position
+      outputs:
+        temperature_c: collimator_a_sensor006.temperature_c
+      events:
+        can_tx: collimator_a_can.tx
+      subscribe:
+        can_rx: collimator_a_can
+  collimator_a_sensor007:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 7
+        period_ms: 50.0
+        temp_limit: 64.0
+      inputs:
+        distance_mm: collimator_a.position
+      outputs:
+        temperature_c: collimator_a_sensor007.temperature_c
+      events:
+        can_tx: collimator_a_can.tx
+      subscribe:
+        can_rx: collimator_a_can
+  collimator_a_sensor008:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 8
+        period_ms: 10.0
+        temp_limit: 65.0
+      inputs:
+        distance_mm: collimator_a.position
+      outputs:
+        temperature_c: collimator_a_sensor008.temperature_c
+      events:
+        can_tx: collimator_a_can.tx
+      subscribe:
+        can_rx: collimator_a_can
+  collimator_b_setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters:
+        waveform: square
+        amplitude: 10.0
+        offset: 20.0
+        frequency: 1.0
+      outputs:
+        value: collimator_b.target
+  collimator_b_can:
+    domain: electrical
+    model: embeddyn.mechatronics.comms.can:CanBus
+    options:
+      backend: python
+      parameters:
+        bitrate: 1000000
+      outputs:
+        load: collimator_b_can.load
+        load_avg: collimator_b_can.load_avg
+        frames: collimator_b_can.frames
+      subscribe:
+        tx: collimator_b_can.tx
+      events:
+        wire: collimator_b_can
+  collimator_b_master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters:
+        node_id: 1
+        nodes:
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        sync_ms: 5.0
+      inputs:
+        target_mm: collimator_b.target
+      outputs:
+        nodes_operational: collimator_b.nodes_operational
+        axis_position_mm: collimator_b.reported
+        nodes_lost: collimator_b.nodes_lost
+      events:
+        can_tx: collimator_b_can.tx
+      subscribe:
+        can_rx: collimator_b_can
+  collimator_b_drive:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:AxisNode
+    options:
+      backend: python
+      parameters:
+        node_id: 2
+        max_speed: 2000.0
+        acceleration: 20000.0
+      outputs:
+        position_mm: collimator_b.position
+        velocity_mm_s: collimator_b.velocity
+      events:
+        can_tx: collimator_b_can.tx
+      subscribe:
+        can_rx: collimator_b_can
+  collimator_b_sensor003:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 3
+        period_ms: 10.0
+        temp_limit: 60.0
+      inputs:
+        distance_mm: collimator_b.position
+      outputs:
+        temperature_c: collimator_b_sensor003.temperature_c
+      events:
+        can_tx: collimator_b_can.tx
+      subscribe:
+        can_rx: collimator_b_can
+  collimator_b_sensor004:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 4
+        period_ms: 20.0
+        temp_limit: 61.0
+      inputs:
+        distance_mm: collimator_b.position
+      outputs:
+        temperature_c: collimator_b_sensor004.temperature_c
+      events:
+        can_tx: collimator_b_can.tx
+      subscribe:
+        can_rx: collimator_b_can
+  collimator_b_sensor005:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 5
+        period_ms: 30.0
+        temp_limit: 62.0
+      inputs:
+        distance_mm: collimator_b.position
+      outputs:
+        temperature_c: collimator_b_sensor005.temperature_c
+      events:
+        can_tx: collimator_b_can.tx
+      subscribe:
+        can_rx: collimator_b_can
+  collimator_b_sensor006:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 6
+        period_ms: 40.0
+        temp_limit: 63.0
+      inputs:
+        distance_mm: collimator_b.position
+      outputs:
+        temperature_c: collimator_b_sensor006.temperature_c
+      events:
+        can_tx: collimator_b_can.tx
+      subscribe:
+        can_rx: collimator_b_can
+  collimator_b_sensor007:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 7
+        period_ms: 50.0
+        temp_limit: 64.0
+      inputs:
+        distance_mm: collimator_b.position
+      outputs:
+        temperature_c: collimator_b_sensor007.temperature_c
+      events:
+        can_tx: collimator_b_can.tx
+      subscribe:
+        can_rx: collimator_b_can
+  collimator_b_sensor008:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 8
+        period_ms: 10.0
+        temp_limit: 65.0
+      inputs:
+        distance_mm: collimator_b.position
+      outputs:
+        temperature_c: collimator_b_sensor008.temperature_c
+      events:
+        can_tx: collimator_b_can.tx
+      subscribe:
+        can_rx: collimator_b_can
+  filter_setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters:
+        waveform: square
+        amplitude: 45.0
+        offset: 45.0
+        frequency: 0.5
+      outputs:
+        value: filter.target
+  filter_can:
+    domain: electrical
+    model: embeddyn.mechatronics.comms.can:CanBus
+    options:
+      backend: python
+      parameters:
+        bitrate: 1000000
+      outputs:
+        load: filter_can.load
+        load_avg: filter_can.load_avg
+        frames: filter_can.frames
+      subscribe:
+        tx: filter_can.tx
+      events:
+        wire: filter_can
+  filter_master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters:
+        node_id: 1
+        nodes:
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        sync_ms: 5.0
+      inputs:
+        target_mm: filter.target
+      outputs:
+        nodes_operational: filter.nodes_operational
+        axis_position_mm: filter.reported
+        nodes_lost: filter.nodes_lost
+      events:
+        can_tx: filter_can.tx
+      subscribe:
+        can_rx: filter_can
+  filter_drive:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:AxisNode
+    options:
+      backend: python
+      parameters:
+        node_id: 2
+        max_speed: 2000.0
+        acceleration: 20000.0
+      outputs:
+        position_mm: filter.position
+        velocity_mm_s: filter.velocity
+      events:
+        can_tx: filter_can.tx
+      subscribe:
+        can_rx: filter_can
+  filter_sensor003:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 3
+        period_ms: 10.0
+        temp_limit: 60.0
+      inputs:
+        distance_mm: filter.position
+      outputs:
+        temperature_c: filter_sensor003.temperature_c
+      events:
+        can_tx: filter_can.tx
+      subscribe:
+        can_rx: filter_can
+  filter_sensor004:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 4
+        period_ms: 20.0
+        temp_limit: 61.0
+      inputs:
+        distance_mm: filter.position
+      outputs:
+        temperature_c: filter_sensor004.temperature_c
+      events:
+        can_tx: filter_can.tx
+      subscribe:
+        can_rx: filter_can
+  filter_sensor005:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 5
+        period_ms: 30.0
+        temp_limit: 62.0
+      inputs:
+        distance_mm: filter.position
+      outputs:
+        temperature_c: filter_sensor005.temperature_c
+      events:
+        can_tx: filter_can.tx
+      subscribe:
+        can_rx: filter_can
+  filter_sensor006:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 6
+        period_ms: 40.0
+        temp_limit: 63.0
+      inputs:
+        distance_mm: filter.position
+      outputs:
+        temperature_c: filter_sensor006.temperature_c
+      events:
+        can_tx: filter_can.tx
+      subscribe:
+        can_rx: filter_can
+  filter_sensor007:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 7
+        period_ms: 50.0
+        temp_limit: 64.0
+      inputs:
+        distance_mm: filter.position
+      outputs:
+        temperature_c: filter_sensor007.temperature_c
+      events:
+        can_tx: filter_can.tx
+      subscribe:
+        can_rx: filter_can
+  filter_sensor008:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    options:
+      backend: python
+      parameters:
+        node_id: 8
+        period_ms: 10.0
+        temp_limit: 65.0
+      inputs:
+        distance_mm: filter.position
+      outputs:
+        temperature_c: filter_sensor008.temperature_c
+      events:
+        can_tx: filter_can.tx
+      subscribe:
+        can_rx: filter_can
+signals:
+  rotation.target:
+    domain: environment
+    unit: deg
+    initial: 0.0
+    description: gantry rotation, two turns a second
+  rotation_can.load:
+    domain: electrical
+    initial: 0.0
+  rotation_can.load_avg:
+    domain: electrical
+    initial: 0.0
+  rotation_can.frames:
+    domain: electrical
+    initial: 0.0
+  rotation.nodes_operational:
+    domain: firmware
+    initial: 0.0
+  rotation.reported:
+    domain: firmware
+    initial: 0.0
+  rotation.nodes_lost:
+    domain: firmware
+    initial: 0.0
+  rotation.position:
+    domain: firmware
+    initial: 0.0
+  rotation.velocity:
+    domain: firmware
+    initial: 0.0
+  rotation_sensor003.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  rotation_sensor004.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  rotation_sensor005.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  rotation_sensor006.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  rotation_sensor007.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  rotation_sensor008.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  tilt.target:
+    domain: environment
+    unit: deg
+    initial: 0.0
+    description: gantry tilt
+  tilt_can.load:
+    domain: electrical
+    initial: 0.0
+  tilt_can.load_avg:
+    domain: electrical
+    initial: 0.0
+  tilt_can.frames:
+    domain: electrical
+    initial: 0.0
+  tilt.nodes_operational:
+    domain: firmware
+    initial: 0.0
+  tilt.reported:
+    domain: firmware
+    initial: 0.0
+  tilt.nodes_lost:
+    domain: firmware
+    initial: 0.0
+  tilt.position:
+    domain: firmware
+    initial: 0.0
+  tilt.velocity:
+    domain: firmware
+    initial: 0.0
+  tilt_sensor003.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  tilt_sensor004.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  tilt_sensor005.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  tilt_sensor006.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  tilt_sensor007.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  tilt_sensor008.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_height.target:
+    domain: environment
+    unit: mm
+    initial: 0.0
+    description: patient table, vertical
+  table_height_can.load:
+    domain: electrical
+    initial: 0.0
+  table_height_can.load_avg:
+    domain: electrical
+    initial: 0.0
+  table_height_can.frames:
+    domain: electrical
+    initial: 0.0
+  table_height.nodes_operational:
+    domain: firmware
+    initial: 0.0
+  table_height.reported:
+    domain: firmware
+    initial: 0.0
+  table_height.nodes_lost:
+    domain: firmware
+    initial: 0.0
+  table_height.position:
+    domain: firmware
+    initial: 0.0
+  table_height.velocity:
+    domain: firmware
+    initial: 0.0
+  table_height_sensor003.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_height_sensor004.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_height_sensor005.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_height_sensor006.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_height_sensor007.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_height_sensor008.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_travel.target:
+    domain: environment
+    unit: mm
+    initial: 0.0
+    description: patient table, into the bore
+  table_travel_can.load:
+    domain: electrical
+    initial: 0.0
+  table_travel_can.load_avg:
+    domain: electrical
+    initial: 0.0
+  table_travel_can.frames:
+    domain: electrical
+    initial: 0.0
+  table_travel.nodes_operational:
+    domain: firmware
+    initial: 0.0
+  table_travel.reported:
+    domain: firmware
+    initial: 0.0
+  table_travel.nodes_lost:
+    domain: firmware
+    initial: 0.0
+  table_travel.position:
+    domain: firmware
+    initial: 0.0
+  table_travel.velocity:
+    domain: firmware
+    initial: 0.0
+  table_travel_sensor003.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_travel_sensor004.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_travel_sensor005.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_travel_sensor006.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_travel_sensor007.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  table_travel_sensor008.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_a.target:
+    domain: environment
+    unit: mm
+    initial: 0.0
+    description: collimator blade A
+  collimator_a_can.load:
+    domain: electrical
+    initial: 0.0
+  collimator_a_can.load_avg:
+    domain: electrical
+    initial: 0.0
+  collimator_a_can.frames:
+    domain: electrical
+    initial: 0.0
+  collimator_a.nodes_operational:
+    domain: firmware
+    initial: 0.0
+  collimator_a.reported:
+    domain: firmware
+    initial: 0.0
+  collimator_a.nodes_lost:
+    domain: firmware
+    initial: 0.0
+  collimator_a.position:
+    domain: firmware
+    initial: 0.0
+  collimator_a.velocity:
+    domain: firmware
+    initial: 0.0
+  collimator_a_sensor003.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_a_sensor004.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_a_sensor005.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_a_sensor006.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_a_sensor007.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_a_sensor008.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_b.target:
+    domain: environment
+    unit: mm
+    initial: 0.0
+    description: collimator blade B
+  collimator_b_can.load:
+    domain: electrical
+    initial: 0.0
+  collimator_b_can.load_avg:
+    domain: electrical
+    initial: 0.0
+  collimator_b_can.frames:
+    domain: electrical
+    initial: 0.0
+  collimator_b.nodes_operational:
+    domain: firmware
+    initial: 0.0
+  collimator_b.reported:
+    domain: firmware
+    initial: 0.0
+  collimator_b.nodes_lost:
+    domain: firmware
+    initial: 0.0
+  collimator_b.position:
+    domain: firmware
+    initial: 0.0
+  collimator_b.velocity:
+    domain: firmware
+    initial: 0.0
+  collimator_b_sensor003.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_b_sensor004.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_b_sensor005.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_b_sensor006.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_b_sensor007.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  collimator_b_sensor008.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  filter.target:
+    domain: environment
+    unit: deg
+    initial: 0.0
+    description: bow-tie filter wheel
+  filter_can.load:
+    domain: electrical
+    initial: 0.0
+  filter_can.load_avg:
+    domain: electrical
+    initial: 0.0
+  filter_can.frames:
+    domain: electrical
+    initial: 0.0
+  filter.nodes_operational:
+    domain: firmware
+    initial: 0.0
+  filter.reported:
+    domain: firmware
+    initial: 0.0
+  filter.nodes_lost:
+    domain: firmware
+    initial: 0.0
+  filter.position:
+    domain: firmware
+    initial: 0.0
+  filter.velocity:
+    domain: firmware
+    initial: 0.0
+  filter_sensor003.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  filter_sensor004.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  filter_sensor005.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  filter_sensor006.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  filter_sensor007.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+  filter_sensor008.temperature_c:
+    domain: firmware
+    unit: degC
+    initial: 25.0
+metrics:
+  rotation_bus_load:
+    type: stats
+    signal: rotation_can.load_avg
+  tilt_bus_load:
+    type: stats
+    signal: tilt_can.load_avg
+  table_height_bus_load:
+    type: stats
+    signal: table_height_can.load_avg
+  table_travel_bus_load:
+    type: stats
+    signal: table_travel_can.load_avg
+  collimator_a_bus_load:
+    type: stats
+    signal: collimator_a_can.load_avg
+  collimator_b_bus_load:
+    type: stats
+    signal: collimator_b_can.load_avg
+  filter_bus_load:
+    type: stats
+    signal: filter_can.load_avg

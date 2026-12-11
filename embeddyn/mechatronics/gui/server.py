@@ -94,6 +94,10 @@ class LabState:
         self._studio: Any = None                     # the Studio workspaces' services, started on first use
         self.pins: Any = None                        # the pin configurator process (Pins workspace)
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
+        self.harness: Any = None                     # the RouteCore process (Harness workspace)
+        self.mechanical: Any = None                  # SolidCraft: designs, CLI and window (Mechanical workspace)
+        self.uidesign: Any = None                    # the UI designer process (UI workspace)
+        self.programmers: dict[str, Any] = {}        # OpenOCD Studio and openFPGALoader Control Center processes
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
 
     def studio(self) -> Any:
@@ -131,6 +135,14 @@ class LabState:
             self.pins.stop()
         if self.hdl is not None:
             self.hdl.stop()
+        if self.harness is not None:
+            self.harness.stop()
+        if self.mechanical is not None:
+            self.mechanical.stop()
+        if self.uidesign is not None:
+            self.uidesign.stop()
+        for tool in self.programmers.values():
+            tool.stop()
 
 
 def make_handler(state: LabState):
@@ -245,6 +257,29 @@ def make_handler(state: LabState):
                     return self._json(self._pins().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/hdl":
                     return self._json(self._hdl().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/harness":
+                    return self._json(self._harness().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/arduino/parts":
+                    return self._json(self._arduino_parts())
+                if url.path == "/api/arduino/proto":
+                    from ..arduino_parts import BY_ID, proto_name, webots_proto
+                    part_id = query.get("id", "")
+                    if part_id not in BY_ID:
+                        return self._json({"error": f"unknown part {part_id!r}"}, 404)
+                    return self._send(200, webots_proto(part_id).encode(), "text/plain; charset=utf-8",
+                                      {"Content-Disposition": f'attachment; filename="{proto_name(part_id)}.proto"'})
+                if url.path in ("/api/probe", "/api/loader"):
+                    return self._json(self._programmer(url.path[5:]).status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/mechanical":
+                    return self._json(self._mechanical().status())
+                if url.path == "/api/mechanical/preview":
+                    try:
+                        picture = self._mechanical().preview(query.get("name", ""))
+                    except (FileNotFoundError, RuntimeError, ValueError, OSError) as error:
+                        return self._json({"error": str(error)}, 404)
+                    return self._send(200, picture.read_bytes(), "image/png", {"Cache-Control": "no-store"})
+                if url.path == "/api/uidesign":
+                    return self._json(self._uidesign().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/builder":
                     from . import builder
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.saved(),
@@ -340,6 +375,180 @@ def make_handler(state: LabState):
 
         def _post_hdl_stop(self, body: dict[str, Any]) -> dict[str, Any]:
             return {"stopped": self._hdl().stop(), **self._hdl().status()}
+
+        def _harness(self) -> Any:
+            from .harness import HarnessStudio
+            with state.lock:
+                if state.harness is None:
+                    state.harness = HarnessStudio()
+                port = self.server.server_address[1]       # only the Lab's own page may show the studio in a frame
+                state.harness.embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
+                return state.harness
+
+        def _arduino_parts(self) -> dict[str, Any]:
+            """The Arduino bench by id: what the 3-D views draw (shape, size) and what a part is (pins, backends)."""
+            from ..arduino_parts import catalog_items
+            return {item["id"]: {"id": item["id"], "kind": item["kind"], "model": item["model"], "vendor": item["vendor"],
+                                 "bus": item["bus"], "tier": item["tier"], "class": item["class"],
+                                 **{k: v for k, v in item["metadata"].items() if k != "source"}}
+                    for item in catalog_items()}
+
+        def _post_arduino_webots(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Webots files for the given parts (all of them without ``ids``): a PROTO each and a world that shows them.
+            They go to ``folder`` (default: ``webots/arduino`` under the project's folder, else the Lab data folder)."""
+            from ..arduino_parts import BY_ID, webots_world
+            ids = [str(i) for i in body.get("ids") or []] or None
+            unknown = [i for i in ids or [] if i not in BY_ID]
+            if unknown:
+                raise ValueError(f"unknown parts: {', '.join(unknown)}")
+            if body.get("folder"):
+                base = Path(str(body["folder"])).expanduser()
+            elif body.get("root"):
+                base = Path(str(body["root"])) / "webots" / "arduino"
+            else:
+                data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+                base = data / "embeddyn" / "webots" / "arduino"
+            world = webots_world(base / "arduino_parts.wbt", ids)
+            return {"world": str(world), "protos": str(base / "protos"), "count": len(ids or BY_ID)}
+
+        def _programmer(self, key: str) -> Any:
+            from .programmers import TOOLS
+            with state.lock:
+                if key not in state.programmers:
+                    state.programmers[key] = TOOLS[key]()
+                port = self.server.server_address[1]       # only the Lab's own page may show the tool in a frame
+                state.programmers[key].embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
+                return state.programmers[key]
+
+        def _programmer_start(self, key: str, body: dict[str, Any]) -> dict[str, Any]:
+            """Start the tool's GUI. A ``choice`` (target, board, part, …) comes back as ``link``: its page with that chosen."""
+            tool = self._programmer(key)
+            try:
+                status = tool.start()
+            except (FileNotFoundError, RuntimeError, TimeoutError) as error:
+                raise ValueError(str(error)) from error
+            choice = {str(name): str(value) for name, value in (body.get("choice") or {}).items()}
+            return {**status, "link": tool.link(**choice) if choice else None}
+
+        def _post_probe_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._programmer_start("probe", body)
+
+        def _post_probe_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._programmer("probe").stop(), **self._programmer("probe").status()}
+
+        def _post_loader_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._programmer_start("loader", body)
+
+        def _post_loader_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._programmer("loader").stop(), **self._programmer("loader").status()}
+
+        def _post_harness_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return self._harness().start()
+            except (FileNotFoundError, RuntimeError, TimeoutError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_harness_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._harness().stop(), **self._harness().status()}
+
+        def _post_harness_export(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The schematic as a RouteCore project, opened in the studio."""
+            try:
+                return self._harness().export(body["graph"], replace=bool(body.get("replace")))
+            except FileExistsError as error:
+                return {"exists": True, "message": str(error)}
+            except (FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
+                raise ValueError(str(error)) from error
+
+        def _mechanical(self) -> Any:
+            from .mechanical import Mechanical
+            with state.lock:
+                if state.mechanical is None:
+                    state.mechanical = Mechanical()
+                return state.mechanical
+
+        def _mechanical_do(self, action: Any) -> dict[str, Any]:
+            import subprocess
+            try:
+                return action()
+            except FileExistsError as error:
+                raise ValueError(str(error)) from error
+            except (FileNotFoundError, RuntimeError, TimeoutError, OSError, subprocess.SubprocessError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_mechanical_new(self, body: dict[str, Any]) -> dict[str, Any]:
+            created = self._mechanical_do(lambda: self._mechanical().create(str(body.get("name") or "")))
+            return {**self._mechanical().status(), "created": created["name"]}
+
+        def _post_mechanical_add(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Copy a design or STEP file from this computer into the designs folder."""
+            added = self._mechanical_do(lambda: self._mechanical().add(str(body.get("path") or "")))
+            return {**self._mechanical().status(), "created": added["name"]}
+
+        def _post_mechanical_inspect(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._mechanical_do(lambda: self._mechanical().inspect(str(body.get("name") or "")))
+
+        def _post_mechanical_export(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._mechanical_do(lambda: self._mechanical().export(str(body.get("name") or ""),
+                                                                         str(body.get("format") or "")))
+
+        def _post_mechanical_open(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._mechanical_do(lambda: self._mechanical().open(body.get("name") or None))
+
+        def _post_mechanical_close(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._mechanical().stop(), **self._mechanical().status()}
+
+        def _post_mechanical_request(self, body: dict[str, Any]) -> dict[str, Any]:
+            """One control request to the open SolidCraft window (its docs/control-protocol.md)."""
+            result = self._mechanical_do(lambda: self._mechanical().request(str(body.get("method") or ""),
+                                                                            body.get("params") or {}))
+            return {"result": result}
+
+        def _uidesign(self) -> Any:
+            from .uidesign import UiDesigner
+            with state.lock:
+                if state.uidesign is None:
+                    state.uidesign = UiDesigner()
+                port = self.server.server_address[1]       # only the Lab's own page may show the designer in a frame
+                state.uidesign.embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
+                # the frame keeps its session in a cookie, which a browser only sends when the designer is on the
+                # same host name as the page around it: follow the name the Lab was opened with
+                named = str(self.headers.get("Host") or "").lower().startswith("localhost")
+                if not state.uidesign.running():
+                    state.uidesign.host = "localhost" if named else "127.0.0.1"
+                return state.uidesign
+
+        def _post_uidesign_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return self._uidesign().start(body.get("workspace") or None)
+            except (FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_uidesign_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._uidesign().stop(), **self._uidesign().status()}
+
+        def _post_uidesign_open(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return self._uidesign().open(str(body.get("folder") or ""))
+            except (FileNotFoundError, RuntimeError, OSError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_hdl_projects(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return {"projects": self._hdl().projects()}
+            except (RuntimeError, OSError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_hdl_emulation(self, body: dict[str, Any]) -> dict[str, Any]:
+            """A designer project becomes the FPGA of the FPGA boards dropped from now on."""
+            from .. import devboards, fpga
+            try:
+                result = self._hdl().emulation(str(body.get("project") or ""))
+            except (RuntimeError, OSError, fpga.FpgaError) as error:
+                raise ValueError(str(error)) from error
+            devboards.fpga_design_for_new_boards = Path(result["design"])
+            result["boards"] = [b.name for b in devboards.BOARDS if b.fpga]
+            return result
 
         def _post_pins_match(self, body: dict[str, Any]) -> dict[str, Any]:
             """Board packages of the pin configurator for the project's dev boards (by their MCU)."""

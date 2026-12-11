@@ -14,3 +14,13 @@
 [submodule "externals/openhdl-designer"]
 	path = externals/openhdl-designer
 	url = ../openhdl-designer.git
+[submodule "externals/route_core"]
+	path = externals/route_core
+	url = ../route_core.git
+[submodule "externals/astro_ui_designer"]
+	path = externals/astro_ui_designer
+	url = ../astro_ui_designer.git
+[submodule "externals/solidcraft"]
+	path = externals/solidcraft
+	url = ../solidcraft.git
+	shallow = true

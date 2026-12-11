@@ -1,0 +1,350 @@
+"""SolidCraft (externals/solidcraft) beside the Lab: the Mechanical workspace.
+
+SolidCraft is a parametric 3-D CAD application in Rust: sketches, features, assemblies with joints and motion
+studies, sheet metal, STEP/STL/glTF/URDF exchange. This fork adds a **Multiphysics** workspace whose studies (flow
+and heat today, through the ``cfd-solve`` companion) are saved in the design file. It is a native program with its
+own window, so the Lab does not frame it. The Lab keeps the designs of the mechanical side in one folder and
+
+* opens a design in the SolidCraft window (``solidcraft --control PORT design.sc``), with the companion solver
+  named in ``SOLIDCRAFT_CFD_SOLVE`` so Multiphysics studies run, and talks to the open window over its control
+  channel (JSON lines on localhost, a token per launch): :meth:`Mechanical.request`;
+* reads a design without the window, through ``solidcraft-cli``: a preview picture, bodies with volume, area and
+  mass, the Multiphysics studies and their runs;
+* exports it for the other engines: STEP, STL, OBJ, 3MF and GLB (3-D view, printing), URDF, SDF and MJCF (robot
+  simulators: the MuJoCo and Webots plants), and the exchange snapshot (a welded mesh per body with named faces
+  and materials: what an FEM, EM or RF solver meshes from).
+
+Where it comes from: ``$SOLIDCRAFT_HOME``, else the ``externals/solidcraft`` submodule of this checkout, built
+with ``cargo build --release -p solidcraft -p solidcraft-cli`` (and ``companion/cfd-solvers-rs`` for the solver).
+Single files can be named instead: ``$SOLIDCRAFT_APP``, ``$SOLIDCRAFT_CLI``, ``$SOLIDCRAFT_CFD_SOLVE``. The designs:
+``$EMBEDDYN_MECHANICAL_HOME``, else ``~/.local/share/embeddyn/mechanical``.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+from .pins import _free_port
+
+BUILD = "cargo build --release -p solidcraft -p solidcraft-cli"
+BUILD_SOLVER = "cd companion/cfd-solvers-rs && cargo build --release --locked --target-dir target"
+DESIGN_SUFFIXES = (".sc", ".solidcraft", ".step", ".stp")
+MESH_FORMATS = ("step", "stl", "obj", "3mf", "glb", "urdf")            # what `run --out` writes, by extension
+COMMAND_FORMATS = {"sdf": "file.export_sdf", "mjcf": "file.export_mjcf"}  # what an engine command writes
+EXTENSIONS = {"mjcf": "xml"}
+EXE = ".exe" if os.name == "nt" else ""
+
+
+def home() -> Path | None:
+    """The SolidCraft source tree (with its build in ``target/release``)."""
+    configured = os.environ.get("SOLIDCRAFT_HOME")
+    candidates = [Path(configured).expanduser()] if configured else []
+    candidates.append(Path(__file__).resolve().parents[3] / "externals" / "solidcraft")
+    for path in candidates:
+        if (path / "Cargo.toml").is_file() and (path / "apps" / "solidcraft-cli").is_dir():
+            return path.resolve()
+    return None
+
+
+def _program(variable: str, name: str, relative: Path) -> str | None:
+    configured = os.environ.get(variable)
+    if configured:
+        return configured if Path(configured).expanduser().is_file() else None
+    path = home()
+    if path is not None and (path / relative).is_file():
+        return str(path / relative)
+    return shutil.which(name)
+
+
+def app() -> str | None:
+    return _program("SOLIDCRAFT_APP", "solidcraft", Path("target") / "release" / f"solidcraft{EXE}")
+
+
+def cli() -> str | None:
+    return _program("SOLIDCRAFT_CLI", "solidcraft-cli", Path("target") / "release" / f"solidcraft-cli{EXE}")
+
+
+def solver() -> str | None:
+    return _program("SOLIDCRAFT_CFD_SOLVE", "cfd-solve",
+                    Path("companion") / "cfd-solvers-rs" / "target" / "release" / f"cfd-solve{EXE}")
+
+
+def data_dir() -> Path:
+    configured = os.environ.get("EMBEDDYN_MECHANICAL_HOME")
+    if configured:
+        return Path(configured).expanduser()
+    base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / "embeddyn" / "mechanical"
+
+
+def control_dir() -> Path:
+    """Where the SolidCraft window writes its control token (docs/control-protocol.md of SolidCraft)."""
+    configured = os.environ.get("SOLIDCRAFT_CONTROL_DIR")
+    if configured:
+        return Path(configured).expanduser()
+    base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / "solidcraft" / "control"
+
+
+def version(path: Path | None = None) -> str:
+    path = path or home()
+    if path is None:
+        return ""
+    try:
+        text = (path / "Cargo.toml").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    found = re.search(r'^\s*version\s*=\s*"([^"]+)"', text, re.M)
+    return found.group(1) if found else ""
+
+
+def _safe_name(name: str) -> str:
+    """A file name inside the designs folder: no folders, no hidden files."""
+    name = Path(str(name)).name
+    if not name or name.startswith(".") or not re.fullmatch(r"[\w .+\-()\[\]]+", name):
+        raise ValueError(f"not a design name: {name!r}")
+    return name
+
+
+class Mechanical:
+    """The designs folder, the headless CLI and at most one SolidCraft window."""
+
+    def __init__(self, host: str = "127.0.0.1") -> None:
+        self.host = host
+        self.process: subprocess.Popen | None = None
+        self.port: int | None = None
+        self.design: str = ""                   # the design the window was opened with
+        self.log: list[str] = []
+        self.lock = threading.Lock()
+
+    # ---- what is there -------------------------------------------------------------------------------------
+    def running(self) -> bool:
+        return self.process is not None and self.process.poll() is None
+
+    def designs(self) -> list[dict[str, Any]]:
+        folder = data_dir()
+        if not folder.is_dir():
+            return []
+        found = []
+        for path in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
+            if path.is_file() and path.suffix.lower() in DESIGN_SUFFIXES:
+                stat = path.stat()
+                found.append({"name": path.name, "bytes": stat.st_size, "modified": stat.st_mtime})
+        return found
+
+    def status(self) -> dict[str, Any]:
+        path = home()
+        programs = {"app": app(), "cli": cli(), "solver": solver()}
+        missing = [name for name, program in programs.items() if not program and name != "solver"]
+        return {"available": path is not None or bool(programs["cli"] or programs["app"]),
+                "path": str(path) if path else None, "version": version(path), **programs, "missing": missing,
+                "display": bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or os.name == "nt"
+                                or os.uname().sysname == "Darwin"),
+                "running": self.running(), "port": self.port if self.running() else None,
+                "design": self.design if self.running() else "", "data": str(data_dir()),
+                "designs": self.designs(), "formats": [*MESH_FORMATS, *COMMAND_FORMATS, "snapshot"],
+                "log": self.log[-40:], "build": BUILD, "build_solver": BUILD_SOLVER}
+
+    def _path(self, name: str) -> Path:
+        path = data_dir() / _safe_name(name)
+        if not path.is_file():
+            raise FileNotFoundError(f"no design {path.name} in {data_dir()}")
+        return path
+
+    # ---- the headless CLI ----------------------------------------------------------------------------------
+    def _cli(self, arguments: list[str], timeout: float = 300.0) -> subprocess.CompletedProcess:
+        program = cli()
+        if not program:
+            raise FileNotFoundError("solidcraft-cli not found: build SolidCraft (`" + BUILD + "`) or set SOLIDCRAFT_CLI")
+        folder = data_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        done = subprocess.run([program, *arguments], cwd=folder, capture_output=True, text=True, timeout=timeout)
+        if done.returncode != 0:
+            raise RuntimeError("SolidCraft: " + (done.stderr or done.stdout).strip()[-600:])
+        return done
+
+    def execute(self, name: str | None, command: str, params: dict[str, Any] | None = None) -> Any:
+        """One engine command on a design (or on an empty one), headless; nothing is saved."""
+        arguments = ["exec"]
+        if name:
+            arguments += ["--in", str(self._path(name))]
+        arguments += [command, json.dumps(params or {})]
+        return json.loads(self._cli(arguments).stdout or "null")
+
+    def create(self, name: str, script: str | Path | None = None) -> dict[str, Any]:
+        """A new design in the folder: empty, or built by a command script (SolidCraft's docs/scripts.md)."""
+        target = data_dir() / _safe_name(name if Path(name).suffix else f"{name}.sc")
+        if target.suffix.lower() != ".sc":
+            raise ValueError("a new design is a .sc file")
+        if target.exists():
+            raise FileExistsError(f"{target.name} exists")
+        if script is None:
+            source = target.with_suffix(".empty.json")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text("[]\n", encoding="utf-8")
+            try:
+                self._cli(["run", str(source), "--save", str(target), "--quiet", "--allow-errors"])
+            finally:
+                source.unlink(missing_ok=True)
+        else:
+            self._cli(["run", str(Path(script).resolve()), "--save", str(target), "--quiet"])
+        return {"name": target.name, "file": str(target)}
+
+    def add(self, source: str | Path) -> dict[str, Any]:
+        """Copy a design or STEP file into the folder."""
+        source = Path(source).expanduser()
+        if not source.is_file() or source.suffix.lower() not in DESIGN_SUFFIXES:
+            raise ValueError(f"not a design or STEP file: {source}")
+        target = data_dir() / _safe_name(source.name)
+        if target.exists():
+            raise FileExistsError(f"{target.name} exists")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        return {"name": target.name, "file": str(target)}
+
+    def inspect(self, name: str) -> dict[str, Any]:
+        """Bodies with their measures, the parameters, and the Multiphysics studies with their runs."""
+        path = self._path(name)
+        report = path.with_name(f".{path.stem}.eval.json")
+        try:
+            self._cli(["eval", str(path), "--json-out", str(report), "--quiet", "--allow-errors"])
+            measured = json.loads(report.read_text(encoding="utf-8"))
+        finally:
+            report.unlink(missing_ok=True)
+        studies: list[dict[str, Any]] = []
+        if path.suffix.lower() in (".sc", ".solidcraft"):
+            try:
+                listed = self.execute(name, "multiphysics.study.list")
+                studies = list((listed or {}).get("project", {}).get("studies") or [])
+            except (RuntimeError, ValueError):
+                pass                              # a SolidCraft without the Multiphysics workspace
+        bodies = [{"name": b.get("name"), "volume_mm3": b.get("volume_mm3"), "area_mm2": b.get("area_mm2"),
+                   "mass_g": b.get("mass_g"), "material": b.get("material")} for b in measured.get("bodies") or []]
+        return {"name": path.name, "bodies": bodies, "total": measured.get("total") or {},
+                "parameters": measured.get("params") or [], "features": len(measured.get("timeline") or []),
+                "studies": [{"id": s.get("id"), "name": s.get("name"), "profile": s.get("profile"),
+                             "solver": s.get("solver"),
+                             "runs": [{"id": r.get("id"), "completed": r.get("execution_completed"),
+                                       "converged": r.get("linear_solver_converged"), "stale": r.get("stale"),
+                                       "artifacts": r.get("artifact_count")} for r in s.get("runs") or []]}
+                            for s in studies]}
+
+    def preview(self, name: str, width: int = 960, height: int = 600) -> Path:
+        """A picture of the design, cached beside it until the design changes."""
+        path = self._path(name)
+        picture = path.with_name(f".{path.stem}.preview.png")
+        if not picture.is_file() or picture.stat().st_mtime < path.stat().st_mtime:
+            self._cli(["snapshot", "--in", str(path), "--out", str(picture), "--width", str(int(width)),
+                       "--height", str(int(height))])
+        return picture
+
+    def export(self, name: str, fmt: str) -> dict[str, Any]:
+        """Write the design in another format into ``exports/`` of the folder.
+
+        STEP/STL/OBJ/3MF/GLB for the 3-D view and printing; URDF/SDF/MJCF for robot simulators; ``snapshot`` is
+        SolidCraft's exchange snapshot for analysis tools (meshes with named faces, materials, parameters).
+        """
+        path = self._path(name)
+        fmt = str(fmt).lower()
+        folder = data_dir() / "exports" / path.stem
+        folder.mkdir(parents=True, exist_ok=True)
+        if fmt == "snapshot":
+            target = folder / f"{path.stem}.snapshot.json"
+            self._cli(["export-snapshot", str(path), "--out", str(target)])
+            report: Any = {}
+        elif fmt in COMMAND_FORMATS:
+            target = folder / f"{path.stem}.{EXTENSIONS.get(fmt, fmt)}"
+            report = self.execute(name, COMMAND_FORMATS[fmt], {"path": str(target)})
+        elif fmt in MESH_FORMATS:
+            target = folder / f"{path.stem}.{fmt}"
+            self._cli(["run", "--in", str(path), "--out", str(target), "--quiet"])
+            report = {}
+        else:
+            raise ValueError(f"unknown format {fmt!r}: one of {', '.join([*MESH_FORMATS, *COMMAND_FORMATS, 'snapshot'])}")
+        return {"name": path.name, "format": fmt, "file": str(target),
+                "bytes": target.stat().st_size if target.is_file() else 0,
+                "warnings": list((report or {}).get("warnings") or []) if isinstance(report, dict) else []}
+
+    # ---- the window ----------------------------------------------------------------------------------------
+    def open(self, name: str | None = None, timeout: float = 60.0) -> dict[str, Any]:
+        """Start the SolidCraft window on a design (or empty), with the Multiphysics solver named."""
+        with self.lock:
+            if self.running():
+                raise RuntimeError(f"SolidCraft is already open{' with ' + self.design if self.design else ''}: "
+                                   "close its window first")
+            program = app()
+            if not program:
+                raise FileNotFoundError("SolidCraft not found: build it (`" + BUILD + "`) or set SOLIDCRAFT_APP")
+            design = self._path(name) if name else None
+            self.port = _free_port(self.host)
+            env = dict(os.environ)
+            companion = solver()
+            if companion:
+                env["SOLIDCRAFT_CFD_SOLVE"] = companion
+            command = [program, "--control", str(self.port), "--new-instance"]
+            if design:
+                command.append(str(design))
+            folder = data_dir()
+            folder.mkdir(parents=True, exist_ok=True)
+            self.log = []
+            self.design = design.name if design else ""
+            self.process = subprocess.Popen(command, cwd=folder, env=env, stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT, text=True, start_new_session=True)
+            threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
+            deadline = time.time() + timeout
+            token = control_dir() / f"{self.port}.token"
+            while time.time() < deadline:
+                if self.process.poll() is not None:
+                    raise RuntimeError("SolidCraft exited: " + " | ".join(self.log[-6:]))
+                if token.is_file():
+                    return self.status()
+                time.sleep(0.3)
+            return self.status()                  # the window may still be coming up; the channel follows
+
+    def request(self, method: str, params: dict[str, Any] | None = None, timeout: float = 60.0) -> Any:
+        """One request to the open window over its control channel (SolidCraft's docs/control-protocol.md)."""
+        if not self.running() or not self.port:
+            raise RuntimeError("SolidCraft is not open: open a design from the Mechanical workspace")
+        try:
+            token = (control_dir() / f"{self.port}.token").read_text(encoding="utf-8").strip()
+        except OSError as error:
+            raise RuntimeError("SolidCraft's control channel is not ready yet") from error
+        message = {"id": 1, "method": method, "params": params or {}, "token": token}
+        with socket.create_connection((self.host, self.port), timeout=timeout) as connection:
+            connection.sendall((json.dumps(message) + "\n").encode("utf-8"))
+            buffer = b""
+            while not buffer.endswith(b"\n"):
+                chunk = connection.recv(65536)
+                if not chunk:
+                    break
+                buffer += chunk
+        reply = json.loads(buffer.decode("utf-8") or "{}")
+        if not reply.get("ok", True) or "error" in reply:
+            raise RuntimeError(f"SolidCraft: {reply.get('error')}")
+        return reply.get("result", reply)
+
+    def _pump(self, process: subprocess.Popen) -> None:
+        for line in process.stdout or []:
+            self.log.append(line.rstrip())
+            del self.log[:-400]
+
+    def stop(self) -> bool:
+        process = self.process
+        self.process = None
+        self.design = ""
+        if process is None or process.poll() is not None:
+            return False
+        process.terminate()
+        try:
+            process.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        return True
