@@ -233,6 +233,7 @@ nav:
           - "Notes: mechanics, physics, 3-D": project/research/notes/mechanics-physics-and-3d.md
           - "Notes: model exchange and Modelica": project/research/notes/model-exchange-and-modelica.md
           - "Notes: comms, HIL, CI, digital twin": project/research/notes/comms-hil-ci-and-twin.md
+          - "Study: GPU offload for large emulated networks": project/research/notes/gpu-offload-large-networks.md
       - History:
           - Implementation status: project/history/implementation-status.md
           - Integration plan: project/history/integration-plan.md
