@@ -12,6 +12,8 @@ that lets the same debugger front ends talk to Renode's emulated cores. The subm
 | Area | Added |
 |---|---|
 | **TI C2000** | a C28x target backend (`src/target/c28x.c`) with a flash kernel for the F28069; device presets for TMS320F28069, F280049 and F28M35x; generic scan helpers |
+| **F28M35x Concerto, both cores** | `tcl/target/ti/tms320f28m35x-dual-core.cfg` puts the Cortex-M3 (GDB port 3333) and the C28x (3334) behind the ICEPick-C router in one session, with a clean-boot sequence through the M3's SYSRESETREQ; a C28x flash driver `f28m35x_c28x` (`src/flash/nor/f28m35x_c28x.c`) driving TI's nowFlash F021 algorithms, which are not vendored (point it at a CCS install); the C28x-only `tms320f28m35x.cfg` stays the conservative choice |
+| **TI-COFF images** | `load_image`/`flash write_image` read TI-COFF `.out` files (type `ticoff`, also detected), the output of TI's cl2000 |
 | **TI probes** | XDS100v2 and XDS100v3 FTDI configurations (and an experimental XDS100v2 SWD wiring); XDS110 retained |
 | **TI MSPM0** | MSPM0C1103 and MSPM0C1104 target configurations, XDS110/CMSIS-DAP boards, an experimental XDS100v2 path |
 | **Microchip programmers** | one Tcl command surface for PICkit 2 (`pk2cmd`), PICkit 3, PICkit 4 and ICD 4 (MPLAB IPECMD), plus CMSIS-DAP interface presets for PICkit 4 and ICD 4 |
@@ -84,6 +86,9 @@ openocd -f interface/ftdi/xds100v2.cfg -f target/ti/tms320f28069.cfg
 
 # dsPIC30F5011 over a PICkit 4 (programs, loads the debug executive, serves GDB on :3333)
 openocd -f examples/microchip/dspic30f5011-pickit4-debug.cfg
+
+# F28M35x: both cores over an XDS100v2 (M3 on :3333, C28x on :3334)
+openocd -f board/ti/tms320f28m35x-dual-core-xds100v2.cfg      # or ...-xds100v3.cfg
 ```
 
 ## OpenOCD Studio
@@ -94,6 +99,18 @@ files it discovers in `tcl/`, detects USB probes, streams OpenOCD's output, and 
 breakpoints and watchpoints, memory, registers, flash banks, image load and verify, RTT and semihosting, SVD
 peripheral views, RTOS awareness, PLD bitstreams and SVF/XSVF playback. Every command it sends is logged. See
 `gui/README.md`.
+
+### A guided first session
+
+The Overview lists the three steps: pick a probe and target, start OpenOCD, connect. It marks the next one to do.
+
+- **Session Setup.** **Launch** comes first. It says what is missing, and when OpenOCD stops it shows the last
+  `Error` line. Configurations under `cpld/` and `fpga/` are offered as targets too.
+- **Probes.** On Linux the probe scan reads product, maker and serial from sysfs. Probes that share a USB ID
+  (for example two FT2232 boards) are told apart by adapter serial and the product name they report. The
+  on-board FT2232 probes of Digilent and Sipeed boards are recognised.
+- **Run control.** The buttons wait for a connection. A session without a CPU (an FPGA or CPLD) shows its JTAG
+  chain instead.
 
 ### In the Lab, and by link
 
@@ -116,6 +133,8 @@ The Lab's **Debug probe** workspace runs the studio in a frame
 |---|---|
 | index and C4 model | `docs/index.md`, `docs/architecture/` |
 | TI targets | `docs/targets/ti_c2000_support.md`, `ti_tms320_family_support.md`, `ti_mspm0c1103.md`, `ti_mspm0c1104.md` |
+| F28M35x dual-core and the nowFlash flasher | `tools/debug-servers/ti/c2000/README.md` |
+| porting native debug for a non-ARM core (the F28M35x as the worked example) | `docs/usage/native_debug_porting_guide.md` |
 | Microchip programmers | `docs/programmers/microchip_pickit_icd.md`, `ti_xds100.md`, `avrdude.md` |
 | dsPIC30F debugging | `docs/development/dspic30_debug.md`, `pickit4_ri4_lessons.md` |
 | VS Code | `docs/usage/vscode_cortex_debug_openocd_mcus.md` |

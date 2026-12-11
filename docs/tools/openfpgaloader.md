@@ -60,6 +60,19 @@ The open flow builds bitstreams for iCE40 and ECP5. For a Spartan-6 (the FPGA of
 [FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide) the image still comes from ISE; openFPGALoader loads it
 all the same (`-c` with the cable and `--fpga-part`).
 
+## The Program page
+
+Programming is three steps on one page: programmer, bitstream, operation.
+
+- **Programmer.** The probes that are plugged in are listed on the page. Their maker's boards are one click
+  away, and the likely cable profile is chosen for you.
+- **Bitstream.** The page shows the file's size and date, flags a missing file and offers recent files.
+- **Run.** The button names what it will do. While something is missing it stays off and shows the reason.
+  Writes to flash or other non-volatile memory ask for confirmation. Ctrl+Enter runs it, and a line says how the
+  last run ended.
+
+The USB scan also works with older openFPGALoader builds, which do not print the `open_error` column.
+
 ## The Control Center in the Lab
 
 The Lab's **FPGA loader** workspace runs the Control Center in a frame

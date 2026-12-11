@@ -175,6 +175,7 @@ nav:
       - Pin configurator: tools/pin-configurator.md
       - OpenHDL Designer: tools/openhdl-designer.md
       - openFPGALoader: tools/openfpgaloader.md
+      - FPGA emulator: tools/fpga-emulator.md
       - RouteCore harness studio: tools/routecore.md
       - SolidCraft CAD: tools/solidcraft.md
       - SolidCraft Multiphysics: tools/solidcraft-multiphysics.md

@@ -1,0 +1,70 @@
+{
+  "name": "mpc5200b",
+  "description": "NXP (Freescale) MPC5200B (e300/G2_LE PowerPC, 400 MHz core, 133 MHz XLB/IPB, big-endian): Bootlin powerpc-e300c3 GCC, Renode MPC5200B models on the phyCORE-MPC5200B-tiny (pcm030) board; runs U-Boot 2017.05 and Linux 6.6",
+  "env_defaults": {
+    "PPC_BIN": "/opt/powerpc-e300c3--glibc--stable-2024.05-1/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${PPC_BIN}/powerpc-linux-gcc",
+    "cflags": [
+      "-mcpu=e300c3",
+      "-msoft-float",
+      "-Os",
+      "-g",
+      "-ffreestanding",
+      "-fno-builtin",
+      "-fno-stack-protector",
+      "-fno-pic",
+      "-static",
+      "-nostdlib",
+      "-mno-sdata",
+      "-G0"
+    ],
+    "cflags_post": [
+      "${RENODE_ROOT}/tools/mpc5200/tests/start.S",
+      "-T${RENODE_ROOT}/tools/mpc5200/tests/link.ld",
+      "-lgcc"
+    ],
+    "objcopy": "${PPC_BIN}/powerpc-linux-objcopy",
+    "objdump": "${PPC_BIN}/powerpc-linux-objdump",
+    "notes": "Bare-metal programs run from flash at 0xFFF00000 (reset vector 0xFFF00100) with the start-up in tools/mpc5200/tests/start.S: it moves MBAR from 0x80000000 to 0xF0000000, sets the stack in SDRAM, copies .data and calls main(); external interrupts (0x500) and the decrementer (0x900) call exception(int kind) with kind 5 or 9. tools/mpc5200/tests/main.c is a register-level example (PSC3 UART, time base, decrementer, GPT, PIC, I2C, BestComm). U-Boot builds with pcm030_defconfig (v2017.05, the last release with MPC5xxx; add -DCONFIG_SYS_BOOTM_LEN=0x2000000 for a kernel with an initramfs), Linux 6.6 with mpc5200_defconfig and pcm030.dtb. Linux boots to its init shell (tools/mpc5200/tests/pcm030-linux-direct.resc starts it without U-Boot; the DTB must then carry the clocks and bootargs U-Boot would fill in)."
+  },
+  "files": {
+    "header": "${RENODE_ROOT}/tools/mpc5200/tests/main.c"
+  },
+  "image": {
+    "base": "0xFFF00000",
+    "notes": "load the bare-metal ELF ({kind: elf}); the PC comes from its entry (0xFFF00100). U-Boot: pass the load as a monitor command string, 'sysbus LoadBinary @u-boot.bin 0xFFF00000'; a uImage and DTB can be preloaded in SDRAM (e.g. 0x01000000 and 0x00F00000) for 'bootm 0x01000000 - 0x00F00000'."
+  },
+  "memory": {
+    "sdram": [
+      "0x00000000",
+      "0x03FFFFFF"
+    ],
+    "mbar_reset": [
+      "0x80000000",
+      "0x800000FF"
+    ],
+    "mbar": [
+      "0xF0000000",
+      "0xF0007FFF"
+    ],
+    "sram": [
+      "0xF0008000",
+      "0xF000BFFF"
+    ],
+    "flash": [
+      "0xFF000000",
+      "0xFFFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/boards/phycore-mpc5200b-tiny.repl",
+    "pc_command": "cpu PC",
+    "notes": "SoC: platforms/cpus/nxp/mpc5200b.repl (registers at MBAR 0xF0000000). Console on PSC3: 'psc3 CreateFileBackend @file true', input 'psc3 WriteChar <byte>' or 'psc3 WriteLine \"text\"'; other UARTs psc1..psc6. PIC inputs are level1*32+level2 of the device-tree interrupt specifier. Modelled: PIC, PSC UART, GPT0-7 (timer, GPIO, GPT0 watchdog), I2C1/2 (I2C2 has a PCF8563 RTC at 0x51 and an AT24C32 EEPROM at 0x52 for the U-Boot environment), BestComm interrupt registers, time base/decrementer at 33 MHz. Register memory only (reads back what was written): chip selects, CDM, SDRAM controller, XLB, GPIO, slice timers, internal RTC, MSCAN, SPI, PCI, USB, FEC, ATA. The NOR flash is plain memory (CFI commands are not modelled; U-Boot reports 0 bytes of flash). Docs: tools/mpc5200/README.md and PERIPHERALS.md; U-Boot -> Linux script: tools/mpc5200/tests/pcm030-linux.resc."
+  },
+  "reference": {
+    "simulator": "none; the models are checked with tools/mpc5200/tests/main.c (register test) and by booting U-Boot 2017.05 (pcm030) and Linux 6.6 (mpc5200_defconfig) to a shell"
+  }
+}

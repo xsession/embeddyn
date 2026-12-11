@@ -364,6 +364,35 @@ def test_run_esp32_tbeam_selftest():
     assert "SELFTEST DONE failures=0" in out, out[-2000:]
 
 
+def test_mpc5200b_profile(monkeypatch):
+    monkeypatch.setenv("PPC_BIN", "/ppc")
+    monkeypatch.setenv("RENODE_ROOT", "/r")
+    p = tools.load_profile("mpc5200b")
+    assert p["toolchain"]["cc"] == "/ppc/powerpc-linux-gcc"
+    assert "-mcpu=e300c3" in p["toolchain"]["cflags"]
+    assert p["toolchain"]["cflags_post"][:2] == ["/r/tools/mpc5200/tests/start.S", "-T/r/tools/mpc5200/tests/link.ld"]
+    assert p["renode"]["platform"] == "platforms/boards/phycore-mpc5200b-tiny.repl"
+
+
+needs_mpc5200 = pytest.mark.skipif(not (os.environ.get("PPC_BIN") and os.environ.get("RENODE_BIN")
+                                        and os.environ.get("RENODE_ROOT") and shutil.which("dotnet")),
+                                   reason="PPC_BIN (Bootlin powerpc-e300c3), RENODE_BIN, RENODE_ROOT and dotnet needed")
+
+
+@needs_mpc5200
+def test_build_and_run_mpc5200b_periph(tmp_path):
+    root = Path(os.environ["RENODE_ROOT"])
+    b = tools.build_firmware("mpc5200b", str(root / "tools/mpc5200/tests/main.c"), out_dir=str(tmp_path))
+    assert b["ok"], b
+    # the test waits for one received character to check the PSC3 receive interrupt
+    res = tools.renode_run("platforms/boards/phycore-mpc5200b-tiny.repl", [{"file": b["elf"], "kind": "elf"}],
+                           run_for="0.12", uart=["psc3"], stimuli=[{"at": "0.1", "command": "psc3 WriteChar 0x78"}])
+    out = res["uart"]["psc3"]
+    assert "DONE all passed" in out, res
+    for name in ("gpt_oneshot_1ms_tb_ticks", "decrementer_irqs_in_20ms", "gpt2_irqs_in_20ms", "psc3_rx_irq"):
+        assert f"PASS {name}" in out, out
+
+
 def test_concerto_profiles(monkeypatch):
     monkeypatch.setenv("RENODE_ROOT", "/r")
     monkeypatch.setenv("C2000_CGT", "/cgt")

@@ -44,7 +44,10 @@ The agent kit packages that workflow so that an agent running a 27B-class open m
   `tools/esp8266/bootrom/esp8266_bootrom.elf`), the classic ESP32 (`esp32`: Arduino-ESP32 / ESP-IDF images boot
   on both cores from a 4 MB flash image through the behavioural boot ROM `tools/esp32/bootrom/esp32_bootrom.elf`,
   loaded with `spi1.flash LoadImage @image 0`; the LilyGO T-Beam V1.1 board adds the SX1278 LoRa radio, AXP192,
-  NEO-6M GPS and SSD1306, and runs the Meshtastic release image), plus an STM32L476 example for
+  NEO-6M GPS and SSD1306, and runs the Meshtastic release image), the MPC5200B (`mpc5200b`: Bootlin
+  powerpc-e300c3 GCC; bare-metal programs run from flash at 0xFFF00000 with the start-up in
+  `tools/mpc5200/tests/`; the phyCORE-MPC5200B-tiny board boots U-Boot 2017.05 and Linux 6.6 with the
+  console on `psc3`), plus an STM32L476 example for
   SVD-described parts. Add your own in `$MCU_EMU_PROFILES`.
 
 ## Install

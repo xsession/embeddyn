@@ -147,12 +147,18 @@ replace 1b for firmware verification.
 - Both need a clean synchronous netlist. Bitstream-recovered designs with
   DCM/PLL, BRAM and DSP blocks need those primitives modelled first; that work
   is the same for Verilator and is the real blocker, not the GPU.
-- The `fpga_emulator` submodule is empty so far (licence file only), so the
-  engine choice is still open.
+- The `fpga_emulator` submodule was empty when this note was written. It now runs
+  decoded images and netlists on Verilator inside Renode (see
+  [FPGA emulator](../../../tools/fpga-emulator.md)), so a GPU engine would be an
+  alternative back end for the same Verilog.
 
 ### 3. PowerPC
 
 - Renode's tlib has a PowerPC core; it runs on the CPU JIT like the Arm cores.
+- An MPC5200B platform now uses it (`platforms/cpus/nxp/mpc5200b.repl` in the Renode
+  tree, with the time base and decrementer in virtual time); U-Boot 2017.05 and
+  Linux 6.6 boot there, about as fast as real time on one host core. See the `mpc5200b` profile of the
+  [agent kit](../../../guides/agent-kit-mcu-emulation.md).
 - PowerPC nodes are usually few, large (MMU, tens of MB of RAM, an RTOS or
   Linux) and all different. A V100 with 32 GB would hold a few hundred such
   instances at best, each far slower than on a CPU core.
