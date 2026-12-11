@@ -1,0 +1,67 @@
+# openFPGALoader (xsession fork)
+
+**Submodule** `externals/openFPGALoader` · **Used by** the HDL workspace (OpenHDL Designer's hardware target), the
+pin configurator's FPGA bring-up · **Language** C++, TypeScript (GUI) · **Licence** Apache-2.0
+
+openFPGALoader programs FPGAs from Xilinx, Altera/Intel, Lattice, Gowin, Efinix, Anlogic and Cologne Chip over
+JTAG, SPI or DFU, with many cables (FTDI, CMSIS-DAP, Digilent, Xilinx Platform Cable, USB-Blaster and more). It
+loads a bitstream into SRAM, writes configuration flash (directly or through a *spiOverJtag* bridge loaded into
+the FPGA first), reads flash back, and detects what is on a JTAG chain.
+
+## What the fork adds
+
+| Addition | Where |
+|---|---|
+| **Control Center GUI**: a browser/Electron workstation that builds operations without typing command lines, with probe inventory, per-probe chain detection, hardware catalogues from `--list-boards/cables/fpga/flash`, file pickers, live output, a job history and the exact command log | `gui/` (see `gui/README.md`) |
+| Devices: Xilinx Virtex-4 XC4VFX100 (detection and volatile programming), explicit Intel Arria 10 SoC routing; Virtex-4 spiOverJtag HDL | `docs/project/device-support-log.md` |
+| A full documentation site: guide, hardware notes per vendor, compatibility lists, *how it works* (JTAG transport, flash programming, spiOverJtag) and a C4 model | `docs/` (`mkdocs serve`) |
+| Windows driver helpers as submodules: `externals/libwdi` (WinUSB driver installation) and `externals/xilinx-usb-driver` | `externals/` |
+| udev rules for Linux | `70-openfpgaloader.rules`, `99-openfpgaloader.rules` |
+
+## Building
+
+```bash
+git submodule update --init externals/openFPGALoader
+cd externals/openFPGALoader
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+sudo cp 99-openfpgaloader.rules /etc/udev/rules.d/ && sudo udevadm control --reload   # once, for USB access
+```
+
+Dependencies: libftdi1, libusb-1.0, zlib, libudev (Linux) and a C++17 compiler. The OSS CAD Suite also ships an
+openFPGALoader binary; any one on the path works for embeddyn.
+
+```bash
+openFPGALoader --scan-usb                    # which probes are plugged in
+openFPGALoader -b arty --detect              # what is on the chain
+openFPGALoader -b arty design.bit            # load into SRAM
+openFPGALoader -b arty -f design.bit         # write to flash
+openFPGALoader -c digilent_hs2 --fpga-part xc6slx9tqg144 design.bit
+```
+
+## How embeddyn uses it
+
+```mermaid
+flowchart LR
+  HDL[HDL workspace<br>OpenHDL Designer] -- "Debug → Hardware: build, then" --> OFL[openFPGALoader]
+  PINS[Pins workspace<br>FPGA bring-up] -- "probe detection, SRAM/flash plans" --> OFL
+  OFL -- JTAG --> FPGA[(the FPGA board)]
+  HDL -- "Debug → Emulator" --> EMU[bitstream decoded to a model<br>or the synthesised netlist]
+```
+
+- **OpenHDL Designer, Debug view, hardware target.** **Launch** builds the design, then loads the device (or
+  writes flash) with openFPGALoader, after `--scan-usb` has listed what is plugged in. With the generated debug
+  probe in the design, the pins are then read and forced from the PC over a serial port. The same design runs on
+  the emulator with one switch; see [OpenHDL Designer](openhdl-designer.md).
+- **Pin configurator, FPGA bring-up.** Live probe detection, SRAM configuration, flash programming and
+  diagnostics, and generated programmer command plans and smoke-test bundles.
+
+The open flow builds bitstreams for iCE40 and ECP5. For a Spartan-6 (the FPGA of the
+[FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide) the image still comes from ISE; openFPGALoader loads it
+all the same (`-c` with the cable and `--fpga-part`).
+
+## Its own documentation
+
+`externals/openFPGALoader/docs/`: quick start, install, CLI reference, troubleshooting; per-vendor notes under
+`hardware/`; FPGA, board and cable compatibility lists under `compatibility/`; and the internals under
+`how-it-works/`.

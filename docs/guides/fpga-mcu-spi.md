@@ -31,7 +31,7 @@ What "emulated" means here, so the results are read correctly:
 | Verilator and a C++ compiler | compiling the model | the path, or `OSS_CAD_SUITE_ROOT` |
 | Yosys | the `netlist` model, the designer's Compile | the path, or `OSS_CAD_SUITE_ROOT` |
 | Icarus Verilog | the designer's Simulate and Debug | the path, or `OSS_CAD_SUITE_ROOT` |
-| Node 22 or newer | the HDL workspace (OpenHDL Designer) | `OPENHDL_NODE`, else the path |
+| Node 20 or newer (22 is what its container uses) | the HDL workspace (OpenHDL Designer) | `OPENHDL_NODE`, else the path |
 | TI C2000 compiler | only to rebuild the firmware | `C2000_CGT` |
 
 [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) has Verilator, Yosys and Icarus Verilog in one

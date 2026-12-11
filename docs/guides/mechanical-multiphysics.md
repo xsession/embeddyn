@@ -7,6 +7,8 @@ keep them with the Lab, and take them into the physical simulations.
 
 SolidCraft is the `externals/solidcraft` submodule: a parametric 3-D CAD program with a **Multiphysics** workspace.
 The Lab's **Mechanical** workspace keeps the designs, opens them in SolidCraft and hands them to the other engines.
+The tool pages [SolidCraft](../tools/solidcraft.md) and [SolidCraft Multiphysics workspace](../tools/solidcraft-multiphysics.md)
+describe both in depth; this guide is the short path through them.
 
 ```mermaid
 flowchart LR
@@ -31,15 +33,19 @@ flowchart LR
 
 | Physics | Where it runs | State |
 |---|---|---|
-| Flow and heat (CFD): airflow through an enclosure, fans, porous zones, heat sources | SolidCraft's Multiphysics workspace with the `cfd-solve` companion; the study and its results are saved in the design | works: finite-volume incompressible flow on a structured grid, single CPU thread |
+| Flow and heat (CFD): airflow through an enclosure, fans (on a boundary or inside), porous zones, rotating regions, heat sources, conjugate heat | SolidCraft's Multiphysics workspace with the `cfd-solve` companion; the study and its results are saved in the design | works: laminar finite-volume incompressible flow on a box grid of at most 32 768 cells, single CPU thread |
+| Natural convection | the same, with **Natural convection** on: buoyancy (Boussinesq) with flow and temperature solved together in time | works |
+| Dust and climate | the same: particles followed through the settled flow to where they deposit; a year of weather as one study per condition | works |
 | Rigid bodies, joints, contacts | SolidCraft assemblies and motion studies; exported as MJCF to the Lab's MuJoCo plant or as URDF to Webots, where firmware and circuits act on it | works |
 | Circuits and firmware | the Lab: ngspice, Renode | works, independent of the CAD |
 | RF and EMC | the Lab's RF / EMC workspace (antenna construction, matching, interference estimates) | works on its own models; it does not read the CAD geometry yet |
 | Structural FEM (stress, modes) | no solver in either tool | not available; the STEP file and the analysis snapshot are the hand-over to an external solver |
 | Full-wave EM | no solver in either tool | not available; same hand-over |
 
-SolidCraft's Multiphysics catalogue lists more method families than it can run. Its own notes mark them as a design
-catalogue, not as working solvers, and this page follows that.
+SolidCraft's Multiphysics catalogue lists more method families than a study of the model can run. The companion
+has further solvers (FEM, FDTD, acoustics, RANS with prescribed velocity) reachable from template cases or its own
+command line, but not from CAD geometry; see
+[Beyond airflow](../tools/solidcraft-multiphysics.md#beyond-airflow-the-companion-library).
 
 ## Step by step
 

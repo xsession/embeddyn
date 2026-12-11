@@ -55,7 +55,7 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **Monitor** | telemetry of an emulation session as a time plot, scope, bar plot, histogram, spectrum or logic view; live filter expression and filter pipeline; test injection |
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
 | **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary, findings, sections, symbols, strings, disassembly, hex |
-| **Emulation** | toolchain state; start and stop Renode, OpenOCD or native sessions with stored firmware, platform and script assets |
+| **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
 | **Catalog** | the 500-component catalog (displays, sensors, actuators; bus, tier, Renode class), library import; double-click a component to build a part from it |
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
@@ -101,6 +101,9 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 
 ## Pins workspace
 
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [Pin configurator](../tools/pin-configurator.md).
+
 The pin configurator (the `externals/pin_configurator` submodule, a Flask application of its own) assigns pins with
 conflict checks and generates the devicetree overlay, `prj.conf`, clock trees, peripheral and Kconfig settings and
 Zephyr / Arduino / PlatformIO projects. The Lab runs it as a child process (`gui/pins.py`): **Start** picks a free
@@ -127,6 +130,9 @@ API: `GET /api/pins[?refresh=1]` (status; `refresh` checks the modules again), `
 `POST /api/pins/stop`, `POST /api/pins/match {"parts": [...]}`.
 
 ## HDL workspace
+
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [OpenHDL Designer](../tools/openhdl-designer.md) and [openFPGALoader](../tools/openfpgaloader.md).
 
 OpenHDL Designer (the `externals/openhdl-designer` submodule, a Node application of its own) is an FPGA design
 workbench: a library of components with bus interfaces, memory maps and registers, hierarchical designs wired bus to
@@ -158,6 +164,9 @@ API: `GET /api/hdl[?refresh=1]` (status; `refresh` looks for Node and the build 
 `POST /api/hdl/stop`.
 
 ## Harness workspace
+
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [RouteCore](../tools/routecore.md).
 
 RouteCore Offline Studio (the `externals/route_core` submodule, a Node application of its own) is a wiring-harness
 editor: connectors and devices with pin banks, wires and cables with routing patterns and colours, bundles, a 3-D
@@ -200,6 +209,9 @@ is in RouteCore's README, and `embeddyn.mechatronics.gui.harness.netlist(graph)`
 
 ## Mechanical workspace
 
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [SolidCraft](../tools/solidcraft.md) and [SolidCraft Multiphysics](../tools/solidcraft-multiphysics.md).
+
 SolidCraft (the `externals/solidcraft` submodule, a Rust application of its own) is a parametric 3-D CAD program:
 sketches and features on a timeline, assemblies with joints and motion studies, sheet metal, STEP and mesh exchange.
 This fork adds a **Multiphysics** workspace whose studies are saved in the design file. It is a native program with
@@ -235,6 +247,9 @@ The API: `GET /api/mechanical` (status and designs), `GET /api/mechanical/previe
 `embeddyn.mechatronics.gui.mechanical.Mechanical`.
 
 ## UI workspace
+
+!!! info "The tool itself"
+    What the tool can do on its own, how to build it and where its own documentation is: [Universal UI Designer](../tools/ui-designer.md).
 
 Universal UI Designer (the `externals/astro_ui_designer` submodule, a Node application of its own) is a visual
 editor for user interfaces that reads and writes real sources: web pages (Astro, React, Vue, Svelte, HTML), Qt

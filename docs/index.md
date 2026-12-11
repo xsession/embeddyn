@@ -53,6 +53,7 @@ flowchart LR
 - :material-cog-outline: **[Theory of operation](theory/index.md)** — how the master algorithm, the adapters and the analysis methods work, with the equations.
 - :material-tools: **[How-to guides](guides/index.md)** — short recipes: a new plant, a new SPI sensor, firmware bindings, parallel runs.
 - :material-book-open-variant: **[Reference](reference/index.md)** — every project-file key, CLI command and adapter option.
+- :material-puzzle: **[Integrated tools](tools/index.md)** — the pin configurator, FPGA designer and loader, harness studio, SolidCraft CAD and Multiphysics, UI designer and OpenOCD that ship as submodules.
 - :material-view-dashboard: **[Platform](user/README.md)** — the wider embeddyn Studio: Zephyr builds, RF/EMC, HIL, digital twin.
 
 </div>
