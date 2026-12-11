@@ -1,6 +1,6 @@
 # OpenOCD (xsession fork)
 
-**Submodule** `externals/openocd` · **Lab workspace** Emulation (sessions), debug launches · **Language** C, Tcl,
+**Submodule** `externals/openocd` · **Lab workspace** Debug probe (OpenOCD Studio), Emulation (sessions), debug launches · **Language** C, Tcl,
 TypeScript (GUI) · **Licence** GPL-2.0-or-later
 
 OpenOCD is the on-chip debugger and programmer behind every hardware debug session in embeddyn, and the bridge
@@ -94,6 +94,21 @@ files it discovers in `tcl/`, detects USB probes, streams OpenOCD's output, and 
 breakpoints and watchpoints, memory, registers, flash banks, image load and verify, RTT and semihosting, SVD
 peripheral views, RTOS awareness, PLD bitstreams and SVF/XSVF playback. Every command it sends is logged. See
 `gui/README.md`.
+
+### In the Lab, and by link
+
+The Lab's **Debug probe** workspace runs the studio in a frame
+([how](../reference/lab.md#debug-probe-and-fpga-loader-workspaces)). For that, and for use without the Lab:
+
+- The bridge serves the built page itself: `node dist-electron/server.mjs` after `npm run build` gives the whole
+  studio on `http://127.0.0.1:4500/` (`OPENOCD_GUI_PORT`), with `/api/health`. A page served that way talks to its
+  own address; `?ws=` still overrides it.
+- `OPENOCD_GUI_EMBED_ORIGINS` (space separated) names the origins that may frame the page; without it, none.
+- A link can carry the session: `?target=stm32f4x.cfg`, `?interface=stlink.cfg`, `?board=st_nucleo_f4.cfg`,
+  `?page=flash`.
+- Session Setup filters the 1,200 scripts as you type (any words of the name or its description, arrow keys and
+  Enter), says when a name is not in the catalog, and keeps the last eight launched sessions one click away.
+  Alt+1 to Alt+9 switch pages.
 
 ## Its own documentation
 

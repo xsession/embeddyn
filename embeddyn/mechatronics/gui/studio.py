@@ -102,7 +102,7 @@ class Studio:
 
         self.config = LocalConfig.from_env(data_dir=data_dir, workspace=workspace)
         self.store = LocalStore(self.config.data_dir)
-        self.store.import_component_catalog(files("embeddyn.local.assets").joinpath("components.csv"))
+        self.store.import_bundled_catalogs()
         self.analyzer = FirmwareAnalyzer()
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, name="studio-loop", daemon=True)

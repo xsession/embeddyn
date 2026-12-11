@@ -39,7 +39,7 @@ the built-in mocks.
 │＋│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                              │
 │≣ │                                                                                                      │
 ├──┴──────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 500 · data folder   │
+│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 1700 · data folder   │
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -56,11 +56,13 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
 | **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary, findings, sections, symbols, strings, disassembly, hex |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
-| **Catalog** | the 500-component catalog (displays, sensors, actuators; bus, tier, Renode class), library import; double-click a component to build a part from it |
+| **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) and 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know); library import; double-click a component to build a part from it, or open a programming target in its tool |
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
 | **HDL** | OpenHDL Designer (`externals/openhdl-designer`): components with bus interfaces and registers, designs, HDL generation, pin planner, simulation with waves, FPGA build flow (below) |
 | **Harness** | RouteCore (`externals/route_core`): a wiring-harness editor; the schematic's parts and wires become a harness project. See [Harness workspace](#harness-workspace) |
+| **Debug probe** | OpenOCD Studio (`externals/openocd/gui`): adapters, targets, flash, memory, registers, run control. See [Debug probe and FPGA loader workspaces](#debug-probe-and-fpga-loader-workspaces) |
+| **FPGA loader** | openFPGALoader Control Center (`externals/openFPGALoader/gui`): programmers, chain detection, SRAM and flash loads. Same section |
 | **Mechanical** | SolidCraft (`externals/solidcraft`): parametric 3-D CAD with assemblies and a Multiphysics workspace; designs, their mass and studies, exports for the other engines. See [Mechanical workspace](#mechanical-workspace) |
 | **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
@@ -206,6 +208,49 @@ API: `GET /api/harness[?refresh=1]` (status), `POST /api/harness/start`, `POST /
 `replace` is not set). Without the GUI:
 `node externals/route_core/scripts/import-netlist.mjs netlist.json --output harness.routecore`; the netlist format
 is in RouteCore's README, and `embeddyn.mechatronics.gui.harness.netlist(graph)` writes it for a Lab graph.
+
+## Debug probe and FPGA loader workspaces
+
+!!! info "The tools themselves"
+    [OpenOCD](../tools/openocd.md) and [openFPGALoader](../tools/openfpgaloader.md) each carry a browser GUI in
+    their `gui/` folder. This section is about how the Lab runs them.
+
+Both GUIs are a React page with a small Node server that starts the tool, streams its output and reads its lists.
+The Lab starts that server as a child process (`gui/programmers.py`) on a free localhost port and shows the page in
+a frame; only the Lab's own page may frame it, and the process stops with the Lab.
+
+![OpenOCD Studio in the Debug probe workspace, opened from a catalog target](../images/lab-probe.png)
+
+![The openFPGALoader Control Center in the FPGA loader workspace](../images/lab-loader.png)
+
+**Programming targets in the catalog.** `tools/programmer_catalog.py` reads the two submodules' own tables
+(openFPGALoader's FPGA and SPI-flash lists; OpenOCD's SPI and NAND flash tables and its `tcl/target`, `tcl/fpga`
+and `tcl/cpld` scripts) and writes `embeddyn/local/assets/programmer-targets.json`: 320 FPGAs, 279 memory chips and
+601 microcontroller targets, tier `programming_target`, with IDCODEs or JEDEC ids, sizes and the OpenOCD script.
+After updating a submodule, run it again; `--check` (and the test suite) fails when the file is out of date. In the
+**Catalog** workspace, filter by kind `fpga`, `memory` or `mcu`. A target that OpenOCD has a script for gets
+**Open in OpenOCD Studio**, which starts the studio on Session Setup with that target chosen; an FPGA gets
+**Open in FPGA loader**, which fills in the part (the family name: add the package for a flash write, since the
+bridge image depends on it).
+
+Each GUI needs its build, which is not in the submodule: in its `gui/` folder, `npm ci && npm run build` (Node 20
+or newer). A build made elsewhere works too.
+
+| Variable | Default |
+|---|---|
+| `OPENOCD_GUI_HOME` | `externals/openocd/gui` (needs `dist/index.html` and `dist-electron/server.mjs`) |
+| `OPENOCD_SCRIPTS` | `externals/openocd/tcl`: the scripts the studio lists and passes with `-s` |
+| `OPENOCD_BIN` | `openocd` from the path (shown in the toolbar; the studio's own executable field decides what is started) |
+| `OPENFPGALOADER_GUI_HOME` | `externals/openFPGALoader/gui` (needs `dist/public/index.html` and `dist/electron-backend/server.mjs`) |
+| `OPENFPGALOADER_EXECUTABLE` | a build in the submodule, then `$OSS_CAD_SUITE_ROOT/bin`, then the path |
+| `EMBEDDYN_NODE` | `node` from the path |
+
+Uploaded images and the Control Center's settings go to `~/.local/share/embeddyn/openfpgaloader`.
+
+API: `GET /api/probe[?refresh=1]` and `GET /api/loader[?refresh=1]` (status: build, Node, the tool and its
+version), `POST /api/probe/start` and `POST /api/loader/start` with an optional `{choice: {...}}` that comes back
+as `link` (the page with that chosen: `target`, `interface`, `board`, `page` for the studio; `part`, `board`,
+`cable`, `mode`, `tab` for the Control Center), `POST /api/probe/stop`, `POST /api/loader/stop`.
 
 ## Mechanical workspace
 
@@ -550,6 +595,7 @@ part exposes gets a net-label terminal.
 | `gui/sources.py` | `FunctionGenerator`, `ServoPulseGenerator` plants |
 | `gui/session.py` | `RunSession`: thread around `CoSimulationOrchestrator.iterate()`; pause, stop, real-time pacing, forced signals, metrics, CSV |
 | `gui/server.py` | `ThreadingHTTPServer`; JSON API under `/api`, Server-Sent Events at `/api/stream` |
+| `gui/programmers.py` | OpenOCD Studio and the openFPGALoader Control Center as child processes (`/api/probe`, `/api/loader`) |
 | `gui/studio.py` | the Studio workspaces' API under `/api/studio` (catalog, assets, firmware, RF, sessions, telemetry, logs) |
 | `gui/builder.py` | component builder: spec checks, expression whitelist, plant code generation, test run, parts folder |
 | `devboards.py` | the bench's development boards as one-piece parts: board file, LEDs, buttons, console, demo firmware |

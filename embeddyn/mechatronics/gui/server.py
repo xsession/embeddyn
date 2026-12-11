@@ -97,6 +97,7 @@ class LabState:
         self.harness: Any = None                     # the RouteCore process (Harness workspace)
         self.mechanical: Any = None                  # SolidCraft: designs, CLI and window (Mechanical workspace)
         self.uidesign: Any = None                    # the UI designer process (UI workspace)
+        self.programmers: dict[str, Any] = {}        # OpenOCD Studio and openFPGALoader Control Center processes
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
 
     def studio(self) -> Any:
@@ -140,6 +141,8 @@ class LabState:
             self.mechanical.stop()
         if self.uidesign is not None:
             self.uidesign.stop()
+        for tool in self.programmers.values():
+            tool.stop()
 
 
 def make_handler(state: LabState):
@@ -256,6 +259,8 @@ def make_handler(state: LabState):
                     return self._json(self._hdl().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/harness":
                     return self._json(self._harness().status(refresh=query.get("refresh") == "1"))
+                if url.path in ("/api/probe", "/api/loader"):
+                    return self._json(self._programmer(url.path[5:]).status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/mechanical":
                     return self._json(self._mechanical().status())
                 if url.path == "/api/mechanical/preview":
@@ -370,6 +375,37 @@ def make_handler(state: LabState):
                 port = self.server.server_address[1]       # only the Lab's own page may show the studio in a frame
                 state.harness.embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
                 return state.harness
+
+        def _programmer(self, key: str) -> Any:
+            from .programmers import TOOLS
+            with state.lock:
+                if key not in state.programmers:
+                    state.programmers[key] = TOOLS[key]()
+                port = self.server.server_address[1]       # only the Lab's own page may show the tool in a frame
+                state.programmers[key].embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
+                return state.programmers[key]
+
+        def _programmer_start(self, key: str, body: dict[str, Any]) -> dict[str, Any]:
+            """Start the tool's GUI. A ``choice`` (target, board, part, …) comes back as ``link``: its page with that chosen."""
+            tool = self._programmer(key)
+            try:
+                status = tool.start()
+            except (FileNotFoundError, RuntimeError, TimeoutError) as error:
+                raise ValueError(str(error)) from error
+            choice = {str(name): str(value) for name, value in (body.get("choice") or {}).items()}
+            return {**status, "link": tool.link(**choice) if choice else None}
+
+        def _post_probe_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._programmer_start("probe", body)
+
+        def _post_probe_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._programmer("probe").stop(), **self._programmer("probe").status()}
+
+        def _post_loader_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._programmer_start("loader", body)
+
+        def _post_loader_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._programmer("loader").stop(), **self._programmer("loader").status()}
 
         def _post_harness_start(self, body: dict[str, Any]) -> dict[str, Any]:
             try:

@@ -1,0 +1,101 @@
+// embeddyn Lab: the Debug probe and FPGA loader workspaces. OpenOCD Studio (externals/openocd/gui) and the
+// openFPGALoader Control Center (externals/openFPGALoader/gui) each run as a child process of the Lab
+// (gui/programmers.py) and show here in a frame. The component catalog opens them with a part chosen:
+// document.dispatchEvent(new CustomEvent('programmer:open', { detail: { tool: 'probe', choice: { target: 'stm32f4x.cfg' } } })).
+import { api, toast } from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
+const NAMES = { probe: 'openocd', loader: 'openFPGALoader' };
+
+function workspace(key) {
+  let status = null;
+  let busy = false;
+  let side = false;           // the setup panel shown while the tool runs
+  let shown = '';             // the address in the frame (a link with a choice differs from the plain one)
+
+  function show(url) {
+    const frame = $(`${key}-frame`);
+    if (url && shown !== url) {
+      shown = url;
+      frame.src = url;
+    }
+    if (!url && shown) {
+      shown = '';
+      frame.src = 'about:blank';
+    }
+  }
+
+  function render() {
+    const s = status;
+    if (!s) return;
+    const blocked = !s.available || s.missing.length > 0;
+    const pill = $(`${key}-state`);
+    pill.textContent = !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
+    pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
+    $(`${key}-version`).textContent = s.version ? `v${s.version}` : '';
+    $(`${key}-tool`).textContent = s.tool.version ? `· ${s.tool.version}` : `· ${NAMES[key]} not found`;
+    $(`${key}-tool`).classList.toggle('danger-text', !s.tool.version);
+    $(`${key}-start`).disabled = busy || s.running || blocked;
+    $(`${key}-stop`).disabled = busy || !s.running;
+    $(`${key}-reload`).disabled = !s.running;
+    $(`${key}-open`).disabled = !s.running;
+    if (!s.running) show('');
+    else if (!shown) show(s.url);
+    $(`${key}-empty`).classList.toggle('hidden', s.running);
+    document.querySelector(`.${key}-body`).classList.toggle('wide', s.running && !side);
+    $(`${key}-setup`).innerHTML = `
+      <table class="kv">
+        <tr><td>Source</td><td><code>${esc(s.path || 'not found')}</code></td></tr>
+        <tr><td>Node</td><td>${s.node ? `<code>${esc(s.node)}</code>` : '<span class="danger-text">not found</span>'}</td></tr>
+        <tr><td>Build</td><td>${s.missing.length ? `<span class="danger-text">missing ${esc(s.missing.join(', '))}</span>` : 'complete'}</td></tr>
+        <tr><td>Tool</td><td>${s.tool.path ? `<code>${esc(s.tool.path)}</code>` : `<span class="danger-text">${esc(NAMES[key])} not found</span>`}</td></tr>
+        ${s.running ? `<tr><td>Address</td><td><code>${esc(s.url)}</code></td></tr>` : ''}
+      </table>
+      ${!s.available ? `<p class="note">Fetch it: <code>git submodule update --init ${esc(s.submodule)}</code>, or set
+        <code>${esc(s.home_variable)}</code> to a built <code>gui</code> folder.</p>` : ''}
+      ${s.available && s.missing.length ? `<p class="note">The GUI needs Node 20 or newer and its build. In
+        <code>${esc(s.path)}</code>: <code>${esc(s.build)}</code>, then <b>Check again</b>. A build made elsewhere
+        works too: point <code>${esc(s.home_variable)}</code> at it.</p>` : ''}
+      ${!s.tool.path ? `<p class="note">The GUI starts without ${esc(NAMES[key])}, but it cannot reach hardware until
+        the tool is on the path${key === 'probe' ? ' or <code>OPENOCD_BIN</code> names it' : ', in the OSS CAD Suite (<code>OSS_CAD_SUITE_ROOT</code>) or named by <code>OPENFPGALOADER_EXECUTABLE</code>'}.</p>` : ''}`;
+    $(`${key}-log`).textContent = (s.log || []).join('\n');
+  }
+
+  async function refresh(full = false) {
+    try {
+      status = await api(`${key}${full ? '?refresh=1' : ''}`);
+    } catch (error) {
+      toast(`${key}: ${error.message}`, true);
+    }
+    render();
+  }
+
+  async function run(action, body = {}) {
+    busy = true;
+    render();
+    if (action === 'start') $(`${key}-state`).textContent = 'starting…';
+    try {
+      status = await api(`${key}/${action}`, body);
+      if (status.link) show(status.link);
+    } catch (error) {
+      toast(error.message, true);
+      await refresh(true);
+    }
+    busy = false;
+    render();
+  }
+
+  $(`${key}-start`).onclick = () => run('start');
+  $(`${key}-stop`).onclick = () => run('stop');
+  $(`${key}-check`).onclick = () => refresh(true);
+  $(`${key}-side`).onclick = () => { side = !side; render(); };
+  $(`${key}-reload`).onclick = () => { if (shown) $(`${key}-frame`).src = shown; };
+  $(`${key}-open`).onclick = () => shown && window.open(shown, '_blank', 'noopener');
+  document.addEventListener('workspace', (e) => { if (e.detail === key) refresh(); });
+  if ($(`ws-${key}`).classList.contains('active')) refresh();
+  return { open: (choice) => run('start', { choice }) };
+}
+
+const tools = { probe: workspace('probe'), loader: workspace('loader') };
+document.addEventListener('programmer:open', (e) => tools[e.detail?.tool]?.open(e.detail.choice || {}));

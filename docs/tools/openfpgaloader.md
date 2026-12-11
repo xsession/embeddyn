@@ -1,6 +1,6 @@
 # openFPGALoader (xsession fork)
 
-**Submodule** `externals/openFPGALoader` · **Used by** the HDL workspace (OpenHDL Designer's hardware target), the
+**Submodule** `externals/openFPGALoader` · **Lab workspace** FPGA loader (Control Center) · **Used by** the HDL workspace (OpenHDL Designer's hardware target), the
 pin configurator's FPGA bring-up · **Language** C++, TypeScript (GUI) · **Licence** Apache-2.0
 
 openFPGALoader programs FPGAs from Xilinx, Altera/Intel, Lattice, Gowin, Efinix, Anlogic and Cologne Chip over
@@ -59,6 +59,19 @@ flowchart LR
 The open flow builds bitstreams for iCE40 and ECP5. For a Spartan-6 (the FPGA of the
 [FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide) the image still comes from ISE; openFPGALoader loads it
 all the same (`-c` with the cable and `--fpga-part`).
+
+## The Control Center in the Lab
+
+The Lab's **FPGA loader** workspace runs the Control Center in a frame
+([how](../reference/lab.md#debug-probe-and-fpga-loader-workspaces)). What it gained for that:
+
+- `OFL_EMBED_ORIGINS` (space separated loopback origins) names who may frame the page; without it the page
+  refuses frames as before.
+- A link can carry the form: `?part=xc7a35tcsg324`, `?board=arty`, `?cable=digilent_hs2`,
+  `?mode=write-sram|write-flash|dump-flash|auto`, `?tab=hardware`.
+- The form survives a reload (it is kept in the browser; **Reset form** clears it). Board and cable fields suggest
+  the names from `--list-boards` and `--list-cables` and say when a name is not one of them. The Catalogs tab has a
+  line filter.
 
 ## Its own documentation
 

@@ -72,6 +72,8 @@
   <button data-ws="builder" title="Component builder (Alt+7)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button data-ws="pins" title="Pins: pin configurator, devicetree, clocks (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
   <button data-ws="hdl" title="HDL: FPGA designer, registers, simulation, build"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3v8H3"/><path d="M6 12h4"/><rect x="10" y="7" width="6" height="10"/><path d="M16 10h5M16 14h5"/></svg></button>
+  <button data-ws="probe" title="Debug probe: flash and debug microcontrollers over JTAG or SWD (OpenOCD Studio)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="8" height="8"/><path d="M10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4"/><circle cx="12" cy="12" r="1.3"/></svg></button>
+  <button data-ws="loader" title="FPGA loader: program FPGAs and their flash (openFPGALoader Control Center)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="14" height="11"/><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M8 16h2M14 16h2"/></svg></button>
   <button data-ws="harness" title="Harness: wiring harness editor (RouteCore)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="5" height="14"/><rect x="17" y="8" width="5" height="8"/><path d="M7 8h4c2 0 2 2 4 2h2M7 12h10M7 16h4c2 0 2-2 4-2h2"/></svg></button>
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
   <button data-ws="uidesign" title="UI: visual designer for operator panels and display screens (Universal UI Designer)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 8h18M7 12h6M7 15h3M16 11v5"/><path d="M9 21h6"/></svg></button>
@@ -557,9 +559,9 @@
   <section id="catalog" class="panel-view active catalog-view">
     <div class="ws-toolbar">
       <input id="componentSearch" type="search" placeholder="Search model, vendor, ID or class" spellcheck="false">
-      <select id="componentKind" title="Kind"><option value="">all kinds</option><option>display</option><option>sensor</option><option>actuator</option></select>
-      <select id="componentBus" title="Bus"><option value="">all buses</option><option>i2c</option><option>spi</option><option>i2c+spi</option><option>uart</option><option>analog</option><option>gpio</option><option>gpio_pwm</option><option>gpio_serial</option><option>step_dir</option><option>parallel</option><option>quadrature</option><option>qspi</option><option>onewire</option><option>i2s</option><option>dsi</option></select>
-      <select id="componentTier" title="Model tier"><option value="">all tiers</option><option value="driver_compatible">driver compatible</option><option value="profiled_behavioral">profiled behavioral</option></select>
+      <select id="componentKind" title="Kind"><option value="">all kinds</option><option>display</option><option>sensor</option><option>actuator</option><option value="fpga">fpga (programmable)</option><option value="memory">memory chip</option><option value="mcu">mcu (debug target)</option></select>
+      <select id="componentBus" title="Bus"><option value="">all buses</option><option>i2c</option><option>spi</option><option>i2c+spi</option><option>uart</option><option>analog</option><option>gpio</option><option>gpio_pwm</option><option>gpio_serial</option><option>step_dir</option><option>parallel</option><option>quadrature</option><option>qspi</option><option>onewire</option><option>i2s</option><option>dsi</option><option>jtag</option><option>swd+jtag</option><option>swd</option><option>nand</option></select>
+      <select id="componentTier" title="Model tier"><option value="">all tiers</option><option value="driver_compatible">driver compatible</option><option value="profiled_behavioral">profiled behavioral</option><option value="programming_target">programming target (OpenOCD, openFPGALoader)</option></select>
       <span id="catalogCount" class="small"></span>
       <span class="spacer"></span>
       <input id="componentImport" type="file" accept=".json,.csv" title="A component library (.json or .csv)">
@@ -657,6 +659,56 @@
         with conflict checks, devicetree overlay and <code>prj.conf</code> generation, peripherals, clock trees, Kconfig
         modules, Zephyr / Arduino / PlatformIO export, CANopen, LVGL, state machines, FPGA bring-up.<br><br>
         Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.</div></div>
+    </section>
+  </div>
+</div>
+<div class="workspace" id="ws-probe" aria-label="OpenOCD Studio">
+  <div class="ws-toolbar">
+    <b>Debug probe</b><span id="probe-state" class="pill">—</span><span id="probe-version" class="small"></span>
+    <span id="probe-tool" class="small" title="The tool this GUI drives"></span>
+    <span class="spacer"></span>
+    <button id="probe-side" title="Show or hide the setup panel (source, Node, tool, process output)">Setup</button>
+    <button id="probe-check" title="Look for the GUI build, Node and the tool again">Check again</button>
+    <button id="probe-start" class="primary" disabled title="Start OpenOCD Studio (a child process of the Lab, localhost only)">▶ Start</button>
+    <button id="probe-stop" disabled title="Stop OpenOCD Studio">■ Stop</button>
+    <button id="probe-reload" disabled title="Reload its page">⟳</button>
+    <button id="probe-open" disabled title="Open it in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="pins-body hdl-body probe-body">
+    <aside class="pins-side">
+      <div class="bd-group">Setup</div><div id="probe-setup" class="pins-setup"></div>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="probe-log"></pre></details>
+    </aside>
+    <section class="pins-main">
+      <iframe id="probe-frame" title="OpenOCD Studio" src="about:blank"></iframe>
+      <div id="probe-empty" class="pins-empty"><div>OpenOCD Studio (<code>externals/openocd/gui</code>): a control surface for OpenOCD. Pick a debug adapter and a target, start OpenOCD, then halt and run the processor, read and write memory and registers, program and verify flash, follow RTT output and browse peripherals from an SVD file.<br><br>
+        Press <b>Start</b>: it runs on this computer next to the Lab and stops with it. In the component
+        catalog, a programming target has an <b>Open in…</b> button that starts it with that part chosen.</div></div>
+    </section>
+  </div>
+</div>
+<div class="workspace" id="ws-loader" aria-label="openFPGALoader Control Center">
+  <div class="ws-toolbar">
+    <b>FPGA loader</b><span id="loader-state" class="pill">—</span><span id="loader-version" class="small"></span>
+    <span id="loader-tool" class="small" title="The tool this GUI drives"></span>
+    <span class="spacer"></span>
+    <button id="loader-side" title="Show or hide the setup panel (source, Node, tool, process output)">Setup</button>
+    <button id="loader-check" title="Look for the GUI build, Node and the tool again">Check again</button>
+    <button id="loader-start" class="primary" disabled title="Start openFPGALoader Control Center (a child process of the Lab, localhost only)">▶ Start</button>
+    <button id="loader-stop" disabled title="Stop openFPGALoader Control Center">■ Stop</button>
+    <button id="loader-reload" disabled title="Reload its page">⟳</button>
+    <button id="loader-open" disabled title="Open it in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="pins-body hdl-body loader-body">
+    <aside class="pins-side">
+      <div class="bd-group">Setup</div><div id="loader-setup" class="pins-setup"></div>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="loader-log"></pre></details>
+    </aside>
+    <section class="pins-main">
+      <iframe id="loader-frame" title="openFPGALoader Control Center" src="about:blank"></iframe>
+      <div id="loader-empty" class="pins-empty"><div>openFPGALoader Control Center (<code>externals/openFPGALoader/gui</code>): a front end for openFPGALoader. Find the connected programmers, detect the FPGAs in the JTAG chain, load a bitstream into SRAM or flash, read flash back, and look through the boards, cables, FPGAs and flash chips the tool knows.<br><br>
+        Press <b>Start</b>: it runs on this computer next to the Lab and stops with it. In the component
+        catalog, a programming target has an <b>Open in…</b> button that starts it with that part chosen.</div></div>
     </section>
   </div>
 </div>
@@ -845,6 +897,7 @@
 <script type="module" src="/pins.js"></script>
 <script type="module" src="/hdl.js"></script>
 <script type="module" src="/harness.js"></script>
+<script type="module" src="/programmers.js"></script>
 <script type="module" src="/mechanical.js"></script>
 <script type="module" src="/uidesign.js"></script>
 </body>

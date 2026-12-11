@@ -223,7 +223,7 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .mono { font-family: var(--mono) !important; }
 
 /* -- Pins (the pin configurator in a frame) ------------------------------------------------------------------- */
-#ws-pins.active, #ws-hdl.active, #ws-harness.active, #ws-mechanical.active, #ws-uidesign.active { display: flex; flex-direction: column; }
+#ws-pins.active, #ws-hdl.active, #ws-harness.active, #ws-probe.active, #ws-loader.active, #ws-mechanical.active, #ws-uidesign.active { display: flex; flex-direction: column; }
 .pins-body { flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 0; }
 .pins-side { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; }
 .pins-mcu { padding: 3px 8px; line-height: 1.7; } .pins-mcu b { display: block; font-size: 12px; }
@@ -233,7 +233,7 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .pins-setup { padding: 0 8px 6px; font-size: 12px; } .pins-setup code { font: 11px var(--mono); word-break: break-all; }
 .pins-logbox pre { margin: 0; padding: 4px 8px; font: 10px/1.4 var(--mono); color: var(--muted); white-space: pre-wrap; max-height: 260px; overflow: auto; }
 .pins-main { position: relative; min-width: 0; background: #fff; }
-#pins-frame, #hdl-frame, #harness-frame, #ui-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+#pins-frame, #hdl-frame, #harness-frame, #probe-frame, #loader-frame, #ui-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
 .pins-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px 80px;
   background: var(--bg); color: var(--muted); line-height: 1.7; }
 .pins-emu { padding: 0 8px 6px; display: grid; gap: 4px; font-size: 12px; }

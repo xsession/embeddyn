@@ -1050,7 +1050,7 @@ async function downloadBundledAsset(name) {
 }
 
 // -- workspace shell ------------------------------------------------------------------------------------------------
-const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'pins', 'logs', 'settings', 'hdl', 'harness', 'mechanical', 'uidesign'];
+const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'pins', 'logs', 'settings', 'hdl', 'harness', 'probe', 'loader', 'mechanical', 'uidesign'];
 
 export function showWorkspace(name) {
   if (!WORKSPACES.includes(name)) name = 'design';
@@ -1147,8 +1147,30 @@ function selectComponent(index) {
       ['Renode class', component.class_name], ['Rank', component.rank],
       ...Object.entries(meta).slice(0, 16).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : v])]
       .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v ?? '—')}</td></tr>`).join('')}</table>
-    <div class="btn-row"><button class="primary" id="catalogBuild">Build a part from it…</button></div>`;
+    <div class="btn-row">${programmerButtons(component).map(([tool, label]) => `<button class="primary" data-programmer="${tool}">${label}</button>`).join('')}
+      <button class="${programmerButtons(component).length ? '' : 'primary'}" id="catalogBuild">Build a part from it…</button></div>`;
   $('#catalogBuild').onclick = () => buildFromComponent(component);
+  $$('#componentDetail [data-programmer]').forEach((button) => {
+    button.onclick = () => openInProgrammer(component, button.dataset.programmer);
+  });
+}
+
+// A programming target (tools/programmer_catalog.py) opens in the GUI of the tool that knows it.
+function programmerButtons(component) {
+  const tools = component.metadata?.tools || [];
+  const buttons = [];
+  if (tools.includes('OpenOCD') && component.metadata.openocd_config?.startsWith('target/')) buttons.push(['probe', 'Open in OpenOCD Studio']);
+  if (tools.includes('openFPGALoader') && component.kind === 'fpga') buttons.push(['loader', 'Open in FPGA loader']);
+  if (tools.includes('openFPGALoader') && component.kind === 'memory') buttons.push(['loader', 'Show in FPGA loader']);
+  return buttons;
+}
+
+function openInProgrammer(component, tool) {
+  const meta = component.metadata || {};
+  const choice = tool === 'probe' ? { target: meta.openocd_config.replace(/^target\//, '') }
+    : component.kind === 'fpga' ? { part: component.model.toLowerCase() } : { tab: 'catalogs' };
+  showWorkspace(tool);
+  document.dispatchEvent(new CustomEvent('programmer:open', { detail: { tool, choice } }));
 }
 
 function buildFromComponent(component) {

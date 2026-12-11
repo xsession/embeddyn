@@ -1,0 +1,281 @@
+"""OpenOCD Studio and the openFPGALoader Control Center inside the Lab: the Debug probe and FPGA loader workspaces.
+
+Both submodules carry a browser GUI of their own (``externals/openocd/gui``, ``externals/openFPGALoader/gui``): a
+React page and a small Node server that starts the tool, streams its output and reads its device lists. Their builds
+bundle that server into one file, so nothing has to be installed to run it. The Lab starts each server as a child
+process on a free localhost port and shows the page in a frame, like RouteCore and the HDL designer; the process stops
+with the Lab.
+
+Where each one comes from:
+
+* OpenOCD Studio: ``$OPENOCD_GUI_HOME`` (a built ``gui`` folder), else ``externals/openocd/gui`` of this checkout.
+  It needs ``dist/index.html`` and ``dist-electron/server.mjs`` (``npm ci && npm run build``). The Tcl scripts it
+  lists come from ``$OPENOCD_SCRIPTS``, else the submodule's ``tcl`` folder; ``openocd`` itself from
+  ``$OPENOCD_BIN``, else the path.
+* openFPGALoader Control Center: ``$OPENFPGALOADER_GUI_HOME``, else ``externals/openFPGALoader/gui``. It needs
+  ``dist/public/index.html`` and ``dist/electron-backend/server.mjs``. The tool: ``$OPENFPGALOADER_EXECUTABLE``,
+  else a build in the submodule, the OSS CAD Suite (``$OSS_CAD_SUITE_ROOT``) or the path. Uploaded images and its
+  settings go to ``~/.local/share/embeddyn/openfpgaloader``.
+
+A link may carry a choice into a page: :meth:`Tool.link` adds ``target=``, ``interface=``, ``board=`` (OpenOCD) or
+``part=``, ``board=``, ``cable=`` (openFPGALoader), which the component catalogue uses for "Open in …".
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from .pins import _free_port
+
+ROOT = Path(__file__).resolve().parents[3]
+BUILD = "npm ci && npm run build"
+NODE_MINIMUM = 20
+
+
+def node() -> str | None:
+    return os.environ.get("EMBEDDYN_NODE") or shutil.which("node")
+
+
+def node_version() -> str:
+    executable = node()
+    if not executable:
+        return ""
+    try:
+        return subprocess.run([executable, "--version"], capture_output=True, text=True, timeout=15,
+                              check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def data_dir(name: str) -> Path:
+    base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / "embeddyn" / name
+
+
+class Tool:
+    """One GUI server process, started on demand."""
+
+    key = ""                    # name in the Lab's API: /api/<key>
+    title = ""
+    home_variable = ""
+    submodule = Path()
+    server = Path()             # the bundled Node server, relative to the GUI folder
+    page = Path()               # the built page
+    presets: tuple[str, ...] = ()
+
+    def __init__(self, host: str = "127.0.0.1") -> None:
+        self.host = host
+        self.process: subprocess.Popen | None = None
+        self.port: int | None = None
+        self.log: list[str] = []
+        self.lock = threading.Lock()
+        self.embedders: list[str] = []          # the Lab's own origins: only they may show the page in a frame
+        self._missing: list[str] | None = None
+        self._node = ""
+        self._tool: dict[str, str] | None = None
+
+    # --- where things are ----------------------------------------------------------
+    def home(self) -> Path | None:
+        configured = os.environ.get(self.home_variable)
+        candidates = [Path(configured).expanduser()] if configured else []
+        candidates.append(ROOT / self.submodule / "gui")
+        for path in candidates:
+            if (path / "package.json").is_file():
+                return path.resolve()
+        return None
+
+    def missing(self, path: Path | None) -> list[str]:
+        problems = []
+        version = node_version()
+        digits = "".join(ch for ch in version.split(".")[0] if ch.isdigit())
+        if not version:
+            problems.append("node")
+        elif digits and int(digits) < NODE_MINIMUM:
+            problems.append(f"node {NODE_MINIMUM} or newer (found {version})")
+        if path is not None:
+            if not (path / self.server).is_file():
+                problems.append("server build")
+            if not (path / self.page).is_file():
+                problems.append("page build")
+        return problems
+
+    def executable(self) -> dict[str, str]:
+        """The tool the GUI drives: {"path": …, "version": …}; empty strings when it is not found."""
+        raise NotImplementedError
+
+    def environment(self, path: Path) -> dict[str, str]:
+        raise NotImplementedError
+
+    def query(self) -> dict[str, str]:
+        return {}
+
+    # --- state -----------------------------------------------------------------------
+    @property
+    def url(self) -> str | None:
+        if not self.port:
+            return None
+        query = urllib.parse.urlencode(self.query())
+        return f"http://{self.host}:{self.port}/" + (f"?{query}" if query else "")
+
+    def link(self, **choice: str) -> str | None:
+        """The page's address with a choice made for the user (only the names in ``presets`` are passed on)."""
+        if not self.port:
+            return None
+        query = {**self.query(), **{name: value for name, value in choice.items() if name in self.presets and value}}
+        return f"http://{self.host}:{self.port}/?{urllib.parse.urlencode(query)}"
+
+    def running(self) -> bool:
+        return self.process is not None and self.process.poll() is None
+
+    def status(self, refresh: bool = False) -> dict[str, Any]:
+        path = self.home()
+        if refresh or self._missing is None:
+            self._missing = self.missing(path)
+            self._node = node_version()
+            self._tool = self.executable()
+        version = ""
+        if path:
+            try:
+                version = json.loads((path / "package.json").read_text(encoding="utf-8")).get("version", "")
+            except (OSError, ValueError):
+                pass
+        return {"key": self.key, "title": self.title, "available": path is not None, "path": str(path) if path else None,
+                "version": version, "node": self._node, "missing": self._missing, "running": self.running(),
+                "url": self.url if self.running() else None, "tool": self._tool or {"path": "", "version": ""},
+                "presets": list(self.presets), "log": self.log[-60:], "build": BUILD,
+                "home_variable": self.home_variable, "submodule": str(self.submodule)}
+
+    def start(self, timeout: float = 30.0) -> dict[str, Any]:
+        with self.lock:
+            if self.running():
+                return self.status()
+            path = self.home()
+            if path is None:
+                raise FileNotFoundError(f"{self.title} not found: run `git submodule update --init {self.submodule}` "
+                                        f"or set {self.home_variable}")
+            problems = self.missing(path)
+            self._missing, self._node, self._tool = problems, node_version(), self.executable()
+            if problems:
+                raise RuntimeError(f"{self.title} needs {', '.join(problems)}: in {path} run `{BUILD}`")
+            self.port = _free_port(self.host)
+            self.log = []
+            self.process = subprocess.Popen([node() or "node", str(path / self.server)], cwd=path,
+                                            env={**os.environ, **self.environment(path)}, stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT, text=True, start_new_session=True)
+            threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                if self.process.poll() is not None:
+                    raise RuntimeError(f"{self.title} exited: " + " | ".join(self.log[-6:]))
+                try:
+                    with urllib.request.urlopen(f"http://{self.host}:{self.port}/api/health", timeout=2) as response:
+                        if response.status == 200:
+                            return self.status()
+                except (urllib.error.URLError, OSError):
+                    time.sleep(0.3)
+            self.stop()
+            raise TimeoutError(f"{self.title} did not answer within {timeout:.0f} s")
+
+    def _pump(self, process: subprocess.Popen) -> None:
+        for line in process.stdout or []:
+            self.log.append(line.rstrip())
+            del self.log[:-400]
+
+    def stop(self) -> bool:
+        process = self.process
+        self.process = None
+        if process is None or process.poll() is not None:
+            return False
+        process.terminate()
+        try:
+            process.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        return True
+
+
+def _version(command: list[str]) -> str:
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    lines = (done.stdout + done.stderr).strip().splitlines()
+    return lines[0].strip() if lines else ""
+
+
+class OpenOcdStudio(Tool):
+    key = "probe"
+    title = "OpenOCD Studio"
+    home_variable = "OPENOCD_GUI_HOME"
+    submodule = Path("externals") / "openocd"
+    server = Path("dist-electron") / "server.mjs"
+    page = Path("dist") / "index.html"
+    presets = ("target", "interface", "board", "page")
+
+    def scripts(self) -> Path:
+        configured = os.environ.get("OPENOCD_SCRIPTS")
+        return Path(configured).expanduser() if configured else ROOT / self.submodule / "tcl"
+
+    def executable(self) -> dict[str, str]:
+        path = os.environ.get("OPENOCD_BIN") or shutil.which("openocd") or ""
+        return {"path": path, "version": _version([path, "--version"]) if path else ""}
+
+    def environment(self, path: Path) -> dict[str, str]:
+        scripts = self.scripts()
+        return {"OPENOCD_GUI_PORT": str(self.port), "OPENOCD_GUI_PUBLIC": str(path / "dist"),
+                "OPENOCD_GUI_REPO_ROOT": str(scripts.parent), "OPENOCD_GUI_TCL_ROOT": str(scripts),
+                "OPENOCD_GUI_EMBED_ORIGINS": " ".join(self.embedders)}
+
+    def query(self) -> dict[str, str]:
+        return {"ws": f"ws://{self.host}:{self.port}", "embed": "1"}
+
+
+class FpgaLoaderCenter(Tool):
+    key = "loader"
+    title = "openFPGALoader Control Center"
+    home_variable = "OPENFPGALOADER_GUI_HOME"
+    submodule = Path("externals") / "openFPGALoader"
+    server = Path("dist") / "electron-backend" / "server.mjs"
+    page = Path("dist") / "public" / "index.html"
+    presets = ("part", "board", "cable", "mode", "tab")
+
+    def _candidates(self) -> list[str]:
+        repo = ROOT / self.submodule
+        suite = os.environ.get("OSS_CAD_SUITE_ROOT")
+        return [value for value in (
+            os.environ.get("OPENFPGALOADER_EXECUTABLE"), str(repo / "build" / "openFPGALoader"),
+            str(repo / "build" / "src" / "openFPGALoader"), str(Path(suite) / "bin" / "openFPGALoader") if suite else None,
+            shutil.which("openFPGALoader")) if value]
+
+    def executable(self) -> dict[str, str]:
+        for candidate in self._candidates():
+            if Path(candidate).is_file():
+                version = _version([candidate, "--version"])
+                if version:
+                    return {"path": candidate, "version": version}
+        return {"path": "", "version": ""}
+
+    def environment(self, path: Path) -> dict[str, str]:
+        data = data_dir("openfpgaloader")
+        data.mkdir(parents=True, exist_ok=True)
+        found = (self._tool or self.executable())["path"]
+        env = {"PORT": str(self.port), "OFL_GUI_ROOT": str(path), "OFL_DATA_DIR": str(data),
+               "OFL_REPO_ROOT": str(ROOT / self.submodule), "OFL_EMBED_ORIGINS": " ".join(self.embedders)}
+        if found:
+            env["OPENFPGALOADER_EXECUTABLE"] = found
+        return env
+
+    def query(self) -> dict[str, str]:
+        return {"embed": "1"}
+
+
+TOOLS = {tool.key: tool for tool in (OpenOcdStudio, FpgaLoaderCenter)}

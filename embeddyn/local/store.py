@@ -157,6 +157,19 @@ class LocalStore:
                 (str(SCHEMA_VERSION),),
             )
 
+    def import_bundled_catalogs(self) -> int:
+        """Load the catalogues shipped with the package: the emulated parts (``components.csv``) and what OpenOCD
+        and openFPGALoader can program or debug (``programmer-targets.json``, written by
+        ``tools/programmer_catalog.py``). Loading again only refreshes the rows."""
+        from importlib.resources import files
+
+        assets = files("embeddyn.local.assets")
+        count = self.import_component_catalog(assets.joinpath("components.csv"))
+        targets = assets.joinpath("programmer-targets.json")
+        if targets.is_file():
+            count += self.import_component_json(targets)
+        return count
+
     def import_component_library(self, path: str | Path) -> int:
         suffix = Path(path).suffix.lower()
         if suffix == ".csv":
@@ -247,7 +260,8 @@ class LocalStore:
         if not isinstance(raw_metadata, dict):
             raise ValueError(f"component {slug!r} metadata must be an object")
         metadata = dict(raw_metadata)
-        metadata.update({"source": "designer-antmicro-library", "slug": slug})
+        metadata.setdefault("source", "designer-antmicro-library")
+        metadata["slug"] = slug
         return (
             f"{kind}:{slug}",
             kind,
