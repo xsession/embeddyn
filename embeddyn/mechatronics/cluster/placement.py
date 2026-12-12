@@ -3,11 +3,15 @@
 ```yaml
 cluster:
   nodes:
-    rack1: {address: "10.0.0.11:50551", token_env: EMBEDDYN_NODE_TOKEN}
+    rack1: {address: "10.0.0.11:50551", token_env: EMBEDDYN_NODE_TOKEN, step_timeout: 30}
     gpu-box: {address: "10.0.0.20:50551", token_env: EMBEDDYN_NODE_TOKEN, tls_ca: certs/ca.pem}
   parallel: true          # instances due at the same instant step concurrently (default true with nodes)
   default_node: local     # where instances without `placement` run: local (this process), auto or a node name
   stage_files: auto       # upload referenced files to nodes on other hosts (auto), always (true) or never (false)
+  failover:               # on by default: a node that stops answering has its instances moved, the run rolls back
+    interval_steps: 100   # macro steps between in-memory captures (the most that is replayed)
+    to: auto              # where moved instances go: auto (a surviving node that fits, else local), local, or a node
+    max_failovers: 3
 
 instances:
   ecu1:  {domain: firmware, placement: {node: rack1}, ...}
@@ -44,9 +48,82 @@ class ClusterSession:
     session: str = field(default_factory=lambda: uuid.uuid4().hex)
     assignments: dict[str, Assignment] = field(default_factory=dict)
     adapters: dict[str, Any] = field(default_factory=dict)
+    failover_config: Any = True
+    notes: list[Any] = field(default_factory=list)
+    dead: set[str] = field(default_factory=set)
+    placer: Any = None
+    builders: dict[str, Any] = field(default_factory=dict)   # instance -> (module, class, kwargs, placement, backend)
+    project_root: Path | None = None
+    stage_policy: Any = "auto"
+
+    def failover_plan(self, step_seconds: float) -> dict[str, Any] | None:
+        config = self.failover_config
+        if config in (False, None, "off"):
+            return None
+        config = dict(config) if isinstance(config, Mapping) else {}
+        if not any(a.node != "local" for a in self.assignments.values()):
+            return None
+        steps = max(1, int(config.get("interval_steps", 100)))
+        return {"interval_seconds": steps * step_seconds, "to": str(config.get("to", "auto")),
+                "max_failovers": int(config.get("max_failovers", 3))}
+
+    def note(self, item: Any) -> None:
+        self.notes.append(item)
+
+    def recover(self, node: str, initial: Mapping[str, Any]) -> dict[str, Any]:
+        """New adapters for the instances of `node`, which stopped answering: on a surviving node that meets
+        their requirements, or in this process. They still need start() and the run's restore()."""
+        self.dead.add(node)
+        client = self.clients.pop(node, None)
+        if client is not None:
+            client.close()
+        if self.placer is not None:
+            for assignment in self.assignments.values():   # its GPUs no longer hold these instances
+                if assignment.node == node and assignment.gpu >= 0:
+                    key = self.placer._gpu_key(node, assignment.gpu)
+                    self.placer.gpu_users[key] = max(0, self.placer.gpu_users.get(key, 0) - 1)
+            self.placer.drop(node)
+        target = str(self.failover_plan(1.0)["to"]) if self.failover_plan(1.0) else "auto"
+        moved = {}
+        for name, assignment in list(self.assignments.items()):
+            if assignment.node != node:
+                continue
+            module, class_name, kwargs, placement, backend = self.builders[name]
+            new = self._replace(name, placement, backend, target)
+            self.assignments[name] = new
+            if new.node == "local":
+                import importlib
+                adapter = getattr(importlib.import_module(module), class_name)(**kwargs)
+                self.adapters.pop(name, None)
+            else:
+                client = self.clients[new.node]
+                node_kwargs = dict(kwargs)
+                if self.stage_policy is True or (self.stage_policy == "auto" and not _same_host(client)):
+                    node_kwargs = _stage(node_kwargs, client, self.project_root or Path.cwd())
+                node_kwargs.update(dict(placement.get("kwargs") or {}))
+                adapter = RemoteAdapter(client, module, class_name, node_kwargs, gpu=new.gpu, isolate=new.isolate,
+                                        session=self.session, instance=name)
+                self.adapters[name] = adapter
+            moved[name] = adapter
+        return moved
+
+    def _replace(self, name: str, placement: Mapping[str, Any], backend: str, target: str) -> Assignment:
+        if target != "local" and self.placer is not None and self.placer.clients:
+            moved = dict(placement)
+            moved["node"] = "auto" if target == "auto" else target
+            if moved["node"] in self.dead:
+                moved["node"] = "auto"
+            try:
+                return self.placer.place(name, moved, "auto", backend)
+            except ValueError:
+                if target != "auto":
+                    raise
+        return Assignment(name, "local")
 
     def report(self) -> dict[str, Any]:
-        result = {}
+        result: dict[str, Any] = {}
+        if self.notes:
+            result["__failover__"] = list(self.notes)
         for name, assignment in self.assignments.items():
             entry: dict[str, Any] = {"node": assignment.node, "gpu": assignment.gpu, "isolate": assignment.isolate}
             adapter = self.adapters.get(name)
@@ -74,7 +151,8 @@ def connect_nodes(cluster: Mapping[str, Any], root: Path | None = None) -> dict[
         if spec.get("tls") and tls_ca is None:
             tls_ca = ""                                  # TLS with the system's root certificates
         clients[name] = NodeClient(str(spec["address"]), token=token_from(spec), tls_ca=tls_ca, name=name,
-                                   timeout=float(spec.get("timeout", 120.0)))
+                                   timeout=float(spec.get("timeout", 120.0)),
+                                   step_timeout=float(spec.get("step_timeout", 30.0)))
     return clients
 
 
@@ -100,6 +178,12 @@ class Placer:
         self.infos = {name: info_dict(client.info()) for name, client in self.clients.items()}
         self.node_load = {name: 0.0 for name in self.clients}
         self.gpu_users: dict[tuple[str, Any], int] = {}
+
+    def drop(self, node: str) -> None:
+        """Forget a node that stopped answering; later placements avoid it."""
+        self.clients.pop(node, None)
+        self.infos.pop(node, None)
+        self.node_load.pop(node, None)
 
     def _pick_node(self, requires: Mapping[str, Any], wants_gpu: bool, instance: str) -> str:
         candidates = [name for name, info in self.infos.items() if _requirements_met(info, requires, wants_gpu)]
@@ -184,9 +268,12 @@ def place_adapters(project, adapters, mock: bool = False):
         return adapters, None
     from ..factory import worker_spec
     from ..runtime import InstanceMap
-    session = ClusterSession(clients=connect_nodes(cluster, project.root))
+    session = ClusterSession(clients=connect_nodes(cluster, project.root),
+                             failover_config=cluster.get("failover", True), project_root=project.root,
+                             stage_policy=cluster.get("stage_files", "auto"))
     try:
         placer = Placer(session.clients)
+        session.placer = placer
         default_node = str(cluster.get("default_node", "local"))
         stage_policy = cluster.get("stage_files", "auto")
         configs = project.simulator_instances()
@@ -202,6 +289,7 @@ def place_adapters(project, adapters, mock: bool = False):
             client = session.clients[assignment.node]
             spec = worker_spec(project, cfg, adapter)
             kwargs = dict(spec.kwargs)
+            session.builders[name] = (spec.module, spec.class_name, dict(spec.kwargs), dict(cfg.placement), backend)
             stage = stage_policy is True or (stage_policy == "auto" and not _same_host(client))
             if stage:
                 kwargs = _stage(kwargs, client, project.root)
@@ -213,6 +301,7 @@ def place_adapters(project, adapters, mock: bool = False):
         if "parallel" not in cluster and project.scheduler is not None and not project.scheduler.parallel:
             from dataclasses import replace
             project.scheduler = replace(project.scheduler, parallel=True)
+        placed.failover = session                      # read by the orchestrator
         return placed, session
     except Exception:
         session.close()

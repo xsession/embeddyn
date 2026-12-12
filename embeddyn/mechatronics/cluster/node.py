@@ -167,7 +167,7 @@ class NodeService:
         try:
             cls = getattr(importlib.import_module(module), request.class_name) if not request.isolate else None
             takes_device = cls is not None and "device" in inspect.signature(cls).parameters
-            if gpu >= 0 and takes_device:
+            if gpu >= 0 and takes_device and str(kwargs.get("device", "auto")) in ("auto", "cuda"):
                 kwargs["device"] = gpu                   # the adapter selects its GPU itself: no extra process
             if request.isolate or (gpu >= 0 and not takes_device):
                 from ..runtime import AdapterWorkerSpec, ProcessAdapterProxy
@@ -380,7 +380,12 @@ def build_server(service: NodeService, listen: str = f"127.0.0.1:{DEFAULT_PORT}"
                          "network you trust)")
     options = [("grpc.max_send_message_length", max_message_mb << 20),
                ("grpc.max_receive_message_length", max_message_mb << 20),
-               ("grpc.so_reuseport", 0)]
+               ("grpc.so_reuseport", 0),
+               # Clients ping every 10 s to notice a lost node; without these the server answers GOAWAY
+               # "too_many_pings" and drops their step streams.
+               ("grpc.keepalive_permit_without_calls", 1),
+               ("grpc.http2.min_recv_ping_interval_without_data_ms", 5000),
+               ("grpc.http2.max_ping_strikes", 0)]
     interceptors = [_TokenInterceptor(token)] if token else []
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=max(16, (os.cpu_count() or 4) * 4)),
                          interceptors=interceptors, options=options)

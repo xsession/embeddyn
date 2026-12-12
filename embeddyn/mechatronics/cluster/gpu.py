@@ -15,6 +15,7 @@ import ctypes
 import os
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
 from typing import Any
 
@@ -71,23 +72,33 @@ class CudaError(RuntimeError):
 
 class CudaDriver:
     _lib = None
+    _init_lock = threading.Lock()
 
     def __init__(self) -> None:
+        with CudaDriver._init_lock:                    # nodes open adapters from several threads at once
+            self._load()
+        self.lib = CudaDriver._lib
+
+    @classmethod
+    def _load(cls) -> None:
         if CudaDriver._lib is None:
             # GPU indices follow nvidia-smi (PCI bus order), not CUDA's default fastest-first order.
             os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
             names = ["libcuda.so.1", "libcuda.so", "nvcuda.dll", "libcuda.dylib"]
             last: OSError | None = None
+            lib = None
             for name in names:
                 try:
-                    CudaDriver._lib = ctypes.CDLL(name)
+                    lib = ctypes.CDLL(name)
                     break
                 except OSError as error:
                     last = error
-            if CudaDriver._lib is None:
+            if lib is None:
                 raise OSError(f"CUDA driver library not found: {last}")
-            self._check(CudaDriver._lib.cuInit(0), "cuInit")
-        self.lib = CudaDriver._lib
+            code = lib.cuInit(0)
+            if code != 0:
+                raise CudaError(f"cuInit failed: {code}")
+            CudaDriver._lib = lib                      # published only once initialised
 
     def _check(self, code: int, what: str) -> None:
         if code != 0:

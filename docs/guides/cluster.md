@@ -38,11 +38,12 @@ Webots, MuJoCo, FMI, CUDA). It refuses to listen beyond loopback without a token
 ```yaml
 cluster:
   nodes:
-    rack1:   {address: "10.0.0.11:50551", token_env: EMBEDDYN_NODE_TOKEN}
+    rack1:   {address: "10.0.0.11:50551", token_env: EMBEDDYN_NODE_TOKEN, step_timeout: 30}
     gpu-box: {address: "10.0.0.20:50551", token_env: EMBEDDYN_NODE_TOKEN, tls_ca: certs/ca.pem}
   parallel: true          # default once there are nodes
   default_node: local     # instances without placement: local, auto or a node name
   stage_files: auto       # upload referenced files to nodes on other hosts
+  failover: {interval_steps: 100, to: auto, max_failovers: 3}   # on by default; false turns it off
 
 instances:
   ecu1:
@@ -113,6 +114,38 @@ Statistics: `mean`, `std`, `min`, `max`, `pNN` (any percentile) and `instance`. 
 models in a Python plant) runs on a node with `placement: {gpu: auto}`. The node gives it its own process with only
 that GPU visible.
 
+## Node failover
+
+A node that stops answering does not end the run. Its instances move to another node, and the whole run rolls
+back to its last capture and continues.
+
+- **Detection.** A crashed node is noticed at once, because its connection resets. A node that hangs (a frozen
+  host, a stopped process) is noticed when a step reply takes longer than the node's `step_timeout` (30 s by
+  default), or when the 10 s keepalive pings go unanswered.
+- **Capture.** Every `interval_steps` macro steps (100 by default), the run keeps the complete state in memory:
+  every adapter's checkpoint, the signals and their history, pending events, fault and medium state. That costs
+  one checkpoint call per remote adapter per capture, and bounds how much is replayed.
+- **Moving.** With `to: auto`, each instance of the lost node is placed again on a surviving node that meets its
+  `requires`, GPUs included; if none fits, it runs in this process. `to: local` always brings them here, and a
+  node name sends them there.
+- **Replay.** Every adapter, not only the moved ones, is restored to the capture, and the steps since then run
+  again. The run is deterministic, so they come out the same. Rows, telemetry and recorded events of steps that
+  were already reported are not written twice.
+
+The run's `cluster` report lists each failover under `__failover__`: the node, when it was lost, the time rolled
+back to, and where the instances went. After `max_failovers` (3) the next failure ends the run.
+
+Failover needs every adapter in the run to support checkpoints: Python plants, MuJoCo, GPU ensembles, the
+mocks, and FMUs that can save their state do. If one does not, the report says `failover off: <instances> cannot checkpoint`, and a lost node
+fails the run as before.
+
+Measured with the conveyor-hall example and node `b` killed half-way (two node processes on this laptop):
+
+| How node `b` was lost | noticed by | run held up by | final values against a local run |
+|---|---|---|---|
+| `kill -9` (crash) | connection reset | 0.8 s | identical |
+| `kill -STOP` (hang), `step_timeout: 3` | step timeout | 3.8 s | identical |
+
 ## Determinism
 
 With `parallel: true`, the instances due at the same instant step concurrently. Each sees the signal values from
@@ -147,8 +180,10 @@ statistics.
 
 ## Limits
 
-- A node that stops mid-run fails the run. There is no migration. Checkpoints (`--checkpoint-interval`) work, and
-  remote adapters checkpoint like local ones.
+- Failover moves the instances of a lost node; it does not recover this process. If the machine running
+  `embeddyn mechatronics run` fails, resume from a checkpoint file (`--checkpoint-interval`, then
+  `--resume-from`). Remote adapters checkpoint like local ones.
+- A run with adapters that cannot checkpoint (Renode machines, for one) has no failover.
 - Python plants are staged as single files. Plants that import their own modules need them installed on the node.
 - Real time: the round trip sets a floor on the macro step. Below about 1 ms, keep tightly coupled loops on one
   node or local.

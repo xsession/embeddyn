@@ -52,6 +52,11 @@ class CoSimulationOrchestrator:
         scheduler_config = project.scheduler
         self.parallel = bool(scheduler_config.parallel) if scheduler_config is not None else False
         self._executor = None
+        # Node failover (cluster runs): the placed adapters carry the cluster session, which can move the
+        # instances of a node that stopped answering; the run rolls back to its last in-memory capture.
+        self.failover = getattr(adapters, "failover", None)
+        self._replay_until = -1.0
+        self.failovers: list[dict[str, Any]] = []
         self.activation_count: InstanceCounter = InstanceCounter()
         # Signals held at a fixed value (live operator controls in the GUI).
         self.forced: dict[str, float] = {}
@@ -137,28 +142,55 @@ class CoSimulationOrchestrator:
             if telemetry_writer is not None:
                 telemetry_writer.append(self._telemetry_row(self.current_time))
             yield self._row(self.current_time)
-            for _ in range(macro_count):
+            failover = self._failover_plan()
+            safe = self._capture(step_index) if failover else None
+            next_safe = self.current_time + failover["interval_seconds"] if failover else None
+            yielded_until = self.current_time
+            last_index = step_index + macro_count
+            while step_index < last_index:
                 macro_start = self.current_time
+                macro_end = min((step_index + 1) * macro, self.project.duration_seconds)
+                try:
+                    self._apply_forced()
+                    self._drain_injections(macro_start)
+                    activations = self.scheduler.activations(macro_start, macro_end)
+                    if self.parallel:
+                        self._activate_parallel(list(activations))
+                    else:
+                        for activation in activations:
+                            self._activate(activation.instance or activation.domain.value, activation.domain,
+                                           activation.time_seconds, activation.step_seconds)
+                except Exception as error:
+                    node = getattr(error, "node", None)
+                    if safe is None or node is None:
+                        raise
+                    step_index = self._fail_over(node, error, safe, failover)
+                    self._replay_until = yielded_until
+                    continue
                 step_index += 1
-                macro_end = min(step_index * macro, self.project.duration_seconds)
-                self._apply_forced()
-                self._drain_injections(macro_start)
-                activations = self.scheduler.activations(macro_start, macro_end)
-                if self.parallel:
-                    self._activate_parallel(list(activations))
-                else:
-                    for activation in activations:
-                        self._activate(activation.instance or activation.domain.value, activation.domain,
-                                       activation.time_seconds, activation.step_seconds)
                 self.current_time = macro_end
                 self._apply_faults(macro_end)          # also the start of the next step
                 self._commit_history()
-                if telemetry_writer is not None:
-                    telemetry_writer.append(self._telemetry_row(self.current_time))
-                if next_checkpoint is not None and self.current_time + 1e-15 >= next_checkpoint:
-                    checkpoint_manager.save(self.current_time, self.snapshot())
-                    next_checkpoint += checkpoint_interval_seconds
-                yield self._row(self.current_time)
+                if failover and self.current_time + 1e-15 >= next_safe:
+                    try:
+                        safe = self._capture(step_index)
+                    except Exception as error:         # a node died while saving its state: use the older one
+                        if getattr(error, "node", None) is None:
+                            raise
+                        step_index = self._fail_over(error.node, error, safe, failover)
+                        self._replay_until = yielded_until
+                        continue
+                    next_safe = self.current_time + failover["interval_seconds"]
+                if self.current_time > yielded_until + 1e-15:          # replayed steps were reported already
+                    yielded_until = self.current_time
+                    if telemetry_writer is not None:
+                        telemetry_writer.append(self._telemetry_row(self.current_time))
+                    if next_checkpoint is not None and self.current_time + 1e-15 >= next_checkpoint:
+                        checkpoint_manager.save(self.current_time, self.snapshot())
+                        next_checkpoint += checkpoint_interval_seconds
+                    yield self._row(self.current_time)
+                else:
+                    self.events.drain_until(self.current_time)
                 if self.current_time >= self.project.duration_seconds - 1e-15:
                     break
         finally:
@@ -265,7 +297,7 @@ class CoSimulationOrchestrator:
                 else:
                     pending[position] = self._pool().submit(adapter.step, activation.time_seconds,
                                                             activation.step_seconds, inputs)
-            results = [future.result() for future in pending]
+            results = _gather(pending)
             for (instance, adapter, activation), result in zip(ready, results):
                 self._now = activation.time_seconds
                 self._after_step(instance, adapter, activation.time_seconds, result)
@@ -301,7 +333,8 @@ class CoSimulationOrchestrator:
                  writer_name: str = "_event_writer") -> None:
         """Publish an event through the topic's medium (noise, loss, crosstalk; see comms.medium)."""
         outputs = self.media.apply(t, topic, payload) if self.media else [(t, payload)]
-        writer = getattr(self, writer_name, None)
+        replaying = self.current_time + 1e-15 < self._replay_until     # already written before a failover
+        writer = None if replaying else getattr(self, writer_name, None)
         for when, item in outputs:
             event = self.events.publish(when, topic, item, source)
             self._event_log.append((instance, event))
@@ -447,6 +480,56 @@ class CoSimulationOrchestrator:
             name: int(count) for name, count in dict(state.get("activation_count", {})).items()
         })
 
+    # -- node failover ------------------------------------------------------------------------------------
+    def _failover_plan(self) -> dict[str, Any] | None:
+        """Failover settings, or None when the run has no cluster session or an adapter cannot roll back."""
+        if self.failover is None:
+            return None
+        plan = self.failover.failover_plan(self.project.step_seconds)
+        if not plan:
+            return None
+        cannot = [name for name, adapter in self.adapters.items()
+                  if not adapter.capabilities().get("checkpoint", False)]
+        if cannot:
+            self.failover.note(f"failover off: {', '.join(sorted(cannot))} cannot checkpoint")
+            return None
+        return plan
+
+    def _capture(self, step_index: int) -> dict[str, Any]:
+        """The whole run state in memory, to roll back to when a node fails."""
+        import copy
+        return {"step_index": step_index, "snapshot": copy.deepcopy(self.snapshot()),
+                "media": self.media.capture(), "event_log": list(self._event_log),
+                "event_cursor": dict(self._event_cursor)}
+
+    def _fail_over(self, node: str, error: Exception, safe: Mapping[str, Any], plan: Mapping[str, Any]) -> int:
+        """Move the instances of `node` elsewhere, roll every adapter back to `safe`, return its step index."""
+        import copy
+        if len(self.failovers) >= int(plan.get("max_failovers", 3)):
+            raise error
+        snapshot = copy.deepcopy(safe["snapshot"])
+        values = dict(snapshot["values"])
+        parameters = {name: quantity.value for name, quantity in self.project.parameters.items()}
+        replacements = self.failover.recover(node, {**parameters, **values})
+        for name, adapter in replacements.items():
+            self.adapters[name] = adapter
+            self.manager.adapters[name] = adapter
+            domain = self.manager._domain(name)
+            adapter.prepare({"domain": domain.value if domain else None, "instance": name})
+            adapter.start({**parameters, **values})
+            if name not in self.manager.started:
+                self.manager.started.append(name)
+        self.restore(snapshot)
+        self.media.rewind(safe["media"])
+        self._event_log = list(safe["event_log"])
+        self._event_cursor = dict(safe["event_cursor"])
+        record = {"node": node, "at_seconds": self._now, "rolled_back_to": self.current_time,
+                  "moved": {name: self.failover.assignments[name].node for name in replacements},
+                  "error": str(error)}
+        self.failovers.append(record)
+        self.failover.note(record)
+        return int(safe["step_index"])
+
     def _max_delay_for(self, signal: str) -> int:
         return max((c.delay_steps for c in self.project.couplings if c.source == signal), default=0)
 
@@ -462,6 +545,21 @@ class CoSimulationOrchestrator:
             writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(rows)
+
+
+def _gather(pending: list[Any]) -> list[Any]:
+    """Every step of the group finishes (or fails) before the first error is raised, so a failover never
+    restores an adapter that a node is still stepping."""
+    results, first_error = [], None
+    for future in pending:
+        try:
+            results.append(future.result())
+        except Exception as error:  # noqa: BLE001
+            results.append(None)
+            first_error = first_error or error
+    if first_error is not None:
+        raise first_error
+    return results
 
 
 def _undelivered(payload: Any) -> bool:

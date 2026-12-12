@@ -143,6 +143,17 @@ class Media:
     def __bool__(self) -> bool:
         return bool(self.media)
 
+    def capture(self) -> Any:
+        """In-memory state (random generators, counters, recent frames), for a failover roll back."""
+        import copy
+        with self.lock:
+            return copy.deepcopy((self.media, self.recent))
+
+    def rewind(self, state: Any) -> None:
+        import copy
+        with self.lock:
+            self.media, self.recent = copy.deepcopy(state)
+
     def update(self, topic: str, spec: Mapping[str, Any] | None) -> None:
         """Change a topic's impairments during a run (the Lab's medium panel)."""
         with self.lock:

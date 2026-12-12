@@ -20,16 +20,41 @@ from . import protocol as pb
 
 CHUNK = 1 << 20
 
+# gRPC codes that mean the node (or the way to it) is gone, not that an adapter failed.
+_NODE_DOWN = {grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.CANCELLED,
+              grpc.StatusCode.UNKNOWN}
+
+
+class NodeFailure(RuntimeError):
+    """A node stopped answering. `node` is its name in the project; failover can move its adapters."""
+
+    def __init__(self, node: str, message: str) -> None:
+        super().__init__(f"node {node}: {message}")
+        self.node = node
+
+
+def _failure(client: "NodeClient", error: Exception) -> Exception:
+    if isinstance(error, grpc.RpcError):
+        code = error.code() if callable(getattr(error, "code", None)) else None
+        details = error.details() if callable(getattr(error, "details", None)) else str(error)
+        if code in _NODE_DOWN:
+            return NodeFailure(client.name, f"{code.name if code else 'error'}: {details}")
+        return RuntimeError(f"{client.name}: {details}")
+    return error
+
 
 class NodeClient:
     def __init__(self, address: str, token: str | None = None, tls_ca: str | None = None, name: str = "",
-                 timeout: float = 120.0, max_message_mb: int = 256) -> None:
+                 timeout: float = 120.0, max_message_mb: int = 256, step_timeout: float = 30.0) -> None:
         self.address = address
         self.name = name or address
         self.timeout = timeout
+        self.step_timeout = step_timeout              # a step reply later than this counts as a dead node
         options = [("grpc.max_send_message_length", max_message_mb << 20),
                    ("grpc.max_receive_message_length", max_message_mb << 20),
-                   ("grpc.keepalive_time_ms", 20000)]
+                   # Pings find a peer whose host vanished (no reset ever arrives); the node accepts them.
+                   ("grpc.keepalive_time_ms", 10000), ("grpc.keepalive_timeout_ms", 10000),
+                   ("grpc.keepalive_permit_without_calls", 1), ("grpc.http2.max_pings_without_data", 0)]
         if tls_ca is not None:
             credentials = grpc.ssl_channel_credentials(Path(tls_ca).read_bytes() if tls_ca else None)
             self.channel = grpc.secure_channel(address, credentials, options=options)
@@ -48,7 +73,13 @@ class NodeClient:
         self._stream: _StepStream | None = None
 
     def call(self, method: str, request, timeout: float | None = None):
-        return self._calls[method](request, timeout=timeout or self.timeout, metadata=self.metadata)
+        try:
+            return self._calls[method](request, timeout=timeout or self.timeout, metadata=self.metadata)
+        except grpc.RpcError as error:
+            failure = _failure(self, error)
+            if isinstance(failure, NodeFailure):
+                raise failure from error
+            raise
 
     def future(self, method: str, request, timeout: float | None = None):
         return self._calls[method].future(request, timeout=timeout or self.timeout, metadata=self.metadata)
@@ -117,7 +148,8 @@ class NodeClient:
 
 
 class _StepStream:
-    """One bidirectional StepManyStream: batches go out as they are sent, replies are read in the same order."""
+    """One bidirectional StepManyStream: batches go out as they are sent, replies are read in the same order
+    by a reader thread, so a node that hangs is noticed after `client.step_timeout` as well as one that dies."""
 
     def __init__(self, client: NodeClient) -> None:
         self.client = client
@@ -127,6 +159,19 @@ class _StepStream:
         self.received = 0
         self.buffer: dict[int, Any] = {}
         self.lock = threading.Lock()
+        self.inbox: queue.Queue = queue.Queue()
+        self.reader = threading.Thread(target=self._read, daemon=True, name=f"embeddyn-step-{client.name}")
+        self.reader.start()
+
+    def _read(self) -> None:
+        try:
+            for message in self.replies:
+                self.inbox.put(("reply", message))
+            self.inbox.put(("end", None))
+        except grpc.RpcError as error:
+            self.inbox.put(("error", error))
+        except Exception as error:  # noqa: BLE001
+            self.inbox.put(("error", error))
 
     def _generate(self):
         while True:
@@ -146,13 +191,16 @@ class _StepStream:
         with self.lock:
             while number not in self.buffer:
                 try:
-                    message = next(self.replies)
-                except grpc.RpcError as error:
+                    kind, message = self.inbox.get(timeout=self.client.step_timeout)
+                except queue.Empty:
                     self.client._drop_stream(self)
-                    raise RuntimeError(f"step on {self.client.name}: {error.details()}") from error
-                except StopIteration:
+                    raise NodeFailure(self.client.name, f"no step reply within {self.client.step_timeout:g} s")
+                if kind == "error":
                     self.client._drop_stream(self)
-                    raise RuntimeError(f"step stream to {self.client.name} ended")
+                    raise _failure(self.client, message) from message
+                if kind == "end":
+                    self.client._drop_stream(self)
+                    raise NodeFailure(self.client.name, "step stream ended")
                 self.buffer[self.received] = message
                 self.received += 1
             return self.buffer.pop(number)
@@ -191,7 +239,7 @@ class _StepFuture:
             reply = self.future.result()
         except grpc.RpcError as error:
             self.adapter._sent = None                  # resend everything next time
-            raise RuntimeError(f"{self.adapter.name} on {self.adapter.client.name}: {error.details()}") from error
+            raise _failure(self.adapter.client, error) from error
         return self.adapter._reply_to_result(reply)
 
 
@@ -199,16 +247,19 @@ class _SharedBatch:
     def __init__(self, future, adapters: list["RemoteAdapter"], started: float) -> None:
         self.future, self.adapters, self.started = future, adapters, started
         self._reply = None
+        self._error: Exception | None = None
 
     def reply(self):
+        if self._error is not None:                    # every adapter of the batch gets the same failure at once
+            raise self._error
         if self._reply is None:
             try:
                 self._reply = self.future.result()
             except (grpc.RpcError, RuntimeError) as error:
                 for adapter in self.adapters:
                     adapter._sent = None
-                details = error.details() if isinstance(error, grpc.RpcError) else str(error)
-                raise RuntimeError(f"step on {self.adapters[0].client.name}: {details}") from error
+                self._error = _failure(self.adapters[0].client, error) if isinstance(error, grpc.RpcError) else error
+                raise self._error from error
             elapsed = time.perf_counter() - self.started
             for adapter in self.adapters:
                 adapter.wire_seconds += elapsed / len(self.adapters)

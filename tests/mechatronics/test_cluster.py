@@ -318,3 +318,65 @@ def test_cluster_run_resumes_from_checkpoint(tmp_path, monkeypatch):
             service.close_all()
     assert {k: v for k, v in resumed.items() if isinstance(v, float)} == \
         {k: v for k, v in full.items() if isinstance(v, float)}
+
+
+@pytest.mark.parametrize("target", ["auto", "local"])
+def test_node_failover_moves_instances_and_matches(tmp_path, monkeypatch, target):
+    """Node b dies mid-run: its instances move (to node a, or into this process), the run rolls back to the last
+    capture and replays; the rows come out once each and equal an undisturbed run."""
+    import yaml
+    from embeddyn.mechatronics.factory import build_adapters
+    from embeddyn.mechatronics.model import MechatronicProject
+    from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
+
+    raw = yaml.safe_load(EXAMPLE.read_text())
+    raw["duration_seconds"] = 0.06
+    for spec in raw["instances"].values():
+        if spec["options"].get("backend") == "gpu-ensemble":
+            spec["options"].update(count=100, device="numpy")
+
+    def project(document):
+        return MechatronicProject.from_mapping(copy.deepcopy(document), EXAMPLE.parent, "hall")
+
+    local = copy.deepcopy(raw)
+    local.pop("cluster")
+    local["scheduler"] = {"parallel": True}
+    reference = CoSimulationOrchestrator(project(local), build_adapters(project(local))).run()
+
+    servers = {}
+    nodes = {}
+    for name in ("a", "b"):
+        service = nd.NodeService(name=name, cache_dir=tmp_path / name, simulators=["python", "gpu-ensemble"])
+        server, port = nd.build_server(service, "127.0.0.1:0", token=TOKEN)
+        server.start()
+        servers[name] = (server, service)
+        nodes[name] = {"address": f"127.0.0.1:{port}", "token_env": "TEST_NODE_TOKEN", "step_timeout": 2}
+    monkeypatch.setenv("TEST_NODE_TOKEN", TOKEN)
+    raw["cluster"]["nodes"] = nodes
+    raw["cluster"]["failover"] = {"interval_steps": 20, "to": target}
+    placed_project = project(raw)
+    adapters, session = place_adapters(placed_project, build_adapters(placed_project))
+    on_b = sorted(name for name, a in session.assignments.items() if a.node == "b")
+    assert on_b
+    orchestrator = CoSimulationOrchestrator(placed_project, adapters)
+    rows = []
+    try:
+        for row in orchestrator.iterate():
+            rows.append(row)
+            if len(rows) == 31:                        # between captures at steps 20 and 40
+                servers["b"][0].stop(0)
+                servers["b"][1].close_all()
+    finally:
+        session.close()
+        servers["a"][0].stop(0)
+        servers["a"][1].close_all()
+    assert len(orchestrator.failovers) == 1
+    record = orchestrator.failovers[0]
+    assert record["node"] == "b" and record["rolled_back_to"] == pytest.approx(0.02)
+    assert {session.assignments[name].node for name in on_b} == {"a" if target == "auto" else "local"}
+    assert [r["time"] for r in rows] == [r["time"] for r in reference]
+    for got, want in zip(rows, reference):
+        for key, value in want.items():
+            if isinstance(value, float):
+                assert got[key] == pytest.approx(value, rel=1e-12, abs=1e-12), key
+    assert session.report()["__failover__"][0]["node"] == "b"
