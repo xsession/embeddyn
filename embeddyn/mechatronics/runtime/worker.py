@@ -53,6 +53,13 @@ def _worker_main(connection, spec: AdapterWorkerSpec) -> None:
                     result = adapter.restore(request.get("state"))
                 elif command == "stop":
                     result = adapter.stop()
+                elif command == "events_info":
+                    topics = getattr(adapter, "subscribed_topics", None)
+                    result = {"receive": callable(getattr(adapter, "receive_events", None)),
+                              "topics": sorted(topics) if topics is not None else None}
+                elif command == "receive_events":
+                    deliver = getattr(adapter, "receive_events", None)
+                    result = deliver(request["events"]) if deliver is not None else None
                 else:
                     raise ValueError(f"unknown worker command: {command}")
                 connection.send({"ok": True, "result": result})
@@ -110,6 +117,13 @@ class ProcessAdapterProxy(SimulatorAdapter):
     def step(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, float]) -> StepResult:
         result = self._request("step", time_seconds=time_seconds, step_seconds=step_seconds, inputs=dict(inputs))
         return StepResult(dict(result["outputs"]), result.get("diagnostics"))
+
+    def events_info(self) -> dict[str, Any]:
+        """Whether the adapter in the worker takes events, and on which topics (None: all)."""
+        return dict(self._request("events_info"))
+
+    def receive_events(self, events: list[Any]) -> None:
+        self._request("receive_events", events=list(events))
 
     def stop(self) -> None:
         if self._process is None:

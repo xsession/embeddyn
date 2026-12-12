@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import queue
 import threading
 import time
 import uuid
@@ -44,12 +45,27 @@ class NodeClient:
         self._info = None
         self._files: dict[str, str] = {}
         self._lock = threading.Lock()
+        self._stream: _StepStream | None = None
 
     def call(self, method: str, request, timeout: float | None = None):
         return self._calls[method](request, timeout=timeout or self.timeout, metadata=self.metadata)
 
     def future(self, method: str, request, timeout: float | None = None):
         return self._calls[method].future(request, timeout=timeout or self.timeout, metadata=self.metadata)
+
+    def stream_batch(self, batch) -> "_StreamReply":
+        """Send a StepBatch on the node's step stream (opened on first use); the reply comes back in order."""
+        with self._lock:
+            if self._stream is None:
+                self._stream = _StepStream(self)
+            stream = self._stream
+        return stream.send(batch)
+
+    def _drop_stream(self, stream: "_StepStream") -> None:
+        with self._lock:
+            if self._stream is stream:
+                self._stream = None
+        stream.close()
 
     def info(self, refresh: bool = False):
         if self._info is None or refresh:
@@ -94,7 +110,66 @@ class NodeClient:
             return 0
 
     def close(self) -> None:
+        if self._stream is not None:
+            self._stream.close()
+            self._stream = None
         self.channel.close()
+
+
+class _StepStream:
+    """One bidirectional StepManyStream: batches go out as they are sent, replies are read in the same order."""
+
+    def __init__(self, client: NodeClient) -> None:
+        self.client = client
+        self.requests: queue.Queue = queue.Queue()
+        self.replies = client._calls["StepManyStream"](self._generate(), metadata=client.metadata)
+        self.sent = 0
+        self.received = 0
+        self.buffer: dict[int, Any] = {}
+        self.lock = threading.Lock()
+
+    def _generate(self):
+        while True:
+            item = self.requests.get()
+            if item is None:
+                return
+            yield item
+
+    def send(self, batch) -> "_StreamReply":
+        with self.lock:
+            number = self.sent
+            self.sent += 1
+        self.requests.put(batch)
+        return _StreamReply(self, number)
+
+    def reply(self, number: int):
+        with self.lock:
+            while number not in self.buffer:
+                try:
+                    message = next(self.replies)
+                except grpc.RpcError as error:
+                    self.client._drop_stream(self)
+                    raise RuntimeError(f"step on {self.client.name}: {error.details()}") from error
+                except StopIteration:
+                    self.client._drop_stream(self)
+                    raise RuntimeError(f"step stream to {self.client.name} ended")
+                self.buffer[self.received] = message
+                self.received += 1
+            return self.buffer.pop(number)
+
+    def close(self) -> None:
+        self.requests.put(None)
+        cancel = getattr(self.replies, "cancel", None)
+        if cancel is not None:
+            cancel()
+
+
+class _StreamReply:
+    def __init__(self, stream: _StepStream, number: int) -> None:
+        self.stream, self.number = stream, number
+
+    def result(self):
+        return self.stream.reply(self.number)
 
 
 def info_dict(info) -> dict[str, Any]:
@@ -129,10 +204,11 @@ class _SharedBatch:
         if self._reply is None:
             try:
                 self._reply = self.future.result()
-            except grpc.RpcError as error:
+            except (grpc.RpcError, RuntimeError) as error:
                 for adapter in self.adapters:
                     adapter._sent = None
-                raise RuntimeError(f"step on {self.adapters[0].client.name}: {error.details()}") from error
+                details = error.details() if isinstance(error, grpc.RpcError) else str(error)
+                raise RuntimeError(f"step on {self.adapters[0].client.name}: {details}") from error
             elapsed = time.perf_counter() - self.started
             for adapter in self.adapters:
                 adapter.wire_seconds += elapsed / len(self.adapters)
@@ -168,6 +244,8 @@ class RemoteAdapter(SimulatorAdapter):
         self.name = f"{instance or class_name}@{client.name}"
         self.handle: str | None = None
         self._capabilities: dict[str, bool] | None = None
+        self._events_info: dict[str, Any] = {"receive": False, "topics": []}
+        self._outbox: list[dict[str, Any]] = []        # events for the node, sent with the next step
         self._sent: dict[str, Any] | None = None       # inputs the node has, for sending only changes
         self.round_trips = 0
         self.wire_seconds = 0.0                        # time spent in step round trips
@@ -180,7 +258,10 @@ class RemoteAdapter(SimulatorAdapter):
             module=self.module, class_name=self.class_name, kwargs_json=pb.dumps(self.kwargs), gpu=self.gpu,
             isolate=self.isolate, name=self.instance, session=self.session))
         self.handle = reply.handle
+        if reply.name:                                 # recorded events name their source like a local run
+            self.name = reply.name
         self._capabilities = pb.loads(reply.capabilities_json) or {}
+        self._events_info = pb.loads(reply.events_json) or {"receive": False, "topics": []}
 
     def _call(self, command: str, **payload: Any) -> Any:
         self.open()
@@ -212,6 +293,9 @@ class RemoteAdapter(SimulatorAdapter):
         request.inputs.update(numbers)
         if other:
             request.inputs_json = pb.dumps(other)
+        if self._outbox:
+            request.events_json = pb.dumps(self._outbox)
+            self._outbox = []
         self._sent = dict(inputs)
         return request
 
@@ -221,7 +305,7 @@ class RemoteAdapter(SimulatorAdapter):
         return StepResult(outputs, pb.loads(reply.diagnostics_json))
 
     def step(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, Any]) -> StepResult:
-        return self.step_async(time_seconds, step_seconds, inputs).result()
+        return RemoteAdapter.step_batch([(self, time_seconds, step_seconds, inputs)])[0].result()
 
     def step_async(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, Any]) -> _StepFuture:
         self.open()
@@ -239,10 +323,8 @@ class RemoteAdapter(SimulatorAdapter):
 
     @staticmethod
     def step_batch(items: list[tuple["RemoteAdapter", float, float, Mapping[str, Any]]]) -> list["_BatchItem"]:
-        """Step several adapters of one node in one round trip; the node runs them in parallel."""
-        if len(items) == 1:
-            adapter, t, h, inputs = items[0]
-            return [adapter.step_async(t, h, inputs)]
+        """Step several adapters of one node in one round trip on the node's step stream; the node runs them
+        in parallel."""
         client = items[0][0].client
         batch = pb.StepBatch()
         for adapter, t, h, inputs in items:
@@ -250,12 +332,26 @@ class RemoteAdapter(SimulatorAdapter):
             batch.steps.append(adapter._request(t, h, inputs))
             adapter.round_trips += 1
         started = time.perf_counter()
-        future = client.future("StepMany", batch)
+        future = client.stream_batch(batch)
         shared = _SharedBatch(future, [item[0] for item in items], started)
         return [_BatchItem(shared, index) for index in range(len(items))]
 
     def _account(self, started: float) -> None:
         self.wire_seconds += time.perf_counter() - started
+
+    @property
+    def subscribed_topics(self) -> set[str] | None:
+        """Topics the adapter on the node takes (None: every topic); empty when it takes no events."""
+        self.open()
+        if not self._events_info.get("receive"):
+            return set()
+        topics = self._events_info.get("topics")
+        return None if topics is None else set(topics)
+
+    def receive_events(self, events: list[Any]) -> None:
+        """Queue events for the node; they travel with the next step, so they cost no extra round trip."""
+        if self._events_info.get("receive"):
+            self._outbox.extend(pb.event_dicts(events))
 
     def stop(self) -> None:
         if self.handle is None:

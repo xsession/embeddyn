@@ -12,8 +12,8 @@ CPU cores.
 ```mermaid
 flowchart LR
   run["embeddyn mechatronics run<br/>(couplings, signals, telemetry)"]
-  run -- "gRPC StepMany per instant" --> a["node a<br/>Renode, Python plants"]
-  run -- "gRPC StepMany per instant" --> b["node b<br/>GPU ensembles on 2 GPUs"]
+  run -- "gRPC stream, one batch per instant" --> a["node a<br/>Renode, Python plants"]
+  run -- "gRPC stream, one batch per instant" --> b["node b<br/>GPU ensembles on 2 GPUs"]
   run -- in process --> s["local instances"]
 ```
 
@@ -63,6 +63,10 @@ instances:
 | `requires` | for `node: auto`: `simulators`, `labels`, `gpu: true`, `min_memory_gb` |
 | `kwargs` | constructor arguments that differ on the node (executables, install paths) |
 | `weight` | how much load the instance adds when spreading `auto` instances (default 1) |
+
+Events reach adapters on nodes as they reach local ones. CAN frames, radio packets and UART traffic travel with
+the next step message, so they cost no extra round trip. The CANopen/BLE/Wi-Fi example with its boards spread
+over two nodes records the same frames, in the same order, as a local run.
 
 Files that the adapters' arguments name (firmware ELFs, netlists, FMUs, single-file Python plants) are uploaded once
 per content and kept in the node's cache by SHA-256. Installed tools (Renode, ngspice, Webots) must exist on the node;
@@ -125,25 +129,26 @@ orders the activations.
 
 `examples/mechatronics/cluster/conveyor-hall.yaml` runs four conveyor lines (Python plants) on nodes `a` and `b`,
 two fleets of 20,000 drives as GPU ensembles (one per node, on different GPUs), and the supervisor locally. These
-figures were measured on one laptop (12 threads, GTX 1050 Ti and Tesla V100) with both nodes on loopback:
+figures are the best of three runs on one laptop (12 threads, GTX 1050 Ti and Tesla V100), with both nodes on
+loopback:
 
 | Case (1 ms macro step) | local, parallel | cluster, 2 nodes |
 |---|---|---|
-| light plants (10 RK4 substeps each) | 2.3 ms per step | 3.3 ms per step |
-| heavy plants (100 RK4 substeps each) | 21 ms per step | 7.4 ms per step (×2.9) |
+| light lines (10 RK4 substeps per step) | 3.2 ms per step | 3.2 ms per step |
+| heavy lines (100 RK4 substeps per step) | 6.0 ms per step | 5.0 ms per step |
 
-A gRPC round trip costs about 0.6 ms on loopback, and the nodes are stepped together, so the cost is paid once per
-instant, not once per adapter. Light systems run faster in one process. A cluster pays off when the adapters of one
-instant together need more cores, memory or GPUs than one machine has, or more than one Python interpreter can give
-(the plants on different nodes do not share a GIL). On the V100, a 100,000-instance ensemble takes about 2 ms per
-step: 0.8 ms in the kernel, the rest in statistics.
+Each node keeps one bidirectional gRPC stream open (`StepManyStream`), and all its adapters due at an instant
+travel in one message. A round trip costs about 0.3 ms on loopback, once per node and instant, not once per
+adapter. On a single machine the nodes share its cores and GPUs, so a cluster there mostly costs nothing and gains
+little. It pays off when the adapters of one instant need more cores, memory or GPUs than one machine has, or
+more than one Python interpreter can give: plants on different nodes, or with `isolate: true`, do not share a
+GIL. On the V100, a 100,000-instance ensemble takes about 2 ms per step: 0.8 ms in the kernel, the rest in
+statistics.
 
 ## Limits
 
-- Events (`receive_events`) are not forwarded to adapters on nodes yet. Event-driven adapters (CAN, radio) stay
-  local.
 - A node that stops mid-run fails the run. There is no migration. Checkpoints (`--checkpoint-interval`) work, and
   remote adapters checkpoint like local ones.
 - Python plants are staged as single files. Plants that import their own modules need them installed on the node.
-- Real time: the round trip sets a floor on the macro step. Below about 2 ms, keep tightly coupled loops on one
+- Real time: the round trip sets a floor on the macro step. Below about 1 ms, keep tightly coupled loops on one
   node or local.

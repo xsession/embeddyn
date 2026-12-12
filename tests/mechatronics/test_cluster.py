@@ -226,3 +226,95 @@ def test_cluster_run_matches_local_parallel_run(tmp_path, monkeypatch):
     assert report["line1"]["round_trips"] == 50
     # the plant file was staged to the nodes (stage_files: true)
     assert any(p.name == "line_plants.py" for p in (tmp_path / "a").rglob("*.py"))
+
+
+def test_event_traffic_crosses_nodes_unchanged(tmp_path, monkeypatch):
+    """The CANopen/BLE/Wi-Fi example with its boards on two nodes: same frames, same order, same end state."""
+    import yaml
+    from embeddyn.mechatronics.factory import build_adapters
+    from embeddyn.mechatronics.model import MechatronicProject
+    from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
+
+    example = EXAMPLE.parents[1] / "multiboard-canopen-ble.yaml"
+    raw = yaml.safe_load(example.read_text())
+    raw["duration_seconds"] = 0.3
+    raw.setdefault("scheduler", {})["parallel"] = True
+
+    def run(document):
+        project = MechatronicProject.from_mapping(copy.deepcopy(document), example.parent, "multiboard")
+        adapters, session = place_adapters(project, build_adapters(project))
+        try:
+            rows = CoSimulationOrchestrator(project, adapters).run()
+        finally:
+            if session is not None:
+                session.close()
+        events = [(e["time_seconds"], e["topic"], e["source"], yaml.safe_dump(e["payload"]))
+                  for r in rows for e in r.get("__events__", [])]
+        return rows[-1], events
+
+    expected_final, expected_events = run(raw)
+    servers, nodes = [], {}
+    for name in ("a", "b"):
+        service = nd.NodeService(name=name, cache_dir=tmp_path / name, simulators=["python"])
+        server, port = nd.build_server(service, "127.0.0.1:0", token=TOKEN)
+        server.start()
+        servers.append((server, service))
+        nodes[name] = {"address": f"127.0.0.1:{port}", "token_env": "TEST_NODE_TOKEN"}
+    monkeypatch.setenv("TEST_NODE_TOKEN", TOKEN)
+    raw["cluster"] = {"nodes": nodes}
+    placement = {"master": "a", "axis": "a", "can": "b", "sensor": "b", "gateway": "b"}
+    for name, node_name in placement.items():
+        raw["instances"][name]["placement"] = {"node": node_name}
+    try:
+        final, events = run(raw)
+    finally:
+        for server, service in servers:
+            server.stop(0)
+            service.close_all()
+    assert len(expected_events) > 200
+    assert events == expected_events
+    assert {k: v for k, v in final.items() if k != "__events__"} == \
+        {k: v for k, v in expected_final.items() if k != "__events__"}
+
+
+def test_cluster_run_resumes_from_checkpoint(tmp_path, monkeypatch):
+    import yaml
+    from embeddyn.mechatronics.factory import build_adapters
+    from embeddyn.mechatronics.model import MechatronicProject
+    from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
+    from embeddyn.mechatronics.runtime import CheckpointManager
+
+    raw = yaml.safe_load(EXAMPLE.read_text())
+    raw["duration_seconds"] = 0.04
+    for spec in raw["instances"].values():
+        if spec["options"].get("backend") == "gpu-ensemble":
+            spec["options"].update(count=100, device="numpy")
+    servers, nodes = [], {}
+    for name in ("a", "b"):
+        service = nd.NodeService(name=name, cache_dir=tmp_path / name, simulators=["python", "gpu-ensemble"])
+        server, port = nd.build_server(service, "127.0.0.1:0", token=TOKEN)
+        server.start()
+        servers.append((server, service))
+        nodes[name] = {"address": f"127.0.0.1:{port}", "token_env": "TEST_NODE_TOKEN"}
+    monkeypatch.setenv("TEST_NODE_TOKEN", TOKEN)
+    raw["cluster"]["nodes"] = nodes
+
+    def run(**kwargs):
+        project = MechatronicProject.from_mapping(copy.deepcopy(raw), EXAMPLE.parent, "hall")
+        adapters, session = place_adapters(project, build_adapters(project))
+        try:
+            return CoSimulationOrchestrator(project, adapters).run(**kwargs)[-1]
+        finally:
+            session.close()
+
+    try:
+        manager = CheckpointManager(tmp_path / "checkpoints")
+        full = run(checkpoint_manager=manager, checkpoint_interval_seconds=0.02)
+        checkpoint = sorted((tmp_path / "checkpoints").glob("*.json"))[0]
+        resumed = run(resume_from=checkpoint)
+    finally:
+        for server, service in servers:
+            server.stop(0)
+            service.close_all()
+    assert {k: v for k, v in resumed.items() if isinstance(v, float)} == \
+        {k: v for k, v in full.items() if isinstance(v, float)}

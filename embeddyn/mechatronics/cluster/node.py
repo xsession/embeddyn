@@ -125,6 +125,8 @@ class NodeService:
                 hosted.inputs.pop(key, None)
             hosted.inputs.update(pb.join_values(request.inputs, request.inputs_json))
             started = time.perf_counter()
+            if request.events_json:
+                hosted.adapter.receive_events(pb.event_objects(pb.loads(request.events_json)))
             result = hosted.adapter.step(request.time_seconds, request.step_seconds, hosted.inputs)
             elapsed = time.perf_counter() - started
             hosted.steps += 1
@@ -190,7 +192,8 @@ class NodeService:
             capabilities = adapter.capabilities()
         except Exception:  # noqa: BLE001
             capabilities = {}
-        return pb.OpenReply(handle=handle, name=str(getattr(adapter, "name", "")), capabilities_json=pb.dumps(capabilities))
+        return pb.OpenReply(handle=handle, name=str(getattr(adapter, "name", "")), capabilities_json=pb.dumps(capabilities),
+                            events_json=pb.dumps(_events_info(adapter)))
 
     def Call(self, request, context):
         hosted = self._get(request.handle, context)
@@ -237,14 +240,24 @@ class NodeService:
 
     def StepMany(self, request, context):
         hosted = [self._get(step.handle, context) for step in request.steps]
-        jobs = [self.pool.submit(self._step, item, step) for item, step in zip(hosted, request.steps)]
         reply = pb.StepBatchReply()
+        if len(hosted) == 1:                           # no thread hop for a lone adapter
+            try:
+                reply.steps.append(self._step(hosted[0], request.steps[0]))
+            except Exception as error:  # noqa: BLE001
+                context.abort(grpc.StatusCode.INTERNAL, f"step failed: {error}\n{traceback.format_exc(limit=6)}")
+            return reply
+        jobs = [self.pool.submit(self._step, item, step) for item, step in zip(hosted, request.steps)]
         try:
             for job in jobs:
                 reply.steps.append(job.result())
         except Exception as error:  # noqa: BLE001
             context.abort(grpc.StatusCode.INTERNAL, f"step failed: {error}")
         return reply
+
+    def StepManyStream(self, request_iterator, context):
+        for batch in request_iterator:
+            yield self.StepMany(batch, context)
 
     def StepStream(self, request_iterator, context):
         for request in request_iterator:
@@ -315,6 +328,15 @@ class NodeService:
             except Exception:  # noqa: BLE001
                 pass
         self.pool.shutdown(wait=False)
+
+
+def _events_info(adapter: Any) -> dict[str, Any]:
+    info = getattr(adapter, "events_info", None)       # process-isolated: ask the worker
+    if info is not None:
+        return info()
+    topics = getattr(adapter, "subscribed_topics", None)
+    return {"receive": callable(getattr(adapter, "receive_events", None)),
+            "topics": sorted(topics) if topics is not None else None}
 
 
 def _version() -> str:

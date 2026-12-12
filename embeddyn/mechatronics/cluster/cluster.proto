@@ -42,6 +42,7 @@ message OpenReply {
   string handle = 1;
   string name = 2;
   string capabilities_json = 3;
+  string events_json = 4;   // {"receive": bool, "topics": [...] or null}: what the adapter subscribes to
 }
 
 message CallRequest {
@@ -62,6 +63,7 @@ message StepRequest {
   string inputs_json = 5;   // values that are not numbers
   bool full = 6;            // the inputs are the complete set, not changes
   repeated string removed = 7;
+  string events_json = 8;   // events for the adapter, delivered before it steps
 }
 
 message StepReply {
@@ -111,6 +113,7 @@ service Node {
   rpc Step(StepRequest) returns (StepReply);
   rpc StepMany(StepBatch) returns (StepBatchReply);          // several adapters of this node, in parallel
   rpc StepStream(stream StepRequest) returns (stream StepReply);
+  rpc StepManyStream(stream StepBatch) returns (stream StepBatchReply);  // what runs use: one stream per node
   rpc HasFile(HasFileRequest) returns (FileReply);           // empty path: not cached
   rpc PutFile(stream FileChunk) returns (FileReply);
   rpc Close(CloseRequest) returns (CloseReply);

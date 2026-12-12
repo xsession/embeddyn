@@ -62,6 +62,7 @@ message OpenReply {
   string handle = 1;
   string name = 2;
   string capabilities_json = 3;
+  string events_json = 4;   // {"receive": bool, "topics": [...] or null}: what the adapter subscribes to
 }
 
 message CallRequest {
@@ -82,6 +83,7 @@ message StepRequest {
   string inputs_json = 5;   // values that are not numbers
   bool full = 6;            // the inputs are the complete set, not changes
   repeated string removed = 7;
+  string events_json = 8;   // events for the adapter, delivered before it steps
 }
 
 message StepReply {
@@ -131,6 +133,7 @@ service Node {
   rpc Step(StepRequest) returns (StepReply);
   rpc StepMany(StepBatch) returns (StepBatchReply);          // several adapters of this node, in parallel
   rpc StepStream(stream StepRequest) returns (stream StepReply);
+  rpc StepManyStream(stream StepBatch) returns (stream StepBatchReply);  // what runs use: one stream per node
   rpc HasFile(HasFileRequest) returns (FileReply);           // empty path: not cached
   rpc PutFile(stream FileChunk) returns (FileReply);
   rpc Close(CloseRequest) returns (CloseReply);
@@ -210,6 +213,7 @@ METHODS: dict[str, tuple[type, type, bool, bool]] = {
     "Step": (StepRequest, StepReply, False, False),
     "StepMany": (StepBatch, StepBatchReply, False, False),
     "StepStream": (StepRequest, StepReply, True, True),
+    "StepManyStream": (StepBatch, StepBatchReply, True, True),
     "HasFile": (HasFileRequest, FileReply, False, False),
     "PutFile": (FileChunk, FileReply, True, False),
     "Close": (CloseRequest, CloseReply, False, False),
@@ -225,7 +229,13 @@ def dumps(value: Any) -> str:
 
 
 def loads(text: str) -> Any:
-    return None if not text else json.loads(text)
+    return None if not text else json.loads(text, object_hook=_json_object)
+
+
+def _json_object(value: dict) -> Any:
+    if len(value) == 1 and "__bytes__" in value:
+        return bytes.fromhex(value["__bytes__"])
+    return value
 
 
 def _json_default(value: Any) -> Any:
@@ -234,8 +244,8 @@ def _json_default(value: Any) -> Any:
         return tolist()
     if isinstance(value, (set, tuple)):
         return list(value)
-    if isinstance(value, bytes):
-        return value.hex()
+    if isinstance(value, (bytes, bytearray)):
+        return {"__bytes__": bytes(value).hex()}
     return str(value)
 
 
@@ -261,6 +271,17 @@ def join_values(numbers: Mapping[str, float], other_json: str) -> dict[str, Any]
     if extra:
         result.update(extra)
     return result
+
+
+def event_dicts(events) -> list[dict[str, Any]]:
+    return [{"time_seconds": e.time_seconds, "sequence": e.sequence, "topic": e.topic, "payload": e.payload,
+             "source": e.source} for e in events]
+
+
+def event_objects(items) -> list[Any]:
+    from ..runtime.events import RuntimeEvent
+    return [RuntimeEvent(float(i["time_seconds"]), int(i.get("sequence", 0)), str(i["topic"]), i.get("payload"),
+                         i.get("source")) for i in items or ()]
 
 
 def write_proto_file(path: str | None = None) -> str:
