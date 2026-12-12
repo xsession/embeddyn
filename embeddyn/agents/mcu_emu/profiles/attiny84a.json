@@ -1,0 +1,69 @@
+{
+  "name": "attiny84a",
+  "description": "Microchip ATtiny84A (also ATtiny24(A)/44(A)/84), 8 KB flash, 512 B SRAM, 512 B EEPROM: XC8's avr-gcc with the ATtiny device pack, Renode CPU.AVR core (AVRe), native avr-gdb debugging",
+  "env_defaults": {
+    "AVR_BIN": "/opt/microchip/xc8/avr/bin",
+    "ATTINY_DFP": "/opt/microchip/ATtiny_DFP",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${AVR_BIN}/avr-gcc",
+    "cflags": [
+      "-mmcu=attiny84a",
+      "-DF_CPU=8000000UL",
+      "-O1",
+      "-g",
+      "-std=gnu99",
+      "-B${ATTINY_DFP}/gcc/dev/attiny84a",
+      "-isystem",
+      "${ATTINY_DFP}/include",
+      "-DTINY_CLASSIC",
+      "-DEXTINT_PORT=B",
+      "-DEXTINT_BIT=2",
+      "-I${RENODE_ROOT}/tools/avr/baremetal"
+    ],
+    "objcopy": "${AVR_BIN}/avr-objcopy",
+    "objdump": "${AVR_BIN}/avr-objdump",
+    "notes": "MPLAB XC8's avr-gcc (AVR_BIN=<xc8>/avr/bin; its free mode has no -Os) with Microchip's unpacked ATtiny_DFP (ATTINY_DFP). Debian's and Arduino's avr-gcc build this part too, without -B and -isystem. tools/avr/baremetal/avr_test.h in the Renode tree is a small UART/timer/ADC/LED layer for all AVR register families; its test programs run with tools/avr/baremetal/run_tests.py."
+  },
+  "files": {
+    "examples": "${RENODE_ROOT}/tools/avr/baremetal"
+  },
+  "image": {
+    "base": "0x000000",
+    "loader": "sysbus LoadELF @{elf}",
+    "notes": "load the ELF (its .data image sits behind .text in flash; .eeprom sections are not loaded: use 'eeprom LoadFile' or 'eeprom Poke')."
+  },
+  "memory": {
+    "flash": [
+      "0x000000",
+      "0x001FFF"
+    ],
+    "sram": [
+      "0x800060",
+      "0x80025F"
+    ],
+    "io": [
+      "0x800000",
+      "0x80005F"
+    ],
+    "shadow_peripherals": [
+      "0x80F000",
+      "0x80F4FF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/microchip/attiny84a.repl",
+    "pc_command": "cpu PC",
+    "uart": null,
+    "notes": "Peripherals: 16-bit Timer1, USI; GPIO, external and pin-change interrupts, watchdog. No USART: the test programs print with a software UART on PB0/PB1; put a 'Parts.PinUART' on those pins to read it (SOFT_UART in tools/avr/baremetal/run_tests.py). The models sit in a hidden block at data 0xF000 and the part's registers forward to them. Docs: tools/avr/README.md in the Renode tree."
+  },
+  "debug": {
+    "gdb": "avr-gdb",
+    "renode": "avr-gdb (GDB 15 from embeddyn tools/gdb-mcu/build.sh with TARGETS=avr, tested; the Arduino toolchain's avr-gdb 7.8 stops with an internal error on 'continue' because Renode offers reverse execution) against Renode's GDB server: 'machine StartGdbServer 3333 true' after loading the platform and the ELF, then 'target remote :3333'. Addresses as avr-gdb uses them: program memory 0x000000 (bytes), data space 0x800000 + address (SRAM, I/O registers), so 'x/4xb 0x800100', 'p/x PORTB'-style register reads by address, watchpoints on variables. Registers: r0-r31, SREG, SP, PC2 (byte address; $pc shows the same). VS Code: examples/avr/launch.json (cortex-debug, targetCore custom, servertype external).",
+    "hardware": "Not hardware-verified. debugWIRE (RESET pin, DWEN fuse): embeddyn's OpenOCD fork has a native avr8 target: tcl/interface/microchip/avr8-edbg.cfg (EDBG CMSIS-DAP probes: Atmel-ICE, PICkit 4/SNAP in AVR mode) with tcl/target/microchip/avr8.cfg gives an avr-gdb server. See docs/targets/microchip_avr_support.md there and examples/avr/README.md."
+  },
+  "reference": {
+    "simulator": "GDB's own AVR simulator (sim/avr, 'target sim' in an avr-gdb built with --enable-sim) as an instruction-level oracle; tools/avr/run_isa.sh in the Renode tree compares the core against host-compiled C."
+  }
+}

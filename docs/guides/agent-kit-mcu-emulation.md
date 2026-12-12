@@ -54,7 +54,8 @@ The agent kit packages that workflow so that an agent running a 27B-class open m
   with the PIT and interrupt arbitration, GPT, QSM with SCI and QSPI), the ATmega328P, ATmega32U4, ATmega2560,
   ATmega644P, ATmega1284P, ATmega16, ATmega32 and ATmega4809 (`atmega*`: avr-gcc/avr-libc in `AVR_BIN`, the test
   programs and `avr_test.h` in `tools/avr/baremetal/`; data symbols are read at 0x800000 + address; avr-gdb debugging
-  in `examples/avr/`), plus an STM32L476 example for
+  in `examples/avr/`), the ATtiny85, ATtiny84A, ATtiny861, ATtiny2313A, ATtiny10, ATtiny202, ATtiny1614 and
+  ATtiny3227 (`attiny*`: XC8's avr-gcc in `AVR_BIN` and Microchip's ATtiny device pack in `ATTINY_DFP`), plus an STM32L476 example for
   SVD-described parts. Add your own in `$MCU_EMU_PROFILES`.
 
 ## Install
