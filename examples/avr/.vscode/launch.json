@@ -1,0 +1,33 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "ATmega (Renode)",
+            "type": "cortex-debug",
+            "request": "attach",
+            "servertype": "external",
+            "targetCore": "custom",
+            "gdbTarget": "localhost:3333",
+            "executable": "${workspaceFolder}/build/firmware.elf",
+            "gdbPath": "${workspaceFolder}/gdb.sh",
+            "toolchainPrefix": "avr",
+            "runToEntryPoint": "main",
+            "preLaunchTask": "renode: gdb server",
+            "postDebugTask": "renode: stop",
+            "showDevDebugOutput": "none"
+        },
+        {
+            "name": "ATmega (hardware: dw-gdbserver / AVaRICE on :2000, NOT hardware-verified)",
+            "type": "cortex-debug",
+            "request": "attach",
+            "servertype": "external",
+            "targetCore": "custom",
+            "gdbTarget": "localhost:2000",
+            "executable": "${workspaceFolder}/build/firmware.elf",
+            "gdbPath": "${workspaceFolder}/gdb.sh",
+            "toolchainPrefix": "avr",
+            "runToEntryPoint": "main",
+            "showDevDebugOutput": "none"
+        }
+    ]
+}

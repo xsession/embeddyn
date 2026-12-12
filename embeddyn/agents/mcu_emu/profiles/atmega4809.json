@@ -1,0 +1,62 @@
+{
+  "name": "atmega4809",
+  "description": "Microchip ATmega4809 (megaAVR 0-series, Nano Every / Uno WiFi Rev2, 48 KB flash, 6 KB SRAM; the 4808/3209/3208/1609/1608/809/808 platforms are the same family): avr-gcc/avr-libc, Renode CPU.AVR core (AVRxt, cycle-exact), native avr-gdb debugging",
+  "env_defaults": {
+    "AVR_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${AVR_BIN}/avr-gcc",
+    "cflags": [
+      "-mmcu=atmega4809",
+      "-DF_CPU=16000000UL",
+      "-Os",
+      "-g",
+      "-std=gnu99",
+      "-I${RENODE_ROOT}/tools/avr/baremetal"
+    ],
+    "objcopy": "${AVR_BIN}/avr-objcopy",
+    "objdump": "${AVR_BIN}/avr-objdump",
+    "notes": "Any avr-gcc with avr-libc (Debian/Ubuntu gcc-avr + avr-libc, or the Arduino AVR core's toolchain: AVR_BIN=<arduino data>/packages/arduino/tools/avr-gcc/<version>/bin). tools/avr/baremetal/avr_test.h in the Renode tree is a small UART/timer/ADC/LED layer for all three megaAVR register families; its test programs (blink, uart_echo, timer_irq, adc, eeprom, extint, twi_spi, watchdog) run with tools/avr/baremetal/run_tests.py. Arduino sketches build and run with tools/avr/examples/run_examples.py."
+  },
+  "files": {
+    "examples": "${RENODE_ROOT}/tools/avr/baremetal"
+  },
+  "image": {
+    "base": "0x000000",
+    "loader": "sysbus LoadELF @{elf}",
+    "notes": "load the ELF (its .data image sits behind .text in flash; .eeprom sections are not loaded: use 'eeprom LoadFile' or 'eeprom Poke')."
+  },
+  "memory": {
+    "flash": [
+      "0x000000",
+      "0x00BFFF"
+    ],
+    "sram": [
+      "0x802800",
+      "0x803FFF"
+    ],
+    "io": [
+      "0x800000",
+      "0x803FFF"
+    ],
+    "flash_in_data_space": [
+      "0x804000",
+      "0x80FFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/microchip/atmega4809.repl",
+    "pc_command": "cpu PC",
+    "uart": "usart0",
+    "notes": "megaAVR 0-series (AVRxt core: own cycle counts, no SREG.I clear on entry, LVL0EX): PORT/VPORT with PINnCTRL interrupts, TCA0 (single and split), TCB0-3 (periodic, 8-bit PWM), USART0-3, SPI0, TWI0 host, ADC0 with VREF, NVMCTRL with EEPROM, signature row, CPUINT, CLKCTRL (write CLKCTRL.MCLKCTRLB = 0 for 16 MHz), RSTCTRL, WDT (period reset with RSTFR.WDRF). Storage only: RTC, EVSYS, CCL, AC0, BOD, CRCSCAN. The x08 parts have no PORTB/PORTE/USART3/TCB3. Note: avr-libc 2.0's wdt_enable() writes period 0 (off) on these parts; write WDT.CTRLA directly. Boards (Arduino) in platforms/boards/arduino. Docs: tools/avr/README.md in the Renode tree."
+  },
+  "debug": {
+    "gdb": "avr-gdb",
+    "renode": "avr-gdb (GDB 15 from embeddyn tools/gdb-mcu/build.sh with TARGETS=avr, tested; the Arduino toolchain's avr-gdb 7.8 stops with an internal error on 'continue' because Renode offers reverse execution) against Renode's GDB server: 'machine StartGdbServer 3333 true' after loading the platform and the ELF, then 'target remote :3333'. Addresses as avr-gdb uses them: program memory 0x000000 (bytes), data space 0x800000 + address (SRAM, I/O registers), so 'x/4xb 0x800100', 'p/x *(char*)0x800025' (PORTB on the ATmega328P), watchpoints on variables. Registers: r0-r31, SREG, SP, PC2 (byte address; $pc shows the same). VS Code: examples/avr/launch.json (cortex-debug, targetCore custom, servertype external).",
+    "hardware": "Not hardware-verified. UPDI: pyavrocd/dw-gdbserver or Microchip's pymcuprog-based servers with a PICkit 4/SNAP/Curiosity nEDBG; the GDB server listens on a TCP port and avr-gdb connects as to Renode. See examples/avr/README.md."
+  },
+  "reference": {
+    "simulator": "GDB's own AVR simulator (sim/avr, 'target sim' in an avr-gdb built with --enable-sim) as an instruction-level oracle; tools/avr/run_isa.sh in the Renode tree compares the core against host-compiled C."
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "name": "atmega32u4",
+  "description": "Microchip ATmega32U4 (Leonardo/Micro, 32 KB flash, 2.5 KB SRAM, USB device controller, Timer4): avr-gcc/avr-libc, Renode CPU.AVR core (AVRe/AVRe+, cycle-exact), native avr-gdb debugging",
+  "env_defaults": {
+    "AVR_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${AVR_BIN}/avr-gcc",
+    "cflags": [
+      "-mmcu=atmega32u4",
+      "-DF_CPU=16000000UL",
+      "-Os",
+      "-g",
+      "-std=gnu99",
+      "-I${RENODE_ROOT}/tools/avr/baremetal"
+    ],
+    "objcopy": "${AVR_BIN}/avr-objcopy",
+    "objdump": "${AVR_BIN}/avr-objdump",
+    "notes": "Any avr-gcc with avr-libc (Debian/Ubuntu gcc-avr + avr-libc, or the Arduino AVR core's toolchain: AVR_BIN=<arduino data>/packages/arduino/tools/avr-gcc/<version>/bin). tools/avr/baremetal/avr_test.h in the Renode tree is a small UART/timer/ADC/LED layer for all three megaAVR register families; its test programs (blink, uart_echo, timer_irq, adc, eeprom, extint, twi_spi, watchdog) run with tools/avr/baremetal/run_tests.py. Arduino sketches build and run with tools/avr/examples/run_examples.py."
+  },
+  "files": {
+    "examples": "${RENODE_ROOT}/tools/avr/baremetal"
+  },
+  "image": {
+    "base": "0x000000",
+    "loader": "sysbus LoadELF @{elf}",
+    "notes": "load the ELF (its .data image sits behind .text in flash; .eeprom sections are not loaded: use 'eeprom LoadFile' or 'eeprom Poke')."
+  },
+  "memory": {
+    "flash": [
+      "0x000000",
+      "0x007FFF"
+    ],
+    "sram": [
+      "0x800100",
+      "0x800AFF"
+    ],
+    "io": [
+      "0x800000",
+      "0x8000FF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/microchip/atmega32u4.repl",
+    "pc_command": "cpu PC",
+    "uart": "usart1",
+    "notes": "Classic megaAVR peripherals (Renode Peripherals/AVR): ports with pull-ups and PINx toggle, INTn and PCINT, 8/16-bit timers in every waveform mode with OCnx pin outputs, input capture and external clock, USART with frame timing, SPI (slaves addressed by chip-select pin 8*port+pin), TWI master (NACK for empty addresses), ADC ('adc SetVoltage <channel> <volts>', Supply/ExternalReference properties, temperature), EEPROM ('eeprom Peek/Poke', LoadFile/SaveFile), watchdog (interrupt and reset, MCUSR flags), sleep, CLKPR, IVSEL. Not modelled: analog comparator, debugWIRE/OCD registers, fuses (the clock is 16 MHz; change frequency and PerformanceInMips together). Boards (Arduino) in platforms/boards/arduino. Docs: tools/avr/README.md in the Renode tree."
+  },
+  "debug": {
+    "gdb": "avr-gdb",
+    "renode": "avr-gdb (GDB 15 from embeddyn tools/gdb-mcu/build.sh with TARGETS=avr, tested; the Arduino toolchain's avr-gdb 7.8 stops with an internal error on 'continue' because Renode offers reverse execution) against Renode's GDB server: 'machine StartGdbServer 3333 true' after loading the platform and the ELF, then 'target remote :3333'. Addresses as avr-gdb uses them: program memory 0x000000 (bytes), data space 0x800000 + address (SRAM, I/O registers), so 'x/4xb 0x800100', 'p/x *(char*)0x800025' (PORTB on the ATmega328P), watchpoints on variables. Registers: r0-r31, SREG, SP, PC2 (byte address; $pc shows the same). VS Code: examples/avr/launch.json (cortex-debug, targetCore custom, servertype external).",
+    "hardware": "Not hardware-verified. debugWIRE (ATmega328P/48/88/168, 32U4 has JTAG too) or JTAG (ATmega16/32/644P/1284P/2560): dw-gdbserver/pyavrocd (debugWIRE over a PICkit 4/SNAP/Atmel-ICE, or a dw-link Arduino), AVaRICE (JTAGICE mkII/Atmel-ICE JTAG); the GDB server listens on a TCP port and avr-gdb connects as to Renode. See examples/avr/README.md."
+  },
+  "reference": {
+    "simulator": "GDB's own AVR simulator (sim/avr, 'target sim' in an avr-gdb built with --enable-sim) as an instruction-level oracle; tools/avr/run_isa.sh in the Renode tree compares the core against host-compiled C."
+  }
+}

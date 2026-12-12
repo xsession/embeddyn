@@ -9,6 +9,7 @@ TI emulation DLLs (the compilers still build the firmware):
 |---|---|---|
 | `pic30-elf` | `pic30-elf-gdb`, `-objdump`, `-nm`, ... | dsPIC30F/33F, XC16 `-omf=elf` files |
 | `c28x-elf` | `c28x-elf-gdb`, `-objdump`, `-nm`, ... | TI TMS320C28x (C2000), ELF from `c28x_coff_to_elf.py` |
+| `avr` | `avr-gdb`, `-objdump`, `-nm`, ... | Microchip/Atmel AVR 8-bit (ATmega); upstream GDB, no patches |
 
 | Patch | What it does |
 |---|---|
@@ -36,7 +37,8 @@ Hosts:
   `pacman -S --needed base-devel git mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-gmp mingw-w64-ucrt-x86_64-mpfr mingw-w64-ucrt-x86_64-expat`.
   The results are native `pic30-elf-gdb.exe` and `c28x-elf-gdb.exe`.
 
-`TARGETS=pic30-elf` (or `c28x-elf`) builds only one target.  Set
+`TARGETS=pic30-elf` (or `c28x-elf`) builds only one target; `TARGETS=avr` builds avr-gdb, which is not in the
+default list.  Set
 `BINUTILS_GDB_REPO=/path/to/binutils-gdb` to borrow objects from a local
 clone instead of cloning from sourceware. A host without `libmpfr-dev` but with
 `libmpfr.so.6` uses the declaration shim in `mpfr-shim/`.
@@ -83,3 +85,12 @@ symbol and disassembly tools are these too, not XC16's.
   simulation: Renode's F28069 GDB server.  Both work from cortex-debug with
   `"gdbPath": "c28x-elf-gdb"`; see
   `externals/openocd/docs/targets/ti_c2000_support.md` ("Native C28x GDB").
+
+## AVR
+
+`TARGETS=avr` builds an upstream avr-gdb (GDB 15). It debugs ATmega firmware in Renode
+(`machine StartGdbServer 3333 true`, see `examples/avr/README.md`) and against hardware debug servers
+(dw-gdbserver/pyavrocd, AVaRICE; not hardware-verified). Older avr-gdb builds such as the Arduino toolchain's 7.8
+stop with an internal error on `continue` against Renode, which offers reverse execution.
+Adding `--enable-sim` to the configure line gives `target sim`, GDB's own AVR simulator, which Renode's
+`tools/avr/compare_sim.py` uses as an instruction-level oracle.

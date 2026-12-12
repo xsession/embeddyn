@@ -51,7 +51,10 @@ The agent kit packages that workflow so that an agent running a 27B-class open m
   the assembler `tools/dsp56300/asm56.py` in the Renode tree writes one image per memory space, P, X and Y,
   and the load commands; HI08/HDI08 host port, SCI, ESSI/ESAI audio ports and timers), the MC68331 (`mc68331`:
   CPU32 core, any GNU m68k GCC with `-mcpu=cpu32`, the start-up and register header in `tools/cpu32/tests/`; SIM
-  with the PIT and interrupt arbitration, GPT, QSM with SCI and QSPI), plus an STM32L476 example for
+  with the PIT and interrupt arbitration, GPT, QSM with SCI and QSPI), the ATmega328P, ATmega32U4, ATmega2560,
+  ATmega644P, ATmega1284P, ATmega16, ATmega32 and ATmega4809 (`atmega*`: avr-gcc/avr-libc in `AVR_BIN`, the test
+  programs and `avr_test.h` in `tools/avr/baremetal/`; data symbols are read at 0x800000 + address; avr-gdb debugging
+  in `examples/avr/`), plus an STM32L476 example for
   SVD-described parts. Add your own in `$MCU_EMU_PROFILES`.
 
 ## Install
