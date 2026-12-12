@@ -1,0 +1,6886 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Emulate, test and tune whole embedded systems — firmware, electronics and mechanics in one deterministic co-simulation.">
+      
+      
+      
+        <link rel="canonical" href="https://xsession.github.io/embeddyn/reference/multiboard-comms/">
+      
+      
+        <link rel="prev" href="../light-curtain-bench/">
+      
+      
+        <link rel="next" href="../instances-and-fmi/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../images/logo.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Multi-board buses, radios and analyzer - embeddyn</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#multi-board-buses-radios-and-the-analyzer" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="embeddyn" class="md-header__button md-logo" aria-label="embeddyn" data-md-component="logo">
+      
+  <img src="../../images/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            embeddyn
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Multi-board buses, radios and analyzer
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/xsession/embeddyn" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    xsession/embeddyn
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../tutorials/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../theory/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Theory of operation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  How-to guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../tools/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tools
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Platform
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../contributing/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Contributing
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../project/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="embeddyn" class="md-nav__button md-logo" aria-label="embeddyn" data-md-component="logo">
+      
+  <img src="../../images/logo.svg" alt="logo">
+
+    </a>
+    embeddyn
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/xsession/embeddyn" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    xsession/embeddyn
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../getting-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/first-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your first simulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core concepts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../tutorials/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../embeddyn-tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Video tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/dc-motor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1 · DC motor speed loop
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/ngspice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2 · A switching bridge in ngspice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/mujoco-arm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3 · A robot arm in MuJoCo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/rc-servo-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4 · Firmware in the loop — RC servo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/arm-joint-sensors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5 · Arm joint with SPI and I²C sensors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/instances-and-fmus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6 · Several instances and FMUs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7 · Tuning controller gains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tolerance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8 · Tolerances and yield
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/estimation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9 · Estimating parameters from a bench test
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    10 · Verifying a model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/lab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    11 · Building and running in the Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/add_new_mcu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    12 · Adding a new MCU to the Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/mspm0c1104-pinout-debug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    13 · From pinout to debugger (MSPM0C1104)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../theory/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Theory of operation
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Theory of operation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/system-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/master-algorithm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Master algorithm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firmware emulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/electronics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Electronics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/mechanics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mechanics and plants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/fmi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FMI co-simulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/optimisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optimisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/uncertainty/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uncertainty and sensitivity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/estimation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parameter estimation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/lab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/python-plant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a Python plant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/spi-device/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add an SPI sensor model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/firmware-bindings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bind firmware variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/parallel-runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run many simulations in parallel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/cluster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    One system across servers and GPUs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/build-renode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build Renode with custom cores
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/debug-firmware-cortex-debug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug emulated firmware with cortex-debug
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/uart-network/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Emulate a UART network of many MCUs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/dev-boards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dev boards in the Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/fpga-mcu-spi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An FPGA beside an MCU on SPI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/mechanical-multiphysics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mechanical design and physical simulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/pcb-photo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reverse engineer a board from photos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/schematic-scan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Import a printed schematic
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/emulate-a-product/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Emulate a real product end to end
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/agent-kit-mcu-emulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent kit: full MCU emulation with Hermes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/import-a-board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Import a board project (KiCad + CubeMX)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/kicad/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Export a KiCad schematic to SPICE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rebuild these docs and figures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../renode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renode adapter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ngspice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ngspice adapter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mujoco/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MuJoCo adapter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../light-curtain-bench/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Light-curtain bench and Webots
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-board buses, radios and analyzer
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-board buses, radios and analyzer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-example-four-canopen-boards-ble-and-wi-fi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The example: four CANopen boards, BLE and Wi-Fi
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-rf-lab-nfc-rfid-lora-ble-and-wi-fi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The RF lab: NFC, RFID, LoRa, BLE and Wi-Fi
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#impaired-media-noise-fading-interference-crosstalk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Impaired media: noise, fading, interference, crosstalk
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Impaired media: noise, fading, interference, crosstalk">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#distance-cables-and-i2c-commsphysical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Distance, cables and I2C (comms.physical)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-wired-lab-uart-rs-485-spi-i2c-and-ethernet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The wired lab: UART, RS-485, SPI, I2C and Ethernet
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The wired lab: UART, RS-485, SPI, I2C and Ethernet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#payloads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Payloads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-uart-line-model-commsserial" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The UART line model (comms.serial)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#faults-commsfaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Faults (comms.faults)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cable-checks-for-the-wired-buses-commsphysical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cable checks for the wired buses (comms.physical)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#decoders-and-wireshark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decoders and Wireshark
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#event-ports-of-python-plants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event ports of python plants
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#real-firmware-on-the-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Real firmware on the bus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#can-bus-commscan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CAN bus (comms.can)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#canopen-commscanopen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CANopen (comms.canopen)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ble-and-80211-commsble-commswifi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BLE and 802.11 (comms.ble, comms.wifi)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-analyzer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The analyzer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The analyzer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-the-lab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the Lab
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changes-view-reverse-engineering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changes view (reverse engineering)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reverse-engineering-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reverse-engineering tools
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../instances-and-fmi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Instances and FMI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics and tuning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tolerance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tolerance analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../estimation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parameter estimation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faults/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fault injection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Lab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rc-servo-l476/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example: STM32L476 RC servo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../tools/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tools
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/pin-configurator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pin configurator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/openhdl-designer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenHDL Designer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/openfpgaloader/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    openFPGALoader
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/fpga-emulator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FPGA emulator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/routecore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RouteCore harness studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/solidcraft/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SolidCraft CAD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/solidcraft-multiphysics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SolidCraft Multiphysics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/ui-designer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Universal UI Designer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/openocd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenOCD and debug extensions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../user/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platform
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Platform
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/INSTALLATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation and bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/QUICKSTART/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/STUDIO/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/CLI_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio CLI reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/PROJECTS_AND_DATA/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projects and data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/MECHATRONICS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distributed runs, HIL and digital twin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/RF_EMC/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RF / EMC workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../RF_EMC_PERSPECTIVE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RF / EMC perspective
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../BOOTSTRAP_AND_DEPENDENCY_VERSIONING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bootstrap and dependency versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../LOCAL_STUDIO_ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local Studio architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OBSERVABILITY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../REVERSE_ENGINEERING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reverse engineering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../SECURITY_LOCAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DEPLOYMENT_LOCAL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/TROUBLESHOOTING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../contributing/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/DEVELOPMENT_SETUP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/CODE_ORGANIZATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code organization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/TESTING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/EXTENDING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extension recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/DATA_AND_MIGRATIONS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data and migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/SECURITY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/RELEASE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../c4/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C4 architecture
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9_10" id="__nav_9_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    C4 architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../c4/C1_CONTEXT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C1 · Context
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../c4/C2_CONTAINERS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C2 · Containers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../c4/C3_COMPONENTS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C3 · Components
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../c4/DYNAMIC_VIEWS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../c4/DEPLOYMENT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../c4/DECISIONS_AND_BOUNDARIES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions and boundaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../project/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/renode-1-17-merge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renode 1.17 merge record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/body-contour-dspic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design: body contour on dsPIC30F5011
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/architecture-and-parameter-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture and parameter storage spec
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../EMBEDDYN_FEATURES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature set
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../EMBEDDYN_BRANDING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../EMBEDDYN_MIGRATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating from VSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../EMBEDDYN_UNIFIED_RELEASE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unified release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DEEP_REVIEW_2026-08-26/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deep review (2026-08)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_11" id="__nav_10_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Research
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/research/integration-candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration candidates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/research/notes/firmware-and-digital-hw-emulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: firmware and digital HW emulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/research/notes/circuits-power-electronics-and-eda/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: circuits, power electronics, EDA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/research/notes/mechanics-physics-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: mechanics, physics, 3-D
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/research/notes/model-exchange-and-modelica/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: model exchange and Modelica
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/research/notes/comms-hil-ci-and-twin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notes: comms, HIL, CI, digital twin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/research/notes/gpu-offload-large-networks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Study: GPU offload for large emulated networks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_12" id="__nav_10_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    History
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/implementation-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Implementation status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/integration-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/feature-pack-merge-report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature-pack merge report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/phase1-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 1 changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/phase2-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 2 changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/phase3-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/phase3-completion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 3 completion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/phase4-completion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 4 completion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/phase5-completion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 completion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/phase5-operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 5 operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/history/phase6-completion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phase 6 completion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-example-four-canopen-boards-ble-and-wi-fi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The example: four CANopen boards, BLE and Wi-Fi
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-rf-lab-nfc-rfid-lora-ble-and-wi-fi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The RF lab: NFC, RFID, LoRa, BLE and Wi-Fi
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#impaired-media-noise-fading-interference-crosstalk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Impaired media: noise, fading, interference, crosstalk
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Impaired media: noise, fading, interference, crosstalk">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#distance-cables-and-i2c-commsphysical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Distance, cables and I2C (comms.physical)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-wired-lab-uart-rs-485-spi-i2c-and-ethernet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The wired lab: UART, RS-485, SPI, I2C and Ethernet
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The wired lab: UART, RS-485, SPI, I2C and Ethernet">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#payloads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Payloads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-uart-line-model-commsserial" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The UART line model (comms.serial)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#faults-commsfaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Faults (comms.faults)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cable-checks-for-the-wired-buses-commsphysical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cable checks for the wired buses (comms.physical)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#decoders-and-wireshark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decoders and Wireshark
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#event-ports-of-python-plants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event ports of python plants
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#real-firmware-on-the-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Real firmware on the bus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#can-bus-commscan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CAN bus (comms.can)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#canopen-commscanopen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CANopen (comms.canopen)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ble-and-80211-commsble-commswifi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        BLE and 802.11 (comms.ble, comms.wifi)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-analyzer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The analyzer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The analyzer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-the-lab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the Lab
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changes-view-reverse-engineering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changes view (reverse engineering)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reverse-engineering-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reverse-engineering tools
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="multi-board-buses-radios-and-the-analyzer">Multi-board buses, radios and the analyzer<a class="headerlink" href="#multi-board-buses-radios-and-the-analyzer" title="Permanent link">&para;</a></h1>
+<p>Several boards can share a bus or a radio channel in one co-simulation. Each board
+publishes frames on an <strong>event topic</strong>, and the orchestrator hands them to every other
+instance subscribed to that topic. <code>embeddyn/mechatronics/comms/</code> provides:</p>
+<ul>
+<li>a CAN bus model with arbitration and exact frame timing;</li>
+<li>a CANopen stack for virtual boards;</li>
+<li>BLE advertising and IEEE 802.11 frame builders;</li>
+<li>NFC, RFID and LoRaWAN;</li>
+<li>wired buses: UART (NMEA), RS-485 (Modbus RTU), SPI, I2C and Ethernet (ARP, IPv4,
+  UDP, TCP, Modbus/TCP), with a fault catalogue for each;</li>
+<li>decoders for all of these.</li>
+</ul>
+<p>The Lab's <strong>Analyzer</strong> tab shows the traffic the way Wireshark would, and exports pcap
+files that Wireshark opens.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>embeddyn<span class="w"> </span>mechatronics<span class="w"> </span>run<span class="w"> </span>examples/mechatronics/multiboard-canopen-ble.yaml
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>embeddyn<span class="w"> </span>mechatronics<span class="w"> </span>gui<span class="w"> </span>examples/mechatronics/multiboard-canopen-ble.yaml<span class="w">   </span><span class="c1"># Run, then the Analyzer tab</span>
+</code></pre></div>
+<h2 id="the-example-four-canopen-boards-ble-and-wi-fi">The example: four CANopen boards, BLE and Wi-Fi<a class="headerlink" href="#the-example-four-canopen-boards-ble-and-wi-fi" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>  master (node 1)        axis (node 2)          sensor (node 3)        gateway (node 4)
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  NMT master, SYNC       RPDO set-point         TPDO distance, temp    CANopen listener
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  SDO client, set-point  TPDO status/position   EMCY over-temperature  BLE advertiser ──┐
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  ───────────────────────────── CAN 500 kbit/s (CanBus) ───────────────────────────    │ BLE ch 37/38/39
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>                                                                                        ▼
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>                                   access point ◀── 802.11 ch 6 (UDP JSON) ── bridge (BLE scanner + Wi-Fi)
+</code></pre></div>
+<p><code>multiboard-canopen-ble.yaml</code> (2 s at 0.5 ms steps, about 5 s of wall time) plays out:</p>
+<ol>
+<li><strong>Boot.</strong> Every node sends its boot-up message (<code>0x700+n</code>, <code>00</code>).</li>
+<li><strong>Configuration.</strong> The master reads each node's device type (0x1000, expedited SDO)
+   and name (0x1008, a segmented SDO upload), then writes the heartbeat time
+   (0x1017, expedited download).</li>
+<li><strong>Start.</strong> <code>NMT start all</code>. From then on the master sends <strong>SYNC</strong> every 10 ms and the
+   axis set-point as RPDO1 (<code>0x202</code>: target µm, controlword), which follows a 1 Hz square
+   wave.</li>
+<li><strong>Axis.</strong> On every SYNC the axis sends TPDO1 (<code>0x182</code>: statusword, position); TPDO2
+   (<code>0x282</code>: velocity, current) goes every 5th SYNC. The axis moves with a speed and
+   acceleration limit; statusword bit 10 is <em>target reached</em>.</li>
+<li><strong>Sensor.</strong> Sends TPDO1 (<code>0x183</code>: distance from a 1.5 Hz sine, temperature) every 20 ms.
+   It heats up and sends <strong>EMCY 0x4210</strong> (device over-temperature) at about 1.2 s.</li>
+<li><strong>Heartbeats.</strong> All nodes send them every 100 ms. The master counts operational nodes
+   and would send EMCY 0x8130 for a node it lost.</li>
+<li><strong>Gateway (BLE).</strong> Node 4 listens to the PDOs, heartbeats and EMCYs. Every 100 ms (plus
+   a 0–10 ms random advDelay) it advertises an <code>ADV_NONCONN_IND</code> named <code>EMB-GW</code> on
+   channels 37, 38 and 39. Its manufacturer data (company 0xFFFF) carry: version,
+   operational-node bits, position, temperature, distance, flags (EMCY active) and a counter.</li>
+<li><strong>Bridge (Wi-Fi).</strong> An ESP32-style station scans one advertising channel at a time
+   (30 ms windows), so it sees about a third of the packets. It joins the access point
+   (probe, open authentication, association) and every 250 ms sends the latest status as
+   UDP JSON to 192.168.4.1:5000.</li>
+<li><strong>Access point.</strong> Sends beacons every 100 TU, answers the join and acknowledges each
+   unicast frame.</li>
+</ol>
+<p>Signals worth watching: <code>can.load_avg</code> (about 5 % average bus load; <code>can.load</code> is the
+share of each 0.5 ms step, near 100 % in the SYNC bursts), <code>master.nodes_operational</code>,
+<code>axis.position_mm</code> against <code>master.axis_position_mm</code> (what the master sees over PDO),
+<code>sensor.temperature_c</code> against <code>bridge.temperature_c</code> (the same value after CAN → BLE →
+Wi-Fi), <code>bridge.ble_seen</code>, <code>bridge.udp_sent</code>.</p>
+<h2 id="the-rf-lab-nfc-rfid-lora-ble-and-wi-fi">The RF lab: NFC, RFID, LoRa, BLE and Wi-Fi<a class="headerlink" href="#the-rf-lab-nfc-rfid-lora-ble-and-wi-fi" title="Permanent link">&para;</a></h2>
+<p><code>examples/mechatronics/rf-lab.yaml</code> runs 2 s at 0.25 ms steps (about 8 s of wall time).
+Every radio below is a python plant in <code>comms/rf_boards.py</code>, and the analyzer decodes all
+of them.</p>
+<table>
+<thead>
+<tr>
+<th>Radio</th>
+<th>Boards</th>
+<th>What the traffic shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NFC 13.56 MHz (<code>comms.nfc</code>)</td>
+<td><code>NfcReader</code>, <code>Type2Tag</code> (NTAG213)</td>
+<td>REQA (7-bit), ATQA, anticollision and select at two cascade levels for a 7-byte UID (cascade tag 0x88, BCC), SAK, READ of 4 pages at a time with CRC_A, HLTA. The tag answers only while <code>nfc.tag_present</code> is high. The analyzer collects the pages read and parses the NDEF message (URI and text records).</td>
+</tr>
+<tr>
+<td>RFID 125 kHz (<code>comms.rfid</code>)</td>
+<td><code>Em4100Card</code></td>
+<td>The 64-bit EM4100 frame every 32.8 ms: header, row and column parity, the card number in printed form (<code>180,51170</code>).</td>
+</tr>
+<tr>
+<td>RFID UHF EPC Gen2</td>
+<td><code>Gen2Reader</code>, <code>Gen2Tags</code></td>
+<td>Inventory rounds: Query (CRC-5), QueryRep, RN16, ACK, then PC + EPC + CRC-16. Tags pick slots at random, so some slots are collisions that resolve in a later round.</td>
+</tr>
+<tr>
+<td>LoRa / LoRaWAN 1.0.x (<code>comms.lora</code>)</td>
+<td><code>LoraNode</code>, <code>LoraGateway</code></td>
+<td>AES-encrypted uplinks on port 2 (temperature, humidity, battery), every third one confirmed. The gateway answers with ACKs and once with a LinkADRReq (FOpts), and the node answers with LinkADRAns. With the session keys in <code>analyzer.lorawan</code>, the MIC is checked and the payload decrypted and decoded. Time on air uses Semtech's formula.</td>
+</tr>
+<tr>
+<td>BLE</td>
+<td><code>BleBeacon</code>, <code>BleSensor</code>, <code>BlePhone</code></td>
+<td>iBeacon, Eddystone-UID and Eddystone-TLM adverts. A connectable sensor sends Environmental Sensing service data; a phone scans it actively (SCAN_REQ / SCAN_RSP with its name), then sends CONNECT_IND (access address, interval, channel map).</td>
+</tr>
+<tr>
+<td>Wi-Fi WPA2</td>
+<td><code>WpaAccessPoint</code>, <code>WpaStation</code>, <code>Deauther</code></td>
+<td>Beacons with privacy and an RSN element (CCMP, PSK); open authentication and association; the EAPOL-Key 4-way handshake (messages 1–4 recognised from the key-info bits); CCMP-encrypted data (PN shown, payload not decodable). A spoofed deauthentication (reason 7) at 1.2 s makes the station join again: two handshakes in the run.</td>
+</tr>
+</tbody>
+</table>
+<p>The codecs are checked against published values:</p>
+<ul>
+<li>CRC_A of <code>50 00</code> (HLTA) is <code>57 CD</code>;</li>
+<li>the LoRaWAN example frame <code>40F17DBE…</code> from the <code>lora-packet</code> project decrypts to
+  "test" with a valid MIC;</li>
+<li>the time on air of 13 bytes at SF7 / 125 kHz is 46.3 ms.</li>
+</ul>
+<p>LoRaWAN decryption needs the <code>cryptography</code> package (<code>pip install embeddyn[comms]</code>). Without it, frames decode without
+the MIC check and the payload.</p>
+<h2 id="impaired-media-noise-fading-interference-crosstalk">Impaired media: noise, fading, interference, crosstalk<a class="headerlink" href="#impaired-media-noise-fading-interference-crosstalk" title="Permanent link">&para;</a></h2>
+<p>For stress tests, a project's <code>media:</code> section degrades the traffic on any event topic,
+wired or radio. The orchestrator passes every published event through the topic's medium
+(<code>comms.medium.Media</code>) before any receiver or the analyzer sees it. All receivers
+therefore see the same spoiled frame, and the capture shows what happened:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">media</span><span class="p">:</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">can</span><span class="p">:</span><span class="w">                                   </span><span class="c1"># the CAN wire</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">bit_error_rate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0e-4</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="nt">bursts</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">start</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="nt"> end</span><span class="p">:</span><span class="w"> </span><span class="nv">1.2</span><span class="p p-Indicator">,</span><span class="nt"> bit_error_rate</span><span class="p">:</span><span class="w"> </span><span class="nv">3.0e-3</span><span class="p p-Indicator">}]</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="nt">crosstalk</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">signal</span><span class="p">:</span><span class="w"> </span><span class="nv">axis.current_a</span><span class="p p-Indicator">,</span><span class="nt"> ber_per_unit</span><span class="p">:</span><span class="w"> </span><span class="nv">2.0e-4</span><span class="p p-Indicator">}]</span><span class="w">   </span><span class="c1"># EMI that grows with the motor current</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">ble</span><span class="p">:</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">rssi_offset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-20</span><span class="w">                     </span><span class="c1"># dB: distance, walls</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="nt">fading_std</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6</span><span class="w">                        </span><span class="c1"># dB per packet: multipath</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="nt">sensitivity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">-90</span><span class="w">                     </span><span class="c1"># weaker packets are lost</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">interferer</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">period_ms</span><span class="p">:</span><span class="w"> </span><span class="nv">10</span><span class="p p-Indicator">,</span><span class="nt"> duration_us</span><span class="p">:</span><span class="w"> </span><span class="nv">1500</span><span class="p p-Indicator">,</span><span class="nt"> loss</span><span class="p">:</span><span class="w"> </span><span class="nv">0.9</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">  </span><span class="nt">lora</span><span class="p">:</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="nt">modulation</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shape</span><span class="p">:</span><span class="w"> </span><span class="nv">sine</span><span class="p p-Indicator">,</span><span class="nt"> frequency</span><span class="p">:</span><span class="w"> </span><span class="nv">0.5</span><span class="p p-Indicator">,</span><span class="nt"> depth</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># error rate and loss swing over time</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="nt">loss</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bit_error_rate</code></td>
+<td>each payload bit flips with this probability (Poisson count, random positions)</td>
+</tr>
+<tr>
+<td><code>loss</code></td>
+<td>the frame is lost</td>
+</tr>
+<tr>
+<td><code>jitter_us</code></td>
+<td>random extra delay</td>
+</tr>
+<tr>
+<td><code>bursts</code></td>
+<td>windows (<code>start</code>, <code>end</code>, or <code>period</code> and <code>duty</code>) with their own <code>bit_error_rate</code> and <code>loss</code></td>
+</tr>
+<tr>
+<td><code>modulation</code></td>
+<td>scales the error rate and the loss by <code>1 − depth + depth·w(t)</code>, where <code>w</code> is a sine or a square of <code>frequency</code> Hz (fading, periodic EMI)</td>
+</tr>
+<tr>
+<td><code>crosstalk</code></td>
+<td><code>{signal, ber_per_unit}</code>: the error rate grows with an analog signal's magnitude (motor current, PWM). <code>{topic, window_us, probability, bits}</code>: a frame within <code>window_us</code> after a frame on another topic gets <code>bits</code> flipped</td>
+</tr>
+<tr>
+<td><code>rssi_offset</code>, <code>fading_std</code>, <code>sensitivity</code></td>
+<td>radio: shift and Gaussian fading of RSSI (and SNR); packets below the sensitivity are lost</td>
+</tr>
+<tr>
+<td><code>interferer</code></td>
+<td>a periodic interferer: frames during its on-time are lost with <code>loss</code></td>
+</tr>
+<tr>
+<td><code>can_errors</code> (default on)</td>
+<td>CAN: a frame with bit errors is replaced by an error frame and retransmitted (up to <code>max_retries</code>, 8), timed at the bus <code>bitrate</code>. Frames that fail every retry count as <code>abandoned</code></td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td>makes the noise repeatable</td>
+</tr>
+</tbody>
+</table>
+<p>What receivers see:</p>
+<ul>
+<li><strong>Lost frames and CAN error frames</strong> stay in the capture, flagged, but are delivered to
+  no board.</li>
+<li><strong>Corrupted frames</strong> are delivered with the flipped bits, and the board's own integrity
+  check decides, as in hardware:</li>
+<li>CRC-24 for BLE, FCS for Wi-Fi, MIC for LoRaWAN;</li>
+<li>CRC_A and BCC for NFC. An NFC tag that gets an invalid frame goes back to IDLE
+    (ISO 14443-3), so the reader polls again.</li>
+</ul>
+<p>Stress runs therefore show retries, timeouts, missed adverts and rejoins, not just bad
+  bytes.</p>
+<p><strong>In the analyzer:</strong></p>
+<ul>
+<li>impaired frames carry a ⚡ tag in the summary (bit errors, lost and why, error frame,
+  retransmission) and a <em>⚡ medium</em> branch listing the flipped bits, the bytes as they
+  were sent, and the crosstalk source;</li>
+<li>their rows and lane ticks are magenta, and the damaged bytes are red in the hex dump;</li>
+<li>the filter <code>⚡</code> lists only the impaired traffic.</li>
+</ul>
+<p>The <strong>⚡ Medium…</strong> panel sets all of the above for a topic:</p>
+<ul>
+<li><strong>Apply</strong> changes the running simulation at once (the next published frame) or, when
+  nothing runs, the next run;</li>
+<li><strong>Save to project</strong> writes it under <code>media:</code>;</li>
+<li>the status line counts frames, corrupted and flipped bits, losses, error frames and
+  retransmissions per topic.</li>
+</ul>
+<p>In the example, <code>can</code> at BER 1e-3 produces error frames and retransmissions while the
+CANopen network stays operational. BLE with −20 dB and 6 dB fading loses about a sixth
+of the adverts, and the Wi-Fi bridge still forwards the status.</p>
+<h3 id="distance-cables-and-i2c-commsphysical">Distance, cables and I2C (<code>comms.physical</code>)<a class="headerlink" href="#distance-cables-and-i2c-commsphysical" title="Permanent link">&para;</a></h3>
+<p>Instead of fixed numbers, a medium can describe where the devices are and how they are
+wired. The physical models then work out RSSI, bit errors, delays and losses.</p>
+<p><strong>Radio distance (<code>link:</code>).</strong> The model is log-distance path loss:</p>
+<div class="highlight"><pre><span></span><code>PL = 20·log10(f / MHz) − 27.55 + 10·n·log10(d / m) + walls
+</code></pre></div>
+<ul>
+<li><strong>RSSI</strong> = transmit power − PL, plus <code>fading_std</code> if set.</li>
+<li><strong>Bit errors</strong> follow a waterfall around the receiver sensitivity: 1e-3 at the
+  sensitivity, ten times fewer for every 1.5 dB above it.</li>
+<li><strong>Losses:</strong> packets more than 3 dB below the sensitivity are not detected.</li>
+</ul>
+<p>Each radio has typical defaults:</p>
+<ul>
+<li><strong>BLE:</strong> 0 dBm, −94 dBm sensitivity.</li>
+<li><strong>Wi-Fi:</strong> 18 dBm, −82 dBm; the frequency comes from the channel.</li>
+<li><strong>LoRa:</strong> 14 dBm; sensitivity −123 dBm (SF7) to −137 dBm (SF12), taken from each packet,
+  so a higher SF reaches further.</li>
+<li><strong>NFC and 125 kHz RFID:</strong> inductive near field, 60 dB per decade, reaching about 5 cm and
+  8 cm.</li>
+<li><strong>UHF Gen2:</strong> 33 dBm EIRP. A tag needs −18 dBm on the forward link to answer, so tags
+  past about 10 m go silent.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">media</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">lora</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">link</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">distance_m</span><span class="p">:</span><span class="w"> </span><span class="nv">1500</span><span class="p p-Indicator">,</span><span class="nt"> exponent</span><span class="p">:</span><span class="w"> </span><span class="nv">2.9</span><span class="p p-Indicator">}}</span><span class="w">                       </span><span class="c1"># 1.5 km suburban</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">ble</span><span class="p">:</span><span class="w">  </span><span class="p p-Indicator">{</span><span class="nt">link</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">distance_m</span><span class="p">:</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="nt"> exponent</span><span class="p">:</span><span class="w"> </span><span class="nv">2.7</span><span class="p p-Indicator">,</span><span class="nt"> sources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">beacon</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">distance_m</span><span class="p">:</span><span class="w"> </span><span class="nv">12</span><span class="p p-Indicator">}}},</span><span class="nt"> fading_std</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">wifi</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">link</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">distance_m</span><span class="p">:</span><span class="w"> </span><span class="nv">8</span><span class="p p-Indicator">,</span><span class="nt"> exponent</span><span class="p">:</span><span class="w"> </span><span class="nv">3.0</span><span class="p p-Indicator">,</span><span class="nt"> walls_db</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">,</span><span class="nt"> tx_dbm</span><span class="p">:</span><span class="w"> </span><span class="nv">15</span><span class="p p-Indicator">}}</span>
+</code></pre></div>
+<ul>
+<li><code>sources</code> gives each sender its own distance, keyed by the payload's <code>src</code>.</li>
+<li>The computed RSSI and SNR replace the transmitter's numbers in the packets.</li>
+<li>The analyzer shows a <em>link</em> line (distance, RSSI, BER) for each packet, and the Medium
+  panel shows the budget per sender.</li>
+</ul>
+<p>The RF lab ships with realistic placements: tag at 2 cm, EM4100 at 3 cm, UHF tags at
+3–6 m, LoRa at 1.5 km, BLE phone at 3 m and beacon at 12 m, Wi-Fi at 8 m through one
+wall. Moving NFC to 9 cm, or LoRa to 9 km, breaks those links, as the tests check.</p>
+<p><strong>Cables (<code>cable:</code>).</strong></p>
+<ul>
+<li><strong>Delay:</strong> 5 ns/m.</li>
+<li><strong>EMI pickup:</strong> <code>emi_ber_per_m</code> × length, multiplied by 0.05 for a twisted pair, 0.5
+  for ribbon cable, 0.02 for coax and 0.1 for a shield. The same factor scales
+  <code>crosstalk</code> from signals.</li>
+<li><strong>CAN bit timing:</strong> twice the cable delay plus the transceiver and controller delays
+  must fit in about 70 % of a bit. The limit comes out at about 30 m at 1 Mbit/s, 100 m at
+  500 kbit/s and 520 m at 125 kbit/s. Past it, a share of the frames (growing with the
+  overrun) fail arbitration or ACK on every attempt and become error frames.</li>
+</ul>
+<p><strong>I2C bus capacitance (<code>cable: {i2c: {...}}</code>).</strong></p>
+<ul>
+<li><strong>Bus capacitance</strong> = cable (pF/m: twisted 52, untwisted 40, ribbon 45, coax 100, +60
+  with a shield) + 10 pF per device + 10 pF.</li>
+<li><strong>Rise time</strong> t_r = 0.8473·Rp·Cb, checked against UM10204:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>mode</th>
+<th>max rise time</th>
+<th>max bus capacitance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100 kHz</td>
+<td>1000 ns</td>
+<td>400 pF</td>
+</tr>
+<tr>
+<td>400 kHz</td>
+<td>300 ns</td>
+<td>400 pF</td>
+</tr>
+<tr>
+<td>1 MHz</td>
+<td>120 ns</td>
+<td>550 pF</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Pull-up range:</strong> from (VDD − 0.4 V) / I_OL up to the value that still meets the rise
+  time.</li>
+<li><strong>Bit errors:</strong> an edge too slow for the spec causes bit errors that grow as it eats the
+  SCL high time. I2C has no checksum: a flipped data bit is a wrong reading, and a flipped
+  address bit is a NACK.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">media</span><span class="p">:</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">can</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">wired</span><span class="p p-Indicator">,</span><span class="nt"> bitrate</span><span class="p">:</span><span class="w"> </span><span class="nv">500000</span><span class="p p-Indicator">,</span><span class="nt"> cable</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">length_m</span><span class="p">:</span><span class="w"> </span><span class="nv">130</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">twisted</span><span class="p p-Indicator">}}</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">i2c</span><span class="p">:</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">wired</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nt">cable</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">length_m</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nt"> type</span><span class="p">:</span><span class="w"> </span><span class="nv">untwisted</span><span class="p p-Indicator">,</span><span class="nt"> shielded</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">,</span><span class="nt"> i2c</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="nv">fast</span><span class="p p-Indicator">,</span><span class="nt"> pullup_ohm</span><span class="p">:</span><span class="w"> </span><span class="nv">4700</span><span class="p p-Indicator">,</span><span class="nt"> vdd</span><span class="p">:</span><span class="w"> </span><span class="nv">3.3</span><span class="p p-Indicator">,</span><span class="nt"> devices</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">}}</span>
+</code></pre></div>
+<p><code>examples/mechatronics/cable-lab.yaml</code> wires exactly that.</p>
+<ul>
+<li><strong>CAN:</strong> three CANopen boards on 130 m of twisted pair at 500 kbit/s (limit 100 m), with
+  the axis current coupling in. Hundreds of error frames and retransmissions; the network
+  stays up but is busy recovering.</li>
+<li><strong>I2C:</strong> an MCU polling a TMP102-style sensor (<code>comms.i2c</code>) over 2 m of shielded cable in
+  fast mode with 4.7 kΩ pull-ups. 230 pF and a 916 ns rise time against 300 ns cause
+  NACKs and readings off by up to 128 °C (flipped sign bits). The advice is 967–1539 Ω.</li>
+<li><strong>The fix:</strong> 1.2 kΩ pull-ups and a 40 m CAN cable, set in the panel, clear every error.</li>
+</ul>
+<p>The Medium panel has the matching fields:</p>
+<ul>
+<li><strong>radio link:</strong> distance, Ptx, exponent, walls, per-sender distances;</li>
+<li><strong>cable:</strong> length, twisted / untwisted / ribbon / coax, shielded, EMI, CAN bit rate;</li>
+<li><strong>I2C:</strong> mode, pull-up, VDD, devices.</li>
+</ul>
+<p>The checks (link budget per sender, cable delay and EMI, the CAN length limit and timing
+margin, the I2C capacitance, rise time, verdict and pull-up advice) update as you type,
+before any run (<code>POST /api/analyzer/medium_check</code>). During a run they show what the run
+measures.</p>
+<h2 id="the-wired-lab-uart-rs-485-spi-i2c-and-ethernet">The wired lab: UART, RS-485, SPI, I2C and Ethernet<a class="headerlink" href="#the-wired-lab-uart-rs-485-spi-i2c-and-ethernet" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>embeddyn<span class="w"> </span>mechatronics<span class="w"> </span>gui<span class="w"> </span>examples/mechatronics/wired-lab.yaml<span class="w">     </span><span class="c1"># Run, then the Analyzer tab</span>
+</code></pre></div>
+<p>Five buses, each clean at first and then broken the way benches break:</p>
+<table>
+<thead>
+<tr>
+<th>bus</th>
+<th>boards</th>
+<th>faults (time)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UART 115200 8N1</td>
+<td><code>serial.GpsReceiver</code> (GGA + RMC every 50 ms) → <code>serial.NmeaReader</code></td>
+<td>receiver clock 5.5 % off (0.3–0.5 s), noise spikes (0.6–0.7 s), receiver overrun (0.8–1 s)</td>
+</tr>
+<tr>
+<td>RS-485 19200 8E1, 300 m</td>
+<td><code>serial.ModbusMaster</code> (PLC) ↔ <code>serial.ModbusSlave</code> (drive)</td>
+<td>no fail-safe bias (0.25–0.45 s), driver enable held 3 ms (0.5–0.7 s), gaps inside frames (0.75–0.9 s)</td>
+</tr>
+<tr>
+<td>SPI 4 MHz mode 0</td>
+<td><code>spi.SpiMaster</code> ↔ <code>spi.Lis3dh</code></td>
+<td>slave in mode 1 (0.3–0.5 s), CS glitches and SCK ringing (0.6–0.7 s), slave unpowered (0.8–0.85 s)</td>
+</tr>
+<tr>
+<td>I2C 400 kHz</td>
+<td><code>i2c.I2cMaster</code> ↔ <code>i2c.Tmp102</code></td>
+<td>bus stuck (0.4–0.45 s), a second device on the address (0.6–0.8 s), 1 % NACKs</td>
+</tr>
+<tr>
+<td>Ethernet 10 Mbit/s</td>
+<td><code>ethernet.EthPlc</code> ↔ <code>ethernet.EthIo</code> (ARP, TCP, Modbus/TCP, UDP telemetry)</td>
+<td>duplex mismatch (PLC half duplex), link down (0.7–0.75 s)</td>
+</tr>
+</tbody>
+</table>
+<p>One run (seeded) ends with:</p>
+<ul>
+<li><strong>UART:</strong> 28 good sentences, 12 checksum errors, 527 framing and 576 noise flags,
+  128 bytes lost to overruns.</li>
+<li><strong>RS-485:</strong> 24 good Modbus answers, 26 timeouts, 20 CRC errors at the PLC, 29 at the
+  drive, 11 bus contentions.</li>
+<li><strong>SPI:</strong> 174 polls, 7 wrong WHO_AM_I values, 10 transfers nobody answered (MISO reads 0xFF).</li>
+<li><strong>I2C:</strong> 12 NACKs, 20 transfers lost to the stuck bus.</li>
+<li><strong>Ethernet:</strong> 189 Modbus/TCP answers, 6 TCP retransmissions, 2 timeouts; 30 frames
+  deferred by carrier sense, 18 collisions (4 late), 61 frames lost while the link was down.</li>
+</ul>
+<h3 id="payloads">Payloads<a class="headerlink" href="#payloads" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>proto</th>
+<th>payload</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uart</code></td>
+<td><code>{"data", "baud", "format": "8N1", "src"}</code>: one frame (an NMEA sentence); after the medium also <code>"errors": [{"i", "kind"}]</code></td>
+</tr>
+<tr>
+<td><code>rs485</code></td>
+<td>same as <code>uart</code>; decoded as Modbus RTU</td>
+</tr>
+<tr>
+<td><code>spi</code></td>
+<td><code>{"dir": "mosi"\|"miso", "data", "cs", "mode", "hz", "src"}</code>: the master's bytes, then the slave's answer at the same instant</td>
+</tr>
+<tr>
+<td><code>i2c</code></td>
+<td><code>{"dir": "m2s"\|"s2m", "data", "src"}</code> (see <code>comms.i2c</code>)</td>
+</tr>
+<tr>
+<td><code>eth</code></td>
+<td><code>{"data": frame with FCS, "src", "speed"}</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-uart-line-model-commsserial">The UART line model (<code>comms.serial</code>)<a class="headerlink" href="#the-uart-line-model-commsserial" title="Permanent link">&para;</a></h3>
+<p><code>transmit</code> turns bytes into line levels: idle high, start bit, data LSB first, parity,
+stop bits. <code>receive</code> decodes them like a UART peripheral:</p>
+<ul>
+<li>it waits for a falling edge, seen on its 16× sampling clock;</li>
+<li>it checks the start bit in its middle, so a short spike on an idle line is ignored;</li>
+<li>it samples each bit in the middle at <em>its own</em> baud rate, with a 3-sample majority vote
+  (noise flag when the samples disagree);</li>
+<li>it checks parity and the stop bit (framing error; all zeros is a break) and re-arms in
+  the middle of the stop bit.</li>
+</ul>
+<p>So the errors are not dice rolls. A 5 % clock error drifts the sample point into the next
+bit by the end of a character; a late driver enable makes a data bit look like the start
+bit; noise on a floating RS-485 line becomes garbage bytes in front of the frame. The
+result is the same garbage a logic analyzer shows.</p>
+<p>Modbus RTU frames end after 1.5 idle characters, so gaps inside a frame split it (both
+parts fail the CRC).</p>
+<h3 id="faults-commsfaults">Faults (<code>comms.faults</code>)<a class="headerlink" href="#faults-commsfaults" title="Permanent link">&para;</a></h3>
+<p>A medium's <code>faults:</code> switches them on; <code>fault_bursts:</code> switches some on for a while
+(<code>start</code>/<code>end</code>, <code>period</code>/<code>duty</code>).</p>
+<table>
+<thead>
+<tr>
+<th>bus</th>
+<th>fault</th>
+<th>effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UART, RS-485</td>
+<td><code>baud_error_pct</code>, <code>rx_baud</code></td>
+<td>receiver clock off or a wrong rate: framing errors, garbage</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx_format</code></td>
+<td>receiver expects another format (<code>8E1</code> vs <code>8N1</code>): parity errors</td>
+</tr>
+<tr>
+<td></td>
+<td><code>glitches_per_s</code>, <code>glitch_us</code></td>
+<td>noise spikes: noise flags, false start bits</td>
+</tr>
+<tr>
+<td></td>
+<td><code>breaks: [{start, end}]</code></td>
+<td>line held low: break</td>
+</tr>
+<tr>
+<td></td>
+<td><code>overrun: {busy_us, period_ms, fifo}</code></td>
+<td>the CPU cannot read the UART: bytes lost, overrun flag</td>
+</tr>
+<tr>
+<td></td>
+<td><code>char_gap_us</code></td>
+<td>the sender pauses between characters</td>
+</tr>
+<tr>
+<td></td>
+<td><code>disconnected: [{start, end}]</code></td>
+<td>nothing arrives</td>
+</tr>
+<tr>
+<td>RS-485</td>
+<td><code>bias: false</code> (<code>floating_noise</code>)</td>
+<td>no fail-safe bias: receivers decode noise on the idle bus</td>
+</tr>
+<tr>
+<td></td>
+<td><code>de_late_us</code></td>
+<td>driver enabled late: the start of the frame never reaches the bus</td>
+</tr>
+<tr>
+<td></td>
+<td><code>de_hold_us</code></td>
+<td>driver released late: the answer collides with it (contention)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>ground_offset_v</code></td>
+<td>outside −7…+12 V common mode: nothing gets through</td>
+</tr>
+<tr>
+<td>SPI</td>
+<td><code>slave_mode</code></td>
+<td>the slave samples on the other clock edge: every bit one clock off (modes 0 and 3 agree)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>double_clock</code></td>
+<td>SCK ringing adds a clock: the rest of the transfer slips a bit</td>
+</tr>
+<tr>
+<td></td>
+<td><code>cs_glitch</code></td>
+<td>chip select drops mid-transfer: the slave resets, MISO floats (0xFF)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>slave_off: [{start, end}]</code></td>
+<td>slave unpowered: nobody answers</td>
+</tr>
+<tr>
+<td>I2C</td>
+<td><code>stuck: [{start, end}]</code></td>
+<td>a slave holds SDA low: every transfer fails</td>
+</tr>
+<tr>
+<td></td>
+<td><code>nack</code>, <code>stretch_timeout</code></td>
+<td>address NACKed (busy device); clock stretched past the master's timeout</td>
+</tr>
+<tr>
+<td></td>
+<td><code>address_conflict</code></td>
+<td>a second device at the address: the open-drain bus ANDs both answers</td>
+</tr>
+<tr>
+<td></td>
+<td><code>scl_glitch</code></td>
+<td>an extra SCL edge: the data shifts</td>
+</tr>
+<tr>
+<td>Ethernet</td>
+<td><code>duplex_mismatch: &lt;node&gt;</code></td>
+<td>that node is half duplex: it defers to its peer; the peer talks over it: collisions, late after 64 bytes</td>
+</tr>
+<tr>
+<td></td>
+<td><code>half_duplex: true</code></td>
+<td>a hub: simultaneous starts collide, jam, binary exponential backoff, retransmission</td>
+</tr>
+<tr>
+<td></td>
+<td><code>link_down: [{start, end}]</code></td>
+<td>no carrier</td>
+</tr>
+<tr>
+<td></td>
+<td><code>mtu</code>, <code>duplicate</code>, <code>reorder</code> (<code>reorder_us</code>)</td>
+<td>giants dropped; frames delivered twice; frames held back</td>
+</tr>
+</tbody>
+</table>
+<p>The medium's bit error rate, crosstalk and cable effects still apply. On Ethernet, a
+frame whose FCS no longer matches is dropped by the receiving MAC. Each fault leaves its
+trace in three places:</p>
+<ul>
+<li>the event: <code>"medium": {"faults": [...], "original": ...}</code>;</li>
+<li>the medium statistics: <code>framing</code>, <code>parity</code>, <code>noise</code>, <code>break</code>, <code>overrun_lost</code>,
+  <code>collisions</code>, <code>late_collisions</code>, <code>deferred</code>, <code>fcs_errors</code>, <code>bus_stuck</code>, <code>nacks</code>,
+  <code>bit_slips</code>, <code>cs_glitches</code>...;</li>
+<li>the analyzer row (⚡ with the reason).</li>
+</ul>
+<p>The Medium panel has a <strong>faults</strong> field (JSON) with presets for each of these.</p>
+<p>The duplex-mismatch model follows events in time order, so it cannot take back a frame it
+has already delivered. When the full-duplex side talks over a half-duplex frame, the
+damage lands on the later frame (lost, as the half-duplex MAC drops it). The half-duplex
+side's own frame stays intact in the capture.</p>
+<h3 id="cable-checks-for-the-wired-buses-commsphysical">Cable checks for the wired buses (<code>comms.physical</code>)<a class="headerlink" href="#cable-checks-for-the-wired-buses-commsphysical" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>check</th>
+<th>rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rs485_check</code></td>
+<td>bit rate × length ≤ 10⁸ and ≤ 1200 m; without termination the reflections take ~3 round trips (6·L·5 ns) to settle, harmless under a quarter of a bit, wrong bits once they reach mid-bit; ≤ 32 unit loads</td>
+</tr>
+<tr>
+<td><code>uart_check</code></td>
+<td>RS-232: 2500 pF of cable up to 20 kbit/s, proportionally less above</td>
+</tr>
+<tr>
+<td><code>spi_check</code></td>
+<td>MISO valid (2·L·5 ns + slave output delay + master setup) must fit in half a clock, else the master reads it one bit late; unterminated SCK over 0.2 m rings (extra clocks) unless 22–33 Ω series resistors</td>
+</tr>
+<tr>
+<td><code>ethernet_check</code></td>
+<td>100 m per segment; Cat3 only for 10BASE-T</td>
+</tr>
+</tbody>
+</table>
+<p>The cable's EMI default is much lower for Ethernet and RS-485 than for CAN or a UART wire.
+Both use balanced, transformer- or receiver-coupled pairs.</p>
+<h3 id="decoders-and-wireshark">Decoders and Wireshark<a class="headerlink" href="#decoders-and-wireshark" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>row</th>
+<th>decodes</th>
+<th>checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UART</td>
+<td>text, NMEA GGA/RMC (<code>uart: {protocol: nmea}</code>)</td>
+<td>NMEA checksum, UART flags per byte</td>
+</tr>
+<tr>
+<td>Modbus</td>
+<td>RTU request/response pairs, register names (<code>modbus: {units: {1: {name, registers}}}</code>), exceptions</td>
+<td>CRC-16</td>
+</tr>
+<tr>
+<td>SPI</td>
+<td>register reads and writes (<code>spi: {devices: {acc: {read_bit, inc_bit, registers}}}</code>)</td>
+<td><code>expect</code> (WHO_AM_I)</td>
+</tr>
+<tr>
+<td>Ethernet</td>
+<td>802.1Q, ARP, IPv4, ICMP, UDP (JSON), TCP, Modbus/TCP, EtherType names (EtherCAT, PROFINET, PTP, LLDP...)</td>
+<td>FCS, runts, giants, IP/UDP/TCP checksums</td>
+</tr>
+</tbody>
+</table>
+<p>pcap export:</p>
+<table>
+<thead>
+<tr>
+<th>bus</th>
+<th>link type</th>
+<th>in Wireshark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ethernet</td>
+<td>1, with the FCS</td>
+<td><code>-o eth.check_fcs:TRUE</code> verifies it</td>
+</tr>
+<tr>
+<td>UART</td>
+<td>USER0 (147): the bytes</td>
+<td>raw</td>
+</tr>
+<tr>
+<td>SPI</td>
+<td>USER1 (148): a direction byte (0 MOSI, 1 MISO), then the bytes</td>
+<td>raw</td>
+</tr>
+<tr>
+<td>RS-485</td>
+<td>USER3 (150): Modbus RTU frames</td>
+<td>map DLT_USER 3 to <code>mbrtu</code> (Preferences → Protocols → DLT_USER)</td>
+</tr>
+</tbody>
+</table>
+<p>USER2 (149) is not used because Wireshark reads it as Apple's PKTAP. The tests check
+these captures with tshark:</p>
+<ul>
+<li>no malformed packets;</li>
+<li>Wireshark's FCS verdict equals the analyzer's;</li>
+<li>every intact Ethernet frame has good IP, UDP and TCP checksums;</li>
+<li>Wireshark's Modbus CRC verdict (<code>mbrtu.crc_verification</code>) matches the analyzer's,
+  including the frames the faults broke.</li>
+</ul>
+<h2 id="event-ports-of-python-plants">Event ports of python plants<a class="headerlink" href="#event-ports-of-python-plants" title="Permanent link">&para;</a></h2>
+<p>A python plant can send and receive events besides its signals:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">axis</span><span class="p">:</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">embeddyn.mechatronics.comms.boards:AxisNode</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">options</span><span class="p">:</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">python</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="nt">events</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">can_tx</span><span class="p">:</span><span class="w"> </span><span class="nv">can.tx</span><span class="p p-Indicator">}</span><span class="w">        </span><span class="c1"># plant port -&gt; topic it publishes on</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="nt">subscribe</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">can_rx</span><span class="p">:</span><span class="w"> </span><span class="nv">can</span><span class="p p-Indicator">}</span><span class="w">        </span><span class="c1"># plant port &lt;- topic it receives</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyBoard</span><span class="p">:</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="n">event_inputs</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"can_rx"</span><span class="p">,)</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    <span class="n">event_outputs</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"can_tx"</span><span class="p">,)</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">receive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">port</span><span class="p">,</span> <span class="n">payload</span><span class="p">):</span> <span class="o">...</span>          <span class="c1"># each event, in time order, before the step</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">advance</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span><span class="p">,</span> <span class="n">u</span><span class="p">):</span> <span class="o">...</span>                 <span class="c1"># timers inside the step (optional)</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">pop_events</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="k">return</span> <span class="p">[(</span><span class="n">t</span><span class="p">,</span> <span class="s2">"can_tx"</span><span class="p">,</span> <span class="p">{</span><span class="o">...</span><span class="p">})]</span>   <span class="c1"># events produced this step</span>
+</code></pre></div>
+<p>The orchestrator keeps a log of published events (adapter <code>diagnostics["events"]</code>,
+event and bus signals). Before each activation it hands an instance the events
+published since its last activation, on topics it subscribed to, from <strong>other</strong>
+instances. A frame therefore reaches its receivers at their next activation: one step of
+latency per hop, 0.5 ms in the example. Adapters other than python plants take part by
+implementing <code>receive_events(events)</code> and <code>subscribed_topics</code>.</p>
+<h2 id="real-firmware-on-the-bus">Real firmware on the bus<a class="headerlink" href="#real-firmware-on-the-bus" title="Permanent link">&para;</a></h2>
+<p>A Renode machine with an External Control CAN endpoint (Renode ≥ 1.17) takes part like
+any board. Its <code>can:</code> options gain <code>publish: can.tx</code> and <code>subscribe: can</code> (see
+<a href="../renode/#can-renode-117">Renode CAN</a>), so emulated firmware, virtual CANopen boards
+and restbus nodes share one bus model. The firmware's frames are arbitrated, timed and
+impaired (<code>media:</code>) like everyone else's.</p>
+<p><strong>Restbus simulation.</strong> <code>CanRestbus</code> (<code>comms.can</code>) stands in for the nodes that are not
+there:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">frames</span><span class="p">:</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">0x300</span><span class="p p-Indicator">,</span><span class="nt"> data</span><span class="p">:</span><span class="w"> </span><span class="s">"0000000000000000"</span><span class="p p-Indicator">,</span><span class="nt"> period_ms</span><span class="p">:</span><span class="w"> </span><span class="nv">20</span><span class="p p-Indicator">,</span><span class="nt"> counter</span><span class="p">:</span><span class="w"> </span><span class="nv">7</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># rolling counter in byte 7</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="nv">0x200</span><span class="p p-Indicator">,</span><span class="nt"> data</span><span class="p">:</span><span class="w"> </span><span class="s">"01"</span><span class="p p-Indicator">,</span><span class="nt"> start</span><span class="p">:</span><span class="w"> </span><span class="nv">1.5</span><span class="p p-Indicator">}</span><span class="w">                                   </span><span class="c1"># once</span>
+</code></pre></div>
+<p>It counts what it hears (<code>heard</code>, <code>last_id</code>).</p>
+<h2 id="can-bus-commscan">CAN bus (<code>comms.can</code>)<a class="headerlink" href="#can-bus-commscan" title="Permanent link">&para;</a></h2>
+<p><code>CanBus</code> receives frames on <code>tx</code> and puts them on the wire (<code>wire</code> port, topic <code>can</code> in
+the example):</p>
+<ul>
+<li><strong>Timing:</strong> each frame takes its exact length in bits (<code>frame_bits</code>: SOF, identifier,
+  control, data, CRC-15, stuff bits, delimiters, ACK, EOF and the 3-bit intermission)
+  at the bit rate.</li>
+<li><strong>Arbitration:</strong> when several frames wait, the lowest identifier goes first. 29-bit
+  frames compare by their base identifier, with 11-bit frames winning ties.</li>
+<li><strong>Wire frames</strong> carry <code>start</code>, <code>bits</code> and <code>seq</code>. Their event time is the end of the
+  frame, when receivers see it.</li>
+<li><strong>Outputs:</strong> <code>load</code> (share of the step), <code>load_avg</code> (first-order, <code>average_ms</code>) and
+  <code>frames</code>.</li>
+</ul>
+<p>Frame payload: <code>{"proto": "can", "id": 0x182, "data": "&lt;hex&gt;", "src": "axis"}</code>, plus
+<code>ext</code> and <code>rtr</code> flags. Renode's CAN events (<code>{"id", "data"}</code>, see
+<a href="../renode/#can-renode-117">Renode CAN</a>) decode the same way.</p>
+<h2 id="canopen-commscanopen">CANopen (<code>comms.canopen</code>)<a class="headerlink" href="#canopen-commscanopen" title="Permanent link">&para;</a></h2>
+<p><code>CanopenNode</code> is a base class for CiA 301 devices:</p>
+<ul>
+<li>object dictionary entries (<code>Entry</code>, types u8…i32, f32, str);</li>
+<li>the NMT state machine (boot-up, pre-operational, operational, stopped, the resets);</li>
+<li>heartbeat producer (0x1017);</li>
+<li>SDO server: expedited upload and download, segmented upload, abort codes;</li>
+<li>TPDOs on SYNC (<code>sync_every</code>) or on an event timer, and RPDOs;</li>
+<li>EMCY with error register (0x1001).</li>
+</ul>
+<p>Subclasses implement <code>application(t0, t1, u)</code>, <code>on_frame</code> and <code>on_rpdo</code>. The example's
+boards are in <code>comms/boards.py</code>. <code>CanopenMaster</code> adds the NMT master, the SYNC producer,
+an SDO client (expedited and segmented) and a heartbeat consumer.</p>
+<p>Not modelled: SDO block transfer, segmented downloads, LSS, TIME, PDO remapping over SDO
+at run time, and error-control guarding.</p>
+<h2 id="ble-and-80211-commsble-commswifi">BLE and 802.11 (<code>comms.ble</code>, <code>comms.wifi</code>)<a class="headerlink" href="#ble-and-80211-commsble-commswifi" title="Permanent link">&para;</a></h2>
+<p><strong>BLE</strong> packets are stored the way sniffers capture them, de-whitened:</p>
+<ul>
+<li>access address <code>0x8E89BED6</code>;</li>
+<li>PDU header and payload (AdvA, AD structures);</li>
+<li>a 3-byte CRC-24 (initial value 0x555555), computed the way Ubertooth and btle sniffers
+  do.</li>
+</ul>
+<p><code>adv_packet</code> builds legacy advertising PDUs (31 bytes of AdvData at most), and <code>ad</code>
+builds AD structures.</p>
+<p><strong>802.11</strong> frames include the FCS (CRC-32). There are builders for beacons, probe,
+authentication and association frames, ACKs and data frames with LLC/SNAP, IPv4 (with
+header checksum) and UDP. Networks are open, so the sniffer sees payloads; encryption is
+not modelled.</p>
+<p>Radio payloads: <code>{"proto": "ble"|"wifi", "channel": 37, "rssi": -62, "data": "&lt;hex&gt;",
+"src": "gateway"}</code>. Receivers model what they can hear: the bridge drops packets on
+channels it is not scanning and packets below its sensitivity. No propagation model is
+applied otherwise.</p>
+<h2 id="the-analyzer">The analyzer<a class="headerlink" href="#the-analyzer" title="Permanent link">&para;</a></h2>
+<p><code>comms.analyzer.decode_event(event, config)</code> turns an event into a packet row:</p>
+<ul>
+<li>time and protocol (CANopen, CAN, BLE, 802.11, NFC, RFID, LoRa, I2C, SPI, UART, Modbus, Ethernet);</li>
+<li>source, destination and length;</li>
+<li>a one-line summary;</li>
+<li>a field tree whose entries carry byte ranges;</li>
+<li>the hex bytes.</li>
+</ul>
+<p><code>config</code> is the project's <code>metadata.analyzer</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">metadata</span><span class="p">:</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">analyzer</span><span class="p">:</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="nt">topics</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">can</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ble</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">wifi</span><span class="p p-Indicator">]</span><span class="w">                 </span><span class="c1"># which event topics to decode</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">    </span><span class="nt">can</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">bitrate</span><span class="p">:</span><span class="w"> </span><span class="nv">500000</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="nt">canopen</span><span class="p">:</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">      </span><span class="nt">master</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">                              </span><span class="c1"># SDO responses are addressed to it</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">      </span><span class="nt">nodes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">1</span><span class="p">:</span><span class="w"> </span><span class="nv">master</span><span class="p p-Indicator">,</span><span class="nt"> 2</span><span class="p">:</span><span class="w"> </span><span class="nv">axis</span><span class="p p-Indicator">,</span><span class="nt"> 3</span><span class="p">:</span><span class="w"> </span><span class="nv">sensor</span><span class="p p-Indicator">,</span><span class="nt"> 4</span><span class="p">:</span><span class="w"> </span><span class="nv">gateway</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">      </span><span class="nt">pdos</span><span class="p">:</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">        </span><span class="s">"0x182"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">axis TPDO1</span><span class="p p-Indicator">,</span><span class="nt"> fields</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">status</span><span class="p p-Indicator">,</span><span class="nt"> format</span><span class="p">:</span><span class="w"> </span><span class="nv">u16</span><span class="p p-Indicator">,</span><span class="nt"> bits</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">10</span><span class="p">:</span><span class="w"> </span><span class="nv">target reached</span><span class="p p-Indicator">}},</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">                                             </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">position</span><span class="p p-Indicator">,</span><span class="nt"> format</span><span class="p">:</span><span class="w"> </span><span class="nv">i32</span><span class="p p-Indicator">,</span><span class="nt"> scale</span><span class="p">:</span><span class="w"> </span><span class="nv">0.001</span><span class="p p-Indicator">,</span><span class="nt"> unit</span><span class="p">:</span><span class="w"> </span><span class="nv">mm</span><span class="p p-Indicator">}]}</span>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">    </span><span class="nt">ble</span><span class="p">:</span>
+<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">      </span><span class="nt">devices</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="s">"C0:FF:EE:00:00:04"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="nv">gateway</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="w">      </span><span class="nt">manufacturer</span><span class="p">:</span>
+<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="w">        </span><span class="s">"0xFFFF"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">gateway status</span><span class="p p-Indicator">,</span><span class="nt"> fields</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">temperature</span><span class="p p-Indicator">,</span><span class="nt"> format</span><span class="p">:</span><span class="w"> </span><span class="nv">i16</span><span class="p p-Indicator">,</span><span class="nt"> scale</span><span class="p">:</span><span class="w"> </span><span class="nv">0.1</span><span class="p p-Indicator">,</span><span class="nt"> unit</span><span class="p">:</span><span class="w"> </span><span class="nv">degC</span><span class="p p-Indicator">}]}</span>
+<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="w">    </span><span class="nt">wifi</span><span class="p">:</span>
+<a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="w">      </span><span class="nt">stations</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="s">"02:00:00:00:00:01"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="nv">ap</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<p>Without a <code>canopen</code> section, CAN frames show as plain CAN. Without PDO or manufacturer
+layouts, the payload shows as bytes.</p>
+<h3 id="in-the-lab">In the Lab<a class="headerlink" href="#in-the-lab" title="Permanent link">&para;</a></h3>
+<p>The <strong>Analyzer</strong> tab of the dock (next to Instruments, Console and Metrics) fills while a
+run streams.</p>
+<ul>
+<li><strong>Protocol toggles</strong> with packet counts, and a <strong>filter</strong>. Plain words match the summary,
+  source, destination or type. Terms such as <code>id==0x182</code>, <code>node==3</code>, <code>src==gateway</code>,
+  <code>type==EMCY</code>, <code>ch==37</code>, <code>rssi&lt;-60</code>, <code>len&gt;8</code> and <code>dst~ap</code> test fields, and all terms
+  must match.</li>
+<li><strong>Lanes:</strong> one row per sender, with a tick per packet over the run. EMCY and SDO
+  aborts are red, SDOs amber and NMT violet; the yellow line is the time cursor. Click to
+  jump to the nearest packet.</li>
+<li><strong>Packet list</strong> (No., time, protocol, source, destination, length, info). It is
+  virtualised, so thousands of packets scroll smoothly; arrow keys step through it.</li>
+<li><strong>Field tree and hex dump:</strong> selecting a field highlights its bytes.</li>
+<li><strong>Time cursor:</strong> clicking a packet moves the run's time cursor there, so the scope and
+  meters show that instant. With <strong>follow cursor</strong>, scrubbing or <strong>replay</strong> selects the
+  packet at the cursor.</li>
+<li><strong>pcap:</strong> one file per protocol, nanosecond timestamps. Pseudo-headers carry what the
+  medium knows:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Protocol</th>
+<th>Link type</th>
+<th>Carries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CAN</td>
+<td>SocketCAN (227)</td>
+<td>error frames as <code>CAN_ERR_FLAG</code> protocol errors</td>
+</tr>
+<tr>
+<td>BLE</td>
+<td>BLE LL with PHDR (256)</td>
+<td>RF channel and RSSI</td>
+</tr>
+<tr>
+<td>Wi-Fi</td>
+<td>802.11 with radiotap (127)</td>
+<td>FCS-present flag, channel frequency, antenna signal</td>
+</tr>
+<tr>
+<td>LoRa</td>
+<td>LoRaTap v0 (270)</td>
+<td>frequency, bandwidth, SF, RSSI, SNR, LoRaWAN sync word</td>
+</tr>
+<tr>
+<td>NFC</td>
+<td>ISO 14443 (264)</td>
+<td>direction (PCD → PICC, PICC → PCD)</td>
+</tr>
+<tr>
+<td>I2C</td>
+<td>Linux I2C (209)</td>
+<td>read/write flag; a read carries its address and the data</td>
+</tr>
+</tbody>
+</table>
+<h3 id="changes-view-reverse-engineering">Changes view (reverse engineering)<a class="headerlink" href="#changes-view-reverse-engineering" title="Permanent link">&para;</a></h3>
+<p><strong>Packets | Changes</strong> switches the analyzer to a view in the style of cansniffer and
+SavvyCAN, for working out what an unknown payload means. There is one row per message:</p>
+<ul>
+<li>the CAN identifier;</li>
+<li>the BLE sender and PDU type;</li>
+<li>or the 802.11 sender, receiver and frame type.</li>
+</ul>
+<p>Each row shows the message count, its period and the latest bytes:</p>
+<ul>
+<li><strong>orange:</strong> changed in the latest packet;</li>
+<li><strong>amber, fading:</strong> changed within the fade window (500 ms by default);</li>
+<li><strong>grey:</strong> changed earlier;</li>
+<li><strong>dim:</strong> never changed;</li>
+<li><strong>struck through:</strong> ignored (BLE CRC, 802.11 FCS, sequence number, beacon timestamp).</li>
+</ul>
+<p><strong>hide static</strong> leaves only the messages that carry changing data. The view follows the
+time cursor: with <strong>follow</strong> off, scrub or press <strong>⟲ replay</strong>, and the bytes light up as
+the run plays.</p>
+<p>Select a row to see the <strong>bits</strong> of its changing bytes as a flip-count heat map. Bits that
+flipped in the latest packet are outlined, so a counter, a flag bit and a slowly moving
+value look different. Click a byte (shift-click to extend to 4 bytes) to read the selection
+as u8/i8, u16/i16 and u32/i32 in both byte orders. When the decoder knows those bytes, the
+view names them (<em>decoder: temperature: 65.9 degC</em>). The chosen reading is plotted over
+the whole run, which tells a counter from a set-point or a sensor value at a glance.</p>
+<p>In <strong>Packets</strong>, the hex dump marks the bytes that differ from the previous packet of the
+same message (hover for the old value).</p>
+<h3 id="reverse-engineering-tools">Reverse-engineering tools<a class="headerlink" href="#reverse-engineering-tools" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Find the bytes that carry a signal</strong> (Changes view, top of the side panel). After a
+  run, pick any project signal, for example <code>sensor.temperature_c</code>, and press <strong>Find</strong>.
+  Every 1-, 2- and 4-byte reading of every message (both byte orders, signed and
+  unsigned) is correlated with the signal at the packet times. The best matches are listed
+  with Pearson <em>r</em> and the least-squares fit <code>signal ≈ scale × raw + offset</code>.</li>
+<li>In the example, <code>axis.position_mm</code> lands on CAN 0x182 bytes 2–5 (scale 0.001, µm →
+    mm), <code>sensor.temperature_c</code> on 0x183 bytes 2–3 (×0.1) and <code>sensor.distance_mm</code> on
+    0x183 bytes 0–1.</li>
+<li>Clicking a match selects those bytes and that reading.</li>
+<li>This is how simulated ground truth helps decode a protocol: on the bench you would log
+    the physical value next to the bus.</li>
+<li><strong>Name these bytes…</strong> adds the selection to the decoder as a named field: name, unit,
+  and scale and offset, filled in from the fit. Fields live in <code>metadata.analyzer.fields</code>,
+  keyed by message (<code>"CAN 0x183"</code>, <code>"BLE &lt;address&gt; &lt;PDU type&gt;"</code>, <code>"Wi-Fi &lt;from&gt; → &lt;to&gt;
+  &lt;type&gt;"</code>). They are saved with the project:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">fields</span><span class="p">:</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="s">"CAN</span><span class="nv"> </span><span class="s">0x183"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">heat</span><span class="p p-Indicator">,</span><span class="nt"> start</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nt"> reading</span><span class="p">:</span><span class="w"> </span><span class="nv">i16 LE</span><span class="p p-Indicator">,</span><span class="nt"> scale</span><span class="p">:</span><span class="w"> </span><span class="nv">0.1</span><span class="p p-Indicator">,</span><span class="nt"> offset</span><span class="p">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">,</span><span class="nt"> unit</span><span class="p">:</span><span class="w"> </span><span class="nv">degC</span><span class="p p-Indicator">}]</span>
+</code></pre></div>
+<p>The run is decoded again: every matching packet gets a <em>named fields</em> branch, and the
+  values are appended to its summary.
+* <strong>DBC</strong> writes a CAN database from the CANopen PDO layouts and the named CAN fields
+  (Intel/Motorola byte order, signedness, scale, offset, range, unit), for SavvyCAN,
+  cantools or a CAN tool chain.
+* <strong>Open capture…</strong> loads traffic recorded from real hardware without running anything:
+  * pcap or pcapng with SocketCAN (227), BLE LL (251, or 256 with PHDR), 802.11 (105, or
+    127 with radiotap), LoRaTap (270), ISO 14443 (264) or Linux I2C (209);
+  * <code>candump -l</code> logs and <code>candump</code> console output (29-bit ids, remote frames).</p>
+<p>Times start at the first packet. CAN can be decoded as CANopen with the project's
+  node names, or as plain CAN. Every view works on the capture: changes, bits, readings,
+  plots, named fields, DBC. Correlation needs a run's signals.
+* <strong>Send…</strong> puts frames into the running simulation:
+  * enter a topic, a CAN id or a radio packet, data bytes, and optionally a period and
+    repeat count;
+  * <strong>Stop all</strong> or <strong>×</strong> on an entry ends a periodic sender;
+  * in the packet view, <strong>↻ Replay</strong> sends the selected packet again, and <strong>✎ Edit &amp; send</strong>
+    copies it into the sender.</p>
+<p>Injected events go out at the next macro step with source <code>lab</code>. CAN frames go to the
+  bus model's input (<code>metadata.analyzer.inject: {can: can.tx}</code>), so they are arbitrated
+  and timed like any board's. Use it for replay tests, an NMT stop to a node, malformed
+  SDOs, or flooding the bus to see the load and the latencies.</p>
+<p><code>CoSimulationOrchestrator.inject(topic, payload)</code> does the same from scripts.</p>
+<p>The API is <code>GET /api/analyzer?session=…&amp;from=N</code> (decoded packets from packet N, in time
+order, cached per run) and <code>GET /api/pcap?session=…&amp;proto=can|ble|wifi|lora|nfc|i2c</code>, plus POST
+<code>analyzer/inject</code>, <code>analyzer/inject_stop</code>, <code>analyzer/import</code>, <code>analyzer/config</code> and
+<code>analyzer/dbc</code>.</p>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
+<p><code>tests/mechatronics/test_comms.py</code> covers:</p>
+<ul>
+<li>frame lengths, CRC-15, arbitration order and back-to-back timing;</li>
+<li>a CANopen node through boot-up, expedited and segmented SDO, abort, NMT, RPDO and
+  SYNC → TPDO;</li>
+<li>a master bringing up a network over the bus model;</li>
+<li>BLE build and decode with CRC errors;</li>
+<li>802.11 beacons, UDP/JSON data, ACKs and FCS errors;</li>
+<li>the example (network up, EMCY, the BLE → Wi-Fi path, bus load);</li>
+<li>the decoded traffic of every kind, pcap headers, Renode-style CAN events, and the
+  analyzer and pcap API;</li>
+<li><code>tests/mechatronics/test_physical.py</code>:</li>
+<li>path loss, the waterfall, RSSI and errors growing with distance;</li>
+<li>the LoRa SF reach, the NFC and UHF limits, per-sender distances and walls;</li>
+<li>cable twist and shield, the CAN length limits against the textbook table;</li>
+<li>I2C capacitance, rise time and pull-up advice, the I2C decoder and boards;</li>
+<li>the cable lab failing as wired and clean when fixed, the RF lab with a device moved
+    out of range, and the check endpoint;</li>
+<li><code>tests/mechatronics/test_rf.py</code>:</li>
+<li>NFC (CRC_A, NDEF, the exchange), EM4100 and Gen2 (parity and CRC errors);</li>
+<li>the LoRaWAN reference frame and time on air;</li>
+<li>BLE CONNECT_IND, iBeacon and Eddystone, the four EAPOL messages, deauthentication
+    and RSN;</li>
+<li>the RF lab with every radio working;</li>
+<li>medium strength, bit-error statistics, radio loss, signal and topic crosstalk, CAN
+    retransmission and abandonment, a noisy CAN bus that keeps the network up, lost
+    frames that reach no receiver, and the live medium API;</li>
+<li>every pcap link type round-tripping through <code>read_capture</code>, and the opt-in tshark
+  check;</li>
+<li>candump, pcap and pcapng reading, named fields and DBC output, injection through the
+  orchestrator (a node obeys an injected NMT stop), and the send, import and config
+  endpoints.</li>
+</ul>
+<p><strong>Checked with Wireshark 4.2 (tshark).</strong> Every capture type opens without a malformed
+packet:</p>
+<ul>
+<li>the CANopen boot and SDOs, error frames as "Protocol violation";</li>
+<li>BLE adverts, SCAN_REQ/SCAN_RSP and CONNECT_IND;</li>
+<li>the 802.11 join, the EAPOL 4-way handshake and UDP/JSON;</li>
+<li>LoRaWAN headers, matching DevAddr, FCtrl, FCnt and port;</li>
+<li>the ISO 14443 anticollision, select and READ;</li>
+<li>I2C reads and writes to 0x48.</li>
+</ul>
+<p>Wireshark's own validators agree on:</p>
+<ul>
+<li>every 802.11 FCS (<code>wlan.check_checksum</code>), and a deliberately corrupted frame shows as
+  "Bad";</li>
+<li>the IPv4 header checksums;</li>
+<li>every NFC CRC_A ("CRC Status: Good").</li>
+</ul>
+<p>Wireshark 4.2 shows the BLE CRC but does not compute it, so the CRC-24 (Ubertooth
+convention) is checked only between the simulated boards. LoRaWAN MICs need keys in
+Wireshark; ours match the published <code>lora-packet</code> example instead.</p>
+<p><code>test_wireshark_reads_every_capture</code> repeats these checks when <code>TSHARK</code> points at a
+tshark binary.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../light-curtain-bench/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Light-curtain bench and Webots">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Light-curtain bench and Webots
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../instances-and-fmi/" class="md-footer__link md-footer__link--next" aria-label="Next: Instances and FMI">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Instances and FMI
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "navigation.instant", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="../../javascripts/video.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

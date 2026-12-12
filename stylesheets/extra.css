@@ -1,0 +1,119 @@
+/* embeddyn docs: the Lab's look (embeddyn/mechatronics/gui/static/style.css) on Material for MkDocs.
+   Dark (slate) is the Lab's own scheme; light keeps the Lab's dark chrome over the schematic-sheet paper. */
+
+:root {
+  --ed-bg: #131518; --ed-chrome: #0f1113; --ed-panel: #1a1d21; --ed-panel2: #22262b; --ed-line: #2f343b;
+  --ed-line-soft: #23272c; --ed-text: #d5d9de; --ed-muted: #858d97; --ed-accent: #e3a12f; --ed-accent2: #3fa7d6;
+  --ed-ok: #4caf6a; --ed-err: #e5484d; --ed-sheet: #fbfbf7; --ed-grid: #e4e6dc; --ed-ink: #1d2b3a;
+  --ed-firmware: #8e5bd6; --ed-electrical: #e67e22; --ed-mechanical: #2f80d1; --ed-environment: #27ae60;
+  --md-text-font: "Inter"; --md-code-font: "JetBrains Mono";
+}
+
+/* ---- both schemes: the Lab's top bar and tabs ------------------------------------------------------------ */
+[data-md-color-scheme] {
+  --md-primary-fg-color: var(--ed-chrome);
+  --md-primary-fg-color--light: var(--ed-panel);
+  --md-primary-fg-color--dark: #08090a;
+  --md-primary-bg-color: var(--ed-text);
+  --md-primary-bg-color--light: var(--ed-muted);
+}
+.md-header { border-bottom: 1px solid var(--ed-line); box-shadow: none; }
+.md-header[data-md-state="shadow"], .md-header--shadow { box-shadow: 0 1px 0 var(--ed-line), 0 4px 12px #0006; }
+.md-header__title { font-weight: 600; letter-spacing: .3px; }
+.md-header__button.md-logo img, .md-header__button.md-logo svg { height: 1.3rem; }
+.md-tabs { background: var(--ed-chrome); border-bottom: 1px solid var(--ed-line); }
+.md-tabs__link { opacity: .75; font-weight: 500; }
+.md-tabs__item--active .md-tabs__link, .md-tabs__link:hover { color: var(--ed-accent); opacity: 1; }
+.md-tabs__item--active { box-shadow: inset 0 -2px 0 var(--ed-accent); }
+.md-search__form { background: var(--ed-panel2); border: 1px solid var(--ed-line); border-radius: 2px; }
+.md-search__input::placeholder { color: var(--ed-muted); }
+.md-footer, .md-footer-meta { background: var(--ed-chrome); }
+.md-footer-meta { border-top: 1px solid var(--ed-line); }
+
+/* ---- dark: the Lab's panels --------------------------------------------------------------------------------- */
+[data-md-color-scheme="slate"] {
+  --md-hue: 215;
+  --md-default-bg-color: var(--ed-bg);
+  --md-default-fg-color: rgba(213, 217, 222, .92);
+  --md-default-fg-color--light: var(--ed-muted);
+  --md-default-fg-color--lighter: #5d646d;
+  --md-default-fg-color--lightest: var(--ed-line);
+  --md-typeset-color: var(--ed-text);
+  --md-typeset-a-color: var(--ed-accent2);
+  --md-accent-fg-color: var(--ed-accent);
+  --md-accent-fg-color--transparent: rgba(227, 161, 47, .12);
+  --md-code-bg-color: var(--ed-panel);
+  --md-code-fg-color: #c9d1d9;
+  --md-code-hl-color: rgba(227, 161, 47, .18);
+  --md-typeset-table-color: var(--ed-line);
+  --md-typeset-table-color--light: var(--ed-line-soft);
+  --md-admonition-bg-color: var(--ed-panel);
+  --md-footer-bg-color: var(--ed-chrome);
+  --md-footer-bg-color--dark: var(--ed-chrome);
+  --md-shadow-z1: 0 0 0 1px var(--ed-line);
+}
+[data-md-color-scheme="slate"] .md-sidebar { background: transparent; }
+[data-md-color-scheme="slate"] .md-nav__link--active, [data-md-color-scheme="slate"] .md-nav__link:hover { color: var(--ed-accent); }
+[data-md-color-scheme="slate"] .md-typeset table:not([class]) th { background: var(--ed-panel2); }
+[data-md-color-scheme="slate"] .md-typeset table:not([class]) { background: var(--ed-panel); border: 1px solid var(--ed-line); }
+
+/* ---- light: the schematic sheet ------------------------------------------------------------------------------ */
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: var(--ed-sheet);
+  --md-default-fg-color: rgba(29, 43, 58, .9);
+  --md-typeset-color: var(--ed-ink);
+  --md-typeset-a-color: #1f78a8;
+  --md-accent-fg-color: #b7791a;
+  --md-accent-fg-color--transparent: rgba(227, 161, 47, .14);
+  --md-code-bg-color: #f1f2ec;
+  --md-code-hl-color: rgba(227, 161, 47, .22);
+  --md-typeset-table-color: var(--ed-grid);
+}
+[data-md-color-scheme="default"] .md-nav__link--active { color: #9a6410; }
+
+/* ---- type, buttons, code, admonitions as in the Lab ---------------------------------------------------------- */
+.md-typeset { font-size: .78rem; }
+.md-typeset h1 { font-weight: 700; color: var(--md-typeset-color); letter-spacing: -.01em; }
+.md-typeset h2 { font-weight: 600; border-bottom: 1px solid var(--md-typeset-table-color); padding-bottom: .2rem; }
+.md-typeset h3 { font-weight: 600; }
+.md-typeset code { border-radius: 2px; }
+.md-typeset pre > code { border: 1px solid var(--md-typeset-table-color); border-radius: 2px; }
+.md-typeset .md-button { border-radius: 2px; border: 1px solid var(--ed-line); color: var(--md-typeset-color);
+  background: transparent; font-weight: 500; }
+[data-md-color-scheme="slate"] .md-typeset .md-button { background: var(--ed-panel2); }
+.md-typeset .md-button:hover { border-color: var(--ed-accent); color: var(--ed-accent); background: transparent; }
+[data-md-color-scheme] .md-typeset .md-button--primary, [data-md-color-scheme] .md-typeset .md-button--primary:hover {
+  background: #8a5d12; border-color: #b77c1c; color: #fff4dd; }
+[data-md-color-scheme] .md-typeset .md-button--primary:hover { background: #9c6a16; border-color: var(--ed-accent); }
+.md-typeset .admonition, .md-typeset details { border-radius: 2px; border-width: 0 0 0 3px; box-shadow: none; }
+.md-typeset .admonition.note, .md-typeset details.note { border-color: var(--ed-accent2); }
+.md-typeset .admonition.tip, .md-typeset details.tip { border-color: var(--ed-ok); }
+.md-typeset .admonition.warning, .md-typeset details.warning { border-color: var(--ed-accent); }
+.md-typeset .admonition.danger, .md-typeset details.danger { border-color: var(--ed-err); }
+.md-typeset kbd { border-radius: 2px; }
+
+/* Figures: framed, centred, captions under them. */
+.md-typeset figure img { border-radius: 2px; box-shadow: 0 0 0 1px var(--md-typeset-table-color), 0 2px 10px rgba(0, 0, 0, .18); }
+.md-typeset figure figcaption { max-width: 46rem; font-size: .72rem; color: var(--md-default-fg-color--light); }
+/* Wide tables scroll instead of squeezing. */
+.md-typeset table:not([class]) { font-size: .74rem; }
+
+/* Hero on the home page: the Lab's top bar look. */
+.hero { padding: 1.2rem 0 .4rem; }
+.hero h1 { margin-bottom: .2rem; font-weight: 700; }
+.hero h1::before { content: "◈ "; color: var(--ed-accent); }
+.hero p.lead { font-size: 1.05rem; color: var(--md-default-fg-color--light); }
+
+/* ---- video tutorials ----------------------------------------------------------------------------------------- */
+.md-typeset figure.video { max-width: 100%; margin: 1rem 0; }
+.md-typeset figure.video video { width: 100%; height: auto; background: #000; border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--ed-line), 0 4px 18px rgba(0, 0, 0, .35); }
+.md-typeset .video-chapters table:not([class]) { display: table; width: 100%; }
+.md-typeset .video-chapters td { vertical-align: middle; }
+.md-typeset .video-chapters td:first-child a { font-family: var(--md-code-font-family); color: var(--ed-accent); }
+.md-typeset .video-chapters td:last-child { width: 14rem; padding: .3rem .6rem; }
+.md-typeset .video-chapters img { display: block; width: 14rem; border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--md-typeset-table-color); }
+@media screen and (max-width: 44.9375em) {
+  .md-typeset .video-chapters td:last-child, .md-typeset .video-chapters th:last-child { display: none; }
+}
