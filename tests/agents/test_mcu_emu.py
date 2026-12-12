@@ -489,3 +489,63 @@ def test_build_and_run_dspic33ep128gm604(tmp_path):
     assert r["reads"] == {"0x1000": "0x0009", "0x1008": "0x4000", "0x100A": "0x04D9", "0x100C": "0x0008",
                           "0x1012": "0x0303"}, r
     assert abs(float(r["after"]["pwm Frequency 1"]) - 20000) < 5, r
+
+
+def test_dsp56300_profiles(monkeypatch):
+    monkeypatch.setenv("RENODE_ROOT", "/r")
+    for name in ("dsp56303", "dsp56362"):
+        p = tools.load_profile(name)
+        assert p["toolchain"]["style"] == "asm56"
+        assert p["toolchain"]["as"] == "/r/tools/dsp56300/asm56.py"
+        assert p["renode"]["platform"] == f"platforms/cpus/{name}.repl"
+
+
+def test_mc68331_profile(monkeypatch):
+    monkeypatch.setenv("RENODE_ROOT", "/r")
+    monkeypatch.setenv("M68K_BIN", "/x/bin")
+    monkeypatch.delenv("M68K_GCC", raising=False)
+    p = tools.load_profile("mc68331")
+    assert p["toolchain"]["cc"] == "/x/bin/m68k-linux-gnu-gcc"
+    assert "-mcpu=cpu32" in p["toolchain"]["cflags"]
+    assert p["toolchain"]["cflags_post"][0] == "/r/tools/cpu32/tests/crt0.S"
+    assert p["renode"]["platform"] == "platforms/cpus/mc68331.repl"
+
+
+def _m68k_gcc():
+    gcc = os.environ.get("M68K_GCC") or str(Path(os.environ.get("M68K_BIN", "/usr/bin")) / "m68k-linux-gnu-gcc")
+    return gcc if Path(gcc).exists() or shutil.which(gcc) else None
+
+
+needs_cpu32 = pytest.mark.skipif(not (os.environ.get("RENODE_BIN") and os.environ.get("RENODE_ROOT") and shutil.which("dotnet")
+                                      and (Path(os.environ.get("RENODE_ROOT", "/")) / "tools/cpu32/tests/crt0.S").exists()
+                                      and _m68k_gcc()),
+                                 reason="RENODE_BIN, RENODE_ROOT (with tools/cpu32), dotnet and an m68k GCC (M68K_BIN/M68K_GCC) needed")
+
+
+@needs_cpu32
+def test_build_and_run_mc68331(tmp_path):
+    src = Path(os.environ["RENODE_ROOT"]) / "tools/cpu32/tests/t_mc68331.c"
+    b = tools.build_firmware("mc68331", str(src), out_dir=str(tmp_path))
+    assert b["ok"], b
+    r = tools.renode_run("platforms/cpus/mc68331.repl", b["load_commands"], run_for="0.2",
+                         reads=["0x00100000:32", "0x00100010:32", "0x00100024:32", "0x00100028:32"])
+    # steps done, TBLU result, LPSTOP woken by the PIT, the end marker
+    assert r["reads"] == {"0x00100000:32": "0x00000007", "0x00100010:32": "0x0000068A",
+                          "0x00100024:32": "0x0000C0DE", "0x00100028:32": "0x600DF00D"}, r
+
+
+needs_dsp56300 = pytest.mark.skipif(not (os.environ.get("RENODE_BIN") and os.environ.get("RENODE_ROOT") and shutil.which("dotnet")
+                                         and (Path(os.environ.get("RENODE_ROOT", "/")) / "tools/dsp56300/asm56.py").exists()),
+                                    reason="RENODE_BIN, RENODE_ROOT (with tools/dsp56300) and dotnet needed")
+
+
+@needs_dsp56300
+def test_build_and_run_dsp56303_timer(tmp_path):
+    src = Path(os.environ["RENODE_ROOT"]) / "tools/dsp56300/tests/t_timer.asm"
+    b = tools.build_firmware("dsp56303", str(src), out_dir=str(tmp_path))
+    assert b["ok"], b
+    assert b["load_commands"][0].startswith("sysbus LoadBinary @") and b["load_commands"][-1] == "cpu PC 0"
+    r = tools.renode_run("platforms/cpus/dsp56303.repl", b["load_commands"], run_for="0.001",
+                         reads=["0x04000040:32", "0x04000044:32"])
+    # X:$10 timer 0 compare (long interrupt), X:$11 timer 1 compare (fast interrupt) after 1 ms
+    assert r["reads"] == {"0x04000040:32": "0x000001F3", "0x04000044:32": "0x000000C7"}, r

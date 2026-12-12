@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -387,6 +388,8 @@ def build_firmware(profile: str, source: str, out_dir: str | None = None, extra_
     logs = []
     if tc.get("style") == "ti":
         return _build_ti(p, tc, src, out, extra_flags)
+    if tc.get("style") == "asm56":
+        return _build_asm56(tc, src, out)
     if src.suffix.lower() in (".s", ".asm"):
         obj = out / (src.stem + ".o")
         r = _run([tc["as"], *tc.get("asflags", []), "-o", str(obj), str(src)])
@@ -437,6 +440,18 @@ def _binutils_shim(cc: str, out: Path) -> list:
         if target.exists() and not link.exists():
             link.symlink_to(target)
     return [f"-B{shim}/"]
+
+
+def _build_asm56(tc: dict, src: Path, out: Path) -> dict:
+    """DSP56300: the assembler in the Renode tree (tools/dsp56300/asm56.py) writes one image per memory space
+    (P, X, Y) and prints the load commands for the bus layout of CPU.DSP56300."""
+    stem = out / src.stem
+    r = _run([tc.get("python", sys.executable), tc["as"], str(src), "-o", str(stem)])
+    loads = [line.strip() for line in r.stdout.splitlines() if line.startswith("sysbus LoadBinary")]
+    if r.returncode != 0 or not loads:
+        return {"ok": False, "stage": "assemble", "errors": _lines(r.stdout + r.stderr, r".", 10)}
+    images = [{"file": c.split("@", 1)[1].rsplit(" ", 1)[0], "address": c.rsplit(" ", 1)[1]} for c in loads]
+    return {"ok": True, "images": images, "load_commands": [*loads, "cpu PC 0"], "warnings": []}
 
 
 def _build_ti(p: dict, tc: dict, src: Path, out: Path, extra_flags: list | None) -> dict:

@@ -1,0 +1,45 @@
+{
+  "name": "dsp56303",
+  "description": "Freescale/Motorola DSP56303 (DSP56300 24-bit DSP, 100 MHz): HI08, SCI, two ESSIs, triple timer; assembler tools/dsp56300/asm56.py, Renode CPU.DSP56300 core",
+  "env_defaults": {
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "style": "asm56",
+    "as": "${RENODE_ROOT}/tools/dsp56300/asm56.py",
+    "notes": "Motorola-style assembly, the subset in the asm56.py docstring (no parallel moves except single moves; no C compiler). 'org p:$100', 'org x:$0', 'dc', 'ds', 'equ'. Peripheral registers are reached with MOVEP at X:$FFFF80-$FFFFFF. The build writes <name>.p.bin / .x.bin / .y.bin and the load commands, then 'cpu PC 0' (the reset vector P:$0)."
+  },
+  "files": {
+    "examples": "${RENODE_ROOT}/tools/dsp56300/tests"
+  },
+  "image": {
+    "notes": "word addressed, three memory spaces: P:a at bus 4a, X:a at 0x04000000 + 4a, Y:a at 0x08000000 + 4a; each 24-bit word is one 32-bit little-endian access (sysbus ReadDoubleWord 0x04000040 reads X:$10). Peripherals X:$FFFF80.. are at 0x07FFFE00.."
+  },
+  "memory": {
+    "word_addressed": true,
+    "p_ram": [
+      "0x000000",
+      "0x00FFFF"
+    ],
+    "x_ram": [
+      "0x000000",
+      "0x00FFFF"
+    ],
+    "y_ram": [
+      "0x000000",
+      "0x00FFFF"
+    ],
+    "x_peripherals": [
+      "0xFFFF80",
+      "0xFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/dsp56303.repl",
+    "pc_command": "cpu WPC",
+    "notes": "peripherals: intc (IPR-C/IPR-P), timer, hi08 (host side: HostRead/HostWrite <reg> <byte>, or the 'host' region), sci (a Renode UART: connect an analyzer or read 'sci Transmitted'), essi0/essi1 (QueueSample, GetTransmitted n reg, TransmittedCount, WordRate, OutputFile). 'cpu PC' is the bus address (4 x the word address); 'cpu WPC' the word address. Docs: tools/dsp56300/README.md in the Renode tree."
+  },
+  "reference": {
+    "simulator": "none in-tree; the core was difftested out of tree against an independent DSP56300 emulator (several hundred thousand random instructions) and the assembler against Motorola's assembler encodings"
+  }
+}

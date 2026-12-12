@@ -47,7 +47,11 @@ The agent kit packages that workflow so that an agent running a 27B-class open m
   NEO-6M GPS and SSD1306, and runs the Meshtastic release image), the MPC5200B (`mpc5200b`: Bootlin
   powerpc-e300c3 GCC; bare-metal programs run from flash at 0xFFF00000 with the start-up in
   `tools/mpc5200/tests/`; the phyCORE-MPC5200B-tiny board boots U-Boot 2017.05 and Linux 6.6 with the
-  console on `psc3`), plus an STM32L476 example for
+  console on `psc3`), the DSP56303 and DSP56362 24-bit DSPs (`dsp56303`, `dsp56362`, `"style": "asm56"`:
+  the assembler `tools/dsp56300/asm56.py` in the Renode tree writes one image per memory space, P, X and Y,
+  and the load commands; HI08/HDI08 host port, SCI, ESSI/ESAI audio ports and timers), the MC68331 (`mc68331`:
+  CPU32 core, any GNU m68k GCC with `-mcpu=cpu32`, the start-up and register header in `tools/cpu32/tests/`; SIM
+  with the PIT and interrupt arbitration, GPT, QSM with SCI and QSPI), plus an STM32L476 example for
   SVD-described parts. Add your own in `$MCU_EMU_PROFILES`.
 
 ## Install

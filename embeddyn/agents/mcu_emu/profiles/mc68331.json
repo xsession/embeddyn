@@ -1,0 +1,68 @@
+{
+  "name": "mc68331",
+  "description": "Motorola/Freescale MC68331 (CPU32 core of the 68300 family, 16.78 MHz): SIM (clock synthesizer, PIT, watchdog, ports, chip selects), GPT, QSM (SCI + QSPI); GNU m68k GCC with -mcpu=cpu32, Renode CPU.CPU32 core",
+  "env_defaults": {
+    "M68K_BIN": "/usr/bin",
+    "M68K_GCC": "${M68K_BIN}/m68k-linux-gnu-gcc",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${M68K_GCC}",
+    "cflags": [
+      "-mcpu=cpu32",
+      "-msoft-float",
+      "-O2",
+      "-g",
+      "-ffreestanding",
+      "-fno-builtin",
+      "-fno-pic",
+      "-static",
+      "-nostdlib",
+      "-Wl,--no-warn-execstack",
+      "-Wl,--build-id=none",
+      "-I${RENODE_ROOT}/tools/cpu32/tests"
+    ],
+    "cflags_post": [
+      "${RENODE_ROOT}/tools/cpu32/tests/crt0.S",
+      "-T${RENODE_ROOT}/tools/cpu32/tests/link.ld",
+      "-lgcc"
+    ],
+    "objcopy": "${M68K_BIN}/m68k-linux-gnu-objcopy",
+    "objdump": "${M68K_BIN}/m68k-linux-gnu-objdump",
+    "notes": "Any GNU m68k GCC works (the Debian/Ubuntu gcc-m68k-linux-gnu package; set M68K_GCC for a versioned name such as m68k-linux-gnu-gcc-13). Bare-metal programs start from tools/cpu32/tests/crt0.S: vector table at 0 (reset SSP = top of RAM, PC = _start), .data copy, .bss clear, main(); every other exception calls exception_handler(unsigned vector) if the program defines one, then RTE. mc68331.h has the SIM/GPT/QSM registers (at $FFFFFxxx). Interrupts: the SIM arbitrates by IARB; PIT vector = PICR PIV, GPT vector = ICR IVBA:source, QSM vector = QIVR (bit 0: 0 SCI, 1 QSPI). Not on the CPU32 (illegal instruction): bit fields, CAS/CAS2, CALLM/RTM, PACK/UNPK, memory-indirect modes, FPU; build with -mcpu=cpu32 so GCC does not emit them."
+  },
+  "files": {
+    "header": "${RENODE_ROOT}/tools/cpu32/tests/mc68331.h",
+    "examples": "${RENODE_ROOT}/tools/cpu32/tests"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "big-endian; load the ELF or the HEX images. The CPU fetches the reset SSP and PC from 0 and 4 at its first step unless the PC was set (ELF entry)."
+  },
+  "memory": {
+    "rom": [
+      "0x00000000",
+      "0x0007FFFF"
+    ],
+    "ram": [
+      "0x00100000",
+      "0x0013FFFF"
+    ],
+    "modules": [
+      "0x00FFF000",
+      "0x00FFFFFF"
+    ],
+    "modules_sign_extended": [
+      "0xFFFFF000",
+      "0xFFFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/mc68331.repl",
+    "pc_command": "cpu PC",
+    "notes": "peripherals: sim (SIM; IRQ1-7 pins are GPIO inputs 1..7; WatchdogResets, WatchdogTimeouts, SystemFrequency), gpt (GPT; port GP pins are GPIO outputs 0-7, IC1-IC4 inputs 0-3, PAI input 8), qsm (QSM; the SCI is a Renode UART: connect an analyzer or read 'qsm Transmitted'; QSPI devices register at a PCS value: 'spidev: ... @ qsm 0'). The memory map (512K ROM at 0, 256K RAM at 0x100000) stands in for the chip selects of a board. Docs: tools/cpu32/README.md in the Renode tree."
+  },
+  "reference": {
+    "simulator": "none in-tree; the CPU32 core was difftested out of tree against an independent 68020 emulator (millions of random instructions, CPU32-only instructions checked by directed tests against the CPU32 Reference Manual examples)"
+  }
+}
