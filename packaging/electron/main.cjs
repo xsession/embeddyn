@@ -37,9 +37,16 @@ function fail(error) {
 
 async function startBackend(token) {
   const [command, args] = backendCommand();
+  const env = { ...process.env, EMBEDDYN_DESKTOP_TOKEN: token };
+  // starter-electron.sh may point Electron's TMPDIR at a socket-capable dir; the backend keeps the user's own.
+  if ('EMBEDDYN_BACKEND_TMPDIR' in env) {
+    if (env.EMBEDDYN_BACKEND_TMPDIR) env.TMPDIR = env.EMBEDDYN_BACKEND_TMPDIR;
+    else delete env.TMPDIR;
+    delete env.EMBEDDYN_BACKEND_TMPDIR;
+  }
   const child = spawn(command, args, {
     cwd: app.isPackaged ? app.getPath('home') : root,
-    env: { ...process.env, EMBEDDYN_DESKTOP_TOKEN: token },
+    env,
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });

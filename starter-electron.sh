@@ -55,7 +55,47 @@ case "$MODE" in
     echo "Check complete - run ./starter-electron.sh to open the desktop app." ;;
   run)
     step "Starting the embeddyn desktop app"
-    EMBEDDYN_PYTHON="$python" exec packaging/electron/node_modules/.bin/electron packaging/electron ;;
+    electron_args=()
+    if [ "$(uname -s)" = "Linux" ]; then
+      # Chromium's sandbox needs either unprivileged user namespaces (blocked by AppArmor on Ubuntu 23.10+) or a
+      # chrome-sandbox helper owned by root with mode 4755 (impossible without sudo, and on NTFS/FAT/fuse checkouts at
+      # all). Without either, Electron aborts with SIGTRAP; fall back to --no-sandbox. The window only loads the Lab
+      # from its own loopback backend.
+      sandbox="packaging/electron/node_modules/electron/dist/chrome-sandbox"
+      userns_ok=1
+      [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = "1" ] && userns_ok=0
+      [ "$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || echo 1)" = "0" ] && userns_ok=0
+      suid_ok=0
+      if [ -f "$sandbox" ] && [ "$(stat -c '%u %a' "$sandbox" 2>/dev/null)" = "0 4755" ]; then suid_ok=1; fi
+      if [ "$suid_ok" = 0 ] && [ "$userns_ok" = 0 ]; then
+        echo "note: Chromium sandbox unavailable here (user namespaces restricted, $sandbox not root-owned 4755);"
+        echo "      starting with --no-sandbox. To keep the sandbox, run once (on a Linux filesystem, not NTFS):"
+        echo "      sudo chown root:root $sandbox && sudo chmod 4755 $sandbox"
+        electron_args+=(--no-sandbox)
+      fi
+    fi
+    # Chromium's single-instance lock makes a Unix socket in a private dir under $TMPDIR and aborts (SIGTRAP) unless
+    # that dir is owned by the user with mode 0700 - never true on NTFS/exFAT/fuse mounts (root-owned, 777). Give
+    # Electron a temp dir that keeps Unix ownership; the backend gets the original TMPDIR back.
+    electron_tmp="${TMPDIR:-/tmp}"
+    if ! "$python" -c 'import socket, sys, tempfile, os, stat
+d = tempfile.mkdtemp(dir=sys.argv[1])
+try:
+    os.chmod(d, 0o700); st = os.stat(d)
+    assert st.st_uid == os.getuid() and stat.S_IMODE(st.st_mode) == 0o700
+    s = socket.socket(socket.AF_UNIX); s.bind(os.path.join(d, "s")); s.close()
+finally:
+    for f in os.listdir(d): os.unlink(os.path.join(d, f))
+    os.rmdir(d)' "$electron_tmp" 2>/dev/null; then
+      for candidate in "${XDG_RUNTIME_DIR:-}" /tmp /dev/shm; do
+        if [ -n "$candidate" ] && [ -d "$candidate" ] && [ -w "$candidate" ]; then
+          echo "note: $electron_tmp keeps no Unix ownership (Chromium needs it for its lock socket); Electron uses $candidate for its temp files."
+          electron_tmp="$candidate"; break
+        fi
+      done
+    fi
+    EMBEDDYN_PYTHON="$python" EMBEDDYN_BACKEND_TMPDIR="${TMPDIR:-}" TMPDIR="$electron_tmp" \
+      exec packaging/electron/node_modules/.bin/electron packaging/electron ${electron_args[@]+"${electron_args[@]}"} ;;
   packager)
     step "Building the bundled backend (PyInstaller)"
     "$python" -c 'import PyInstaller' 2>/dev/null || "$python" -m pip install pyinstaller
