@@ -395,7 +395,8 @@ def build_firmware(profile: str, source: str, out_dir: str | None = None, extra_
             r = _run([tc["ld"], *tc.get("ldflags", []), "-o", str(elf), str(obj), *tc.get("ldflags_post", [])])
             logs.append(r.stdout + r.stderr)
     else:
-        r = _run([tc["cc"], *tc.get("cflags", []), *(extra_flags or []), "-o", str(elf), str(src), *tc.get("cflags_post", [])])
+        r = _run([tc["cc"], *_binutils_shim(tc["cc"], out), *tc.get("cflags", []), *(extra_flags or []), "-o", str(elf),
+                  str(src), *tc.get("cflags_post", [])])
         logs.append(r.stdout + r.stderr)
     text = "\n".join(logs)
     if r.returncode != 0 or not elf.exists():
@@ -414,6 +415,28 @@ def build_firmware(profile: str, source: str, out_dir: str | None = None, extra_
              else [f"sysbus LoadBinary @{i['file']} {i['address']}" for i in images])
     return {"ok": True, "elf": str(elf), "hex": str(hex_path), "images": images, "load_commands": loads,
             "warnings": _lines(text, r"warning", 15)}
+
+
+def _binutils_shim(cc: str, out: Path) -> list:
+    """A cross gcc runs its own `as`/`ld` (e.g. /usr/lib/arm-none-eabi/bin). When that directory is missing, gcc falls
+    back to the host's `as` from PATH, which rejects every -march. Point it at the prefixed tools next to the compiler."""
+    m = re.match(r"(.*?)gcc(-[0-9.]+)?$", Path(cc).name)
+    if not m or not m.group(1):
+        return []
+    try:
+        own = subprocess.run([cc, "-print-prog-name=as"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if os.path.isabs(own):
+        return []
+    shim = out / ".binutils"
+    shim.mkdir(exist_ok=True)
+    for tool in ("as", "ld"):
+        target = Path(cc).parent / (m.group(1) + tool)
+        link = shim / tool
+        if target.exists() and not link.exists():
+            link.symlink_to(target)
+    return [f"-B{shim}/"]
 
 
 def _build_ti(p: dict, tc: dict, src: Path, out: Path, extra_flags: list | None) -> dict:

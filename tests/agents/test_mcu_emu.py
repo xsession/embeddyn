@@ -261,7 +261,7 @@ def test_build_and_run_rp2040_periph(tmp_path):
     rom = str(root / "tools/rp2040/bootrom/rp2040_bootrom.elf")
     res = tools.renode_run("platforms/boards/raspberrypi/raspberry_pi_pico.repl",
                            [{"file": rom, "kind": "elf"}, {"file": b["elf"], "kind": "elf"}], run_for="0.01",
-                           before=["adc SetVoltage 0 1.65"], uart=["uart0"],
+                           before=["adc SetVoltage 0 1.65"], uart=["uart0"], cpu="cpu0",
                            reads=[f"0x{r + 4 * i:X}:32" for i in (0, 1, 4, 7, 8, 9, 10)])
     # all 10 steps; divider 142 r 6; interpolator 0x18D; DMA sum 36; PIO ~x; ADC 1.65 V; core 1 ran
     assert list(res["reads"].values()) == ["0x0000000A", "0x008E0006", "0x0000018D", "0x00000024", "0xF0F0F0F0",
