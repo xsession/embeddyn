@@ -1,0 +1,306 @@
+"""Client side of a cluster node: `NodeClient` (one gRPC channel) and `RemoteAdapter`, a simulator adapter whose
+work happens on the node. The orchestrator treats a `RemoteAdapter` like any other adapter; with parallel
+stepping it uses `step_async`, so the adapters of one instant on different nodes advance at the same time."""
+from __future__ import annotations
+
+import hashlib
+import math
+import os
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Mapping
+
+import grpc
+
+from ..adapters.base import SimulatorAdapter, StepResult
+from . import protocol as pb
+
+CHUNK = 1 << 20
+
+
+class NodeClient:
+    def __init__(self, address: str, token: str | None = None, tls_ca: str | None = None, name: str = "",
+                 timeout: float = 120.0, max_message_mb: int = 256) -> None:
+        self.address = address
+        self.name = name or address
+        self.timeout = timeout
+        options = [("grpc.max_send_message_length", max_message_mb << 20),
+                   ("grpc.max_receive_message_length", max_message_mb << 20),
+                   ("grpc.keepalive_time_ms", 20000)]
+        if tls_ca is not None:
+            credentials = grpc.ssl_channel_credentials(Path(tls_ca).read_bytes() if tls_ca else None)
+            self.channel = grpc.secure_channel(address, credentials, options=options)
+        else:
+            self.channel = grpc.insecure_channel(address, options=options)
+        self.metadata = (("authorization", f"Bearer {token}"),) if token else ()
+        self._calls = {}
+        for method, (request_class, reply_class, request_stream, reply_stream) in pb.METHODS.items():
+            factory = {(False, False): self.channel.unary_unary, (True, False): self.channel.stream_unary,
+                       (True, True): self.channel.stream_stream}[(request_stream, reply_stream)]
+            self._calls[method] = factory(pb.method_path(method), request_serializer=request_class.SerializeToString,
+                                          response_deserializer=reply_class.FromString)
+        self._info = None
+        self._files: dict[str, str] = {}
+        self._lock = threading.Lock()
+
+    def call(self, method: str, request, timeout: float | None = None):
+        return self._calls[method](request, timeout=timeout or self.timeout, metadata=self.metadata)
+
+    def future(self, method: str, request, timeout: float | None = None):
+        return self._calls[method].future(request, timeout=timeout or self.timeout, metadata=self.metadata)
+
+    def info(self, refresh: bool = False):
+        if self._info is None or refresh:
+            self._info = self.call("Info", pb.InfoRequest(), timeout=min(self.timeout, 15.0))
+        return self._info
+
+    def ping(self) -> float:
+        self.call("Close", pb.CloseRequest(), timeout=10.0)      # closes nothing: a cheap round trip
+        started = time.perf_counter()
+        self.call("Close", pb.CloseRequest(), timeout=10.0)
+        return time.perf_counter() - started
+
+    def upload(self, path: Path) -> str:
+        """Put a file in the node's cache (once per content) and return the node's path for it."""
+        path = Path(path)
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for block in iter(lambda: handle.read(CHUNK), b""):
+                digest.update(block)
+        key = digest.hexdigest()
+        with self._lock:
+            if key in self._files:
+                return self._files[key]
+        found = self.call("HasFile", pb.HasFileRequest(digest=key, name=path.name)).path
+        if not found:
+            def chunks():
+                with path.open("rb") as handle:
+                    while True:
+                        block = handle.read(CHUNK)
+                        yield pb.FileChunk(digest=key, name=path.name, data=block, last=not block)
+                        if not block:
+                            return
+            found = self.call("PutFile", chunks()).path
+        with self._lock:
+            self._files[key] = found
+        return found
+
+    def close_session(self, session: str) -> int:
+        try:
+            return self.call("Close", pb.CloseRequest(session=session), timeout=30.0).closed
+        except grpc.RpcError:
+            return 0
+
+    def close(self) -> None:
+        self.channel.close()
+
+
+def info_dict(info) -> dict[str, Any]:
+    return {"name": info.name, "hostname": info.hostname, "protocol": info.protocol, "version": info.version,
+            "cpus": info.cpus, "memory_total": info.memory_total, "memory_available": info.memory_available,
+            "gpus": [{"index": g.index, "name": g.name, "uuid": g.uuid, "memory_total": g.memory_total,
+                      "memory_used": g.memory_used, "utilization": g.utilization,
+                      "compute_capability": g.compute_capability} for g in info.gpus],
+            "simulators": list(info.simulators), "labels": list(info.labels), "adapters": info.adapters,
+            "load": info.load}
+
+
+class _StepFuture:
+    def __init__(self, adapter: "RemoteAdapter", future, sent: dict[str, Any]) -> None:
+        self.adapter, self.future, self.sent = adapter, future, sent
+
+    def result(self) -> StepResult:
+        try:
+            reply = self.future.result()
+        except grpc.RpcError as error:
+            self.adapter._sent = None                  # resend everything next time
+            raise RuntimeError(f"{self.adapter.name} on {self.adapter.client.name}: {error.details()}") from error
+        return self.adapter._reply_to_result(reply)
+
+
+class _SharedBatch:
+    def __init__(self, future, adapters: list["RemoteAdapter"], started: float) -> None:
+        self.future, self.adapters, self.started = future, adapters, started
+        self._reply = None
+
+    def reply(self):
+        if self._reply is None:
+            try:
+                self._reply = self.future.result()
+            except grpc.RpcError as error:
+                for adapter in self.adapters:
+                    adapter._sent = None
+                raise RuntimeError(f"step on {self.adapters[0].client.name}: {error.details()}") from error
+            elapsed = time.perf_counter() - self.started
+            for adapter in self.adapters:
+                adapter.wire_seconds += elapsed / len(self.adapters)
+        return self._reply
+
+
+class _BatchItem:
+    def __init__(self, shared: _SharedBatch, index: int) -> None:
+        self.shared, self.index = shared, index
+
+    def result(self) -> StepResult:
+        reply = self.shared.reply().steps[self.index]
+        return self.shared.adapters[self.index]._reply_to_result(reply)
+
+
+def _same(a: Any, b: Any) -> bool:
+    if isinstance(a, float) and isinstance(b, float) and math.isnan(a) and math.isnan(b):
+        return True
+    return type(a) is type(b) and a == b
+
+
+class RemoteAdapter(SimulatorAdapter):
+    """Adapter on a cluster node, built there from `module.class_name(**kwargs)`."""
+
+    def __init__(self, client: NodeClient, module: str, class_name: str, kwargs: Mapping[str, Any] | None = None,
+                 gpu: int = -1, isolate: bool = False, session: str | None = None, instance: str = "") -> None:
+        self.client = client
+        self.module, self.class_name = module, class_name
+        self.kwargs = dict(kwargs or {})
+        self.gpu, self.isolate = gpu, isolate
+        self.session = session or uuid.uuid4().hex
+        self.instance = instance
+        self.name = f"{instance or class_name}@{client.name}"
+        self.handle: str | None = None
+        self._capabilities: dict[str, bool] | None = None
+        self._sent: dict[str, Any] | None = None       # inputs the node has, for sending only changes
+        self.round_trips = 0
+        self.wire_seconds = 0.0                        # time spent in step round trips
+        self.node_seconds = 0.0                        # of which the adapter itself on the node
+
+    def open(self) -> None:
+        if self.handle is not None:
+            return
+        reply = self.client.call("Open", pb.OpenRequest(
+            module=self.module, class_name=self.class_name, kwargs_json=pb.dumps(self.kwargs), gpu=self.gpu,
+            isolate=self.isolate, name=self.instance, session=self.session))
+        self.handle = reply.handle
+        self._capabilities = pb.loads(reply.capabilities_json) or {}
+
+    def _call(self, command: str, **payload: Any) -> Any:
+        self.open()
+        try:
+            reply = self.client.call("Call", pb.CallRequest(handle=self.handle, command=command,
+                                                            payload_json=pb.dumps(payload)))
+        except grpc.RpcError as error:
+            raise RuntimeError(f"{command} of {self.name}: {error.details()}") from error
+        return pb.loads(reply.result_json)
+
+    # -- SimulatorAdapter ---------------------------------------------------------------------------------------------
+    def prepare(self, context: Mapping[str, Any]) -> None:
+        self._call("prepare", context=dict(context))
+
+    def start(self, initial_signals: Mapping[str, float]) -> None:
+        signals = dict(initial_signals)
+        self._call("start", signals=signals)
+        self._sent = dict(signals)
+
+    def _request(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, Any]):
+        request = pb.StepRequest(handle=self.handle, time_seconds=time_seconds, step_seconds=step_seconds)
+        if self._sent is None:
+            changed, request.full = dict(inputs), True
+        else:
+            changed = {k: v for k, v in inputs.items() if k not in self._sent or not _same(self._sent[k], v)}
+            removed = [k for k in self._sent if k not in inputs]
+            request.removed.extend(removed)
+        numbers, other = pb.split_values(changed)
+        request.inputs.update(numbers)
+        if other:
+            request.inputs_json = pb.dumps(other)
+        self._sent = dict(inputs)
+        return request
+
+    def _reply_to_result(self, reply) -> StepResult:
+        outputs = pb.join_values(reply.outputs, reply.outputs_json)
+        self.node_seconds += reply.wall_seconds
+        return StepResult(outputs, pb.loads(reply.diagnostics_json))
+
+    def step(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, Any]) -> StepResult:
+        return self.step_async(time_seconds, step_seconds, inputs).result()
+
+    def step_async(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, Any]) -> _StepFuture:
+        self.open()
+        request = self._request(time_seconds, step_seconds, inputs)
+        started = time.perf_counter()
+        future = self.client.future("Step", request)
+        self.round_trips += 1
+        future.add_done_callback(lambda _: self._account(started))
+        return _StepFuture(self, future, self._sent)
+
+    @property
+    def batch_key(self) -> int:
+        """Adapters with the same key share one `StepMany` call per instant."""
+        return id(self.client)
+
+    @staticmethod
+    def step_batch(items: list[tuple["RemoteAdapter", float, float, Mapping[str, Any]]]) -> list["_BatchItem"]:
+        """Step several adapters of one node in one round trip; the node runs them in parallel."""
+        if len(items) == 1:
+            adapter, t, h, inputs = items[0]
+            return [adapter.step_async(t, h, inputs)]
+        client = items[0][0].client
+        batch = pb.StepBatch()
+        for adapter, t, h, inputs in items:
+            adapter.open()
+            batch.steps.append(adapter._request(t, h, inputs))
+            adapter.round_trips += 1
+        started = time.perf_counter()
+        future = client.future("StepMany", batch)
+        shared = _SharedBatch(future, [item[0] for item in items], started)
+        return [_BatchItem(shared, index) for index in range(len(items))]
+
+    def _account(self, started: float) -> None:
+        self.wire_seconds += time.perf_counter() - started
+
+    def stop(self) -> None:
+        if self.handle is None:
+            return
+        try:
+            self._call("stop")
+        finally:
+            try:
+                self.client.call("Close", pb.CloseRequest(handle=self.handle), timeout=30.0)
+            except grpc.RpcError:
+                pass
+            self.handle = None
+            self._sent = None
+
+    def checkpoint(self) -> object:
+        return self._call("checkpoint")
+
+    def restore(self, checkpoint: object) -> None:
+        self._call("restore", state=checkpoint)
+
+    def health(self) -> dict[str, object]:
+        if self.handle is None:
+            return {"name": self.name, "healthy": False, "reason": "not-open"}
+        health = dict(self._call("health") or {})
+        health.update({"round_trips": self.round_trips, "wire_seconds": self.wire_seconds,
+                       "node_seconds": self.node_seconds})
+        return health
+
+    def capabilities(self) -> dict[str, bool]:
+        if self._capabilities is None:
+            self.open()
+        return dict(self._capabilities or {})
+
+    def stats(self) -> dict[str, Any]:
+        return {"node": self.client.name, "gpu": self.gpu, "round_trips": self.round_trips,
+                "wire_seconds": round(self.wire_seconds, 6), "node_seconds": round(self.node_seconds, 6),
+                "overhead_ms_per_step": round(1000 * (self.wire_seconds - self.node_seconds) / self.round_trips, 4)
+                if self.round_trips else None}
+
+
+def token_from(spec: Mapping[str, Any]) -> str | None:
+    """A node's token: `token_env` names an environment variable; a literal `token` is accepted but discouraged."""
+    if spec.get("token_env"):
+        value = os.environ.get(str(spec["token_env"]))
+        if not value:
+            raise ValueError(f"environment variable {spec['token_env']} (node token) is not set")
+        return value
+    return spec.get("token")

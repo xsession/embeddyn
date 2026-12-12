@@ -86,16 +86,25 @@ def run_project(
     bus_writer = StructuredRecordWriter(compiled.directory / "signals" / "buses")
     try:
         adapters = build_adapters(project, mock=mock, isolate=isolate_adapters)
+        cluster_session = None
+        if project.cluster.get("nodes"):
+            from .cluster.placement import place_adapters
+            adapters, cluster_session = place_adapters(project, adapters, mock=mock)
         runtime = CoSimulationOrchestrator(project, adapters)
         checkpoint_manager = CheckpointManager(compiled.directory / "checkpoints") if checkpoint_interval else None
-        rows = runtime.run(
-            telemetry_writer=writer,
-            checkpoint_manager=checkpoint_manager,
-            checkpoint_interval_seconds=checkpoint_interval,
-            resume_from=resume_from,
-            event_writer=event_writer,
-            bus_writer=bus_writer,
-        )
+        try:
+            rows = runtime.run(
+                telemetry_writer=writer,
+                checkpoint_manager=checkpoint_manager,
+                checkpoint_interval_seconds=checkpoint_interval,
+                resume_from=resume_from,
+                event_writer=event_writer,
+                bus_writer=bus_writer,
+            )
+        finally:
+            cluster_report = cluster_session.report() if cluster_session else None
+            if cluster_session is not None:
+                cluster_session.close()
         database = MetadataDatabase(compiled.database_path)
         database.register_telemetry(compiled.run_id, "combined", writer.format, writer.path, writer.row_count, writer.schema)
         database.register_telemetry(compiled.run_id, "events", event_writer.format, event_writer.path, event_writer.row_count, event_writer.schema)
@@ -144,6 +153,7 @@ def run_project(
                 "activation_count": dict(runtime.activation_count),
                 "isolated_adapters": isolate_adapters,
                 "resumed_from": str(resume_from) if resume_from else None,
+                "cluster": cluster_report,
             },
         )
     except Exception as exc:
@@ -163,6 +173,7 @@ def run_project(
         "metrics": metrics,
         "activation_count": dict(runtime.activation_count),
         "isolated_adapters": isolate_adapters,
+        **({"cluster": cluster_report} if cluster_report else {}),
     }, indent=2))
 
 
@@ -896,3 +907,82 @@ def import_command(
         "findings": [f"{f.level}: {f.message}" for f in result.plan.findings],
         "files": sorted(result.files),
     }, indent=2))
+
+
+cluster_app = typer.Typer(name="cluster", help="Run one co-simulation across several machines and their GPUs (gRPC nodes).",
+                          no_args_is_help=True)
+mechatronics_app.add_typer(cluster_app)
+
+
+@cluster_app.command("node")
+def cluster_node(
+    listen: str = typer.Option("127.0.0.1:50551", "--listen", help="host:port to serve on (0.0.0.0:50551 for the network)."),
+    token_env: Optional[str] = typer.Option("EMBEDDYN_NODE_TOKEN", "--token-env", help="Environment variable holding the access token clients must send."),
+    name: Optional[str] = typer.Option(None, "--name", help="Node name reported to clients (default: host name)."),
+    label: Optional[list[str]] = typer.Option(None, "--label", help="Label for placement `requires: {labels: [...]}`. Repeatable."),
+    cache_dir: Optional[Path] = typer.Option(None, "--cache-dir", help="Where uploaded files are kept (default: a temp folder)."),
+    allow_module: Optional[list[str]] = typer.Option(None, "--allow-module", help="Module prefix adapters may come from (default: embeddyn.). Repeatable."),
+    tls_cert: Optional[Path] = typer.Option(None, "--tls-cert", exists=True, dir_okay=False, help="PEM certificate chain for TLS."),
+    tls_key: Optional[Path] = typer.Option(None, "--tls-key", exists=True, dir_okay=False, help="PEM private key for TLS."),
+    insecure: bool = typer.Option(False, "--insecure", help="Allow a non-loopback listen address without a token."),
+) -> None:
+    """Serve simulator adapters to co-simulations running on other machines."""
+    import os
+    from .cluster.node import serve
+    token = os.environ.get(token_env) if token_env else None
+
+    def ready(port, service):
+        typer.echo(json.dumps({"node": service.name, "listen": listen.rsplit(":", 1)[0] + f":{port}",
+                               "auth": "token" if token else "none", "tls": bool(tls_cert),
+                               "simulators": service.simulators,
+                               "gpus": [f"{g.index}: {g.name}" for g in service._gpus]}), err=False)
+
+    try:
+        serve(listen, token=token, name=name, labels=label or (), cache_dir=cache_dir,
+              allowed_modules=tuple(allow_module) if allow_module else ("embeddyn.",),
+              tls_cert=str(tls_cert) if tls_cert else None, tls_key=str(tls_key) if tls_key else None,
+              insecure=insecure, ready=ready)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+
+
+@cluster_app.command("info")
+def cluster_info(
+    project_or_address: str = typer.Argument(..., help="A project file with a cluster: section, or a node host:port."),
+    token_env: Optional[str] = typer.Option("EMBEDDYN_NODE_TOKEN", "--token-env", help="Token variable for a bare address."),
+    place: bool = typer.Option(False, "--place", help="Also show where each simulator instance of the project would run."),
+) -> None:
+    """Show the nodes (CPUs, memory, GPUs, simulators, round-trip time) and optionally the placement."""
+    import os
+    from .cluster.client import NodeClient, info_dict
+    from .cluster.placement import Placer, connect_nodes
+    path = Path(project_or_address)
+    if path.exists():
+        project = MechatronicProject.load(path)
+        clients = connect_nodes(project.cluster, project.root)
+    else:
+        project = None
+        token = os.environ.get(token_env) if token_env else None
+        clients = {project_or_address: NodeClient(project_or_address, token=token)}
+    report: dict = {"nodes": {}}
+    try:
+        for name, client in clients.items():
+            try:
+                rtt = client.ping()
+                report["nodes"][name] = {**info_dict(client.info()), "round_trip_ms": round(rtt * 1000, 3)}
+            except Exception as error:  # noqa: BLE001
+                report["nodes"][name] = {"error": str(getattr(error, "details", lambda: error)())}
+        if place and project is not None:
+            placer = Placer({n: c for n, c in clients.items() if "error" not in report["nodes"][n]})
+            default_node = str(project.cluster.get("default_node", "local"))
+            report["placement"] = {}
+            for name, cfg in project.simulator_instances().items():
+                if not cfg.enabled:
+                    continue
+                backend = str(cfg.options.get("backend", "auto")).lower()
+                a = placer.place(name, cfg.placement, default_node, backend)
+                report["placement"][name] = {"node": a.node, "gpu": a.gpu, "isolate": a.isolate}
+    finally:
+        for client in clients.values():
+            client.close()
+    typer.echo(json.dumps(report, indent=2))

@@ -393,6 +393,35 @@ def test_build_and_run_mpc5200b_periph(tmp_path):
         assert f"PASS {name}" in out, out
 
 
+def test_arria10_hps_profile(monkeypatch):
+    monkeypatch.setenv("ARM_BIN", "/arm")
+    monkeypatch.setenv("RENODE_ROOT", "/r")
+    p = tools.load_profile("arria10_hps")
+    assert p["toolchain"]["cc"] == "/arm/arm-none-eabi-gcc"
+    assert "-mcpu=cortex-a9" in p["toolchain"]["cflags"]
+    assert p["toolchain"]["cflags_post"][:2] == ["/r/tools/arria10/tests/start.S", "-T/r/tools/arria10/tests/link.ld"]
+    assert p["renode"]["platform"] == "platforms/boards/intel-arria10-socdk.repl"
+
+
+needs_arria10 = pytest.mark.skipif(not (os.environ.get("ARM_BIN") and os.environ.get("RENODE_BIN")
+                                        and os.environ.get("RENODE_ROOT") and shutil.which("dotnet")),
+                                   reason="ARM_BIN (arm-none-eabi), RENODE_BIN, RENODE_ROOT and dotnet needed")
+
+
+@needs_arria10
+def test_build_and_run_arria10_hps_periph(tmp_path):
+    root = Path(os.environ["RENODE_ROOT"])
+    b = tools.build_firmware("arria10_hps", str(root / "tools/arria10/tests/main.c"), out_dir=str(tmp_path))
+    assert b["ok"], b
+    res = tools.renode_run("platforms/boards/intel-arria10-socdk.repl", [{"file": b["elf"], "kind": "elf"}],
+                           run_for="0.2", uart=["uart1"])
+    out = res["uart"]["uart1"]
+    assert "DONE all passed" in out, res
+    for name in ("osc1timer0 irq", "private timer irq", "spi1 a10sr leds", "i2c1 at24 write/read",
+                 "i2c1 absent device nack", "gpio1 output readback"):
+        assert f"PASS {name}" in out, out
+
+
 def test_concerto_profiles(monkeypatch):
     monkeypatch.setenv("RENODE_ROOT", "/r")
     monkeypatch.setenv("C2000_CGT", "/cgt")

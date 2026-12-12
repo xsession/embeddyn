@@ -8,6 +8,7 @@ Short, task-oriented recipes. They assume you have done the first [tutorials](..
 | [Add an SPI sensor model](spi-device.md) | let real firmware talk to a sensor embeddyn doesn't model yet |
 | [Bind firmware variables](firmware-bindings.md) | read firmware telemetry from RAM or inject calibration values |
 | [Run many simulations in parallel](parallel-runs.md) | speed up tuning and tolerance analysis, with or without Renode |
+| [One system across servers and GPUs](cluster.md) | split one large co-simulation over gRPC nodes and their GPUs, GPU ensembles of thousands of plants |
 | [Build Renode with custom cores](build-renode.md) | build the xsession Renode fork that embeddyn is tested with |
 | [Debug emulated firmware with cortex-debug](debug-firmware-cortex-debug.md) | source-level breakpoints and stepping in the emulation, no hardware |
 | [Agent kit: full MCU emulation with Hermes](agent-kit-mcu-emulation.md) | skills and an MCP server that let a Hermes agent (27B-class model) repeat the full-MCU emulation workflow |

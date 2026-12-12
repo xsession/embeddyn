@@ -112,6 +112,8 @@ class SimulatorConfig:
     name: str = ""
     domain: "Domain | None" = None
     step_seconds: float | None = None
+    # Where the instance runs in a cluster: {node: name|auto|local, gpu: auto|none|index, isolate, requires, kwargs}
+    placement: dict[str, Any] = field(default_factory=dict)
 
 
 CORE_DOMAINS = ("firmware", "electrical", "mechanical")
@@ -128,6 +130,7 @@ def _parse_simulator(name: str, domain: "Domain", spec: dict[str, Any]) -> Simul
         name=name,
         domain=domain,
         step_seconds=None if step is None else Quantity.parse(step, "s").value,
+        placement=dict(spec.get("placement") or {}),
     )
 
 
@@ -154,6 +157,8 @@ class SchedulerConfig:
     domain_steps: dict[Domain, float] = field(default_factory=dict)
     convergence: ConvergenceConfig = field(default_factory=ConvergenceConfig)
     real_time: RealTimeConfig = field(default_factory=RealTimeConfig)
+    # Step the instances due at the same instant concurrently (each sees the values from before that instant).
+    parallel: bool = False
 
     def step_for(self, domain: Domain) -> float:
         return self.domain_steps.get(domain, self.macro_step_seconds)
@@ -181,6 +186,7 @@ class MechatronicProject:
     verification: dict[str, Any] = field(default_factory=dict)
     faults: list[Fault] = field(default_factory=list)
     media: dict[str, Any] = field(default_factory=dict)        # impaired event topics, see comms.medium
+    cluster: dict[str, Any] = field(default_factory=dict)      # cluster nodes, see cluster.placement
 
     def declared_instances(self) -> dict[str, SimulatorConfig]:
         """Instances written in the project file (legacy domains included), no defaults."""
@@ -304,7 +310,11 @@ class MechatronicProject:
             verification=dict(raw.get("verification") or {}),
             faults=parse_faults(raw.get("faults"), signals),
             media={str(k): dict(v or {}) for k, v in (raw.get("media") or {}).items()},
+            cluster=dict(raw.get("cluster") or {}),
         )
+        if project.cluster.get("parallel") and project.scheduler and not project.scheduler.parallel:
+            from dataclasses import replace as _replace
+            project.scheduler = _replace(project.scheduler, parallel=True)
         project.validate()
         return project
 
@@ -517,6 +527,7 @@ def _parse_scheduler(raw: dict[str, Any], default_step: float) -> SchedulerConfi
             deadline_tolerance_seconds=Quantity.parse(real_time.get("deadline_tolerance", 0.01), "s").value,
             missed_deadline_policy=str(real_time.get("missed_deadline_policy", "continue")),
         ),
+        parallel=bool(raw.get("parallel", False)),
     )
 
 

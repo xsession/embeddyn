@@ -87,6 +87,11 @@ fmi = [
 mechatronics-storage = [
     "pyarrow>=15",
 ]
+cluster = [                  # one co-simulation across machines: gRPC nodes (embeddyn mechatronics cluster)
+    "grpcio>=1.60",
+    "protobuf>=4.25",
+    "numpy>=1.24",
+]
 rf = [
     "scikit-rf>=1.9,<3",
 ]

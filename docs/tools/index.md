@@ -36,7 +36,7 @@ flowchart TB
 | [Pin configurator](pin-configurator.md) | `externals/pin_configurator` | Pins | pin assignment, Zephyr overlays, SysConfig, clock trees, CANopen, FPGA bring-up | Python (Flask) |
 | [OpenHDL Designer](openhdl-designer.md) | `externals/openhdl-designer` | HDL | FPGA design: components, registers, HDL generation, simulation, build, debug on emulator or hardware | Node 20+ |
 | [openFPGALoader](openfpgaloader.md) | `externals/openFPGALoader` | (used by HDL and Pins) | programming FPGAs over JTAG/SPI/DFU, flash, chain detection | C++ |
-| [FPGA emulator](fpga-emulator.md) | `externals/renode/tools/fpga_emulator` (inside Renode) | HDL (Debug → Emulator) | FPGA configuration images decoded back to logic and run in Renode: iCE40, ECP5, 7-series, Zynq PL, Spartan-6, Virtex-II/4, Gowin; Arria 10 netlists | Python, Verilator |
+| [FPGA emulator](fpga-emulator.md) | `externals/renode/tools/fpga_emulator` (inside Renode) | HDL (Debug → Emulator) | FPGA configuration images decoded back to logic and run in Renode: iCE40, ECP5, 7-series, Zynq PL, Spartan-6, Virtex-II/4, Gowin; Arria 10 SoC (designs synthesised to atoms, beside the emulated HPS) | Python, Verilator |
 | [RouteCore](routecore.md) | `externals/route_core` | Harness | wiring harnesses: connectors, cables, routing, design rules, manufacturing exports | Node 22.5+ |
 | [SolidCraft](solidcraft.md) | `externals/solidcraft` | Mechanical | parametric 3-D CAD; exports to MuJoCo, Webots, FEM | Rust |
 | [SolidCraft Multiphysics](solidcraft-multiphysics.md) | (same) | Mechanical | airflow, heat, natural convection, dust in the design | Rust + `cfd-solve` |

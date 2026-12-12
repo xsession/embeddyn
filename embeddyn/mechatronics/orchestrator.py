@@ -49,6 +49,9 @@ class CoSimulationOrchestrator:
         for coupling in project.resolved_couplings():
             self.by_target_domain[project.signals[coupling.target].domain].append(coupling)
         self.current_time = 0.0
+        scheduler_config = project.scheduler
+        self.parallel = bool(scheduler_config.parallel) if scheduler_config is not None else False
+        self._executor = None
         self.activation_count: InstanceCounter = InstanceCounter()
         # Signals held at a fixed value (live operator controls in the GUI).
         self.forced: dict[str, float] = {}
@@ -140,9 +143,13 @@ class CoSimulationOrchestrator:
                 macro_end = min(step_index * macro, self.project.duration_seconds)
                 self._apply_forced()
                 self._drain_injections(macro_start)
-                for activation in self.scheduler.activations(macro_start, macro_end):
-                    self._activate(activation.instance or activation.domain.value, activation.domain,
-                                   activation.time_seconds, activation.step_seconds)
+                activations = self.scheduler.activations(macro_start, macro_end)
+                if self.parallel:
+                    self._activate_parallel(list(activations))
+                else:
+                    for activation in activations:
+                        self._activate(activation.instance or activation.domain.value, activation.domain,
+                                       activation.time_seconds, activation.step_seconds)
                 self.current_time = macro_end
                 self._apply_faults(macro_end)          # also the start of the next step
                 self._commit_history()
@@ -156,6 +163,9 @@ class CoSimulationOrchestrator:
                     break
         finally:
             self.manager.stop_all()
+            if self._executor is not None:
+                self._executor.shutdown(wait=False)
+                self._executor = None
             if telemetry_writer is not None:
                 telemetry_writer.close()
             if event_writer is not None:
@@ -193,15 +203,81 @@ class CoSimulationOrchestrator:
         self.values[name] = value
 
     def _activate(self, instance: str, domain: Domain, now: float, step_seconds: float) -> None:
+        adapter = self._before_step(instance, domain, now)
+        if adapter is None:
+            return
+        result = adapter.step(now, step_seconds, self._adapter_inputs())
+        self._after_step(instance, adapter, now, result)
+
+    def _before_step(self, instance: str, domain: Domain, now: float):
+        """Couplings into the instance's domain, forced values and pending events; the adapter, if any."""
         self._now = now
         self._apply_couplings_iterative(domain)
         if self.forced:
             self._apply_forced()
         adapter = self.adapters.get(instance)
         if adapter is None:
-            return
+            return None
         self._deliver_events(instance, adapter)
-        result = adapter.step(now, step_seconds, self._adapter_inputs())
+        return adapter
+
+    def _activate_parallel(self, activations: list) -> None:
+        """Instances due at the same instant step concurrently on the inputs from before that instant;
+        their outputs are applied afterwards in schedule order, so the result does not depend on timing.
+        Adapters with `step_async` (remote ones) run on their nodes; the others on a thread pool."""
+        index = 0
+        while index < len(activations):
+            now = activations[index].time_seconds
+            group = []
+            while index < len(activations) and abs(activations[index].time_seconds - now) <= 1e-15:
+                group.append(activations[index])
+                index += 1
+            if len(group) == 1:
+                activation = group[0]
+                self._activate(activation.instance or activation.domain.value, activation.domain,
+                               activation.time_seconds, activation.step_seconds)
+                continue
+            ready = []
+            for activation in group:
+                instance = activation.instance or activation.domain.value
+                adapter = self._before_step(instance, activation.domain, activation.time_seconds)
+                if adapter is not None:
+                    ready.append((instance, adapter, activation))
+            inputs = self._adapter_inputs()
+            pending: list[Any] = [None] * len(ready)
+            batches: dict[Any, list[int]] = {}
+            for position, (instance, adapter, activation) in enumerate(ready):
+                key = getattr(adapter, "batch_key", None)
+                if key is not None:                    # remote: one call per node for all its adapters
+                    batches.setdefault(key, []).append(position)
+            for positions in batches.values():
+                first = ready[positions[0]][1]
+                futures = type(first).step_batch([(ready[i][1], ready[i][2].time_seconds, ready[i][2].step_seconds,
+                                                   inputs) for i in positions])
+                for i, future in zip(positions, futures):
+                    pending[i] = future
+            for position, (instance, adapter, activation) in enumerate(ready):
+                if pending[position] is not None:
+                    continue
+                step_async = getattr(adapter, "step_async", None)
+                if step_async is not None:
+                    pending[position] = step_async(activation.time_seconds, activation.step_seconds, inputs)
+                else:
+                    pending[position] = self._pool().submit(adapter.step, activation.time_seconds,
+                                                            activation.step_seconds, inputs)
+            results = [future.result() for future in pending]
+            for (instance, adapter, activation), result in zip(ready, results):
+                self._now = activation.time_seconds
+                self._after_step(instance, adapter, activation.time_seconds, result)
+
+    def _pool(self):
+        if self._executor is None:
+            from concurrent.futures import ThreadPoolExecutor
+            self._executor = ThreadPoolExecutor(max_workers=max(2, min(32, len(self.adapters))),
+                                                thread_name_prefix="cosim-step")
+        return self._executor
+
+    def _after_step(self, instance: str, adapter: Any, now: float, result) -> None:
         self.activation_count[instance] += 1
         for name, value in result.outputs.items():
             signal = self.project.signals.get(name)

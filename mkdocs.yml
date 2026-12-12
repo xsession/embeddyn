@@ -139,6 +139,7 @@ nav:
       - Add an SPI sensor model: guides/spi-device.md
       - Bind firmware variables: guides/firmware-bindings.md
       - Run many simulations in parallel: guides/parallel-runs.md
+      - One system across servers and GPUs: guides/cluster.md
       - Build Renode with custom cores: guides/build-renode.md
       - Debug emulated firmware with cortex-debug: guides/debug-firmware-cortex-debug.md
       - Emulate a UART network of many MCUs: guides/uart-network.md

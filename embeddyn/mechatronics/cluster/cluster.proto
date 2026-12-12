@@ -1,0 +1,117 @@
+syntax = "proto3";
+package embeddyn.cluster.v1;
+
+message GpuInfo {
+  int32 index = 1;
+  string name = 2;
+  string uuid = 3;
+  int64 memory_total = 4;
+  int64 memory_used = 5;
+  int32 utilization = 6;
+  string compute_capability = 7;
+}
+
+message InfoRequest {}
+
+message NodeInfo {
+  string name = 1;
+  string hostname = 2;
+  int32 protocol = 3;
+  string version = 4;
+  int32 cpus = 5;
+  int64 memory_total = 6;
+  int64 memory_available = 7;
+  repeated GpuInfo gpus = 8;
+  repeated string simulators = 9;
+  repeated string labels = 10;
+  int32 adapters = 11;
+  double load = 12;
+}
+
+message OpenRequest {
+  string module = 1;
+  string class_name = 2;
+  string kwargs_json = 3;
+  int32 gpu = 4;            // -1: no GPU, otherwise the node's GPU index
+  bool isolate = 5;         // run the adapter in its own process on the node
+  string name = 6;
+  string session = 7;       // groups the adapters of one run; Close(session) drops them all
+}
+
+message OpenReply {
+  string handle = 1;
+  string name = 2;
+  string capabilities_json = 3;
+}
+
+message CallRequest {
+  string handle = 1;
+  string command = 2;       // prepare, start, stop, checkpoint, restore, health, capabilities
+  string payload_json = 3;
+}
+
+message CallReply {
+  string result_json = 1;
+}
+
+message StepRequest {
+  string handle = 1;
+  double time_seconds = 2;
+  double step_seconds = 3;
+  map<string, double> inputs = 4;
+  string inputs_json = 5;   // values that are not numbers
+  bool full = 6;            // the inputs are the complete set, not changes
+  repeated string removed = 7;
+}
+
+message StepReply {
+  map<string, double> outputs = 1;
+  string outputs_json = 2;
+  string diagnostics_json = 3;
+  double wall_seconds = 4;  // time the adapter itself took on the node
+}
+
+message StepBatch {
+  repeated StepRequest steps = 1;
+}
+
+message StepBatchReply {
+  repeated StepReply steps = 1;
+}
+
+message FileChunk {
+  string digest = 1;        // sha256 of the whole file
+  string name = 2;
+  bytes data = 3;
+  bool last = 4;
+}
+
+message FileReply {
+  string path = 1;          // where the node keeps the file
+}
+
+message HasFileRequest {
+  string digest = 1;
+  string name = 2;
+}
+
+message CloseRequest {
+  string handle = 1;
+  string session = 2;
+}
+
+message CloseReply {
+  int32 closed = 1;
+}
+
+service Node {
+  rpc Info(InfoRequest) returns (NodeInfo);
+  rpc Open(OpenRequest) returns (OpenReply);
+  rpc Call(CallRequest) returns (CallReply);
+  rpc Step(StepRequest) returns (StepReply);
+  rpc StepMany(StepBatch) returns (StepBatchReply);          // several adapters of this node, in parallel
+  rpc StepStream(stream StepRequest) returns (stream StepReply);
+  rpc HasFile(HasFileRequest) returns (FileReply);           // empty path: not cached
+  rpc PutFile(stream FileChunk) returns (FileReply);
+  rpc Close(CloseRequest) returns (CloseReply);
+}

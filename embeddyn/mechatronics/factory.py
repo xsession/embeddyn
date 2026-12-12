@@ -119,6 +119,9 @@ def _build_instance(project: MechatronicProject, cfg: SimulatorConfig, mock: boo
     if backend == "replay":
         from .adapters.replay import ReplayAdapter
         return ReplayAdapter(**replay_kwargs(project, cfg))
+    if backend == "gpu-ensemble":
+        from .adapters.gpu_ensemble import GpuEnsembleAdapter, gpu_ensemble_kwargs
+        return GpuEnsembleAdapter(**gpu_ensemble_kwargs(project, cfg))
     if backend == "mujoco":
         from .adapters.mujoco_adapter import MujocoAdapter
         if not cfg.model:
@@ -130,7 +133,7 @@ def _build_instance(project: MechatronicProject, cfg: SimulatorConfig, mock: boo
                              initial=dict(options.get("initial") or {}),
                              light_curtain=options.get("light_curtain"), clearance=options.get("clearance"))
     if not core:
-        raise ValueError(f"{cfg.name}: {domain.value} instances support backends python, fmu and replay (got {backend})")
+        raise ValueError(f"{cfg.name}: {domain.value} instances support backends python, fmu, replay and gpu-ensemble (got {backend})")
     if domain is Domain.FIRMWARE:
         if backend == "mock":
             return MockFirmwareAdapter()
@@ -206,6 +209,41 @@ def use_private_endpoints(project: MechatronicProject) -> None:
             options["log"] = str(log.with_name(f"{log.stem}.{os.getpid()}{log.suffix or '.log'}"))
 
 
+def worker_spec(project: MechatronicProject, cfg, adapter):
+    """How to build `adapter` again in another process or on another machine: module, class and keyword arguments."""
+    from .runtime import AdapterWorkerSpec
+    kwargs = {}
+    if isinstance(adapter, (LTspiceAdapter, NgspiceAdapter)):
+        kwargs = {"netlist": adapter.netlist, "executable": adapter.executable,
+                  "output_csv": adapter.output_csv, "timeout": adapter.timeout}
+    elif isinstance(adapter, WebotsAdapter):
+        kwargs = {"world": adapter.world, "executable": adapter.executable, "host": adapter.host,
+                  "port": adapter.port, "headless": adapter.headless, "launch": adapter.launch,
+                  "timeout": adapter.timeout}
+    elif isinstance(adapter, NgspiceSharedAdapter):
+        kwargs = ngspice_shared_kwargs(project, cfg)
+    elif isinstance(adapter, PythonModelAdapter):
+        kwargs = python_model_kwargs(project, cfg)
+    elif isinstance(adapter, RenodeAdapter):
+        kwargs = renode_kwargs(project, cfg)
+    elif adapter.__class__.__name__ == "FmuAdapter":
+        kwargs = fmu_kwargs(project, cfg)
+    elif adapter.__class__.__name__ == "ReplayAdapter":
+        kwargs = replay_kwargs(project, cfg)
+    elif adapter.__class__.__name__ == "GpuEnsembleAdapter":
+        from .adapters.gpu_ensemble import gpu_ensemble_kwargs
+        kwargs = gpu_ensemble_kwargs(project, cfg)
+    elif adapter.__class__.__name__ == "MujocoAdapter":
+        options = dict(cfg.options)
+        timestep = options.get("timestep")
+        kwargs = {"model": str(project.resolve(cfg.model)), "inputs": dict(options.get("inputs", {})),
+                  "outputs": dict(options.get("outputs", {})),
+                  "timestep": float(timestep) if timestep is not None else None,
+                  "initial": dict(options.get("initial") or {}),
+                  "light_curtain": options.get("light_curtain"), "clearance": options.get("clearance")}
+    return AdapterWorkerSpec(adapter.__class__.__module__, adapter.__class__.__name__, kwargs)
+
+
 def build_adapters(project: MechatronicProject, mock: bool = False, isolate: bool = False):
     """Adapters keyed by simulator instance name (legacy instances are named
     after their domain, and Domain keys work for lookups)."""
@@ -219,30 +257,11 @@ def build_adapters(project: MechatronicProject, mock: bool = False, isolate: boo
         if adapter is not None:
             adapters[name] = adapter
     if isolate:
-        from .runtime import AdapterWorkerSpec, ProcessAdapterProxy
+        from .runtime import ProcessAdapterProxy
         isolated = InstanceMap()
         for name, adapter in adapters.items():
             cfg = configs[name]
-            kwargs = {}
-            if isinstance(adapter, (LTspiceAdapter, NgspiceAdapter)):
-                kwargs = {"netlist": adapter.netlist, "executable": adapter.executable,
-                          "output_csv": adapter.output_csv, "timeout": adapter.timeout}
-            elif isinstance(adapter, WebotsAdapter):
-                kwargs = {"world": adapter.world, "executable": adapter.executable, "host": adapter.host,
-                          "port": adapter.port, "headless": adapter.headless, "launch": adapter.launch,
-                          "timeout": adapter.timeout}
-            elif isinstance(adapter, NgspiceSharedAdapter):
-                kwargs = ngspice_shared_kwargs(project, cfg)
-            elif isinstance(adapter, PythonModelAdapter):
-                kwargs = python_model_kwargs(project, cfg)
-            elif isinstance(adapter, RenodeAdapter):
-                kwargs = renode_kwargs(project, cfg)
-            elif adapter.__class__.__name__ == "FmuAdapter":
-                kwargs = fmu_kwargs(project, cfg)
-            elif adapter.__class__.__name__ == "ReplayAdapter":
-                kwargs = replay_kwargs(project, cfg)
-            spec = AdapterWorkerSpec(adapter.__class__.__module__, adapter.__class__.__name__, kwargs)
             timeout = float(cfg.options.get("worker_timeout", 30.0))
-            isolated[name] = ProcessAdapterProxy(spec, timeout_seconds=timeout)
+            isolated[name] = ProcessAdapterProxy(worker_spec(project, cfg, adapter), timeout_seconds=timeout)
         return isolated
     return adapters

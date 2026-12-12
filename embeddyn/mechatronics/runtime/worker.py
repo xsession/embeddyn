@@ -14,10 +14,15 @@ class AdapterWorkerSpec:
     module: str
     class_name: str
     kwargs: dict[str, Any] = field(default_factory=dict)
+    # Environment set in the worker process before the adapter is imported (a cluster node pins GPUs with it).
+    env: dict[str, str] = field(default_factory=dict)
 
 
 def _worker_main(connection, spec: AdapterWorkerSpec) -> None:
     try:
+        if spec.env:
+            import os
+            os.environ.update(spec.env)
         module = importlib.import_module(spec.module)
         adapter = getattr(module, spec.class_name)(**spec.kwargs)
         connection.send({"ok": True, "name": adapter.name})

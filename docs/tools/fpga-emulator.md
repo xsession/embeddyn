@@ -28,9 +28,31 @@ design and the device coverage. This page says what is there and how embeddyn us
 | Xilinx Spartan-6 | yes | `xilinx/spartan6.py` on Project Combine (`PRJCOMBINE_SPARTAN6`) | the general fabric; block RAM, DSP48A1, DCM/PLL and pad registers stop the import |
 | Xilinx Virtex-II / II Pro, Virtex-4 LX/SX | yes | `xilinx/virtex2.py`, `xilinx/virtex4.py` on Project Combine (`PRJCOMBINE`) | fabric checked on public images (XC2VP30, XC4VLX25); block RAM, LUT RAM, DCM and DDR are open |
 | Gowin GW1N/GW2A | yes | `gowin/apicula.py` on Project Apicula | logic, long wires, LUT RAM, BSRAM, MULT9X9/18X18, rPLL; registered DSP, other PLL outputs, OSC and IOLOGIC are open |
-| Intel Arria 10 | no | netlist entry only, on open atom models (`intel/twentynm_cells.v`) | plain ALM logic and registers; not compared with Quartus; memories, DSP and PLLs are open |
+| Intel Arria 10 SoC | no | Verilog synthesised by Yosys to open atom models (`intel/twentynm_cells.v`, `tools/intel_netlist.py`) | ALM logic, registers, M20K and MLAB memories, the DSP block; the netlist is checked against its RTL. The HPS side (dual Cortex-A9) is a Renode platform; see below. PLLs and Quartus netlists are open |
 
 The pilot has 39 cases (`cases/`). Each one names its input, its clocks and the expected pin values.
+
+## Arria 10 SoC: FPGA beside the hard processor system
+
+The Arria 10 SoC dev kit runs as one Renode machine: `platforms/boards/intel-arria10-socdk.repl` for the HPS (two
+Cortex-A9 cores, GIC, timers, UART, I2C, SPI, GPIO, USB, DMA, Ethernet MAC, and the board's EEPROM, Ethernet PHY
+and A10SR system chip) and an FPGA design behind the lightweight HPS-to-FPGA bridge at `0xFF200000`.
+
+`tools/bus_case.py` builds the fabric side. It synthesises `hdl/a10_hps_demo.v` (or your design with the same Avalon-MM
+port list) to Arria 10 atoms, compares that netlist with the RTL in Icarus Verilog, and Verilates it into
+`fpga_bus.so` with `FpgaBus.cs`. The design's interrupts reach the GIC from SPI 19 (interrupt ID 51) onward. The
+fabric clock runs in virtual time: each bridge access advances it by the cycles that access takes.
+
+```bash
+python3 tools/bus_case.py -o /tmp/a10bus
+cd /path/to/renode
+renode -e "set fabric @/tmp/a10bus/fpga_bus.so; include @/tmp/a10bus/FpgaBus.cs; include @tools/arria10/tests/a10-fabric.resc"
+```
+
+Bare-metal code is built with the `arria10_hps` profile of the MCU emulation kit. The register test
+`tools/arria10/tests/main.c` checks the HPS peripherals and, when a design is loaded, the fabric's registers, M20K
+memory, DSP product and timer interrupt. Linux 6.6 (`socfpga_defconfig`) boots on both cores to a shell from an
+initramfs; the SD/MMC host is not modelled. Details: `tools/arria10/README.md` in the Renode tree.
 
 ## Checked on real boards
 
@@ -85,7 +107,7 @@ python3 -m unittest tests.test_families tests.test_images        # unit tests
 ## What is not established
 
 - **Vendor tools.** No Vivado-routed logic has been run. Quartus netlists and Arria 10 programming files are not
-  read.
+  read, and the Arria 10 atoms are open models, not compared with Quartus simulation.
 - **Hard blocks.** The import stops with `Unresolved active resources` on the hard blocks listed above.
 - **Timing.** Delays come from the open databases' tables. Each was compared against one board at room
   temperature.

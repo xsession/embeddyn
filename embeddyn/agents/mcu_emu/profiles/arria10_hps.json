@@ -1,0 +1,58 @@
+{
+  "name": "arria10_hps",
+  "description": "Intel (Altera) Arria 10 SoC hard processor system (dual Cortex-A9 MPCore, 1.2 GHz) on the Arria 10 SoC development kit: arm-none-eabi GCC for bare metal, Renode HPS models with an optional FPGA design behind the lightweight HPS-to-FPGA bridge; runs Linux 6.6 (socfpga_defconfig)",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-a9",
+      "-marm",
+      "-mfloat-abi=soft",
+      "-Os",
+      "-g",
+      "-ffreestanding",
+      "-fno-builtin",
+      "-nostdlib"
+    ],
+    "cflags_post": [
+      "${RENODE_ROOT}/tools/arria10/tests/start.S",
+      "-T${RENODE_ROOT}/tools/arria10/tests/link.ld",
+      "-lgcc"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Bare-metal programs run from OCRAM (0xFFE00000, 256 KB) on CPU0 in SVC mode with the MMU off; tools/arria10/tests/start.S parks CPU1, sets VBAR, the IRQ and SVC stacks, clears .bss, calls main() and sends IRQs to irq_handler(void), which reads GICC_IAR (0xFFFFC10C) and writes GICC_EOIR. GIC interrupt IDs are 32 + the SPI numbers of socfpga_arria10.dtsi (UART1 143, OSC1 timer 0 149, FPGA-to-HPS 51..82); the private timer is PPI 29. tools/arria10/tests/main.c is a register-level example (global and private timers, DesignWare timer, A10SR over SPI1, I2C EEPROM, GPIO, FPGA fabric). Linux: zImage + socfpga_arria10_socdk_sdmmc.dtb, see tools/arria10/tests/a10-linux.resc."
+  },
+  "files": {
+    "header": "${RENODE_ROOT}/tools/arria10/tests/main.c"
+  },
+  "image": {
+    "base": "0xFFE00000",
+    "notes": "load the bare-metal ELF ({kind: elf}); the PC comes from its entry. Linux: 'sysbus LoadBinary @zImage 0x01000000' and 'sysbus LoadFdt @dtb 0x0F000000 \"console=ttyS0,115200n8\" false \"mmc@ff808000\"', then r0=0, r1=0xFFFFFFFF, r2=0x0F000000, PC 0x01000000."
+  },
+  "memory": {
+    "ddr": [
+      "0x00000000",
+      "0x3FFFFFFF"
+    ],
+    "fpga_lw_bridge": [
+      "0xFF200000",
+      "0xFF3FFFFF"
+    ],
+    "ocram": [
+      "0xFFE00000",
+      "0xFFE3FFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/boards/intel-arria10-socdk.repl",
+    "pc_command": "cpu PC",
+    "notes": "SoC: platforms/cpus/intel/arria10-hps.repl. Console on UART1: 'uart1 CreateFileBackend @file true', input 'uart1 WriteLine \"text\"'. CPU1 stays halted until the reset manager releases it. Modelled: GIC, SCU, private/global timers, PL310, OCRAM, reset manager, UART0/1, four DesignWare timers (100 MHz), GPIO0-2, I2C0-4 (24C32 EEPROM at i2c1 0x51), SPI0/1 (A10SR system resource chip on SPI1 CS0: LEDs, buttons, DIP switches), USB OTG, PL330 DMA, EMAC0 with a KSZ9031 PHY. Register storage only: clock and system managers, watchdogs, SD/MMC, QSPI, EMAC1/2, FPGA manager, SDRAM/ECC, NoC firewalls. FPGA: build a design with the FPGA emulator's tools/bus_case.py, then 'include @<out>/FpgaBus.cs' before creating the machine and add 'fpga: Miscellaneous.FpgaBus @ sysbus 0xFF200000 { [0-31] -> gic@[19-50] }' and 'fpga Load @<out>/fpga_bus.so 100000000'. Docs: tools/arria10/README.md."
+  },
+  "reference": {
+    "simulator": "none; the models are checked with tools/arria10/tests/main.c (register test, with and without the FPGA design) and by booting Linux 6.6 (socfpga_defconfig) to a shell"
+  }
+}

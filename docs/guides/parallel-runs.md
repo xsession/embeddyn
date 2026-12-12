@@ -34,4 +34,6 @@ Nelder–Mead is sequential by nature; embeddyn runs its candidate points [specu
 
 ## Not (yet) supported
 
+To split **one** large co-simulation over several machines and GPUs, see [One system across servers and GPUs](cluster.md).
+
 Spreading evaluations over the distributed worker queue (`worker-register`, `job-submit`) is not wired into `tune`/`tolerance`; they run on the local machine. See [Distributed runs, HIL and digital twin](../user/MECHATRONICS.md) for the queue itself.

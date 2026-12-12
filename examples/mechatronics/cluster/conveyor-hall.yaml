@@ -1,0 +1,124 @@
+name: cluster-conveyor-hall
+step_seconds: 0.001
+duration_seconds: 0.5
+metadata:
+  description: >
+    A conveyor hall spread over two machines: four conveyor lines (Python plants) on node a and node b, two
+    fleets of 20000 drives each as GPU ensembles (one per node, each on its own GPU), and the supervisor that
+    closes the speed loops in this process. Start the nodes first (see docs/guides/cluster.md):
+      EMBEDDYN_NODE_TOKEN=... embeddyn mechatronics cluster node --listen 127.0.0.1:50551 --name a
+      EMBEDDYN_NODE_TOKEN=... embeddyn mechatronics cluster node --listen 127.0.0.1:50552 --name b
+
+cluster:
+  nodes:
+    a: {address: "127.0.0.1:50551", token_env: EMBEDDYN_NODE_TOKEN}
+    b: {address: "127.0.0.1:50552", token_env: EMBEDDYN_NODE_TOKEN}
+  parallel: true
+  stage_files: true          # upload line_plants.py even though the nodes are on this host
+
+instances:
+  supervisor:
+    domain: firmware
+    model: "line_plants.py:Supervisor"
+    placement: {node: local}
+    options:
+      backend: python
+      max_step: 1.0e-3
+      parameters: {lines: 4, kp: 0.8, ki: 6.0, target: 2.0}
+      inputs: {speed1: line1.speed, speed2: line2.speed, speed3: line3.speed, speed4: line4.speed}
+      outputs: {command1: line1.command, command2: line2.command, command3: line3.command, command4: line4.command,
+                total_error: hall.total_error}
+  line1:
+    domain: mechanical
+    model: "line_plants.py:ConveyorLine"
+    placement: {node: a}
+    options:
+      backend: python
+      max_step: 1.0e-4
+      parameters: {time_constant: 0.08, load_gain: 0.3}
+      inputs: {command: line1.command, load: line1.load}
+      outputs: {speed: line1.speed, current: line1.current}
+  line2:
+    domain: mechanical
+    model: "line_plants.py:ConveyorLine"
+    placement: {node: a}
+    options:
+      backend: python
+      max_step: 1.0e-4
+      parameters: {time_constant: 0.10, load_gain: 0.3}
+      inputs: {command: line2.command, load: line2.load}
+      outputs: {speed: line2.speed, current: line2.current}
+  line3:
+    domain: mechanical
+    model: "line_plants.py:ConveyorLine"
+    placement: {node: b}
+    options:
+      backend: python
+      max_step: 1.0e-4
+      parameters: {time_constant: 0.12, load_gain: 0.3}
+      inputs: {command: line3.command, load: line3.load}
+      outputs: {speed: line3.speed, current: line3.current}
+  line4:
+    domain: mechanical
+    model: "line_plants.py:ConveyorLine"
+    placement: {node: b}
+    options:
+      backend: python
+      max_step: 1.0e-4
+      parameters: {time_constant: 0.14, load_gain: 0.3}
+      inputs: {command: line4.command, load: line4.load}
+      outputs: {speed: line4.speed, current: line4.current}
+  fleet_a:
+    domain: environment
+    placement: {node: a, gpu: auto}
+    options:
+      backend: gpu-ensemble
+      count: 20000
+      A: [[0, 1], [-400, -12]]
+      B: [[0], [400]]
+      C: [[1, 0]]
+      spread: {A: 0.05}
+      seed: 1
+      substep: 1.0e-4
+      inputs: [line1.command]
+      outputs:
+        fleet_a.position_mean: {output: 0, stat: mean}
+        fleet_a.position_p99: {output: 0, stat: p99}
+  fleet_b:
+    domain: environment
+    placement: {node: b, gpu: auto}
+    options:
+      backend: gpu-ensemble
+      count: 20000
+      A: [[0, 1], [-400, -12]]
+      B: [[0], [400]]
+      C: [[1, 0]]
+      spread: {A: 0.05}
+      seed: 2
+      substep: 1.0e-4
+      inputs: [line1.command]
+      outputs:
+        fleet_b.position_mean: {output: 0, stat: mean}
+        fleet_b.position_p99: {output: 0, stat: p99}
+signals:
+  line1.command: {domain: mechanical, initial: 0.0}
+  line1.load: {domain: mechanical, initial: 0.2}
+  line1.speed: {domain: firmware, unit: m/s, initial: 0.0}
+  line1.current: {domain: environment, unit: A, initial: 0.0}
+  line2.command: {domain: mechanical, initial: 0.0}
+  line2.load: {domain: mechanical, initial: 0.4}
+  line2.speed: {domain: firmware, unit: m/s, initial: 0.0}
+  line2.current: {domain: environment, unit: A, initial: 0.0}
+  line3.command: {domain: mechanical, initial: 0.0}
+  line3.load: {domain: mechanical, initial: 0.6}
+  line3.speed: {domain: firmware, unit: m/s, initial: 0.0}
+  line3.current: {domain: environment, unit: A, initial: 0.0}
+  line4.command: {domain: mechanical, initial: 0.0}
+  line4.load: {domain: mechanical, initial: 0.8}
+  line4.speed: {domain: firmware, unit: m/s, initial: 0.0}
+  line4.current: {domain: environment, unit: A, initial: 0.0}
+  hall.total_error: {domain: environment, initial: 0.0}
+  fleet_a.position_mean: {domain: environment, initial: 0.0}
+  fleet_a.position_p99: {domain: environment, initial: 0.0}
+  fleet_b.position_mean: {domain: environment, initial: 0.0}
+  fleet_b.position_p99: {domain: environment, initial: 0.0}

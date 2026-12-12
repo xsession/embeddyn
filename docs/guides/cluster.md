@@ -1,0 +1,149 @@
+# One system across several servers and GPUs
+
+A large system, such as a hall of production lines, a vehicle network or a fleet of drives, can outgrow one machine:
+too many emulated MCUs, plants or Monte Carlo copies for its cores, memory or GPU. embeddyn can spread **one**
+co-simulation over several machines. Each machine runs a **node**, a gRPC server that hosts simulator adapters.
+The run stays on one machine, where the couplings, signals, events and telemetry live. It steps the adapters on
+the nodes over the network, and steps everything due at the same instant at the same time.
+
+This is different from [running many simulations in parallel](parallel-runs.md), where independent runs share out
+CPU cores.
+
+```mermaid
+flowchart LR
+  run["embeddyn mechatronics run<br/>(couplings, signals, telemetry)"]
+  run -- "gRPC StepMany per instant" --> a["node a<br/>Renode, Python plants"]
+  run -- "gRPC StepMany per instant" --> b["node b<br/>GPU ensembles on 2 GPUs"]
+  run -- in process --> s["local instances"]
+```
+
+## 1. Start a node on every machine
+
+```bash
+pip install "embeddyn[cluster]"                   # grpcio + protobuf
+export EMBEDDYN_NODE_TOKEN=$(openssl rand -hex 16)   # the same token on every node and on the machine that runs
+embeddyn mechatronics cluster node --listen 0.0.0.0:50551 --name rack1 --label fast
+```
+
+The node prints its name, address, GPUs and the simulators it found (Renode from `RENODE_BIN` or `PATH`, ngspice,
+Webots, MuJoCo, FMI, CUDA). It refuses to listen beyond loopback without a token. Add
+`--tls-cert/--tls-key` for TLS. Use `--allow-module` to accept adapter classes from modules other than `embeddyn.`.
+
+!!! warning "A node runs code for whoever holds its token"
+    Adapters such as the Python plant execute code from the project. Treat the token like an SSH key, keep nodes
+    on a private network or behind TLS, and give each cluster its own token.
+
+## 2. Describe the cluster in the project
+
+```yaml
+cluster:
+  nodes:
+    rack1:   {address: "10.0.0.11:50551", token_env: EMBEDDYN_NODE_TOKEN}
+    gpu-box: {address: "10.0.0.20:50551", token_env: EMBEDDYN_NODE_TOKEN, tls_ca: certs/ca.pem}
+  parallel: true          # default once there are nodes
+  default_node: local     # instances without placement: local, auto or a node name
+  stage_files: auto       # upload referenced files to nodes on other hosts
+
+instances:
+  ecu1:
+    domain: firmware
+    placement: {node: rack1, kwargs: {renode: /opt/renode/renode}}    # the node's own paths
+    options: {backend: renode, ...}
+  fleet:
+    domain: mechanical
+    placement: {node: auto, gpu: auto, requires: {simulators: [cuda]}}
+    options: {backend: gpu-ensemble, count: 50000, ...}
+```
+
+| `placement` key | Meaning |
+|---|---|
+| `node` | `local` (this process), `auto` (the least loaded node that meets `requires`), or a node name |
+| `gpu` | `auto` (the node GPU with the fewest instances, then the most free memory), `none`, or an index as `nvidia-smi` numbers it |
+| `isolate` | run the adapter in its own process on the node. This is the default for GPU adapters that cannot pick a device themselves, which then see only their GPU through `CUDA_VISIBLE_DEVICES` |
+| `requires` | for `node: auto`: `simulators`, `labels`, `gpu: true`, `min_memory_gb` |
+| `kwargs` | constructor arguments that differ on the node (executables, install paths) |
+| `weight` | how much load the instance adds when spreading `auto` instances (default 1) |
+
+Files that the adapters' arguments name (firmware ELFs, netlists, FMUs, single-file Python plants) are uploaded once
+per content and kept in the node's cache by SHA-256. Installed tools (Renode, ngspice, Webots) must exist on the node;
+point at them with `placement.kwargs`.
+
+Check the nodes and where each instance would go before running:
+
+```bash
+embeddyn mechatronics cluster info project.yaml --place
+embeddyn mechatronics run project.yaml
+```
+
+The run's summary gains a `cluster` section: node and GPU per instance, round trips, and time spent on the node
+compared with time spent on the wire.
+
+## 3. GPU ensembles
+
+The `gpu-ensemble` backend advances thousands of copies of a linear plant (`dx/dt = A x + B u`, `y = C x + D u`), each
+with its own parameter spread, one per GPU thread. Its kernel is PTX that the NVIDIA driver compiles when it is
+loaded, so it needs no CUDA toolkit, CuPy or PyTorch. Without a GPU it runs the same arithmetic in numpy. The
+project sees statistics over the copies:
+
+```yaml
+fleet:
+  domain: mechanical
+  options:
+    backend: gpu-ensemble
+    count: 50000
+    A: [[0, 1], [-400, -12]]
+    B: [[0], [400]]
+    C: [[1, 0]]
+    spread: {A: 0.05}            # relative standard deviation per entry, seeded
+    seed: 1
+    substep: 1.0e-4
+    device: auto                 # auto, cuda, numpy or a GPU index
+    inputs: [motor.command]
+    outputs:
+      fleet.position_mean: {output: 0, stat: mean}
+      fleet.position_p99:  {output: 0, stat: p99}
+      fleet.position_0:    {output: 0, stat: instance, instance: 0}
+```
+
+Statistics: `mean`, `std`, `min`, `max`, `pNN` (any percentile) and `instance`. Other GPU code (MuJoCo MJX, PyTorch
+models in a Python plant) runs on a node with `placement: {gpu: auto}`. The node gives it its own process with only
+that GPU visible.
+
+## Determinism
+
+With `parallel: true`, the instances due at the same instant step concurrently. Each sees the signal values from
+before that instant: a Jacobi step, where the sequential default is Gauss–Seidel. Outputs are applied in schedule
+order, so a run gives the same result whatever the network or node speed, and a cluster run equals a local run
+with `scheduler: {parallel: true}`. The test suite checks this on the example below (to the last bit of a
+percentile).
+
+A coupling between two instances that step at the same instant therefore lags by one step in parallel mode. Where
+that matters, give the faster loop its own smaller step (`step:` on the instance); the multirate schedule then
+orders the activations.
+
+## Example and measurements
+
+`examples/mechatronics/cluster/conveyor-hall.yaml` runs four conveyor lines (Python plants) on nodes `a` and `b`,
+two fleets of 20,000 drives as GPU ensembles (one per node, on different GPUs), and the supervisor locally. These
+figures were measured on one laptop (12 threads, GTX 1050 Ti and Tesla V100) with both nodes on loopback:
+
+| Case (1 ms macro step) | local, parallel | cluster, 2 nodes |
+|---|---|---|
+| light plants (10 RK4 substeps each) | 2.3 ms per step | 3.3 ms per step |
+| heavy plants (100 RK4 substeps each) | 21 ms per step | 7.4 ms per step (×2.9) |
+
+A gRPC round trip costs about 0.6 ms on loopback, and the nodes are stepped together, so the cost is paid once per
+instant, not once per adapter. Light systems run faster in one process. A cluster pays off when the adapters of one
+instant together need more cores, memory or GPUs than one machine has, or more than one Python interpreter can give
+(the plants on different nodes do not share a GIL). On the V100, a 100,000-instance ensemble takes about 2 ms per
+step: 0.8 ms in the kernel, the rest in statistics.
+
+## Limits
+
+- Events (`receive_events`) are not forwarded to adapters on nodes yet. Event-driven adapters (CAN, radio) stay
+  local.
+- A node that stops mid-run fails the run. There is no migration. Checkpoints (`--checkpoint-interval`) work, and
+  remote adapters checkpoint like local ones.
+- Python plants are staged as single files. Plants that import their own modules need them installed on the node.
+- Real time: the round trip sets a floor on the macro step. Below about 2 ms, keep tightly coupled loops on one
+  node or local.
