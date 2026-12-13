@@ -86,7 +86,10 @@ class Chip:
         return (pin[0], pin[1] + 8) if re.search(r"\b(AVR|PIC|MCS51|STM8|MCF5206E)\w*_Port$", self.peripherals.get(pin[0], "")) else pin
 
     def load_command(self, image: str | Path | None = None) -> str:
-        """How the program gets in: the compilers of the small 8-bit processors make Intel HEX files, the others ELF."""
+        """How the program gets in: the compilers of the small 8-bit processors make Intel HEX files, the others ELF
+        (TI's C28x counts in 16-bit words, so its ELF files need a loader of their own)."""
+        if any(re.search(r"\bCPU\.C2000$", model) for model in self.peripherals.values()):
+            return "cpu LoadTIProgram $bin"
         suffix = Path(image).suffix.lower() if image else ""
         small = any(re.search(r"\bCPU\.(PIC\d+|MCS51|STM8)$", model) for model in self.peripherals.values())
         return "sysbus LoadHEX $bin" if suffix in (".hex", ".ihex", ".ihx") or (small and suffix != ".elf") else "sysbus LoadELF $bin"
@@ -300,6 +303,12 @@ def analog_input(chip: Chip, text: str) -> tuple[str, int]:
         return next(c for c in converters if c.lower() == explicit[1].lower()), int(explicit[2])
     if not converters:
         raise ValueError(f"{chip.platform} has no ADC model in Renode")
+    ti = re.match(r"^(?:ADCIN)?_?([ABC])(\d{1,2})$", str(text).strip(), re.I)
+    if ti and re.search(r"tms320f28(004|06)", chip.platform.lower()):      # TI's pins carry the name of the input
+        port, number = "ABC".index(ti[1].upper()), int(ti[2])
+        if "analog" in chip.peripherals:                   # F28004x: one block feeds the three converters
+            return "analog", 16 * port + number
+        return converters[0], 8 * port + number
     table = next((table for pattern, table in _ANALOG if re.search(pattern, chip.platform.lower())), None)
     if table is None:
         raise ValueError(f"{text!r}: the ADC channels of {chip.platform} are not in the table: write the converter and its "

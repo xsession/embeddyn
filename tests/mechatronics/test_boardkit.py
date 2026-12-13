@@ -338,3 +338,11 @@ def test_ports_of_the_small_chips(tree):
     assert chip.pin("P3.2") == ("port3", 2) and chip.open_drain(("port1", 4)) == ("port1", 12)
     chip = chips.Chip("cpus/microchip/pic16f877a", {"portb": "PIC.PIC_Port", "portc": "PIC.PIC_Port"})
     assert chip.pin("RC6/TX") == ("portc", 6) and chip.open_drain(("portb", 0)) == ("portb", 8)
+
+
+def test_pins_and_program_of_the_c2000(tree):
+    chip = chips.Chip("cpus/ti/tms320f280049", {"cpu": "CPU.C2000", "gpio": "TIC2000.C2000_F28004x_GPIO", "adca": "TIC2000.C2000_ADC4",
+                                                "analog": "TIC2000.C2000_F28004x_Analog"})
+    assert chip.load_command("app.out") == "cpu LoadTIProgram $bin" and chip.pin("GPIO23") == ("gpio", 23)
+    assert chips.analog_input(chip, "ADCINB2") == ("analog", 18) and chips.analog_input(chip, "C1") == ("analog", 33)
+    assert chips.analog_input(chips.Chip("cpus/ti/tms320f28069", {"adc": "TIC2000.C2000_ADC"}), "ADCINB2") == ("adc", 10)
