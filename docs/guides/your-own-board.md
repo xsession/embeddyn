@@ -133,16 +133,18 @@ Boards are looked for in `boards/` beside the open project, in your own folder (
 Studio's data folder), in your [private libraries](private-library.md) and in `examples/mechatronics/boards`. The `.resc` and `.repl` beside a `board.yaml` are
 generated from it.
 
-`setup:` takes extra Renode lines for the start, `load:` another way to load the program than `sysbus LoadELF $bin`, `can:`
+`setup:` takes extra Renode lines for the start, `load:` another way to load the program than `sysbus LoadELF $bin` (or `LoadHEX`:
+see below), `can:`
 the controller a CAN bus hangs on, and a sensor can be any Renode model with its values named:
 `{kind: sensor, model: Sensors.X, pins: {bus: i2c1}, address: "0x40", inputs: {level: [Level, "%", 50, 0, 100]}}`.
 
 ## What to expect
 
 * Renode has to know the microcontroller, or a close relative of it. Peripherals it lacks stay silent.
-* Chips that Renode describes but cannot run programs on yet are not in the list: the PIC10, PIC12, PIC16 and PIC18, the
-  AT89S52, the STM8S003 and the dsPIC33CK. Their platform files say why in the first line. The header of every other file
-  lists what is not modelled; the ESP32-C3, -C6 and -H2 and the RP2350, for example, run bare programs but not the
+* The program is an ELF file; for PIC10/12/16/18, AT89 (8051) and STM8 chips it is the Intel HEX file their compilers make (a
+  `.hex` or `.ihx` in `firmware:` works for every chip).
+* Chips that Renode describes but cannot run programs on yet are not in the list: only the dsPIC33CK now. Its platform file says
+  why in the first line. The header of every other file lists what is not modelled; the ESP32-C3, -C6 and -H2 and the RP2350, for example, run bare programs but not the
   makers' frameworks, which need the chip's own boot ROM.
 * PWM from a timer reaches the pins on nearly all STM32 chips. Where Renode leaves that open (STM32F303xC, G4, H5, WB, WL)
   the editor says so; pins the program switches itself work everywhere.

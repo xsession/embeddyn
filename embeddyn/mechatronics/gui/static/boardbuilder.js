@@ -233,7 +233,7 @@ function renderBoard() {
     field('Colour', h('input', { type: 'color', value: board.color || '#12513c', onchange: (e) => { board.color = e.target.value; changed(); } })),
     field('Photo', board.photo ? h('span', { class: 'be-row' }, h('small', {}, board.photo), h('button', { onclick: () => { board.photo = undefined; changed(); renderBoard(); } }, 'Remove')) : photo,
       'A photo from above, straightened, becomes the background. Enter the board\'s size first.'),
-    field('Firmware', h('input', { value: board.firmware || '', placeholder: 'path of an .elf (optional)', id: 'be-firmware', onchange: (e) => {
+    field('Firmware', h('input', { value: board.firmware || '', placeholder: 'path of an .elf or .hex (optional)', id: 'be-firmware', onchange: (e) => {
       const path = e.target.value.trim();
       board.firmware = path ? path.split(/[\\/]/).pop() : undefined;
       if (path.includes('/') || path.includes('\\')) b.files[board.firmware] = path;

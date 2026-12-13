@@ -82,8 +82,14 @@ class Chip:
         raise ValueError(f"no pin {name!r} on {self.platform} (GPIO blocks: {', '.join(ports) or 'none'})")
 
     def open_drain(self, pin: tuple[str, int]) -> tuple[str, int]:
-        """The GPIO output that says what a pin with a pull-up carries: AVR ports have it 8 outputs further on."""
-        return (pin[0], pin[1] + 8) if re.search(r"\bAVR\w*_Port$", self.peripherals.get(pin[0], "")) else pin
+        """The GPIO output that says what a pin with a pull-up carries: ports of the AVR model family have it 8 outputs further on."""
+        return (pin[0], pin[1] + 8) if re.search(r"\b(AVR|PIC|MCS51|STM8|MCF5206E)\w*_Port$", self.peripherals.get(pin[0], "")) else pin
+
+    def load_command(self, image: str | Path | None = None) -> str:
+        """How the program gets in: the compilers of the small 8-bit processors make Intel HEX files, the others ELF."""
+        suffix = Path(image).suffix.lower() if image else ""
+        small = any(re.search(r"\bCPU\.(PIC\d+|MCS51|STM8)$", model) for model in self.peripherals.values())
+        return "sysbus LoadHEX $bin" if suffix in (".hex", ".ihex", ".ihx") or (small and suffix != ".elf") else "sysbus LoadELF $bin"
 
     def peripheral(self, kind: str, text: str) -> str:
         """The platform's name for "SPI1", "USART2", "I2C0"..."""

@@ -324,3 +324,17 @@ def test_example_panel_runs_its_firmware():
     assert result["ok"], result["error"] or result["messages"]
     assert set(result["parts"]) >= {"screen_screen", "counter_screen", "valve", "motor", "mood_green", "start", "angle"}
     assert "servo 90 deg, speed 50 %, temperature 220/10 C" in result["console"]
+
+
+@pytest.mark.parametrize("cpu, image, command", [
+    ("CPU.MCS51", None, "LoadHEX"), ("CPU.PIC16", "app.hex", "LoadHEX"), ("CPU.STM8", "app.elf", "LoadELF"),
+    ("CPU.CortexM", None, "LoadELF"), ("CPU.CortexM", "app.hex", "LoadHEX")])
+def test_the_program_is_loaded_as_its_compiler_makes_it(cpu, image, command):
+    assert chips.Chip("cpus/x", {"cpu": cpu}).load_command(image) == f"sysbus {command} $bin"
+
+
+def test_ports_of_the_small_chips(tree):
+    chip = chips.Chip("cpus/microchip/at89s52", {"port1": "MCS51.MCS51_Port", "port3": "MCS51.MCS51_Port"})
+    assert chip.pin("P3.2") == ("port3", 2) and chip.open_drain(("port1", 4)) == ("port1", 12)
+    chip = chips.Chip("cpus/microchip/pic16f877a", {"portb": "PIC.PIC_Port", "portc": "PIC.PIC_Port"})
+    assert chip.pin("RC6/TX") == ("portc", 6) and chip.open_drain(("portb", 0)) == ("portb", 8)

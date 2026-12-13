@@ -287,7 +287,7 @@ def build(raw: dict[str, Any], folder: Path) -> Built:
             note("error", f"include {extra}: no such file")
     board = DevBoard(
         board_id, name, mcu or platform.split("/")[-1], platform, board_id[:24], console, tuple(good.leds), tuple(good.buttons),
-        tuple(good.displays), demo=False, notes=str(raw.get("notes") or ""), load=str(raw.get("load") or "sysbus LoadELF $bin"),
+        tuple(good.displays), demo=False, notes=str(raw.get("notes") or ""), load=str(raw.get("load") or chip.load_command(image)),
         before=tuple(raw.get("setup") or ()), reset="RESET", speakers=tuple(good.speakers), microphones=tuple(good.microphones),
         can=_can(chip, raw, note), knobs=knobs, taps=tuple(good.taps), models=models, embedded=tuple(sorted(good.peripherals)),
         folder=folder, picture=picture, image=image, sources=tuple(sources))
