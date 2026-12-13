@@ -16,6 +16,7 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from typing import Any
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -1158,13 +1159,21 @@ def _version() -> str:
         return "0+unknown"
 
 
+class LabServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self) -> None:
+        """Without the standard library's look-up of the computer's full name, which takes half a minute on some Macs."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def serve(project: Path | None = None, host: str = "127.0.0.1", port: int = 8710,
           token: str | None = None) -> ThreadingHTTPServer:
     """Create the server (not yet serving). `serve_forever()` runs it. With `token` every request must carry it
     (see ``_authorized``): give one whenever the Lab listens beyond localhost."""
     state = LabState(project)
     state.token = token or None
-    server = ThreadingHTTPServer((host, port), make_handler(state))
-    server.daemon_threads = True
+    server = LabServer((host, port), make_handler(state))
     server.lab_state = state                     # type: ignore[attr-defined]
     return server

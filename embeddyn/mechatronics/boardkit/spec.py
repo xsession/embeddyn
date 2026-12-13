@@ -312,7 +312,7 @@ def write_scripts(board: DevBoard) -> list[Path]:
         script = script.replace(f"\n{board.load}\n", "\n")
         script = script.replace("# No demo firmware for this board: the Lab passes the firmware you choose as $bin.\n",
                                 f"$bin?=\"\"\n# The Lab passes the firmware you choose as $bin.\n{board.load}\n")
-    script = re.sub(r"@(/[^\s;]+)", lambda m: _relative(m[1], board.folder), script)
+    script = re.sub(r"@((?:/|[A-Za-z]:[\\/])[^\s;]+)", lambda m: _relative(m[1], board.folder), script)
     written = []
     for path, text in ((board.script, script), (board.extras, extras_text(board))):
         if path is None:
@@ -333,4 +333,4 @@ def _relative(path: str, folder: Path) -> str:
         root = inside.path
     if root in Path(path).resolve().parents and root in folder.resolve().parents:
         return f"$ORIGIN/{os.path.relpath(path, folder.resolve()).replace(os.sep, '/')}"
-    return f"@{path}"
+    return f"@{Path(path).as_posix()}"

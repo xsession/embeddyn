@@ -68,6 +68,27 @@ def test_chip_is_found_by_part_number_and_knows_its_pins(tree):
         chip.pin("PZ9")
 
 
+def test_chips_that_cannot_run_programs_are_not_offered(tree):
+    root = tree / "renode" / "platforms"
+    for name, text in {"cpus/microchip/pic16f877a": "// UNFINISHED: no register banks\n" + CHIP, "cpus/silabs/efr32s2/efr32xg24": CHIP}.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / f"{name}.repl").write_text(text, encoding="utf-8")
+    assert "pic16f877a" not in (names := {row["name"] for row in chips.library()}) and "efr32xg24" not in names
+    assert "stm32f405" in names and chips.find("PIC16F877A-I/P") is None
+
+
+def test_ports_that_come_in_pairs(tree):
+    path = tree / "renode" / "platforms" / "cpus" / "ti" / "msp430f5529.repl"
+    path.parent.mkdir(parents=True)
+    path.write_text("port_1_2: GPIOPort.MSP430_PortPair @ sysbus 0x200\nport_3_4: GPIOPort.MSP430_PortPair @ sysbus 0x220\n"
+                    "usci_a0: UART.MSP430_eUSCI @ sysbus 0x5C0\n", encoding="utf-8")
+    chip = chips.load("cpus/ti/msp430f5529")
+    assert chip.pin("P1.0") == ("port_1_2", 0) and chip.pin("P2.1") == ("port_1_2", 9) and chip.pin("P4.7") == ("port_3_4", 15)
+    assert chip.names("uart") == ["usci_a0"]
+    with pytest.raises(ValueError):
+        chip.pin("P5.0")
+
+
 def test_platforms_are_not_read_outside_the_tree(tree):
     with pytest.raises(ValueError):
         chips.load("../../../etc/passwd")

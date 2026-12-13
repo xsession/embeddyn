@@ -43,7 +43,7 @@ def test_script_puts_every_node_on_one_hub(spec, tmp_path):
     assert f"$bin=@{(tmp_path / 'fw.elf').resolve().as_posix()}" in text and text.count("sysbus LoadELF $bin") == 12
     assert "sysbus WriteDoubleWord 0x3FF8 0xC0001" in text and "sysbus WriteDoubleWord 0x3FF8 0xC000C" in text
     assert 'emulation CreateUARTHub "net"' in text and "net BitFlipRate 1e-05" in text
-    assert text.rstrip().endswith(f"include @{(tmp_path / 'bus.py').resolve()}")
+    assert text.rstrip().endswith(f"include @{(tmp_path / 'bus.py').resolve().as_posix()}")
     assert "DataTransmitted += _tx" in (tmp_path / "bus.py").read_text()
 
 

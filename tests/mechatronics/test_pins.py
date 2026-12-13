@@ -58,7 +58,7 @@ def test_start_and_stop_a_server(tmp_path, monkeypatch):
     """A stand-in run.py that serves /api/boards: the Lab starts it on a free port, waits for it and stops it."""
     (tmp_path / "server.py").write_text("")
     (tmp_path / "run.py").write_text(
-        "import argparse, json, http.server\n"
+        "import argparse, json, http.server, socketserver\n"
         "a = argparse.ArgumentParser(); a.add_argument('--host'); a.add_argument('--port', type=int)\n"
         "o = a.parse_args()\n"
         "class H(http.server.BaseHTTPRequestHandler):\n"
@@ -67,7 +67,7 @@ def test_start_and_stop_a_server(tmp_path, monkeypatch):
         "        self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers()\n"
         "        self.wfile.write(body)\n"
         "print('serving', flush=True)\n"
-        "http.server.HTTPServer((o.host, o.port), H).serve_forever()\n")
+        "socketserver.TCPServer((o.host, o.port), H).serve_forever()\n")
     monkeypatch.setenv("PIN_CONFIGURATOR_HOME", str(tmp_path))
     monkeypatch.setattr(pins, "missing_modules", lambda interpreter=None: [])
     configurator = pins.PinConfigurator()

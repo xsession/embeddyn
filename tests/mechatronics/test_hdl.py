@@ -30,7 +30,7 @@ def _fake_node(tmp_path):
     script = tmp_path / "node"
     script.write_text(
         f"#!{sys.executable}\n"
-        "import http.server, os, sys\n"
+        "import http.server, os, socketserver, sys\n"
         "if '--version' in sys.argv: print('v22.1.0'); sys.exit(0)\n"
         "class H(http.server.BaseHTTPRequestHandler):\n"
         "    def do_GET(self):\n"
@@ -39,7 +39,7 @@ def _fake_node(tmp_path):
         "        self.wfile.write(body)\n"
         "    def log_message(self, *a): pass\n"
         "print('serving', os.environ['OPENHDL_DATA'], flush=True)\n"
-        "http.server.HTTPServer((os.environ['OPENHDL_HOST'], int(os.environ['OPENHDL_PORT'])), H).serve_forever()\n")
+        "socketserver.TCPServer((os.environ['OPENHDL_HOST'], int(os.environ['OPENHDL_PORT'])), H).serve_forever()\n")
     script.chmod(0o755)
     return str(script)
 

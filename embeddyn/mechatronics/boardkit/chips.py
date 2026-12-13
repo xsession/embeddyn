@@ -11,7 +11,7 @@ from .. import libraries
 
 _ENTRY = re.compile(r"^([A-Za-z_]\w*)\s*:\s*([\w.]+)\s*@\s*(.+?)\s*(?://.*)?$")
 _KINDS = (                                             # (what, pattern on the model's class or namespace)
-    ("gpio", re.compile(r"GPIO", re.I)), ("uart", re.compile(r"(^|\.|_)(LP)?(UART|USART|SCI|UARTE|USCI|EUSCI|SERCOM)", re.I)),
+    ("gpio", re.compile(r"GPIO|PortPair", re.I)), ("uart", re.compile(r"(^|\.|_)(LP)?(UART|USART|SCI|UARTE|USCI|EUSCI|SERCOM)", re.I)),
     ("adc", re.compile(r"ADC", re.I)), ("i2c", re.compile(r"(^|\.|_)(I2C|TWI)", re.I)),
     ("spi", re.compile(r"SPI|SSI|PL022", re.I)), ("can", re.compile(r"CAN", re.I)),
     ("pwm", re.compile(r"PWM", re.I)))
@@ -59,6 +59,11 @@ class Chip:
         numbered = re.match(r"^P(?:IO)?(\d)_(\d{1,2})$", bare, re.I) or re.match(r"^P?(\d+)[._](\d{1,2})$", bare, re.I) or (
             re.match(r"^P([\dA-F])(\d\d)$", bare, re.I) if any(re.match(r"port\d", p) for p in ports) else None)
         if numbered:
+            pairs = [p for p in ports if self.peripherals[p].endswith("MSP430_PortPair")]      # P1 and P2 in one block
+            for pair in pairs:
+                first = int(re.search(r"_(\d+)", pair)[1])
+                if int(numbered[1], 16) - first in (0, 1):
+                    return pair, 8 * (int(numbered[1], 16) - first) + int(numbered[2])
             found = [p for p in ports if re.search(rf"(?<!\d){int(numbered[1], 16)}$", p)]
             if found:
                 return found[0], int(numbered[2])
@@ -197,8 +202,19 @@ def load(platform: str) -> Chip:
     return _load(path, path.stat().st_mtime, platform.removesuffix(".repl").removeprefix("platforms/"), root)
 
 
+# the common part of a chip series, which a board's file completes with the memory sizes: nothing on its own
+_SERIES = re.compile(r"^cpus/silabs/(efr32s2/efr32xg2[246]|sixg30x/sixg301)$")
+
+
+@lru_cache(maxsize=4096)
+def _usable(path: Path, stamp: float) -> bool:
+    """False for a file that says its chip cannot run programs yet ("// UNFINISHED: why" in its first line)."""
+    with path.open(encoding="utf-8", errors="replace") as f:
+        return not f.readline().startswith("// UNFINISHED")
+
+
 def library() -> list[dict[str, str]]:
-    """Every chip and board Renode describes: {platform, name, vendor, kind}."""
+    """Every chip and board Renode describes and can run: {platform, name, vendor, kind}."""
     root = platforms_root()
     if root is None:
         return []
@@ -207,6 +223,8 @@ def library() -> list[dict[str, str]]:
     for kind in ("cpus", "boards"):
         for path in sorted((root / kind).rglob("*.repl")):
             relative = path.relative_to(root).with_suffix("").as_posix()
+            if _SERIES.match(relative) or not _usable(path, path.stat().st_mtime):
+                continue
             parts = relative.split("/")
             out.append({"platform": relative, "name": path.stem, "vendor": parts[1] if len(parts) > 2 else "",
                         "kind": "chip" if kind == "cpus" else "board"})

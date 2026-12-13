@@ -23,12 +23,12 @@ W_MM, H_MM = 40.0, 30.0
 
 
 def _font(size: int):
-    for name in ("DejaVuSans-Bold.ttf", "DejaVuSans.ttf", "LiberationSans-Bold.ttf"):
+    for name in ("DejaVuSans-Bold.ttf", "DejaVuSans.ttf", "LiberationSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf"):
         try:
             return ImageFont.truetype(name, size)
         except OSError:
             continue
-    return ImageFont.load_default()
+    return ImageFont.load_default(size)
 
 
 def _noisy(draw_target: np.ndarray, mask: np.ndarray, colour, sigma: float, rng: np.random.Generator,
