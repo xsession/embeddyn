@@ -140,6 +140,10 @@ the controller a CAN bus hangs on, and a sensor can be any Renode model with its
 ## What to expect
 
 * Renode has to know the microcontroller, or a close relative of it. Peripherals it lacks stay silent.
+* Chips that Renode describes but cannot run programs on yet are not in the list: the PIC10, PIC12, PIC16 and PIC18, the
+  AT89S52, the STM8S003 and the dsPIC33CK. Their platform files say why in the first line. The header of every other file
+  lists what is not modelled; the ESP32-C3, -C6 and -H2 and the RP2350, for example, run bare programs but not the
+  makers' frameworks, which need the chip's own boot ROM.
 * PWM from a timer reaches the pins on nearly all STM32 chips. Where Renode leaves that open (STM32F303xC, G4, H5, WB, WL)
   the editor says so; pins the program switches itself work everywhere.
 * A KiCad layout without pin names (no schematic information in it) gives the pads only: the editor asks for the pins.

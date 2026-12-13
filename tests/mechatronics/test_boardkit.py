@@ -70,10 +70,11 @@ def test_chip_is_found_by_part_number_and_knows_its_pins(tree):
 
 def test_chips_that_cannot_run_programs_are_not_offered(tree):
     root = tree / "renode" / "platforms"
-    for name, text in {"cpus/microchip/pic16f877a": "// UNFINISHED: no register banks\n" + CHIP, "cpus/silabs/efr32s2/efr32xg24": CHIP}.items():
+    for name, text in {"cpus/microchip/pic16f877a": "// UNFINISHED: no register banks\n" + CHIP, "cpus/silabs/efr32s2/efr32xg24": CHIP,
+                       "boards/st/shield": "led: Miscellaneous.LED @ gpioPortA 5\n"}.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / f"{name}.repl").write_text(text, encoding="utf-8")
-    assert "pic16f877a" not in (names := {row["name"] for row in chips.library()}) and "efr32xg24" not in names
+    assert "pic16f877a" not in (names := {row["name"] for row in chips.library()}) and not {"efr32xg24", "shield"} & names
     assert "stm32f405" in names and chips.find("PIC16F877A-I/P") is None
 
 

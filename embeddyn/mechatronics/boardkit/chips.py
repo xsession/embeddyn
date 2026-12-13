@@ -207,10 +207,11 @@ _SERIES = re.compile(r"^cpus/silabs/(efr32s2/efr32xg2[246]|sixg30x/sixg301)$")
 
 
 @lru_cache(maxsize=4096)
-def _usable(path: Path, stamp: float) -> bool:
-    """False for a file that says its chip cannot run programs yet ("// UNFINISHED: why" in its first line)."""
-    with path.open(encoding="utf-8", errors="replace") as f:
-        return not f.readline().startswith("// UNFINISHED")
+def _usable(path: Path, stamp: float, kind: str) -> bool:
+    """False for a chip that cannot run programs yet (its file says "// UNFINISHED: why" in the first line), and for a
+    board file that only adds parts to another one: it has no processor and does not say whose."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return not text.startswith("// UNFINISHED") and (kind == "cpus" or re.search(r"^using |:\s*CPU\.", text, re.M) is not None)
 
 
 def library() -> list[dict[str, str]]:
@@ -223,7 +224,7 @@ def library() -> list[dict[str, str]]:
     for kind in ("cpus", "boards"):
         for path in sorted((root / kind).rglob("*.repl")):
             relative = path.relative_to(root).with_suffix("").as_posix()
-            if _SERIES.match(relative) or not _usable(path, path.stat().st_mtime):
+            if _SERIES.match(relative) or not _usable(path, path.stat().st_mtime, kind):
                 continue
             parts = relative.split("/")
             out.append({"platform": relative, "name": path.stem, "vendor": parts[1] if len(parts) > 2 else "",
