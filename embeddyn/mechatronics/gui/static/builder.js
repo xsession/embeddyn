@@ -20,6 +20,7 @@ async function load() {
   const data = await api('builder');
   b.templates = data.templates;
   b.parts = data.parts;
+  b.libraries = data.libraries.filter((l) => !l.problem);
   b.domains = data.domains;
   b.folder = data.folder;
   $('bd-folder').textContent = data.folder;
@@ -43,6 +44,10 @@ function renderList() {
     if (item.dataset.kind === 'template') spec.id = uniqueId(spec.id);
     edit(spec, false);
   };
+  const keep = $('bd-library'), own = b.parts.find((s) => s.id === b.spec?.id);
+  const chosen = own ? own.library : b.libraries.find((l) => l.default)?.id || '';
+  keep.hidden = !b.libraries.length;
+  keep.innerHTML = `<option value="">in my own folder</option>${b.libraries.map((l) => `<option value="${esc(l.id)}" ${l.id === chosen ? 'selected' : ''}>in ${esc(l.name)}</option>`).join('')}`;
 }
 
 function uniqueId(base) {
@@ -232,7 +237,7 @@ const fmt = (v) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.to
 async function save() {
   readIdentity();
   try {
-    const result = await api('builder/save', { spec: b.spec });
+    const result = await api('builder/save', { spec: b.spec, library: $('bd-library').value });
     b.spec = clone(result.spec);
     b.dirty = false;
     lab.parts = result.parts;
@@ -254,7 +259,7 @@ async function remove() {
   if (!b.parts.some((p) => p.id === b.spec.id)) return toast('This part is not saved', true);
   if (!confirm(`Delete the part ${b.spec.id} (its .json and .py)?`)) return;
   try {
-    const result = await api('builder/delete', { id: b.spec.id });
+    const result = await api('builder/delete', { id: b.spec.id, library: b.parts.find((p) => p.id === b.spec.id).library });
     lab.parts = result.parts;
     document.dispatchEvent(new Event('parts-changed'));
     b.parts = (await api('builder')).parts;

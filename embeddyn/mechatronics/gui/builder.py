@@ -50,6 +50,22 @@ def parts_dir() -> Path:
     return LocalConfig.from_env().data_dir / "parts"
 
 
+def home(library: str | None = None) -> Path:
+    """Where a part is saved: the named library, "" the personal folder, None the default one of the two."""
+    from .. import libraries
+    chosen = libraries.default() if library is None else libraries.find(library) if library else None
+    return chosen.folder("parts") if chosen else parts_dir()
+
+
+def all_saved() -> list[dict[str, Any]]:
+    """The specs of the personal folder and of the libraries, each with the ``library`` it is in."""
+    from .. import libraries
+    out = [{**spec, "library": ""} for spec in saved()]
+    for library in libraries.libraries():
+        out += [{**spec, "library": library.id} for spec in saved(library.folder("parts"))]
+    return out
+
+
 def _identifier(value: Any, what: str) -> str:
     name = str(value or "").strip()
     if not _IDENT.match(name) or keyword.iskeyword(name):
@@ -272,7 +288,12 @@ def delete(part_id: str, directory: Path | None = None) -> bool:
 def library_parts(directory: Path | None = None) -> list[dict[str, Any]]:
     """Lab library entries for the saved parts (instance parts on the python backend)."""
     from .parts import _plant_part
-    directory = directory or parts_dir()
+    if directory is None:
+        from .. import libraries
+        parts = library_parts(parts_dir())
+        for library in libraries.libraries():              # of the same id, one's own comes first
+            parts += [p for p in library_parts(library.folder("parts")) if p["id"] not in {q["id"] for q in parts}]
+        return parts
     parts = []
     for spec in saved(directory):
         source = directory / f"{spec['id']}.py"

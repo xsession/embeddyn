@@ -469,3 +469,4 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 .board-card.board-large { position: fixed; inset: 12px; z-index: 40; height: auto; box-shadow: 0 16px 48px #000c; }
 #bb-3d-canvas { flex: 1; width: 100%; min-height: 0; cursor: grab; }
 #bb-3d.active { background: var(--accent, #2f6fdf); color: #fff; }
+.be-row .be-library { border: 1px solid var(--line); padding: 0 6px; } .be-checked:empty { display: none; } .be-checked { display: flex; flex-direction: column; gap: 4px; }

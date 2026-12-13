@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from .. import devboards
+from .. import devboards, libraries
 from ..boardkit import check, chips, documents, importers, library, online, solid, spec, zephyr
 from ..boardkit.kinds import KINDS
 from ..boardkit.sensors import table
@@ -28,9 +28,43 @@ def _folder() -> Path:
 
 
 def status() -> dict[str, Any]:
-    return {"boards": library.listing(), "folder": str(library.boards_dir()), "kinds": [k.as_dict() for k in KINDS.values()],
+    return {"boards": library.listing(), "folder": str(library.boards_dir()), "libraries": library_list(), "kinds": [k.as_dict() for k in KINDS.values()],
             "sensors": {name: {"address": row["address"], "buses": row["buses"], "values": list(row["values"])} for name, row in table().items()},
             "platforms": chips.library(), "renode": chips.platforms_root() is not None}
+
+
+def library_list() -> list[dict[str, Any]]:
+    return [x.as_dict() for x in libraries.libraries(usable=False)]
+
+
+def library_change(body: dict[str, Any]) -> dict[str, Any]:
+    """{do: new | add | clone | use | forget | update | put | check, ...} on the private libraries (libraries.py)."""
+    what, name, said = str(body.get("do") or ""), str(body.get("library") or ""), ""
+    result: dict[str, Any] = {}
+    if what in ("new", "add", "clone") and not str(body.get("path") or body.get("url") or "").strip():
+        raise ValueError("enter the folder of the library")
+    if what == "new":
+        made = libraries.new(_path(body["path"]), str(body.get("name") or ""))
+        said = f"{made.name} is in {made.path}"
+    elif what == "add":
+        made = libraries.add(_path(body["path"]))
+        said = f"{made.name} added"
+    elif what == "clone":
+        made = libraries.clone(str(body["url"]).strip(), _path(body["path"]) if body.get("path") else None)
+        said = f"{made.name} is in {made.path}"
+    elif what == "use":
+        libraries.use(name)
+    elif what == "forget":
+        said = f"{libraries.forget(name)} stays as it is; embeddyn no longer uses it"
+    elif what == "update":
+        said = libraries.update(libraries.find(name))
+    elif what == "put":
+        said = f"copied to {libraries.put(str(body.get('what') or ''), libraries.find(name), bool(body.get('replace')))}"
+    elif what == "check":
+        result["findings"] = libraries.check(libraries.find(name))
+    else:
+        raise ValueError(f"unknown: {what}")
+    return {**result, "said": said, "libraries": library_list()}
 
 
 def _upload(body: dict[str, Any]) -> Path | None:
@@ -188,7 +222,7 @@ def open_board(board_id: str) -> dict[str, Any]:
         raw = spec.read(folder)
         if raw.get("id") == board_id or folder.name == board_id:
             return {"board": raw, "findings": [], "files": _own_files(raw, folder), "folder": str(folder),
-                    "mine": library.boards_dir().resolve() in folder.parents}
+                    "mine": library.owner_of(folder) is not None, "library": library.owner_of(folder) or ""}
     raise KeyError(board_id)
 
 
@@ -201,11 +235,12 @@ def save(body: dict[str, Any]) -> dict[str, Any]:
     for key in ("photo", "firmware"):
         if raw.get(key):
             raw[key] = Path(str(raw[key])).name            # beside board.yaml
+    place = None if body.get("library") is None else str(body["library"])
     if not body.get("replace"):
         for row in library.listing():
             if row["id"] == raw.get("id"):
                 raise ValueError(f"there already is a board called {raw['id']}: choose another id, or save over it")
-    folder, built = library.save(raw, files)
+    folder, built = library.save(raw, files, library=place)
     return {"id": built.board.part_id, "folder": str(folder), "findings": built.findings}
 
 

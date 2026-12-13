@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from .. import libraries
+
 _ENTRY = re.compile(r"^([A-Za-z_]\w*)\s*:\s*([\w.]+)\s*@\s*(.+?)\s*(?://.*)?$")
 _KINDS = (                                             # (what, pattern on the model's class or namespace)
     ("gpio", re.compile(r"GPIO", re.I)), ("uart", re.compile(r"(^|\.|_)(LP)?(UART|USART|SCI|UARTE|USCI|EUSCI|SERCOM)", re.I)),
@@ -110,6 +112,11 @@ def _path(platform: str, root: Path | None = None) -> Path:
     root = root or platforms_root()
     if root is None:
         raise FileNotFoundError("Renode not found (set RENODE_BIN): its platform files describe the chips")
+    if platform.startswith("library/"):                    # a chip described in a private library
+        own = libraries.platform_files().get(platform.removesuffix(".repl"))
+        if own is None:
+            raise ValueError(f"no library has the platform {platform!r} (see `library list`)")
+        return own
     path = root / f"{platform.removesuffix('.repl').removeprefix('platforms/')}.repl"
     if not path.is_file() or root.resolve() not in path.resolve().parents:
         raise ValueError(f"Renode has no platform {platform!r}")
@@ -195,7 +202,8 @@ def library() -> list[dict[str, str]]:
     root = platforms_root()
     if root is None:
         return []
-    out = []
+    out = [{"platform": name, "name": path.stem, "vendor": name.split("/")[1], "kind": "chip"}
+           for name, path in libraries.platform_files().items()]               # first: a company's own chip wins
     for kind in ("cpus", "boards"):
         for path in sorted((root / kind).rglob("*.repl")):
             relative = path.relative_to(root).with_suffix("").as_posix()

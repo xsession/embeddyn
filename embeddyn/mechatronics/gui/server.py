@@ -53,6 +53,18 @@ def _examples() -> list[dict[str, Any]]:
     return result
 
 
+def _library_list() -> list[dict[str, Any]]:
+    from .boards import library_list
+    return library_list()
+
+
+def _designs() -> list[dict[str, Any]]:
+    """The projects of the private libraries (libraries.py)."""
+    from ..libraries import libraries
+    return [{"name": str((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("name") or path.stem), "path": str(path), "library": library.name,
+             "file": path.relative_to(library.folder("designs")).as_posix()} for library in libraries() for path in library.designs()]
+
+
 def _rebase(graph: dict[str, Any], new_root: Path) -> None:
     """Keep relative model/script/firmware/bindings paths valid after Save As elsewhere."""
     old_root = Path(graph.get("root") or new_root)
@@ -282,8 +294,8 @@ def make_handler(state: LabState):
                     return self._json(self._uidesign().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/builder":
                     from . import builder
-                    return self._json({"templates": builder.TEMPLATES, "parts": builder.saved(),
-                                       "folder": str(builder.parts_dir()), "domains": list(builder.DOMAINS)})
+                    return self._json({"templates": builder.TEMPLATES, "parts": builder.all_saved(),
+                                       "folder": str(builder.parts_dir()), "libraries": _library_list(), "domains": list(builder.DOMAINS)})
                 if url.path == "/api/boards":
                     from . import boards
                     return self._json(boards.status())
@@ -310,7 +322,7 @@ def make_handler(state: LabState):
                 if url.path == "/api/stream":
                     return self._stream(state.session(query.get("session", "")), int(query.get("from", 0)))
                 if url.path == "/api/state":
-                    return self._json({"examples": _examples(), "parts": part_library(), "cwd": os.getcwd(),
+                    return self._json({"examples": _examples(), "designs": _designs(), "libraries": _library_list(), "parts": part_library(), "cwd": os.getcwd(),
                                        "startup": str(state.startup) if state.startup else None,
                                        "renode": bool(os.environ.get("RENODE_BIN"))})
                 if url.path == "/api/session":
@@ -628,9 +640,13 @@ def make_handler(state: LabState):
             from . import boards
             return {**boards.save(body), "parts": part_library()}
 
+        def _post_libraries(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            return {**boards.library_change(body), "parts": part_library(), "designs": _designs()}
+
         def _post_board_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from ..boardkit import library
-            return {"deleted": library.delete(str(body["id"])), "parts": part_library()}
+            return {"deleted": library.delete(str(body["id"]), str(body.get("library") or "")), "parts": part_library()}
 
         def _post_builder_test(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
@@ -639,12 +655,12 @@ def make_handler(state: LabState):
 
         def _post_builder_save(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
-            result = builder.save(dict(body["spec"]))
+            result = builder.save(dict(body["spec"]), builder.home(body.get("library")))
             return {**result, "parts": part_library()}
 
         def _post_builder_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
-            return {"deleted": builder.delete(str(body["id"])), "parts": part_library()}
+            return {"deleted": builder.delete(str(body["id"]), builder.home(str(body.get("library") or ""))), "parts": part_library()}
 
         def _post_builder_catalog(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
@@ -781,7 +797,7 @@ def make_handler(state: LabState):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.\n" + text,
                             encoding="utf-8")
-            return {"path": str(path), "graph": load_graph(path)}
+            return {"path": str(path), "graph": load_graph(path), "designs": _designs()}
 
         # breadboard view -----------------------------------------------------
         def _post_breadboard_circuits(self, body: dict[str, Any]) -> dict[str, Any]:

@@ -129,8 +129,8 @@ parts:
 The complete one is `examples/mechatronics/boards/motion_panel`, with the source of its firmware; the project
 `examples/mechatronics/motion-panel.yaml` runs it. Press Start, turn the knobs, warm the thermometer.
 
-Boards are looked for in three places: `boards/` beside the open project, your own folder (`$EMBEDDYN_BOARDS_DIR`, or
-`boards/` in the Studio's data folder) and `examples/mechatronics/boards`. The `.resc` and `.repl` beside a `board.yaml` are
+Boards are looked for in `boards/` beside the open project, in your own folder (`$EMBEDDYN_BOARDS_DIR`, or `boards/` in the
+Studio's data folder), in your [private libraries](private-library.md) and in `examples/mechatronics/boards`. The `.resc` and `.repl` beside a `board.yaml` are
 generated from it.
 
 `setup:` takes extra Renode lines for the start, `load:` another way to load the program than `sysbus LoadELF $bin`, `can:`

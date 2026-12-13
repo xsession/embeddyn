@@ -30,6 +30,7 @@ from typing import Any
 import yaml
 
 from ..devboards import DevBoard, extras_text, script_text
+from .. import libraries
 from . import chips
 from .kinds import KINDS, PartError, PartView, Wiring
 
@@ -276,12 +277,20 @@ def build(raw: dict[str, Any], folder: Path) -> Built:
             picture["photo"] = f"/api/board-photo?board={board_id}&v={int(photo.stat().st_mtime)}"
         else:
             note("warning", f"photo {raw['photo']}: no such file")
+    own_chip = libraries.platform_files().get(platform)
+    sources = libraries.models_for(models + ("\n" + own_chip.read_text(encoding="utf-8", errors="replace") if own_chip else ""), folder)
+    for extra in raw.get("include") or ():
+        path = (folder / str(extra)).resolve()
+        if path.is_file():
+            sources += [path] if path not in sources else []
+        else:
+            note("error", f"include {extra}: no such file")
     board = DevBoard(
         board_id, name, mcu or platform.split("/")[-1], platform, board_id[:24], console, tuple(good.leds), tuple(good.buttons),
         tuple(good.displays), demo=False, notes=str(raw.get("notes") or ""), load=str(raw.get("load") or "sysbus LoadELF $bin"),
         before=tuple(raw.get("setup") or ()), reset="RESET", speakers=tuple(good.speakers), microphones=tuple(good.microphones),
         can=_can(chip, raw, note), knobs=knobs, taps=tuple(good.taps), models=models, embedded=tuple(sorted(good.peripherals)),
-        folder=folder, picture=picture, image=image)
+        folder=folder, picture=picture, image=image, sources=tuple(sources))
     return Built(board, findings)
 
 
@@ -317,8 +326,11 @@ def write_scripts(board: DevBoard) -> list[Path]:
 
 
 def _relative(path: str, folder: Path) -> str:
-    """Files of the same checkout by relative path, so the board's folder can be moved with it."""
+    """Files of the same checkout or library by relative path, so the board's folder can be moved with it."""
     root = Path(__file__).resolve().parents[3]
+    inside = libraries.around(folder)
+    if inside and inside.path in Path(path).resolve().parents:
+        root = inside.path
     if root in Path(path).resolve().parents and root in folder.resolve().parents:
         return f"$ORIGIN/{os.path.relpath(path, folder.resolve()).replace(os.sep, '/')}"
     return f"@{path}"

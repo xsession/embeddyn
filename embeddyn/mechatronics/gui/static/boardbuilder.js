@@ -5,6 +5,7 @@ import { api, emit, state as lab, toast } from './store.js';
 import { drawBoard } from './boardpanel.js';
 import { boardView } from './board3d.js';
 import { documentRows } from './boarddocs.js';
+import { librariesCard, libraryChoice } from './libraries.js';
 
 const $ = (id) => document.getElementById(id);
 const GROUPS = ['Indicators', 'Controls', 'Displays', 'Actuators', 'Sensors', 'Sound', 'Other'];
@@ -107,7 +108,7 @@ function start() {
       } catch (error) { toast(error.message, true); }
     }, 200);
   } });
-  const mine = b.info.boards;
+  const mine = b.info.boards, named = Object.fromEntries((b.info.libraries || []).map((l) => [l.id, l.name]));
   $('be-body').replaceChildren(h('div', { class: 'be-start' },
     card('A dev board, by its name', 'Fetches its description, manual, schematic and the datasheets of its chips from the makers\' sites, and builds the board from them: parts, pins, photo, places and 3-D model.', byName, results),
     card('From the design files', 'A KiCad layout gives the outline, every part where it sits and its pins. A CubeMX project (.ioc) gives the pins and their labels. Best is the whole project folder or a .zip of it: then both are used.',
@@ -119,10 +120,12 @@ function start() {
     card('From scratch', 'Name the microcontroller and add the parts.', h('div', { class: 'be-row' }, chip, h('button', { class: 'primary', onclick: blank }, 'Start'))),
     mine.length ? h('section', { class: 'be-card be-wide' }, h('h3', {}, 'Boards you have'), h('p', {}, `Your own are kept in ${b.info.folder}`),
       ...mine.map((row) => h('div', { class: 'be-row' }, h('button', { onclick: () => openSaved(row.id) }, row.name), h('small', {}, row.error || row.mcu || ''),
+        row.library ? h('small', { class: 'be-library', title: row.folder }, named[row.library] || row.library) : null,
         row.mine ? h('button', { title: 'Delete this board', onclick: async () => {
           if (!confirm(`Delete the board "${row.name}" and its folder?\n${row.folder}`)) return;
-          try { const done = await api('board/delete', { id: row.folder.split(/[\\/]/).pop() }); lab.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); openBoardEditor(); } catch (error) { toast(error.message, true); }
-        } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project')))) : null));
+          try { const done = await api('board/delete', { id: row.folder.split(/[\\/]/).pop(), library: row.library }); lab.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); openBoardEditor(); } catch (error) { toast(error.message, true); }
+        } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project')))) : null,
+    librariesCard(b.info, () => openBoardEditor())));
   byName.focus();
 }
 
@@ -162,7 +165,7 @@ async function openSaved(id) {
 
 // -- editing ----------------------------------------------------------------------------------------------------------
 async function edit(found, dirty) {
-  Object.assign(b, { board: found.board, files: found.files || {}, folder: found.folder || '', loadedId: '', imported: found.findings || [], findings: [], selected: '',
+  Object.assign(b, { board: found.board, files: found.files || {}, folder: found.folder || '', loadedId: '', library: found.folder && found.mine ? found.library : (b.info.libraries || []).find((l) => l.default)?.id || '', imported: found.findings || [], findings: [], selected: '',
     dirty, photo: true, answers: null, documents: found.documents || (found.board.documents || []).map((d) => ({ ...d, href: d.url })), solid: null });
   b.board.parts ||= [];
   for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = false;
@@ -222,6 +225,7 @@ function renderBoard() {
   $('be-board').replaceChildren(h('h3', {}, 'Board'),
     field('Name', h('input', { value: board.name || '', onchange: (e) => { const own = slug(board.name || 'my_board') === board.id || board.id === 'my_board'; board.name = e.target.value.trim(); if (own) board.id = slug(board.name); changed(); renderBoard(); } })),
     field('Id', text('id'), 'Letters, digits and _: the name of its signals and of its folder'),
+    libraryChoice(b.info.libraries, b.library, (id) => { b.library = id; b.dirty = true; }, field),
     field('Microcontroller', text('mcu', { list: 'be-chips', onchange: (e) => { board.mcu = e.target.value.trim(); board.platform = ''; board.console = ''; changed(); renderBoard(); } })),
     field('Renode model', platforms, 'What emulates the microcontroller'),
     field('Console', consoles, 'The serial port shown in the board\'s serial monitor'),
@@ -483,7 +487,7 @@ async function save(insert) {
   try {
     const known = lab.partsById?.[`devboard_${b.board.id}`];
     if (insert && !b.dirty && b.folder && known) return await place(known.id);      // nothing to save
-    const body = { board: tidy(), files: b.files, folder: b.folder, replace: b.loadedId === b.board.id };
+    const body = { board: tidy(), files: b.files, folder: b.folder, library: b.library, replace: b.loadedId === b.board.id };
     let done;
     try { done = await api('board/save', body); } catch (error) {
       if (!/already is a board/.test(error.message) || !confirm(`${error.message}\n\nSave over it?`)) throw error;

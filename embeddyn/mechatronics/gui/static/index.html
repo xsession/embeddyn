@@ -16,6 +16,8 @@
     <div class="dropdown">
       <button id="btn-open" title="Open an example or a project file">Open ▾</button>
       <div class="menu" id="open-menu">
+        <div class="menu-title" hidden>Private designs</div>
+        <div id="design-list"></div>
         <div class="menu-title">Examples</div>
         <div id="example-list"></div>
         <div class="menu-title">Project file</div>
@@ -593,6 +595,7 @@
       <label class="small" title="Import a part spec (.json)">import <input id="bd-import" type="file" accept=".json"></label>
       <button id="bd-export" title="Download the part spec (.json)">Export</button>
       <button id="bd-test" title="Run the part alone (Ctrl+Enter)">▶ Test</button>
+      <select id="bd-library" title="Where the part is kept: your own folder, or a private library you share with your company" hidden></select>
       <button id="bd-save" class="primary" title="Save to the parts folder and the library (Ctrl+S)">Save part</button>
     </div>
     <div class="bd-form">

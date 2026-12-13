@@ -953,7 +953,7 @@ def board_list(
                 typer.echo(f"{row['kind']:5} {row['platform']}")
         return
     for row in library.listing():
-        typer.echo(f"{row['id']:24} {row['name']}  [{row.get('mcu', '')}]  {row['folder']}" + (f"  ! {row['error']}" if row["error"] else ""))
+        typer.echo(f"{row['id']:24} {row['name']}  [{row.get('mcu', '')}]  {row['library'] + ': ' if row['library'] else ''}{row['folder']}" + (f"  ! {row['error']}" if row["error"] else ""))
 
 
 @board_app.command("import")
@@ -965,6 +965,7 @@ def board_import(
     photo: Optional[Path] = typer.Option(None, "--photo", exists=True, dir_okay=False, help="A photo from above: straightened, it becomes the background."),
     firmware: Optional[Path] = typer.Option(None, "--firmware", exists=True, dir_okay=False, help="The program it runs; copied into the board's folder."),
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Board folder to write (default: your boards folder, where the Lab finds it)."),
+    to_library: Optional[str] = typer.Option(None, "--library", "-L", help="Save it in this private library (\"\" for your own boards folder; default: see `library use`)."),
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace a board.yaml that exists."),
 ) -> None:
     """Read a board from its design files and save it as a board of the Lab."""
@@ -984,7 +985,7 @@ def board_import(
                 made = importers.straighten_photo(photo, Path(work) / "photo.jpg", *(float(v) for v in sized))
                 raw["photo"], files["photo.jpg"] = "photo.jpg", Path(work) / "photo.jpg"
                 raw.setdefault("size", made["size"])
-            folder = output or library.boards_dir() / str(raw["id"])
+            folder = output or library.home(to_library) / str(raw["id"])
             if (folder / spec.FILE).exists() and not overwrite:
                 raise typer.BadParameter(f"{folder / spec.FILE} exists: choose --id or --output, or pass --overwrite")
             folder, built = library.save(raw, files, folder)
@@ -1039,6 +1040,7 @@ def board_fetch(
     everything: bool = typer.Option(False, "--all", help="Also fetch the reference manuals (often 1000 pages and more)."),
     documents: bool = typer.Option(True, "--documents/--no-documents", help="Fetch the manual, datasheets and schematic."),
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Board folder to write (default: your boards folder, where the Lab finds it)."),
+    to_library: Optional[str] = typer.Option(None, "--library", "-L", help="Save it in this private library (\"\" for your own boards folder; default: see `library use`)."),
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace a board.yaml that exists."),
 ) -> None:
     """Bring a dev board in by its name: datasheets, parts, pins, photo and 3-D model from the internet."""
@@ -1047,7 +1049,7 @@ def board_fetch(
     with tempfile.TemporaryDirectory(prefix="embeddyn-board-") as work:
         try:
             draft, found = online.bring(name, Path(work), variant, _size(size), documents, everything, lambda text: typer.echo(f"  {text}", err=True))
-            folder = output or library.boards_dir() / str(draft.raw["id"])
+            folder = output or library.home(to_library) / str(draft.raw["id"])
             if (folder / spec.FILE).exists() and not overwrite:
                 raise typer.BadParameter(f"{folder / spec.FILE} exists: choose --output, or pass --overwrite")
             folder, built, problem = online.store(draft, folder)
@@ -1110,6 +1112,7 @@ def board_new(
     mcu: str = typer.Argument(..., help="The microcontroller, e.g. STM32F411CEU6."),
     name: str = typer.Option("My board", "--name", help="What the board is called."),
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Board folder to write (default: your boards folder)."),
+    to_library: Optional[str] = typer.Option(None, "--library", "-L", help="Save it in this private library (\"\" for your own boards folder; default: see `library use`)."),
 ) -> None:
     """Start a board.yaml with one LED and one button to fill in."""
     from .boardkit import chips, library, spec
@@ -1122,7 +1125,11 @@ def board_new(
     raw = {"id": board_id, "name": name, "mcu": mcu, "platform": found[0], "size": [80, 50], "parts": [
         {"id": "led1", "kind": "led", "label": "LED 1", "pin": f"{port} 0", "color": "green", "at": [12, 10]},
         {"id": "button1", "kind": "button", "label": "Button 1", "pin": f"{port} 1", "at": [12, 25]}]}
-    folder = output or library.boards_dir() / board_id
+    try:
+        folder = output or library.home(to_library) / board_id
+    except ValueError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
     if (folder / spec.FILE).exists():
         raise typer.BadParameter(f"{folder / spec.FILE} exists")
     try:
@@ -1158,6 +1165,134 @@ def board_check(
     for line in result["console"]:
         typer.echo(f"  | {line}")
     raise typer.Exit(1 if failed else 0)
+
+
+library_app = typer.Typer(name="library", help="Private libraries: your company's boards, parts and designs, in a repository of their own.",
+                          no_args_is_help=True)
+mechatronics_app.add_typer(library_app)
+
+
+def _library(action):
+    """Run it; a LibraryError becomes a message and exit code 1."""
+    try:
+        return action()
+    except (ValueError, OSError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+
+
+@library_app.command("new")
+def library_new(
+    folder: Path = typer.Argument(..., help="Where it goes: any folder outside embeddyn."),
+    name: str = typer.Option("", "--name", help="What it is called (default: the folder's name)."),
+    git: bool = typer.Option(True, "--git/--no-git", help="Make the folder a git repository."),
+    use: bool = typer.Option(False, "--default", help="Save new boards and parts there from now on."),
+) -> None:
+    """Start a private library and use it."""
+    from . import libraries
+    made = _library(lambda: libraries.new(folder, name, git=git, make_default=use))
+    typer.echo(f"{made.name} ({made.id}): {made.path}")
+    typer.echo(f"next: embeddyn mechatronics board new STM32F411CEU6 --name \"My board\" --library {made.id}")
+
+
+@library_app.command("add")
+def library_add(
+    source: str = typer.Argument(..., help="The folder of a library, or the address of its git repository."),
+    folder: Optional[Path] = typer.Option(None, "--folder", help="Where to clone a repository to (default: the Studio's data folder)."),
+    use: bool = typer.Option(False, "--default", help="Save new boards and parts there from now on."),
+) -> None:
+    """Use a library that exists: a folder, or a git repository to clone."""
+    from . import libraries
+    here = Path(source).expanduser()
+    made = _library(lambda: libraries.add(here, use) if here.is_dir() and not folder else libraries.clone(source, folder, use))
+    count = made.as_dict()
+    typer.echo(f"{made.name} ({made.id}): {count['boards']} boards, {count['parts']} parts, {count['designs']} designs in {made.path}")
+
+
+@library_app.command("list")
+def library_list(as_json: bool = typer.Option(False, "--json", help="Print everything as JSON.")) -> None:
+    """Show your private libraries and the state of their repositories."""
+    from . import libraries
+    rows = [{**x.as_dict(), **({} if x.problem else libraries.state(x))} for x in libraries.libraries(usable=False)]
+    if as_json:
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    for row in rows:
+        typer.echo(f"{row['id']:20} {row['name']}{'  (default)' if row['default'] else ''}\n{'':20} {row['path']}")
+        if row["problem"]:
+            typer.echo(f"{'':20} ! {row['problem']}")
+            continue
+        git = "not in git" if not row["git"] else ", ".join(filter(None, [
+            f"{row['changed']} files not committed" if row["changed"] else "", f"{row['ahead']} commits not pushed" if row["ahead"] else "",
+            "" if row["remote"] else "no remote: only on this computer"])) or "in step with git"
+        typer.echo(f"{'':20} {row['boards']} boards, {row['parts']} parts, {row['designs']} designs; {git}")
+    if not rows:
+        typer.echo("no library yet: embeddyn mechatronics library new ~/company-boards --name \"Company boards\"")
+
+
+@library_app.command("use")
+def library_use(library: str = typer.Argument("", help="Its id; leave out to go back to your personal folders.")) -> None:
+    """Choose where new boards and parts are saved."""
+    from . import libraries
+    chosen = _library(lambda: libraries.use(library))
+    typer.echo(f"new boards and parts go to {chosen.path}" if chosen else "new boards and parts go to your personal folders")
+
+
+@library_app.command("remove")
+def library_remove(library: str = typer.Argument(..., help="Its id or folder.")) -> None:
+    """Stop using a library. Nothing is deleted."""
+    from . import libraries
+    typer.echo(f"no longer used; its files stay in {_library(lambda: libraries.forget(library))}")
+
+
+@library_app.command("update")
+def library_update(library: Optional[str] = typer.Argument(None, help="Its id (default: every library that is in git).")) -> None:
+    """Get what others pushed to a library (git pull, fast-forward only)."""
+    from . import libraries
+    chosen = [_library(lambda: libraries.find(library))] if library else [x for x in libraries.libraries() if libraries.state(x).get("remote")]
+    for one in chosen:
+        typer.echo(f"{one.name}: {_library(lambda: libraries.update(one))}")
+
+
+@library_app.command("put")
+def library_put(
+    what: str = typer.Argument(..., help="A board (id or folder), a part of the component builder (id) or a Lab project (.yaml)."),
+    library: Optional[str] = typer.Option(None, "--library", "-L", help="Which library (default: the one of `library use`, or the only one)."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace what the library has of that name."),
+) -> None:
+    """Copy a board, part or design into a library; a design brings the boards, parts and files it uses."""
+    from . import libraries
+
+    def target() -> "libraries.Library":
+        if library:
+            return libraries.find(library)
+        known = libraries.libraries()
+        if libraries.default() or len(known) == 1:
+            return libraries.default() or known[0]
+        raise libraries.LibraryError("which library? (--library)" if known else "there is no library yet: make one with `library new`")
+    typer.echo(str(_library(lambda: libraries.put(what, target(), overwrite))))
+
+
+@library_app.command("check")
+def library_check(
+    library: str = typer.Argument(..., help="Its id or folder."),
+    run: bool = typer.Option(False, "--run", help="Also load every board in Renode and start its firmware."),
+    as_json: bool = typer.Option(False, "--json", help="Print the findings as JSON."),
+) -> None:
+    """Find what does not work, or would not on another computer. Ends with 1 on an error, for CI."""
+    from . import libraries
+    one = _library(lambda: libraries.find(library))
+    found = _library(lambda: libraries.check(one, run))
+    errors = sum(row["level"] == "error" for row in found)
+    if as_json:
+        typer.echo(json.dumps(found, indent=2))
+    else:
+        for row in found:
+            typer.echo(f"  {row['level']:7} {row['item']}: {row['message']}")
+        count = one.as_dict()
+        typer.echo(f"{one.name}: {count['boards']} boards, {count['parts']} parts, {count['designs']} designs; "
+                   + (f"{errors} errors, {len(found) - errors} warnings" if found else "all good"))
+    raise typer.Exit(1 if errors else 0)
 
 
 cluster_app = typer.Typer(name="cluster", help="Run one co-simulation across several machines and their GPUs (gRPC nodes).",

@@ -227,6 +227,9 @@ class MechatronicProject:
         """Project from an already parsed project document; relative paths
         resolve against `root` (the directory the document belongs to)."""
         raw = raw or {}
+        if any(isinstance(raw.get(k), dict) for k in ("instances", "simulators")):
+            from .libraries import resolve_boards
+            raw = resolve_boards(raw, root)
         schema_version = int(raw.get("schema_version", 1))
         signals: dict[str, Signal] = {}
         for name, spec in (raw.get("signals") or {}).items():

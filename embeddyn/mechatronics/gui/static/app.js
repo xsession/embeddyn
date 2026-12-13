@@ -8,6 +8,7 @@ import { onFrame as analyzerFrame, runStarted as analyzerRunStarted, setVisible 
 import { fit as fitBreadboard, projectSaved, setActive as setBreadboard, updateLive as updateBreadboard, bb } from './breadboard.js';
 import { fit as fitScan, setActive as setScan } from './scan.js';
 import { editComponent } from './components.js';
+import { designFolder, designRows } from './libraries.js';
 
 const $ = (id) => document.getElementById(id);
 let stream = null;
@@ -185,7 +186,7 @@ async function save(as = false) {
   const g = state.graph;
   let path = g.path;
   if (as || !path) {
-    path = prompt('Save project as (.yaml, absolute or relative to the project folder):', path || `${g.root}/${g.name || 'project'}.yaml`);
+    path = prompt('Save project as (.yaml, absolute or relative to the project folder):', path || `${designFolder() || g.root}/${g.name || 'project'}.yaml`);
     if (!path) return;
   }
   try {
@@ -196,6 +197,8 @@ async function save(as = false) {
     state.dirty = false;
     emit('graph-changed');
     projectSaved();
+    state.designs = result.designs;
+    document.dispatchEvent(new CustomEvent('libraries-changed'));
     toast(`Saved ${result.path}`);
     log(`saved ${result.path}`, 'ok');
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
@@ -506,6 +509,10 @@ async function init() {
     state.partsById = Object.fromEntries(state.parts.map((p) => [p.id, p]));
     renderLibrary();
   });
+  Object.assign(state, { designs: info.designs, libraries: info.libraries });
+  const designs = $('design-list'), showDesigns = () => { const rows = designRows(openPath); designs.replaceChildren(...rows); designs.previousElementSibling.hidden = !rows.length; };
+  showDesigns();
+  document.addEventListener('libraries-changed', showDesigns);
   const list = $('example-list');
   for (const ex of info.examples) {
     const item = document.createElement('div');
