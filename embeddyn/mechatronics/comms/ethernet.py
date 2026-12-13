@@ -146,7 +146,7 @@ def decode(data: bytes, config: Mapping[str, Any] | None = None, context: dict[s
         pos += 2
         kind, summary, more = _ethertype(ethertype, data, pos, end, name, context)
         fields += more
-    fields.append(_f("FCS", f"{data[end:].hex(' ')} ({'ok' if fcs_ok else f'BAD, computed {fcs(data[:end]).hex(" ")}'})", end, size))
+    fields.append(_f("FCS", f"{data[end:].hex(' ')} ({'ok' if fcs_ok else 'BAD, computed ' + fcs(data[:end]).hex(' ')})", end, size))
     if problems:
         summary = f"[{', '.join(problems)}] {summary}"
     out.update(type=kind, summary=summary, fields=fields, ok=fcs_ok and not problems, problems=problems, vlan=vlan)

@@ -34,7 +34,10 @@ from typing import Any
 try:                                                   # Python 3.11+
     import tomllib
 except ModuleNotFoundError:                            # pragma: no cover - 3.10
-    tomllib = None                                     # type: ignore[assignment]
+    try:
+        import tomli as tomllib                        # type: ignore[no-redef]
+    except ModuleNotFoundError:
+        tomllib = None                                 # type: ignore[assignment]
 
 # --- boards -------------------------------------------------------------------------------------------------------
 
@@ -218,7 +221,7 @@ def read_toml(text: str) -> dict[str, Any]:
     if not text.strip():
         return {}
     if tomllib is None:                                 # pragma: no cover
-        raise ValueError("reading wokwi.toml needs Python 3.11 (tomllib)")
+        raise ValueError("reading wokwi.toml needs Python 3.11, or the tomli package")
     return dict(tomllib.loads(text).get("wokwi") or {})
 
 

@@ -93,7 +93,7 @@ def run_level(level: str, sensors: int, modules: int, rings: int, servers: int, 
     text = (folder / "can.log").read_text(encoding="utf-8", errors="replace")
     result["can_slowdown"] = round(can["wall_s"] / can_seconds, 1)
     if can["exit"] != 0 or can["timed_out"]:
-        result["problems"].append(f"CAN side: {'timed out' if can['timed_out'] else f'exit {can['exit']}'}")
+        result["problems"].append(f"CAN side: {'timed out' if can['timed_out'] else 'exit ' + str(can['exit'])}")
     else:
         operational = [float(v) for v in re.findall(r'"\w+\.nodes_operational": ([\d.]+)', text)]
         lost = [float(v) for v in re.findall(r'"\w+\.nodes_lost": ([\d.]+)', text)]
@@ -112,7 +112,7 @@ def run_level(level: str, sensors: int, modules: int, rings: int, servers: int, 
         last = lines[-1] if lines else ""
         found = re.search(r"t=\s*([\d.]+) s\s+frames (\d+)\s+nodes heard (\d+)/(\d+)\s+bad (\d+)", last)
         if ring["timed_out"] or ring["exit"] != 0 or not found:
-            result["problems"].append(f"ring {index}: {'timed out' if ring['timed_out'] else f'exit {ring['exit']}'}"
+            result["problems"].append(f"ring {index}: {'timed out' if ring['timed_out'] else 'exit ' + str(ring['exit'])}"
                                       + (f" at t={found.group(1)} s" if found else ""))
         if found:
             frames_total += int(found.group(2))

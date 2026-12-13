@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "embeddyn" / "local" / "static"
+STATIC = ROOT / "embeddyn" / "mechatronics" / "gui" / "static"          # the Lab's RF / EMC workspace
 
 
 class _IdCollector(HTMLParser):
@@ -42,7 +42,7 @@ def test_rf_cockpit_has_unique_ids_and_visual_analysis_surfaces() -> None:
 
 
 def test_rf_cockpit_javascript_contains_correlated_views_and_stale_guards() -> None:
-    javascript = (STATIC / "app.js").read_text(encoding="utf-8")
+    javascript = (STATIC / "studio.js").read_text(encoding="utf-8")
     for symbol in (
         "renderRFDashboard",
         "renderRFConstruction",
@@ -59,7 +59,7 @@ def test_rf_cockpit_javascript_contains_correlated_views_and_stale_guards() -> N
 
 
 def test_rf_cockpit_styles_are_responsive_and_status_driven() -> None:
-    css = (STATIC / "styles.css").read_text(encoding="utf-8")
+    css = (STATIC / "studio.css").read_text(encoding="utf-8")
     for selector in (
         ".rf-overview-grid",
         ".rf-construction-layout",
@@ -70,4 +70,4 @@ def test_rf_cockpit_styles_are_responsive_and_status_driven() -> None:
         ".rf-status-badge.danger",
     ):
         assert selector in css
-    assert "@media (max-width: 600px)" in css
+    assert "@media (max-width: 1300px) { .rf-analysis-grid, .rf-construction-layout, .rf-chart-grid { grid-template-columns: 1fr; } }" in css

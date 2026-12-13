@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -70,7 +71,7 @@ def test_the_lab_refuses_a_public_bind_without_allow_remote():
     from typer.testing import CliRunner
     from embeddyn.__main__ import app
     result = CliRunner().invoke(app, ["lab", "--host", "0.0.0.0"])
-    assert result.exit_code != 0 and "--allow-remote" in result.output
+    assert result.exit_code != 0 and "--allow-remote" in re.sub(r"\x1b\[[\d;]*m", "", result.output)     # coloured on CI
 
 
 def test_the_desktop_backend_serves_the_lab_with_its_token():

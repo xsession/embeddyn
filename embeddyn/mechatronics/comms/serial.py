@@ -463,7 +463,7 @@ def decode_rtu(data: bytes, config: Mapping[str, Any] | None, context: dict[str,
     kind, summary, fields, info = decode_pdu(data[1:-2], 1, response, pending if response else None, unit_cfg)
     name = unit_cfg.get("name") or f"unit {unit}"
     fields = [_f("unit", f"{unit} {name if unit_cfg.get('name') else ''}".strip(), 0), *fields,
-              _f("CRC", f"{data[-2:].hex(' ')} ({'ok' if crc_ok else f'BAD, computed {crc16(data[:-2]).hex(" ")}'})",
+              _f("CRC", f"{data[-2:].hex(' ')} ({'ok' if crc_ok else 'BAD, computed ' + crc16(data[:-2]).hex(' ')})",
                  len(data) - 2, len(data))]
     if response:
         context.pop("request", None)

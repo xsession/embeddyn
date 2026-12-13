@@ -1159,7 +1159,7 @@ def webots_proto(part: dict[str, Any] | str) -> str:
     name = proto_name(part["id"])
     device = (part.get("webots") or ("Solid",))[0]
     return (f"#VRML_SIM R2023b utf8\n# {part['model']} ({part['vendor']}). Written by embeddyn.mechatronics.arduino_parts.\n"
-            f"# Webots node: {device}{"" if device == "Solid" else " (put it below a Robot: Webots accepts devices only there)"}. Pins: {', '.join(part['pins']) or 'none'}.\n"
+            f"# Webots node: {device}{'' if device == 'Solid' else ' (put it below a Robot: Webots accepts devices only there)'}. Pins: {', '.join(part['pins']) or 'none'}.\n"
             f"PROTO {name} [\n  field SFVec3f translation 0 0 0\n  field SFRotation rotation 0 0 1 0\n"
             f"  field SFString name \"{part['id']}\"\n]\n{{\n{_device(part, body, bounding, part['id'])}}}\n")
 
