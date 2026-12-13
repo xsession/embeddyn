@@ -1,6 +1,8 @@
 """Boards of one's own (embeddyn/mechatronics/boardkit): chips, parts, importers, the board library and the try in Renode."""
 from __future__ import annotations
 
+import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -270,6 +272,25 @@ def test_without_renode_the_check_says_so(tree, monkeypatch):
     monkeypatch.setattr(check, "renode_executable", lambda: None)
     built = build(tree, {"id": "ok", "kind": "led", "pin": "PA5"})
     assert "RENODE_BIN" in check.run(built.board)["error"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="looks in /proc")
+def test_a_check_that_takes_too_long_leaves_no_renode_behind(tree, tmp_path, monkeypatch):
+    # RENODE_BIN is often a script that starts the emulator as its child
+    pid_file, script = tmp_path / "pid", tmp_path / "renode.sh"
+    script.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > {pid_file}\nwait\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("RENODE_BIN", str(script))
+    monkeypatch.setattr(check, "renode_root", lambda exe: tmp_path)
+    built = build(tree, {"id": "ok", "kind": "led", "pin": "PA5"})
+    assert "no answer" in check.run(built.board, timeout=1.0)["error"]
+    stat = Path(f"/proc/{pid_file.read_text().strip()}/stat")
+    for _ in range(50):
+        if not stat.exists() or stat.read_text().split()[2] == "Z":
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail("the emulator is still running")
 
 
 @pytest.mark.skipif(not devboards.renode_executable(), reason="Renode not installed (RENODE_BIN)")

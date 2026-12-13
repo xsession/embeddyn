@@ -1,7 +1,9 @@
 """Try a board in Renode: do its models load, does every part answer, and does its firmware start?"""
 from __future__ import annotations
 
+import os
 import re
+import signal
 import struct
 import subprocess
 import tempfile
@@ -12,6 +14,17 @@ from typing import Any
 from ..devboards import (BOARD_IO_BASE, GLOW_BASE, DevBoard, display_base, renode_executable, renode_root, script_text)
 
 _NOISE = re.compile(r"^\s*$|^\(|\[INFO\]|\[DEBUG\]|\[NOISY\]|^Renode, version")
+
+
+def _stop(process: subprocess.Popen) -> None:
+    """End Renode and everything it was started through."""
+    if hasattr(os, "killpg"):
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    else:
+        process.kill()
 
 
 def run(board: DevBoard, firmware: Path | str | None = None, seconds: float = 1.0, timeout: float = 240.0) -> dict[str, Any]:
@@ -58,9 +71,14 @@ def run(board: DevBoard, firmware: Path | str | None = None, seconds: float = 1.
         lines += ['echo "@@end"', "quit"]
         (folder / "try.resc").write_text("\n".join(line for line in lines if line) + "\n", encoding="utf-8")
         try:
-            done = subprocess.run([exe, "--disable-gui", "--console", "--plain", "-e", f"include @{folder / 'try.resc'}"],
-                                  capture_output=True, text=True, timeout=timeout, cwd=renode_root(exe), stdin=subprocess.DEVNULL)
-            output = done.stdout + "\n" + done.stderr
+            with subprocess.Popen([exe, "--disable-gui", "--console", "--plain", "-e", f"include @{folder / 'try.resc'}"],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                  cwd=renode_root(exe), start_new_session=True) as process:
+                try:
+                    output = "\n".join(process.communicate(timeout=timeout))
+                except BaseException:
+                    _stop(process)      # RENODE_BIN may be a script: the emulator is then its child
+                    raise
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": f"no answer from Renode in {timeout:g} s", "parts": {}, "messages": [], "console": []}
         printed = console.read_text(errors="replace").splitlines()[-12:] if console.exists() else []
