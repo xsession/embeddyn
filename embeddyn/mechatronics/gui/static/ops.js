@@ -124,7 +124,10 @@ export async function addPart(partId, x, y) {
   state.selection = { type: 'node', id: node.id };
   if (result.companions?.length || node.ports.some((p) => p.kind === 'event' && p.signal)) await regraph();
   else markDirty();
-  toast(`Added ${part?.name || partId} as ${id}`);
+  // a new project stops after 2 s: too short for a board to press buttons on
+  const endless = result.companions?.some((c) => c.part === 'board_panel') && state.graph.duration_seconds <= 2 && state.graph.step_seconds <= 0.001;
+  if (endless) { state.graph.duration_seconds = 3600; state.graph.step_seconds = 0.01; markDirty(); }
+  toast(`Added ${part?.name || partId} as ${id}${endless ? '; the project now runs until you stop it' : ''}`);
   return node;
 }
 

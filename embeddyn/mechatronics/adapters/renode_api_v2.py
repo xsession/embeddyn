@@ -248,6 +248,11 @@ class RenodeMessageClient:
         payload = self._bus_header(machine, context, _BUS_WRITE, width, address, 1)
         self.request(Command.SYSTEM_BUS, payload + struct.pack(_WIDTH_FORMATS[width], int(value) & mask))
 
+    def bus_write_bytes(self, machine: str, address: int, data: bytes, context: str = "sysbus") -> None:
+        """Write a block in one request (multi-byte access)."""
+        self.request(Command.SYSTEM_BUS,
+                     self._bus_header(machine, context, _BUS_WRITE, _MULTI_BYTE, address, len(data)) + bytes(data))
+
     # ------------------------------------------------------------------ CAN
     def can_send(self, machine: str, bus: str, frame_id: int, data: bytes) -> None:
         """Put a frame on the CAN hub through a `CAN.CANExternalControlBus` peripheral."""

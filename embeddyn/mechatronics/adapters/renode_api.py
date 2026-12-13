@@ -265,3 +265,8 @@ class RenodeExternalControl:
         payload = self._bus_header(machine, context, _BUS_WRITE, width, address, 1)
         payload += struct.pack(_WIDTH_FORMATS[width], int(value) & mask)
         self.execute(Command.SYSTEM_BUS, payload)
+
+    def bus_write_bytes(self, machine: str, address: int, data: bytes, context: str = "sysbus") -> None:
+        """Write a block in one request (multi-byte access)."""
+        self.execute(Command.SYSTEM_BUS,
+                     self._bus_header(machine, context, _BUS_WRITE, _MULTI_BYTE, address, len(data)) + bytes(data))

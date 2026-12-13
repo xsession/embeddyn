@@ -1,0 +1,577 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: motion-panel
+step_seconds: 0.01
+duration_seconds: 3600.0
+instances:
+  motion_panel1:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: motion_panel
+      port: auto
+      script: boards/motion_panel/motion_panel.resc
+      firmware: boards/motion_panel/motion_panel.elf
+      board: motion_panel
+      variables:
+        quantum: '0.00001'
+      inline_bindings:
+      - signal: motion_panel1.run
+        object: sysbus
+        property: sysbus
+        address: 4040163328
+        width: 4
+        scale: 1.0e-06
+        direction: output
+        label: Run
+      - signal: motion_panel1.mood_red
+        object: sysbus
+        property: sysbus
+        address: 4040163332
+        width: 4
+        scale: 1.0e-06
+        direction: output
+        label: Light red
+      - signal: motion_panel1.mood_green
+        object: sysbus
+        property: sysbus
+        address: 4040163336
+        width: 4
+        scale: 1.0e-06
+        direction: output
+        label: Light green
+      - signal: motion_panel1.mood_blue
+        object: sysbus
+        property: sysbus
+        address: 4040163340
+        width: 4
+        scale: 1.0e-06
+        direction: output
+        label: Light blue
+      - signal: motion_panel1.fan
+        object: sysbus.gpioPortA
+        property: gpio_state
+        pin: 7
+        invert: false
+        direction: output
+        label: Fan
+      - signal: motion_panel1.speed_push
+        object: sysbus.gpioPortB
+        property: gpio
+        pin: 5
+        invert: true
+        direction: input
+        label: Motor speed push
+      - signal: motion_panel1.start
+        object: sysbus.gpioPortA
+        property: gpio
+        pin: 0
+        invert: true
+        direction: input
+        label: Start
+      - signal: motion_panel1.stop
+        object: sysbus.gpioPortB
+        property: gpio
+        pin: 10
+        invert: true
+        direction: input
+        label: Stop
+      - signal: motion_panel1.auto
+        object: sysbus.gpioPortC
+        property: gpio
+        pin: 14
+        invert: false
+        direction: input
+        label: Fan on when warm
+      - signal: motion_panel1.reset
+        object: sysbus
+        property: sysbus
+        address: 4037017600
+        width: 4
+        direction: input
+        label: RESET
+      - signal: motion_panel1.valve
+        object: sysbus
+        property: sysbus
+        address: 4041211904
+        float32: true
+        direction: output
+        label: Valve (deg)
+      - signal: motion_panel1.motor
+        object: sysbus
+        property: sysbus
+        address: 4041211908
+        float32: true
+        direction: output
+        label: Conveyor (rpm)
+      - signal: motion_panel1.angle
+        object: sysbus
+        property: sysbus
+        address: 4041213952
+        float32: true
+        direction: input
+        label: Servo angle (V)
+      - signal: motion_panel1.speed
+        object: sysbus
+        property: sysbus
+        address: 4041213956
+        float32: true
+        direction: input
+        label: Motor speed ()
+      - signal: motion_panel1.air_temperature
+        object: sysbus
+        property: sysbus
+        address: 4041213960
+        float32: true
+        direction: input
+        label: Thermometer temperature (degC)
+      - signal: motion_panel1.light
+        object: sysbus
+        property: sysbus
+        address: 4041213964
+        float32: true
+        direction: input
+        label: Photocell (V)
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: motion_panel1.console
+      displays:
+      - name: screen_screen
+        signal: motion_panel1.screen_screen
+        controller: frame
+        base: 4026531840
+        period: 0.1
+        label: OLED
+      - name: counter_screen
+        signal: motion_panel1.counter_screen
+        controller: frame
+        base: 4030726144
+        period: 0.1
+        label: Speed
+      speakers:
+      - name: beep
+        signal: motion_panel1.beep
+        source: sysbus.gpioPortA 15
+        high_pass: 120
+        label: Buzzer
+signals:
+  motion_panel1.beep:
+    domain: firmware
+    unit: ''
+    initial: 0
+  motion_panel1.run:
+    domain: firmware
+    unit: ''
+    initial: 0
+  motion_panel1.mood_red:
+    domain: firmware
+    unit: ''
+    initial: 0
+  motion_panel1.mood_green:
+    domain: firmware
+    unit: ''
+    initial: 0
+  motion_panel1.mood_blue:
+    domain: firmware
+    unit: ''
+    initial: 0
+  motion_panel1.fan:
+    domain: firmware
+    unit: ''
+    initial: 0
+  motion_panel1.speed_push:
+    domain: environment
+    unit: ''
+    initial: 0
+  motion_panel1.start:
+    domain: environment
+    unit: ''
+    initial: 0
+  motion_panel1.stop:
+    domain: environment
+    unit: ''
+    initial: 0
+  motion_panel1.auto:
+    domain: environment
+    unit: ''
+    initial: 0
+  motion_panel1.reset:
+    domain: environment
+    unit: ''
+    initial: 0
+  motion_panel1.angle:
+    domain: environment
+    unit: V
+    initial: 1.65
+  motion_panel1.speed:
+    domain: environment
+    unit: ''
+    initial: 0
+  motion_panel1.air_temperature:
+    domain: environment
+    unit: degC
+    initial: 22
+  motion_panel1.light:
+    domain: environment
+    unit: V
+    initial: 1.6
+  motion_panel1.valve:
+    domain: firmware
+    unit: deg
+    initial: 0
+  motion_panel1.motor:
+    domain: firmware
+    unit: rpm
+    initial: 0
+  motion_panel1.console:
+    domain: firmware
+    kind: event
+  motion_panel1.screen_screen:
+    domain: firmware
+    kind: event
+  motion_panel1.counter_screen:
+    domain: firmware
+    kind: event
+metadata:
+  gui:
+    layout:
+      motion_panel1:
+      - 320.0
+      - 80.0
+      motion_panel1_board:
+      - 840.0
+      - 400.0
+      motion_panel1_speed_push:
+      - 80.0
+      - 80.0
+      motion_panel1_start:
+      - 80.0
+      - 150.0
+      motion_panel1_stop:
+      - 80.0
+      - 220.0
+      motion_panel1_auto:
+      - 80.0
+      - 290.0
+      motion_panel1_reset:
+      - 80.0
+      - 360.0
+      motion_panel1_beep:
+      - 580.0
+      - 500.0
+      motion_panel1_angle:
+      - 80.0
+      - 430.0
+      motion_panel1_speed:
+      - 80.0
+      - 500.0
+      motion_panel1_air_temperature:
+      - 80.0
+      - 570.0
+      motion_panel1_light:
+      - 80.0
+      - 640.0
+      motion_panel1_screen_screen:
+      - 840.0
+      - 80.0
+      motion_panel1_counter_screen:
+      - 840.0
+      - 240.0
+      motion_panel1_console:
+      - 580.0
+      - 430.0
+      bus_motion_panel1_screen_screen:
+      - 1540.0
+      - 40.0
+      bus_motion_panel1_counter_screen:
+      - 1540.0
+      - 162.0
+    nodes:
+    - id: motion_panel1_board
+      kind: instrument
+      part: board_panel
+      label: Motion panel (example of an own board) board
+      icon: board
+      settings:
+        board: motion_panel
+      ports:
+      - name: screen_screen
+        direction: in
+        unit: ''
+      - name: counter_screen
+        direction: in
+        unit: ''
+      - name: run
+        direction: in
+        unit: ''
+      - name: angle
+        direction: in
+        unit: ''
+      - name: speed
+        direction: in
+        unit: ''
+      - name: start
+        direction: in
+        unit: ''
+      - name: stop
+        direction: in
+        unit: ''
+      - name: auto
+        direction: in
+        unit: ''
+      - name: air_temperature
+        direction: in
+        unit: ''
+      - name: light
+        direction: in
+        unit: ''
+      - name: fan
+        direction: in
+        unit: ''
+      - name: beep
+        direction: in
+        unit: ''
+      - name: valve
+        direction: in
+        unit: ''
+      - name: motor
+        direction: in
+        unit: ''
+      - name: mood_red
+        direction: in
+        unit: ''
+      - name: mood_green
+        direction: in
+        unit: ''
+      - name: mood_blue
+        direction: in
+        unit: ''
+      - name: speed_push
+        direction: in
+        unit: ''
+      channels:
+        screen_screen: motion_panel1.screen_screen
+        counter_screen: motion_panel1.counter_screen
+        run: motion_panel1.run
+        angle: motion_panel1.angle
+        speed: motion_panel1.speed
+        start: motion_panel1.start
+        stop: motion_panel1.stop
+        auto: motion_panel1.auto
+        air_temperature: motion_panel1.air_temperature
+        light: motion_panel1.light
+        fan: motion_panel1.fan
+        beep: motion_panel1.beep
+        valve: motion_panel1.valve
+        motor: motion_panel1.motor
+        mood_red: motion_panel1.mood_red
+        mood_green: motion_panel1.mood_green
+        mood_blue: motion_panel1.mood_blue
+        speed_push: motion_panel1.speed_push
+    - id: motion_panel1_speed_push
+      kind: source
+      part: switch
+      label: 'Motion panel (example of an own board): Motor speed push'
+      icon: switch
+      settings:
+        'off': 0
+        'on': 1
+        value: 0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: motion_panel1.speed_push
+    - id: motion_panel1_start
+      kind: source
+      part: switch
+      label: 'Motion panel (example of an own board): Start'
+      icon: switch
+      settings:
+        'off': 0
+        'on': 1
+        value: 0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: motion_panel1.start
+    - id: motion_panel1_stop
+      kind: source
+      part: switch
+      label: 'Motion panel (example of an own board): Stop'
+      icon: switch
+      settings:
+        'off': 0
+        'on': 1
+        value: 0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: motion_panel1.stop
+    - id: motion_panel1_auto
+      kind: source
+      part: switch
+      label: 'Motion panel (example of an own board): Fan on when warm'
+      icon: switch
+      settings:
+        'off': 0
+        'on': 1
+        value: 0
+        momentary: false
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: motion_panel1.auto
+    - id: motion_panel1_reset
+      kind: source
+      part: switch
+      label: 'Motion panel (example of an own board): RESET'
+      icon: switch
+      settings:
+        'off': 0
+        'on': 1
+        value: 0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: motion_panel1.reset
+    - id: motion_panel1_beep
+      kind: instrument
+      part: speaker
+      label: 'Motion panel (example of an own board): Buzzer'
+      icon: speaker
+      settings:
+        volume: 0.5
+        muted: false
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: motion_panel1.beep
+    - id: motion_panel1_angle
+      kind: source
+      part: slider
+      label: 'Motion panel (example of an own board): Servo angle'
+      icon: slider
+      settings:
+        minimum: 0
+        maximum: 3.3
+        value: 1.65
+        unit: V
+        step: 0
+      ports:
+      - name: value
+        direction: out
+        unit: V
+      channels:
+        value: motion_panel1.angle
+    - id: motion_panel1_speed
+      kind: source
+      part: slider
+      label: 'Motion panel (example of an own board): Motor speed'
+      icon: slider
+      settings:
+        minimum: -100
+        maximum: 100
+        value: 0
+        unit: ''
+        step: 1
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: motion_panel1.speed
+    - id: motion_panel1_air_temperature
+      kind: source
+      part: slider
+      label: 'Motion panel (example of an own board): Thermometer temperature'
+      icon: slider
+      settings:
+        minimum: -40
+        maximum: 125
+        value: 22
+        unit: degC
+        step: 0
+      ports:
+      - name: value
+        direction: out
+        unit: degC
+      channels:
+        value: motion_panel1.air_temperature
+    - id: motion_panel1_light
+      kind: source
+      part: slider
+      label: 'Motion panel (example of an own board): Photocell'
+      icon: slider
+      settings:
+        minimum: 0
+        maximum: 3.3
+        value: 1.6
+        unit: V
+        step: 0
+      ports:
+      - name: value
+        direction: out
+        unit: V
+      channels:
+        value: motion_panel1.light
+    - id: motion_panel1_screen_screen
+      kind: instrument
+      part: display
+      label: 'Motion panel (example of an own board): OLED'
+      icon: lcd
+      settings:
+        rotate: 0
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: motion_panel1.screen_screen
+    - id: motion_panel1_counter_screen
+      kind: instrument
+      part: display
+      label: 'Motion panel (example of an own board): Speed'
+      icon: lcd
+      settings:
+        rotate: 0
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: motion_panel1.counter_screen
+    - id: motion_panel1_console
+      kind: instrument
+      part: serial_monitor
+      label: 'Motion panel (example of an own board): console (usart2)'
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: motion_panel1.console

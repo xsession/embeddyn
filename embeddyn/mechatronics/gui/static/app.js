@@ -100,6 +100,11 @@ function setGraph(graph) {
   state.dirty = false;
   data.reset();
   setTimeline();
+  // sound only makes sense at the pace it is heard
+  if (graph.nodes.some((n) => n.part === 'speaker' || n.part === 'microphone')) $('opt-realtime').checked = true;
+  if (graph.nodes.some((n) => n.part?.startsWith('devboard_') && !state.partsById[n.part])) {      // the project brings boards of its own
+    api('state').then((info) => { state.parts = info.parts; document.dispatchEvent(new CustomEvent('parts-changed')); emit('graph-changed'); }).catch((error) => log(error.message, 'err'));
+  }
   emit('graph-changed');
   emit('graph-loaded');
   log(`opened ${graph.path || graph.name}: ${graph.nodes.length} parts, ${graph.wires.length} wires`, 'ok');

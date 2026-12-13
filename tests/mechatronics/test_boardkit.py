@@ -1,0 +1,283 @@
+"""Boards of one's own (embeddyn/mechatronics/boardkit): chips, parts, importers, the board library and the try in Renode."""
+from __future__ import annotations
+
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from embeddyn.mechatronics import devboards
+from embeddyn.mechatronics.boardkit import check, chips, importers, kinds, library, sensors, spec
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples/mechatronics/boards/motion_panel"
+
+CHIP = """
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x40020000, +0x400>
+gpioPortB: GPIOPort.STM32_GPIOPort @ sysbus <0x40020400, +0x400>
+gpioPortC: GPIOPort.STM32_GPIOPort @ sysbus <0x40020800, +0x400>
+usart1: UART.STM32_UART @ sysbus 0x40011000
+usart2: UART.STM32_UART @ sysbus 0x40004400
+i2c1: I2C.STM32F4_I2C @ sysbus 0x40005400
+spi1: SPI.STM32SPI @ sysbus 0x40013000
+adc1: Analog.STM32_ADC @ sysbus 0x40012000
+timer3: Timers.STM32_Timer @ sysbus 0x40000400
+"""
+ROUTES = "timer3:\n    2 -> gpioPortB#00@02 | gpioPortF#09@02\n"
+
+
+@pytest.fixture
+def tree(tmp_path, monkeypatch):
+    """A small Renode platform tree, so none of this needs Renode."""
+    root = tmp_path / "renode" / "platforms"
+    for name, text in {"cpus/st/stm32f405": CHIP + ROUTES, "cpus/st/stm32l476": CHIP + ROUTES, "cpus/st/stm32l432": CHIP,
+                       "cpus/st/stm32g431": CHIP,
+                       "boards/st/tiny": 'using "platforms/cpus/st/stm32f405.repl"\nLD2: Miscellaneous.LED @ gpioPortA 5\n'
+                                         "B1: Miscellaneous.Button @ gpioPortC 13\n    -> gpioPortC@13\ngpioPortA:\n    5 -> LD2@0\n"}.items():
+        path = root / f"{name}.repl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(chips, "platforms_root", lambda: root)
+    monkeypatch.setenv("EMBEDDYN_BOARDS_DIR", str(tmp_path / "boards"))
+    monkeypatch.setattr(library, "_projects", [])
+    library._cache.clear()
+    yield tmp_path
+    library._cache.clear()
+
+
+def board(*parts, **more):
+    return {"id": "demo", "name": "Demo", "mcu": "STM32F405RGT6", "parts": list(parts), **more}
+
+
+def build(tmp_path, *parts, **more):
+    return spec.build(board(*parts, **more), tmp_path)
+
+
+# --- chips ------------------------------------------------------------------------------------------------------------
+
+def test_chip_is_found_by_part_number_and_knows_its_pins(tree):
+    assert chips.find("STM32F405RGT6") == ("cpus/st/stm32f405", True)
+    assert chips.find("PIC18F4550") is None
+    chip = chips.load("cpus/st/stm32f405")
+    assert chip.pin("PA5") == chip.pin("gpioPortA 5") == chip.pin("PA5/SPI1_SCK") == ("gpioPortA", 5)
+    assert chip.names("uart") == ["usart1", "usart2"]
+    assert chip.peripheral("spi", "SPI1") == "spi1"
+    assert chips.analog_input(chip, "PC2") == ("adc1", 12)
+    with pytest.raises(ValueError, match="no pin 'PZ9'"):
+        chip.pin("PZ9")
+
+
+def test_platforms_are_not_read_outside_the_tree(tree):
+    with pytest.raises(ValueError):
+        chips.load("../../../etc/passwd")
+
+
+def test_timer_outputs_reach_the_pins(tree):
+    assert chips.timer_wiring(chips.load("cpus/st/stm32f405")) == (True, "")
+    wired, text = chips.timer_wiring(chips.load("cpus/st/stm32l432"))      # borrowed from the L476, without the port it lacks
+    assert wired and text == "timer3:\n    2 -> gpioPortB#00@02"
+    assert chips.timer_wiring(chips.load("cpus/st/stm32g431")) == (False, "")
+    built = spec.build({"id": "g4", "mcu": "STM32G431KB", "parts": [{"id": "led", "kind": "led", "pin": "PB0"}]}, tree)
+    assert any("hardware PWM" in f["message"] for f in built.findings)
+
+
+# --- parts ------------------------------------------------------------------------------------------------------------
+
+def test_parts_become_pins_models_and_a_picture(tree):
+    built = build(tree, {"id": "ok", "kind": "led", "pin": "PA5", "active_low": True, "color": "green"},
+                  {"id": "go", "kind": "button", "pin": "PC13"}, {"id": "gain", "kind": "potentiometer", "pin": "PA1"},
+                  {"id": "screen", "kind": "oled", "pins": {"bus": "i2c1"}, "address": "0x3C"},
+                  {"id": "valve", "kind": "servo", "pin": "PB0"}, {"id": "t", "kind": "sensor", "chip": "LM75B", "pins": {"bus": "i2c1"}})
+    made = built.board
+    assert built.errors == [] and made.platform == "cpus/st/stm32f405"
+    assert [(x.name, x.gpio, x.pin, x.active_low) for x in made.leds] == [("ok", "gpioPortA", 5, True)]
+    assert [(b.name, b.gpio, b.pin) for b in made.buttons] == [("go", "gpioPortC", 13)]
+    assert [k.name for k in made.knobs] == ["gain", "t_temperature"] and [t.name for t in made.taps] == ["valve"]
+    assert "screen: Parts.SSD1306 @ i2c1 0x3C" in made.models and "0 -> valve@0" in made.models
+    assert made.knobs[1].target.startswith("set sysbus.i2c1.t.")
+    assert {s["type"] for s in made.picture["shapes"]} == {"led", "button", "knob", "display", "servo", "sensor"}
+    assert made.picture["width"] > made.picture["board"][0]              # the servo hangs beside the board
+
+
+def test_a_part_that_cannot_work_is_still_drawn_and_leaves_the_others_alone(tree):
+    built = build(tree, {"id": "bad", "kind": "led", "pin": "PZ9"}, {"id": "good", "kind": "led", "pin": "PA5"},
+                  {"id": "good", "kind": "led", "pin": "PA6"}, {"id": "spi1", "kind": "servo", "pin": "PB0"}, {"id": "x", "kind": "warp_drive"},
+                  {"id": "later", "kind": "led", "emulate": False})
+    assert [led.name for led in built.board.leds] == ["good"]
+    assert len(built.errors) == 4
+    dead = [s["part"] for s in built.board.picture["shapes"] if s.get("dead")]
+    assert dead == ["bad", "good", "spi1", "later"]
+
+
+def test_parts_on_one_spi_bus_need_their_chip_selects(tree):
+    first = {"id": "a", "kind": "tft_ili9341", "pins": {"bus": "spi1", "cs": "PA4", "dc": "PA3"}}
+    built = build(tree, first, {"id": "b", "kind": "sensor", "chip": "BMP280", "pins": {"bus": "spi1", "cs": "PB1"}})
+    assert built.errors == [] and "a: Video.ILI9341 @ spi1Select 0" in built.board.models
+    assert "b: Sensors.BMP280 @ spi1Select 1" in built.board.models and "1 -> spi1Select@1" in built.board.models
+    assert built.board.knobs[0].target.startswith("set sysbus.spi1.spi1Select.b.")
+    built = build(tree, first, {"id": "b", "kind": "sensor", "chip": "BMP280", "pins": {"bus": "spi1"}})
+    assert "needs its chip select" in built.errors[0]["message"]
+
+
+def test_every_kind_is_described_for_the_editor():
+    for kind in kinds.KINDS.values():
+        row = kind.as_dict()
+        assert row["id"] == kind.id and row["title"] and row["group"] in ("Indicators", "Controls", "Displays", "Actuators", "Sensors", "Sound", "Other")
+    assert len(sensors.table()) > 80 and sensors.find("BMP280") == "BMP280"
+
+
+def test_a_board_must_make_sense(tree):
+    for raw, message in (({**board(), "id": "9 lives"}, "letters, digits"), ({**board(), "mcu": "Z80"}, "no chip called 'Z80'"),
+                         ({"id": "x", "parts": []}, "which microcontroller")):
+        with pytest.raises(spec.BoardError, match=message):
+            spec.build(raw, tree)
+
+
+# --- the library ------------------------------------------------------------------------------------------------------
+
+def test_saved_boards_are_dev_boards_of_the_lab(tree):
+    program = tree / "app.elf"
+    program.write_bytes(b"\x7fELF")
+    folder, built = library.save({**board({"id": "ok", "kind": "led", "pin": "PA5"}), "firmware": "app.elf"}, {"app.elf": program})
+    assert sorted(p.name for p in folder.iterdir()) == ["app.elf", "board.yaml", "demo.repl", "demo.resc"]
+    assert "LoadPlatformDescription @platforms/cpus/st/stm32f405.repl" in (folder / "demo.resc").read_text()
+    assert spec.read(folder)["parts"][0]["pin"] == "PA5"
+    assert library.find("demo").image == folder / "app.elf" and devboards.board("demo").id == "demo"
+    node = {}
+    _, companions = devboards.instantiate(library.find("demo"), "unit", node)
+    assert node["options"]["inline_bindings"][0]["signal"] == "unit.ok" and any(c["part"] == "board_panel" for c in companions)
+    assert any(p["id"] == "devboard_demo" for p in devboards.parts())
+    with pytest.raises(spec.BoardError, match="already has"):
+        library.save({**board(), "id": "ek_lm3s2965"})
+    with pytest.raises(KeyError):
+        library.delete("../boards")
+    library.delete("demo")
+    assert not folder.exists() and library.find("demo") is None
+
+
+def test_a_broken_board_does_not_hide_the_others(tree):
+    library.save(board({"id": "ok", "kind": "led", "pin": "PA5"}))
+    broken = library.boards_dir() / "broken"
+    broken.mkdir()
+    (broken / "board.yaml").write_text("id: broken\nmcu: Z80\n")
+    rows = {row["id"]: row for row in library.listing()}
+    assert rows["demo"]["error"] == "" and "Z80" in rows["broken"]["error"] and rows["demo"]["mine"]
+    assert "demo" in [b.id for b in library.boards()]
+
+
+# --- importers --------------------------------------------------------------------------------------------------------
+
+def footprint(ref, value, lib, x, y, *pads):
+    body = "".join(f'(pad "{n}" smd rect (at {k} 0) (size 1 1) (layers "F.Cu") (net {net[0]} "{net[1]}") (pinfunction "{function}"))'
+                   for k, (n, net, function) in enumerate(pads))
+    return (f'(footprint "{lib}" (layer "F.Cu") (at {x} {y}) (property "Reference" "{ref}") (property "Value" "{value}")'
+            f'(fp_rect (start -2 -1) (end 2 1) (layer "F.Fab")) {body})')
+
+
+LED, SWITCH, LAMP, GND, VCC = (1, "LED_A"), (2, "BTN"), (3, "Net-(D1-K)"), (4, "GND"), (5, "+3V3")
+PCB = '(kicad_pcb (version 20221018) ' + "".join((
+    footprint("U1", "STM32F405RGT6", "Package_QFP:LQFP-64_10x10mm_P0.5mm", 120, 110, ("21", LED, "PA5"), ("9", SWITCH, "PC1"), ("12", GND, "VSS"), ("13", VCC, "VDD")),
+    footprint("R1", "330", "Resistor_SMD:R_0402", 130, 110, ("1", LED, ""), ("2", LAMP, "")),
+    footprint("D1", "Green", "LED_SMD:LED_0603_1608Metric", 135, 112, ("1", LAMP, "K"), ("2", VCC, "A")),
+    footprint("SW1", "SW_Push", "Button_Switch_SMD:SW_SPST_B3U-1000P", 110, 125, ("1", SWITCH, "1"), ("2", GND, "2")),
+    footprint("J1", "Conn_01x04", "Connector_PinHeader_2.54mm:PinHeader_1x04", 105, 105, ("1", VCC, ""), ("2", GND, "")))) + \
+    '(gr_rect (start 100 100) (end 150 135) (layer "Edge.Cuts")))'
+
+
+def test_kicad_layout_gives_places_and_pins(tree):
+    path = tree / "thing.kicad_pcb"
+    path.write_text(PCB, encoding="utf-8")
+    draft = importers.from_kicad(path)
+    assert draft.raw["size"] == [50.0, 35.0] and draft.raw["platform"] == "cpus/st/stm32f405"
+    parts = {p["ref"]: p for p in draft.raw["parts"] if p.get("ref")}
+    assert parts["D1"]["kind"] == "led" and parts["D1"]["pin"] == "PA5"
+    assert parts["D1"]["active_low"] is True and parts["D1"]["color"] == "green"       # its anode is on the supply
+    assert parts["SW1"]["kind"] == "button" and parts["SW1"]["pin"] == "PC1" and parts["SW1"]["at"] == [10.0, 25.0]
+    assert spec.build(draft.raw, tree).errors == []
+
+
+def test_an_archive_may_not_write_outside_its_folder(tree):
+    good, bad = tree / "good.zip", tree / "bad.zip"
+    with zipfile.ZipFile(good, "w") as archive:
+        archive.writestr("project/thing.kicad_pcb", PCB)
+    with zipfile.ZipFile(bad, "w") as archive:
+        archive.writestr("../evil.kicad_pcb", PCB)
+    assert importers.from_path(good, tree / "work1").raw["size"] == [50.0, 35.0]
+    with pytest.raises(spec.BoardError, match="outside"):
+        importers.from_path(bad, tree / "work2")
+    assert not (tree / "evil.kicad_pcb").exists()
+
+
+def test_cubemx_project_gives_labelled_pins(tree):
+    path = tree / "app.ioc"
+    path.write_text("Mcu.UserName=STM32F405RGTx\nMcu.Name=STM32F405RGTx\nMcu.Pin0=PA5\nMcu.PinsNb=2\nMcu.Pin1=PC13\n"
+                    "PA5.Signal=GPIO_Output\nPA5.GPIO_Label=LED_GREEN\nPA5.GPIOParameters=GPIO_Label\n"
+                    "PC13.Signal=GPIO_Input\nPC13.GPIO_Label=USER_BUTTON\nPC13.GPIO_PuPd=GPIO_PULLUP\n", encoding="utf-8")
+    draft = importers.from_ioc(path)
+    found = {p["pin"]: p for p in draft.raw["parts"]}
+    assert found["PA5"]["kind"] == "led" and found["PA5"]["color"] == "green"
+    assert found["PC13"]["kind"] == "button" and found["PC13"]["active_low"] is True
+
+
+def test_renode_board_gives_its_leds_and_buttons(tree):
+    draft = importers.from_renode("boards/st/tiny")
+    assert {(p["kind"], p["pin"]) for p in draft.raw["parts"]} == {("led", "gpioPortA 5"), ("button", "gpioPortC 13")} or \
+        sorted(p["kind"] for p in draft.raw["parts"]) == ["button", "led"]
+
+
+def test_photo_is_straightened(tmp_path):
+    np, image = pytest.importorskip("numpy"), pytest.importorskip("PIL.Image")
+    from PIL import ImageDraw
+    flat = image.new("RGB", (1000, 600), (25, 110, 60))
+    ImageDraw.Draw(flat).rectangle((100, 100, 300, 250), fill=(20, 20, 20))
+    rows, right = [], []
+    for (x, y), (u, v) in zip(((0, 0), (1000, 0), (1000, 600), (0, 600)), ((420, 330), (1600, 250), (1700, 1050), (330, 980))):
+        rows += [[u, v, 1, 0, 0, 0, -x * u, -x * v], [0, 0, 0, u, v, 1, -y * u, -y * v]]
+        right += [x, y]
+    view = tuple(np.linalg.solve(np.array(rows, float), np.array(right, float)))
+    noise = np.random.default_rng(1).integers(0, 14, (1500, 2000, 3))
+    desk = image.fromarray((np.array([200, 175, 150]) + noise).astype(np.uint8))
+    desk.paste(flat.transform(desk.size, image.PERSPECTIVE, view), (0, 0), image.new("L", flat.size, 255).transform(desk.size, image.PERSPECTIVE, view))
+    desk.save(tmp_path / "photo.jpg")
+    made = importers.straighten_photo(tmp_path / "photo.jpg", tmp_path / "out" / "photo.jpg", 100, 60)
+    assert made["size"] == [100, 60]
+    got = np.asarray(image.open(tmp_path / "out" / "photo.jpg").convert("L").resize(flat.size), int)
+    assert abs(got - np.asarray(flat.convert("L"), int)).mean() < 3
+
+
+# --- the Lab's editor -------------------------------------------------------------------------------------------------
+
+def test_editor_previews_saves_and_opens_a_board(tree):
+    from embeddyn.mechatronics.gui import boards
+    raw = board({"id": "ok", "kind": "led", "pin": "PA5"})
+    shown = boards.preview({"board": raw})
+    assert shown["findings"] == [] and shown["chip"]["uart"] == ["usart1", "usart2"] and shown["panel"]["shapes"]
+    lost = boards.preview({"board": {**raw, "mcu": "Z80"}})              # no chip yet: the board is still shown
+    assert lost["findings"][0]["level"] == "error" and lost["panel"]["shapes"]
+    saved = boards.save({"board": raw})
+    with pytest.raises(ValueError, match="already is a board"):
+        boards.save({"board": raw})
+    assert boards.save({"board": raw, "replace": True})["id"] == saved["id"] == "devboard_demo"
+    assert boards.open_board("demo")["board"]["parts"][0]["id"] == "ok"
+    with pytest.raises(KeyError):
+        boards.photo_file("demo")
+    with pytest.raises(ValueError, match="damaged"):
+        boards.import_board({"name": "x.zip", "data": "***"})
+
+
+# --- Renode -----------------------------------------------------------------------------------------------------------
+
+def test_without_renode_the_check_says_so(tree, monkeypatch):
+    monkeypatch.setattr(check, "renode_executable", lambda: None)
+    built = build(tree, {"id": "ok", "kind": "led", "pin": "PA5"})
+    assert "RENODE_BIN" in check.run(built.board)["error"]
+
+
+@pytest.mark.skipif(not devboards.renode_executable(), reason="Renode not installed (RENODE_BIN)")
+def test_example_panel_runs_its_firmware():
+    """Servo, motor, buzzer and RGB LED hang on hardware timers here: the parts must follow them and the clock must not stall."""
+    built = library.load(EXAMPLE)
+    assert built.findings == []
+    result = check.run(built.board, seconds=1.0, timeout=120)
+    assert result["ok"], result["error"] or result["messages"]
+    assert set(result["parts"]) >= {"screen_screen", "counter_screen", "valve", "motor", "mood_green", "start", "angle"}
+    assert "servo 90 deg, speed 50 %, temperature 220/10 C" in result["console"]

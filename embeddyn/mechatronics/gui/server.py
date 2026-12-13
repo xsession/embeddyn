@@ -17,7 +17,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 import yaml
 
@@ -284,6 +284,16 @@ def make_handler(state: LabState):
                     from . import builder
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.saved(),
                                        "folder": str(builder.parts_dir()), "domains": list(builder.DOMAINS)})
+                if url.path == "/api/boards":
+                    from . import boards
+                    return self._json(boards.status())
+                if url.path == "/api/board":
+                    from . import boards
+                    return self._json(boards.open_board(query.get("id", "")))
+                if url.path == "/api/board-photo":
+                    from . import boards
+                    picture = boards.photo_file(query.get("board", ""))
+                    return self._send(200, picture.read_bytes(), mimetypes.guess_type(picture)[0] or "image/jpeg")
                 if url.path == "/api/stream":
                     return self._stream(state.session(query.get("session", "")), int(query.get("from", 0)))
                 if url.path == "/api/state":
@@ -312,6 +322,15 @@ def make_handler(state: LabState):
                     if png is None:
                         return self._json({"error": "no frame yet"}, 404)
                     return self._send(200, png, "image/png", {"Cache-Control": "no-store"})
+                if url.path == "/api/audio":
+                    rate, first, samples = state.session(query.get("session", "")).audio(
+                        query.get("signal", ""), int(query.get("from", -1)), float(query.get("gain", 1.0)))
+                    return self._send(200, samples.astype("<i2").tobytes(), "application/octet-stream",
+                                      {"X-Sample-Rate": str(rate), "X-First-Sample": str(first)})
+                if url.path == "/api/audio.wav":
+                    wav = state.session(query.get("session", "")).audio_wav(query.get("signal", ""),
+                                                                            float(query.get("gain", 1.0)))
+                    return self._send(200, wav, "audio/wav", {"Content-Disposition": 'attachment; filename="speaker.wav"'})
                 if url.path == "/api/csv":
                     session = state.session(query.get("session", ""))
                     return self._send(200, session.csv().encode(), "text/csv",
@@ -562,6 +581,36 @@ def make_handler(state: LabState):
             packages = [b.get("id") or b.get("name", "") for b in self._pins().boards()]
             return {"packages": packages, "matches": board_matches(mcus, packages)}
 
+        # board editor (boardkit): import, draw, try in Renode, save as a dev board part
+        def _post_board_import(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            return boards.import_board(body)
+
+        def _post_board_photo(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            return boards.photo(body)
+
+        def _post_board_preview(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            result = boards.preview(body)
+            if result.get("photo") and result["panel"] and (mimetypes.guess_type(result["photo"])[0] or "").startswith("image/"):
+                with state.lock:
+                    state.scan_images.add(result["photo"])
+                result["panel"]["photo"] = f"/api/scan/image?path={quote(result['photo'])}&v={int(os.path.getmtime(result['photo']))}"
+            return result
+
+        def _post_board_check(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            return boards.try_board(body)
+
+        def _post_board_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            return {**boards.save(body), "parts": part_library()}
+
+        def _post_board_delete(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ..boardkit import library
+            return {"deleted": library.delete(str(body["id"])), "parts": part_library()}
+
         def _post_builder_test(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
             return builder.simulate(dict(body["spec"]), dict(body.get("inputs") or {}),
@@ -586,6 +635,8 @@ def make_handler(state: LabState):
                 path = (Path(os.getcwd()) / path)
             if path.suffix not in {".yaml", ".yml"}:
                 raise ValueError("open a .yaml project file")
+            from ..boardkit import library
+            library.use_project(path.parent)               # its own boards/ folder
             return load_graph(path)
 
         def _post_emusetup(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -914,6 +965,12 @@ def make_handler(state: LabState):
             value = body.get("value")
             session.force(str(body["signal"]), None if value is None else float(value))
             return {"forced": session.forced}
+
+        def _post_microphone(self, body: dict[str, Any]) -> dict[str, Any]:
+            session = state.session(str(body["session"]))
+            settings = body.get("settings")
+            return session.sound.hear(str(body["signal"]), settings if isinstance(settings, dict) else None,
+                                      body.get("pcm"), float(body.get("rate") or 16000))
 
         # streaming and files -----------------------------------------------------
         def _stream(self, session: RunSession, cursor: int) -> None:

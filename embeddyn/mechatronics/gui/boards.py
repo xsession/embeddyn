@@ -1,0 +1,196 @@
+"""The Lab's board editor: import a board, draw it, try it in Renode and save it as a part ("+ Board", boardbuilder.js)."""
+from __future__ import annotations
+
+import base64
+import binascii
+import re
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from ..boardkit import check, chips, importers, library, spec
+from ..boardkit.kinds import KINDS
+from ..boardkit.sensors import table
+
+_work: tempfile.TemporaryDirectory | None = None
+
+
+def _folder() -> Path:
+    """Uploads and drafts of this run of the Lab."""
+    global _work
+    if _work is None or not Path(_work.name).is_dir():
+        _work = tempfile.TemporaryDirectory(prefix="embeddyn-boards-")
+    return Path(_work.name)
+
+
+def status() -> dict[str, Any]:
+    return {"boards": library.listing(), "folder": str(library.boards_dir()), "kinds": [k.as_dict() for k in KINDS.values()],
+            "sensors": {name: {"address": row["address"], "buses": row["buses"], "values": list(row["values"])} for name, row in table().items()},
+            "platforms": chips.library(), "renode": chips.platforms_root() is not None}
+
+
+def _upload(body: dict[str, Any]) -> Path | None:
+    """A file sent from the browser, kept for the run."""
+    if not body.get("data"):
+        return None
+    name = re.sub(r"[^\w.-]+", "_", Path(str(body.get("name") or "upload")).name)
+    try:
+        content = base64.b64decode(str(body["data"]), validate=True)
+    except binascii.Error as error:
+        raise ValueError(f"{name}: damaged upload") from error
+    path = Path(tempfile.mkdtemp(dir=_folder())) / name
+    path.write_bytes(content)
+    return path
+
+
+def _path(text: Any) -> Path:
+    return Path(str(text)).expanduser()
+
+
+def _draft_answer(draft: importers.Draft) -> dict[str, Any]:
+    return {"board": spec.arrange(draft.raw), "findings": draft.findings, "files": {k: str(v) for k, v in draft.files.items()}}
+
+
+def import_board(body: dict[str, Any]) -> dict[str, Any]:
+    """{path} on this computer, {name, data} from the browser (.kicad_pcb, .ioc, .zip) or {platform} of a Renode board."""
+    if body.get("board"):                                  # "Renode board"
+        return _draft_answer(importers.from_renode(str(body["board"])))
+    source = _upload(body) or (_path(body["path"]) if body.get("path") else None)
+    if source is None:
+        raise ValueError("choose a file, a folder or a board")
+    if not source.exists():
+        raise ValueError(f"{source}: no such file or folder")
+    work = Path(tempfile.mkdtemp(dir=_folder()))
+    return _draft_answer(importers.from_path(source, work, str(body.get("mcu") or ""), str(body.get("chip") or "")))
+
+
+def photo(body: dict[str, Any]) -> dict[str, Any]:
+    """A photo of the board, straightened: {file, size, notes}."""
+    source = _upload(body) or _path(body.get("path") or "")
+    if not source.is_file():
+        raise ValueError("choose a photo of the board")
+    output = Path(tempfile.mkdtemp(dir=_folder())) / "photo.jpg"
+    if body.get("straight"):                               # it already is a straight top view
+        shutil.copyfile(source, output)
+        return {"file": str(output), "notes": []}
+    made = importers.straighten_photo(source, output, float(body.get("width") or 0), float(body.get("height") or 0))
+    return {"file": str(output), **made}
+
+
+def _described(body: dict[str, Any]) -> dict[str, Any]:
+    raw = body.get("board")
+    if not isinstance(raw, dict):
+        raise ValueError("no board")
+    return {k: v for k, v in raw.items() if v is not None}
+
+
+def _home(raw: dict[str, Any], body: dict[str, Any]) -> Path:
+    """Where the board's files are while it is not saved: its own folder, or a draft folder with the uploads."""
+    own = body.get("folder")
+    draft = _folder() / f"draft-{spec.identifier(str(raw.get('id') or 'board'))}"
+    draft.mkdir(exist_ok=True)
+    for name, source in {**_own_files(raw, own), **(body.get("files") or {})}.items():
+        if Path(str(source)).expanduser().is_file():
+            target = draft / Path(name).name
+            if not target.exists() or target.stat().st_mtime < Path(str(source)).expanduser().stat().st_mtime \
+                    or target.stat().st_size != Path(str(source)).expanduser().stat().st_size:
+                shutil.copyfile(Path(str(source)).expanduser(), target)
+    return draft
+
+
+def _own_files(raw: dict[str, Any], folder: Any) -> dict[str, str]:
+    if not folder:
+        return {}
+    return {str(raw[key]): str(Path(str(folder)) / str(raw[key])) for key in ("photo", "firmware") if raw.get(key)}
+
+
+def preview(body: dict[str, Any]) -> dict[str, Any]:
+    """The board as it is now: its picture, what is wrong with it, and what its chip offers."""
+    raw = spec.arrange(_described(body))
+    answer: dict[str, Any] = {"board": raw, "findings": [], "panel": None, "chip": None, "suggested": None, "yaml": spec.dump(raw)}
+    platform = str(raw.get("platform") or "")
+    if not platform and raw.get("mcu"):
+        found = chips.find(str(raw["mcu"]))
+        platform = found[0] if found else ""
+    if platform:
+        try:
+            answer["chip"] = chips.load(platform).as_dict()
+        except (ValueError, OSError):
+            pass
+    home = _home(raw, body)
+    try:
+        built = spec.build(raw, home)
+        answer["panel"], answer["findings"] = built.board.panel, built.findings
+        answer["signals"] = len(built.board.leds) + len(built.board.buttons) + len(built.board.knobs) + len(built.board.taps)
+    except spec.BoardError as error:                       # still worth looking at
+        answer["findings"] = [{"level": "error", "part": "", "message": str(error)}]
+        answer["panel"] = _plain(raw)
+    if answer["panel"] and raw.get("photo") and (home / str(raw["photo"])).is_file():
+        answer["photo"] = str((home / str(raw["photo"])).resolve())
+    return answer
+
+
+def _plain(raw: dict[str, Any]) -> dict[str, Any]:
+    """A picture of a board whose chip is not known yet: every part where it sits, as a box."""
+    shapes = list(raw.get("drawing") or [])
+    for part in raw.get("parts") or []:
+        kind = KINDS.get(part.get("kind"))
+        if kind is None or not part.get("at"):
+            continue
+        w, h = part.get("size") or kind.size
+        shapes.append({"type": "body", "x": part["at"][0], "y": part["at"][1], "w": w, "h": h, "part": part.get("id"),
+                       "label": part.get("label") or part.get("id"), "style": part.get("look", "chip"), "dead": kind.id != "picture",
+                       **({"turn": part["turn"]} if part.get("turn") else {})})
+    width, height = raw["size"]
+    extent = [(s["x"] + s.get("w", 0) / 2, s["y"] + s.get("h", 0) / 2) for s in shapes if "x" in s]
+    return {"name": raw.get("name") or "", "width": max([width, *(x + 2 for x, _ in extent)]), "height": max([height, *(y + 2 for _, y in extent)]),
+            "board": [width, height], "color": raw.get("color") or spec.GREEN_PCB, "shapes": shapes,
+            **({"outline": raw["outline"]} if raw.get("outline") else {})}
+
+
+def try_board(body: dict[str, Any]) -> dict[str, Any]:
+    raw = _described(body)
+    firmware = str(body.get("firmware") or "").strip()
+    built = spec.build(raw, _home(raw, body))
+    result = check.run(built.board, _path(firmware) if firmware else None, float(body.get("seconds") or 1.0))
+    return {**{k: v for k, v in result.items() if k != "error"}, "problem": result["error"], "findings": built.findings}
+
+
+def open_board(board_id: str) -> dict[str, Any]:
+    for folder in library.folders():
+        raw = spec.read(folder)
+        if raw.get("id") == board_id or folder.name == board_id:
+            return {"board": raw, "findings": [], "files": _own_files(raw, folder), "folder": str(folder),
+                    "mine": library.boards_dir().resolve() in folder.parents}
+    raise KeyError(board_id)
+
+
+def save(body: dict[str, Any]) -> dict[str, Any]:
+    raw = _described(body)
+    if "yaml" in body:
+        raw = yaml.safe_load(str(body["yaml"]))
+    home = _home(raw, body)
+    files = {name: home / Path(name).name for name in (raw.get("photo"), raw.get("firmware")) if name and (home / Path(name).name).is_file()}
+    for key in ("photo", "firmware"):
+        if raw.get(key):
+            raw[key] = Path(str(raw[key])).name            # beside board.yaml
+    if not body.get("replace"):
+        for row in library.listing():
+            if row["id"] == raw.get("id"):
+                raise ValueError(f"there already is a board called {raw['id']}: choose another id, or save over it")
+    folder, built = library.save(raw, files)
+    return {"id": built.board.part_id, "folder": str(folder), "findings": built.findings}
+
+
+def photo_file(board_id: str) -> Path:
+    board = library.find(board_id)
+    if board is None or board.folder is None:
+        raise KeyError(board_id)
+    name = spec.read(board.folder).get("photo")
+    path = (board.folder / str(name)).resolve() if name else None
+    if path is None or not path.is_file() or path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+        raise KeyError(f"{board_id} has no photo")
+    return path

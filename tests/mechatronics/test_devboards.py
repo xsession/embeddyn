@@ -65,11 +65,12 @@ def test_every_board_is_a_lab_part_with_its_companions(tmp_path):
         kinds = [c["part"] for c in companions]
         design = devboards.fpga_design(b) if b.fpga else None       # an FPGA's pins come as LEDs and switches too
         assert kinds.count("led") == len(b.leds) + (len(design.outputs) if design else 0)
-        assert kinds.count("switch") == len(b.buttons) + (len(design.inputs) if design else 0)
+        assert kinds.count("switch") == len(b.buttons) + bool(b.reset) + bool(b.debug_out) + (len(design.inputs) if design else 0)
+        assert kinds.count("board_panel") == bool(b.panel)
         assert kinds.count("slider") == len(b.feeds) and kinds.count("display") == len(b.displays)
         assert kinds.count("serial_monitor") == 1
-        for c in companions:                              # every companion is wired to one of the board's signals
-            assert c["ports"][0]["signal"] in signals
+        for c in companions:                              # every companion is wired to the board's signals
+            assert all(port["signal"] in signals for port in c["ports"])
         options = node["spec"]["options"]
         assert options["backend"] == "renode" and options["script"].endswith(f"{b.id}.resc")
         assert bool(options["firmware"]) == b.demo
@@ -143,3 +144,92 @@ def test_a_demo_boots_in_renode():
     result = devboards.check(devboards.board("frdm_kl05z"), seconds=1.0)
     assert result["ok"], result
     assert any("blink" in line for line in result["console"])
+
+
+def test_board_panels_show_every_control_inside_the_board():
+    for b in BOARDS:
+        if not b.panel:
+            continue
+        panel, shapes = b.panel, b.panel["shapes"]
+        pressed = {s["signal"] for s in shapes if s["type"] == "button"}
+        assert pressed == {button.name for button in b.buttons} | ({"reset"} if b.reset else set())
+        assert {s["signal"] for s in shapes if s["type"] == "display"} == {d.name for d in b.displays}
+        assert {s["signal"] for s in shapes if s["type"] == "led" and "signal" in s} \
+            == {led.name for led in b.leds} | ({"debug_out"} if b.debug_out else set())
+        for s in shapes:
+            if "x" in s:
+                assert 0 <= s["x"] <= panel["width"] and 0 <= s["y"] <= panel["height"], s
+
+
+def test_ek_lm3s2965_buttons_are_the_revision_c_pins_and_places():
+    b = devboards.board("ek_lm3s2965")
+    assert {x.name: (x.gpio, x.pin) for x in b.buttons} == {
+        "up": ("gpioPortF", 4), "down": ("gpioPortF", 5), "left": ("gpioPortF", 6), "right": ("gpioPortF", 7),
+        "select": ("gpioPortG", 4)}
+    at = {s["signal"]: (s["x"], s["y"]) for s in b.panel["shapes"] if s["type"] in {"button", "display"}}
+    assert at["up"][1] < at["left"][1] < at["down"][1] and at["left"][0] < at["right"][0] < at["oled"][0]
+    assert at["select"][0] > at["oled"][0] + 28.5 and at["reset"][1] < at["select"][1]
+
+
+def test_flash_dump_becomes_a_loadable_elf(tmp_path):
+    import struct
+    from embeddyn.mechatronics import flashdump
+    code = struct.pack("<II", 0x20000424, 0x11) + b"\x01\x02\x03\x04" * 4 + b"\xfe\xe7"
+    elf = flashdump.wrap(code.ljust(0x40000, b"\xff"))
+    assert elf[:6] == b"\x7fELF\x01\x01" and struct.unpack_from("<I", elf, 24)[0] == 0x11
+    kind, offset, vaddr, paddr, filesz, memsz, _, _ = struct.unpack_from("<8I", elf, 52)
+    assert (kind, vaddr, paddr, filesz) == (1, 0, 0, memsz) and filesz % 4 == 0 and filesz < 64
+    assert elf[offset:offset + len(code)] == code
+    with pytest.raises(ValueError):
+        flashdump.wrap(b"\xff" * 1024)
+    with pytest.raises(ValueError):
+        flashdump.wrap(b"\0" * 1024)
+
+
+def test_ek_lm3s2965_brings_its_speaker_can_bus_and_debug_out():
+    node, signals, companions = "kit", {}, []
+    b = devboards.board("ek_lm3s2965")
+    spec = {"options": {}}
+    signals, companions = devboards.instantiate(b, node, spec)
+    options = spec["options"]
+    assert options["speakers"][0]["source"] == "sysbus.pwm 1" and options["can"]["subscribe"] == "can"
+    assert "kit.speaker" in signals and [c for c in companions if c["part"] == "speaker"]
+    assert not next(c for c in companions if c["id"] == "kit_debug_out")["settings"]["momentary"]
+    assert b.displays[0].tint == 0xFFFFFF                      # the RiT panel is white on black
+
+
+@pytest.mark.skipif(not devboards.renode_executable(), reason="Renode not installed (RENODE_BIN)")
+def test_the_kit_s_two_boards_talk_over_can_and_a_held_reset_stops_the_main_board():
+    if os.environ.get("EMBEDDYN_SKIP_RENODE"):
+        pytest.skip("EMBEDDYN_SKIP_RENODE")
+    from embeddyn.mechatronics.factory import build_adapters
+    from embeddyn.mechatronics.model import MechatronicProject
+    from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
+    project = MechatronicProject.load(devboards.EXAMPLES / "ek-lm3s2965.yaml")
+    project.duration_seconds = 1.0
+    project.instances["lm3s2965"].options["firmware"] = str(devboards.board("ek_lm3s2965").firmware)
+    orchestrator = CoSimulationOrchestrator(project, build_adapters(project))
+    frames, lines = [], []
+    for row in orchestrator.iterate():
+        now = orchestrator.current_time
+        orchestrator.forced["lm3s2110.up"] = float(0.2 <= now < 0.4)
+        orchestrator.forced["lm3s2965.debug_out"] = float(0.5 <= now < 0.8)
+        if abs(now - 0.3) < 1e-6:                              # what the game sends for a shot
+            orchestrator.inject("can", {"id": 0x12, "data": "01", "src": "test"})
+        frames += [e["payload"]["data"] for e in row.get("__events__", []) if e["topic"] == "can" and e["payload"]["src"] == "lm3s2110"]
+        lines += [now for e in row.get("__events__", []) if e["topic"] == "lm3s2965.console"]
+        lit = row["lm3s2110.status"]
+    assert frames == ["1000", "1100"] and lit == 1.0
+    assert not [t for t in lines if 0.55 < t < 0.8] and [t for t in lines if t >= 0.8]
+
+
+@pytest.mark.skipif(not devboards.renode_executable(), reason="Renode not installed (RENODE_BIN)")
+def test_ek_lm3s2965_demo_boots_with_the_wait_loop_bit_band():
+    if os.environ.get("EMBEDDYN_SKIP_RENODE"):
+        pytest.skip("EMBEDDYN_SKIP_RENODE")
+    b = devboards.board("ek_lm3s2965")
+    root = devboards.renode_root(devboards.renode_executable())
+    if not (root / "platforms" / "boards" / f"{b.platform}.repl").exists():
+        pytest.skip("this Renode has no EK-LM3S2965")
+    result = devboards.check(b, seconds=2.0)
+    assert result["ok"], result

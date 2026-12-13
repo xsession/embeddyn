@@ -139,6 +139,9 @@ _INSTRUMENTS = [
      {"line_end": "CRLF"}),
     ("display", "LCD display", "lcd", 1, "Frames a Renode MCU shows on its LCD (wire a `displays` signal to A).",
      {"rotate": 0}),
+    ("speaker", "Speaker", "speaker", 1,
+     "Plays its signal: a dev board's speaker, a buzzer on a GPIO or PWM pin of a Renode MCU, or any recorded signal.",
+     {"volume": 0.5, "muted": False, "high_pass": 20.0, "gain": 1.0}),
 ]
 
 _SCENE = [
@@ -246,6 +249,7 @@ def part_library() -> list[dict[str, Any]]:
          "icon": "table", "description": "Plays recorded columns back as signals (time column first).",
          "template": {"domain": "environment", "model": "", "options": {"backend": "replay", "columns": {}}}},
     ]
+    from ..devboards import MICROPHONE_SETTINGS, parts as devboard_parts
     parts += [
         {"id": "slider", "name": "Slider / potentiometer", "category": "Sources", "kind": "source", "icon": "slider",
          "description": "Live control: drag it while the simulation runs.",
@@ -255,8 +259,12 @@ def part_library() -> list[dict[str, Any]]:
          "description": "Live two-state control (off value / on value).",
          "ports": [{"name": "value", "direction": "out", "unit": ""}],
          "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": False, "unit": ""}},
+        {"id": "microphone", "name": "Microphone", "category": "Sources", "kind": "source", "icon": "mic",
+         "description": "The computer's microphone, a tone, noise or a WAV file, as volts (bias + swing * sound) on an ADC "
+                        "channel of a Renode MCU, or one value per step for any other signal.",
+         "ports": [{"name": "value", "direction": "out", "unit": ""}],
+         "settings": {**MICROPHONE_SETTINGS, "bias": 1.65, "swing": 1.65}},
     ]
-    from ..devboards import parts as devboard_parts
     parts += devboard_parts()
     for part_id, name, icon, channels, description, settings in _INSTRUMENTS:
         letters = "ABCDEFGH"

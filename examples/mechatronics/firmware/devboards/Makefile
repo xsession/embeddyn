@@ -10,7 +10,7 @@ COMMON = common/startup.c common/demo.c
 # board:  source(s, + between)  cpu  flash-origin flash-length  ram-origin ram-length  [defines; DELAY scales the blink to the
 # emulated clock: about half a second of virtual time per LED change]
 BOARDS = nucleo_l476rg nucleo_l476rg_iks01a2 stm32l496g_disco stm32l0538_disco arduino_uno_q nrf52840_supermini raspberry_pi_pico \
-         samd10_xplained_mini lp_mspm0g3507 lp_mspm0c1104 ek_lm3s2965 lpcxpresso812 frdm_kl05z sk_s7g2 ch32v003_board launchxl_f28069m launchxl_f28069m_fpga yrpbrl78g13
+         samd10_xplained_mini lp_mspm0g3507 lp_mspm0c1104 ek_lm3s2965 lpcxpresso812 frdm_kl05z sk_s7g2 ch32v003_board launchxl_f28069m launchxl_f28069m_fpga yrpbrl78g13 lm3s2110_can_device
 nucleo_l476rg        = stm32.c      cortex-m4     0x08000000 1024K 0x20000000 96K  -DBOARD_NUCLEO_L476RG
 nucleo_l476rg_iks01a2 = stm32.c+iks01a2.c cortex-m4 0x08000000 1024K 0x20000000 96K -DBOARD_NUCLEO_L476RG
 stm32l496g_disco     = stm32.c+lcd_l496.c cortex-m4     0x08000000 1024K 0x20000000 256K -DBOARD_STM32L496G_DISCO
@@ -49,7 +49,13 @@ bin/$(1).elf: Makefile common/startup.c common/demo.c common/board.h common/font
 	    -Wl,-Map=build/$(1).map -o $$@ $(COMMON) $(addprefix boards/,$(subst +, ,$(word 1,$($(1))))) \
 	    $(if $(filter raspberry_pi_pico,$(1)),build/boot2_crc.S) -lgcc
 endef
-$(foreach b,$(filter-out ch32v003_board launchxl_f28069m launchxl_f28069m_fpga yrpbrl78g13,$(BOARDS)),$(eval $(call board_rule,$(b))))
+$(foreach b,$(filter-out ch32v003_board launchxl_f28069m launchxl_f28069m_fpga yrpbrl78g13 lm3s2110_can_device,$(BOARDS)),$(eval $(call board_rule,$(b))))
+
+# The CAN device board of the LM3S2965 / LM3S8962 kits: its own program (volume buttons and LED over CAN), not the demo
+bin/lm3s2110_can_device.elf: Makefile boards/lm3s2110_can.c common/startup.c common/board.h common/sections.ld $(TOOLBIN)/as
+	printf 'MEMORY\n{\n    FLASH (rx) : ORIGIN = 0x00000000, LENGTH = 64K\n    RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 16K\n}\nINCLUDE common/sections.ld\n' > build/lm3s2110_can_device.ld
+	$(CC) -B$(TOOLBIN)/ -mcpu=cortex-m3 $(CFLAGS) $(LDFLAGS) -T build/lm3s2110_can_device.ld \
+	    -Wl,-Map=build/lm3s2110_can_device.map -o $@ common/startup.c boards/lm3s2110_can.c -lgcc
 
 # RISC-V (QingKe V2A, RV32EC): its own start-up and vector table; flash at 0 (aliased from 0x08000000)
 RISCV_CC = $(firstword $(wildcard $(RISCV_GCC_HOME)/bin/riscv-none-elf-gcc) riscv-none-elf-gcc)

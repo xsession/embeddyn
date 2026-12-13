@@ -27,7 +27,8 @@ blink, and the sliders change what the sensors measure while it runs.
 | SAMD10 Xplained Mini | ATSAMD10D14AM | LED0 | SW0 | SERCOM2 | — | yes |
 | LP-MSPM0G3507 | MSPM0G3507 | LED1, LED2 RGB | S2, S1 | UART0 | — | yes |
 | LP-MSPM0C1104 | MSPM0C1104 | LED1 | S1 | UART0 | — | yes |
-| EK-LM3S2965 | LM3S2965 | status | select | UART0 | OLED 128×96 (SSD1329) | yes |
+| EK-LM3S2965 (Rev C) | LM3S2965 | status | up, down, left, right, select, reset | UART0 | OLED 128×96 (SSD1329), speaker, CAN | yes |
+| LM3S2110 CAN device board | LM3S2110 | status | up, down, reset | UART0 | CAN | yes |
 | LPCXpresso LPC812 | LPC812M101 | RGB | SW1 | USART0 | — | yes |
 | FRDM-KL05Z | MKL05Z32 | RGB | — | UART0 | — | yes |
 | Renesas SK-S7G2 | Synergy S7G2 | LED1, LED2, LED3 | S4, S5 | SCI3 (RS-232 header) | TFT 240×320 (ILI9341V) | yes |
@@ -37,12 +38,79 @@ blink, and the sliders change what the sensors measure while it runs.
 | F28069M + Spartan-6 (SPI) | TMS320F28069M + XC6SLX9 | LD2, LD3, the FPGA's outputs | the FPGA's inputs | SCI-A | an FPGA design as a compiled model on SPI-A: [guide](fpga-mcu-spi.md) | yes |
 | LilyGO T-Beam V1.1 | ESP32 | LED (GPIO4) | IO38 | UART0 | OLED 128×64 (SSD1306) | yes (flash image) |
 
+## The board card
+
+The EK-LM3S2965 and its CAN device board also bring a **board card**: the real board, drawn to scale, with its OLED, LEDs and buttons live
+in their real places. **Large** fills the window with it (Esc closes it). Press the buttons with the mouse, or click
+the card and use the arrow keys, Space (select) and R (reset). A press lasts at least 80 ms of simulated time, so
+firmware that debounces sees it. The POWER LED is on while the simulation runs, and a LED that the firmware dims with
+PWM glows as bright as its duty.
+
+DEBUG OUT is the red LED of the on-board debugger: it lights when the debugger works on another board, plugged into the
+JTAG/SWD header. Click the header to plug one in. As on the real board, the LM3S2965 is then held in reset, so the
+screen goes dark; click again and it starts afresh.
+
+The layout is data, in `embeddyn/mechatronics/board_panels.py`: add an entry named after a board's id to give another
+board its card.
+
+## The EK-LM3S2965 kit
+
+`examples/mechatronics/ek-lm3s2965.yaml` is the whole kit: the main board, the small LM3S2110 CAN device board, and the
+CAN cable between them (the Lab's shared bus `can`). With TI's quickstart game on the main board, the device board's two
+buttons set the volume and its LED flashes with every shot. [Its README](../../examples/mechatronics/ek-lm3s2965/README.md)
+says where the firmware comes from.
+
+## Sound
+
+The **Speaker** part (Instruments) plays its signal through your computer while the simulation runs. Wire it to
+
+- a board's own speaker: the EK-LM3S2965 brings one;
+- a signal bound to a GPIO or PWM pin of a Renode MCU, such as a buzzer: the speaker joins the pin by itself and hears
+  every edge at its exact time, whatever the project's step;
+- any other signal. It is then only as fine as the project's step: 0.1 ms or less for anything musical.
+
+**Save WAV** keeps the last ten minutes. The Lab turns **real-time** on for a project with sound. A run that cannot keep
+up plays slower and lower instead of in shreds, and the card says so. `high_pass` (Hz) is where the speaker's bass ends:
+try 200 for a small buzzer.
+
+The **Microphone** part (Sources) gives its signal what it hears: your microphone (press **Listen**; the browser asks
+first), a tone, noise, or a WAV file beside the project. Wired to a signal bound to an ADC channel of a Renode MCU it
+becomes the voltage of that pin, `bias + swing × sound`, at 16,000 samples a second. On any other signal it sets one
+value per step.
+
+Without the Lab, a Renode instance takes the same as options:
+
+```yaml
+options:
+  speakers:
+    - {name: buzzer, signal: mcu.buzzer, source: "sysbus.pwm 1", high_pass: 200, wav: buzzer.wav}
+    - {name: dac, source: "sysbus.dac.OutputVoltage*0.6"}          # a number a model shows, times a scale
+  microphones:
+    - {name: mic, signal: mcu.mic, target: "sysbus.adc1 5", mode: file, path: speech.wav}
+```
+
+`signal` gets the loudness (RMS, 0 to 1) after each step, and `wav` the sound when the run ends. The models are in
+`embeddyn/mechatronics/peripherals/`; `adapters/renode_sound.py` describes every option.
+
+Not in the list? [Bring your own board](your-own-board.md): from KiCad, CubeMX, a photo or by hand.
+
 ## Your own firmware
 
 Select the board and set **Firmware** in the inspector: an ELF for the ARM boards (a normal flash build; for the
 Pico an SDK flash build), an EABI ELF from `cl2000` for the F28069, and a merged 4 MB flash image for the ESP32
 (bootloader at 0x1000, partition table at 0x8000, app at 0x10000). **Demo** puts the demo back. Paths are relative
 to the project folder or absolute.
+
+A raw flash image read out of a real Cortex-M board works too, once it is wrapped in an ELF. For the EK-LM3S2965 with a
+J-Link (this only reads the chip, and does not halt it):
+
+```bash
+openocd -c "adapter driver jlink; transport select swd; set CHIPNAME lm3s2965" -f target/ti/stellaris.cfg -c "adapter speed 2000; init; dump_image flash.bin 0 0x40000; shutdown"
+```
+
+```bash
+python -m embeddyn.mechatronics.flashdump flash.bin firmware.elf
+```
 
 The LEDs read the pin level the firmware drives (lit = 1, active-low LEDs inverted), the buttons drive the pin
 as the real switch would (active-low ones pulled low while held), and the console shows what the firmware sends.

@@ -1,0 +1,26 @@
+id: motion_panel
+name: Motion panel (example of an own board)
+mcu: STM32F411CEU6
+platform: cpus/st/stm32f411
+console: usart2
+size: [120, 78]
+color: "#16324f"
+firmware: motion_panel.elf
+notes: A made-up panel with a bit of everything, to copy from. The firmware's source is in firmware/.
+parts:
+  - {id: screen, kind: oled, label: OLED, pins: {bus: i2c1}, address: "0x3C", color: "#8fd8ff", at: [30, 22], size: [42, 21]}
+  - {id: counter, kind: tm1637, label: Speed, pins: {clk: PB15, dio: PB14}, color: red, at: [76, 17], size: [32, 12]}
+  - {id: run, kind: led, label: Run, pin: PC13, active_low: true, color: green, shape: round, at: [99, 13], size: [4, 4]}
+  - {id: mood, kind: rgb_led, label: Light, pins: {red: PA8, green: PA9, blue: PA10}, at: [108, 13], size: [5, 5]}
+  - {id: angle, kind: potentiometer, label: Servo angle, pin: PA1, at: [15, 55], size: [14, 14]}
+  - {id: speed, kind: encoder, label: Motor speed, pins: {a: PB12, b: PB13, push: PB5}, at: [39, 55], size: [14, 14]}
+  - {id: start, kind: button, label: Start, pin: PA0, key: s, at: [60, 51], size: [9, 9]}
+  - {id: stop, kind: button, label: Stop, pin: PB10, key: x, at: [74, 51], size: [9, 9]}
+  - {id: auto, kind: switch, label: Fan on when warm, pin: PC14, at: [67, 66], size: [11, 5]}
+  - {id: cpu, kind: picture, label: STM32F411, at: [95, 34], size: [7, 7], turn: 45}
+  - {id: air, kind: sensor, chip: LM75B, label: Thermometer, pins: {bus: i2c1}, address: "0x48", at: [110, 30], size: [5, 4]}
+  - {id: light, kind: analog_sensor, label: Photocell, pin: PA4, value: 1.6, at: [110, 42], size: [5, 5]}
+  - {id: fan, kind: relay, label: Fan, pin: PA7, at: [92, 60], size: [15, 18]}
+  - {id: beep, kind: speaker, label: Buzzer, pin: PA15, at: [110, 60], size: [11, 11]}
+  - {id: valve, kind: servo, label: Valve, pin: PB6}
+  - {id: motor, kind: dc_motor, label: Conveyor, pins: {in1: PB1, in2: PB2, enable: PB0}, supply: 12, rpm: 300}

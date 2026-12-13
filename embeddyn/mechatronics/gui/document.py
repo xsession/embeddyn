@@ -146,6 +146,12 @@ def instance_ports(spec: dict[str, Any], root: Path, signals: dict[str, Any],
                "signal": d.get("signal") or f"display.{d.get('name')}", "unit": "",
                "label": f"{d.get('name')} display", "display": f"display {d.get('label') or d.get('name')}"}
               for d in (options.get("displays") or []) if isinstance(d, dict)]
+    uarts += [{"name": f"speaker:{s.get('name')}", "direction": "out", "mappable": False, "unit": "",
+               "signal": s.get("signal") or f"speaker.{s.get('name')}", "label": str(s.get("label") or s.get("name"))}
+              for s in (options.get("speakers") or []) if isinstance(s, dict)]
+    uarts += [{"name": f"microphone:{m.get('name')}", "direction": "in", "mappable": False, "unit": "",
+               "signal": m.get("signal") or f"microphone.{m.get('name')}", "label": str(m.get("label") or m.get("name"))}
+              for m in (options.get("microphones") or []) if isinstance(m, dict)]
     spi = []
     for entry in options.get("spi") or []:
         if not isinstance(entry, dict):
@@ -525,8 +531,8 @@ def controls(graph: dict[str, Any]) -> dict[str, float]:
     """Live control values (sources) keyed by signal."""
     result = {}
     for node in graph.get("nodes") or []:
-        if node.get("kind") == "source" and node.get("ports"):
-            signal = node["ports"][0].get("signal")
+        if node.get("kind") == "source" and node.get("ports") and node.get("part") != "microphone":
+            signal = node["ports"][0].get("signal")        # a microphone's signal comes from its sound (gui/sound.py)
             if signal:
                 result[signal] = float((node.get("settings") or {}).get("value", 0.0))
     return result

@@ -110,7 +110,8 @@ def test_launch_command_includes_script_and_server(tmp_path):
     adapter = RenodeAdapter(port=4321, launch=True, script=str(script), executable="renode")
     command = adapter.launch_command()
     assert command[:4] == ["renode", "--disable-gui", "--console", "--plain"]
-    assert command[-1] == f'include @{script.resolve()}; emulation CreateExternalControlServer "embeddyn" 4321'
+    assert command[-1] == (f'include @{script.resolve()}; emulation SetGlobalAdvanceImmediately true; '
+                           'emulation CreateExternalControlServer "embeddyn" 4321')
     adapter.firmware = str(tmp_path / "fw.elf")
     assert adapter.launch_command()[-1].startswith(f"$bin=@{(tmp_path / 'fw.elf').resolve()}; include @")
     adapter.firmware = str(tmp_path / "bad;name.elf")

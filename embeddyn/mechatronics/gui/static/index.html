@@ -87,6 +87,7 @@
   <aside id="library">
     <input id="part-search" type="search" placeholder="Search parts…">
     <button id="btn-component" title="Create a custom schematic symbol">＋ Component…</button>
+    <button id="btn-board" title="Bring in a development or production board: from KiCad, CubeMX, Renode, a photo or from scratch">＋ Board…</button>
     <div id="part-list"></div>
     <div class="hint">Drag a part onto the schematic. Wire an output pin (right) to an input pin (left).
       Instruments and 3-D bodies only observe signals.</div>
@@ -897,6 +898,7 @@
 <script type="module" src="/app.js"></script>
 <script type="module" src="/studio.js"></script>
 <script type="module" src="/builder.js"></script>
+<script type="module" src="/boardbuilder.js"></script>
 <script type="module" src="/pins.js"></script>
 <script type="module" src="/hdl.js"></script>
 <script type="module" src="/harness.js"></script>

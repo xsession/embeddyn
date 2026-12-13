@@ -23,9 +23,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .board_panels import PANELS
+
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "mechatronics"
 SCRIPTS = EXAMPLES / "renode" / "devboards"
 FIRMWARE = EXAMPLES / "firmware" / "devboards" / "bin"
+PERIPHERALS = Path(__file__).resolve().parent / "peripherals"
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,7 @@ class Led:
     active_low: bool = False
     color: str = "#ff3b30"
     label: str = ""
+    glow: str = ""       # the pins that light it when PWM dims it, e.g. "gpioPortG 2 + pwm 0" (peripherals/LedGlow.cs)
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,29 @@ class Button:
     gpio: str
     pin: int
     active_low: bool = False
+    label: str = ""
+    latching: bool = False        # stays where it is put (a slide or DIP switch)
+
+
+@dataclass(frozen=True)
+class Knob:
+    """Something the Lab turns or sets on a part: a slot of the board's Miscellaneous.BoardIO (peripherals/BoardIO.cs)."""
+    name: str
+    target: str           # "adc sysbus.adc1 5", "turn sysbus.knob", "set sysbus.i2c1.baro.Pressure*100"
+    unit: str
+    initial: float
+    minimum: float
+    maximum: float
+    label: str = ""
+    step: float = 0.0
+
+
+@dataclass(frozen=True)
+class Tap:
+    """Something the Lab reads on a part, such as where its shaft is (a slot of Miscellaneous.BoardIO)."""
+    name: str
+    source: str           # "sysbus.servo1.Angle"
+    unit: str = ""
     label: str = ""
 
 
@@ -80,6 +107,26 @@ class Feed:
     label: str = ""
 
 
+@dataclass(frozen=True)
+class Speaker:
+    """A loudspeaker or buzzer: what it plays comes from a PWM or GPIO output or a DAC (adapters/renode_sound.py)."""
+    name: str
+    source: str           # "sysbus.pwm 1", "sysbus.dac.OutputVoltage*0.6"
+    label: str = ""
+    high_pass: float = 20.0   # where its bass ends (Hz)
+
+
+@dataclass(frozen=True)
+class Mic:
+    """A microphone: its amplified signal, in volts, on an ADC channel (or a property or method of a model)."""
+    name: str
+    target: str           # "sysbus.adc1 5"
+    label: str = ""
+    bias: float = 1.65    # volts in silence
+    swing: float = 1.65   # volts at full scale
+
+
+BOARD_IO_BASE = 0xF0E00000 # the parts' values in and out (Miscellaneous.BoardIO): outputs at +4 i, inputs at +0x800 + 4 i
 DISPLAY_BASE = 0xF0000000  # where the boards' Video.DisplayFrame peripherals go (unused on these chips)
 FEED_BASE = 0xF0800000     # the boards' Miscellaneous.PropertyFeed
 
@@ -104,6 +151,33 @@ class DevBoard:
     firmware_kinds: str = "ELF"
     notes: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
+    reset: str = ""               # label of the board's reset button ("" leaves it out)
+    fast_bitband: bool = False    # LM3S: waits on a bit-band flag let virtual time pass (peripherals/WaitLoopBitBand.cs)
+    pwm_idle: str = ""            # LM3S: the PWM module that rests while muted (peripherals/PwmIdle.cs)
+    fixes: tuple[str, ...] = ()   # monitor lines after the platform is loaded (facts of the board, e.g. its crystal)
+    speakers: tuple[Speaker, ...] = ()
+    microphones: tuple[Mic, ...] = ()
+    can: str = ""                 # the CAN controller on the board's bus connector: it joins the Lab's bus "can"
+    knobs: tuple[Knob, ...] = ()
+    taps: tuple[Tap, ...] = ()
+    models: str = ""              # the parts' models and wiring, in the platform language (boardkit)
+    embedded: tuple[str, ...] = ()    # embeddyn's own models that text uses
+    folder: Path | None = None    # a board from a board.yaml (boardkit): its scripts are written here
+    picture: dict[str, Any] | None = None
+    image: Path | None = None     # the program such a board starts with
+    debug_out: str = ""           # label of "the on-board debugger works on an external target", which holds the reset
+
+    @property
+    def panel(self) -> dict[str, Any] | None:
+        """The picture of the real board (board_panels.py), for the boards that have one."""
+        return self.picture or PANELS.get(self.id)
+
+    @property
+    def peripherals(self) -> tuple[str, ...]:
+        """Renode models that come with embeddyn and are compiled when the board's script runs."""
+        return (("WaitLoopBitBand",) if self.fast_bitband else ()) + (("PwmIdle",) if self.pwm_idle else ()) \
+            + (("ResetButton",) if self.reset else ()) + (("LedGlow",) if any(led.glow for led in self.leds) else ()) \
+            + (("BoardIO",) if self.knobs or self.taps else ()) + self.embedded
 
     @property
     def part_id(self) -> str:
@@ -111,15 +185,18 @@ class DevBoard:
 
     @property
     def script(self) -> Path:
-        return SCRIPTS / f"{self.id}.resc"
+        return (self.folder or SCRIPTS) / f"{self.id}.resc"
 
     @property
     def extras(self) -> Path | None:
         """The generated .repl with the board's display frames and sensor feed (None when it needs none)."""
-        return SCRIPTS / f"{self.id}.repl" if self.displays or self.feeds or self.fpga else None
+        return (self.folder or SCRIPTS) / f"{self.id}.repl" if self.models or self.knobs or self.taps or self.displays or self.feeds or self.fpga or self.peripherals \
+            or self.can else None
 
     @property
     def firmware(self) -> Path | None:
+        if self.folder is not None:
+            return self.image
         if not self.demo:
             return None
         image = FIRMWARE / f"{self.id}.bin"                # a flash image (ESP32), where the board loads one
@@ -127,7 +204,13 @@ class DevBoard:
 
 
 GREEN, RED, BLUE, ORANGE, YELLOW = "#34c759", "#ff3b30", "#0a84ff", "#ff9f0a", "#ffd60a"
+GLOW_BASE = 0xF0D00000     # the brightness of dimmed LEDs (Miscellaneous.LedGlow)
+RESET_BASE = 0xF0A00000    # a board's reset button (Miscellaneous.ResetButton)
+MICROPHONE_SETTINGS = {"mode": "live", "frequency": 440.0, "amplitude": 0.5, "gain": 1.0, "path": ""}
 FPGA_BASE = 0xF0900000     # an FPGA's pin window (SPI.FpgaSpiBridge): output lane k at +4 k, input lane k at +0x100 + 4 k
+# The LM3S PLL's setting for an 8 MHz crystal: the model answers with the one for 5 MHz, and firmware that works out its
+# clock from it would run 1.6 times too slow.
+LM3S_8MHZ = 'sysbus SetHookAfterPeripheralRead sysbus.sysctl "value = 0x640" <0x64, 0x68>'
 fpga_design_for_new_boards: Path | None = None    # a design sent from the HDL workspace: new FPGA boards take it
 
 
@@ -197,10 +280,26 @@ BOARDS: tuple[DevBoard, ...] = (
              notes="XDS110 back-channel UART on UART0 (PA17/PA18). GPIOA is the only port; "
                    "the C1103 is the same part with 8 KB flash."),
     DevBoard("ek_lm3s2965", "EK-LM3S2965", "LM3S2965", "ti/ek-lm3s2965", "lm3s2965", "uart0",
-             (Led("status", "gpioPortG", 2, color=GREEN, label="status LED (PG2)"),),
-             (Button("select", "gpioPortG", 4, active_low=True, label="select (PG4)"),),
-             (Display("oled", "oled", "OLED 128x96 (SSD1329)", tint=0xFFD24A),),
-             notes="The OLED shows what StellarisWare's RIT driver (or your firmware) draws."),
+             (Led("status", "gpioPortG", 2, color=GREEN, label="status LED (PG2)", glow="gpioPortG 2 + pwm 0"),),
+             (Button("select", "gpioPortG", 4, active_low=True, label="select, SW2 (PG4)"),
+              Button("up", "gpioPortF", 4, active_low=True, label="up, SW3 (PF4)"),
+              Button("down", "gpioPortF", 5, active_low=True, label="down, SW4 (PF5)"),
+              Button("left", "gpioPortF", 6, active_low=True, label="left, SW5 (PF6)"),
+              Button("right", "gpioPortF", 7, active_low=True, label="right, SW6 (PF7)")),
+             (Display("oled", "oled", "OLED 128x96 (SSD1329)", ),),
+             reset="reset, SW1", fast_bitband=True, pwm_idle="pwm", fixes=(LM3S_8MHZ,), can="can0",
+             speakers=(Speaker("speaker", "sysbus.pwm 1", "speaker (PWM1, PG3)", high_pass=200.0),),
+             debug_out="board on the JTAG/SWD header (debug out)",
+             notes="Rev C board (RIT OLED). The board card shows the real layout, and the speaker is heard. Its CAN "
+                   "connector is on the Lab's bus: add the LM3S2110 CAN device board for the other end. A raw flash dump read from your own "
+                   "board runs too: wrap it with python -m embeddyn.mechatronics.flashdump."),
+    DevBoard("lm3s2110_can_device", "LM3S2110 CAN device board", "LM3S2110", "ti/ek-lm3s2965-can-device", "lm3s2110",
+             "uart0", (Led("status", "gpioPortF", 2, color=GREEN, label="status LED (PF2)"),),
+             (Button("up", "gpioPortF", 0, active_low=True, label="volume up, SW100 (PF0)"),
+              Button("down", "gpioPortF", 1, active_low=True, label="volume down, SW101 (PF1)")),
+             reset="reset, SW102", fast_bitband=True, fixes=(LM3S_8MHZ,), can="can0",
+             notes="The small board at the other end of the CAN cable in the LM3S2965 and LM3S8962 kits. Its demo sends "
+                   "the two buttons and shows the LED messages of TI's quickstart game (250 kbit/s)."),
     DevBoard("lpcxpresso812", "LPCXpresso LPC812", "LPC812M101", "nxp/lpcxpresso812max", "lpc812", "usart0",
              (Led("red", "gpio", 7, active_low=True, color=RED, label="LED red (PIO0_7)"),
               Led("green", "gpio", 17, active_low=True, color=GREEN, label="LED green (PIO0_17)"),
@@ -284,6 +383,10 @@ def board(board_id: str) -> DevBoard:
     try:
         return BY_ID[board_id.removeprefix("devboard_")]
     except KeyError:
+        from .boardkit import library
+        found = library.find(board_id.removeprefix("devboard_"))
+        if found is not None:
+            return found
         raise KeyError(f"no dev board {board_id!r} (known: {', '.join(BY_ID)})") from None
 
 
@@ -312,7 +415,8 @@ def write_fpga_board(b: DevBoard, design, directory: Path) -> Path:
 
 
 def script_text(b: DevBoard, design=None, directory: Path = SCRIPTS) -> str:
-    demo = f"$bin?=$ORIGIN/../../firmware/devboards/bin/{b.firmware.name}\n" if b.firmware else \
+    demo = f"$bin?=@{b.firmware}\n" if b.firmware and b.folder else \
+        f"$bin?=$ORIGIN/../../firmware/devboards/bin/{b.firmware.name}\n" if b.firmware else \
         "# No demo firmware for this board: the Lab passes the firmware you choose as $bin.\n"
     before = "".join(line + "\n" for line in b.before)
     shields = "".join(f"machine LoadPlatformDescription @platforms/boards/{shield}.repl\n" for shield in b.shields)
@@ -330,18 +434,35 @@ def script_text(b: DevBoard, design=None, directory: Path = SCRIPTS) -> str:
         if directory != SCRIPTS:
             demo = f"$bin?=@{b.firmware}\n" if b.firmware else demo
         fpga_after = "".join(line + "\n" for line in fpga.script_lines(b.fpga.controller, design))
-    return (f"# {b.name} ({b.mcu}): generated by `python -m embeddyn.mechatronics.devboards scripts` - do not edit.\n"
+    folder = (f"$ORIGIN/{os.path.relpath(PERIPHERALS, SCRIPTS).replace(os.sep, '/')}" if directory == SCRIPTS
+              else f"@{PERIPHERALS}")
+    models = "".join(f"${_variable(name)}?={folder}/{name}.cs\ninclude ${_variable(name)}\n" for name in b.peripherals)
+    if b.fast_bitband:                                 # embeddyn's bit-band region takes the place of the platform's
+        shields += "sysbus Unregister sysbus.bitbandSram\n"
+    if b.can:
+        before = (f'emulation CreateCANHub "canHub"\nconnector Connect sysbus.{b.can} canHub\n'
+                  f"connector Connect sysbus.extcan canHub\n") + before
+    before = "".join(line + "\n" for line in b.fixes) + before
+    source = "embeddyn from board.yaml" if b.folder else "`python -m embeddyn.mechatronics.devboards scripts`"
+    return (f"# {b.name} ({b.mcu}): generated by {source} - do not edit.\n"
             f"# Embeddyn runs Renode with -e '$bin=@<firmware>; include @<this file>; ...' and advances time itself.\n"
-            f'{fpga_before}mach create "{b.machine}"\n'
-            f"machine LoadPlatformDescription @platforms/boards/{b.platform}.repl\n"
+            f'{models}{fpga_before}mach create "{b.machine}"\n'
+            f"machine LoadPlatformDescription @platforms/{'' if b.platform.startswith(('cpus/', 'boards/')) else 'boards/'}{b.platform}.repl\n"
             f"{shields}{extras}{fpga_after}{before}{demo}{b.load}\n"
             f"logLevel 3\n")
 
 
+def _variable(name: str) -> str:
+    """ResetButton -> reset_button, a Renode monitor variable."""
+    return "".join("_" + c.lower() if c.isupper() else c for c in name).lstrip("_")
+
+
 def extras_text(b: DevBoard, design=None) -> str:
     """The board's additions for the Lab: display frames (read on demand) and the sensor feed. Not hardware."""
-    lines = [f"// {b.name}: what the Lab reads and sets - generated by `python -m embeddyn.mechatronics.devboards "
-             "scripts`, do not edit.", "// Not hardware: the firmware has no reason to use these addresses.", ""]
+    source = "embeddyn from board.yaml" if b.folder else "`python -m embeddyn.mechatronics.devboards scripts`"
+    lines = [f"// {b.name}: the parts around the MCU - generated by {source}, do not edit.", "", b.models, ""] if b.models else []
+    lines += [f"// {b.name}: what the Lab reads and sets - generated by {source}, do not edit.",
+              "// Not hardware: the firmware has no reason to use these addresses.", ""]
     for d in b.displays:
         lines += [f"// {d.label or d.name}: its picture", f"{d.name}Frame: Video.DisplayFrame @ sysbus 0x{display_base(b, d):08X}",
                   f"    source: {d.source}", f"    tint: 0x{d.tint:06X}", ""]
@@ -349,6 +470,23 @@ def extras_text(b: DevBoard, design=None) -> str:
         targets = ", ".join(f.target for f in b.feeds)
         lines += ["// physical values the Lab sets: slot i (float32 at +4 i) -> the i-th property",
                   f"feed: Miscellaneous.PropertyFeed @ sysbus 0x{FEED_BASE:08X}", f'    targets: "{targets}"', ""]
+    if b.knobs or b.taps:
+        lines += ["// what the Lab turns and reads on the parts", f"boardIO: Miscellaneous.BoardIO @ sysbus 0x{BOARD_IO_BASE:08X}",
+                  f'    outputs: "{"; ".join(t.source for t in b.taps)}"', f'    inputs: "{"; ".join(k.target for k in b.knobs)}"', ""]
+    if b.fast_bitband:
+        lines += ["// the SRAM's bit-band alias; a loop that waits on a flag lets virtual time pass",
+                  "bitbandWait: Miscellaneous.WaitLoopBitBand @ sysbus <0x22000000, +0x2000000>",
+                  "    peripheralBase: 0x20000000", ""]
+    if b.reset:
+        lines += [f"// {b.reset}: write 1 to press it",
+                  f"resetButton: Miscellaneous.ResetButton @ sysbus 0x{RESET_BASE:08X}", ""]
+    if any(led.glow for led in b.leds):
+        lines += ["// how bright the dimmed LEDs are", f"ledGlow: Miscellaneous.LedGlow @ sysbus 0x{GLOW_BASE:08X}",
+                  f'    leds: "{"; ".join(led.glow for led in b.leds if led.glow)}"', ""]
+    if b.pwm_idle:
+        lines += ["// a muted PWM module rests", "pwmIdle: Timers.PwmIdle @ none", f"    pwm: {b.pwm_idle}", ""]
+    if b.can:
+        lines += ["// the CAN connector: frames to and from the Lab's bus", "extcan: CAN.CANExternalControlBus @ sysbus", ""]
     if b.fpga:
         from . import fpga
         design = design or fpga.load(b.fpga.path)
@@ -359,7 +497,8 @@ def extras_text(b: DevBoard, design=None) -> str:
 
 
 def display_base(b: DevBoard, d: Display) -> int:
-    return DISPLAY_BASE + 0x400000 * b.displays.index(d)
+    index = b.displays.index(d)                        # the third and further ones sit above the other Lab windows
+    return DISPLAY_BASE + 0x400000 * index if index < 2 else 0xF2000000 + 0x400000 * (index - 2)
 
 
 def write_scripts(directory: Path = SCRIPTS) -> list[Path]:
@@ -391,17 +530,37 @@ def bindings(b: DevBoard, node: str, design=None) -> list[dict[str, Any]]:
             out.append({"signal": f"{node}.fpga_{pin.name}", "object": "sysbus", "property": "sysbus",
                         "address": design.input_address(pin.name, FPGA_BASE), "width": 4, "direction": "input",
                         "label": f"FPGA {pin.name}"})
+    dimmed = [led for led in b.leds if led.glow]
+    for led in dimmed:
+        out.append({"signal": f"{node}.{led.name}", "object": "sysbus", "property": "sysbus",
+                    "address": GLOW_BASE + 4 * dimmed.index(led), "width": 4, "scale": 1e-6, "direction": "output",
+                    "label": led.label or led.name})
     for led in b.leds:
+        if led.glow:
+            continue
         out.append({"signal": f"{node}.{led.name}", "object": f"sysbus.{led.gpio}", "property": "gpio_state",
                     "pin": led.pin, "invert": led.active_low, "direction": "output", "label": led.label or led.name})
     for button in b.buttons:
         out.append({"signal": f"{node}.{button.name}", "object": f"sysbus.{button.gpio}", "property": "gpio",
                     "pin": button.pin, "invert": button.active_low, "direction": "input",
                     "label": button.label or button.name})
+    if b.reset:
+        out.append({"signal": f"{node}.reset", "object": "sysbus", "property": "sysbus", "address": RESET_BASE,
+                    "width": 4, "direction": "input", "label": b.reset})
+    if b.debug_out:
+        out.append({"signal": f"{node}.debug_out", "object": "sysbus", "property": "sysbus", "address": RESET_BASE + 4,
+                    "width": 4, "direction": "input", "label": b.debug_out})
     for k, feed in enumerate(b.feeds):
         out.append({"signal": f"{node}.{feed.name}", "object": "sysbus", "property": "sysbus",
                     "address": FEED_BASE + 4 * k, "float32": True, "direction": "input",
                     "label": f"{feed.label or feed.name} ({feed.unit})"})
+    for k, tap in enumerate(b.taps):
+        out.append({"signal": f"{node}.{tap.name}", "object": "sysbus", "property": "sysbus", "address": BOARD_IO_BASE + 4 * k,
+                    "float32": True, "direction": "output", "label": f"{tap.label or tap.name} ({tap.unit})"})
+    for k, knob in enumerate(b.knobs):
+        out.append({"signal": f"{node}.{knob.name}", "object": "sysbus", "property": "sysbus",
+                    "address": BOARD_IO_BASE + 0x800 + 4 * k, "float32": True, "direction": "input",
+                    "label": f"{knob.label or knob.name} ({knob.unit})"})
     return out
 
 
@@ -414,7 +573,9 @@ def part(b: DevBoard) -> dict[str, Any]:
                                "firmware": str(b.firmware) if b.firmware else "",
                                "board": b.id, "variables": {"quantum": "0.00001"}}
     return {"id": b.part_id, "name": b.name, "category": "Dev boards", "kind": "instance", "domain": "firmware",
-            "icon": "board", "description": description, "template": {"domain": "firmware", "options": options}}
+            "icon": "board", "description": description, "template": {"domain": "firmware", "options": options},
+            **({"panel": {**b.panel, "speakers": [s.name for s in b.speakers]}} if b.panel else {}),
+            **({"board_file": str(b.folder / "board.yaml")} if b.folder else {})}
 
 
 def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -428,19 +589,43 @@ def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str,
         if design.path != b.fpga.path.resolve():          # not the design the board's own script is written for
             options["script"] = str(write_fpga_board(b, design, design.path.parent / "renode"))
     options["inline_bindings"] = bindings(b, node, design)
-    options["uarts"] = [{"name": "console", "peripheral": f"sysbus.{b.console}", "signal": f"{node}.console"}]
+    options["uarts"] = [] if not b.console else [{"name": "console", "peripheral": f"sysbus.{b.console}", "signal": f"{node}.console"}]
     if b.displays:
         options["displays"] = [{"name": d.name, "signal": f"{node}.{d.name}", "controller": "frame",
                                 "base": display_base(b, d), "period": 0.1, "label": d.label or d.name}
                                for d in b.displays]
+    if b.speakers:
+        options["speakers"] = [{"name": s.name, "signal": f"{node}.{s.name}", "source": s.source, "high_pass": s.high_pass,
+                                "label": s.label or s.name} for s in b.speakers]
+    if b.microphones:
+        options["microphones"] = [{"name": m.name, "signal": f"{node}.{m.name}", "target": m.target, "bias": m.bias,
+                                   "swing": m.swing, "label": m.label or m.name} for m in b.microphones]
+    if b.can:
+        options["can"] = {"bus": "extcan", "signal": f"{node}.can", "publish": "can", "subscribe": "can", "name": node}
     signals: dict[str, Any] = {}
+    for speaker in b.speakers:
+        signals[f"{node}.{speaker.name}"] = {"domain": "firmware", "unit": "", "initial": 0.0}
+    for microphone in b.microphones:
+        signals[f"{node}.{microphone.name}"] = {"domain": "environment", "unit": "", "initial": 0.0}
     for led in b.leds:
         signals[f"{node}.{led.name}"] = {"domain": "firmware", "unit": "", "initial": 0.0}
-    for button in b.buttons:
-        signals[f"{node}.{button.name}"] = {"domain": "environment", "unit": "", "initial": 0.0}
+    buttons = [(button.name, button.label or button.name, not button.latching) for button in b.buttons]
+    if b.reset:
+        buttons.append(("reset", b.reset, True))
+    for name, _, _ in buttons:
+        signals[f"{node}.{name}"] = {"domain": "environment", "unit": "", "initial": 0.0}
+    if b.debug_out:
+        signals[f"{node}.debug_out"] = {"domain": "environment", "unit": "", "initial": 0.0}
     for feed in b.feeds:
         signals[f"{node}.{feed.name}"] = {"domain": "environment", "unit": feed.unit, "initial": feed.initial}
-    signals[f"{node}.console"] = {"domain": "firmware", "kind": "event"}
+    for knob in b.knobs:
+        signals[f"{node}.{knob.name}"] = {"domain": "environment", "unit": knob.unit, "initial": knob.initial}
+    for tap in b.taps:
+        signals[f"{node}.{tap.name}"] = {"domain": "firmware", "unit": tap.unit, "initial": 0.0}
+    if b.can:
+        signals["can"] = {"domain": "environment", "kind": "event"}
+    if b.console:
+        signals[f"{node}.console"] = {"domain": "firmware", "kind": "event"}
     for d in b.displays:
         signals[f"{node}.{d.name}"] = {"domain": "firmware", "kind": "event"}
     companions: list[dict[str, Any]] = []
@@ -461,34 +646,67 @@ def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str,
                                "label": f"FPGA {pin.name}", "icon": "switch",
                                "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": False, "unit": ""},
                                "ports": [{"name": "value", "direction": "out", "unit": "", "signal": signal}],
-                               "dx": -240, "dy": 70 * (len(b.buttons) + k)})
-    for k, led in enumerate(b.leds):
+                               "dx": -240, "dy": 70 * (len(buttons) + k)})
+    for k, led in enumerate(() if b.folder else b.leds):          # a board from a file shows them on its card
         companions.append({"id": f"{node}_{led.name}", "kind": "instrument", "part": "led",
                            "label": f"{title}: {led.label or led.name}", "icon": "led",
-                           "settings": {"threshold": 0.5, "color": led.color},
+                           "settings": {"threshold": 0.05 if led.glow else 0.5, "color": led.color},
                            "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.{led.name}"}],
                            "channels": {"A": f"{node}.{led.name}"}, "dx": near, "dy": 70 * k})
-    for k, button in enumerate(b.buttons):
-        companions.append({"id": f"{node}_{button.name}", "kind": "source", "part": "switch",
-                           "label": f"{b.name}: {button.label or button.name}", "icon": "switch",
-                           "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": True, "unit": ""},
+    if b.panel:
+        live = list(dict.fromkeys([shape["signal"] for shape in b.panel["shapes"] if shape.get("signal")]
+                                  + [name for shape in b.panel["shapes"]
+                                     for name in [*(shape.get("signals") or {}).values(), *(shape.get("values") or {}),
+                                                  shape.get("push")] if name]
+                                  + [speaker.name for speaker in b.speakers]))
+        companions.append({"id": f"{node}_board", "kind": "instrument", "part": "board_panel",
+                           "label": b.name if b.name.endswith("board") else f"{b.name} board", "icon": "board", "settings": {"board": b.id},
+                           "ports": [{"name": name, "direction": "in", "unit": "", "signal": f"{node}.{name}"}
+                                     for name in live],
+                           "channels": {name: f"{node}.{name}" for name in live}, "dx": 520, "dy": 160 * len(b.displays)})
+    for k, (name, label, momentary) in enumerate(buttons):
+        companions.append({"id": f"{node}_{name}", "kind": "source", "part": "switch",
+                           "label": f"{b.name}: {label}", "icon": "switch",
+                           "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": momentary, "unit": ""},
                            "ports": [{"name": "value", "direction": "out", "unit": "",
-                                      "signal": f"{node}.{button.name}"}],
+                                      "signal": f"{node}.{name}"}],
                            "dx": -240, "dy": 70 * k})
-    for k, feed in enumerate(b.feeds):
+    inputs = len(buttons)
+    if b.debug_out:
+        companions.append({"id": f"{node}_debug_out", "kind": "source", "part": "switch", "label": f"{b.name}: {b.debug_out}",
+                           "icon": "switch", "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": False, "unit": ""},
+                           "ports": [{"name": "value", "direction": "out", "unit": "", "signal": f"{node}.debug_out"}],
+                           "dx": -240, "dy": 70 * inputs})
+        inputs += 1
+    for microphone in b.microphones:
+        companions.append({"id": f"{node}_{microphone.name}", "kind": "source", "part": "microphone",
+                           "label": f"{b.name}: {microphone.label or microphone.name}", "icon": "mic",
+                           "settings": dict(MICROPHONE_SETTINGS),
+                           "ports": [{"name": "value", "direction": "out", "unit": "", "signal": f"{node}.{microphone.name}"}],
+                           "dx": -240, "dy": 70 * inputs})
+        inputs += 1
+    for k, speaker in enumerate(b.speakers):
+        companions.append({"id": f"{node}_{speaker.name}", "kind": "instrument", "part": "speaker",
+                           "label": f"{b.name}: {speaker.label or speaker.name}", "icon": "speaker",
+                           "settings": {"volume": 0.5, "muted": False},
+                           "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.{speaker.name}"}],
+                           "channels": {"A": f"{node}.{speaker.name}"}, "dx": near, "dy": 70 * (len(b.leds) + 1 + k)})
+    for k, feed in enumerate([*b.feeds, *b.knobs]):
         companions.append({"id": f"{node}_{feed.name}", "kind": "source", "part": "slider",
                            "label": f"{b.name}: {feed.label or feed.name}", "icon": "slider",
                            "settings": {"minimum": feed.minimum, "maximum": feed.maximum, "value": feed.initial,
-                                        "unit": feed.unit, "step": 0.0},
+                                        "unit": feed.unit, "step": getattr(feed, "step", 0.0)},
                            "ports": [{"name": "value", "direction": "out", "unit": feed.unit,
                                       "signal": f"{node}.{feed.name}"}],
-                           "dx": -240, "dy": 70 * (len(b.buttons) + k)})
+                           "dx": -240, "dy": 70 * (inputs + k)})
     for k, d in enumerate(b.displays):
         companions.append({"id": f"{node}_{d.name}", "kind": "instrument", "part": "display",
                            "label": f"{b.name}: {d.label or d.name}", "icon": "lcd",
                            "settings": {"rotate": d.rotate},
                            "ports": [{"name": "A", "direction": "in", "unit": "", "signal": f"{node}.{d.name}"}],
                            "channels": {"A": f"{node}.{d.name}"}, "dx": 520, "dy": 160 * k})
+    if not b.console:
+        return signals, companions
     companions.append({"id": f"{node}_console", "kind": "instrument", "part": "serial_monitor",
                        "label": f"{title}: console ({b.console})", "icon": "terminal",
                        "settings": {"line_end": "CRLF"},
@@ -498,7 +716,8 @@ def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str,
 
 
 def parts() -> list[dict[str, Any]]:
-    return [part(b) for b in BOARDS]
+    from .boardkit import library
+    return [part(b) for b in (*BOARDS, *library.boards())]
 
 
 # --- headless check ---------------------------------------------------------------------------------------------

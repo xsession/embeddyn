@@ -327,6 +327,20 @@ Turn a board project (folder or `.zip`: KiCad netlist or schematic, STM32CubeMX 
 firmware) into a Renode board, the built firmware, a mechatronic project per firmware and an import report. See
 [Import a board project](../guides/import-a-board.md).
 
+## board
+
+Boards of your own in the Lab ([guide](../guides/your-own-board.md)).
+
+```
+embeddyn mechatronics board import SOURCE [--mcu NAME] [--platform P] [--id ID] [--photo FILE] [--firmware ELF] [-o DIR] [--overwrite]
+embeddyn mechatronics board new MCU [--name NAME] [-o DIR]
+embeddyn mechatronics board check BOARD [--firmware ELF] [--seconds S] [--json]
+embeddyn mechatronics board list [--chips TEXT | --parts]
+```
+
+`SOURCE` is a project folder, a `.zip`, a `.kicad_pcb`, an `.ioc` or the name of a Renode board. `check` loads the board in
+Renode, asks every part for an answer, starts the firmware and ends with 1 when something does not work.
+
 ## kicad-export
 
 Export a KiCad schematic to a SPICE netlist with kicad-cli.

@@ -909,6 +909,148 @@ def import_command(
     }, indent=2))
 
 
+board_app = typer.Typer(name="board", help="Bring a development or production board into embeddyn (KiCad, CubeMX, Renode, photo, YAML).",
+                        no_args_is_help=True)
+mechatronics_app.add_typer(board_app)
+
+
+def _show_findings(findings: list[dict[str, str]]) -> None:
+    for row in findings:
+        typer.echo(f"  {row['level']:7} {row['message']}")
+
+
+def _board_folder(board: str) -> Path:
+    """A board folder, its board.yaml, or the id of a board the Lab lists."""
+    from .boardkit import library, spec
+    path = Path(board).expanduser()
+    if path.is_file():
+        return path.parent
+    if (path / spec.FILE).is_file():
+        return path
+    for row in library.listing():
+        if board in (row["id"], Path(row["folder"]).name):
+            return Path(row["folder"])
+    raise typer.BadParameter(f"{board}: neither a folder with {spec.FILE} nor a board of `board list`")
+
+
+@board_app.command("list")
+def board_list(
+    chips_like: Optional[str] = typer.Option(None, "--chips", help="Instead list the Renode chips and boards whose name contains this."),
+    parts: bool = typer.Option(False, "--parts", help="Instead list the kinds of parts a board can have, with their pins and options."),
+) -> None:
+    """Show your boards, the chips Renode can emulate, or the parts a board can have."""
+    from .boardkit import chips, library
+    from .boardkit.kinds import KINDS
+    if parts:
+        for kind in KINDS.values():
+            pins = ", ".join(role.name if role.required else f"[{role.name}]" for role in kind.roles)
+            options = ", ".join(f"{option.name}={option.default!r}" for option in kind.options)
+            typer.echo(f"{kind.id:18} {kind.title}\n{'':18} pins: {pins or '-'}" + (f"\n{'':18} options: {options}" if options else ""))
+        return
+    if chips_like is not None:
+        for row in chips.library():
+            if chips_like.lower() in row["platform"].lower():
+                typer.echo(f"{row['kind']:5} {row['platform']}")
+        return
+    for row in library.listing():
+        typer.echo(f"{row['id']:24} {row['name']}  [{row.get('mcu', '')}]  {row['folder']}" + (f"  ! {row['error']}" if row["error"] else ""))
+
+
+@board_app.command("import")
+def board_import(
+    source: str = typer.Argument(..., help="A project folder, .zip, .kicad_pcb, .ioc, or the name of a Renode board."),
+    mcu: str = typer.Option("", "--mcu", help="The microcontroller, when the files do not say."),
+    platform: str = typer.Option("", "--platform", help="The Renode platform that emulates it, e.g. cpus/st/stm32f405."),
+    board_id: str = typer.Option("", "--id", help="Id of the new board (default: from its name)."),
+    photo: Optional[Path] = typer.Option(None, "--photo", exists=True, dir_okay=False, help="A photo from above: straightened, it becomes the background."),
+    firmware: Optional[Path] = typer.Option(None, "--firmware", exists=True, dir_okay=False, help="The program it runs; copied into the board's folder."),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Board folder to write (default: your boards folder, where the Lab finds it)."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace a board.yaml that exists."),
+) -> None:
+    """Read a board from its design files and save it as a board of the Lab."""
+    import tempfile
+    from .boardkit import importers, library, spec
+    with tempfile.TemporaryDirectory(prefix="embeddyn-board-") as work:
+        path = Path(source).expanduser()
+        try:
+            draft = importers.from_path(path, Path(work), mcu, platform) if path.exists() else importers.from_renode(source)
+            raw, files = draft.raw, dict(draft.files)
+            if board_id:
+                raw["id"] = board_id
+            if firmware:
+                raw["firmware"], files[firmware.name] = firmware.name, firmware
+            if photo:
+                sized = raw.get("size") or (0, 0)
+                made = importers.straighten_photo(photo, Path(work) / "photo.jpg", *(float(v) for v in sized))
+                raw["photo"], files["photo.jpg"] = "photo.jpg", Path(work) / "photo.jpg"
+                raw.setdefault("size", made["size"])
+            folder = output or library.boards_dir() / str(raw["id"])
+            if (folder / spec.FILE).exists() and not overwrite:
+                raise typer.BadParameter(f"{folder / spec.FILE} exists: choose --id or --output, or pass --overwrite")
+            folder, built = library.save(raw, files, folder)
+        except (spec.BoardError, ValueError, LookupError, OSError) as error:
+            typer.echo(f"error: {error}", err=True)
+            raise typer.Exit(1) from None
+    _show_findings([*draft.findings, *(f for f in built.findings if f not in draft.findings)])
+    typer.echo(f"{built.board.name}: {folder / spec.FILE}")
+    typer.echo(f"next: embeddyn mechatronics board check {folder}   (or edit it in the Lab: + Board...)")
+
+
+@board_app.command("new")
+def board_new(
+    mcu: str = typer.Argument(..., help="The microcontroller, e.g. STM32F411CEU6."),
+    name: str = typer.Option("My board", "--name", help="What the board is called."),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Board folder to write (default: your boards folder)."),
+) -> None:
+    """Start a board.yaml with one LED and one button to fill in."""
+    from .boardkit import chips, library, spec
+    found = chips.find(mcu)
+    if found is None:
+        typer.echo(f"error: Renode has no chip called {mcu} (see `board list --chips ...`)", err=True)
+        raise typer.Exit(1)
+    chip, board_id = chips.load(found[0]), spec.identifier(name)
+    port = next(iter(chip.names("gpio")), "gpio")
+    raw = {"id": board_id, "name": name, "mcu": mcu, "platform": found[0], "size": [80, 50], "parts": [
+        {"id": "led1", "kind": "led", "label": "LED 1", "pin": f"{port} 0", "color": "green", "at": [12, 10]},
+        {"id": "button1", "kind": "button", "label": "Button 1", "pin": f"{port} 1", "at": [12, 25]}]}
+    folder = output or library.boards_dir() / board_id
+    if (folder / spec.FILE).exists():
+        raise typer.BadParameter(f"{folder / spec.FILE} exists")
+    try:
+        folder, built = library.save(raw, None, folder)
+    except spec.BoardError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    _show_findings(built.findings)
+    typer.echo(str(folder / spec.FILE))
+
+
+@board_app.command("check")
+def board_check(
+    board: str = typer.Argument(..., help="A board folder, its board.yaml, or a board's id."),
+    firmware: Optional[Path] = typer.Option(None, "--firmware", exists=True, dir_okay=False, help="Run this program instead of the board's own."),
+    seconds: float = typer.Option(1.0, "--seconds", min=0.001, help="Virtual time to run the firmware for."),
+    as_json: bool = typer.Option(False, "--json", help="Print everything as JSON."),
+) -> None:
+    """Load the board in Renode, ask every part for an answer and start its firmware."""
+    from .boardkit import check, library, spec
+    try:
+        built = library.load(_board_folder(board))
+    except spec.BoardError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    result = check.run(built.board, firmware, seconds)
+    failed = not result["ok"] or bool(built.errors)
+    if as_json:
+        typer.echo(json.dumps({**result, "findings": built.findings}, indent=2))
+        raise typer.Exit(1 if failed else 0)
+    _show_findings(built.findings)
+    typer.echo(f"Renode: {result['error']}" if result["error"] else f"Renode: ok, {len(result['parts'])} signals answer")
+    for line in result["console"]:
+        typer.echo(f"  | {line}")
+    raise typer.Exit(1 if failed else 0)
+
+
 cluster_app = typer.Typer(name="cluster", help="Run one co-simulation across several machines and their GPUs (gRPC nodes).",
                           no_args_is_help=True)
 mechatronics_app.add_typer(cluster_app)

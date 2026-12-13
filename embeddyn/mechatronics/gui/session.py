@@ -41,6 +41,7 @@ class RunSession:
         self._resume.set()
         self._stop = threading.Event()
         self._orchestrator = None
+        self._sound = None
         self._thread = threading.Thread(target=self._run, name=f"embeddyn-lab-{self.id}", daemon=True)
 
     # control ---------------------------------------------------------------
@@ -122,6 +123,23 @@ class RunSession:
             except KeyError:
                 continue
         raise LookupError(f"no display publishes {signal}")
+
+    @property
+    def sound(self):
+        if self._sound is None:
+            raise LookupError("the run has not started")
+        return self._sound
+
+    def audio(self, signal: str, start: int, gain: float = 1.0):
+        """(sample rate, number of the first sample, samples) that the speaker on ``signal`` plays."""
+        with self._lock:
+            rows = self.dict_rows
+        return self.sound.audio(signal, start, rows, gain)
+
+    def audio_wav(self, signal: str, gain: float = 1.0) -> bytes:
+        with self._lock:
+            rows = list(self.dict_rows)
+        return self.sound.wav(signal, rows, gain)
 
     def inject(self, topic: str, payload: Any, period: float = 0.0, count: int = 0) -> dict[str, Any]:
         """Send an event into the running simulation (a CAN frame, a radio packet...).
@@ -214,9 +232,14 @@ class RunSession:
             self.units = {name: signal.unit for name, signal in project.signals.items()}
             self.log.append(f"building adapters for {', '.join(project.simulator_instances()) or 'no instances'}"
                             + (" (mock hardware)" if self.mock else ""))
+            from .sound import Sound
+            sound = Sound(project, self.graph)           # before the adapters: it joins speakers to their pins
+            self.log.extend(sound.notes)
             adapters = build_adapters(project, mock=self.mock)
             orchestrator = CoSimulationOrchestrator(project, adapters)
             orchestrator.forced = self.forced            # shared dict: live controls apply at the next step
+            sound.attach({name: a for name, a in orchestrator.adapters.items()})
+            self._sound = sound
             self._orchestrator = orchestrator
             generator = orchestrator.iterate()
             self.log.append("starting simulators")
@@ -227,6 +250,7 @@ class RunSession:
                     self.status = "running" if self._resume.is_set() else "paused"
                     self.log.append(f"running {project.duration_seconds:g} s at {project.step_seconds:g} s steps")
                 self._emit(row)
+                sound.step(self.forced)
                 self._pump_injections(float(row["time"]))
                 if self._stop.is_set():
                     break

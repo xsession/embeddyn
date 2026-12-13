@@ -4,4 +4,22 @@
 // OLED 128x96 (SSD1329): its picture
 oledFrame: Video.DisplayFrame @ sysbus 0xF0000000
     source: oled
-    tint: 0xFFD24A
+    tint: 0xFFFFFF
+
+// the SRAM's bit-band alias; a loop that waits on a flag lets virtual time pass
+bitbandWait: Miscellaneous.WaitLoopBitBand @ sysbus <0x22000000, +0x2000000>
+    peripheralBase: 0x20000000
+
+// reset, SW1: write 1 to press it
+resetButton: Miscellaneous.ResetButton @ sysbus 0xF0A00000
+
+// how bright the dimmed LEDs are
+ledGlow: Miscellaneous.LedGlow @ sysbus 0xF0D00000
+    leds: "gpioPortG 2 + pwm 0"
+
+// a muted PWM module rests
+pwmIdle: Timers.PwmIdle @ none
+    pwm: pwm
+
+// the CAN connector: frames to and from the Lab's bus
+extcan: CAN.CANExternalControlBus @ sysbus

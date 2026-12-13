@@ -66,6 +66,11 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         "spi": list(options.get("spi") or []),
         "displays": list(options.get("displays") or []),
         "network": path("network"),
+        "advance_immediately": bool(options.get("advance_immediately", True)),
+        "speakers": [{**spec, "wav": str(project.resolve(spec["wav"]))} if spec.get("wav") else dict(spec)
+                     for spec in options.get("speakers") or []],
+        "microphones": [{**spec, "path": str(project.resolve(spec["path"]))} if spec.get("path") else dict(spec)
+                        for spec in options.get("microphones") or []],
     }
 
 

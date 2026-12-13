@@ -96,6 +96,8 @@ from .renode_api import GpioEvent, RenodeExternalControl
 from ..spi_devices import SpiDevice, create_device
 from .renode_api_v2 import CanFrame, RenodeMessageClient
 from .renode_display import DisplayGrabber
+from .renode_sound import MicrophoneFeed, SpeakerTap, attach_commands
+from ..sound import Microphone, Track
 
 
 @dataclass
@@ -135,7 +137,11 @@ OUTPUT_PROPERTIES = {"gpio_duty", "gpio_pulse_width", "gpio_state", "sysbus", "r
 INPUT_PROPERTIES = {"adc", "gpio", "sysbus"}
 DEFAULT_RENODE_ARGS = ("--disable-gui", "--console", "--plain")
 # Monitor messages that mean the startup script failed and the server will never open.
-STARTUP_ERROR_MARKERS = ("There was an error executing command", "Could not find file", "Error E")
+STARTUP_ERROR_MARKERS = ("Errors during compilation", "There was an error executing command", "Could not find file", "Error E")
+
+
+def _on_bus(peripheral: str) -> str:
+    return peripheral if peripheral.startswith("sysbus.") else f"sysbus.{peripheral}"
 
 
 def _int(value: Any) -> int:
@@ -335,12 +341,16 @@ class RenodeAdapter(SimulatorAdapter):
         spi: list[dict[str, Any]] | None = None,
         displays: list[dict[str, Any]] | None = None,
         network: str | None = None,
+        speakers: list[dict[str, Any]] | None = None,
+        microphones: list[dict[str, Any]] | None = None,
+        advance_immediately: bool = True,
     ) -> None:
         self.host, self.port, self.timeout = host, int(port), float(timeout)
         self.machine = machine
         self.bindings_path = bindings
         self.inline_bindings = inline_bindings or []
         self.launch = bool(launch)
+        self.advance_immediately = bool(advance_immediately)
         self.script = script
         self.firmware = firmware
         self.variables = dict(variables or {})
@@ -369,6 +379,9 @@ class RenodeAdapter(SimulatorAdapter):
         self._faults: Any = None                     # a FaultInjector with frame faults, if any
         self.spi = [_parse_spi(spec) for spec in spi or []]
         self.displays = [DisplayGrabber.from_spec(dict(spec)) for spec in displays or []]
+        self.speakers = [SpeakerTap.from_spec(dict(spec), index) for index, spec in enumerate(speakers or [])]
+        self.microphones = [MicrophoneFeed.from_spec(dict(spec), index) for index, spec in enumerate(microphones or [])]
+        self._sound_folder: tempfile.TemporaryDirectory | None = None
         self._spi_devices: list[SpiDevice] = []
         # a multi-drop UART network (uartnet.py): every node in this Renode, the line's frames as events
         self.network = None
@@ -393,6 +406,17 @@ class RenodeAdapter(SimulatorAdapter):
     # ------------------------------------------------------------------ lifecycle
     def prepare(self, context: Mapping[str, Any]) -> None:
         self.bindings = load_renode_bindings(self.bindings_path, self.machine, self.inline_bindings)
+        for tap in self.speakers:                        # without a source: the pin its signal is bound to
+            pin = next((b for b in self.bindings if b.signal == tap.signal and b.property.startswith("gpio_")), None)
+            if not tap.source and pin is not None:
+                tap.source, tap.machine = f"{_on_bus(pin.peripheral)} {_int(pin.opt('pin'))}", pin.machine
+        for feed in self.microphones:                    # the same for an ADC channel, which the microphone takes over
+            channel = next((b for b in self.bindings if b.signal == feed.signal and b.property == "adc"), None)
+            if channel is None:
+                continue
+            if not feed.target:
+                feed.target, feed.machine = f"{_on_bus(channel.peripheral)} {_int(channel.opt('channel'))}", channel.machine
+            self.bindings = [b for b in self.bindings if b is not channel]
 
     def launch_command(self) -> list[str]:
         if self.network is not None:
@@ -415,7 +439,13 @@ class RenodeAdapter(SimulatorAdapter):
             if not str(key).isidentifier() or any(ch in str(value) for ch in ';"\n'):
                 raise ValueError(f"invalid Renode variable {key!r}={value!r}")
             prefix += f'${key}="{value}"; '
-        monitor = f'{prefix}include @{script}; emulation CreateExternalControlServer "{self.server_name}" {self.port}'
+        sound = ""
+        if self.speakers or self.microphones:
+            self._sound_folder = tempfile.TemporaryDirectory(prefix="embeddyn-sound-")
+            sound = attach_commands(self.speakers, self.microphones, Path(self._sound_folder.name), self.machine or "") + "; "
+        # embeddyn paces the run; Renode must not wait for the wall clock on top
+        pace = "emulation SetGlobalAdvanceImmediately true; " if self.advance_immediately else ""
+        monitor = f'{prefix}include @{script}; {sound}{pace}emulation CreateExternalControlServer "{self.server_name}" {self.port}'
         for uart in self.uarts:
             monitor += (f'; emulation CreateServerSocketTerminal {uart.port} "{uart.name}" false'
                         f'; connector Connect {uart.peripheral} {uart.name}')
@@ -470,7 +500,13 @@ class RenodeAdapter(SimulatorAdapter):
             self._spi_devices.append(device)
             self.client.spi_register(spec["machine"] or self.machine or "", spec["peripheral"],
                                      device.transmit, device.finish)
+        for device in (*self.speakers, *self.microphones):
+            device.connect(self._reader(device))
         self._apply_inputs(initial_signals)
+
+    def _reader(self, device: SpeakerTap | MicrophoneFeed):
+        machine = device.machine or self.machine or ""
+        return lambda address: self.client.bus_read(machine, address, 4)
 
     def attach_faults(self, injector: Any) -> None:
         """Frame faults for the UARTs' and the CAN bus's signals (called by the orchestrator)."""
@@ -539,10 +575,21 @@ class RenodeAdapter(SimulatorAdapter):
         for tracker in self._duty.values():
             tracker.high_us, tracker.last_us = 0, start_us
         self._window = (start_us, target_us)
+        levels = {}
+        for feed in self.microphones:
+            machine = feed.machine or self.machine or ""
+            levels[feed.signal] = feed.supply((target_us - self._origin_us) / 1_000_000,
+                                              lambda address, value: self.client.bus_write(machine, address, value),
+                                              lambda address, data: self.client.bus_write_bytes(machine, address, data))
         if interval:
             self.client.run_for(interval)
         self._now_us = target_us
         outputs = self._read_outputs(start_us, target_us)
+        for tap in self.speakers:
+            machine = tap.machine or self.machine or ""
+            levels[tap.signal] = tap.collect(self._reader(tap),
+                                             lambda address, count: self.client.bus_read_bytes(machine, address, count))
+        outputs.update({signal: level for signal, level in levels.items() if signal not in outputs})
         diagnostics: dict[str, Any] = {"renode_time_us": target_us, "run_for_us": interval}
         if self.uarts:
             diagnostics["events"] = self._drain_uarts((target_us - self._origin_us) / 1_000_000)
@@ -587,6 +634,20 @@ class RenodeAdapter(SimulatorAdapter):
                 return display.png()
         raise KeyError(f"no display {name_or_signal!r}")
 
+    def audio_track(self, name_or_signal: str) -> Track:
+        """What a speaker (by name or signal) has played so far."""
+        for tap in self.speakers:
+            if name_or_signal in (tap.name, tap.signal):
+                return tap.track
+        raise KeyError(f"no speaker {name_or_signal!r}")
+
+    def microphone(self, name_or_signal: str) -> Microphone:
+        """The source a microphone (by name or signal) hears."""
+        for feed in self.microphones:
+            if name_or_signal in (feed.name, feed.signal):
+                return feed.source
+        raise KeyError(f"no microphone {name_or_signal!r}")
+
     def _can_events(self) -> list[dict[str, Any]]:
         """Frames the firmware sent this step: on its signal topic, or on the shared bus's input topic."""
         topic = str(self.can.get("publish") or self.can.get("signal", "can"))
@@ -620,6 +681,10 @@ class RenodeAdapter(SimulatorAdapter):
                 continue
 
     def stop(self) -> None:
+        for tap in self.speakers:
+            if tap.wav and len(tap.track):
+                Path(tap.wav).parent.mkdir(parents=True, exist_ok=True)
+                Path(tap.wav).write_bytes(tap.track.wav())
         for uart in self.uarts:
             if uart.sock is not None:
                 uart.sock.close()
@@ -633,6 +698,9 @@ class RenodeAdapter(SimulatorAdapter):
         if self._log_handle is not None:
             self._log_handle.close()
             self._log_handle = None
+        if self._sound_folder is not None:
+            self._sound_folder.cleanup()
+            self._sound_folder = None
 
     def capabilities(self) -> dict[str, bool]:
         return {"deterministic_step": True, "variable_step": True, "checkpoint": False,

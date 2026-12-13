@@ -1,6 +1,8 @@
 // Virtual instruments (observers) and live controls (sources) in the dock.
 import { api, data, emit, formatValue, on, signalUnit, signalValue, state, TRACE_COLORS } from './store.js';
 import { updateValues } from './schematic.js';
+import { boardCard } from './boardpanel.js';
+import { microphoneCard, speakerCard } from './sound.js';
 
 const grid = document.getElementById('instrument-grid');
 const empty = document.getElementById('instrument-empty');
@@ -295,6 +297,9 @@ function buildCard(node) {
   }
   if (kind === 'serial_monitor') return serialCard(node);
   if (kind === 'display') return displayCard(node);
+  if (kind === 'board_panel') return boardCard(node, setControl, header);
+  if (kind === 'speaker') return speakerCard(node, header, setting);
+  if (kind === 'microphone') return microphoneCard(node, header);
   if (kind === 'slider') return sliderCard(node);
   if (kind === 'switch') return switchCard(node);
   return null;

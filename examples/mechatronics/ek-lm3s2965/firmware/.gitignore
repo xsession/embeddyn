@@ -1,0 +1,3 @@
+# Firmware read from a board, or built from TI sources: yours to keep, not ours to publish.
+*
+!.gitignore
