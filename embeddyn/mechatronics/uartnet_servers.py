@@ -307,6 +307,7 @@ class Coordinator:
         self.processes: list[subprocess.Popen] = []
         self.names = {n.id: n.name for n in spec.nodes}
         self.steps = 0
+        self.latest: dict[int, int] = {}                     # node -> time of its last byte
         self.error: str | None = None
 
     @property
@@ -376,6 +377,12 @@ class Coordinator:
             except (OSError, ValueError):
                 sock.close()
 
+    def _in_order(self, at: int, node: int, value: int) -> tuple[int, int, int]:
+        """A node's bytes arrive in the order it sent them, but one sent right at a sync point can carry a time a few
+        microseconds after the next one's: its time never runs backwards, or sorting by time would swap the two."""
+        at = self.latest[node] = max(at, self.latest.get(node, 0))
+        return at, node, value
+
     def step(self) -> list[tuple[int, int, int]]:
         """One quantum: every shard's bytes in, the others' bytes out. Returns the quantum's bytes, in time order."""
         per_server: list[list[tuple[int, int, int]]] = []
@@ -383,7 +390,7 @@ class Coordinator:
             sock = self.bridges[server.name]
             count = struct.unpack("<I", _read_exact(sock, 4))[0]
             data = _read_exact(sock, count * _ITEM.size) if count else b""
-            per_server.append([_ITEM.unpack_from(data, i * _ITEM.size) for i in range(count)])
+            per_server.append([self._in_order(*_ITEM.unpack_from(data, i * _ITEM.size)) for i in range(count)])
         for index, server in enumerate(self.servers):
             others = sorted((item for j, items in enumerate(per_server) if j != index for item in items),
                             key=lambda item: item[0])

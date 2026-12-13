@@ -146,6 +146,25 @@ def test_a_lost_server_ends_the_run_with_an_error(spec, tmp_path):
 APP = uartnet.Path(__file__).resolve().parents[2] / "examples" / "mechatronics" / "firmware" / "mspm0c1104-uartnet"
 
 
+def test_bytes_of_a_node_keep_their_order_when_their_times_do_not(spec):
+    """Renode stamps a byte sent right at a sync point later than the one after it."""
+    servers = us.parse_servers([{"name": "a", "nodes": 3}, {"name": "b"}], spec.nodes)
+    coordinator = us.Coordinator(spec, servers)
+    ends = {s.name: socket.socketpair() for s in servers}
+    try:
+        coordinator.bridges = {name: pair[0] for name, pair in ends.items()}
+        items = [(124900, 1, 0x7E), (124895, 1, 0x04), (124987, 1, 0x01)]
+        ends["a"][1].sendall(struct.pack("<I", len(items)) + b"".join(us._ITEM.pack(*i) for i in items))
+        ends["b"][1].sendall(struct.pack("<I", 0))
+        assert [value for _, _, value in coordinator.step()] == [0x7E, 0x04, 0x01]
+        assert ends["b"][1].recv(64) == struct.pack("<I", 3) + b"\x7e\x04\x01"
+    finally:
+        coordinator.listener.close()
+        for pair in ends.values():
+            for end in pair:
+                end.close()
+
+
 @pytest.mark.skipif(not uartnet.devboards.renode_executable() or not (APP / "build" / "lp_mspm0c1104.elf").is_file(),
                     reason="needs Renode and the built mspm0c1104-uartnet firmware")
 def test_eight_nodes_on_two_servers_talk_like_on_one(tmp_path):
