@@ -151,6 +151,24 @@ def _models(wiring: Wiring) -> tuple[str, dict[str, str]]:
     return text.strip(), paths
 
 
+def plain(raw: dict[str, Any]) -> dict[str, Any]:
+    """A picture of a board whose chip is not known yet: every part where it sits, as a box."""
+    shapes = list(raw.get("drawing") or [])
+    for part in raw.get("parts") or []:
+        kind = KINDS.get(part.get("kind"))
+        if kind is None or not part.get("at"):
+            continue
+        w, h = part.get("size") or kind.size
+        shapes.append({"type": "body", "x": part["at"][0], "y": part["at"][1], "w": w, "h": h, "part": part.get("id"),
+                       "label": part.get("label") or part.get("id"), "style": part.get("look", "chip"), "dead": kind.id != "picture",
+                       **({"turn": part["turn"]} if part.get("turn") else {})})
+    width, height = raw["size"]
+    extent = [(s["x"] + s.get("w", 0) / 2, s["y"] + s.get("h", 0) / 2) for s in shapes if "x" in s]
+    return {"name": raw.get("name") or "", "width": max([width, *(x + 2 for x, _ in extent)]), "height": max([height, *(y + 2 for _, y in extent)]),
+            "board": [width, height], "color": raw.get("color") or GREEN_PCB, "shapes": shapes,
+            **({"outline": raw["outline"]} if raw.get("outline") else {})}
+
+
 def build(raw: dict[str, Any], folder: Path) -> Built:
     """The dev board a description stands for. ``folder`` is where its scripts go (and its photo and firmware are)."""
     raw = arrange(raw)

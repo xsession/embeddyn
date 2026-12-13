@@ -2,12 +2,14 @@
 // displays, LEDs, buttons, knobs and motors live. Pressing a button moves the board's own push-button part, so both stay
 // in step. The board editor (boardbuilder.js) draws with the same shapes.
 import { api, data, emit, signalValue, state } from './store.js';
+import { showDocuments } from './boarddocs.js';
 import { audioContext, speakerNode } from './sound.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const ENDED = ['done', 'stopped', 'error'];
 const HOLD = 0.08;            // seconds of simulated time a press lasts at least: firmware debounces
 let menuOf = null;            // the board shown large
+const spaceOf = new Set();    // the boards shown in three dimensions
 
 function el(tag, attrs = {}, ...children) {
   const e = document.createElementNS(NS, tag);
@@ -58,6 +60,22 @@ const STATIC = {
     }
     return g;
   },
+  header(s) {                  // pins, sockets or bare holes; x, y: the first one's middle
+    const g = el('g'), w = s.columns * 2.54, h = s.rows * 2.54;
+    if (s.style !== 'holes') g.append(el('rect', { x: s.x - 1.27, y: s.y - 1.27, width: w, height: h, fill: '#17181a', stroke: '#3a3d41', 'stroke-width': 0.2 }));
+    for (let i = 0; i < s.columns; i++) for (let k = 0; k < s.rows; k++) {
+      const x = s.x + i * 2.54, y = s.y + k * 2.54;
+      g.append(s.style === 'holes' ? STATIC.pad({ x, y }) : el('rect', { x: x - 0.35, y: y - 0.35, width: 0.7, height: 0.7, fill: s.style === 'socket' ? '#050506' : '#d3a543', stroke: s.style === 'socket' ? '#55585c' : null, 'stroke-width': 0.12 }));
+    }
+    return g;
+  },
+  plug: (s) => el('rect', { x: s.x - s.w / 2, y: s.y - s.h / 2, width: s.w, height: s.h, rx: 0.4, fill: '#c4c8cc', stroke: '#84878a', 'stroke-width': 0.2 }),
+  key(s) {                     // a button the program does not see, such as reset
+    const k = Math.min(s.w, s.h) / 6.2, g = el('g', {}, title(s));
+    g.append(el('rect', { x: s.x - s.w / 2, y: s.y - s.h / 2, width: s.w, height: s.h, rx: 0.4 * k, fill: '#c4c8cc', stroke: '#84878a', 'stroke-width': 0.2 }), el('circle', { cx: s.x, cy: s.y, r: 1.75 * k, fill: '#26282c' }));
+    return g;
+  },
+  lamp: (s) => el('g', {}, title(s), el('rect', { x: s.x - s.w / 2, y: s.y - s.h / 2, width: s.w, height: s.h, fill: '#e8e2c4', stroke: '#c9ccd0', 'stroke-width': 0.3 })),
 };
 
 
@@ -181,7 +199,8 @@ export function drawBoard(panel, photo = true) {
     svg.append(el('clipPath', { id }, edge({})), el('image', { href: panel.photo, x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', 'clip-path': `url(#${id})`, class: 'board-photo' }));
   }
   const live = [];
-  for (const s of panel.shapes) {
+  for (const [index, s] of panel.shapes.entries()) {
+    if (s.in_photo && panel.photo && photo) continue;     // drawn for its height only: the photo shows it
     const made = LIVE[s.type] ? LIVE[s.type](s) : { g: STATIC[s.type]?.(s) };
     if (!made.g) continue;
     svg.append(made.g);
@@ -189,7 +208,7 @@ export function drawBoard(panel, photo = true) {
       const side = s.turn && s.turn % 180 ? s.w : s.h;
       svg.append(text({ x: s.x, y: s.y - side / 2 - (s.type === 'display' ? 1.7 : s.type === 'button' ? 2 : 1), text: s.label, size: 1.9, fill: '#e9efe9' }));
     }
-    live.push({ ...s, ...made });
+    live.push({ ...s, ...made, index });
   }
   return { svg, live };
 }
@@ -207,7 +226,14 @@ export function boardCard(node, setControl, header) {
   const body = document.createElement('div');
   body.className = 'card-body board-body';
   const sound = document.createElement('button');          // the board's own speaker, also while the board is large
-  root.append(header(node, info, sound, large), body);
+  const solid = document.createElement('button');          // the same board in three dimensions
+  solid.textContent = '3-D';
+  solid.title = 'Show the board in three dimensions: drag to turn it, wheel to zoom, shift-drag to move';
+  const papers = document.createElement('button');
+  papers.textContent = 'Datasheets';
+  papers.title = 'Fetch and show the manual of this board and the datasheets of its chips';
+  papers.addEventListener('click', () => showDocuments(node.settings.board, root, papers));
+  root.append(header(node, info, sound, papers, solid, large), body);
   if (!panel) { body.textContent = `No picture of the board "${node.settings.board}".`; return { root, draw: () => {} }; }
 
   const signalOf = (name) => node.ports.find((p) => p.name === name)?.signal;
@@ -269,6 +295,10 @@ export function boardCard(node, setControl, header) {
     shape.g.addEventListener('wheel', (e) => { e.preventDefault(); turn(shape, -Math.sign(e.deltaY) * 0.02); }, { passive: false });
   };
 
+  const flip = (signal) => {
+    const source = sourceOf(signalOf(signal));
+    if (source) setControl(source, Number(Number(source.settings.value) === Number(source.settings.on) ? source.settings.off : source.settings.on));
+  };
   for (const s of live) {
     if (s.type === 'led') leds.push(s);
     else if (s.type === 'display') screens.push({ ...s, key: null, order: 0, shownOrder: 0 });
@@ -285,15 +315,44 @@ export function boardCard(node, setControl, header) {
         s.g.replaceWith(g);
         g.append(name, s.g);
       }
-      g.addEventListener('click', () => {
-        const source = sourceOf(signalOf(signal));
-        if (source) setControl(source, Number(Number(source.settings.value) === Number(source.settings.on) ? source.settings.off : source.settings.on));
-      });
+      g.addEventListener('click', () => flip(signal));
       if (s.type === 'slide') moving.push(s);
     } else if (s.type === 'knob' || s.type === 'sensor') { handle(s); moving.push(s); }
     else if (['rgbled', 'servo', 'motor', 'stepper', 'relay', 'speaker'].includes(s.type)) moving.push(s);
   }
   body.append(svg);
+
+  let space = null;                                        // the 3-D view while it is shown
+  const inSpace = async (on) => {
+    space?.view?.dispose(); space?.canvas.remove(); space = null;
+    svg.style.display = on ? 'none' : '';
+    solid.textContent = on ? '2-D' : '3-D';
+    if (on) spaceOf.add(node.id); else spaceOf.delete(node.id);
+    if (!on) return;
+    const canvas = document.createElement('canvas'), mine = { canvas, view: null };
+    canvas.className = 'board-space';
+    body.append(canvas);
+    space = mine;
+    try {
+      const [{ boardView }, model] = await Promise.all([import('./board3d.js'), api(`board-3d?board=${encodeURIComponent(node.settings.board)}`)]);
+      if (space !== mine) return;
+      mine.view = boardView(canvas, panel, model);
+    } catch (error) { emit('error', error); return; }
+    let held = null;
+    canvas.addEventListener('mousedown', (e) => {
+      const n = mine.view.hit(e), button = buttons.find((b) => b.index === n), other = live.find((s) => s.index === n);
+      root.focus({ preventScroll: true });
+      if (button) { held = button; press(button); } else if (other && (other.toggle || other.type === 'slide')) flip(other.toggle || other.signal); else return;
+      e.stopImmediatePropagation(); e.preventDefault();
+    }, true);
+    window.addEventListener('mouseup', () => { if (held) { release(held); held = null; } });
+    canvas.addEventListener('wheel', (e) => {
+      const s = live.find((shape) => shape.index === mine.view.hit(e));
+      if (s && (s.type === 'knob' || s.type === 'sensor')) { e.stopImmediatePropagation(); e.preventDefault(); turn(s, -Math.sign(e.deltaY) * 0.02); }
+    }, { capture: true, passive: false });
+  };
+  solid.addEventListener('click', () => inSpace(!space));
+  if (spaceOf.has(node.id)) inSpace(true);
 
   const byKey = (e) => buttons.find((b) => b.key && b.key === e.key);
   root.addEventListener('keydown', (e) => {
@@ -315,12 +374,14 @@ export function boardCard(node, setControl, header) {
 
   return { root, draw: () => {
     const session = state.session, running = !!session && !ENDED.includes(session.status), now = data.now();
+    const now3d = {};
     sound.textContent = speaker()?.settings.muted ? '🔇' : '🔊';
     for (const led of leds) {
       const value = led.state === 'power' ? Number(running) : led.signal ? Number(signalValue(signalOf(led.signal))) || 0 : 0;
       const lit = value > 0.03;                  // a dimmed LED reports its duty; the eye sees roughly the square root
       led.glow.setAttribute('opacity', lit ? 0.75 * Math.sqrt(Math.min(1, value)) : 0);
       led.dot.setAttribute('fill', lit ? led.color : '#e8e2c4');
+      now3d[led.index] = { lit: lit ? Math.sqrt(Math.min(1, value)) : 0, color: led.color };
     }
     const value = (name) => Number(signalValue(signalOf(name))) || 0;
     for (const s of moving) {
@@ -329,41 +390,53 @@ export function boardCard(node, setControl, header) {
         const part = (c) => (s.signals[c] ? Math.sqrt(Math.min(1, value(s.signals[c]))) : 0), [r, g, b] = ['red', 'green', 'blue'].map(part), top = Math.max(r, g, b);
         const color = top > 0.17 ? `rgb(${[r, g, b].map((x) => Math.round((255 * x) / top)).join(',')})` : '#e8e2c4';
         s.dot.setAttribute('fill', color); s.glow.setAttribute('fill', color); s.glow.setAttribute('opacity', top > 0.17 ? 0.7 * top : 0);
+        now3d[s.index] = { lit: top > 0.17 ? top : 0, color };
       } else if (s.type === 'servo') {
         const angle = value(s.signal);
         s.horn.setAttribute('transform', `rotate(${angle - (s.range || 180) / 2} ${s.hub[0]} ${s.hub[1]})`); s.value.textContent = `${angle.toFixed(0)}°`;
+        now3d[s.index] = { angle: angle - (s.range || 180) / 2 };
       } else if (s.type === 'motor') {
         const rpm = value(s.signal), wall = performance.now(), dt = Math.min(0.1, (wall - (s.wall || wall)) / 1000);
         s.wall = wall; s.angle = ((s.angle || 0) + Math.max(-720, Math.min(720, rpm * 6)) * dt) % 360;
         s.rotor.setAttribute('transform', `rotate(${s.angle} ${s.x} ${s.y})`); s.value.textContent = `${rpm.toFixed(0)} rpm`;
+        now3d[s.index] = { angle: s.angle };
       } else if (s.type === 'stepper') {
         const angle = value(s.signal);
         s.shaft.setAttribute('transform', `rotate(${angle} ${s.x} ${s.y})`); s.value.textContent = `${angle.toFixed(1)}°`;
-      } else if (s.type === 'relay') s.arm.setAttribute('y2', value(s.signal) > 0.5 ? s.shut : s.open);
+        now3d[s.index] = { angle };
+      } else if (s.type === 'relay') { s.arm.setAttribute('y2', value(s.signal) > 0.5 ? s.shut : s.open); now3d[s.index] = { lit: Number(value(s.signal) > 0.5), color: '#ff3b30' }; }
       else if (s.type === 'speaker') {
         const loud = Math.abs(value(s.signal)) > 0.001;
         s.waves.forEach((w, k) => w.setAttribute('opacity', loud ? 0.7 - 0.3 * k : 0));
-      } else if (s.type === 'slide') s.knob.setAttribute('transform', source && Number(source.settings.value) === Number(source.settings.on) ? `translate(${s.travel} 0)` : '');
+      } else if (s.type === 'slide') {
+        const on = !!source && Number(source.settings.value) === Number(source.settings.on);
+        s.knob.setAttribute('transform', on ? `translate(${s.travel} 0)` : '');
+        now3d[s.index] = { on };
+      }
       else if (source) {
         const { minimum = 0, maximum = 1 } = source.settings, v = Number(source.settings.value) || 0;
         s.value.textContent = `${Number(v.toPrecision(4))} ${({ degC: '°C' })[s.unit] ?? s.unit ?? ''}`;
-        s.mark?.setAttribute('transform', `rotate(${s.endless ? v * 18 : -135 + (270 * (v - minimum)) / (maximum - minimum || 1)} ${s.x} ${s.y})`);
+        const angle = s.endless ? v * 18 : -135 + (270 * (v - minimum)) / (maximum - minimum || 1);
+        s.mark?.setAttribute('transform', `rotate(${angle} ${s.x} ${s.y})`);
+        now3d[s.index] = { angle };
       }
     }
     for (const button of buttons) {
       const source = sourceOf(signalOf(button.signal));
       const down = button.down || (source && Number(source.settings.value) === Number(source.settings.on));
+      now3d[button.index] = { down };
       button.cap.setAttribute('r', button.r * (down ? 0.83 : 1));
       button.cap.setAttribute('fill', down ? '#c9b98c' : '#efe3c2');
     }
     for (const screen of screens) {
+      now3d[screen.index] = { image: session ? screen.frame : null };
       const signal = signalOf(screen.signal);
       let last = null;
       for (let i = data.events.length - 1; i >= 0 && signal; i--) {
         const e = data.events[i];
         if (e.topic === signal && e.time_seconds <= now + 1e-9) { last = e; break; }
       }
-      if (!last || !session) { screen.shown.removeAttribute('href'); screen.key = null; info.textContent = 'no frame yet'; continue; }
+      if (!last || !session) { screen.shown.removeAttribute('href'); screen.key = null; screen.frame = null; info.textContent = 'no frame yet'; continue; }
       const p = last.payload || {}, key = `${session.session}:${p.frame}`;
       info.textContent = `${p.width}×${p.height} · t ${last.time_seconds.toFixed(1)} s`;
       if (key === screen.key) continue;
@@ -371,8 +444,9 @@ export function boardCard(node, setControl, header) {
       const url = `/api/display?session=${encodeURIComponent(session.session)}&signal=${encodeURIComponent(signal)}&f=${p.frame}`;
       const order = ++screen.order;
       const next = new Image();                   // swap when it is there, so the screen does not blink
-      next.onload = () => { if (order > screen.shownOrder) { screen.shownOrder = order; screen.shown.setAttribute('href', url); } };
+      next.onload = () => { if (order > screen.shownOrder) { screen.shownOrder = order; screen.shown.setAttribute('href', url); screen.frame = next; } };
       next.src = url;
     }
+    space?.view?.draw(now3d);
   } };
 }

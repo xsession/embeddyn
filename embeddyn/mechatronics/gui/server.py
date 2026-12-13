@@ -290,6 +290,19 @@ def make_handler(state: LabState):
                 if url.path == "/api/board":
                     from . import boards
                     return self._json(boards.open_board(query.get("id", "")))
+                if url.path == "/api/board-search":
+                    from . import boards
+                    return self._json(boards.search(query.get("q", "")))
+                if url.path == "/api/board-progress":
+                    from . import boards
+                    return self._json(boards.progress())
+                if url.path == "/api/board-document":
+                    from ..boardkit import documents
+                    pdf = documents.inside(query.get("file", ""))
+                    return self._send(200, pdf.read_bytes(), "application/pdf", {"Content-Disposition": f"inline; filename*=UTF-8''{quote(pdf.name)}"})
+                if url.path == "/api/board-3d":
+                    from . import boards
+                    return self._json(boards.solid_of(query.get("board", "")))
                 if url.path == "/api/board-photo":
                     from . import boards
                     picture = boards.photo_file(query.get("board", ""))
@@ -585,6 +598,14 @@ def make_handler(state: LabState):
         def _post_board_import(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import boards
             return boards.import_board(body)
+
+        def _post_board_fetch(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            return boards.fetch(body)
+
+        def _post_board_datasheets(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            return boards.datasheets(body)
 
         def _post_board_photo(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import boards

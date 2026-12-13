@@ -38,14 +38,22 @@ class Chip:
         ports = self.names("gpio")
         explicit = re.match(r"^(?:sysbus\.)?([A-Za-z_]\w*?)[ .@:](\d+)$", name)
         explicit = explicit or re.match(r"^(?:sysbus\.)?([A-Za-z_]\w*)[ .@:](\d+)$", name)
+        pads = next((n for n, model in self.peripherals.items() if model.endswith("MSPM0_IOMUX")), None)
+        port = re.match(r"^gpio([a-c])$", explicit[1]) if explicit and pads else None
+        if port:                                           # the pins are on the pad block, 32 for each port
+            return pads, 32 * (ord(port[1]) - ord("a")) + int(explicit[2])
         if explicit and explicit[1] in self.peripherals:   # also outputs that are not called GPIO (PWM, an FPGA's LEDs)
             return explicit[1], int(explicit[2])
         bare = re.split(r"[/\s(-]", name)[0]           # "PA13/SWDIO", "PC14-OSC32_IN"
         letter = re.match(r"^(?:P|PT|GPIO|GP|R)?_?([A-Z])_?(\d{1,2})$", bare, re.I)
+        if letter and pads:
+            return pads, 32 * (ord(letter[1].upper()) - ord("A")) + int(letter[2])
         if letter:
             found = [p for p in ports if re.search(rf"(?:port|gpio|gpio_|pio|pt|^p){letter[1]}$", p, re.I)]
             if found:
                 return found[0], int(letter[2])
+            if len(ports) == 1 and re.search(r"EFM|EFR|SiLabs", self.peripherals[ports[0]]):      # every port in one block, 16 pins each
+                return ports[0], 16 * (ord(letter[1].upper()) - ord("A")) + int(letter[2])
         numbered = re.match(r"^P(?:IO)?(\d)_(\d{1,2})$", bare, re.I) or re.match(r"^P?(\d+)[._](\d{1,2})$", bare, re.I) or (
             re.match(r"^P([\dA-F])(\d\d)$", bare, re.I) if any(re.match(r"port\d", p) for p in ports) else None)
         if numbered:
@@ -206,7 +214,7 @@ def find(part_number: str) -> tuple[str, bool] | None:
     for chip in library():
         if chip["kind"] != "chip":
             continue
-        for name in {chip["name"], re.sub(r"^(nxp|renesas|efr32|ambiq|maxim)-", "", chip["name"])}:
+        for name in {chip["name"], re.sub(r"^(nxp|renesas|efr32|ambiq|maxim)-", "", chip["name"]), re.sub(r"^at(?=sam)", "", chip["name"])}:
             stem = re.sub(r"[^a-z0-9]", "", name.lower())
             pattern = re.escape(stem).replace("x", "[a-z0-9]") if stem.startswith("stm32") else re.escape(stem)
             if len(stem) < 5:

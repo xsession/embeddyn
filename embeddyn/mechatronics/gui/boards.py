@@ -11,7 +11,8 @@ from typing import Any
 
 import yaml
 
-from ..boardkit import check, chips, importers, library, spec
+from .. import devboards
+from ..boardkit import check, chips, documents, importers, library, online, solid, spec, zephyr
 from ..boardkit.kinds import KINDS
 from ..boardkit.sensors import table
 
@@ -65,6 +66,45 @@ def import_board(body: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"{source}: no such file or folder")
     work = Path(tempfile.mkdtemp(dir=_folder()))
     return _draft_answer(importers.from_path(source, work, str(body.get("mcu") or ""), str(body.get("chip") or "")))
+
+
+_progress: list[str] = []
+
+
+def search(text: str) -> dict[str, Any]:
+    """The boards whose name fits, of those the internet describes; ``chip``: Renode has their microcontroller."""
+    rows = []
+    for entry in zephyr.search(text, 24):
+        found = next((f for f in (chips.find(s) for s in entry.socs) if f), None) if chips.platforms_root() else None
+        rows.append({**entry.as_dict(), "chip": "" if found is None else "exact" if found[1] else "similar"})
+    return {"boards": rows, "count": len(zephyr.boards())}
+
+
+def progress() -> dict[str, Any]:
+    return {"text": _progress[-1] if _progress else ""}
+
+
+def fetch(body: dict[str, Any]) -> dict[str, Any]:
+    """A dev board by its name: description, documents, photo and places, from the internet (boardkit/online.py)."""
+    _progress.clear()
+    size = body.get("size")
+    draft, found = online.bring(str(body.get("name") or ""), Path(tempfile.mkdtemp(dir=_folder())), str(body.get("variant") or ""),
+                                (float(size[0]), float(size[1])) if size else None, body.get("documents") is not False, bool(body.get("everything")), _progress.append)
+    return {**_draft_answer(draft), "documents": _documents(found)}
+
+
+def _documents(found: list[documents.Document]) -> list[dict[str, Any]]:
+    return [{**d.as_dict(), "href": d.url or (d.urls[0] if d.urls else "")} for d in found]
+
+
+def datasheets(body: dict[str, Any]) -> dict[str, Any]:
+    """Fetch the documents of a board the Lab has, or of the one being edited."""
+    _progress.clear()
+    raw = body.get("board")
+    title, found = (str(raw.get("name") or ""), online.documents_of(raw)) if isinstance(raw, dict) else online.documents_of_board(str(raw))
+    documents.get_all([d for d in found if d.kind in online.NECESSARY or d.kind == "reference" and body.get("everything")],
+                      lambda d: _progress.append(f"{'got' if d.file else 'no'} {d.title}"))
+    return {"title": title, "documents": _documents(found), "folder": str(documents.folder())}
 
 
 def photo(body: dict[str, Any]) -> dict[str, Any]:
@@ -127,28 +167,12 @@ def preview(body: dict[str, Any]) -> dict[str, Any]:
         answer["signals"] = len(built.board.leds) + len(built.board.buttons) + len(built.board.knobs) + len(built.board.taps)
     except spec.BoardError as error:                       # still worth looking at
         answer["findings"] = [{"level": "error", "part": "", "message": str(error)}]
-        answer["panel"] = _plain(raw)
+        answer["panel"] = spec.plain(raw)
     if answer["panel"] and raw.get("photo") and (home / str(raw["photo"])).is_file():
         answer["photo"] = str((home / str(raw["photo"])).resolve())
+    if answer["panel"]:
+        answer["solid"] = solid.model(answer["panel"])
     return answer
-
-
-def _plain(raw: dict[str, Any]) -> dict[str, Any]:
-    """A picture of a board whose chip is not known yet: every part where it sits, as a box."""
-    shapes = list(raw.get("drawing") or [])
-    for part in raw.get("parts") or []:
-        kind = KINDS.get(part.get("kind"))
-        if kind is None or not part.get("at"):
-            continue
-        w, h = part.get("size") or kind.size
-        shapes.append({"type": "body", "x": part["at"][0], "y": part["at"][1], "w": w, "h": h, "part": part.get("id"),
-                       "label": part.get("label") or part.get("id"), "style": part.get("look", "chip"), "dead": kind.id != "picture",
-                       **({"turn": part["turn"]} if part.get("turn") else {})})
-    width, height = raw["size"]
-    extent = [(s["x"] + s.get("w", 0) / 2, s["y"] + s.get("h", 0) / 2) for s in shapes if "x" in s]
-    return {"name": raw.get("name") or "", "width": max([width, *(x + 2 for x, _ in extent)]), "height": max([height, *(y + 2 for _, y in extent)]),
-            "board": [width, height], "color": raw.get("color") or spec.GREEN_PCB, "shapes": shapes,
-            **({"outline": raw["outline"]} if raw.get("outline") else {})}
 
 
 def try_board(body: dict[str, Any]) -> dict[str, Any]:
@@ -183,6 +207,14 @@ def save(body: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(f"there already is a board called {raw['id']}: choose another id, or save over it")
     folder, built = library.save(raw, files)
     return {"id": built.board.part_id, "folder": str(folder), "findings": built.findings}
+
+
+def solid_of(board_id: str) -> dict[str, Any]:
+    """The 3-D model of a board the Lab has (boardkit/solid.py)."""
+    board = devboards.BY_ID.get(board_id) or library.find(board_id)
+    if board is None or not board.panel:
+        raise KeyError(f"{board_id} has no picture")
+    return solid.model(board.panel)
 
 
 def photo_file(board_id: str) -> Path:

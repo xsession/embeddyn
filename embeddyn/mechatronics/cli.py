@@ -996,6 +996,115 @@ def board_import(
     typer.echo(f"next: embeddyn mechatronics board check {folder}   (or edit it in the Lab: + Board...)")
 
 
+@board_app.command("find")
+def board_find(
+    text: str = typer.Argument(..., help="Part of the board's name, its maker or its microcontroller."),
+    limit: int = typer.Option(20, "--limit", min=1, help="How many to show."),
+) -> None:
+    """Search the dev boards `board fetch` can bring in by name."""
+    from .boardkit import chips, zephyr
+    found = zephyr.search(text, limit)
+    for entry in found:
+        chip = next((f for f in (chips.find(s) for s in entry.socs) if f), None) if chips.platforms_root() else None
+        state = "" if chips.platforms_root() is None else "runs in Renode" if chip and chip[1] else "a similar chip runs in Renode" if chip else "no chip in Renode yet"
+        typer.echo(f"{entry.name:34} {entry.title}  [{', '.join(entry.socs[:3])}]  {state}")
+    if not found:
+        typer.echo(f"nothing called {text!r} among {len(zephyr.boards())} boards", err=True)
+        raise typer.Exit(1)
+
+
+def _show_documents(found: list) -> None:
+    for d in found:
+        if d.file:
+            typer.echo(f"  {d.kind:9} {d.title}: {d.file}" + (f" ({d.pages} pages)" if d.pages else ""))
+        elif d.kind != "page":
+            typer.echo(f"  {d.kind:9} {d.title}: {d.problem or 'not fetched'}" + ("" if d.problem and d.urls and d.urls[0] in d.problem or not d.urls else f"  {d.urls[0]}"))
+
+
+def _size(text: str) -> Optional[tuple[float, float]]:
+    if not text:
+        return None
+    try:
+        width, height = (float(v) for v in text.lower().replace("×", "x").split("x"))
+    except ValueError:
+        raise typer.BadParameter(f"{text}: write the size as 70x82.5, in millimetres") from None
+    return width, height
+
+
+@board_app.command("fetch")
+def board_fetch(
+    name: str = typer.Argument(..., help="The board's name, e.g. nucleo_f411re or rpi_pico (see `board find`)."),
+    size: str = typer.Option("", "--size", help="Its size in mm, e.g. 70x82.5, when no document says."),
+    variant: str = typer.Option("", "--variant", help="Which processor or revision of the board, when it has several."),
+    everything: bool = typer.Option(False, "--all", help="Also fetch the reference manuals (often 1000 pages and more)."),
+    documents: bool = typer.Option(True, "--documents/--no-documents", help="Fetch the manual, datasheets and schematic."),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Board folder to write (default: your boards folder, where the Lab finds it)."),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace a board.yaml that exists."),
+) -> None:
+    """Bring a dev board in by its name: datasheets, parts, pins, photo and 3-D model from the internet."""
+    import tempfile
+    from .boardkit import library, net, online, solid, spec
+    with tempfile.TemporaryDirectory(prefix="embeddyn-board-") as work:
+        try:
+            draft, found = online.bring(name, Path(work), variant, _size(size), documents, everything, lambda text: typer.echo(f"  {text}", err=True))
+            folder = output or library.boards_dir() / str(draft.raw["id"])
+            if (folder / spec.FILE).exists() and not overwrite:
+                raise typer.BadParameter(f"{folder / spec.FILE} exists: choose --output, or pass --overwrite")
+            folder, built, problem = online.store(draft, folder)
+        except (spec.BoardError, net.FetchError, ValueError, LookupError, OSError) as error:
+            typer.echo(f"error: {error}", err=True)
+            raise typer.Exit(1) from None
+    made, photo = online.solid_of(folder)
+    (folder / "board.glb").write_bytes(solid.glb(made, photo))
+    _show_findings([*draft.findings, *(f for f in (built.findings if built else []) if f not in draft.findings)])
+    if documents:
+        typer.echo("documents:")
+        _show_documents(found)
+    typer.echo(f"{draft.raw['name']}: {folder / spec.FILE}")
+    typer.echo(f"3-D model: {folder / 'board.glb'}")
+    typer.echo(f"it does not run yet: {problem}" if problem else f"next: embeddyn mechatronics board check {folder}   (or open it in the Lab: + Board...)")
+
+
+@board_app.command("datasheets")
+def board_datasheets(
+    board: str = typer.Argument(..., help="A board of `board list`, one that comes with embeddyn, or one of `board find`."),
+    everything: bool = typer.Option(False, "--all", help="Also the reference manuals."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Only show where they are."),
+) -> None:
+    """Fetch the manual, schematic and datasheets of a dev board into the datasheet folder."""
+    from .boardkit import documents, net, online, spec
+    try:
+        title, found = online.documents_of_board(board)
+    except (spec.BoardError, net.FetchError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    found = [d for d in found if d.kind in online.NECESSARY or everything and d.kind == "reference"]
+    typer.echo(f"{title}: {len(found)} documents" + ("" if found else ", no address is known"))
+    if not dry_run:
+        documents.get_all(found)
+    _show_documents(found)
+    if any(d.file for d in found):
+        typer.echo(f"in {documents.folder()}")
+    raise typer.Exit(0 if dry_run or not found or any(d.file for d in found) else 1)
+
+
+@board_app.command("model")
+def board_model(
+    board: str = typer.Argument(..., help="A board folder, its board.yaml, or the id of any board of the Lab that has a picture."),
+    output: Path = typer.Option(Path("board.glb"), "--output", "-o", help="The glTF file to write."),
+) -> None:
+    """Write the 3-D model of a board as .glb, for Blender, a CAD program or a simulator."""
+    from .boardkit import online, solid
+    from .devboards import BY_ID
+    own = BY_ID.get(board)
+    if own is not None and not own.panel:
+        typer.echo(f"error: embeddyn has no picture of {own.name} yet: bring it in with `board fetch`", err=True)
+        raise typer.Exit(1)
+    made, photo = (solid.model(own.panel), None) if own else online.solid_of(_board_folder(board))
+    output.write_bytes(solid.glb(made, photo))
+    typer.echo(f"{output}: {made['size'][0]:g} x {made['size'][2]:g} mm, {made['size'][1]:g} mm high, {len(made['shape'])} pieces")
+
+
 @board_app.command("new")
 def board_new(
     mcu: str = typer.Argument(..., help="The microcontroller, e.g. STM32F411CEU6."),

@@ -430,12 +430,16 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 .board-card { height: 620px; outline: none; } .board-card:focus-within { border-color: var(--accent); }
 .board-body { display: flex; justify-content: center; padding: 6px; background: #15181b; overflow: hidden; }
 .board-svg { height: 100%; max-width: 100%; user-select: none; font-family: Arial, Helvetica, sans-serif; }
+.board-space { width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .board-screen { image-rendering: pixelated; } .board-glow { pointer-events: none; }
 .board-button { cursor: pointer; touch-action: none; } .board-button:hover circle { stroke: var(--accent); }
 #instrument-grid [hidden] { display: none; }
 .board-toggle { cursor: pointer; } .board-toggle:hover { filter: brightness(1.5); }
 .board-knob { cursor: ew-resize; touch-action: none; } .board-knob:hover { filter: brightness(1.25); } .board-photo { pointer-events: none; }
+.board-doc { display: flex; flex-direction: column; padding: 2px 0; min-width: 0; } .board-doc a { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .board-doc small { color: var(--muted); } .board-doc.away a { color: var(--muted); }
+.board-card { position: relative; } .board-docs { position: absolute; top: 34px; right: 8px; z-index: 3; width: min(380px, 90%); max-height: 70%; overflow: auto; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px #000a; }
 /* board editor */
+#be-results { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; } .be-found { display: flex; flex: none; flex-direction: column; align-items: flex-start; text-align: left; padding: 5px 8px; } .be-found small { color: var(--muted); } #be-docs { border-top: 1px solid var(--line); padding-top: 8px; } #be-docs:empty { display: none; }
 .be-box { width: min(1500px, 97vw); height: 94vh; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; box-shadow: 0 16px 48px #000c; }
 #board-editor { outline: none; z-index: 45; } #board-editor [hidden] { display: none; }
 .be-actions, .be-row { display: flex; gap: 6px; align-items: center; min-width: 0; } .be-row input { flex: 1; min-width: 0; } .be-row small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

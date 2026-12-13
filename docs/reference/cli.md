@@ -333,11 +333,17 @@ Boards of your own in the Lab ([guide](../guides/your-own-board.md)).
 
 ```
 embeddyn mechatronics board import SOURCE [--mcu NAME] [--platform P] [--id ID] [--photo FILE] [--firmware ELF] [-o DIR] [--overwrite]
+embeddyn mechatronics board find TEXT [--limit N]
+embeddyn mechatronics board fetch NAME [--size WxH] [--variant V] [--all] [--no-documents] [-o DIR] [--overwrite]
+embeddyn mechatronics board datasheets BOARD [--all] [--dry-run]
+embeddyn mechatronics board model BOARD [-o FILE.glb]
 embeddyn mechatronics board new MCU [--name NAME] [-o DIR]
 embeddyn mechatronics board check BOARD [--firmware ELF] [--seconds S] [--json]
 embeddyn mechatronics board list [--chips TEXT | --parts]
 ```
 
+`find` and `fetch` bring in a dev board by its name: description, datasheets, photo and 3-D model come from the internet.
+`datasheets` fetches only the documents, also for the boards that come with embeddyn; `model` writes a board as glTF.
 `SOURCE` is a project folder, a `.zip`, a `.kicad_pcb`, an `.ioc` or the name of a Renode board. `check` loads the board in
 Renode, asks every part for an answer, starts the firmware and ends with 1 when something does not work.
 

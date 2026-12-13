@@ -3,6 +3,8 @@
 // saved as a dev board (boardkit, gui/boards.py).
 import { api, emit, state as lab, toast } from './store.js';
 import { drawBoard } from './boardpanel.js';
+import { boardView } from './board3d.js';
+import { documentRows } from './boarddocs.js';
 
 const $ = (id) => document.getElementById(id);
 const GROUPS = ['Indicators', 'Controls', 'Displays', 'Actuators', 'Sensors', 'Sound', 'Other'];
@@ -92,8 +94,22 @@ function start() {
     await edit({ board: { id: slug(file.name.replace(/\.\w+$/, '')), name: file.name.replace(/\.\w+$/, ''), mcu: '', parts: [] }, findings: [], files: {} }, true);
     await addPhoto(file);
   } });
+  const results = h('div', { id: 'be-results' }), byName = h('input', { id: 'be-name', placeholder: 'nucleo f411, pico, esp32 devkit, frdm…', oninput: () => {
+    clearTimeout(byName.timer);
+    byName.timer = setTimeout(async () => {
+      const text = byName.value.trim();
+      if (text.length < 2) return results.replaceChildren();
+      try {
+        const { boards: found } = await api(`board-search?q=${encodeURIComponent(text)}`);
+        if (byName.value.trim() !== text) return;
+        results.replaceChildren(...(found.length ? found.map((row) => h('button', { class: 'be-found', onclick: () => fetchBoard(row) }, h('b', {}, row.title), h('small', {}, `${row.vendor} · ${row.socs.slice(0, 2).join(', ')} · ${
+          { exact: 'runs in Renode', similar: 'a similar chip runs in Renode' }[row.chip] || 'picture and documents only: Renode has no such chip yet'}`))) : [h('p', {}, 'No board of that name.')]));
+      } catch (error) { toast(error.message, true); }
+    }, 200);
+  } });
   const mine = b.info.boards;
   $('be-body').replaceChildren(h('div', { class: 'be-start' },
+    card('A dev board, by its name', 'Fetches its description, manual, schematic and the datasheets of its chips from the makers\' sites, and builds the board from them: parts, pins, photo, places and 3-D model.', byName, results),
     card('From the design files', 'A KiCad layout gives the outline, every part where it sits and its pins. A CubeMX project (.ioc) gives the pins and their labels. Best is the whole project folder or a .zip of it: then both are used.',
       h('div', { class: 'be-row' }, path, h('button', { class: 'primary', onclick: fromPath }, 'Import')),
       h('div', { class: 'be-row' }, h('input', { type: 'file', id: 'be-file', accept: '.kicad_pcb,.ioc,.zip', onchange: (e) => upload(e.target.files[0]) }))),
@@ -107,7 +123,14 @@ function start() {
           if (!confirm(`Delete the board "${row.name}" and its folder?\n${row.folder}`)) return;
           try { const done = await api('board/delete', { id: row.folder.split(/[\\/]/).pop() }); lab.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); openBoardEditor(); } catch (error) { toast(error.message, true); }
         } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project')))) : null));
-  path.focus();
+  byName.focus();
+}
+
+async function fetchBoard(row) {
+  const before = [...$('be-body').childNodes], say = h('div', { class: 'be-wait' }, `Fetching ${row.title}…`);
+  $('be-body').replaceChildren(say);
+  const watch = setInterval(() => api('board-progress').then(({ text }) => { if (text) say.textContent = `${row.title}: ${text}…`; }).catch(() => undefined), 700);
+  try { await edit(await api('board/fetch', { name: row.name }), true); } catch (error) { $('be-body').replaceChildren(...before); toast(error.message, true); } finally { clearInterval(watch); }
 }
 
 const base64 = async (file) => {
@@ -140,15 +163,16 @@ async function openSaved(id) {
 // -- editing ----------------------------------------------------------------------------------------------------------
 async function edit(found, dirty) {
   Object.assign(b, { board: found.board, files: found.files || {}, folder: found.folder || '', loadedId: '', imported: found.findings || [], findings: [], selected: '',
-    dirty, photo: true, answers: null });
+    dirty, photo: true, answers: null, documents: found.documents || (found.board.documents || []).map((d) => ({ ...d, href: d.url })), solid: null });
   b.board.parts ||= [];
   for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = false;
   $('be-body').replaceChildren(h('div', { class: 'be-edit' },
-    h('div', { class: 'be-side' }, h('div', { id: 'be-board' }), h('div', { id: 'be-list' })),
+    h('div', { class: 'be-side' }, h('div', { id: 'be-board' }), h('div', { id: 'be-list' }), h('div', { id: 'be-docs' })),
     h('div', { class: 'be-main' }, h('div', { id: 'be-tools' }), h('div', { id: 'be-canvas' }), h('div', { id: 'be-findings' })),
     h('div', { class: 'be-side', id: 'be-part' })));
   renderBoard();
   renderTools();
+  renderDocuments();
   await refresh();
 }
 
@@ -169,7 +193,7 @@ async function refresh() {
   for (const part of found.board.parts || []) { const mine = partOf(part.id); if (mine && !mine.at) mine.at = part.at; }
   b.board.size ||= found.board.size;
   if (!b.board.parts.some((p) => p.placed)) b.board.size = found.board.size;
-  Object.assign(b, { findings: found.findings, chip: found.chip, panel: found.panel, yaml: found.yaml });
+  Object.assign(b, { findings: found.findings, chip: found.chip, panel: found.panel, solid: found.solid, yaml: found.yaml });
   renderPins();
   renderCanvas();
   renderList();
@@ -232,6 +256,7 @@ function renderTools() {
     ...GROUPS.map((group) => h('optgroup', { label: group }, ...b.info.kinds.filter((k) => k.group === group).map((k) => h('option', { value: k.id }, k.title)))));
   $('be-tools').replaceChildren(add,
     h('label', {}, h('input', { type: 'checkbox', checked: b.photo, onchange: (e) => { b.photo = e.target.checked; renderCanvas(); } }), ' photo'),
+    h('label', { title: 'Drag to turn it, wheel to zoom, shift-drag to move' }, h('input', { type: 'checkbox', id: 'be-space', checked: !!b.space, onchange: (e) => { b.space = e.target.checked; renderCanvas(); } }), ' 3-D'),
     h('small', {}, 'Click a part to edit it, drag it to its place, arrow keys move it 1 mm (with Shift 0.1 mm).'),
     h('button', { onclick: () => showText() }, 'As text'));
 }
@@ -286,7 +311,7 @@ function renderList() {
     return h('div', { class: `be-item ${part.id === b.selected ? 'sel' : ''} ${worst?.level === 'error' ? 'bad' : part.emulate === false ? 'off' : answer ? 'good' : ''}`,
       title: worst?.message || (part.emulate === false ? 'Only drawn: it has no pin yet' : ''), onclick: () => select(part.id) },
     h('i', {}, mark), h('span', {}, part.label || part.id), h('small', {}, kindOf(part.kind)?.title || part.kind));
-  }), drawn ? h('small', { class: 'be-note' }, `and ${drawn} chips and connectors that are only drawn`) : null);
+  }), drawn ? h('small', { class: 'be-note' }, `and ${drawn} chips and connectors that are only drawn`) : '');
 }
 
 function select(id) {
@@ -353,8 +378,30 @@ function renderPart() {
 }
 
 // -- the picture ------------------------------------------------------------------------------------------------------
+function renderDocuments() {
+  const board = b.board;
+  if (!b.documents.length && !board.mcu) return $('be-docs').replaceChildren();
+  const missing = b.documents.some((d) => !d.file && !d.problem && !['page', 'reference'].includes(d.kind)) || !b.documents.length;
+  const get = h('button', { onclick: async () => {
+    get.disabled = true; get.textContent = 'Fetching…';
+    try { const found = await api('board/datasheets', { board }); if (b.board === board) { b.documents = found.documents; if (!found.documents.length) toast('No address of a datasheet is known for its parts', true); } } catch (error) { toast(error.message, true); }
+    if (b.board === board) renderDocuments();
+  } }, 'Fetch datasheets');
+  $('be-docs').replaceChildren(h('h3', {}, 'Documents'), ...documentRows(b.documents), ...(missing ? [get] : []));
+}
+
 function renderCanvas() {
   if (!b.panel || b.drag) return;
+  b.view?.dispose();
+  b.view = null;
+  if (b.space && b.solid) {
+    const canvas = h('canvas', { class: 'board-space' });
+    $('be-canvas').replaceChildren(canvas);
+    b.view = boardView(canvas, b.panel, b.solid, { photo: b.photo, camera: b.camera });
+    b.camera = b.view.camera;
+    canvas.addEventListener('click', (e) => { const n = b.view?.hit(e), part = n === null || n === undefined ? null : b.panel.shapes[n].part; if (part) select(part, false); });
+    return;
+  }
   const { svg, live } = drawBoard(b.panel, b.photo);
   svg.classList.add('be-svg');
   const ns = 'http://www.w3.org/2000/svg';

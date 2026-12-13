@@ -79,6 +79,11 @@ pins = [                     # the pin configurator (externals/pin_configurator)
     "requests>=2.31",
     "pyyaml>=6",
 ]
+boards = [                   # dev boards by name and from photos (embeddyn mechatronics board): manuals and pictures
+    "pdfplumber>=0.10",
+    "numpy>=1.24",
+    "pillow>=10",
+]
 mujoco = [
     "mujoco>=3.5",
 ]

@@ -195,7 +195,7 @@ export const eye = (camera) => {
 };
 const LIGHT = normalize([0.4, 0.9, 0.3]);
 
-/** Draw bodies ({mesh, m, color, emissive}) on the canvas. options: sky [top, bottom], floor {size, tile, y} or null,
+/** Draw bodies ({mesh, m, color, emissive}) on the canvas; one with `under` (a board) comes before all that stands on it. options: sky [top, bottom], floor {size, tile, y} or null,
  *  labels [{text, p}]. Returns the projection so a caller can place its own overlays. */
 export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], floor = null, labels = [] } = {}) {
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
@@ -225,7 +225,7 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
       const pts = body.quad, n = normalize(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0])));
       const center = pts.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4, a[2] + p[2] / 4], [0, 0, 0]);
       // dot (0,0) -> u -> v is clockwise seen from the front, so the front is -(u x v)
-      if (dot(n, sub(e, center)) < 0) faces.push({ pts, center, texture: body.texture, bias: 2e-4 });
+      if (dot(n, sub(e, center)) < 0) faces.push({ pts, center, texture: body.texture, bias: 2e-4, under: body.under, cells: body.cells });
       continue;
     }
     for (const face of body.mesh.f) {
@@ -234,17 +234,17 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
       const center = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
       if (dot(n, sub(e, center)) <= 0) continue;
       const light = body.emissive ? 1.15 : 0.45 + 0.55 * Math.max(0, dot(n, LIGHT));
-      faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center });
+      faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center, under: body.under });
     }
   }
   const projected = faces.map((f) => {
     const p = f.pts.map(project);
     // far-to-near by the face centre: small parts on a large board sort right, which the farthest corner does not give
-    return { ...f, p, depth: f.floor ? Infinity : dot(sub(f.center, e), fwd) - (f.bias || 0) };
+    return { ...f, p, depth: f.floor ? Infinity : (f.under ? 1e3 : 0) + dot(sub(f.center, e), fwd) - (f.bias || 0) };
   }).filter((f) => f.p.every((q) => q.z > 1e-4));
   projected.sort((a, b) => b.depth - a.depth);
   for (const f of projected) {
-    if (f.texture) { drawGlass(ctx, f.texture, f.pts, project); continue; }
+    if (f.texture) { drawGlass(ctx, f.texture, f.pts, project, f.cells); continue; }
     ctx.beginPath();
     f.p.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
     ctx.closePath();
@@ -265,8 +265,8 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
 
 // The glass picture on its quad: the quad is cut into cells, each drawn as two triangles with an affine map, which
 // follows the perspective closely enough at this size. Texels are not smoothed when magnified: a dot stays a dot.
-export function drawGlass(ctx, texture, quad, project) {
-  const N = 6, tw = texture.width, th = texture.height;
+export function drawGlass(ctx, texture, quad, project, N = 6) {
+  const tw = texture.width, th = texture.height;
   const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const at = (s, t) => project(lerp(lerp(quad[0], quad[1], s), lerp(quad[3], quad[2], s), t));
   const grid = [];

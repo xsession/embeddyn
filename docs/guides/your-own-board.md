@@ -1,17 +1,72 @@
 # Bring your own board into the Lab
 
 A development or production board with its LEDs, buttons, displays, sensors and actuators becomes a part of the Lab: it
-looks like the board, its controls work, and its real firmware runs on it in Renode. There are four ways in, all behind
+looks like the board, its controls work, and its real firmware runs on it in Renode. There are five ways in, all behind
 **＋ Board…** in the Design workspace.
 
 | You have | Take | You get |
 | --- | --- | --- |
+| a dev board one can buy | *A dev board, by its name* | its parts and pins, photo, datasheets and a 3-D model, all fetched for you |
 | the KiCad project | *From the design files*: the folder, a `.zip` or the `.kicad_pcb` | outline, every part where it sits, its pins traced through resistors and transistors |
 | a CubeMX project | the same, with the `.ioc` | the pins with a label (`LED_GREEN`, `B1`, `SERVO`), the bus of each chip |
 | a board Renode knows | *A board Renode knows* | its LEDs, buttons and displays, to be placed |
 | only the board | *From a photo* or *From scratch* | a straightened photo as background; you click the parts onto it |
 
 The KiCad folder with the `.ioc` in it is the best start: the layout says where things are, CubeMX says what the pins do.
+
+## A dev board by its name
+
+Type part of the name (`nucleo f411`, `pico`, `frdm k64`) and pick the board; 1200 boards are known. embeddyn then
+
+1. reads the board's description in the [Zephyr project](https://docs.zephyrproject.org/latest/boards/): microcontroller,
+   LEDs, buttons, displays, sensors, console, and the pin of each;
+2. fetches its **documents** from the makers' sites: user manual, schematic, the datasheet of the microcontroller and of
+   each sensor and display. Reference manuals are listed, and fetched only when asked for;
+3. looks in the manual for the size of the board and for the figure that names its parts, which tells where they are;
+4. cuts the board out of the maker's photo, when that is a straight view from above;
+5. builds the board and its **3-D model** from all that.
+
+```bash
+embeddyn mechatronics board find "stm32f4 disc"
+```
+
+```bash
+embeddyn mechatronics board fetch stm32f4_disco
+```
+
+What no document says is reported, not made up: parts without a known place stand beside the board, to be dragged where they
+belong, and an unknown size is marked as a guess (`--size 70x82.5` gives it). When Renode has no such microcontroller, the board
+is kept with its picture, documents and 3-D model and says that its firmware cannot run yet.
+
+Manuals are read best when their figure has real text and lines, as ST's often do. A figure that is one flat picture gives no
+places. Manuals and photos need a few more packages (`pip install 'embeddyn[boards]'`); drawings whose numbers are
+part of a picture also need the `tesseract` program.
+
+### Datasheets
+
+The documents are in `datasheets/` of the Studio's data folder (`$EMBEDDYN_DATASHEETS_DIR`), each once, whatever number of boards
+use it. They belong to their makers: `board.yaml` only lists the addresses, so a board can be shared without them. **Datasheets**
+on a board's card, or
+
+```bash
+embeddyn mechatronics board datasheets nucleo_l476rg
+```
+
+fetches them for the boards that come with embeddyn too. Some makers (Nordic, parts of NXP) only let a browser in; those are
+listed with a link to open by hand.
+
+### In three dimensions
+
+**3-D** on the card turns the picture into a model: connectors, buttons, chips and displays have their height, and the photo is
+on the board and on the tops of its parts. It is live: LEDs light, the display shows its frames, motors turn, buttons are pressed
+with the mouse. Every board with a picture has it, also the ones from KiCad or drawn by hand. `board fetch` writes it as `board.glb`;
+for any other board:
+
+```bash
+embeddyn mechatronics board model ek_lm3s2965 -o ek-lm3s2965.glb
+```
+
+opens in Blender, a CAD program or a simulator. Heights are the usual ones of each kind of part, not measured.
 
 ## In the editor
 
