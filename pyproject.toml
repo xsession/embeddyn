@@ -42,6 +42,7 @@ embeddyn = [
     "spec_mods/*.json",
     "local/static/*",
     "local/assets/*",
+    "local/dsp56300/c_runtime/*",
     "mechatronics/gui/static/*",
     "mechatronics/fpga/runtime/*",
     "mechatronics/boardkit/*.json",
