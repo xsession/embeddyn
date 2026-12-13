@@ -57,7 +57,7 @@ board its card.
 
 `examples/mechatronics/ek-lm3s2965.yaml` is the whole kit: the main board, the small LM3S2110 CAN device board, and the
 CAN cable between them (the Lab's shared bus `can`). With TI's quickstart game on the main board, the device board's two
-buttons set the volume and its LED flashes with every shot. [Its README](../../examples/mechatronics/ek-lm3s2965/README.md)
+buttons set the volume and its LED flashes with every shot. [Its README](https://github.com/xsession/embeddyn/blob/main/examples/mechatronics/ek-lm3s2965/README.md)
 says where the firmware comes from.
 
 ## Sound
