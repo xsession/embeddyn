@@ -38,7 +38,9 @@ This adds (or updates) an entry in `.vscode/launch.json`:
 {
     "name": "LP-MSPM0C1104 LaunchPad (Renode)",
     "type": "cortex-debug",
-    "request": "attach",
+    "request": "launch",
+    "overrideLaunchCommands": ["monitor reset init", "maintenance flush register-cache"],
+    "overrideResetCommands": ["monitor reset init", "maintenance flush register-cache"],
     "servertype": "external",
     "gdbTarget": "localhost:3333",
     "executable": "${workspaceFolder}/examples/mechatronics/firmware/devboards/bin/lp_mspm0c1104.elf",
@@ -52,7 +54,9 @@ The fields that matter:
 
 | Field | Why |
 |---|---|
-| `request: attach` | the `.resc` already loaded the ELF into emulated flash; there is nothing to `load` |
+| `request: launch` | cortex-debug honours `runToEntryPoint` only for `launch`; with `attach` you stop in the reset handler |
+| `overrideLaunchCommands` | replaces cortex-debug's flashing (`load`): Renode already holds the ELF, so the board is only reset. Renode's GDB server knows `reset init`, not `reset halt`; the flush makes GDB read the registers again |
+| `overrideResetCommands` | the same for the Reset button |
 | `servertype: external` | cortex-debug must not start OpenOCD/pyOCD; Renode is the server |
 | `gdbTarget` | where Renode's GDB stub listens (`--port` changes it) |
 | `runToEntryPoint` | on connect, continue straight to `main` — drop it to stop at the reset handler instead |
@@ -82,8 +86,11 @@ python -m embeddyn.mechatronics.devboards debug lp_mspm0c1104 --run
 or copy the command line it prints — it is the board's normal boot script plus the GDB server:
 
 ```
-renode --disable-gui --console --plain -e "$bin=@<firmware>.elf; include @<board>.resc; machine StartGdbServer 3333"
+renode --disable-gui --console --plain -e '$bin=@<firmware>.elf; include @<board>.resc; macro reset "sysbus LoadELF $bin"; logLevel 1; machine StartGdbServer 3333; logLevel 3'
 ```
+
+The `reset` macro loads the program again whenever the machine is reset; without it a reset leaves the CPU at address 0.
+The `logLevel` pair lets the "GDB server ... started" line through, which the VS Code task waits for.
 
 Renode sits idle in the Monitor console, waiting. (Use the Renode build of the embeddyn fork — see
 [Build Renode with custom cores](build-renode.md); upstream Renode does not have the MSPM0 models.)
@@ -109,8 +116,8 @@ starts, runs to `main` and halts. From there everything works as on real hardwar
 
 ## Working notes
 
-* **Rebuilds:** the ELF is loaded when the `.resc` runs, so after rebuilding, quit Renode and start it
-  again (then reconnect). Rebuilding with `-g` is required for source lines — the demo firmware already
+* **Rebuilds:** every session start and reset loads the ELF again, so after rebuilding, stop the session and
+  press F5; Renode can keep running. Rebuilding with `-g` is required for source lines — the demo firmware already
   is. `-Os` inlines aggressively; for a comfortable debugging session build your own firmware with `-O0`
   or `-O1`.
 * **Live variables:** the GDB stub only answers while the CPU is stopped, so cortex-debug's continuous
@@ -137,11 +144,17 @@ advances virtual time with `RunFor`, while you debug over GDB. Be aware the two 
 moves when the co-simulation runs it, so breakpoints halt the co-simulation's notion of progress too —
 which is exactly what you want when inspecting a control loop.
 
+## Boards without an ELF
+
+The C2000 and ESP32 boards load another kind of image and need their own GDB. They get an `attach` configuration
+without the reset: the session stops at the reset vector, and starting over means restarting Renode.
+
 ## If the connection fails
 
 | Symptom | Cause |
 |---|---|
 | `Connection refused` on port 3333 | Renode is not running, or the `.resc` failed — read the Monitor console; with upstream Renode the MSPM0 platform types are unknown |
 | gdb connects but the CPU is running free | another gdb client already connected; the server starts the emulation on the first connection |
+| Stops in the reset handler, not in `main` | an older configuration with `request: attach`: run `devboards setup` or `debug --write-vscode` again |
 | No source lines, only disassembly | firmware built without `-g`, or `executable` in launch.json points at a different ELF than the one Renode loaded |
 | `monitor` commands error | typo — they go to the Renode Monitor verbatim; try them in Renode's own console first |

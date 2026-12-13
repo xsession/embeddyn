@@ -574,6 +574,29 @@ def _first_error(output: str) -> str:
 
 # --- source-level debugging (cortex-debug, gdb) ---------------------------------------------------------
 
+# Renode's GDB server knows `reset init` (pause, reset, run the `reset` macro) and rejects `reset halt`. GDB does not
+# notice that a monitor command changed the registers, hence the flush.
+GDB_RESET = ("monitor reset init", "maintenance flush register-cache")
+
+
+def debug_reset(b: DevBoard) -> str | None:
+    """The body of the ``reset`` macro, which loads the program again; None for boards that do not run an ELF."""
+    if b.load != "sysbus LoadELF $bin":
+        return None
+    return "; ".join([line for line in b.before if line.startswith("sysbus LoadELF ")] + [b.load])
+
+
+def debug_request(b: DevBoard) -> dict[str, Any]:
+    """How cortex-debug starts the session.
+
+    ``launch`` with the flashing commands replaced by a reset: the .resc already loaded the ELF, and cortex-debug
+    honours ``runToEntryPoint`` only for ``launch``. The reset also takes in a rebuilt ELF when Renode kept running.
+    """
+    if debug_reset(b) is None:
+        return {"request": "attach"}
+    return {"request": "launch", "overrideLaunchCommands": list(GDB_RESET), "overrideResetCommands": list(GDB_RESET)}
+
+
 def debug_monitor(b: DevBoard, port: int = 3333, firmware: Path | str | None = None) -> str:
     """The Renode Monitor commands that boot the board and wait for a GDB client on ``port``.
 
@@ -585,7 +608,11 @@ def debug_monitor(b: DevBoard, port: int = 3333, firmware: Path | str | None = N
     if b.fpga:
         from . import fpga
         model = f'$fpga="{fpga.build(b.fpga.path)["library"]}"; '
-    return f"{model}$bin=@{image}; include @{b.script}; machine StartGdbServer {port}"
+    body = debug_reset(b)
+    reset = f'macro reset "{body}"; ' if body else ""
+    # the board scripts log errors only; VS Code's task waits for the "GDB server ... started" line (an INFO)
+    return (f"{model}$bin=@{image}; include @{b.script}; {reset}"
+            f"logLevel 1; machine StartGdbServer {port}; logLevel 3")
 
 
 def debug_command(b: DevBoard, port: int = 3333, firmware: Path | str | None = None) -> list[str]:
@@ -599,7 +626,7 @@ def cortex_debug_configuration(b: DevBoard, port: int = 3333, firmware: Path | s
                                root: Path | None = None) -> dict[str, Any]:
     """A cortex-debug launch.json entry: ``servertype: external`` against Renode's GDB server.
 
-    ``attach`` (not ``launch``): the .resc already loaded the ELF into flash, so no ``load`` is needed.
+    The .resc already loaded the ELF into flash, so nothing is flashed: see ``debug_request``.
     """
     image = Path(firmware or b.firmware or "")
     root = root or Path.cwd()
@@ -611,7 +638,7 @@ def cortex_debug_configuration(b: DevBoard, port: int = 3333, firmware: Path | s
     config: dict[str, Any] = {
         "name": f"{b.name} (Renode)",
         "type": "cortex-debug",
-        "request": "attach",
+        **debug_request(b),
         "servertype": "external",
         "gdbTarget": f"localhost:{port}",
         "executable": executable,

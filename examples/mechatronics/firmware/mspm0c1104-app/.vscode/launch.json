@@ -4,7 +4,15 @@
         {
             "name": "LP-MSPM0C1104 LaunchPad (Renode)",
             "type": "cortex-debug",
-            "request": "attach",
+            "request": "launch",
+            "overrideLaunchCommands": [
+                "monitor reset init",
+                "maintenance flush register-cache"
+            ],
+            "overrideResetCommands": [
+                "monitor reset init",
+                "maintenance flush register-cache"
+            ],
             "servertype": "external",
             "gdbTarget": "localhost:3333",
             "executable": "${workspaceFolder}/build/lp_mspm0c1104.elf",

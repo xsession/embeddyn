@@ -126,7 +126,7 @@ You can also use the form in the Lab: **Pins** ▸ *Firmware project: emulation 
 | `gdb.sh` | `arm-none-eabi-gdb` from `env.sh`; cortex-debug uses it, so VS Code needs no settings |
 | `build.sh` | for a CMake project without one |
 | `.vscode/tasks.json` | `build`, `renode: gdb server` (after build, in the background), `renode: stop`, merged by label |
-| `.vscode/launch.json` | the cortex-debug `attach` configuration: `preLaunchTask` starts Renode, `postDebugTask` stops it |
+| `.vscode/launch.json` | the cortex-debug configuration: `preLaunchTask` starts Renode, `postDebugTask` stops it |
 | `lab.yaml` | the Lab project: the board running the ELF, its LED, button and console, and the pinout's parts |
 | `renode/lab.resc`, `renode/lab-feeds.repl` | for analog inputs: the board's script plus a sensor feed that sets the ADC channel voltages |
 
@@ -147,7 +147,7 @@ Open the firmware folder in VS Code and press **F5**:
 
 1. the `build` task builds the ELF;
 2. `renode: gdb server` starts Renode (its Monitor appears in a terminal panel);
-3. cortex-debug runs `gdb.sh`, attaches to `localhost:3333` and runs to `main`.
+3. cortex-debug runs `gdb.sh`, connects to `localhost:3333`, resets the board and runs to `main`.
 
 From there: breakpoints, stepping, variables (`ticks`, `adc_last`, `pwm_duty_permille`), the call stack, memory.
 Stopping the session runs `renode: stop`. Each session starts a fresh Renode, so the CPU always begins at the reset

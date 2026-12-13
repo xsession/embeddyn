@@ -101,11 +101,26 @@ def test_debug_session_waits_for_the_debugger():
     assert command[1:4] == ["--disable-gui", "--console", "--plain"] and monitor in command
 
 
-def test_cortex_debug_configuration_is_an_external_attach(tmp_path):
+def test_debug_session_can_reset_and_reload_the_program():
+    monitor = devboards.debug_monitor(devboards.board("raspberry_pi_pico"), 3333)
+    assert ('macro reset "sysbus LoadELF @tools/rp2040/bootrom/rp2040_bootrom.elf; sysbus LoadELF $bin"; '
+            in monitor)                                                         # the boot ROM comes back too
+    # the INFO line VS Code's task waits for is not filtered by the board script's logLevel 3
+    assert "logLevel 1; machine StartGdbServer 3333; logLevel 3" in monitor
+
+
+def test_boards_without_an_elf_attach():
+    b = devboards.board("ttgo_t_beam")                                          # a flash image
+    assert devboards.debug_request(b) == {"request": "attach"} and "macro reset" not in devboards.debug_monitor(b)
+
+
+def test_cortex_debug_configuration_launches_on_an_external_server(tmp_path):
     import json
     b = devboards.board("lp_mspm0c1104")
     config = devboards.cortex_debug_configuration(b, 3333, gdb="arm-none-eabi-gdb", svd="mcu.svd", root=tmp_path)
-    assert config["type"] == "cortex-debug" and config["request"] == "attach"
+    assert config["type"] == "cortex-debug" and config["request"] == "launch"    # attach ignores runToEntryPoint
+    assert config["runToEntryPoint"] == "main"
+    assert config["overrideLaunchCommands"] == config["overrideResetCommands"] == list(devboards.GDB_RESET)
     assert config["servertype"] == "external" and config["gdbTarget"] == "localhost:3333"
     assert config["gdbPath"] == "arm-none-eabi-gdb" and config["svdFile"] == "mcu.svd"
     assert config["executable"].endswith("lp_mspm0c1104.elf")

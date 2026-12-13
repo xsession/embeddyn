@@ -54,6 +54,7 @@ def test_setup_writes_the_debug_environment(project):
     assert tasks["inputs"][0]["args"] == "renode: gdb server"
     (launch,) = json.loads((vscode / "launch.json").read_text())["configurations"]
     assert launch["type"] == "cortex-debug" and launch["servertype"] == "external"
+    assert launch["request"] == "launch" and launch["overrideLaunchCommands"][0] == "monitor reset init"
     assert launch["executable"] == "${workspaceFolder}/build/app.elf" and launch["gdbPath"] == "${workspaceFolder}/gdb.sh"
     assert launch["preLaunchTask"] == "renode: gdb server" and launch["postDebugTask"] == "renode: stop"
     assert set((project / ".gitignore").read_text().split()) >= {"build/", "env.sh", "renode/lab.resc"}

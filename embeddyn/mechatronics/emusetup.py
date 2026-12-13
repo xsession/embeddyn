@@ -436,10 +436,15 @@ exec "${{EMBEDDYN_PYTHON:-python3}}" -m embeddyn.mechatronics.devboards debug {b
 
 GDB_SH = f"""#!/usr/bin/env bash
 {MARK}
-# arm-none-eabi-gdb from env.sh's ARM_GCC_PATH: cortex-debug's gdbPath points here, so VS Code needs no setup.
+# arm-none-eabi-gdb from env.sh's ARM_GCC_PATH, else from PATH, else gdb-multiarch (distributions package GDB apart from
+# the compiler): cortex-debug's gdbPath points here, so VS Code needs no setup.
 here="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$here/env.sh" ] && . "$here/env.sh"
-exec "${{ARM_GCC_PATH:+$ARM_GCC_PATH/}}arm-none-eabi-gdb" "$@"
+for gdb in "${{ARM_GCC_PATH:+$ARM_GCC_PATH/}}arm-none-eabi-gdb" arm-none-eabi-gdb gdb-multiarch; do
+    command -v "$gdb" >/dev/null && exec "$gdb" "$@"
+done
+echo "error: no arm-none-eabi-gdb or gdb-multiarch: set ARM_GCC_PATH in env.sh" >&2
+exit 127
 """
 
 BUILD_SH = f"""#!/usr/bin/env bash
@@ -517,7 +522,7 @@ def launch_configuration(b: devboards.DevBoard, elf: str, port: int, svd: str | 
     # cortex-debug starts gdbPath without a shell, so Windows (which cannot run gdb.cmd that way) names gdb.exe
     windows_gdb = (str(Path(arm_gcc_path) / "arm-none-eabi-gdb.exe") if arm_gcc_path and os.name == "nt"
                    else "arm-none-eabi-gdb.exe")
-    config = {"name": f"{b.name} (Renode)", "type": "cortex-debug", "request": "attach", "servertype": "external",
+    config = {"name": f"{b.name} (Renode)", "type": "cortex-debug", **devboards.debug_request(b), "servertype": "external",
               "gdbTarget": f"localhost:{port}", "executable": "${workspaceFolder}/" + elf,
               "gdbPath": "${workspaceFolder}/gdb.sh", "windows": {"gdbPath": windows_gdb}, "runToEntryPoint": "main",
               "preLaunchTask": TASK_SERVER, "postDebugTask": TASK_STOP, "showDevDebugOutput": "none"}
