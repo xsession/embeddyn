@@ -8,6 +8,7 @@ import pytest
 from embeddyn.rf import RFAnalysisError, build_openems_project, run_openems_xml
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in program is a shell script")
 def test_openems_runner_uses_argument_vector_and_xml_only(tmp_path: Path) -> None:
     model = tmp_path / "model;echo-owned.xml"
     model.write_text("<openEMS/>", encoding="utf-8")
@@ -45,4 +46,4 @@ def test_openems_build_uses_upstream_driver_with_safe_arguments(tmp_path: Path) 
     assert "--python" in lines
     assert "--disable-GUI" in lines
     assert "--njobs=3" in lines
-    assert result.command[0].endswith("bash")
+    assert Path(result.command[0]).stem == "bash"

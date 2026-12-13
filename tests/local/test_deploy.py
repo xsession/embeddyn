@@ -127,20 +127,21 @@ def test_the_server_archive_holds_tracked_files_only(tmp_path):
     assert {name.split("/")[0] for name in relative} <= roots
 
 
+BASH = shutil.which("bash") or "bash"               # by its path: Windows has another "bash" (WSL) before the one on PATH
 SCRIPTS = ["run.sh", "start.sh", "starter-electron.sh", "build-vscode-extension.sh", "install-linux.sh",
            "installers/server/install-linux-service.sh"]
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
 def test_shell_scripts_parse(script):
-    shell = "sh" if script.endswith(("start.sh", "install-linux-service.sh")) else "bash"
+    shell = shutil.which("sh") if script.endswith(("start.sh", "install-linux-service.sh")) else BASH
     subprocess.run([shell, "-n", str(ROOT / script)], check=True)
 
 
 @pytest.mark.parametrize("script", ["run.sh", "starter-electron.sh", "build-vscode-extension.sh", "install-linux.sh",
                                     "installers/server/install-linux-service.sh"])
 def test_shell_scripts_explain_themselves(script):
-    result = subprocess.run(["bash", str(ROOT / script), "--help"], capture_output=True, text=True, timeout=30)
+    result = subprocess.run([BASH, str(ROOT / script), "--help"], capture_output=True, text=True, timeout=30)
     assert result.returncode == 0 and "embeddyn" in result.stdout
     assert "set -e" not in result.stdout                # the help is the comment block, not the code
 

@@ -20,7 +20,8 @@ CHARS = "0123456789ABCDEFGHJKLMNPRSTUVWXYZt"
 VALUE_CHARS = "0123456789R"                        # what resistors and capacitors carry (plus EIA-96 letters)
 FONTS = ["DejaVuSans-Bold.ttf", "DejaVuSansCondensed-Bold.ttf", "LiberationSans-Bold.ttf",
          "LiberationSansNarrow-Bold.ttf", "FreeSansBold.ttf", "NimbusSansNarrow-Bold.otf", "NimbusSans-Bold.otf",
-         "DejaVuSansMono-Bold.ttf", "LiberationMono-Bold.ttf", "UbuntuMono-B.ttf"]
+         "DejaVuSansMono-Bold.ttf", "LiberationMono-Bold.ttf", "UbuntuMono-B.ttf",
+         "arialbd.ttf", "ARIALNB.TTF", "consolab.ttf", "Arial Bold.ttf", "Arial Narrow Bold.ttf", "Courier New Bold.ttf"]     # Windows, macOS
 SIZE = (20, 30)                                    # normalised glyph (width, height)
 LEARNED = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "embeddyn" / "glyphs" / "learned.npz"
 LEARNED_BONUS = 0.06                               # a character seen on real parts beats a font's version of it

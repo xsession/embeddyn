@@ -109,7 +109,8 @@ def test_every_part_instantiates(tmp_path):
             assert set(result["signals"]) == {p["signal"] for p in outputs}
             assert all(p["signal"] for p in events), part["id"]   # boards join their usual bus
     servo_fw = instantiate_part("stm32l476_servo_fw", "mcu", tmp_path)["node"]
-    assert not Path(servo_fw["spec"]["options"]["bindings"]).is_absolute()     # relative to the project
+    if ROOT.drive == tmp_path.drive:                   # relative to the project; on Windows only on the same drive
+        assert not Path(servo_fw["spec"]["options"]["bindings"]).is_absolute()
     with pytest.raises(ValueError, match="invalid part name"):
         instantiate_part("slider", "1bad", tmp_path)
 

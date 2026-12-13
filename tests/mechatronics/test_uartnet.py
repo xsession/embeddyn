@@ -40,7 +40,7 @@ def test_example_network_is_124_nodes_of_one_firmware():
 def test_script_puts_every_node_on_one_hub(spec, tmp_path):
     text = uartnet.network_script(spec, tmp_path / "bus.tap")
     assert text.count('mach create "node') == 12 and text.count("connector Connect sysbus.uart0 net") == 12
-    assert f"$bin=@{(tmp_path / 'fw.elf').resolve()}" in text and text.count("sysbus LoadELF $bin") == 12
+    assert f"$bin=@{(tmp_path / 'fw.elf').resolve().as_posix()}" in text and text.count("sysbus LoadELF $bin") == 12
     assert "sysbus WriteDoubleWord 0x3FF8 0xC0001" in text and "sysbus WriteDoubleWord 0x3FF8 0xC000C" in text
     assert 'emulation CreateUARTHub "net"' in text and "net BitFlipRate 1e-05" in text
     assert text.rstrip().endswith(f"include @{(tmp_path / 'bus.py').resolve()}")

@@ -400,12 +400,12 @@ def _firmware_for(board_id: str, firmware: Path, folder: Path, report: dict[str,
         target = folder / ".embeddyn" / "wokwi" / f"{firmware.stem}.elf"
         machine, flags = ELF_MACHINE[board_id]
         hex_to_elf(firmware, target, machine, flags)
-        report["mapped"].append(f"firmware {firmware.name} -> {target.relative_to(folder)} (HEX converted to ELF)")
+        report["mapped"].append(f"firmware {firmware.name} -> {target.relative_to(folder).as_posix()} (HEX converted to ELF)")
     elif firmware.suffix.lower() == ".uf2":
         report["warnings"].append(f"{firmware.name}: the Lab loads ELF files; point wokwi.toml's elf at the build's "
                                   ".elf")
     try:
-        return str(target.relative_to(folder))
+        return target.relative_to(folder).as_posix()
     except ValueError:
         return str(target)
 

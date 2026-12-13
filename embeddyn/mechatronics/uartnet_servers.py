@@ -187,7 +187,7 @@ def shard_script(spec: uartnet.NetworkSpec, folder: Path, host: str, port: int, 
     except OSError:
         pass
     script = folder / "shard.resc"
-    script.write_text(uartnet.network_script(spec) + f"include @{uartnet._safe(str(bridge.resolve()), 'bridge path')}\n",
+    script.write_text(uartnet.network_script(spec) + f"include @{uartnet._safe(bridge.resolve().as_posix(), 'bridge path')}\n",
                       encoding="utf-8")
     return script
 

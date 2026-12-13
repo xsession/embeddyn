@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import urllib.error
 import urllib.request
@@ -48,6 +49,7 @@ def test_links_carry_only_the_known_choices():
     assert loader.link(part="xc7a35", cable="digilent", target="x") == "http://127.0.0.1:4712/?embed=1&part=xc7a35&cable=digilent"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in program is a shell script")
 def test_the_tools_are_looked_up(tmp_path, monkeypatch):
     fake = tmp_path / "openFPGALoader"
     fake.write_text("#!/bin/sh\necho openFPGALoader v9.9\n")

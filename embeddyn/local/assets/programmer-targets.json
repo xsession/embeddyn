@@ -18585,6 +18585,9 @@
    "id": "tms320f28m35x-dual-core",
    "kind": "mcu",
    "metadata": {
+    "flash_drivers": [
+     "f28m35x_c28x"
+    ],
     "openocd_config": "target/ti/tms320f28m35x-dual-core.cfg",
     "source": "programmer-targets",
     "target_types": [
