@@ -242,8 +242,8 @@ BOARDS: tuple[DevBoard, ...] = (
              notes="The demo writes the blink count on the TFT (FMC). LD1 is on the MFX expander; camera and audio "
                    "are not modelled yet."),
     DevBoard("stm32l0538_disco", "32L0538DISCOVERY", "STM32L053C8", "st/stm32l0538_disco", "disco_l053", "usart1",
-             (Led("ld4", "gpioPortA", 5, color=GREEN, label="LD4 green (PA5)"),
-              Led("ld3", "gpioPortB", 4, color=RED, label="LD3 red (PB4)")),
+             (Led("ld4", "gpioPortA", 5, color=RED, label="LD4 red (PA5)"),
+              Led("ld3", "gpioPortB", 4, color=GREEN, label="LD3 green (PB4)")),
              (Button("b1", "gpioPortA", 0, label="B1 user (PA0)"),),
              (Display("epaper", "epaper", "e-paper 172x72 (GDE021A1)", tint=0xE8E4D8),),
              notes="No virtual COM port on this board: the demo prints on USART1 (PA9/PA10) and draws the count on the "

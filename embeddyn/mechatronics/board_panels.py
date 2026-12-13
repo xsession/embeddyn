@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .boardkit import formfactors
+
 SILK, PASSIVE, TIN = "#e9efe9", "#b9a98c", "#c9ccd0"
 
 
@@ -147,4 +149,67 @@ LM3S2110_CAN_DEVICE: dict[str, Any] = {
     ],
 }
 
-PANELS: dict[str, dict[str, Any]] = {"ek_lm3s2965": EK_LM3S2965, "lm3s2110_can_device": LM3S2110_CAN_DEVICE}
+
+
+def _plain(name: str, form: formfactors.Format, chip: dict[str, Any], *shapes: dict[str, Any],
+           title: tuple[float, float] | None = None) -> dict[str, Any]:
+    """A board of a common format: its connectors from there, its chip, and what is its own."""
+    width, height = form.size
+    x, y = title or (width / 2, height - 1.6)
+    ink = "#1c2530" if form.color == "#f2f4f5" else SILK
+    return {"name": name, "width": width, "height": height, "color": form.color,
+            "shapes": [*formfactors.drawing(form), chip, *shapes, _text(x, y, name, round(min(2.4, 1.3 * width / len(name)), 1), fill=ink)]}
+
+
+def _led(signal: str, x: float, y: float, color: str, label: str, turn: float = 0) -> dict[str, Any]:
+    return {"type": "led", "x": x, "y": y, "color": color, "signal": signal, "label": label, "turn": turn}
+
+
+def _key(x: float, y: float, label: str) -> dict[str, Any]:
+    """A button the board in Renode does not have."""
+    return {"type": "key", "x": x, "y": y, "w": 6.2, "h": 6.2, "label": label}
+
+
+GREEN, ORANGE, RED = "#34c759", "#ff9f0a", "#ff3b30"
+_FORM = {form.id: form for form in formfactors.FORMATS}
+
+
+def _nucleo_l476rg(name: str) -> dict[str, Any]:
+    # ST UM1724, figures 4 (top layout) and 5 (mechanical drawing)
+    return _plain(name, _FORM["nucleo64"], _chip(33.4, 58.5, 10.0, 10.0, ("STM32", "L476RG"), (16, 16), 1.4),
+                  _led("ld2", 43.1, 44.1, GREEN, "LD2 (PA5)"), _button("b1", 28.0, 30.4, "B1", "USER"), _key(44.0, 30.4, "B2 RESET"))
+
+
+# ST UM2160, figures 4 (top layout) and 6 (mechanical drawing)
+STM32L496G_DISCO = _plain(
+    "32L496GDISCOVERY", formfactors.Format("l496disco", "", (130.0, 67.0), color="#f2f4f5"), _chip(72.5, 30.5, 7.0, 7.0, ("STM32", "L496AG"), (0, 0), 1.1),
+    {"type": "display", "signal": "lcd", "x": 5.2, "y": 18.8, "w": 31.6, "h": 31.6},
+    _led("ld2", 37.5, 3.1, GREEN, "LD2 (PB13)"), *({**_button(name, 14.3, y, "B2", f"joystick {name}"), "w": 3.8, "h": 3.8} for name, y in (("up", 54.1), ("sel", 58.3), ("down", 62.5))),
+    _key(37.1, 59.2, "B1 RESET"), {"type": "boxheader", "x": 50.0, "y": 0.4, "w": 18.0, "h": 5.0, "columns": 12, "label": "CN1"},
+    {"type": "plug", "style": "micro", "x": 72.9, "y": 64.5, "w": 7.6, "h": 5.6, "edge": "bottom"}, title=(72.5, 56.0))
+
+# ST UM1775, figures 3 (top layout) and 12 (mechanical drawing)
+STM32L0538_DISCO = _plain(
+    "32L0538DISCOVERY", formfactors.Format("l0538disco", "", (55.88, 120.02), (("pins", 6.35, 43.18, 1, 25), ("pins", 49.53, 43.18, 1, 25), ("pins", 6.35, 20.35, 1, 6)),
+                                           (("mini", 27.9, 4.0, "top"), ("mini", 47.6, 4.0, "top")), color="#f2f4f5"),
+    {"type": "rect", "x": 14.6, "y": 33.4, "w": 30.4, "h": 61.2, "fill": "#e4e4de", "stroke": "#b9bcc0", "r": 0.5},
+    {"type": "display", "signal": "epaper", "x": 17.9, "y": 38.0, "w": 23.8, "h": 48.6, "rotate": 90},
+    _led("ld3", 9.35, 91.9, GREEN, "LD3 (PB4)"), _led("ld4", 11.0, 91.9, RED, "LD4 (PA5)"),
+    _button("b1", 15.1, 100.3, "B1", "USER"), _key(40.8, 100.3, "B2 RESET"),
+    {"type": "rect", "x": 2.8, "y": 107.6, "w": 50.2, "h": 9.8, "fill": "#24563a", "r": 0.3}, title=(27.9, 29.0))
+
+# Arduino's datasheets A000066 and A000067, "Board topology"
+ARDUINO_UNO = _plain(
+    "Arduino UNO R3", _FORM["uno"], _chip(46.2, 36.9, 35.0, 6.6, ("ATMEGA328P-PU",), (14, 0), 1.9, 2.54), _led("l", 27.8, 11.0, ORANGE, "L (pin 13)"),
+    _key(6.2, 3.9, "RESET"), {"type": "rect", "x": 0, "y": 41.4, "w": 12.8, "h": 9.0, "fill": "#17181a", "r": 0.4}, title=(47.0, 13.0))
+ARDUINO_MEGA = _plain(
+    "Arduino Mega 2560", _FORM["mega"], _chip(50.9, 24.9, 14.0, 14.0, ("ATMEGA2560", "16AU"), (25, 25), 1.4), _led("l", 27.8, 11.2, ORANGE, "L (pin 13)"),
+    _key(6.2, 4.5, "RESET"), {"type": "rect", "x": 0, "y": 41.4, "w": 11.6, "h": 9.0, "fill": "#17181a", "r": 0.4}, title=(60.0, 12.0))
+
+# Raspberry Pi's Pico datasheet, figure 3 (mechanical drawing); the LED and the chip measured on its photo
+RASPBERRY_PI_PICO = _plain("Pico", _FORM["pico"], _chip(10.6, 25.7, 7.0, 7.0, ("RP2040",), (14, 14), 1.1, 0.4), _led("led", 4.7, 7.4, GREEN, "LED (GP25)"), _key(14.0, 13.9, "BOOTSEL"))
+
+PANELS: dict[str, dict[str, Any]] = {
+    "ek_lm3s2965": EK_LM3S2965, "lm3s2110_can_device": LM3S2110_CAN_DEVICE, "nucleo_l476rg": _nucleo_l476rg("NUCLEO-L476RG"),
+    "nucleo_l476rg_iks01a2": _nucleo_l476rg("NUCLEO-L476RG + IKS01A2"), "stm32l496g_disco": STM32L496G_DISCO, "stm32l0538_disco": STM32L0538_DISCO,
+    "arduino_uno": ARDUINO_UNO, "arduino_mega_2560": ARDUINO_MEGA, "raspberry_pi_pico": RASPBERRY_PI_PICO}

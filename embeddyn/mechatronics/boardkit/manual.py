@@ -1,8 +1,8 @@
 """What a board's manual says about its shape: the size, and where the parts sit.
 
 Manuals show the board from above with lines from each name ("LD2 (green LED)", "B1 USER button") to the part, and a
-drawing with the dimensions. Both are read here: the lines as vectors, the numbers as text or, where the drawing is a
-picture, with tesseract when it is installed. Needs pdfplumber; without it nothing is found and nothing fails."""
+drawing with the dimensions. Both are read here: lines and text as the file has them or, where the figure is one flat
+picture, by following the lines in it and reading the text with tesseract, when that is installed. Needs pdfplumber; without it nothing is found and nothing fails."""
 from __future__ import annotations
 
 import io
@@ -75,15 +75,9 @@ def read(path: Path, size: tuple[float, float] | None = None, limit: int = 80) -
                         facts.source = f"the drawing on page {page.page_number}"
                         if sizes:
                             break
-            best: tuple[float, Any] | None = None
-            for figure in figures if sizes else ():
-                found = _board(figure, sizes)
-                if found is None:
-                    continue
-                score, region, size = found
-                inside = _pointers(region, figure["arrows"])
-                if len(inside) >= 3 and (best is None or len(inside) + score > best[0]):       # names stand beside the board
-                    best = (len(inside) + score, (figure, region, inside, size))
+            best = _best(figures, sizes)
+            if best is None and sizes:                     # no lines to be read: look at the pictures
+                best = _best([f for f in (_flat(page) for page in layouts[:5]) if f], sizes)
             if best:
                 figure, (x0, y0, x1, y1), inside, facts.size = best[1]
                 facts.page = figure["page"].page_number
@@ -95,11 +89,41 @@ def read(path: Path, size: tuple[float, float] | None = None, limit: int = 80) -
                     far = math.dist((x, y), (from_x, from_y)) or 1.0
                     facts.callouts.append(Callout(arrow["text"], _REF.findall(arrow["text"]), round(min(w, max(0, (x - x0) / (x1 - x0) * w)), 1),
                                                   round(min(h, max(0, (y - y0) / (y1 - y0) * h)), 1), ((x - from_x) / far, (y - from_y) / far)))
+                facts.callouts = _shared(facts.callouts)
             if facts.size is None:
                 facts.source = ""
     except Exception as error:                             # a damaged or protected file is no reason to give up on the board
         facts.source = facts.source or f"unreadable: {error}"
     return facts
+
+
+def _shared(callouts: list[Callout]) -> list[Callout]:
+    """"User LEDs (LD1, LD2, LD3)" with three arrows: to each its own, in the order they stand."""
+    out: list[Callout] = []
+    for text in dict.fromkeys(c.text for c in callouts):
+        group = [c for c in callouts if c.text == text]
+        refs = group[0].refs
+        if len(group) > 1 and len(group) == len(refs):
+            spread = [max(getattr(c, axis) for c in group) - min(getattr(c, axis) for c in group) for axis in "xy"]
+            group.sort(key=lambda c: c.x if spread[0] >= spread[1] else c.y)
+            for ref, callout in zip(refs, group, strict=True):
+                callout.refs = [ref]
+        out += group
+    return out
+
+
+def _best(figures: list[dict[str, Any]], sizes: list[tuple[float, float]]) -> tuple[float, Any] | None:
+    """The figure that says the most: (score, (figure, the board in it, its arrows, its size))."""
+    best: tuple[float, Any] | None = None
+    for figure in figures if sizes else ():
+        found = _board(figure, sizes)
+        if found is None:
+            continue
+        score, region, size = found
+        inside = _pointers(region, figure["arrows"])
+        if len(inside) >= 3 and (best is None or len(inside) + score > best[0]):           # names stand beside the board
+            best = (len(inside) + score, (figure, region, inside, size))
+    return best
 
 
 def _contents(text: str) -> bool:
@@ -144,8 +168,10 @@ def _pointers(region: tuple[float, float, float, float], arrows: list[dict[str, 
             key = tuple(round(v) for v in arrow["end"])
             if key not in lines or arrow["far"] < lines[key]["far"]:
                 lines[key] = arrow
+    ends = sorted(lines.values(), key=lambda a: a["far"])
+    kept = [a for k, a in enumerate(ends) if not any(b["text"] != a["text"] and math.dist(a["end"], b["end"]) < 3 for b in ends[:k])]
     best: dict[tuple, dict[str, Any]] = {}
-    for arrow in lines.values():
+    for arrow in kept:
         key = (arrow["text"], round(arrow["end"][0] / 8), round(arrow["end"][1] / 8))
         if key not in best or best[key]["length"] < arrow["length"]:
             best[key] = arrow
@@ -294,10 +320,26 @@ def _joined(tiles: list[tuple[float, float, float, float]]) -> list[tuple[float,
     return out
 
 
+def _slim(curve: dict[str, Any]) -> tuple[tuple, tuple, str] | None:
+    """A curve that is a line: points in a row, or the outline of a thin bar."""
+    points = [tuple(p) for p in curve.get("pts") or []]
+    if not 2 <= len(points) <= 12:
+        return None
+    a, b = max(((p, q) for p in points for q in points), key=lambda pair: math.dist(*pair))
+    far = math.dist(a, b)
+    if far < 14 or any(abs((b[0] - a[0]) * (a[1] - y) - (a[0] - x) * (b[1] - a[1])) / far > 1.6 for x, y in points):
+        return None
+    return a, b, str(curve.get("non_stroking_color") if curve.get("fill") else curve.get("stroking_color"))
+
+
 def _figure(page: Any) -> dict[str, Any] | None:
     """{arrows: [{text, end}], regions: [where the board is somewhere in], page}."""
     body = (page.height * 0.08, page.height * 0.92)
     strokes = [(tuple(l["pts"][0]), tuple(l["pts"][-1]), str(l.get("stroking_color"))) for l in page.lines]
+    for bar in filter(None, map(_slim, page.curves)):      # its fill and its outline are one line
+        if not any(math.dist(bar[0], a) + math.dist(bar[1], b) < 4 or math.dist(bar[0], b) + math.dist(bar[1], a) < 4 for a, b, _ in strokes):
+            strokes.append(bar)
+    heads = [[tuple(q) for q in c["pts"]] for c in page.curves if c.get("fill") and 3 <= len(c["pts"]) <= 4 and max(c["width"], c["height"]) < 14]
     regions = _regions(page)["regions"]
     if not regions:
         return None
@@ -309,6 +351,9 @@ def _figure(page: Any) -> dict[str, Any] | None:
             continue
         for start, end in ((a, b), (b, a)):                # which end is the name's shows once the board's place is known
             end, bend = _follow(a, b, start, strokes)
+            head = next((h for h in heads if min(math.dist(q, end) for q in h) < 5), None)
+            if head:                                       # the line ends where its head begins
+                end = max(head, key=lambda q: math.dist(q, start))
             near = sorted(((_distance(block, start), k) for k, block in enumerate(blocks)), key=lambda r: r[0])[:3]
             for distance, k in near:
                 if distance <= 14 and any(_inside(r, end) for r in regions):
@@ -317,10 +362,157 @@ def _figure(page: Any) -> dict[str, Any] | None:
     return {"arrows": arrows, "regions": regions, "page": page} if len(arrows) >= 3 else None
 
 
+# --- a figure that is one picture -------------------------------------------------------------------------------------
+
+_DPI = 220
+
+
+def _flat(page: Any) -> dict[str, Any] | None:
+    """As ``_figure``, from the pixels: the names are read with tesseract, and the lines followed from each of them."""
+    import numpy as np
+    pictures = [r for r in _regions(page)["regions"] if r[2] - r[0] > 0.3 * page.width]
+    if not page.images or not pictures:
+        return None
+    x0, y0, x1, y1 = max(pictures, key=lambda r: (r[2] - r[0]) * (r[3] - r[1]))
+    margin = 0.12 * page.width                             # names may stand beside the picture
+    frame = (max(0, x0 - margin), max(page.height * 0.06, y0 - margin / 2), min(page.width, x1 + margin), min(page.height * 0.94, y1 + margin / 2))
+    picture = page.crop(frame).to_image(resolution=_DPI).original.convert("RGB")
+    scale = _DPI / 72
+    words = _read_words(picture)
+    blocks = [b for b in _blocks([{**w, **{k: w[k] / scale for k in ("x0", "x1", "top", "bottom")}} for w in words])
+              if len(b["text"]) < 90 and (_REF.search(b["text"]) or re.search(r"[A-Za-z]{4}", b["text"]))]
+    if sum(bool(_REF.search(b["text"])) for b in blocks) < 3:                               # a product photo, not a map
+        return None
+    pixels = np.asarray(picture, dtype=np.int16)
+    high, low = pixels.max(axis=2), pixels.min(axis=2)
+    masks = [(high < 125) & (high < _around(high, int(3.5 * scale)) - 22), (high > 150) & (high - low > 110) & (pixels[..., 1] < 100)]       # black or, as ST has them, pink
+    arrows = []
+    for mask in masks:
+        ink = mask.copy()
+        for w in words:                                    # text is ink too
+            ink[max(0, int(w["top"]) - 2):int(w["bottom"]) + 3, max(0, int(w["x0"]) - 2):int(w["x1"]) + 3] = False
+        for block in blocks:
+            for start, end in _traces(ink, [v * scale for v in (block["x0"], block["top"], block["x1"], block["bottom"])], scale):
+                a, b = ((q[0] / scale + frame[0], q[1] / scale + frame[1]) for q in (start, end))
+                arrows.append({"text": block["text"], "start": a, "end": b, "bend": a, "length": math.dist(a, b),
+                               "far": _distance(block, (start[0] / scale, start[1] / scale)),
+                               "label": ((block["x0"] + block["x1"]) / 2 + frame[0], (block["top"] + block["bottom"]) / 2 + frame[1])})
+    return {"arrows": arrows, "regions": [(x0, y0, x1, y1)], "page": page} if len(arrows) >= 3 else None
+
+
+def _around(values: Any, reach: int) -> Any:
+    """The mean of each pixel's surroundings: a line is darker than those, whatever the board's colour."""
+    import numpy as np
+    padded = np.pad(values.astype(np.float64), ((reach + 1, reach), (reach + 1, reach)), mode="edge").cumsum(axis=0).cumsum(axis=1)
+    side = 2 * reach + 1
+    return (padded[side:, side:] - padded[:-side, side:] - padded[side:, :-side] + padded[:-side, :-side]) / side ** 2
+
+
+def _read_words(picture: Any) -> list[dict[str, Any]]:
+    """The words of a picture with their places in it, in pixels."""
+    if not shutil.which("tesseract"):
+        return []
+    buffer = io.BytesIO()
+    picture.resize((picture.width * 2, picture.height * 2)).save(buffer, "PNG")
+    try:
+        answer = subprocess.run(["tesseract", "-", "-", "--psm", "11", "tsv"], input=buffer.getvalue(), capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out = []
+    for row in answer.stdout.decode("utf-8", "replace").splitlines()[1:]:
+        cells = row.split("\t")
+        if len(cells) == 12 and float(cells[10]) > 45 and re.search(r"\w", cells[11]):
+            x, y, w, h = (int(v) / 2 for v in cells[6:10])
+            if h < _DPI * 0.25 and w < _DPI * 2.5:
+                out.append({"text": cells[11].strip(), "x0": x, "x1": x + w, "top": y, "bottom": y + h})
+    return out
+
+
+def _traces(ink: Any, box: list[float], scale: float) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """The straight thin lines that start beside a name: (start, end) in pixels."""
+    import numpy as np
+    tall, wide = ink.shape
+    x0, y0, x1, y1 = box
+    rays = np.deg2rad(np.arange(0, 360, 3))
+    reach = np.arange(0, int(14 * scale), 1.5)
+    found: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    for away in (3 * scale, 6 * scale, 10 * scale):        # rings around the name that a line from it has to cross
+        left, top, right, bottom = (int(v) for v in (x0 - away, y0 - away, x1 + away, y1 + away))
+        ring = [(x, y) for y in (top, bottom) for x in range(left, right + 1)] + [(x, y) for x in (left, right) for y in range(top, bottom + 1)]
+        ring = [(x, y) for x, y in ring if 0 <= x < wide and 0 <= y < tall and ink[y, x]]
+        last = None
+        for x, y in ring:
+            if last and math.dist(last, (x, y)) < 4:       # the width of one line
+                continue
+            last = (x, y)
+            ys, xs = y + np.outer(np.sin(rays), reach), x + np.outer(np.cos(rays), reach)
+            hits = ink[np.clip(ys.round().astype(int), 0, tall - 1), np.clip(xs.round().astype(int), 0, wide - 1)].mean(axis=1)
+            for k in np.argsort(-hits)[:4]:
+                dx, dy = math.cos(rays[k]), math.sin(rays[k])
+                if hits[k] < 0.55 or (x - (x0 + x1) / 2) * dx + (y - (y0 + y1) / 2) * dy < 0:       # it leads away from the name
+                    continue
+                end = _walk(ink, (x, y), (dx, dy), scale)
+                if end and math.dist(end, (x, y)) > 18 * scale and not any(math.dist(end, e) < 5 * scale for _, e in found):
+                    found.append(((float(x), float(y)), end))
+    return found
+
+
+def _walk(ink: Any, start: tuple[float, float], way: tuple[float, float], scale: float) -> tuple[float, float] | None:
+    """The end of a thin line: where it stops, or where it runs into something that is no line."""
+    tall, wide = ink.shape
+    side, thick = max(3, round(1.4 * scale)), 0.0
+    (x, y), (dx, dy) = start, way
+    end, travelled, missing, thin = start, 0.0, 0.0, 0
+    stopped: tuple[float, float] | None = None             # it seems to end here, unless it goes on behind what hides it
+    since = 0.0
+    while True:
+        x, y, travelled = x + dx, y + dy, travelled + 1
+        row = []
+        for k in range(-2 * side, 2 * side + 1):
+            px, py = round(x - k * dy), round(y + k * dx)
+            row.append(0 <= px < wide and 0 <= py < tall and bool(ink[py, px]))
+        middle = [k - 2 * side for k in range(side, 3 * side + 1) if row[k]]
+        if stopped:
+            since += 1
+            centred = any(abs(k) <= 2 for k in middle)
+            thin = thin + 1 if centred and sum(row) <= side + 1 else 0
+            if thin > 6 * scale:
+                stopped, missing, thick = None, 0.0, 0.0
+            elif since > 50 * scale:
+                break
+            else:
+                continue
+        missing = 0.0 if middle else missing + 1
+        thick = thick + 1 if sum(row) > 2 * side else 0.0
+        if missing > 1.6 * scale:
+            stopped, since, thin = end, 0.0, 0
+            continue
+        if thick > 3.2 * scale:                            # longer than an arrow's head: a dark part
+            stopped, since, thin = (x - (thick - 1.5 * scale) * dx, y - (thick - 1.5 * scale) * dy), 0.0, 0
+            continue
+        if not middle:
+            continue
+        nearest = min(middle, key=abs)
+        run = [k for k in middle if abs(k - nearest) <= 2]
+        if thick == 0:
+            off = sum(run) / len(run)
+            x, y = x - 0.3 * off * dy, y + 0.3 * off * dx
+        end = (x, y)
+        if travelled > 5 * scale:
+            far = math.dist(start, (x, y)) or 1.0
+            dx, dy = (x - start[0]) / far, (y - start[1]) / far
+    return stopped if math.dist(stopped, start) > 10 * scale else None
+
+
 def _drawn(page: Any) -> list[tuple[float, float]]:
     """The sizes a dimension drawing may mean: pairs of its largest numbers, width and height."""
     body = page.crop((0, page.height * 0.09, page.width, page.height * 0.9))        # without the page number
-    sideways = " ".join(w["text"][::-1] for w in body.filter(lambda o: o.get("object_type") != "char" or not o.get("upright")).extract_words())
+    sideways, last = "", None
+    for c in body.chars:                                   # in the order it was written, which is the order to read it in
+        if not c.get("upright"):
+            near = last and abs(c["x0"] - last["x0"]) < 3 and min(abs(c["top"] - last["bottom"]), abs(c["bottom"] - last["top"])) < 2.5
+            sideways, last = sideways + ("" if near else "  ") + c["text"], c
+    sideways = re.sub(r"\(cid:\d+\)", " ", sideways)
     values = _dimensions(f"{body.extract_text() or ''} {sideways}")
     if len(values) < 2:
         values |= _dimensions(_ocr(body))

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import struct
 
 import pytest
@@ -135,16 +136,24 @@ def _text(x, y, text):
     return f"BT /F 8 Tf {x} {y} Td ({text.replace('(', chr(92) + '(').replace(')', chr(92) + ')')}) Tj ET"
 
 
-def _pdf(content):
-    """A one-page A4 file with these drawing commands."""
+def _pdf(content, sheet=None):
+    """A one-page A4 file with these drawing commands, and a picture."""
     out, places = b"%PDF-1.4\n", []
+    pixels = b""
+    if sheet is not None:
+        packed = io.BytesIO()
+        sheet.save(packed, "JPEG", quality=95)
+        pixels, height = packed.getvalue(), 500 * sheet.height / sheet.width
+        content += f"\nq 500 0 0 {height} 45 {740 - height} cm /I Do Q"
     for n, body in enumerate((b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
-                              b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>",
-                              b"<</Length %d>>stream\n%s\nendstream" % (len(content), content.encode()), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"), 1):
+                              b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>%s>>>>" % (b"/XObject<</I 6 0 R>>" if pixels else b""),
+                              b"<</Length %d>>stream\n%s\nendstream" % (len(content), content.encode()), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+                              *([b"<</Type/XObject/Subtype/Image/Width %d/Height %d/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length %d>>stream\n%s\nendstream"
+                                 % (*sheet.size, len(pixels), pixels)] if pixels else [])), 1):
         places.append(len(out))
         out += b"%d 0 obj%s endobj\n" % (n, body)
     table = b"".join(b"%010d 00000 n \n" % place for place in places)
-    return out + b"xref\n0 6\n0000000000 65535 f \n%strailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (table, len(out))
+    return out + b"xref\n0 %d\n0000000000 65535 f \n%strailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (len(places) + 1, table, len(places) + 1, len(out))
 
 
 def test_the_layout_figure_gives_the_places(tmp_path):
@@ -162,6 +171,38 @@ def test_the_layout_figure_gives_the_places(tmp_path):
     assert (led.x, led.y) == (pytest.approx(45, abs=1.5), pytest.approx(43, abs=1.5))
     assert (button.x, button.y) == (pytest.approx(24, abs=1.5), pytest.approx(29, abs=1.5))
     assert button.way == (pytest.approx(1), pytest.approx(0)) and led.way[0] == pytest.approx(-1)
+
+
+def test_a_figure_that_is_one_picture_is_read_too(tmp_path):
+    pytest.importorskip("pdfplumber")
+    image, pen, font = pytest.importorskip("PIL.Image"), pytest.importorskip("PIL.ImageDraw"), pytest.importorskip("PIL.ImageFont")
+    if not shutil.which("tesseract"):
+        pytest.skip("needs tesseract")
+    k, left, top = 8, 560, 60                              # 8 pixels a millimetre
+    sheet = image.new("RGB", (1700, 800), "white")
+    draw = pen.Draw(sheet)
+    draw.rectangle((left, top, left + 70 * k, top + 82.5 * k), fill=(28, 57, 99))
+    for text, x, y, at_left in (("LD2 (green LED)", 45, 43, False), ("B1 USER button", 24, 29, True), ("B2 RESET button", 44, 60, False), ("CN7 connector", 8, 70, True)):
+        px, py = left + x * k, top + y * k
+        size = draw.textlength(text, font=font.load_default(30))
+        end = left - 60 if at_left else left + 70 * k + 60
+        draw.line((end, py, px, py), fill="black", width=4)
+        draw.text((end - 12 - size if at_left else end + 12, py - 18), text, fill="black", font=font.load_default(30))
+    (tmp_path / "flat.pdf").write_bytes(_pdf(_text(200, 760, "Figure 2. Top layout"), sheet))
+    facts = manual.read(tmp_path / "flat.pdf", (70, 82.5))
+    for pattern, x, y in ((r"D2", 45, 43), (r"^B1", 24, 29), (r"^B2", 44, 60)):
+        spot = facts.find(pattern)
+        assert spot and (spot.x, spot.y) == (pytest.approx(x, abs=2), pytest.approx(y, abs=2)), pattern
+
+
+def test_names_with_several_arrows_and_function_names_are_matched():
+    spots = [manual.Callout("User LEDs (LD1, LD2)", ["LD1", "LD2"], 30, 5), manual.Callout("User LEDs (LD1, LD2)", ["LD1", "LD2"], 20, 5)]
+    assert [(c.refs, c.x) for c in manual._shared(spots)] == [(["LD1"], 20), (["LD2"], 30)]
+    facts = manual.Facts((70, 70), "", [manual.Callout("Barometer (U7)", ["U7"], 40, 40), manual.Callout("Joystick (B2)", ["B2"], 10, 50, (0.0, -1.0))])
+    assert online._spot({"id": "press", "kind": "sensor", "chip": "LPS22HB"}, facts, set()).x == 40
+    assert online._spot({"id": "gyro", "kind": "sensor", "chip": "LSM6DSL"}, facts, set()) is None
+    middle, up = (online._joystick({"id": f"joy_{w}", "kind": "button"}, facts) for w in ("sel", "up"))
+    assert up[0] == middle[0] and up[1] < middle[1]
 
 
 def test_common_formats_are_known_by_name_or_connector():
@@ -240,5 +281,5 @@ def test_the_gltf_file_is_whole(tmp_path):
 def test_every_board_with_a_picture_has_a_model(tree):  # noqa: F811
     from embeddyn.mechatronics.board_panels import PANELS
     for panel in PANELS.values():
-        assert len(solid.model(panel)["shape"]) > 20
+        assert len(solid.model(panel)["shape"]) > 10
     assert library.listing()

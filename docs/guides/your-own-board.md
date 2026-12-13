@@ -38,9 +38,9 @@ What no document says is reported, not made up: parts without a known place stan
 belong, and an unknown size is marked as a guess (`--size 70x82.5` gives it). When Renode has no such microcontroller, the board
 is kept with its picture, documents and 3-D model and says that its firmware cannot run yet.
 
-Manuals are read best when their figure has real text and lines, as ST's often do. A figure that is one flat picture gives no
-places. Manuals and photos need a few more packages (`pip install 'embeddyn[boards]'`); drawings whose numbers are
-part of a picture also need the `tesseract` program.
+Where the manual's layout figure is one flat picture, its names are read with the `tesseract` program and its lines are followed
+in the pixels. That is a little less exact than a figure with real text and lines: a part may be a few millimetres off, and is dragged
+to its place in the editor. Manuals and photos need a few more packages (`pip install 'embeddyn[boards]'`).
 
 ### Datasheets
 
@@ -59,7 +59,8 @@ listed with a link to open by hand.
 
 **3-D** on the card turns the picture into a model: connectors, buttons, chips and displays have their height, and the photo is
 on the board and on the tops of its parts. It is live: LEDs light, the display shows its frames, motors turn, buttons are pressed
-with the mouse. Every board with a picture has it, also the ones from KiCad or drawn by hand. `board fetch` writes it as `board.glb`;
+with the mouse. Every board with a picture has it: the ones from KiCad or drawn by hand, and nine of the boards that come with
+embeddyn (Arduino UNO and Mega, Pico, Nucleo-L476RG with and without its sensor shield, the L496 and L0538 Discovery, EK-LM3S2965 and its CAN board). `board fetch` writes it as `board.glb`;
 for any other board:
 
 ```bash

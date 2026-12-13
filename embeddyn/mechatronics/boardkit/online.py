@@ -251,8 +251,11 @@ def _shape(draft: Draft, source: zephyr.Source, form: formfactors.Format | None,
                         "pins": [side, side], "lines": [chip_name], "size": round(min(1.6, body / max(6, len(chip_name)) * 1.5), 2), "in_photo": True})
     taken: set[tuple[int, int]] = set()
     for part in raw["parts"]:
-        spot = _spot(part, facts, taken)
-        if spot:
+        around = _joystick(part, facts) if part["kind"] == "button" and re.search("joy", f"{part['id']} {part.get('label', '')}", re.I) else None
+        spot = None if around else _spot(part, facts, taken)
+        if around:
+            part.update(at=around, size=[3.8, 3.8])
+        elif spot:
             part["at"] = spot.into(_DEPTH.get(part["kind"], 0.4))
             part.setdefault("label", spot.refs[0] if spot.refs else part["id"])
         elif part["id"] in places:
@@ -288,6 +291,23 @@ _COLORS = {"st": "#f2f4f5", "arduino": "#00737c", "ti": "#b3131b", "adafruit": "
 _DEPTH = {"button": 2.4, "sensor": 1.2}                    # mm from a part's rim, where an arrow ends, to its middle
 
 
+# what manuals call a sensor that they do not name by its part number
+_FUNCTION = ((r"^(LPS|BMP|BME|DPS|MPL|SPL|ILPS)", r"barom|pressure"), (r"^(LIS[23]MDL|IIS2MDC|HMC|QMC|AK|BMM|MMC)", r"magnet|compass"),
+             (r"^(LSM6|LSM9|ISM|BMI|ICM|MPU)", r"gyro|inertial|\bIMU\b|6.axis|9.axis"), (r"^(LIS|ADXL|MMA|FXLS|FXOS|LSM303|KX|BMA|IIS)", r"accelero|motion sensor"),
+             (r"^(HTS|SHT|HDC|SI70|AHT)", r"humidity"), (r"^VL5", r"\btof\b|time.of.flight|ranging|proximity"), (r"^(STTS|TMP|LM75|ADT|MCP98|P3T)", r"temperature"))
+_JOYSTICK = {"up": (0.0, -1.0), "down": (0.0, 1.0), "left": (-1.0, 0.0), "right": (1.0, 0.0), "sel": (0.0, 0.0), "select": (0.0, 0.0), "center": (0.0, 0.0), "centre": (0.0, 0.0)}
+
+
+def _joystick(part: dict[str, Any], facts: manual.Facts) -> list[float] | None:
+    """One switch of a joystick: the manual names the whole, and the directions are around its middle."""
+    way = next((_JOYSTICK[w] for w in re.findall(r"[a-z]+", f"{part['id']} {part.get('label', '')}".lower()) if w in _JOYSTICK), None)
+    whole = facts.find(r"joystick|5.way|navigation")
+    if way is None or whole is None:
+        return None
+    x, y = whole.into(_DEPTH["button"])
+    return [round(x + 4.2 * way[0], 1), round(y + 4.2 * way[1], 1)]
+
+
 def _spot(part: dict[str, Any], facts: manual.Facts, taken: set[tuple[int, int]]) -> manual.Callout | None:
     """Where the manual shows a part: by its reference, else by what it is and its colour. ``taken``: (callout, which of
     its references) already given away; "User LEDs (LD1, LD2, LD3)" is one arrow for three."""
@@ -316,6 +336,8 @@ def _spot(part: dict[str, Any], facts: manual.Facts, taken: set[tuple[int, int]]
         series = {re.sub(r"\d", "", r) for c in facts.callouts for r in c.refs}
         if any(re.sub(r"\d", "", ref) in series for ref in refs):
             return None                                    # it has a number, and the manual shows only others of them
+    if kind == "rgb_led":
+        return take(r"\brgb\b") or take(r"user.*\bleds?\b")
     if kind == "led":
         color = str(part.get("color") or "none")
         return take(rf"user.*\b{color}\b.*led|\b{color}\b.*user.*led") or take(rf"\b{color}\b", r"\b(COM|PWR|power|over.?current|link)\b|usb") \
@@ -326,7 +348,9 @@ def _spot(part: dict[str, Any], facts: manual.Facts, taken: set[tuple[int, int]]
     if KINDS[kind].group == "Displays":
         return take(r"lcd|oled|display|tft|screen")
     if kind == "sensor":
-        return take(re.escape(str(part.get("chip", "?"))[:6]))
+        chip = str(part.get("chip", "?"))
+        words = next((words for name, words in _FUNCTION if re.match(name, chip, re.I)), "")
+        return take(re.escape(chip[:6])) or (take(words) if words else None)
     return None
 
 
