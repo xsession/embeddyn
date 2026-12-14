@@ -86,10 +86,15 @@ push button is a click on it.
 
 ## Parts
 
-LED, RGB LED, WS2812 strips, push button, slide switch, potentiometer, rotary encoder; OLEDs (SSD1306, SH1106, SSD1327,
+LED, RGB LED, WS2812 strips, push button, slide switch, potentiometer, rotary encoder; OLEDs (SSD1306, SSD1305, SH1106, SSD1327,
 SSD1351), TFTs (ILI9341, ST7789), Nokia 5110, character LCD, 7-segment digits, TM1637, MAX7219 matrix, a display of the
 chip's own controller; RC servo, DC motor on an H-bridge, stepper, relay; speaker or buzzer, microphone; analog sensor,
-DHT11/22, HC-SR04 and about a hundred I2C and SPI sensors. `board list --parts` shows the pins and options of each.
+DHT11/22, HC-SR04 and about a hundred I2C and SPI sensors (the CCS811 air quality sensor among them); serial flash
+memory. `board list --parts` shows the pins and options of each.
+
+`{kind: flash, chip: MT25QL256ABA, pins: {bus: spi1, cs: PA4}, image: data.bin}` is a serial flash that starts with a
+file in it. 65 chips by Micron, Winbond, Macronix, Spansion, ISSI, Microchip and others are known by name, each with its own ID, sizes,
+protection and programming times. The marking RW161 on a Micron chip stands for MT25QL256ABA1EW9-0SIT.
 
 A part takes the pins as the schematic names them: `PA5`, `P0.13`, `GPIO25`, `PTB3`. An analog input is the pin (`PA1`)
 or converter and channel (`adc1 1`).

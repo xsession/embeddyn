@@ -66,8 +66,8 @@ export function boardView(canvas, panel, solid, { photo = true, camera = null } 
   }
   artwork(panel, photo).then((art) => {
     const [w, h] = solid.board;
-    fixed.push({ quad: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, z]) => [x * MM, 1.62 * MM, z * MM]), texture: art.canvas, under: true });
-    for (const prim of solid.shape) if (prim.skin && Math.abs(prim.p[0]) <= w / 2 && Math.abs(prim.p[2]) <= h / 2) fixed.push({ quad: top(prim), texture: cut(art, prim, solid.board), cells: Math.max(prim.s[0], prim.s[2]) > 25 ? 3 : 1 });
+    fixed.push({ quad: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, z]) => [x * MM, 1.62 * MM, z * MM]), texture: art.canvas, under: true, lit: true });
+    for (const prim of solid.shape) if (prim.skin && Math.abs(prim.p[0]) <= w / 2 && Math.abs(prim.p[2]) <= h / 2) fixed.push({ quad: top(prim), texture: cut(art, prim, solid.board), cells: Math.max(prim.s[0], prim.s[2]) > 25 ? 3 : 1, lit: true });
     redraw();
   });
 

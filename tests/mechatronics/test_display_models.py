@@ -41,9 +41,10 @@ MODELS = [
     ("ep42g", "Parts.SSD168x\n    width: 400\n    height: 300\n    sources: 400\n    gates: 300\n    firstSource: 0", "spi", False),
     ("bl", "Parts.PCA9633", "i2c2 0x60", None),
     ("chrgb", "Parts.AIP31068\n    backlight: bl", "i2c2 0x3E", False),
+    ("o223", "Parts.SSD1305", "spi", True),
 ]
 WIDTHS = {"o32": 128, "o64": 128, "sh": 128, "g27": 128, "rgb": 128, "st89": 240, "st35": 128, "gc": 240, "ili": 240,
-          "ep213": 122, "ep29b": 128, "ep75": 800, "chr": 95, "o96": 128, "pcd": 84, "st20": 128, "ep42g": 400, "chrgb": 95}
+          "ep213": 122, "ep29b": 128, "ep75": 800, "chr": 95, "o96": 128, "pcd": 84, "st20": 128, "ep42g": 400, "chrgb": 95, "o223": 128}
 
 
 class Bench:
@@ -380,6 +381,22 @@ def glass(tmp_path_factory):
     b.i2c("bl", 0xA2, 0x00, 0x80, 0xFF)                         # PWM0-2 auto-increment: blue 0, green 128, red 255
     b.pixel("chrgb background", "chrgb", 2, 2)
     b.pixel("chrgb dot", "chrgb", 0, 0)
+    # --- SSD1305 2.23 inch 128x32, the way Waveshare's driver sets it up: multiplex 32, pages 0 to 3, from column 4
+    b.oled("o223", 0xAE, 0x04, 0x10, 0x40, 0x81, 0x80, 0xA1, 0xA6, 0xA8, 0x1F, 0xC8, 0xD3, 0x00, 0xD5, 0xF0, 0xD8, 0x05, 0xD9, 0xC2,
+           0xDA, 0x12, 0xDB, 0x08, 0xAF, 0xB0)
+    b.data("o223", 0x01)                                        # page 0, column 4: dot (0, 0)
+    b.oled("o223", 0xB3, 0x03, 0x18)
+    b.data("o223", 0x80)                                        # page 3, column 131: dot (127, 31)
+    b.pixel("o223 (0,0)", "o223", 0, 0)
+    b.pixel("o223 (127,31)", "o223", 127, 31)
+    b.pixel("o223 (0,31)", "o223", 0, 31)
+    # ... and the way Adafruit's does: multiplex 64, pages 4 to 7; the brightness and look-up table take parameters
+    b.oled("o223", 0xAE, 0x81, 0x32, 0x82, 0xAF, 0xA8, 0x3F, 0xAD, 0x8E, 0xD3, 0x40, 0x91, 0x3F, 0x3F, 0x3F, 0x3F)
+    b.pixel("o223 still off (0,0)", "o223", 0, 0)               # the AF above was a brightness
+    b.oled("o223", 0xAF, 0xB4, 0x04, 0x10)
+    b.data("o223", 0x02)                                        # page 4: row 1
+    b.pixel("o223 adafruit (0,1)", "o223", 0, 1)
+    b.pixel("o223 adafruit (0,0)", "o223", 0, 0)
     return b.execute(tmp_path_factory.mktemp("displays"))
 
 
@@ -407,6 +424,12 @@ def test_lcd1602_rgb_backlight_colours_the_glass(glass):
     # PWM 0xFF is a duty of 255/256; an unlit channel leaves the glass at its own dark grey (0x28)
     assert colour(glass, "chrgb background") == (254, 128, 0x28)
     assert colour(glass, "chrgb dot") == (0x18, 0x18, 0x18)
+
+
+def test_ssd1305_shows_the_same_dots_for_both_common_drivers(glass):
+    assert lit(glass, "o223 (0,0)") and lit(glass, "o223 (127,31)") and not lit(glass, "o223 (0,31)")
+    assert not lit(glass, "o223 still off (0,0)")
+    assert lit(glass, "o223 adafruit (0,1)") and not lit(glass, "o223 adafruit (0,0)")
 
 
 def colour(values, label):

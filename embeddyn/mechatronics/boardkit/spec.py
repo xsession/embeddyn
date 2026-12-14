@@ -217,7 +217,7 @@ def build(raw: dict[str, Any], folder: Path) -> Built:
         if not _ID.match(part_id):
             note("error", f"part {position + 1} ({kind.title}): its id {part_id!r} must be letters, digits and _", part_id)
             continue
-        view = PartView(part, kind, chip)
+        view = PartView(part, kind, chip, folder)
         try:
             if part_id in names:
                 raise PartError(f"{part_id}: two parts have this id")

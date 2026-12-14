@@ -36,6 +36,7 @@ blink, and the sliders change what the sensors measure while it runs.
 | CH32V003F4P6 board | CH32V003F4P6 (RISC-V) | LED (PD0, assumed) | — | USART1 | — | yes |
 | LAUNCHXL-F28069M | TMS320F28069M | LD2, LD3 | — | SCI-A | — | yes |
 | F28069M + Spartan-6 (SPI) | TMS320F28069M + XC6SLX9 | LD2, LD3, the FPGA's outputs | the FPGA's inputs | SCI-A | an FPGA design as a compiled model on SPI-A: [guide](fpga-mcu-spi.md) | yes |
+| Artix-7 with a RISC-V processor in it | XC7A100T (PicoRV32 in the FPGA) | four, on the FPGA | — | the processor's serial port | no other MCU: [guide](soft-mcu-in-fpga.md) | in the design |
 | LilyGO T-Beam V1.1 | ESP32 | LED (GPIO4) | IO38 | UART0 | OLED 128×64 (SSD1306) | yes (flash image) |
 
 ## The board card

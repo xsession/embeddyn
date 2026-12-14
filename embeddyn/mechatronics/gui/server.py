@@ -104,6 +104,7 @@ class LabState:
         self.lock = threading.Lock()
         self.scan_images: set[str] = set()          # overlay pictures the Scan view may fetch
         self.boards: dict[str, Any] = {}             # board-photo reads kept for marking edits
+        self._live: Any = None                       # the breadboard that runs (livecircuit.py)
         self._studio: Any = None                     # the Studio workspaces' services, started on first use
         self.pins: Any = None                        # the pin configurator process (Pins workspace)
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
@@ -112,6 +113,14 @@ class LabState:
         self.uidesign: Any = None                    # the UI designer process (UI workspace)
         self.programmers: dict[str, Any] = {}        # OpenOCD Studio and openFPGALoader Control Center processes
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
+
+    @property
+    def live_circuit(self) -> Any:
+        with self.lock:
+            if self._live is None:
+                from .livecircuit import LiveCircuit
+                self._live = LiveCircuit()
+            return self._live
 
     def studio(self) -> Any:
         with self.lock:
@@ -142,6 +151,8 @@ class LabState:
             session.stop()
         for session in self.sessions.values():
             session.join(10)
+        if self._live is not None:
+            self._live.stop()
         if self._studio is not None:
             self._studio.close()
         if self.pins is not None:
@@ -802,10 +813,20 @@ def make_handler(state: LabState):
 
         # breadboard view -----------------------------------------------------
         def _post_breadboard_circuits(self, body: dict[str, Any]) -> dict[str, Any]:
-            return {"circuits": breadboard.circuit_instances(body["graph"]), "palette": breadboard.palette()}
+            return {"circuits": breadboard.circuit_instances(body["graph"]), "palette": breadboard.palette(),
+                    "examples": [str(p) for p in sorted((EXAMPLES / "circuits").glob("*.cir"))]}
 
         def _post_breadboard_open(self, body: dict[str, Any]) -> dict[str, Any]:
             return breadboard.open_board(_netlist_path(body))
+
+        def _post_breadboard_new(self, body: dict[str, Any]) -> dict[str, Any]:
+            """An empty board: a netlist with nothing in it yet, to build on."""
+            path = _netlist_path(body)
+            if path.exists():
+                raise FileExistsError(f"{path} exists already: open it")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"* {path.stem}: built on the breadboard\n.end\n", encoding="utf-8")
+            return breadboard.open_board(path)
 
         def _post_breadboard_layout(self, body: dict[str, Any]) -> dict[str, Any]:
             path = _netlist_path(body)
@@ -834,6 +855,21 @@ def make_handler(state: LabState):
             original = path.read_text(encoding="utf-8") if path.exists() else None
             target.write_text(breadboard.export_netlist(body["board"], original), encoding="utf-8")
             return {"path": str(target)}
+
+        def _post_breadboard_live(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The board as a running circuit: start (or go on after a change), run a while, repair a burnt part, stop."""
+            live, action = state.live_circuit, body.get("do")
+            if action == "start":
+                path = _netlist_path(body)
+                original = path.read_text(encoding="utf-8") if path.exists() else None
+                return live.start(body["board"], original, body.get("values"), keep=bool(body.get("keep")))
+            if action == "run":
+                return live.run(float(body.get("seconds", 0.05)), body.get("set"), body.get("scope"))
+            if action == "repair":
+                live.repair(body.get("part"))
+            else:
+                live.stop()
+            return {"ok": True}
 
         # scan view: printed schematics (PDF, pictures) to a netlist and an imported board -----------------
         def _post_scan_run(self, body: dict[str, Any]) -> dict[str, Any]:

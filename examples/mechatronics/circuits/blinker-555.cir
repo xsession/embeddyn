@@ -1,0 +1,42 @@
+* Two LEDs that blink in turn: an NE555 from a 9 V battery.
+* Open it in the breadboard view of the Lab and press Run; the knob sets the speed.
+
+XB1 vcc 0 BAT_PP3
+XU1 0 t out vcc ct t d vcc NE555
+R1 vcc d 1k
+XP1 d w w POT r=100k at=0.5
+R2 w t 4.7k
+C1 t 0 4.7u
+C2 ct 0 10n
+R3 out a 470
+D1 a 0 LED_RED
+R4 vcc b 470
+D2 b out LED_GREEN
+
+.subckt BAT_PP3 p n
+Vb i n dc 9
+Rb p i 1.7
+.ends BAT_PP3
+.subckt NE555 gnd trig out reset ctrl thres disch vcc
+R1 vcc ctrl 5k
+R2 ctrl lo 5k
+R3 lo gnd 5k
+Ri vcc gnd 3k
+Rr reset vcc 200k
+Rt trig gnd 10meg
+Rh thres gnd 10meg
+Bq 0 q I = 1e-3*((v(reset,gnd) < 0.7 ? 0 : (v(trig,gnd) < v(lo,gnd) ? 1 : (v(thres,gnd) > v(ctrl,gnd) ? 0 : (v(q) > 0.5 ? 1 : 0)))) - v(q))
+Cq q 0 1n
+Bo o gnd V = 0.1 + max(0, v(vcc,gnd) - 1.4)*0.5*(1+tanh(12*(v(q)-0.5)))
+Vo1 o s1 0
+Ro1 s1 out 10
+Bp1 vcc gnd I = max(0, i(Vo1))
+Bd disch gnd I = v(disch,gnd)*(v(q) > 0.5 ? 1e-9 : 0.08)
+.ends NE555
+.subckt POT a w b params: r=10k at=0.5
+Ra a w {r*at+1}
+Rb w b {r*(1-at)+1}
+.ends POT
+.model LED_RED D(Is=2.3e-18 N=2 Rs=5 Cjo=20p)
+.model LED_GREEN D(Is=6e-19 N=2.1 Rs=6 Cjo=20p)
+.end

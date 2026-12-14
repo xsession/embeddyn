@@ -117,12 +117,20 @@
           <button id="bb-netlist" title="Show the netlist the board makes">Netlist…</button>
           <button id="bb-save" title="Save the layout next to the netlist">Save layout</button>
           <button id="bb-export" title="Write the board back as a SPICE netlist">Export .cir</button>
-          <button id="bb-3d" title="Show the board in 3-D: parts, jumpers, modules and the Arduino parts set next to it (drag to orbit, shift-drag to pan, wheel to zoom, double-click to reset)">3-D</button>
+          <button id="bb-3d" title="Build and watch the board in 3-D: drag parts, drag from a hole to draw a jumper; on the empty desk drag to turn, shift-drag to pan, wheel to zoom; F looks at the selected part, H goes home, Space runs">3-D</button>
+          <button id="bb-run" title="Simulate the board as it stands; go on building while it runs">▶ Run</button>
+          <button id="bb-pause" style="display:none" title="Pause (Space in 3-D)">❚❚</button>
+          <select id="bb-rate" style="display:none" title="How fast the circuit's time runs"></select>
+          <select id="bb-mode" style="display:none" title="What the colours in 3-D show"><option value="normal">Wire colours</option><option value="voltage">Voltage</option><option value="current">Current</option><option value="logic">Logic levels</option></select>
+          <button id="bb-meter" title="Set a multimeter on the desk: drag its probes onto holes, click its dial for the range">Meter</button>
+          <button id="bb-scope" title="Set an oscilloscope on the desk: drag its probes onto holes">Scope</button>
+          <span id="bb-scope-set" style="display:none"><select id="bb-scope-ch" title="Channels"><option value="1">1 ch</option><option value="2">2 ch</option><option value="3">3 ch</option><option value="4">4 ch</option></select><select id="bb-scope-t" title="Time per division"><option value="">time: auto</option></select><select id="bb-scope-v" title="Volts per division"><option value="">volts: auto</option></select></span>
           <select id="bb-3d-add" style="display:none" title="Set an Arduino catalog part next to the board (saved with the layout)"></select>
-          <button id="bb-3d-undo" style="display:none" title="Take the last Arduino part away">− part</button>
+          <button id="bb-3d-names" style="display:none" title="Show the names of the parts">Names</button>
+          <button id="bb-3d-dark" style="display:none" title="Dim the room: LEDs show better">Dark</button>
           <span id="bb-status"></span>
         </div>
-        <svg id="breadboard" tabindex="0"></svg><canvas id="bb-3d-canvas" style="display:none"></canvas><div id="bb-tip"></div>
+        <svg id="breadboard" tabindex="0"></svg><canvas id="bb-3d-canvas" tabindex="0" style="display:none"></canvas><div id="bb-failed" style="display:none"></div><div id="bb-tip"></div>
       </div>
       <div id="scan-wrap">
         <div id="sc-toolbar">

@@ -1,0 +1,13 @@
+{
+  "name": "spi_bridge",
+  "part": "XC7S50-2CSGA324",
+  "top": "spi_bridge",
+  "hdl": ["hdl/spi_bridge.v"],
+  "clock": {"port": "clk", "hz": 12000000},
+  "reset": {"port": "rst_n", "active": "low"},
+  "spi": {"sclk": "spi_sclk", "mosi": "spi_mosi", "cs": "spi_cs_n", "miso": "spi_miso", "mode": 0, "hz": 1000000},
+  "inputs": [{"port": "btn", "width": 4}],
+  "outputs": [{"port": "led", "width": 8}, {"port": "irq"}],
+  "constraints": "spartan7.xdc",
+  "model": "netlist"
+}

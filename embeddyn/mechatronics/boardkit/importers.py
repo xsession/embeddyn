@@ -358,7 +358,7 @@ class Tracer:
 
 
 _DISPLAYS = (
-    (r"SH1106", "oled_sh1106"), (r"SSD1327", "oled_ssd1327"), (r"SSD1351", "oled_ssd1351"), (r"SSD13(06|15)|OLED", "oled"),
+    (r"SH1106", "oled_sh1106"), (r"SSD1305|2832ALBC", "oled_ssd1305"), (r"SSD1327", "oled_ssd1327"), (r"SSD1351", "oled_ssd1351"), (r"SSD13(06|15)|OLED", "oled"),
     (r"ILI9341|ILI9340", "tft_ili9341"), (r"ST7789", "tft_st7789"), (r"PCD8544|5110", "lcd_nokia"),
     (r"HD44780|LCD.?(1602|2004|16X2|20X4)|WC1602|RC1602", "character_lcd"), (r"MAX7219|MAX7221", "led_matrix"), (r"TM1637", "tm1637"),
 )

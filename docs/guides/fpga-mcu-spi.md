@@ -22,6 +22,7 @@ What "emulated" means here, so the results are read correctly:
 * There is **no bitstream**. The open tools cannot place and route a Spartan-6, so routing delays, timing
   closure and the configuration image are not covered; ISE still makes the image for the real part, from the
   same HDL and the exported UCF.
+* For an **Artix-7 or Spartan-7** there can be one: see [With an Artix-7 or Spartan-7](#with-an-artix-7-or-spartan-7).
 
 ## What you need
 
@@ -170,6 +171,34 @@ read clears `irq`, so LD3 is lit only for a moment. A button that is already on 
 the firmware's first ordinary read of BTN, without the `irq` line.
 
 ![The interrupt reaches the firmware](../images/fpga-spi-irq.png)
+
+## With an Artix-7 or Spartan-7
+
+Two more boards carry the same design on a 7-series FPGA: **F28069M + Artix-7 (SPI)** (XC7A100T-2FGG484) and
+**F28069M + Spartan-7 (SPI)** (XC7S50-2CSGA324). They run the same firmware. There is no real board with these
+pairs, so the pads in `artix7.xdc` and `spartan7.xdc` are a free choice.
+
+By default the model is the netlist. With `"model": "image"` it is the **bitstream**: the file that would configure the
+device, decoded back into the logic it holds. The image comes from one of two places:
+
+* from the HDL: Yosys, nextpnr-xilinx and the Project X-Ray tools make it (about half a minute for this design);
+* from you: `"image": "top.bit"` names a file made by Vivado or any other tool. `hdl` may then be left out.
+
+```bash
+export XRAY_DB=/path/to/prjxray-db      # github.com/f4pga/prjxray-db
+export OPENXC7=/path/to/openxc7         # only to make an image: the unpacked openXC7 package
+python -m embeddyn.mechatronics.fpga build examples/mechatronics/fpga/spi_bridge/artix7.json --model image
+```
+
+`constraints` names the `.xdc` file with the pad of every port; it has to be the one the image was made with. `part` may
+be the order code (`XC7A100T-2FGG484C`) or the print on the package (`xc7s50csga324abx2617`). The report lists what
+the image holds and `unnamed_bits`, the set bits the database does not know; it should be 0. Cells without a model stop
+the build with their name; the [FPGA emulator page](../tools/fpga-emulator.md) lists them.
+
+In the HDL workspace the same works from **Pins** on: choose the family Artix-7 or Spartan-7, give every port a pad, and
+**Compile** makes the `.bit` when the designer is started with `OPENXC7` and `XRAY_DB` set. With `FPGA_EMULATOR_HOME`
+set as well, **Debug** runs that image. `examples/artix7-spi-bridge` of the designer is this design. Routing delays are
+not part of any of these models.
 
 ## Your own design
 

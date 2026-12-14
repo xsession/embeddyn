@@ -60,6 +60,56 @@ The open flow builds bitstreams for iCE40 and ECP5. For a Spartan-6 (the FPGA of
 [FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide) the image still comes from ISE; openFPGALoader loads it
 all the same (`-c` with the cable and `--fpga-part`).
 
+## Without hardware: emulated chips
+
+Renode's `Parts.Jtag` models are the other end of the cable: a JTAG chain of the chips openFPGALoader knows, with the
+serial flash next to them. The tool runs unchanged and speaks its network cable (Xilinx Virtual Cable) to them.
+
+```bash
+python -m embeddyn.mechatronics.jtag xc7a100tfgg484+MT25QL256ABA      # an Artix-7 with its flash; stays running
+```
+
+In another terminal:
+
+```bash
+openFPGALoader -c xvc-client --ip 127.0.0.1 --port 3721 --detect
+```
+
+```bash
+openFPGALoader -c xvc-client --ip 127.0.0.1 --port 3721 --fpga-part xc7a100tfgg484 -f --verify design.bit
+```
+
+`--list` shows the names of the chips and of the 65 flash types; several names on the command line make a longer chain,
+the first one nearest to TDI. The port is open on this computer only.
+
+A chip takes a file the way the real one does: it checks the part number and the checksums, sets DONE, starts from the
+flash after a reset, and says why it refused (`sysbus.jtag.jtag_0 Problem` in Renode's console). **The design inside the
+file does not run here.** Running a design needs its bitstream decoded, which the
+[FPGA emulator](fpga-emulator.md) does for the families it lists.
+
+| Maker | Detected | Programmed in the tests |
+|---|---|---|
+| AMD (Xilinx) | all parts of the tool | SRAM and, through the tool's own bridge files, the flash: Spartan-3/6/7, Artix-7, Kintex-7, Virtex-7, UltraScale(+), Zynq. Not the flash of the Virtex-6: the tool sends eight of its ten instruction bits |
+| Lattice | all parts of the tool | ECP5, ECP3, CrossLink-NX, Certus-NX/Pro-NX, MachXO2, XO3, XO3D; the XP2 is only detected, as in the tool |
+| Gowin | all parts of the tool | GW1N/NZ/NS/NSR, GW2A, GW5A/AT/AST; the external flash of the GW5A needs `-c remote-bitbang` |
+| Altera | all parts of the tool | Cyclone IV E, 10 LP and V, Stratix V, with their flash through the bridge files; MAX 10 with its inner flash; MAX II by SVF; Agilex takes a file |
+| Efinix | all parts of the tool | Trion and Titanium, SRAM and, through the bridge files, the flash |
+| Anlogic | all parts of the tool | EG4S20, EG4D20, EF2M45: SRAM and flash |
+| Cologne Chip | GateMate A1 | SRAM and flash |
+| AMD CPLDs and PROMs | XC9500XL, CoolRunner-II, XCF, XCFxxP | erase, program, verify; the CoolRunner-II needs a tool built with `ISE_PATH`, and its `--verify` fails on every chip |
+
+Serial flash (65 types) and the parallel flash of the boards with a BPI bridge are models of their own
+(`Parts.SerialNorFlash`, `Parts.Jtag.BpiFlash`), with sectors, protection bits, OTP and busy times.
+
+**How far it goes.** Three kinds of chip are checked less strictly, because their makers do not publish the file format
+or the tests had no real file: Cyclone II and IV GX, Arria 10, Agilex and the SRAM of the MAX 10 take any data; GateMate,
+XC9500XL and CoolRunner-II do not notice a file for another part. Erase and program times are estimates.
+
+**What the tool itself cannot do.** The tests run against the openFPGALoader in `externals/` and v1.2.0. With the network
+cable both stop with a memory fault in most work on Altera, Efinix, XC9500XL and XCF chips, and while programming one of
+several chips in a chain; the tests skip those cases and say so. Flash behind the VU7P, VU9P and VU37P is missing from
+the tool's tables.
+
 ## The Program page
 
 Programming is three steps on one page: programmer, bitstream, operation.

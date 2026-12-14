@@ -1,0 +1,53 @@
+* One bit of memory: two gates of a 74HC00, two push buttons, two LEDs. A click sets it, the other button clears it.
+
+Vcc vcc 0 dc 5
+XU1 sn nq q q rn nq 0 n3 0 0 n4 0 0 vcc HC00
+R1 vcc sn 10k
+R2 vcc rn 10k
+C1 rn 0 100n
+XS1 sn 0 0 sn TACT_SWITCH on=0
+XS2 rn 0 0 rn TACT_SWITCH on=0
+R3 q a 470
+D1 a 0 LED_GREEN
+R4 nq b 470
+D2 b 0 LED_RED
+
+.subckt HC00 a1 b1 y1 a2 b2 y2 gnd y3 a3 b3 y4 a4 b4 vcc
+Ri vcc gnd 1meg
+Bg1 q1 gnd V = v(vcc,gnd)*(1 - 0.25*(1+tanh(20*(v(a1,gnd)/max(v(vcc,gnd),0.5)-0.5)))*(1+tanh(20*(v(b1,gnd)/max(v(vcc,gnd),0.5)-0.5))))
+Vo1 q1 s1 0
+Ro1 s1 y1 60
+Bp1 vcc gnd I = max(0, i(Vo1))
+Cg1 y1 gnd 100p
+Ra1 a1 gnd 10meg
+Rb1 b1 gnd 10meg
+Bg2 q2 gnd V = v(vcc,gnd)*(1 - 0.25*(1+tanh(20*(v(a2,gnd)/max(v(vcc,gnd),0.5)-0.5)))*(1+tanh(20*(v(b2,gnd)/max(v(vcc,gnd),0.5)-0.5))))
+Vo2 q2 s2 0
+Ro2 s2 y2 60
+Bp2 vcc gnd I = max(0, i(Vo2))
+Cg2 y2 gnd 100p
+Ra2 a2 gnd 10meg
+Rb2 b2 gnd 10meg
+Bg3 q3 gnd V = v(vcc,gnd)*(1 - 0.25*(1+tanh(20*(v(a3,gnd)/max(v(vcc,gnd),0.5)-0.5)))*(1+tanh(20*(v(b3,gnd)/max(v(vcc,gnd),0.5)-0.5))))
+Vo3 q3 s3 0
+Ro3 s3 y3 60
+Bp3 vcc gnd I = max(0, i(Vo3))
+Cg3 y3 gnd 100p
+Ra3 a3 gnd 10meg
+Rb3 b3 gnd 10meg
+Bg4 q4 gnd V = v(vcc,gnd)*(1 - 0.25*(1+tanh(20*(v(a4,gnd)/max(v(vcc,gnd),0.5)-0.5)))*(1+tanh(20*(v(b4,gnd)/max(v(vcc,gnd),0.5)-0.5))))
+Vo4 q4 s4 0
+Ro4 s4 y4 60
+Bp4 vcc gnd I = max(0, i(Vo4))
+Cg4 y4 gnd 100p
+Ra4 a4 gnd 10meg
+Rb4 b4 gnd 10meg
+.ends HC00
+.subckt TACT_SWITCH a1 a2 b2 b1 params: on=0
+Ra a1 b1 5m
+Rb a2 b2 5m
+Rs a1 a2 {on > 0.5 ? 0.05 : 1e9}
+.ends TACT_SWITCH
+.model LED_GREEN D(Is=6e-19 N=2.1 Rs=6 Cjo=20p)
+.model LED_RED D(Is=2.3e-18 N=2 Rs=5 Cjo=20p)
+.end

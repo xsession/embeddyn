@@ -78,7 +78,7 @@ class Tap:
 class FpgaSlot:
     """An FPGA beside the MCU: a design (embeddyn.mechatronics.fpga) on one of the MCU's SPI controllers."""
     design: str                   # the design description, relative to examples/mechatronics
-    controller: str               # the SPI controller in the board file
+    controller: str = ""          # the SPI controller in the board file; "" for an FPGA that is alone on its board
     wires: tuple[tuple[str, str], ...] = ()    # FPGA output pin -> GPIO input of the machine, e.g. ("irq", "gpio@25")
 
     @property
@@ -136,7 +136,7 @@ class DevBoard:
     id: str
     name: str
     mcu: str
-    platform: str                 # board file in the Renode tree, without .repl
+    platform: str                 # board file in the Renode tree, without .repl ("": a board with an FPGA only)
     machine: str
     console: str                  # console UART (Renode peripheral name)
     leds: tuple[Led, ...] = ()
@@ -146,6 +146,7 @@ class DevBoard:
     feeds: tuple[Feed, ...] = ()
     fpga: FpgaSlot | None = None
     demo: bool = True             # examples/mechatronics/firmware/devboards/bin/<id>.elf exists
+    program: str = ""             # the board whose demo program this one runs too ("": its own)
     load: str = "sysbus LoadELF $bin"
     before: tuple[str, ...] = ()  # monitor lines before the program is loaded (boot ROMs)
     firmware_kinds: str = "ELF"
@@ -200,8 +201,8 @@ class DevBoard:
             return self.image
         if not self.demo:
             return None
-        image = FIRMWARE / f"{self.id}.bin"                # a flash image (ESP32), where the board loads one
-        return image if "LoadImage" in self.load else FIRMWARE / f"{self.id}.elf"
+        image = FIRMWARE / f"{self.program or self.id}.bin"                # a flash image (ESP32), where the board loads one
+        return image if "LoadImage" in self.load else FIRMWARE / f"{self.program or self.id}.elf"
 
 
 GREEN, RED, BLUE, ORANGE, YELLOW = "#34c759", "#ff3b30", "#0a84ff", "#ff9f0a", "#ffd60a"
@@ -350,6 +351,33 @@ BOARDS: tuple[DevBoard, ...] = (
                    "LEDs, four buttons and an interrupt line; the firmware checks its ID and walks a light over the "
                    "LEDs. Send your own design from the HDL workspace. Building the model needs Verilator, Yosys "
                    "and a C++ compiler."),
+    DevBoard("launchxl_f28069m_artix7", "F28069M + Artix-7 (SPI)", "TMS320F28069M + XC7A100T-2FGG484",
+             "ti/launchxl_f28069m", "f28069", "scia",
+             (Led("ld2", "gpio", 34, active_low=True, color=RED, label="LD2 (GPIO34)"),
+              Led("ld3", "gpio", 39, active_low=True, color=BLUE, label="LD3 (GPIO39): FPGA irq")),
+             fpga=FpgaSlot("fpga/spi_bridge/artix7.json", "spia", (("irq", "gpio@25"),)),
+             load="cpu LoadTIProgram $bin false\ncpu Reset",
+             firmware_kinds="ELF from cl2000 (--abi=eabi)",
+             program="launchxl_f28069m_fpga",
+             notes="The same pair with an XC7A100T-2FGG484 in place of the Spartan-6. The model is the netlist for the 7-series; "
+                   "with \"model\": \"image\" in examples/mechatronics/fpga/spi_bridge/artix7.json it is the bitstream "
+                   "itself, read back (docs/guides/fpga-mcu-spi.md)."),
+    DevBoard("launchxl_f28069m_spartan7", "F28069M + Spartan-7 (SPI)", "TMS320F28069M + XC7S50-2CSGA324",
+             "ti/launchxl_f28069m", "f28069", "scia",
+             (Led("ld2", "gpio", 34, active_low=True, color=RED, label="LD2 (GPIO34)"),
+              Led("ld3", "gpio", 39, active_low=True, color=BLUE, label="LD3 (GPIO39): FPGA irq")),
+             fpga=FpgaSlot("fpga/spi_bridge/spartan7.json", "spia", (("irq", "gpio@25"),)),
+             load="cpu LoadTIProgram $bin false\ncpu Reset",
+             firmware_kinds="ELF from cl2000 (--abi=eabi)",
+             program="launchxl_f28069m_fpga",
+             notes="The same pair with an XC7S50-2CSGA324 in place of the Spartan-6. The model is the netlist for the 7-series; "
+                   "with \"model\": \"image\" in examples/mechatronics/fpga/spi_bridge/spartan7.json it is the bitstream "
+                   "itself, read back (docs/guides/fpga-mcu-spi.md)."),
+    DevBoard("artix7_riscv", "Artix-7 with a RISC-V processor in it", "XC7A100T-2FGG484", "", "fpga", "fpga",
+             fpga=FpgaSlot("fpga/soft_mcu/artix7.json"), demo=False, load="",
+             notes="The FPGA holds a small microcontroller: a PicoRV32 processor (RV32IM), 8 KB of block RAM, a serial port "
+                   "and four LEDs. Its firmware is a monitor: type help, led 5 or primes 1000 on the console. The "
+                   "program is part of the design; docs/guides/soft-mcu-in-fpga.md shows how to compile your own."),
     DevBoard("ttgo_t_beam", "LilyGO T-Beam V1.1 (ESP32)", "ESP32-D0WDQ6", "lilygo/ttgo_t_beam_v1_1", "tbeam", "uart0",
              (Led("led", "gpio", 4, active_low=True, color=BLUE, label="LED (GPIO4)"),),
              (Button("io38", "gpio", 38, active_low=True, label="IO38 user button"),),
@@ -439,10 +467,15 @@ def script_text(b: DevBoard, design=None, directory: Path = SCRIPTS) -> str:
               else f"@{PERIPHERALS}")
     models = "".join(f"${_variable(name)}?={folder}/{name}.cs\ninclude ${_variable(name)}\n" for name in b.peripherals)
     models += "".join(f"${_variable(path.stem)}?=@{path}\ninclude ${_variable(path.stem)}\n" for path in b.sources)
+    machine = ""
     platform = f"platforms/{'' if b.platform.startswith(('cpus/', 'boards/')) else 'boards/'}{b.platform}.repl"
     if b.platform.startswith("library/"):
         from . import libraries
         platform = str(libraries.platform_files().get(b.platform, platform))
+    if b.platform:
+        machine = f"machine LoadPlatformDescription @{platform}\n"
+    else:
+        demo = ""
     if b.fast_bitband:                                 # embeddyn's bit-band region takes the place of the platform's
         shields += "sysbus Unregister sysbus.bitbandSram\n"
     if b.can:
@@ -453,8 +486,7 @@ def script_text(b: DevBoard, design=None, directory: Path = SCRIPTS) -> str:
     return (f"# {b.name} ({b.mcu}): generated by {source} - do not edit.\n"
             f"# Embeddyn runs Renode with -e '$bin=@<firmware>; include @<this file>; ...' and advances time itself.\n"
             f'{models}{fpga_before}mach create "{b.machine}"\n'
-            f"machine LoadPlatformDescription @{platform}\n"
-            f"{shields}{extras}{fpga_after}{before}{demo}{b.load}\n"
+            f"{machine}{shields}{extras}{fpga_after}{before}{demo}{b.load}{chr(10) if b.load else ''}"
             f"logLevel 3\n")
 
 
@@ -496,7 +528,7 @@ def extras_text(b: DevBoard, design=None) -> str:
     if b.fpga:
         from . import fpga
         design = design or fpga.load(b.fpga.path)
-        lines = [f"// {b.name}: the FPGA beside the MCU - generated by `python -m embeddyn.mechatronics.devboards "
+        lines = [f"// {b.name}: the FPGA{' beside the MCU' if b.platform else ''} - generated by `python -m embeddyn.mechatronics.devboards "
                  "scripts`, do not edit.", "",
                  fpga.platform_text(b.fpga.controller, design, FPGA_BASE, wires=fpga_wires(b, design))]
     return "\n".join(lines)
@@ -571,7 +603,7 @@ def bindings(b: DevBoard, node: str, design=None) -> list[dict[str, Any]]:
 
 
 def part(b: DevBoard) -> dict[str, Any]:
-    description = (f"{b.mcu} board in Renode with its LEDs, buttons and console. "
+    description = b.notes if not b.platform else (f"{b.mcu} board in Renode with its LEDs, buttons and console. "
                    + ("Runs a demo (blink, console count, button LED) until you choose your own firmware. "
                       if b.demo else "Choose its firmware: ") + f"Firmware: {b.firmware_kinds}. {b.notes}").strip()
     options: dict[str, Any] = {"backend": "renode", "launch": True, "machine": b.machine,

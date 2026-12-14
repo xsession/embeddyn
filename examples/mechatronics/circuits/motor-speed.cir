@@ -1,0 +1,54 @@
+* A motor with speed control: an NE555 makes pulses whose width the knob sets, a MOSFET switches the motor.
+
+XB1 vm 0 BAT_3AA
+Vcc vcc 0 dc 9
+XU1 0 t out vcc ct t dis vcc NE555
+XP1 x1 t x2 POT r=50k at=0.5
+D1 out x1 D1N4148
+D2 x2 out D1N4148
+C1 t 0 47n
+C2 ct 0 10n
+R2 out g 100
+M1 m g 0 NPOWER
+XM1 vm m DC_MOTOR
+D3 m vm D1N4148
+R3 out y 1k
+D4 y 0 LED_BLUE
+
+.subckt BAT_3AA p n
+Vb i n dc 4.5
+Rb p i 0.45
+.ends BAT_3AA
+.subckt NE555 gnd trig out reset ctrl thres disch vcc
+R1 vcc ctrl 5k
+R2 ctrl lo 5k
+R3 lo gnd 5k
+Ri vcc gnd 3k
+Rr reset vcc 200k
+Rt trig gnd 10meg
+Rh thres gnd 10meg
+Bq 0 q I = 1e-3*((v(reset,gnd) < 0.7 ? 0 : (v(trig,gnd) < v(lo,gnd) ? 1 : (v(thres,gnd) > v(ctrl,gnd) ? 0 : (v(q) > 0.5 ? 1 : 0)))) - v(q))
+Cq q 0 1n
+Bo o gnd V = 0.1 + max(0, v(vcc,gnd) - 1.4)*0.5*(1+tanh(12*(v(q)-0.5)))
+Vo1 o s1 0
+Ro1 s1 out 10
+Bp1 vcc gnd I = max(0, i(Vo1))
+Bd disch gnd I = v(disch,gnd)*(v(q) > 0.5 ? 1e-9 : 0.08)
+.ends NE555
+.subckt POT a w b params: r=10k at=0.5
+Ra a w {r*at+1}
+Rb w b {r*(1-at)+1}
+.ends POT
+.model D1N4148 D(Is=2.52n Rs=0.568 N=1.752 Cjo=4p M=0.4 tt=20n Bv=100)
+.model NPOWER VDMOS(Vto=3 Kp=60 Rd=4m Rs=2m Rg=1 Cgs=2n Cgdmax=1.2n Cgdmin=80p Cjo=1n)
+.subckt DC_MOTOR p n
+Rm p a 4
+Lm a e 1.5m
+Be e n V = 0.0045*v(w)
+Bt 0 w I = 0.0045*(v(p,a)/4)
+Cw w 0 6u
+Rw w 0 5meg
+Bd w 0 I = 1.5e-4*tanh(v(w)/3)
+.ends DC_MOTOR
+.model LED_BLUE D(Is=1e-18 N=3.0 Rs=6 Cjo=20p)
+.end

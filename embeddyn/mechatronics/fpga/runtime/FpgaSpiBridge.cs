@@ -6,11 +6,16 @@
 // is MISO. Every byte the controller sends is clocked into the design bit by bit, at SpiHz, in the design's own
 // time, which may run a few bit times ahead of the machine's virtual time and waits for it afterwards.
 //
+// A design with a serial port has its RX on input lane 31 and its TX on output lane 31: with a baud rate the
+// peripheral is a UART too, and what a terminal sends is put on RX bit by bit. An FPGA without SPI sits on the
+// system bus alone.
+//
 // Bus window (not hardware; for the bench):
 //   0x000 + 4 k   output lane k, 0 or 1 (read)
 //   0x100 + 4 k   input lane k, 0 or 1 (read, write)
 //   0x200         all output lanes        0x204  all input lanes        0x208  SPI frames so far
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -23,14 +28,15 @@ using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.SPI;
 using Antmicro.Renode.Peripherals.Timers;
+using Antmicro.Renode.Peripherals.UART;
 using Antmicro.Renode.Time;
 
 namespace Antmicro.Renode.Peripherals.SPI
 {
     public sealed class FpgaSpiBridge : ISPIPeripheral, IDoubleWordPeripheral, IKnownSize, INumberedGPIOOutput,
-        IGPIOReceiver, IDisposable
+        IGPIOReceiver, IUART, IDisposable
     {
-        public FpgaSpiBridge(IMachine machine, int mode = 0, uint spiHz = 1000000, uint pollHz = 1000)
+        public FpgaSpiBridge(IMachine machine, int mode = 0, uint spiHz = 1000000, uint pollHz = 1000, uint baudRate = 0)
         {
             if(mode < 0 || mode > 3 || spiHz == 0 || pollHz == 0)
             {
@@ -38,6 +44,11 @@ namespace Antmicro.Renode.Peripherals.SPI
             }
             this.machine = machine;
             this.mode = mode;
+            BaudRate = baudRate;
+            if(baudRate != 0)
+            {
+                inputs |= 1u << SerialLane;
+            }
             half = Math.Max(1, 500000000UL / spiHz);
             var lines = new Dictionary<int, IGPIO>();
             for(var i = 0; i < Lanes; i++)
@@ -273,6 +284,24 @@ namespace Antmicro.Renode.Peripherals.SPI
             }
         }
 
+        // The serial port: a byte for the design waits here until the line is free.
+        public void WriteChar(byte value)
+        {
+            if(BaudRate == 0)
+            {
+                this.Log(LogLevel.Warning, "This design has no serial port.");
+                return;
+            }
+            toSend.Enqueue(value);
+        }
+
+        [field: Transient]
+        public event Action<byte> CharReceived;
+
+        public uint BaudRate { get; }
+        public Bits StopBits => Bits.One;
+        public Parity ParityBit => Parity.None;
+
         public long Size => 0x400;
         public IReadOnlyDictionary<int, IGPIO> Connections { get; }
         public uint Frames { get; private set; }
@@ -296,6 +325,12 @@ namespace Antmicro.Renode.Peripherals.SPI
             selected = false;
             Frames = 0;
             inputs = (inputs & ~7u) | (1u << ChipSelect) | ((mode & 2) != 0 ? 1u << Sclk : 0);
+            ticks = 0;
+            sendBits = receiveBits = 0;
+            if(BaudRate != 0)
+            {
+                inputs |= 1u << SerialLane;
+            }
             drive(model, inputs);
             outputs = (uint)read(model);
             Publish();
@@ -307,20 +342,94 @@ namespace Antmicro.Renode.Peripherals.SPI
             var elapsed = now > epoch ? now - epoch : 0;
             if(elapsed > time)
             {
-                time = elapsed;
-                advance(model, time);
-                outputs = (uint)read(model);
-                Record();
+                Run(elapsed);
                 Publish();
             }
         }
 
         private void Step(ulong ns)
         {
-            time += ns;
+            Run(time + ns);
+        }
+
+        private void Run(ulong target)
+        {
+            while(BaudRate != 0)
+            {
+                var tick = (ulong)((UInt128)(ticks + 1) * 1000000000 / (4 * BaudRate));
+                if(tick > target)
+                {
+                    break;
+                }
+                Until(tick);
+                ticks++;
+                Serial();
+            }
+            if(target > time)
+            {
+                Until(target);
+            }
+        }
+
+        private void Until(ulong target)
+        {
+            time = target;
             advance(model, time);
             outputs = (uint)read(model);
             Record();
+        }
+
+        // Four times in each bit of the serial line.
+        private void Serial()
+        {
+            if(sendBits == 0 && toSend.TryDequeue(out var next))
+            {
+                sendShift = 1u << 9 | (uint)next << 1;
+                sendBits = 4 * 10;
+            }
+            if(sendBits > 0)
+            {
+                if(sendBits-- % 4 == 0)
+                {
+                    Set(SerialLane, (sendShift & 1) != 0);
+                    sendShift >>= 1;
+                }
+            }
+            var level = (outputs >> SerialLane & 1) != 0;
+            if(receiveBits == 0)
+            {
+                if(!level)
+                {
+                    receiveBits = 1;
+                }
+                return;
+            }
+            receiveBits++;                                                  // 2: the middle of the start bit
+            if(receiveBits % 4 != 2)
+            {
+                return;
+            }
+            var bit = receiveBits / 4;
+            if(bit == 0 && level)
+            {
+                receiveBits = 0;                                            // a spike, not a start bit
+            }
+            else if(bit >= 1 && bit <= 8)
+            {
+                received = (byte)(received >> 1 | (level ? 0x80 : 0));
+            }
+            else if(bit == 9)
+            {
+                receiveBits = 0;
+                if(level)
+                {
+                    CharReceived?.Invoke(received);
+                }
+                else
+                {
+                    this.Log(LogLevel.Warning, "The design sent a byte without a stop bit.");
+                }
+            }
         }
 
         private void Set(int lane, bool level)
@@ -402,14 +511,18 @@ namespace Antmicro.Renode.Peripherals.SPI
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong ReadPins(IntPtr instance);
 
         private const int Lanes = 32;
-        private const int Sclk = 0, Mosi = 1, ChipSelect = 2;
+        private const int Sclk = 0, Mosi = 1, ChipSelect = 2, SerialLane = 31;
         private readonly object gate = new object();
         private readonly IMachine machine;
         private readonly LimitTimer poll;
         private readonly int mode;
         private readonly ulong half;
         private uint hz, inputs, outputs, published, tracedIn, tracedOut;
-        private ulong epoch, time;
+        private ulong epoch, time, ticks;
+        private uint sendShift;
+        private int sendBits, receiveBits;
+        private byte received;
+        private readonly ConcurrentQueue<byte> toSend = new ConcurrentQueue<byte>();
         private bool selected;
         private string[] inputNames = new string[0], outputNames = new string[0];
         [Transient] private StreamWriter trace;

@@ -42,6 +42,8 @@ _OWN: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
     "lm3s2110_can_device": ("", [("board", "EK-LM3S2965 user's manual", "https://www.ti.com/lit/pdf/spmu034")]),
     "frdm_kl05z": ("", []), "launchxl_f28069m": ("", [("board", "LAUNCHXL-F28069M overview", "https://www.ti.com/lit/pdf/sprui11")]),
     "launchxl_f28069m_fpga": ("", [("board", "LAUNCHXL-F28069M overview", "https://www.ti.com/lit/pdf/sprui11")]),
+    "launchxl_f28069m_artix7": ("", [("board", "LAUNCHXL-F28069M overview", "https://www.ti.com/lit/pdf/sprui11")]),
+    "launchxl_f28069m_spartan7": ("", [("board", "LAUNCHXL-F28069M overview", "https://www.ti.com/lit/pdf/sprui11")]),
     "arduino_uno": ("", [("board", "Arduino UNO R3 datasheet", "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf")]),
     "arduino_nano": ("", [("board", "Arduino Nano datasheet", "https://docs.arduino.cc/resources/datasheets/A000005-datasheet.pdf")]),
     "arduino_mega_2560": ("", [("board", "Arduino Mega 2560 datasheet", "https://docs.arduino.cc/resources/datasheets/A000067-datasheet.pdf")]),

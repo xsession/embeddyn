@@ -1,0 +1,52 @@
+* A lamp that comes on in the dark: light-dependent resistor, comparator with knob, transistor, two white LEDs.
+* Select the LDR and move its light slider in the inspector while the board runs.
+
+XB1 vcc 0 BAT_PP3
+XL1 vcc s LDR light=0.8
+R1 s 0 10k
+XP1 vcc ref 0 POT r=10k at=0.5
+XU1 o s ref 0 0 n n vcc LM358
+R2 o b 4.7k
+Q1 c b 0 Q2N3904
+R3 vcc a1 330
+D1 a1 c LED_WHITE
+R4 vcc a2 330
+D2 a2 c LED_WHITE
+
+.subckt BAT_PP3 p n
+Vb i n dc 9
+Rb p i 1.7
+.ends BAT_PP3
+.subckt LDR a b params: light=0.5
+Rl a b {300*pow(10, 3.2*(1-light))}
+.ends LDR
+.subckt POT a w b params: r=10k at=0.5
+Ra a w {r*at+1}
+Rb w b {r*(1-at)+1}
+.ends POT
+.subckt LM358 out1 in1m in1p gnd in2p in2m out2 vcc
+Ri vcc gnd 10k
+Rin0 in1m gnd 50meg
+Rin1 in1p gnd 50meg
+Rin2 in2p gnd 50meg
+Rin3 in2m gnd 50meg
+Bx1 x1 gnd V = 1e5*v(in1p,in1m)
+Rx1 x1 y1 1k
+Cy1 y1 gnd 15n
+Bo1 o1 gnd V = max(0.02, min(v(vcc,gnd)-1.4, v(y1,gnd)))
+Vo1 o1 s1 0
+Ro1 s1 out1 40
+Bp1 vcc gnd I = max(0, i(Vo1))
+Bl1 y1 gnd I = 1e-2*(v(y1,gnd) - max(-0.1, min(v(vcc,gnd)-1.2, v(y1,gnd))))*100
+Bx2 x2 gnd V = 1e5*v(in2p,in2m)
+Rx2 x2 y2 1k
+Cy2 y2 gnd 15n
+Bo2 o2 gnd V = max(0.02, min(v(vcc,gnd)-1.4, v(y2,gnd)))
+Vo2 o2 s2 0
+Ro2 s2 out2 40
+Bp2 vcc gnd I = max(0, i(Vo2))
+Bl2 y2 gnd I = 1e-2*(v(y2,gnd) - max(-0.1, min(v(vcc,gnd)-1.2, v(y2,gnd))))*100
+.ends LM358
+.model Q2N3904 NPN(Is=6.734f Bf=416.4 Vaf=74.03 Ikf=66.78m Rb=10 Rc=1 Cjc=3.638p Cje=4.493p Tf=301.2p)
+.model LED_WHITE D(Is=1.3e-18 N=3.0 Rs=6 Cjo=20p)
+.end

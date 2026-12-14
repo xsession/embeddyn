@@ -4,9 +4,11 @@
 // in holes ("a12", rails "tp3"/"tn3"/"bp3"/"bn3"), modules beside the board (supplies, generators,
 // MCU pins, signal inputs) and jumper wires. Connectivity is the real board's: the five holes of a
 // column half form a strip, a rail is one conductor, a wire joins its ends. Hovering shows a net,
-// the check compares the board with the netlist, and bound ngspice vectors show live values.
+// the check compares the board with the netlist, and bound ngspice vectors show live values. With Run the board
+// itself is simulated while it is built (livebench.js); breadboard3d.js shows the same document in 3-D.
 import { api, data, log, on, signalValue, state, toast } from './store.js';
 import * as bb3d from './breadboard3d.js';
+import * as live from './livebench.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const P = 18;                                  // hole pitch (0.1 inch) in drawing units
@@ -23,10 +25,10 @@ const PIN_NAMES = {
   led: ['A', 'K'], photodiode: ['A', 'K'], ammeter: ['+', '-'], behavioral: ['+', '-'], npn: ['C', 'B', 'E'],
   pnp: ['C', 'B', 'E'], phototransistor: ['C', 'B', 'E'], nmos: ['D', 'G', 'S'], pmos: ['D', 'G', 'S'],
   nmos_power: ['D', 'G', 'S'], pmos_power: ['D', 'G', 'S'], jfet: ['D', 'G', 'S'], supply: ['+', '-'],
-  generator: ['+', '-'], signal: ['+', '-'], current_source: ['+', '-'], current_signal: ['+', '-'],
+  generator: ['+', '-'], signal: ['+', '-'], current_source: ['+', '-'], current_signal: ['+', '-'], battery: ['+', '-'],
 };
 const THREE_LEG = new Set(['npn', 'pnp', 'phototransistor', 'nmos', 'pmos', 'nmos_power', 'pmos_power', 'jfet']);
-const DIP = new Set(['dependent', 'ic', 'switch']);
+const DIP = new Set(['dependent', 'ic', 'switch', 'button', 'slide_switch', 'potentiometer', 'seg7', 'timer555', 'opamp', 'gate']);
 
 const svg = document.getElementById('breadboard');
 const wrap = document.getElementById('breadboard-wrap');
@@ -38,7 +40,7 @@ export const bb = {
   dirty: false, selection: null, hover: null, conn: null, undo: [], loadedFor: null,
 };
 const view = { x: 40, y: 40, scale: 1.4 };
-let root, live = [];
+let root, watched = [];
 
 const el = (tag, attrs = {}, parent) => {
   const e = document.createElementNS(NS, tag);
@@ -250,7 +252,7 @@ export function render() {
   if (!svg) return;
   queueMicrotask(bb3d.draw);
   svg.innerHTML = '';
-  live = [];
+  watched = [];
   const defs = el('defs', {}, svg);
   const glow = el('filter', { id: 'bb-glow', x: '-100%', y: '-100%', width: '300%', height: '300%' }, defs);
   el('feGaussianBlur', { stdDeviation: 4 }, glow);
@@ -383,7 +385,7 @@ function drawAxial(g, part, a, b) {
       el('line', { x1: 0.62 * P * ux - 0.45 * P * uy, y1: 0.62 * P * uy + 0.45 * P * ux, x2: 0.62 * P * ux + 0.45 * P * uy,
         y2: 0.62 * P * uy - 0.45 * P * ux, class: 'bb-led-flat' }, body);
       text(body, -1.05 * P * ux, -1.05 * P * uy + 2.5, '+', { class: 'bb-pol' });
-      if (part.type === 'led') live.push(() => {
+      if (part.type === 'led') watched.push(() => {
         const i = ledCurrent(part);
         halo.setAttribute('opacity', i === null ? 0 : Math.min(0.95, Math.abs(i) / 0.02).toFixed(3));
       });
@@ -392,7 +394,7 @@ function drawAxial(g, part, a, b) {
     case 'ammeter': {
       el('rect', { x: -0.95 * P, y: -0.58 * P, width: 1.9 * P, height: 1.16 * P, rx: 0.2 * P, class: 'bb-ammeter' }, body);
       const t = text(body, 0, 3, 'A', { class: 'bb-ammeter-text' });
-      live.push(() => { const c = ammeterCurrent(part.ref); t.textContent = c && hasRun() ? engineering(c.value, 'A') : 'A'; });
+      watched.push(() => { const c = ammeterCurrent(part.ref); t.textContent = c && hasRun() ? engineering(c.value, 'A') : 'A'; });
       break;
     }
     case 'behavioral':
@@ -413,6 +415,7 @@ function drawAxial(g, part, a, b) {
 }
 
 function ledCurrent(part) {
+  if (live.bench.on) return live.current(part);
   if (!hasRun()) return null;
   const groups = part.pins.map((p) => bb.conn.pinGroup.get(`${part.id}|${p.name}`));
   for (const other of bb.board.parts) {
@@ -469,6 +472,7 @@ function moduleStyle(part) {
   const input = (bb.circuit?.inputs || []).find((b) => b.target.toLowerCase() === part.ref.toLowerCase());
   if (input?.from_domain === 'firmware') return { cls: 'mcu', title: 'MCU pin', input };
   if (part.type === 'supply') return { cls: 'supply', title: 'Bench supply', input };
+  if (part.type === 'battery') return { cls: 'supply', title: 'Battery', input };
   if (part.type === 'generator') return { cls: 'generator', title: 'Function generator', input };
   if (part.type.startsWith('current')) return { cls: 'isource', title: input ? 'Current input' : 'Current source', input };
   return { cls: 'signal', title: 'Signal input', input };
@@ -490,8 +494,9 @@ function drawModule(layer, part) {
   const display = el('rect', { x: x + (style.cls === 'mcu' ? 3.8 : 0.6) * P, y: y + 2.6 * P, width: 6.6 * P, height: 1.4 * P, rx: 2, class: 'bb-lcd' }, g);
   const value = text(g, Number(display.getAttribute('x')) + 6.3 * P, y + 3.6 * P, '', { class: 'bb-lcd-text', 'text-anchor': 'end' });
   const unit = part.type.startsWith('current') ? 'A' : 'V';
-  live.push(() => {
+  watched.push(() => {
     if (style.input) { const v = inputValue(style.input); value.textContent = v === null ? '—' : engineering(v, unit); return; }
+    if (live.bench.on && live.bench.parts[part.id]) { const i = -(live.current(part) || 0); value.textContent = engineering(Math.abs(i) < 1e-7 ? 0 : i, 'A'); return; }
     const number = resolveNumber((part.value || '').replace(/^dc\s+/i, ''));
     value.textContent = part.type === 'generator' ? (part.value || '').split('(')[0] : number !== null ? engineering(number, unit) : (part.value || '—');
   });
@@ -557,7 +562,7 @@ function drawProbes(layer) {
     const t = text(g, fx + 0.2 * P, fy + 0.2 * P, '', { class: 'bb-probe-text' });
     const unit = m[1].toLowerCase() === 'v' ? 'V' : '';
     const title = el('title', {}, g); title.textContent = `${out.vector} → ${out.signal} (${out.mode})${dest}`;
-    live.push(() => {
+    watched.push(() => {
       const v = hasRun() ? outputValue(out) : null;
       t.textContent = `${out.vector}${v === null ? '' : ' = ' + engineering(v, unit)}${dest}`;
       box.setAttribute('width', t.getComputedTextLength() + 0.6 * P);
@@ -565,7 +570,17 @@ function drawProbes(layer) {
   }
 }
 
-export function updateLive() { for (const fn of live) { try { fn(); } catch { /* a stale element */ } } bb3d.draw(); }
+export function updateLive() { for (const fn of watched) { try { fn(); } catch { /* a stale element */ } } bb3d.draw(); }
+
+/** Every hole of a connection group. */
+function holesOf(group) {
+  const holes = [];
+  for (let c = 1; c <= columns(); c++) {
+    for (const row of TOP + BOTTOM) holes.push(`${row}${c}`);
+    if (railOk(c)) holes.push(`tn${c}`, `tp${c}`, `bp${c}`, `bn${c}`);
+  }
+  return holes.filter((h) => bb.conn.groupOfHole(h) === group);
+}
 
 // Net highlight under the cursor.
 function highlight() {
@@ -574,14 +589,9 @@ function highlight() {
   layer.innerHTML = '';
   const group = bb.hover?.group;
   if (!group) return;
-  const n = columns(), s = 0.5 * P;
+  const s = 0.5 * P;
   let d = '';
-  const holes = [];
-  for (let c = 1; c <= n; c++) {
-    for (const row of TOP + BOTTOM) holes.push(`${row}${c}`);
-    if (railOk(c)) holes.push(`tn${c}`, `tp${c}`, `bp${c}`, `bn${c}`);
-  }
-  for (const h of holes) if (bb.conn.groupOfHole(h) === group) { const p = holeXY(h); d += `M${p.x - s / 2},${p.y - s / 2}h${s}v${s}h${-s}z`; }
+  for (const h of holesOf(group)) { const p = holeXY(h); d += `M${p.x - s / 2},${p.y - s / 2}h${s}v${s}h${-s}z`; }
   el('path', { d, class: 'bb-hl-holes' }, layer);
   for (const part of bb.board.parts) if (part.module) for (const pin of part.pins) {
     if (bb.conn.pinGroup.get(`${part.id}|${pin.name}`) === group) { const t = terminalXY(part, pin.name); el('circle', { cx: t.x, cy: t.y, r: 0.6 * P, class: 'bb-hl-term' }, layer); }
@@ -612,12 +622,31 @@ function netValue(name) {
   return name === '0' ? 0 : null;
 }
 
+/** What a part is and, while the circuit runs, what it takes. */
+function partTip(event, id) {
+  const part = bb.board.parts.find((p) => p.id === id);
+  if (!part) return showTip(event, null);
+  const pins = live.bench.on && live.bench.parts[id];
+  showTip(event, bb.conn.pinGroup.get(`${id}|${part.pins[0]?.name}`));
+  tip.innerHTML = '';
+  const item = bb.palette.find((p) => p.id === (part.palette || part.type) || p.type === part.type);
+  tip.append(html('b', {}, part.ref), ` ${partLabel(part) || item?.label || part.type.replace('_', ' ')}`);
+  if (live.bench.failed[id]) tip.append(html('div', {}, `burnt out: ${live.bench.failed[id]}`));
+  else if (pins) {
+    const power = Math.abs(Object.values(pins).reduce((a, p) => a + p.p, 0)), two = part.pins.length === 2 && part.pins.map((p) => pins[p.name]);
+    tip.append(html('div', {}, two ? `${engineering(two[0].v - two[1].v, 'V')}, ${engineering(two[0].i, 'A')}, ${engineering(power, 'W')}` : `${engineering(power, 'W')}`));
+    if (!two) for (const pin of part.pins) tip.append(html('div', {}, `${pin.name}  ${engineering(pins[pin.name].v, 'V')}  ${engineering(pins[pin.name].i, 'A')}`));
+  }
+  const rect = wrap.getBoundingClientRect();
+  tip.style.left = `${event.clientX - rect.left + 14}px`; tip.style.top = `${event.clientY - rect.top + 14}px`; tip.style.display = 'block';
+}
+
 function showTip(event, group) {
-  if (!group) { tip.style.display = 'none'; return; }
+  if (!group || !event) { tip.style.display = 'none'; return; }
   const name = bb.conn.nameOf(group);
   const pins = [];
   for (const part of bb.board.parts) for (const pin of part.pins || []) if (bb.conn.pinGroup.get(`${part.id}|${pin.name}`) === group) pins.push(`${part.ref}.${pin.name}`);
-  const v = hasRun() ? netValue(name) : null;
+  const v = live.bench.on ? live.voltsOf(group)?.[1] ?? null : hasRun() ? netValue(name) : null;
   tip.innerHTML = '';
   tip.append(html('b', {}, name === '0' ? 'GND (0)' : `net ${name}`), v !== null ? html('span', { class: 'v' }, ` ${engineering(v, 'V')}`) : '',
     html('div', {}, pins.length ? pins.join(', ') : 'nothing connected'));
@@ -638,7 +667,7 @@ function snapshot() {
 function changed() {
   bb.dirty = true;
   render();
-  bb3d.draw();
+  live.changed();
   if (bb.selection) refreshInspector();
 }
 
@@ -655,19 +684,14 @@ function toWorld(event) {
   return { x: (event.clientX - r.left - view.x) / view.scale, y: (event.clientY - r.top - view.y) / view.scale };
 }
 
-let drag = null;
+let drag = null, ghost = null;
 
-function onDown(event) {
-  if (!bb.board || event.button > 1) return;
-  svg.focus();
-  const w = toWorld(event);
-  const handle = event.target.closest('[data-handle]')?.dataset.handle;
-  const term = event.target.closest('[data-term]')?.dataset.term;
-  const partId = event.target.closest('[data-part]')?.dataset.part;
-  const wireId = event.target.closest('[data-wire]')?.dataset.wire;
-  if (event.button === 1) { drag = { kind: 'pan', x: event.clientX, y: event.clientY, vx: view.x, vy: view.y }; return; }
-  if (handle) {
-    const [kind, id, end] = handle.split('|');
+/** The pointer went down on {handle, term, partId, wireId, hole} at w (drawing units): the drag that begins, or null.
+ *  Both views end up here: the flat one with what the SVG says, the 3-D one with what its ray met. */
+function press(hit, w) {
+  drag = null; ghost = null;
+  if (hit.handle) {
+    const [kind, id, end] = hit.handle.split('|');
     if (kind === 'pin') {
       const part = bb.board.parts.find((p) => p.id === id);
       const pin = part.pins.find((p) => p.name === end);
@@ -678,20 +702,58 @@ function onDown(event) {
       drag = { kind: 'wire-end', wire: bb.board.wires.find((x) => x.id === id), end, from: null, moved: false };
       drag.from = drag.wire[end];
     }
-    return;
-  }
-  if (term) { drag = { kind: 'new-wire', from: term, start: w }; return; }
-  if (partId) {
-    const part = bb.board.parts.find((p) => p.id === partId);
-    select({ type: 'part', id: partId });
+  } else if (hit.term) drag = { kind: 'new-wire', from: hit.term, start: w };
+  else if (hit.partId) {
+    const part = bb.board.parts.find((p) => p.id === hit.partId);
+    select({ type: 'part', id: hit.partId });
     drag = { kind: part.module ? 'module' : 'part', part, start: w, pins: part.pins.map((p) => p.hole), pos: [...(part.pos || [0, 0])], moved: false };
+  } else if (hit.wireId) select({ type: 'wire', id: hit.wireId });
+  else if (hit.hole) drag = { kind: 'new-wire', from: hit.hole, start: w };
+  return drag;
+}
+
+/** The pointer is at w, over terminal `term` or none. Leaves in `ghost` what letting go would do. */
+function move(w, term) {
+  ghost = null;
+  if (!drag) return;
+  if (drag.kind === 'new-wire' || drag.kind === 'wire-end' || drag.kind === 'pin') {
+    const hole = targetAt(term, w);
+    ghost = { from: drag.kind === 'wire-end' ? drag.wire[drag.end === 'a' ? 'b' : 'a'] : drag.from, to: hole, holes: hole ? [{ hole, ok: true }] : [] };
+    drag.target = hole; drag.moved = true;
+  } else if (drag.kind === 'module') {
+    const dx = Math.round(((w.x - drag.start.x) / P) * 2) / 2, dy = Math.round(((w.y - drag.start.y) / P) * 2) / 2;
+    if (!drag.moved && Math.hypot(dx, dy) < 0.5) return;
+    if (!drag.moved) snapshot();
+    drag.moved = true;
+    drag.part.pos = [drag.pos[0] + dx, drag.pos[1] + dy];
+    render();
+  } else if (drag.kind === 'part') {
+    const dc = Math.round((w.x - drag.start.x) / P), dy = Math.round((w.y - drag.start.y) / P);
+    const holes = drag.pins.map((h) => shiftHole(h, dc, dy));
+    const used = occupied({ part: drag.part.id });
+    const ok = holes.every((h) => h && !used.has(h));
+    drag.target = ok && (dc || dy) ? holes : null;
+    ghost = { holes: holes.filter(Boolean).map((hole) => ({ hole, ok })), shift: [dc, dy], text: ok ? `${drag.part.ref} → ${holes.join(' ')}` : 'blocked' };
+  }
+}
+
+function onDown(event) {
+  if (!bb.board || event.button > 1) return;
+  svg.focus();
+  const w = toWorld(event), data = (name) => event.target.closest(`[data-${name}]`)?.dataset[name];
+  const pan = { kind: 'pan', x: event.clientX, y: event.clientY, vx: view.x, vy: view.y };
+  if (event.button === 1) { drag = pan; return; }
+  const hit = { handle: data('handle'), term: data('term'), partId: data('part'), wireId: data('wire') };
+  if (!hit.handle && !hit.term && !hit.partId && !hit.wireId) hit.hole = holeAt(w.x, w.y);
+  if (!Object.values(hit).some(Boolean)) { select(null); drag = pan; return; }
+  const part = hit.partId && bb.board.parts.find((p) => p.id === hit.partId);
+  if (part && live.bench.on && ['button', 'slide_switch'].includes(part.type)) {     // while it runs, a click works the switch
+    select({ type: 'part', id: part.id });
+    live.control(part, part.type === 'button' ? 1 : 1 - live.position(part));
+    if (part.type === 'button') window.addEventListener('mouseup', () => live.control(part, 0), { once: true });
     return;
   }
-  if (wireId) { select({ type: 'wire', id: wireId }); return; }
-  const hole = holeAt(w.x, w.y);
-  if (hole) { drag = { kind: 'new-wire', from: hole, start: w }; return; }
-  select(null);
-  drag = { kind: 'pan', x: event.clientX, y: event.clientY, vx: view.x, vy: view.y };
+  press(hit, w);
 }
 
 function onMove(event) {
@@ -708,46 +770,23 @@ function onMove(event) {
     view.x = drag.vx + event.clientX - drag.x; view.y = drag.vy + event.clientY - drag.y; applyView();
     return;
   }
-  bb.dragLayer.innerHTML = '';
-  if (drag.kind === 'new-wire' || drag.kind === 'wire-end' || drag.kind === 'pin') {
-    const anchor = drag.kind === 'new-wire' ? holeXY(drag.from) : drag.kind === 'pin' ? holeXY(drag.from) : holeXY(drag.wire[drag.end === 'a' ? 'b' : 'a']);
-    const hole = targetAt(event, w);
-    const p = hole ? holeXY(hole) : w;
-    if (drag.kind === 'pin') {
-      el('line', { x1: anchor.x, y1: anchor.y, x2: p.x, y2: p.y, class: 'bb-ghost-leg' }, bb.dragLayer);
-    } else {
-      el('path', { d: wirePath(anchor, p), class: 'bb-ghost-wire' }, bb.dragLayer);
-    }
-    if (hole) el('circle', { cx: p.x, cy: p.y, r: 0.42 * P, class: 'bb-ghost-target' }, bb.dragLayer);
-    drag.target = hole; drag.moved = true;
-    return;
+  move(w, document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-term]')?.dataset.term);
+  const layer = bb.dragLayer;
+  layer.innerHTML = '';
+  if (!ghost) return;
+  if ('from' in ghost) {
+    const anchor = holeXY(ghost.from), p = ghost.to ? holeXY(ghost.to) : w;
+    if (drag.kind === 'pin') el('line', { x1: anchor.x, y1: anchor.y, x2: p.x, y2: p.y, class: 'bb-ghost-leg' }, layer);
+    else el('path', { d: wirePath(anchor, p), class: 'bb-ghost-wire' }, layer);
   }
-  if (drag.kind === 'module') {
-    const dx = Math.round(((w.x - drag.start.x) / P) * 2) / 2, dy = Math.round(((w.y - drag.start.y) / P) * 2) / 2;
-    if (!drag.moved && Math.hypot(dx, dy) < 0.5) return;
-    if (!drag.moved) snapshot();
-    drag.moved = true;
-    drag.part.pos = [drag.pos[0] + dx, drag.pos[1] + dy];
-    render();
-    return;
-  }
-  if (drag.kind === 'part') {
-    const dc = Math.round((w.x - drag.start.x) / P), dy = Math.round((w.y - drag.start.y) / P);
-    const holes = drag.pins.map((h) => shiftHole(h, dc, dy));
-    const used = occupied({ part: drag.part.id });
-    const ok = holes.every((h) => h && !used.has(h));
-    drag.target = ok && (dc || dy) ? holes : null;
-    for (const h of holes) {
-      const p = h ? holeXY(h) : null;
-      if (p) el('circle', { cx: p.x, cy: p.y, r: 0.42 * P, class: ok ? 'bb-ghost-target' : 'bb-ghost-bad' }, bb.dragLayer);
-    }
+  for (const { hole, ok } of ghost.holes) { const p = holeXY(hole); el('circle', { cx: p.x, cy: p.y, r: 0.42 * P, class: ok ? 'bb-ghost-target' : 'bb-ghost-bad' }, layer); }
+  if (ghost.text) {
     const a = holeXY(drag.pins[0]);
-    el('text', { x: a.x + dc * P, y: a.y + dy * P - 0.9 * P, class: 'bb-ghost-text' }, bb.dragLayer).textContent = ok ? `${drag.part.ref} → ${holes.join(' ')}` : 'blocked';
+    el('text', { x: a.x + ghost.shift[0] * P, y: a.y + ghost.shift[1] * P - 0.9 * P, class: 'bb-ghost-text' }, layer).textContent = ghost.text;
   }
 }
 
-function targetAt(event, w) {
-  const term = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-term]')?.dataset.term;
+function targetAt(term, w) {
   if (term && drag.kind !== 'pin') return term;
   const hole = holeAt(w.x, w.y);
   if (!hole) return null;
@@ -758,13 +797,14 @@ function targetAt(event, w) {
 function onUp() {
   if (!drag) return;
   const d = drag;
-  drag = null;
+  drag = null; ghost = null;
   if (bb.dragLayer) bb.dragLayer.innerHTML = '';
   if (d.kind === 'new-wire' && d.target && d.target !== d.from) {
     snapshot();
     const group = bb.conn.groupOfHole(d.from);
     const name = group ? bb.conn.nameOf(group) : '';
-    const color = name === '0' ? '#222222' : name === bb.board.supply ? '#d12b2b' : WIRE_COLORS[bb.board.wires.length % 8];
+    const pole = [d.from, d.target].map((h) => /^m:.*:([+-])$/.exec(h)?.[1]).find(Boolean);
+    const color = name === '0' || pole === '-' ? '#222222' : name === bb.board.supply || pole === '+' ? '#d12b2b' : WIRE_COLORS[bb.board.wires.length % 8];
     let n = bb.board.wires.length + 1;
     while (bb.board.wires.some((x) => x.id === `w${n}`)) n++;
     bb.board.wires.push({ id: `w${n}`, a: d.from, b: d.target, color });
@@ -840,17 +880,17 @@ function addPart(item) {
   const refs = new Set(bb.board.parts.map((p) => (p.ref || p.id).toUpperCase()));
   while (refs.has(`${letter}${n}`)) n++;
   const ref = `${letter}${n}`;
-  const names = PIN_NAMES[item.type] || ['1', '2'];
+  const names = item.pins || PIN_NAMES[item.type] || ['1', '2'];
   const part = { id: ref, ref, type: item.type, value: item.value || '', palette: item.id, added: true,
     spice: { letter, nodes: [], model: item.model || null, value: item.value || '' } };
-  if (['supply', 'generator'].includes(item.type)) {
+  if (['supply', 'generator', 'battery'].includes(item.type)) {
     const ys = bb.board.parts.filter((p) => p.module).map((p) => (p.pos?.[1] || 0) + 5.5);
     part.module = true; part.pos = [-15, ys.length ? Math.max(...ys) : 0];
     part.pins = names.map((name) => ({ name }));
   } else {
-    const c = freeSpot(names.length);
+    const feet = item.footprint, c = freeSpot(feet ? Math.max(...feet.map(([dc]) => dc)) + 1 : names.length);
     const order = item.pinout || names;              // a transistor's legs in its package order (E B C, G D S...)
-    const holes = names.length === 2 ? [`d${c}`, `d${c + 3}`] : names.map((name, i) => `c${c + (order.includes(name) ? order.indexOf(name) : i)}`);
+    const holes = feet ? feet.map(([dc, row]) => `${row}${c + dc}`) : names.length === 2 ? [`d${c}`, `d${c + 3}`] : names.map((name, i) => `c${c + (order.includes(name) ? order.indexOf(name) : i)}`);
     part.pins = names.map((name, i) => ({ name, hole: holes[i] }));
     if (item.pinout) part.pinout = item.pinout.join(' ');
   }
@@ -887,6 +927,16 @@ function card(part) {
   return [part.ref, ...nets, part.spice?.model || '', part.value || ''].filter(Boolean).join(' ');
 }
 
+/** A slider for what stands at the part itself: a knob, a switch, the light on an LDR, the level of a firmware pin. */
+function controlRows(part) {
+  if (live.CONTROLS.has(part.type)) {
+    const name = { potentiometer: 'knob', ldr: 'light', button: 'pressed', slide_switch: 'position' }[part.type], step = ['potentiometer', 'ldr'].includes(part.type) ? 0.01 : 1;
+    return [field(name, html('input', { type: 'range', min: 0, max: 1, step, value: live.position(part), oninput: (e) => { live.control(part, +e.target.value); bb.dirty = true; } }))];
+  }
+  if (part.type === 'signal') return [field('level', html('input', { type: 'number', step: 0.1, value: part.level ?? 0, title: 'What this pin gives while the board runs on its own (Run), in volts', oninput: (e) => { part.level = +e.target.value; live.level(part, part.level); } }))];
+  return [];
+}
+
 function partPanel(body, part) {
   const valueInput = html('input', { value: part.value || '' });
   valueInput.onchange = () => { snapshot(); part.value = valueInput.value; changed(); };
@@ -908,6 +958,7 @@ function partPanel(body, part) {
     html('h3', {}, part.ref, ' ', html('small', { class: 'muted' }, part.type.replace('_', ' '))),
     field('value', valueInput),
     ['resistor', 'capacitor', 'electrolytic', 'inductor', 'ammeter'].includes(part.type) ? '' : field('model', modelSelect), datalist,
+    ...controlRows(part),
     html('h4', {}, 'Pins'),
     html('table', { class: 'kv bb-pins' }, html('tr', {}, html('td', {}, 'pin'), html('td', {}, 'hole'), html('td', {}, 'net')), rows),
     input ? html('div', { class: 'note' }, `Driven by ${input.signal}${input.from_signal ? ` ← ${input.from_signal} (${input.from_node})` : ''} (${input.kind}).`) : '',
@@ -961,7 +1012,8 @@ function boardPanel(body) {
     html('h4', {}, 'How to'),
     html('div', { class: 'note' },
       'Hover a hole, leg or wire to see its net. Drag parts and modules; drag a leg end to bend it; drag from a free hole to draw a jumper. ',
-      'Del removes, R flips, Ctrl+Z undoes, F fits. “Export .cir” writes the board back as a netlist.'),
+      'Del removes, R flips, Ctrl+Z undoes, F fits. “Export .cir” writes the board back as a netlist. ',
+      'Run simulates the board as it stands: build on while it runs, work the buttons and knobs, watch voltages and currents in 3-D.'),
   );
 }
 
@@ -979,15 +1031,17 @@ function renderStatus() {
 export async function loadCircuits() {
   if (!state.graph) return;
   bb.loadedFor = state.graph;
+  let result;
   try {
-    const result = await api('breadboard/circuits', { graph: state.graph });
+    result = await api('breadboard/circuits', { graph: state.graph });
     bb.circuits = result.circuits;
     bb.palette = result.palette;
   } catch (error) { toast(error.message, true); return; }
   const select = $('bb-circuit');
   select.innerHTML = '';
   for (const c of bb.circuits) select.append(html('option', { value: c.netlist }, `${c.instance} · ${c.relative}`));
-  select.append(html('option', { value: '__open' }, 'Netlist path…'));
+  if (result.examples?.length) select.append(html('optgroup', { label: 'Examples' }, result.examples.filter((p) => !bb.circuits.some((c) => c.netlist === p)).map((p) => html('option', { value: p }, p.split(/[\\/]/).pop()))));
+  select.append(html('option', { value: '__new' }, 'New empty board…'), html('option', { value: '__open' }, 'Netlist path…'));
   const menu = $('bb-palette');
   menu.innerHTML = '';
   for (const item of bb.palette) menu.append(html('div', { class: 'menu-item', onclick: () => { $('bb-add').parentElement.classList.remove('open'); addPart(item); } }, item.label));
@@ -999,13 +1053,14 @@ export async function loadCircuits() {
 
 async function openNetlist(path, circuit = null, fresh = false) {
   if (bb.dirty && bb.path && path !== bb.path && !confirm('Discard breadboard changes?')) return;
+  live.stop();
   try {
     const result = await api(fresh ? 'breadboard/layout' : 'breadboard/open', { path, root: state.graph?.root });
     bb.board = result.board; bb.original = result.netlist; bb.models = result.models; bb.path = result.path;
     bb.circuit = circuit || bb.circuits.find((c) => c.netlist === result.path) || { inputs: [], outputs: [] };
     bb.dirty = fresh; bb.undo = []; bb.selection = null;
-    $('bb-circuit').value = bb.circuits.some((c) => c.netlist === result.path) ? result.path : '__open';
-    render(); fit(); refreshInspector();
+    $('bb-circuit').value = [...$('bb-circuit').options].some((o) => o.value === result.path) ? result.path : '__open';
+    render(); fit(); refreshInspector(); instrumentBar(); if (bb3d.isOn()) bb3d.home();
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
 }
 
@@ -1057,12 +1112,71 @@ export function fit() {
 
 export function setActive(active) {
   bb.active = active;
+  if (!active) live.stop();
   if (active && bb.loadedFor !== state.graph) loadCircuits();
   else if (active) requestAnimationFrame(fit);
   refreshInspector();
 }
 
 export function projectSaved() { if (bb.dirty && bb.board) save(); }
+
+function onKey(e) {
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSelected(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === 'r' || e.key === 'R') rotateSelected();
+  else if (e.key === 'Escape') select(null);
+}
+
+/** Run, pause, speed and what the colours mean; the list of burnt parts. */
+function liveBar() {
+  const b = live.bench, sim = $('bb-run');
+  if (!sim) return;
+  sim.textContent = b.on ? '■ Stop' : '▶ Run'; sim.classList.toggle('active', b.on);
+  $('bb-pause').style.display = $('bb-rate').style.display = $('bb-mode').style.display = b.on ? '' : 'none';
+  $('bb-pause').textContent = b.paused ? '▶' : '❚❚';
+  const list = $('bb-failed'), burnt = Object.entries(b.failed);
+  list.innerHTML = ''; list.style.display = burnt.length || b.error ? '' : 'none';
+  if (b.error) list.append(html('div', {}, b.error));
+  for (const [id, why] of burnt) list.append(html('div', {}, html('b', {}, id), ` burnt out: ${why} `, html('button', { onclick: () => live.repair(id) }, 'New part')));
+  if (burnt.length > 1) list.append(html('button', { onclick: () => live.repair() }, 'Replace all'));
+  render();
+}
+
+/** The multimeter and the oscilloscope of the 3-D view. */
+function toggleInstrument(name) {
+  if (!bb.board) return;
+  snapshot();
+  const set = bb.board.bench ??= {};
+  if (set[name]) delete set[name]; else set[name] = name === 'meter' ? { mode: 'dcv', red: null, black: null } : { channels: 2, ch: [] };
+  bb.dirty = true; instrumentBar(); renderStatus();
+  if (set[name] && !bb3d.isOn()) bb3d.setOn(true);
+  bb3d.home();
+}
+function instrumentBar() {
+  const set = bb.board?.bench || {};
+  $('bb-meter').classList.toggle('active', !!set.meter); $('bb-scope').classList.toggle('active', !!set.scope);
+  $('bb-scope-set').style.display = set.scope ? '' : 'none';
+  if (set.scope) { $('bb-scope-ch').value = set.scope.channels || 2; $('bb-scope-t').value = set.scope.tdiv || ''; $('bb-scope-v').value = set.scope.vdiv || ''; }
+}
+
+function bindLive() {
+  live.attach({ bb, resolve: resolveNumber, bus: (h) => (h && validHole(h) ? busOf(h) : null), root: () => state.graph?.root, state: () => { liveBar(); refreshInspector(); },
+    redraw: () => { for (const fn of watched) { try { fn(); } catch { /* a stale element */ } } bb3d.draw(); },
+    values: () => Object.fromEntries([...bb.original.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => [m[1], resolveNumber(m[0]) ?? 0])) });
+  $('bb-run').onclick = () => (live.bench.on ? live.stop() : live.start());
+  $('bb-pause').onclick = () => live.pause();
+  for (const [rate, name] of live.RATES) $('bb-rate').append(new Option(name, rate));
+  $('bb-rate').onchange = (e) => { live.bench.rate = +e.target.value; live.bench.real = 1; };
+  $('bb-mode').onchange = (e) => { bb3d.setMode(e.target.value); if (!bb3d.isOn()) bb3d.setOn(true); };
+  $('bb-meter').onclick = () => toggleInstrument('meter');
+  $('bb-scope').onclick = () => toggleInstrument('scope');
+  const scope = (name, value) => { if (bb.board?.bench?.scope) { if (value) bb.board.bench.scope[name] = value; else delete bb.board.bench.scope[name]; bb.dirty = true; bb3d.draw(); } };
+  for (const exponent of [-6, -5, -4, -3, -2, -1]) for (const m of [1, 2, 5]) $('bb-scope-t').append(new Option(`${engineering(m * 10 ** exponent, 's')}/div`, Number((m * 10 ** exponent).toPrecision(1))));
+  for (const v of [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10]) $('bb-scope-v').append(new Option(`${engineering(v, 'V')}/div`, v));
+  $('bb-scope-ch').onchange = (e) => scope('channels', +e.target.value);
+  $('bb-scope-t').onchange = (e) => scope('tdiv', +e.target.value);
+  $('bb-scope-v').onchange = (e) => scope('vdiv', +e.target.value);
+}
 
 function bind() {
   if (!svg) return;
@@ -1079,14 +1193,15 @@ function bind() {
     view.x = mx - ((mx - view.x) * s) / view.scale; view.y = my - ((my - view.y) * s) / view.scale; view.scale = s;
     applyView();
   }, { passive: false });
-  svg.addEventListener('keydown', (e) => {
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSelected(); }
-    else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
-    else if (e.key === 'r' || e.key === 'R') rotateSelected();
-    else if (e.key === 'f' || e.key === 'F') fit();
-    else if (e.key === 'Escape') select(null);
-  });
+  svg.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') fit(); else onKey(e); });
   $('bb-circuit').onchange = async (e) => {
+    if (e.target.value === '__new') {
+      const target = prompt('New board: the netlist to create (.cir), absolute or relative to the project folder:', 'my-circuit.cir');
+      e.target.value = bb.path || '';
+      if (!target) return;
+      try { const made = await api('breadboard/new', { path: target, root: state.graph?.root }); await openNetlist(made.path); } catch (error) { toast(error.message, true); }
+      return;
+    }
     if (e.target.value !== '__open') return openNetlist(e.target.value);
     const path = prompt('Netlist (.cir), absolute or relative to the project folder:', bb.path || `${state.graph?.root || ''}/circuit.cir`);
     if (path) openNetlist(path); else e.target.value = bb.path || '';
@@ -1098,8 +1213,14 @@ function bind() {
   $('bb-netlist').onclick = showNetlist;
   $('bb-export').onclick = exportNetlist;
   $('bb-undo').onclick = undo;
-  bb3d.attach({ bb, P, columns, holeXY, ledCurrent, snapshot, changed,
-    isMcu: (part) => moduleStyle(part).cls === 'mcu' });
+  bindLive();
+  bb3d.attach({ bb, P, columns, holeXY, holeAt, ledCurrent, snapshot, changed, select, press, move, release: onUp, key: onKey, engineering, bands,
+    resolve: resolveNumber, isMcu: (part) => moduleStyle(part).cls === 'mcu', ghost: () => ghost, setGhost: (g) => { ghost = g; },
+    dirty: () => { bb.dirty = true; renderStatus(); }, label: (part) => { const l = partLabel(part); return l ? `${part.ref} ${l}` : part.ref; },
+    groupOf: (hit) => (hit.handle?.startsWith('pin|') ? bb.conn.pinGroup.get(hit.handle.split('|').slice(1).join('|')) : hit.term ? bb.conn.groupOfHole(hit.term)
+      : hit.wireId ? bb.conn.groupOfHole(bb.board.wires.find((w) => w.id === hit.wireId)?.a) : !hit.partId && hit.hole ? bb.conn.groupOfHole(hit.hole) : null),
+    groupOfHole: (h) => bb.conn.groupOfHole(h), holesOf,
+    tip: (event, group, partId) => (partId ? partTip(event, partId) : showTip(event, group)) });
   on('graph-loaded', () => { bb.loadedFor = null; bb.path = null; bb.board = null; if (bb.active) loadCircuits(); });
 }
 

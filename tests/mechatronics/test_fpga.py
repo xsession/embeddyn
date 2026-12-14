@@ -3,6 +3,7 @@ driven pin by pin, and (with Renode) the F28069 firmware talking to it over SPI.
 from __future__ import annotations
 
 import ctypes
+import os
 import shutil
 from pathlib import Path
 
@@ -30,6 +31,41 @@ def test_the_wrapper_connects_every_port():
                      ".spi_miso(pins_out[0])", ".rst_n(reset_done)", ".irq(pins_out[9])",
                      ".btn({pins_in[6], pins_in[5], pins_in[4], pins_in[3]})", "assign pins_oe = 32'h000003ff;"):
         assert expected in text
+
+
+@pytest.mark.parametrize(("printed", "name"), [
+    ("XC7A100T-2FGG484C", "xc7a100tfgg484-2"), ("xc7a100tfgg484abx2513", "xc7a100tfgg484-2"),
+    ("xc7s50csga324abx2617", "xc7s50csga324-2"), ("XC7S50-1CSGA324", "xc7s50csga324-1"),
+    ("XC7A100T-FGG484", "xc7a100tfgg484-2"), ("xc7a100tcsg324-2L", "xc7a100tcsg324-2L"),
+    ("XC7A35T-1CPG236C", "xc7a35tcpg236-1"), ("XC7S50-FTGB196", "xc7s50ftgb196-2")])
+def test_a_seven_series_part_is_known_by_its_order_code_and_its_marking(printed, name):
+    assert fpga.series7_part(printed) == name
+
+
+def test_other_parts_have_no_image_model(tmp_path):
+    with pytest.raises(fpga.FpgaError, match="not an Artix-7"):
+        fpga.series7_part("XC6SLX9-2TQG144C")
+
+
+@pytest.mark.parametrize("name", ["artix7", "spartan7"])
+def test_the_seven_series_boards_have_a_design_with_pads(name):
+    b = devboards.board(f"launchxl_f28069m_{name}")
+    design = fpga.load(b.fpga.path)
+    assert design.family == "xc7" and b.firmware.name == "launchxl_f28069m_fpga.elf" and b.firmware.is_file()
+    ports = design.constraints.read_text().count("PACKAGE_PIN")
+    assert ports == 6 + len(design.inputs) + len(design.outputs)      # clock, reset and four SPI pins besides
+
+
+def test_the_wrapper_of_an_image_connects_its_pads():
+    design = fpga.load(DESIGN.with_name("artix7.json"))
+    decoded = "module xc7_design (clk, spi_sclk, spi_mosi, spi_miso, \\led[0] );\ninput clk;\ninput spi_sclk;\n" \
+              "input spi_mosi;\noutput spi_miso;\noutput \\led[0] ;\n"
+    text = fpga.wrapper(design, decoded)
+    assert "xc7_design design_top(" in text and ".\\led[0] (pins_out[1])" in text and ".\\clk (clk_a)" in text
+    with pytest.raises(fpga.FpgaError, match="does not name: spare"):
+        fpga.wrapper(design, decoded + "input spare;\n")
+    with pytest.raises(fpga.FpgaError, match="spi_miso"):
+        fpga.wrapper(design, decoded.replace("output spi_miso;\n", ""))
 
 
 def test_a_description_with_a_too_fast_spi_clock_is_refused(tmp_path):
@@ -113,16 +149,21 @@ class Pins:
         self.lib.fpga_destroy(self.model)
 
 
-@pytest.mark.parametrize("model", ["rtl", "netlist"])
-def test_the_compiled_model_answers_spi_frames(model, tmp_path, monkeypatch):
+@pytest.mark.parametrize(("name", "model"), [("design", "rtl"), ("design", "netlist"), ("artix7", "netlist"),
+                                             ("artix7", "image"), ("spartan7", "image")])
+def test_the_compiled_model_answers_spi_frames(name, model, tmp_path, monkeypatch):
+    if model == "image" and not (os.environ.get("XRAY_DB") and os.environ.get("OPENXC7")):
+        pytest.skip("needs the Project X-Ray database (XRAY_DB) and the openXC7 package (OPENXC7)")
     monkeypatch.setenv("EMBEDDYN_FPGA_CACHE", str(tmp_path))
-    design = fpga.load(DESIGN)
+    design = fpga.load(DESIGN.with_name(f"{name}.json"))
     design = fpga.Design(**{**design.__dict__, "model": model})
     if not all(fpga.tools(design).values()):
         pytest.skip("needs Verilator, make, a C++ compiler" + (" and Yosys" if model == "netlist" else ""))
     report = fpga.build(design)
     assert not report["cached"] and Path(report["library"]).is_file()
     assert fpga.build(design)["cached"]
+    if model == "image":
+        assert report["image"]["unnamed_bits"] == 0 and report["image"]["flip_flops"] > 50
     if model == "netlist":
         assert report["cells"]["FDRE"] > 50 and report["cells"]["LUT6"] > 0 and "BUFG" in report["cells"]
     pins = Pins(report["library"], design.clock_hz)
@@ -145,8 +186,9 @@ def test_the_compiled_model_answers_spi_frames(model, tmp_path, monkeypatch):
         pins.close()
 
 
-def test_the_firmware_talks_to_the_fpga_in_renode():
-    b = devboards.board("launchxl_f28069m_fpga")
+@pytest.mark.parametrize("name", ["fpga", "artix7", "spartan7"])
+def test_the_firmware_talks_to_the_fpga_in_renode(name):
+    b = devboards.board(f"launchxl_f28069m_{name}")
     exe = devboards.renode_executable()
     if exe is None or not (devboards.renode_root(exe) / "platforms" / "boards" / f"{b.platform}.repl").exists():
         pytest.skip("needs a Renode with the F28069 board (RENODE_BIN)")
@@ -182,9 +224,64 @@ def test_a_designer_project_becomes_a_design_description(tmp_path):
     assert "9 -> gpio@25" in script.with_suffix(".repl").read_text()
     assert "brd.fpga_led7" in signals and any(c["id"] == "brd_fpga_btn0" for c in companions)
 
+    project["constraints"]["device"] = {"family": "Artix-7", "part": "xc7a100t", "package": "FGG484"}
+    seven = fpga.load(fpga.from_designer(project, files, tmp_path / "seven"))      # its pads go along, for the image
+    assert seven.model == "netlist" and fpga.series7_part(seven.part) == "xc7a100tfgg484-2"
+    assert "[get_ports {led[7]}]" in seven.constraints.read_text()
+
     del project["debug"]["spi"]                           # without the SPI tab's choice the names decide
     assert fpga.load(fpga.from_designer(project, files, tmp_path / "again")).spi == shipped.spi
     project["constraints"]["clocks"] = []
     project["simulation"]["clock"] = ""
     with pytest.raises(fpga.FpgaError, match="clock"):
         fpga.from_designer(project, files, tmp_path / "no-clock")
+
+
+SOFT_MCU = devboards.EXAMPLES / "fpga" / "soft_mcu"
+
+
+def test_a_design_can_have_a_serial_port_and_no_spi():
+    b = devboards.board("artix7_riscv")
+    design = fpga.load(b.fpga.path)
+    assert design.spi is None and design.uart == {"rx": "rx", "tx": "tx", "baud": 115200}
+    text = fpga.wrapper(design)
+    for expected in (".rx(pins_in[31])", ".tx(pins_out[31])", "assign pins_out[30:5] = 26'd0;", "assign pins_out[0] = 1'b1;",
+                     "assign pins_oe = 32'h8000001f;"):
+        assert expected in text
+    assert fpga.platform_text("", design).splitlines()[1:] == ["fpga: SPI.FpgaSpiBridge @ sysbus 0xF0900000", "    baudRate: 115200"]
+    assert "platforms/" not in b.script.read_text() and "sysbus.fpga Load $fpga 12000000" in b.script.read_text()
+    signals, companions = devboards.instantiate(b, "soc", {"options": {}})
+    assert {"soc.console", "soc.fpga_led0", "soc.fpga_led3"} <= set(signals)
+    assert any(c["part"] == "serial_monitor" for c in companions)
+    data = {"top": "t", "clock": {"port": "clk", "hz": 12000000}, "hdl": ["hdl/soft_mcu.v"]}
+    with pytest.raises(fpga.FpgaError, match="spi.*uart"):
+        fpga.parse(data, SOFT_MCU)
+    with pytest.raises(fpga.FpgaError, match="baud rate"):
+        fpga.parse({**data, "uart": {"rx": "rx", "tx": "tx", "baud": 4000000}}, SOFT_MCU)
+
+
+def test_the_soft_processor_is_the_one_of_the_fpga_emulator():
+    pilot = fpga.PILOT
+    if not (pilot / "hdl" / "riscv_soc.v").is_file():
+        pytest.skip("the fpga_emulator submodule is not checked out")
+    for name in ("hdl/riscv_soc.v", "hdl/picorv32.v", "firmware/monitor.c", "firmware/start.S", "firmware/riscv_soc.ld", "firmware/riscv_soc.h"):
+        assert (SOFT_MCU / name).read_text() == (pilot / name).read_text(), name
+
+
+@pytest.mark.parametrize("model", ["rtl", "netlist"])
+def test_a_processor_in_the_fpga_runs_its_firmware(model, tmp_path):
+    import subprocess
+    exe = devboards.renode_executable()
+    design = fpga.load(SOFT_MCU / "artix7.json")
+    design = fpga.Design(**{**design.__dict__, "model": model})
+    if exe is None or not all(fpga.tools(design).values()) or shutil.which("dotnet") is None:
+        pytest.skip("needs Renode, Verilator, Yosys, make and a C++ compiler")
+    console = tmp_path / "console.txt"
+    say = lambda text: "".join(f"sysbus.fpga WriteChar {ord(c)}; " for c in text)       # noqa: E731
+    monitor = (f'$fpga="{fpga.build(design)["library"]}"; include @{devboards.board("artix7_riscv").script}; '
+               f"sysbus.fpga CreateFileBackend @{console} true; "
+               f'emulation RunFor "0.005"; {say("led 5" + chr(13))}emulation RunFor "0.003"; sysbus ReadDoubleWord 0xF0900200; '
+               f'{say("primes 100" + chr(13))}emulation RunFor "0.01"; quit')
+    done = subprocess.run([exe, "--disable-gui", "--console", "--plain", "-e", monitor], capture_output=True, text=True, timeout=300)
+    assert console.read_text().split() == "RISC-V in the FPGA > led 5 > primes 100 25 >".split(), done.stdout[-2000:]
+    assert "0x8000000B" in done.stdout                          # TX idles high, LEDs 0 and 2, the unused MISO

@@ -268,7 +268,7 @@ def part_type(element: Element, netlist: Netlist) -> str:
     if letter == "B":
         return "behavioral"
     if letter == "X":
-        return "ic"
+        return SUBCIRCUIT_TYPES.get(model, "ic")
     if letter == "V":
         if "external" in value:
             return "signal"
@@ -290,8 +290,8 @@ def _is_zero_source(value: str) -> bool:
     return number == 0.0 and len(text.split()) == 1
 
 
-MODULE_TYPES = {"signal", "generator", "supply", "current_source", "current_signal", "mcu"}
-DIP_TYPES = {"dependent", "ic", "switch"}
+MODULE_TYPES = {"battery", "signal", "generator", "supply", "current_source", "current_signal", "mcu"}
+DIP_TYPES = {"dependent", "ic", "switch", "button", "slide_switch", "potentiometer", "seg7", "timer555", "opamp", "gate"}
 TRANSISTOR_TYPES = {"npn", "pnp", "nmos", "pmos", "nmos_power", "pmos_power", "jfet", "phototransistor"}
 PIN_NAMES = {
     "resistor": ["1", "2"], "capacitor": ["1", "2"], "electrolytic": ["+", "-"], "inductor": ["1", "2"],
@@ -302,7 +302,49 @@ PIN_NAMES = {
     "switch": ["1", "2", "C+", "C-"], "dependent": ["+", "-", "C+", "C-"],
     "supply": ["+", "-"], "generator": ["+", "-"], "signal": ["+", "-"],
     "current_source": ["+", "-"], "current_signal": ["+", "-"],
+    "battery": ["+", "-"], "button": ["1a", "2a", "2b", "1b"], "slide_switch": ["A", "C", "B"], "potentiometer": ["1", "W", "3"],
+    "ldr": ["1", "2"], "buzzer": ["+", "-"], "motor": ["+", "-"],
+    "seg7": ["e", "d", "K1", "c", "dp", "b", "a", "K2", "f", "g"],
+    "timer555": ["GND", "TRIG", "OUT", "RESET", "CTRL", "THRES", "DISCH", "VCC"],
+    "opamp": ["OUT1", "IN1-", "IN1+", "GND", "IN2+", "IN2-", "OUT2", "VCC"],
+    "gate": ["1A", "1B", "1Y", "2A", "2B", "2Y", "GND", "3Y", "3A", "3B", "4Y", "4A", "4B", "VCC"],
 }
+
+# Parts that are a subcircuit here: the name of the subcircuit tells what stands on the board.
+SUBCIRCUIT_TYPES = {"bat_pp3": "battery", "bat_3aa": "battery", "bat_lipo": "battery", "tact_switch": "button", "slide_switch": "slide_switch",
+                    "pot": "potentiometer", "ldr": "ldr", "buzzer": "buzzer", "dc_motor": "motor", "seg7_cc": "seg7",
+                    "ne555": "timer555", "lm358": "opamp", "hc00": "gate"}
+# Where the legs go: "dip" straddles the gap, "wide" does so two rows further out, "line" is a row of legs.
+PACKAGES = {"button": "dip", "seg7": "wide", "timer555": "dip", "opamp": "dip", "gate": "dip", "slide_switch": "line", "potentiometer": "line"}
+
+
+def footprint(kind: str, count: int) -> list[tuple[int, str]]:
+    """Where the legs of a part with a fixed package stand: (column offset, row) of pin 1, 2, ..."""
+    if PACKAGES.get(kind) == "line":
+        return [(index, "e") for index in range(count)]
+    near, far, step = ("h", "c", 1) if PACKAGES.get(kind) == "wide" else ("f", "e", 2 if kind == "button" else 1)
+    width = (count + 1) // 2
+    # DIP numbering: pins 1..n/2 along the bottom row, then back along the top row
+    return [(index * step, near) if index < width else ((2 * width - 1 - index) * step, far) for index in range(count)]
+
+
+def _led(model: str, emission: float, saturation: str, label: str) -> dict[str, Any]:
+    return {"type": "led", "letter": "D", "model": model, "label": label, "card": f".model {model} D(Is={saturation} N={emission} Rs=6 Cjo=20p)"}
+
+
+def _drive(n: int, stage: str, out: str, ohms: float) -> str:
+    """An output behind its resistance; what it gives comes out of the supply pin, as in the real chip."""
+    return f"Vo{n} {stage} s{n} 0\nRo{n} s{n} {out} {ohms:g}\nBp{n} vcc gnd I = max(0, i(Vo{n}))\n"
+
+
+def _opamp(n: int, out: str, minus: str, plus: str) -> str:
+    return (f"Bx{n} x{n} gnd V = 1e5*v({plus},{minus})\nRx{n} x{n} y{n} 1k\nCy{n} y{n} gnd 15n\n"
+            f"Bo{n} o{n} gnd V = max(0.02, min(v(vcc,gnd)-1.4, v(y{n},gnd)))\n{_drive(n, f'o{n}', out, 40)}Bl{n} y{n} gnd I = 1e-2*(v(y{n},gnd) - max(-0.1, min(v(vcc,gnd)-1.2, v(y{n},gnd))))*100\n")
+
+
+def _nand(n: int, a: str, b: str, y: str) -> str:
+    return (f"Bg{n} q{n} gnd V = v(vcc,gnd)*(1 - 0.25*(1+tanh(20*(v({a},gnd)/max(v(vcc,gnd),0.5)-0.5)))*(1+tanh(20*(v({b},gnd)/max(v(vcc,gnd),0.5)-0.5))))\n"
+            f"{_drive(n, f'q{n}', y, 60)}Cg{n} {y} gnd 100p\nRa{n} {a} gnd 10meg\nRb{n} {b} gnd 10meg\n")
 
 # Real leg order of the packages, left to right with the flat (TO-92) or labelled (TO-220) face toward you.
 # The breadboard puts the legs in that order so a real part plugged in as drawn is wired as simulated.
@@ -353,6 +395,37 @@ PALETTE: dict[str, dict[str, Any]] = {
                    "card": ".model NPOWER VDMOS(Vto=3 Kp=60 Rd=4m Rs=2m Rg=1 Cgs=2n Cgdmax=1.2n Cgdmin=80p Cjo=1n)"},
     "pmos_power": {"letter": "M", "model": "PPOWER", "label": "Power P-MOSFET (TO-220)",
                    "card": ".model PPOWER VDMOS(pchan Vto=-3 Kp=30 Rd=8m Rs=4m Cgs=2n Cgdmax=1.2n Cgdmin=80p Cjo=1n)"},
+    "led_green": _led("LED_GREEN", 2.1, "6e-19", "LED (green)"),
+    "led_yellow": _led("LED_YELLOW", 2.0, "1.2e-18", "LED (yellow)"),
+    "led_blue": _led("LED_BLUE", 3.0, "1e-18", "LED (blue)"),
+    "led_white": _led("LED_WHITE", 3.0, "1.3e-18", "LED (white)"),
+    "button": {"letter": "X", "model": "TACT_SWITCH", "value": "on=0", "label": "Push button",
+               "card": ".subckt TACT_SWITCH a1 a2 b2 b1 params: on=0\nRa a1 b1 5m\nRb a2 b2 5m\nRs a1 a2 {on > 0.5 ? 0.05 : 1e9}\n.ends TACT_SWITCH"},
+    "slide_switch": {"letter": "X", "model": "SLIDE_SWITCH", "value": "on=0", "label": "Slide switch",
+                     "card": ".subckt SLIDE_SWITCH a c b params: on=0\nRa a c {on > 0.5 ? 1e9 : 0.03}\nRb b c {on > 0.5 ? 0.03 : 1e9}\n.ends SLIDE_SWITCH"},
+    "potentiometer": {"letter": "X", "model": "POT", "value": "r=10k at=0.5", "label": "Potentiometer 10 k",
+                      "card": ".subckt POT a w b params: r=10k at=0.5\nRa a w {r*at+1}\nRb w b {r*(1-at)+1}\n.ends POT"},
+    "ldr": {"letter": "X", "model": "LDR", "value": "light=0.5", "label": "Light-dependent resistor",
+            "card": ".subckt LDR a b params: light=0.5\nRl a b {300*pow(10, 3.2*(1-light))}\n.ends LDR"},
+    "seg7": {"letter": "X", "model": "SEG7_CC", "label": "7-segment display (common cathode)",
+             "card": ".subckt SEG7_CC e d k1 c dp b a k2 f g\n" + "".join(f"D{n} {n} k1 DSEG7\n" for n in ("a", "b", "c", "d", "e", "f", "g", "dp"))
+                     + "Rk k1 k2 5m\n.model DSEG7 D(Is=2.3e-18 N=2 Rs=8 Cjo=20p)\n.ends SEG7_CC"},
+    "buzzer": {"letter": "X", "model": "BUZZER", "label": "Buzzer (piezo)", "card": ".subckt BUZZER p n\nRp p n 1k\nCp p n 15n\n.ends BUZZER"},
+    "motor": {"letter": "X", "model": "DC_MOTOR", "label": "DC motor 3-6 V",
+              "card": ".subckt DC_MOTOR p n\nRm p a 4\nLm a e 1.5m\nBe e n V = 0.0045*v(w)\nBt 0 w I = 0.0045*(v(p,a)/4)\nCw w 0 6u\nRw w 0 5meg\nBd w 0 I = 1.5e-4*tanh(v(w)/3)\n.ends DC_MOTOR"},
+    "timer555": {"letter": "X", "model": "NE555", "label": "Timer NE555",
+                 "card": ".subckt NE555 gnd trig out reset ctrl thres disch vcc\nR1 vcc ctrl 5k\nR2 ctrl lo 5k\nR3 lo gnd 5k\nRi vcc gnd 3k\nRr reset vcc 200k\nRt trig gnd 10meg\nRh thres gnd 10meg\n"
+                         "Bq 0 q I = 1e-3*((v(reset,gnd) < 0.7 ? 0 : (v(trig,gnd) < v(lo,gnd) ? 1 : (v(thres,gnd) > v(ctrl,gnd) ? 0 : (v(q) > 0.5 ? 1 : 0)))) - v(q))\nCq q 0 1n\n"
+                         "Bo o gnd V = 0.1 + max(0, v(vcc,gnd) - 1.4)*0.5*(1+tanh(12*(v(q)-0.5)))\n" + _drive(1, "o", "out", 10) + "Bd disch gnd I = v(disch,gnd)*(v(q) > 0.5 ? 1e-9 : 0.08)\n.ends NE555"},
+    "opamp": {"letter": "X", "model": "LM358", "label": "Dual op-amp LM358",
+              "card": ".subckt LM358 out1 in1m in1p gnd in2p in2m out2 vcc\nRi vcc gnd 10k\n" + "".join(f"Rin{k} {n} gnd 50meg\n" for k, n in enumerate(("in1m", "in1p", "in2p", "in2m")))
+                      + _opamp(1, "out1", "in1m", "in1p") + _opamp(2, "out2", "in2m", "in2p") + ".ends LM358"},
+    "gate": {"letter": "X", "model": "HC00", "label": "Quad NAND 74HC00",
+             "card": ".subckt HC00 a1 b1 y1 a2 b2 y2 gnd y3 a3 b3 y4 a4 b4 vcc\nRi vcc gnd 1meg\n"
+                     + "".join(_nand(n, f"a{n}", f"b{n}", f"y{n}") for n in (1, 2, 3, 4)) + ".ends HC00"},
+    "battery": {"letter": "X", "model": "BAT_PP3", "label": "Battery 9 V (PP3)", "card": ".subckt BAT_PP3 p n\nVb i n dc 9\nRb p i 1.7\n.ends BAT_PP3"},
+    "battery_3aa": {"type": "battery", "letter": "X", "model": "BAT_3AA", "label": "Battery box 3 x AA (4.5 V)",
+                    "card": ".subckt BAT_3AA p n\nVb i n dc 4.5\nRb p i 0.45\n.ends BAT_3AA"},
     "supply": {"letter": "V", "value": "dc 5", "label": "Bench supply"},
     "generator": {"letter": "V", "value": "PULSE(0 3.3 0 10n 10n 0.5m 1m)", "label": "Function generator"},
     "ammeter": {"letter": "V", "value": "dc 0", "label": "Ammeter (0 V sense)"},
@@ -507,7 +580,7 @@ class _Layout:
         self.wires: list[dict[str, Any]] = []
         self.color: dict[str, str] = {}
         self.cursor = 2
-        self.tall: set[int] = set()                                   # top-half columns under a TO-92/TO-220 body
+        self.tall: set[tuple[int, str]] = set()                       # columns whose inner rows a body stands on or before
 
     # -- nets ----------------------------------------------------------------
     def rail(self, net: str) -> str | None:
@@ -688,7 +761,7 @@ def auto_layout(netlist: Netlist, name: str = "", bindings: dict[str, Any] | Non
                 layout.strips[(column, half)] = net
                 layout.net_strips[net].append((column, half))
             layout.cursor = max(layout.cursor, holes[-1][0] + 2)
-            layout.tall.update(range(holes[0][0] - 1, holes[-1][0] + 2))
+            layout.tall.update((column, half) for column in range(holes[0][0] - 1, holes[-1][0] + 2))
             placed = {}
             for (column, _), net, pin in zip(holes, nets, names):
                 placed[pin] = layout.take((column, half), row="e")
@@ -696,25 +769,22 @@ def auto_layout(netlist: Netlist, name: str = "", bindings: dict[str, Any] | Non
             spice_order = _pin_names(kind, len(nets))
             part["pins"] = [{"name": pin, "hole": placed[pin]} for pin in spice_order]   # SPICE order: pin i = node i
         elif kind in DIP_TYPES:
-            count = len(nets) + (len(nets) % 2)
-            width = count // 2
+            legs = footprint(kind, len(nets))
+            width = max(offset for offset, _ in legs) + 1
             start = layout.cursor
             while any((start + i, h) in layout.strips for i in range(width) for h in "tb"):
                 start += 1
             layout.cursor = start + width + 1
+            layout.tall.update((column, half) for column in range(start - 1, start + width + 1) for half in "tb")
             pins = []
-            for index, (net, pin) in enumerate(zip(nets, names)):
-                # DIP numbering: pins 1..n/2 along the bottom row (f), then back along the top row (e)
-                if index < width:
-                    column, half, row = start + index, "b", "f"
-                else:
-                    column, half, row = start + (count - 1 - index), "t", "e"
+            for net, pin, (offset, row) in zip(nets, names, legs):
+                column, half = start + offset, "t" if row in ROWS_TOP else "b"
                 layout.strips[(column, half)] = net
                 layout.net_strips[net].append((column, half))
                 pins.append({"name": pin, "hole": layout.take((column, half), row=row)})
                 layout.connect_strip(net, (column, half))
             part["pins"] = pins
-            part["dip"] = count
+            part["dip"] = len(nets) + len(nets) % 2
         else:                                                 # two-terminal parts
             hole_a, hole_b = _place_two(layout, nets[0], nets[1])
             part["pins"] = [{"name": names[0], "hole": hole_a}, {"name": names[1], "hole": hole_b}]
@@ -810,8 +880,9 @@ def _common_row(layout: _Layout, a: tuple[int, str], b: tuple[int, str]) -> str 
     rows_b = set(layout.free_rows(*b))
     rows = layout.free_rows(*a)
     low, high = sorted((a[0], b[0]))
-    if a[1] == "t" and any(c in layout.tall for c in range(low, high + 1)):
-        rows = [r for r in "ba" if r in rows] + [r for r in rows if r not in "ba"]
+    if any((c, a[1]) in layout.tall for c in range(low, high + 1)):
+        outer = "ba" if a[1] == "t" else "ij"
+        rows = [r for r in outer if r in rows] + [r for r in rows if r not in outer]
     return next((r for r in rows if r in rows_b), None)
 
 
@@ -869,7 +940,7 @@ def export_netlist(board: dict[str, Any], original: str | None = None) -> str:
         if key in cards:
             lines[element.line:element.line + element.span] = [cards[key]]
     added = [card for key, card in cards.items() if key not in known]
-    models = {m.lower() for m in netlist.models}
+    models = {m.lower() for m in netlist.models} | {m.lower() for m in netlist.subckts}
     model_cards = []
     for part in board.get("parts") or []:
         if (part.get("ref") or part["id"]).lower() in known:
@@ -987,6 +1058,10 @@ def palette() -> list[dict[str, Any]]:
         kind = spec.get("type", key)
         item = {"id": key, "type": kind, "label": spec["label"], "letter": spec["letter"],
                 "value": spec.get("value", ""), "model": spec.get("model")}
+        item["pins"] = PIN_NAMES.get(kind, ["1", "2"])[:3] if kind in TRANSISTOR_TYPES else PIN_NAMES.get(kind, ["1", "2"])
+        item["package"] = PACKAGES.get(kind, "")
+        if kind in PACKAGES:
+            item["footprint"] = footprint(kind, len(item["pins"]))
         if kind in TRANSISTOR_TYPES:
             item["pinout"] = package_order(kind, spec.get("model"), PIN_NAMES[kind][:3])
         items.append(item)

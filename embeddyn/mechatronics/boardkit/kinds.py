@@ -2,8 +2,10 @@
 it is drawn. One entry per kind; the wizard, the importers and the loader (spec.py) all work from this table."""
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 from . import sensors
@@ -88,8 +90,8 @@ class Wiring:
 class PartView:
     """One part of the description, with its pins looked up on the chip."""
 
-    def __init__(self, raw: dict[str, Any], kind: Kind, chip: Any) -> None:
-        self.raw, self.kind, self.chip = raw, kind, chip
+    def __init__(self, raw: dict[str, Any], kind: Kind, chip: Any, folder: Path | None = None) -> None:
+        self.raw, self.kind, self.chip, self.folder = raw, kind, chip, folder
         self.id = str(raw["id"])
         self.label = str(raw.get("label") or raw["id"])
 
@@ -439,6 +441,20 @@ def _sensor_chip(b: Wiring, p: PartView) -> None:
                             values=rows))
 
 
+FLASHES = tuple(json.loads((Path(__file__).with_name("flashes.json")).read_text(encoding="utf-8")))     # tools/serial_flash_chips.py
+
+
+def _flash(b: Wiring, p: PartView) -> None:
+    image = str(p.opt("image") or "")
+    if image:
+        path = ((p.folder or Path()) / image).resolve()
+        if not path.is_file():
+            raise PartError(f"{p.id}: no image file {image}")
+        image = path.as_posix()
+    _on_bus(b, p, "Parts.SerialNorFlash", ("spi",), dc=False, part=str(p.opt("chip")), image=image or None)
+    b.shapes.append(p.place(type="body", label=p.label, style="chip"))
+
+
 # --- sound --------------------------------------------------------------------------------------------------------------
 
 def _speaker(b: Wiring, p: PartView) -> None:
@@ -482,6 +498,8 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
          (), (12.0, 12.0), _encoder),
     Kind("oled", "OLED, SSD1306", "Displays", OLED_ROLES, (ADDRESS, Option("width", 128), Option("height", 64, "", (64, 32)), WHITE),
          (24.7, 13.6), _oled("Parts.SSD1306")),
+    Kind("oled_ssd1305", "OLED 2.23 in 128 × 32, SSD1305", "Displays", OLED_ROLES, (ADDRESS, Option("width", 128), Option("height", 32), WHITE),
+         (55.0, 13.1), _oled("Parts.SSD1305")),
     Kind("oled_sh1106", "OLED, SH1106", "Displays", OLED_ROLES, (ADDRESS, Option("width", 128), Option("height", 64), WHITE),
          (29.4, 14.7), _oled("Parts.SH1106")),
     Kind("oled_ssd1327", "Grey OLED, SSD1327", "Displays", OLED_ROLES, (ADDRESS, Option("width", 128), Option("height", 128), WHITE),
@@ -526,6 +544,8 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
     Kind("sonar", "Distance, HC-SR04", "Sensors", (Role("trigger"), Role("echo")), (), (45.0, 20.0), _sonar, True),
     Kind("sensor", "Sensor or other chip on I2C or SPI", "Sensors", (Role("bus", "I2C or SPI bus", what="bus"), Role("cs", "chip select (SPI)", False)),
          (Option("chip", "", "chip", tuple(sensors.table())), Option("address", "", "I2C address")), (3.0, 3.0), _sensor_chip),
+    Kind("flash", "Serial flash memory", "Other", (Role("bus", "SPI bus", what="spi"), Role("cs", "chip select")), (Option("chip", "MT25QL256ABA", "chip", FLASHES),
+         Option("image", "", "file it holds at the start")), (8.0, 6.0), _flash),
     Kind("picture", "Chip, connector or other body (only drawn)", "Other", (), (Option("look", "chip", "look", ("chip", "connector", "metal", "crystal")),),
          (8.0, 8.0), _picture),
 )}

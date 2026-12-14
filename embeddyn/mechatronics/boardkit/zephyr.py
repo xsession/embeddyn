@@ -23,7 +23,7 @@ from .spec import BoardError, identifier
 INDEX = Path(__file__).with_name("zephyr_boards.json")
 SITE = "https://raw.githubusercontent.com/zephyrproject-rtos/zephyr"
 PICTURES = (".jpg", ".jpeg", ".png", ".webp")
-SCREENS = {"ssd1306": "oled", "ssd1309": "oled", "sh1106": "oled_sh1106", "ssd1327": "oled_ssd1327", "ssd1351": "oled_ssd1351",
+SCREENS = {"ssd1306": "oled", "ssd1309": "oled", "ssd1305": "oled_ssd1305", "sh1106": "oled_sh1106", "ssd1327": "oled_ssd1327", "ssd1351": "oled_ssd1351",
            "ili9341": "tft_ili9341", "st7789v": "tft_st7789", "pcd8544": "lcd_nokia"}
 KEYS = {"UP": "ArrowUp", "DOWN": "ArrowDown", "LEFT": "ArrowLeft", "RIGHT": "ArrowRight", "ENTER": "Enter", "SPACE": " "}
 

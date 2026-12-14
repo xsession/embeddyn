@@ -17,13 +17,20 @@ A design is described by a small JSON file next to its HDL::
       "model": "netlist"
     }
 
+``spi`` may be left out, and a design can have a serial port: ``"uart": {"rx": "rx", "tx": "tx", "baud": 115200}``. It is
+a UART in Renode, so a terminal or the Lab's serial monitor connects to it. That is how a processor inside the FPGA
+is used (examples/mechatronics/fpga/soft_mcu).
+
 ``model`` chooses what runs: ``rtl`` is the HDL as written; ``netlist`` is the design synthesised by Yosys for the
 part's family (Spartan-6: LUT6, CARRY4, FDRE, pad buffers) on the open cell models, so the logic is what the device
-would be built from. Neither has pad or routing delays. A bitstream is not produced: Spartan-6 place and route
-needs the vendor tool.
+would be built from. ``image`` is the configuration image of an Artix-7 or Spartan-7, decoded back into the logic
+it configures: ``"image": "top.bit", "constraints": "top.xdc"`` names one made by Vivado or the open tools (``hdl``
+may then be left out); without ``image`` the HDL is placed and routed with the open tools first. None has pad or
+routing delays. Spartan-6 has no ``image`` model here: its place and route needs the vendor tool.
 
 Build needs Verilator, a C++ compiler and make on the path (``netlist`` also Yosys); the OSS CAD Suite has all but
-the compiler. ``python -m embeddyn.mechatronics.fpga build <design.json>`` builds a model by hand.
+the compiler. ``image`` needs the fpga_emulator checkout (the Renode submodule's, or ``FPGA_EMULATOR_HOME``), a
+Project X-Ray database (``XRAY_DB``) and, to make the image, the openXC7 package (``OPENXC7``). ``python -m embeddyn.mechatronics.fpga build <design.json>`` builds a model by hand.
 """
 from __future__ import annotations
 
@@ -41,9 +48,14 @@ from typing import Any
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 PERIPHERAL = RUNTIME / "FpgaSpiBridge.cs"
 WINDOW_BASE = 0xF0900000        # the bridge's bus window in the Lab's boards (not hardware)
+UART_LANE = 31                  # the serial port: RX is input lane 31, TX output lane 31
 SPI_LANES = 3                   # input lanes 0, 1, 2: SCLK, MOSI, chip select; output lane 0: MISO
 FAMILIES = (("xc6s", r"xc6s|spartan-?6"), ("xc7", r"xc7|artix|kintex|virtex|zynq|spartan-?7"))
 NAME = re.compile(r"[A-Za-z_]\w*\Z")
+SERIES7 = re.compile(r"""(xc7[as]\d+t?)[-\s]*(?:(\d)(l?)[-\s]*)?     # die, speed grade as ordered: XC7A100T-2FGG484
+                         ((?:cpg|csg|fgg|ftg|fbg|fbv|ffg|ffv|sbg|sbv)[ab]?\d{3,4}?)(?:ab\w\d{4})?   # package, date code
+                         (?:-(\d)(l?))?[cie]?\Z""", re.I | re.X)            # or speed at the end, temperature grade
+PILOT = Path(__file__).resolve().parents[3] / "externals/renode/tools/fpga_emulator/FPGA-Emulation-Pilot"
 
 
 class FpgaError(RuntimeError):
@@ -69,15 +81,25 @@ class Design:
     clock_hz: int
     reset_port: str | None
     reset_low: bool
-    spi: dict[str, Any]
+    spi: dict[str, Any] | None
     inputs: tuple[Pin, ...]         # lanes from 3 up
     outputs: tuple[Pin, ...]        # lanes from 1 up
     model: str
     path: Path | None = None
+    image: Path | None = None       # a bitstream, for the image model
+    constraints: Path | None = None     # its pads (.xdc)
+    uart: dict[str, Any] | None = None      # {"rx": port, "tx": port, "baud": rate}
 
     @property
     def family(self) -> str | None:
         return next((family for family, pattern in FAMILIES if re.search(pattern, self.part, re.I)), None)
+
+    @property
+    def links(self) -> dict[str, str]:
+        """Ports of the SPI and serial connections and their lanes in the wrapper."""
+        spi, uart = self.spi, self.uart
+        return {**({spi["sclk"]: "pins_in[0]", spi["mosi"]: "pins_in[1]", spi["cs"]: "pins_in[2]", spi["miso"]: "pins_out[0]"} if spi else {}),
+                **({uart["rx"]: f"pins_in[{UART_LANE}]", uart["tx"]: f"pins_out[{UART_LANE}]"} if uart else {})}
 
     def input(self, name: str) -> Pin:
         return _named(self.inputs, name, "input")
@@ -90,6 +112,21 @@ class Design:
 
     def output_address(self, name: str, base: int = WINDOW_BASE) -> int:
         return base + 4 * self.output(name).lane
+
+
+def series7_part(part: str) -> str:
+    """The database's name of an Artix-7 or Spartan-7, from an order code or from the print on the package.
+
+    >>> series7_part("XC7A100T-2FGG484C"), series7_part("xc7s50csga324abx2617")
+    ('xc7a100tfgg484-2', 'xc7s50csga324-2')
+
+    Without a speed grade it is grade 2: the image does not depend on it.
+    """
+    match = SERIES7.match(part.strip())
+    if not match:
+        raise FpgaError(f"{part!r} is not an Artix-7 or Spartan-7 part such as XC7A100T-2FGG484 or XC7S50-2CSGA324")
+    die, speed, low, package, speed_end, low_end = match.groups()
+    return f"{die}{package}".lower() + f"-{speed or speed_end or 2}{(low or low_end or '').upper()}"
 
 
 def _named(pins: tuple[Pin, ...], name: str, kind: str) -> Pin:
@@ -128,8 +165,9 @@ def parse(data: dict[str, Any], folder: Path, path: Path | None = None) -> Desig
     try:
         top = str(data["top"])
         clock = data["clock"]
-        spi = dict(data["spi"])
-        sources = tuple((folder / str(name)).resolve() for name in data["hdl"])
+        spi, uart = data.get("spi"), data.get("uart")
+        sources = tuple((folder / str(name)).resolve() for name in data.get("hdl") or [])
+        beside = lambda key: (folder / str(data[key])).resolve() if data.get(key) else None       # noqa: E731
         reset = data.get("reset") or {}
         design = Design(
             name=str(data.get("name") or top), part=str(data.get("part", "")), top=top, sources=sources,
@@ -137,32 +175,47 @@ def parse(data: dict[str, Any], folder: Path, path: Path | None = None) -> Desig
             reset_port=str(reset["port"]) if reset else None,
             reset_low=str(reset.get("active", "low")).lower() != "high",
             spi={"sclk": str(spi["sclk"]), "mosi": str(spi["mosi"]), "cs": str(spi["cs"]), "miso": str(spi["miso"]),
-                 "mode": int(spi.get("mode", 0)), "hz": int(spi.get("hz", 1_000_000))},
+                 "mode": int(spi.get("mode", 0)), "hz": int(spi.get("hz", 1_000_000))} if spi else None,
+            uart={"rx": str(uart["rx"]), "tx": str(uart["tx"]), "baud": int(uart.get("baud", 115200))} if uart else None,
             inputs=_pins(data.get("inputs"), SPI_LANES), outputs=_pins(data.get("outputs"), 1),
-            model=str(data.get("model", "rtl")), path=path)
+            model=str(data.get("model", "rtl")), path=path, image=beside("image"), constraints=beside("constraints"))
     except (KeyError, TypeError, ValueError) as error:
         raise FpgaError(f"incomplete FPGA design description: {error!r}") from None
-    names = [design.top, design.clock_port, *(design.spi[k] for k in ("sclk", "mosi", "cs", "miso"))]
+    if not design.spi and not design.uart:
+        raise FpgaError("the design needs an \"spi\" or a \"uart\" connection")
+    names = [design.top, design.clock_port, *design.links]
     if design.reset_port:
         names.append(design.reset_port)
     if not all(NAME.match(name) for name in names):
         raise FpgaError("port and module names must be plain identifiers")
-    if design.model not in ("rtl", "netlist"):
-        raise FpgaError("model is 'rtl' or 'netlist'")
-    if not 0 < design.clock_hz <= 500_000_000 or not 0 <= design.spi["mode"] <= 3 or design.spi["hz"] <= 0:
+    if design.model not in ("rtl", "netlist", "image"):
+        raise FpgaError("model is 'rtl', 'netlist' or 'image'")
+    if design.model == "image":
+        series7_part(design.part)
+        if design.constraints is None:
+            raise FpgaError("the image model needs \"constraints\": the .xdc file that gives every port its pad")
+    spi = design.spi or {"mode": 0, "hz": 1}
+    if not 0 < design.clock_hz <= 500_000_000 or not 0 <= spi["mode"] <= 3 or spi["hz"] <= 0:
         raise FpgaError("clock up to 500 MHz, SPI mode 0 to 3, SPI rate above zero")
-    if design.spi["hz"] * 8 > design.clock_hz:
+    if design.uart and not (0 < design.uart["baud"] * 8 <= design.clock_hz):
+        raise FpgaError("the baud rate must be at most an eighth of the FPGA clock")
+    if design.uart and max((pin.lane for pin in (*design.inputs, *design.outputs)), default=0) >= UART_LANE:
+        raise FpgaError("a design with a serial port has at most 31 input and 31 output lanes")
+    if spi["hz"] * 8 > design.clock_hz:
         raise FpgaError("the SPI rate must be at most an eighth of the FPGA clock: the design samples its SPI pins")
-    for source in sources:
-        if not source.is_file():
-            raise FpgaError(f"HDL source not found: {source}")
-    if not sources:
+    for source in (*sources, design.image, design.constraints):
+        if source and not source.is_file():
+            raise FpgaError(f"file of the design not found: {source}")
+    if not sources and not (design.model == "image" and design.image):
         raise FpgaError("the design names no HDL source")
     return design
 
 
-def wrapper(design: Design) -> str:
-    """fpga_top: the design's ports on the model's lanes, with a power-on reset of eight clock periods."""
+def wrapper(design: Design, decoded: str | None = None) -> str:
+    """fpga_top: the design's ports on the model's lanes, with a power-on reset of eight clock periods.
+
+    ``decoded`` is the Verilog read back from an image: its module has one port for each pad.
+    """
     def vector(pins: tuple[Pin, ...], lane_of: str) -> dict[str, str]:
         ports: dict[str, list[Pin]] = {}
         for pin in pins:
@@ -171,24 +224,43 @@ def wrapper(design: Design) -> str:
                        "{" + ", ".join(f"{lane_of}[{p.lane}]" for p in reversed(bits)) + "}")
                 for port, bits in ports.items()}
 
-    connections = [f".{design.clock_port}(clk_a)", f".{design.spi['sclk']}(pins_in[0])",
-                   f".{design.spi['mosi']}(pins_in[1])", f".{design.spi['cs']}(pins_in[2])",
-                   f".{design.spi['miso']}(pins_out[0])"]
+    connections = [f".{design.clock_port}(clk_a)", *(f".{port}({lane})" for port, lane in design.links.items())]
     if design.reset_port:
         connections.append(f".{design.reset_port}({'reset_done' if design.reset_low else '~reset_done'})")
     connections += [f".{port}({lanes})" for port, lanes in vector(design.inputs, "pins_in").items()]
     connections += [f".{port}({lanes})" for port, lanes in vector(design.outputs, "pins_out").items()]
-    used = 1 + len(design.outputs)
-    unused = f"    assign pins_out[31:{used}] = {32 - used}'d0;\n" if used < 32 else ""
+    module = design.top
+    if decoded is not None:
+        module, connections = "xc7_design", _pads(design, decoded)
+    used, top = 1 + len(design.outputs), 30 if design.uart else 31
+    unused = f"    assign pins_out[{top}:{used}] = {top + 1 - used}'d0;\n" if used <= top else ""
+    unused += "" if design.spi else "    assign pins_out[0] = 1'b1;\n"
+    driven = (1 << used) - 1 | (1 << UART_LANE if design.uart else 0)
     return (f"// Generated by embeddyn.mechatronics.fpga for {design.name}: do not edit.\n"
             "module fpga_top(input wire clk_a, clk_b, input wire [31:0] pins_in,\n"
             "                output wire [31:0] pins_out, pins_oe);\n"
             "    reg [3:0] power_on = 4'd0;\n"
             "    wire reset_done = power_on[3];\n"
             "    always @(posedge clk_a) if (!reset_done) power_on <= power_on + 4'd1;\n"
-            f"    {design.top} design_top(\n        " + ",\n        ".join(connections) + ");\n"
-            f"{unused}    assign pins_oe = 32'h{(1 << used) - 1:08x};\n"
+            f"    {module} design_top(\n        " + ",\n        ".join(connections) + ");\n"
+            f"{unused}    assign pins_oe = 32'h{driven:08x};\n"
             "endmodule\n")
+
+
+def _pads(design: Design, decoded: str) -> list[str]:
+    reset = "reset_done" if design.reset_low else "~reset_done"
+    lanes = {design.clock_port: "clk_a", design.reset_port: reset, **design.links}
+    for pins, lane_of in ((design.inputs, "pins_in"), (design.outputs, "pins_out")):
+        for pin in pins:
+            lanes[pin.port if pin.bit is None else f"{pin.port}[{pin.bit}]"] = f"{lane_of}[{pin.lane}]"
+    found = [plain or escaped for escaped, plain in
+             re.findall(r"^(?:input|output) (?:\\(\S+) |(\w+));$", decoded, re.M)]
+    if strange := [name for name in found if name not in lanes]:
+        raise FpgaError(f"the image drives or reads pads the description does not name: {', '.join(strange[:6])}")
+    if missing := [pin for pin in (design.clock_port, *design.links)
+                   if pin not in found and pin != (design.spi or {}).get("cs")]:
+        raise FpgaError(f"the image does not use the pads of {', '.join(missing)}: do the constraints belong to it?")
+    return [f".\\{name} ({lanes[name]})" for name in found]
 
 
 def tools(design: Design) -> dict[str, str | None]:
@@ -196,6 +268,8 @@ def tools(design: Design) -> dict[str, str | None]:
     wanted = ["verilator", "make", os.environ.get("CXX") or "g++"]
     if design.model == "netlist":
         wanted += ["yosys", "yosys-config"]
+    if design.model == "image" and design.image is None:
+        wanted += ["yosys"]
     return {name: _which(name) for name in wanted}
 
 
@@ -225,8 +299,10 @@ def cache_dir() -> Path:
 
 def fingerprint(design: Design) -> str:
     digest = hashlib.sha256()
-    for path in (*design.sources, RUNTIME / "model.cpp"):
-        digest.update(path.read_bytes())
+    for path in (*design.sources, design.image, design.constraints, RUNTIME / "model.cpp",
+                 RUNTIME / "xilinx_block_ram.v" if design.model == "netlist" else None):
+        if path:
+            digest.update(path.read_bytes())
     digest.update(wrapper(design).encode())
     digest.update(f"{design.model}|{design.part}|{design.top}".encode())
     return digest.hexdigest()[:16]
@@ -262,8 +338,34 @@ def _netlist(design: Design, work: Path, log: Path, timeout: float) -> list[Path
     if not library.is_file():
         raise FpgaError(f"the Yosys Xilinx cell models are missing at {library}")
     cells = work / "xilinx_cells_sim.v"
-    cells.write_text(re.sub(r"^`timescale.*$", "", library.read_text(), flags=re.M))
-    return [netlist, cells]
+    text = re.sub(r"^`timescale.*$", "", library.read_text(), flags=re.M)
+    cells.write_text(re.sub(r"^module RAMB(?:18|36)E1 \(.*?^endmodule$", "", text, flags=re.M | re.S))   # empty there
+    return [netlist, cells, RUNTIME / "xilinx_block_ram.v"]
+
+
+def _image(design: Design, work: Path, log: Path, timeout: float) -> tuple[list[Path], dict[str, Any]]:
+    """The design as its configuration image has it; the image is made first when the description names none."""
+    home = Path(os.environ.get("FPGA_EMULATOR_HOME") or PILOT)
+    if not (home / "xilinx" / "xray.py").is_file():
+        raise FpgaError("the image model needs the fpga_emulator checkout: fetch the Renode submodule with its own "
+                        "submodules, or set FPGA_EMULATOR_HOME to its FPGA-Emulation-Pilot folder")
+    if not os.environ.get("XRAY_DB"):
+        raise FpgaError("the image model needs the Project X-Ray database: set XRAY_DB to its folder "
+                        "(github.com/f4pga/prjxray-db)")
+    part, image = series7_part(design.part), design.image
+    if image is None:
+        if not os.environ.get("OPENXC7"):
+            raise FpgaError("making the image needs nextpnr-xilinx: set OPENXC7 to the folder of the openXC7 package, "
+                            "or name an \"image\" made by Vivado")
+        _run([sys.executable, str(home / "tools" / "xc7_flow.py"), *(str(s) for s in design.sources), "--part", part,
+              "--top", design.top, "--xdc", str(design.constraints), "-o", str(work / "image")], work, log, max(timeout, 1800))
+        image = work / "image" / f"{design.top}.bit"
+    code = ("import sys, json, pathlib; sys.path.insert(0, sys.argv[1]); from xilinx import xray; "
+            "s, _, r = xray.build(*map(pathlib.Path, sys.argv[2:5]), sys.argv[5]); "
+            "pathlib.Path(sys.argv[4], 'image.json').write_text(json.dumps({'sources': [str(p) for p in s], **r}))")
+    _run([sys.executable, "-c", code, str(home), str(image), str(design.constraints), str(work), part], work, log, timeout)
+    report = json.loads((work / "image.json").read_text())
+    return [Path(source) for source in report.pop("sources")], report
 
 
 def cells(netlist: Path) -> dict[str, int]:
@@ -294,7 +396,6 @@ def build(design: Design | str | Path, directory: Path | None = None, timeout: f
     work.mkdir(parents=True, exist_ok=True)
     log = work / "build.log"
     log.write_bytes(b"")
-    (work / "fpga_top.v").write_text(wrapper(design))
     report: dict[str, Any] = {"name": design.name, "part": design.part, "top": design.top, "model": design.model,
                               "clock_hz": design.clock_hz, "fingerprint": fingerprint(design),
                               "library": str(library), "log": str(log)}
@@ -303,8 +404,14 @@ def build(design: Design | str | Path, directory: Path | None = None, timeout: f
         sources = _netlist(design, work, log, timeout)
         report["cells"] = cells(sources[0])
         lenient = ["-Wno-PINMISSING", "-Wno-PINCONNECTEMPTY"]      # a fitted netlist leaves unused cell pins open
+    elif design.model == "image":
+        sources, read = _image(design, work, log, timeout)
+        report["image"] = {key: read[key] for key in ("part", "luts", "flip_flops", "block_rams", "lut_memories",
+                                                      "dsp_slices", "unnamed_bits", "notes") if key in read}
     else:
         sources = list(design.sources)
+    decoded = sources[0].read_text() if design.model == "image" else None
+    (work / "fpga_top.v").write_text(wrapper(design, decoded))
     if library.parent.is_dir():
         shutil.rmtree(library.parent)
     _run([_which("verilator") or "verilator", "--cc", "--exe", "--build", "-j", "2", "--top-module", "fpga_top",
@@ -382,6 +489,16 @@ def from_designer(project: dict[str, Any], files: dict[str, str], folder: Path) 
             "spi": spi, "inputs": pins("input"), "outputs": pins("output")}
     data["model"] = "netlist" if any(re.search(pattern, f"{device.get('family', '')} {part}", re.I)
                                      for _, pattern in FAMILIES) else "rtl"
+    pads = [p for p in constraints.get("pins") or [] if p.get("location")]
+    if data["model"] == "netlist" and SERIES7.match(part) and pads:
+        (folder / "pins.xdc").write_text("".join(
+            f"set_property -dict {{PACKAGE_PIN {p['location']} IOSTANDARD {p.get('ioStandard') or 'LVCMOS33'}"
+            f"{' PULLUP true' if p.get('pull') == 'up' else ''}}} [get_ports {{{p['port']}}}]\n" for p in pads),
+            encoding="utf-8")
+        data["constraints"] = "pins.xdc"
+        if (project.get("debug") or {}).get("emulatorModel") == "image" and os.environ.get("XRAY_DB") \
+                and os.environ.get("OPENXC7"):
+            data["model"] = "image"              # what the designer's own Debug runs: the bitstream
     path = folder / "design.json"
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     load(path)                                   # refuse here what a build would refuse later
@@ -390,14 +507,18 @@ def from_designer(project: dict[str, Any], files: dict[str, str], folder: Path) 
 
 def platform_text(controller: str, design: Design, base: int = WINDOW_BASE, name: str = "fpga",
                   wires: dict[str, str] | None = None) -> str:
-    """Renode platform lines: the bridge on an SPI controller, and FPGA outputs wired to MCU pins.
+    """Renode platform lines: the bridge on an SPI controller ("" for an FPGA without one), and FPGA outputs wired to
+    MCU pins.
 
     ``wires`` maps an FPGA output pin to a GPIO input of the machine: ``{"irq": "gpio@25"}``.
     """
-    spi = design.spi
-    lines = [f"// {design.name} ({design.part or 'FPGA'}): on {controller}, generated by embeddyn - do not edit.",
-             f"{name}: SPI.FpgaSpiBridge @ {{ {controller}; sysbus 0x{base:08X} }}",
-             f"    mode: {spi['mode']}", f"    spiHz: {spi['hz']}"]
+    where = f"{{ {controller}; sysbus 0x{base:08X} }}" if controller else f"sysbus 0x{base:08X}"
+    lines = [f"// {design.name} ({design.part or 'FPGA'}): {f'on {controller}, ' if controller else ''}generated by embeddyn - do not edit.",
+             f"{name}: SPI.FpgaSpiBridge @ {where}"]
+    if design.spi:
+        lines += [f"    mode: {design.spi['mode']}", f"    spiHz: {design.spi['hz']}"]
+    if design.uart:
+        lines.append(f"    baudRate: {design.uart['baud']}")
     for pin, target in (wires or {}).items():
         lines.append(f"    {design.output(pin).lane} -> {target}")
     return "\n".join(lines) + "\n"
@@ -405,7 +526,7 @@ def platform_text(controller: str, design: Design, base: int = WINDOW_BASE, name
 
 def script_lines(controller: str, design: Design, library: str = "$fpga", name: str = "fpga") -> list[str]:
     """Monitor lines that load the model into the bridge (after the platform lines are loaded)."""
-    path = f"sysbus.{controller}.{name}"
+    path = f"sysbus.{controller}.{name}" if controller else f"sysbus.{name}"
     inputs = ",".join(["sclk", "mosi", "cs_n", *(pin.name for pin in design.inputs)])
     outputs = ",".join(["miso", *(pin.name for pin in design.outputs)])
     return [f'{path} NamePins "{inputs}" "{outputs}"', f"{path} Load {library} {design.clock_hz}"]
@@ -418,7 +539,7 @@ def main(argv: list[str] | None = None) -> int:
     one = sub.add_parser("build", help="compile a design description to a model for Renode")
     one.add_argument("design", type=Path)
     one.add_argument("--out", type=Path, help="folder for the model (default: the cache)")
-    one.add_argument("--model", choices=("rtl", "netlist"), help="override the description's model")
+    one.add_argument("--model", choices=("rtl", "netlist", "image"), help="override the description's model")
     one.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     try:

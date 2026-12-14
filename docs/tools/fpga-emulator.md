@@ -23,14 +23,14 @@ design and the device coverage. This page says what is there and how embeddyn us
 |---|---|---|---|
 | Lattice iCE40 | yes | `iceunpack` + `icebox_vlog` (Project IceStorm) | logic, carry, block RAM; PLLs stop the import |
 | Lattice ECP5 | yes | `lattice/trellis.py` on the Trellis database | logic, carry, registers, global clocks, plain pads; block RAM, DSP, PLL and tristate pads are open |
-| AMD Artix-7, Spartan-7 | yes | `xilinx/xray.py` on the Project X-Ray database (`XRAY_DB`) | logic, carry, wide muxes, block RAM, LUT RAM/SRL, DSP48E1, IDDR/ODDR, tristate pads, PLL/MMCM; FIFO/ECC BRAM and SERDES stop the import |
+| AMD Artix-7, Spartan-7 | yes | `xilinx/xray.py` on the Project X-Ray database (`XRAY_DB`) | logic, carry, wide muxes, block RAM, LUT RAM/SRL, DSP48E1, IDDR/ODDR, ISERDES/OSERDES, latches, clock switches and dividers, tristate and differential pads, PLL/MMCM; FIFO/ECC BRAM, XADC and transceivers stop the import. Compressed images are read. Whole designs were checked on images for the XC7A100T-2FGG484 and XC7S50-2CSGA324 |
 | AMD Zynq-7000 | programmable logic only | the same reader, `zynq7` part of the database | the PL of a XC7Z010 image (`zynq7-selftest`); the ARM side is Renode's own Zynq platform |
 | Xilinx Spartan-6 | yes | `xilinx/spartan6.py` on Project Combine (`PRJCOMBINE_SPARTAN6`) | the general fabric; block RAM, DSP48A1, DCM/PLL and pad registers stop the import |
 | Xilinx Virtex-II / II Pro, Virtex-4 LX/SX | yes | `xilinx/virtex2.py`, `xilinx/virtex4.py` on Project Combine (`PRJCOMBINE`) | fabric checked on public images (XC2VP30, XC4VLX25); block RAM, LUT RAM, DCM and DDR are open |
 | Gowin GW1N/GW2A | yes | `gowin/apicula.py` on Project Apicula | logic, long wires, LUT RAM, BSRAM, MULT9X9/18X18, rPLL; registered DSP, other PLL outputs, OSC and IOLOGIC are open |
 | Intel Arria 10 SoC | no | Verilog synthesised by Yosys to open atom models (`intel/twentynm_cells.v`, `tools/intel_netlist.py`) | ALM logic, registers, M20K and MLAB memories, the DSP block; the netlist is checked against its RTL. The HPS side (dual Cortex-A9) is a Renode platform; see below. PLLs and Quartus netlists are open |
 
-The pilot has 39 cases (`cases/`). Each one names its input, its clocks and the expected pin values.
+The pilot has 49 cases (`cases/`). Each one names its input, its clocks and the expected pin values.
 
 ## Arria 10 SoC: FPGA beside the hard processor system
 
@@ -102,6 +102,8 @@ python3 -m unittest tests.test_families tests.test_images        # unit tests
   the synthesised netlist.
 - **FPGA beside an MCU.** The [FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide puts a Spartan-6 and an F28069 in
   one Renode machine.
+- **A processor in the FPGA.** [A processor inside the FPGA](../guides/soft-mcu-in-fpga.md) runs C firmware on a RISC-V core;
+  the cases `artix7-100t-riscv` and `spartan7-50-riscv` do it from a bitstream.
 - **Programming the real board.** [openFPGALoader](openfpgaloader.md) loads the same image into the board's SRAM.
 
 ## What is not established

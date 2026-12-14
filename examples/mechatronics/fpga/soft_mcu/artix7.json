@@ -1,0 +1,11 @@
+{
+  "name": "soft_mcu",
+  "part": "XC7A100T-2FGG484",
+  "top": "soft_mcu",
+  "hdl": ["hdl/soft_mcu.v", "hdl/riscv_soc.v", "hdl/riscv_memory.v", "hdl/picorv32.v"],
+  "clock": {"port": "clk", "hz": 12000000},
+  "uart": {"rx": "rx", "tx": "tx", "baud": 115200},
+  "outputs": [{"port": "led", "width": 4}],
+  "constraints": "artix7.xdc",
+  "model": "rtl"
+}

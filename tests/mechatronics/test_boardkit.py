@@ -142,6 +142,15 @@ def test_parts_on_one_spi_bus_need_their_chip_selects(tree):
     assert "needs its chip select" in built.errors[0]["message"]
 
 
+def test_a_serial_flash_and_the_wide_oled(tree, tmp_path):
+    flash = {"id": "store", "kind": "flash", "chip": "W25Q128", "pins": {"bus": "spi1", "cs": "PA4"}}
+    built = build(tree, flash, {"id": "screen", "kind": "oled_ssd1305", "pins": {"bus": "spi1", "cs": "PB1", "dc": "PA3"}})
+    assert built.errors == [] and "store: Parts.SerialNorFlash @" in built.board.models and 'part: "W25Q128"' in built.board.models
+    assert "screen: Parts.SSD1305 @" in built.board.models and len(kinds.FLASHES) >= 65
+    missing = build(tree, {**flash, "image": "nowhere.bin"})
+    assert "no image file nowhere.bin" in missing.errors[0]["message"]
+
+
 def test_every_kind_is_described_for_the_editor():
     for kind in kinds.KINDS.values():
         row = kind.as_dict()
@@ -308,7 +317,10 @@ def test_a_check_that_takes_too_long_leaves_no_renode_behind(tree, tmp_path, mon
     assert "no answer" in check.run(built.board, timeout=1.0)["error"]
     stat = Path(f"/proc/{pid_file.read_text().strip()}/stat")
     for _ in range(50):
-        if not stat.exists() or stat.read_text().split()[2] == "Z":
+        try:
+            if stat.read_text().split()[2] == "Z":
+                break
+        except (FileNotFoundError, ProcessLookupError):     # gone, or just going
             break
         time.sleep(0.1)
     else:

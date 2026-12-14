@@ -1,11 +1,13 @@
-// A dependency-free 3-D drawing kit (flat-shaded painter's renderer on a 2-D canvas) shared by the catalog's part
-// preview, the breadboard's 3-D view and the "Arduino part" body of the Design workspace's 3-D view.
+// A dependency-free 3-D drawing kit shared by the catalog's part preview, the boards, the breadboard's 3-D view and the
+// "Arduino part" body of the Design workspace's 3-D view. paint() draws with WebGL (gl3d.js); where there is none, with a
+// flat-shaded painter on the 2-D canvas.
 //
 // Catalog parts carry their shape as primitives in millimetres (embeddyn/mechatronics/arduino_parts.py):
 //   { t: 'box' | 'cyl', s: [x, y, z], p: [x, y, z], c: '#rrggbb', r?: [rx, ry, rz] deg, e?: glows, m?: moves,
 //     a?: 'x' | 'y' | 'z' | 'slide', o?: [x, z] pivot }
 // x is the part's length, y is up, z its width. A cylinder's axis is y.
 import { api } from './store.js';
+import { render } from './gl3d.js';
 
 // -- math (column-major 4x4) --------------------------------------------------------------------------------------
 export const normalize = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
@@ -33,18 +35,48 @@ const RAD = Math.PI / 180;
 export const BOX = (() => {
   const v = [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, .5, -.5], [-.5, .5, -.5], [-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]];
   const f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 4, 7, 3]];
-  return { v, f };
+  return { v, f, kind: 'box' };
 })();
-function cylinder(n) {
+function cylinder(n, sides) {
   const v = [], f = [];
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; v.push([Math.cos(a) * .5, -.5, Math.sin(a) * .5], [Math.cos(a) * .5, .5, Math.sin(a) * .5]); }
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; f.push([2 * i, 2 * i + 1, 2 * j + 1, 2 * j]); }
   f.push([...Array(n).keys()].map((i) => 2 * i));
   f.push([...Array(n).keys()].map((i) => 2 * (n - 1 - i) + 1));
-  return { v, f };
+  return { v, f, kind: 'round', sides };
 }
-export const CYL = cylinder(20);
-export const CYL8 = cylinder(8);            // for the many small round things (matrix dots, legs)
+/** A turned body: [[radius, height], ...] from the bottom up, around y. A point given twice makes a sharp edge. */
+export function lathe(profile, sides = 28) {
+  const v = [], n = [], f = [];
+  profile.forEach(([r, y], k) => {
+    const a = profile[k - 1], b = profile[k + 1], same = (p) => p && p[0] === r && p[1] === y;
+    const from = !a || same(a) ? [r, y] : a, to = !b || same(b) ? [r, y] : b;
+    const slope = normalize([to[1] - from[1], -(to[0] - from[0])]);
+    for (let i = 0; i < sides; i++) { const t = (i / sides) * Math.PI * 2; v.push([Math.cos(t) * r, y, Math.sin(t) * r]); n.push([Math.cos(t) * slope[0], slope[1], Math.sin(t) * slope[0]]); }
+    if (a && !same(a)) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides, o = (k - 1) * sides, q = k * sides; f.push([o + i, q + i, q + j, o + j]); }
+  });
+  return { v, n, f };
+}
+/** A round rod along points, as a bent wire has it: in metres, to draw with the unit matrix. */
+export function tube(points, radius, sides = 10) {
+  const v = [], n = [], f = [];
+  let side = null;
+  points.forEach((p, k) => {
+    const along = normalize(sub(points[Math.min(k + 1, points.length - 1)], points[Math.max(k - 1, 0)]));
+    side = side ? sub(side, along.map((c) => c * dot(side, along))) : cross(along, Math.abs(along[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]);     // carried along: no twist
+    side = normalize(side);
+    const up = cross(along, side);
+    for (let i = 0; i < sides; i++) {
+      const t = (i / sides) * Math.PI * 2, d = side.map((c, q) => c * Math.cos(t) + up[q] * Math.sin(t));
+      v.push(p.map((c, q) => c + d[q] * radius)); n.push(d);
+    }
+    if (k) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides, o = (k - 1) * sides, q = k * sides; f.push([o + i, o + j, q + j, q + i]); }
+  });
+  f.push([...Array(sides).keys()].reverse(), [...Array(sides).keys()].map((i) => (points.length - 1) * sides + i));
+  return { v, n, f };
+}
+export const CYL = cylinder(20, 44);
+export const CYL8 = cylinder(8, 18);           // for the many small round things (matrix dots, legs)
 
 export function rgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
@@ -196,22 +228,30 @@ export const eye = (camera) => {
 const LIGHT = normalize([0.4, 0.9, 0.3]);
 
 /** Draw bodies ({mesh, m, color, emissive}) on the canvas; one with `under` (a board) comes before all that stands on it. options: sky [top, bottom], floor {size, tile, y} or null,
- *  labels [{text, p}]. Returns the projection so a caller can place its own overlays. */
-export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], floor = null, labels = [] } = {}) {
+ *  labels [{text, p}], room (how bright it is, 1: daylight). Returns the projection so a caller can place its own overlays. */
+export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], floor = null, labels = [], room = 1 } = {}) {
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return null;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const gradient = ctx.createLinearGradient(0, 0, 0, h);
-  gradient.addColorStop(0, sky[0]); gradient.addColorStop(1, sky[1]);
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
   const e = eye(camera), fwd = normalize(sub(camera.target, e)), right = normalize(cross(fwd, [0, 1, 0])), up = cross(right, fwd);
   const focal = h / (2 * Math.tan(0.45));
   const project = (p) => {
     const d = sub(p, e), z = dot(d, fwd);
     return { x: w / 2 + (dot(d, right) * focal) / z, y: h / 2 - (dot(d, up) * focal) / z, z };
   };
+  /** The way from the eye through a point of the view: {from, along}. */
+  const ray = (x, y) => ({ from: e, along: normalize(fwd.map((c, k) => c + (right[k] * (x - w / 2)) / focal - (up[k] * (y - h / 2)) / focal)) });
+  const picture = render(bodies, { eye: e, fwd, right, up, focal }, w, h, dpr, { sky: sky.map((c) => rgb(c).map((v) => v / 255)), floor, room });
+  if (picture) {
+    ctx.drawImage(picture, 0, 0, w, h);
+    drawLabels(ctx, labels, project);
+    return { ctx, project, ray, width: w, height: h };
+  }
+  const gradient = ctx.createLinearGradient(0, 0, 0, h);
+  gradient.addColorStop(0, sky[0]); gradient.addColorStop(1, sky[1]);
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
   const faces = [];
   if (floor) {
     const n = Math.round(floor.size / floor.tile / 2), t = floor.tile, y = floor.y || 0;
@@ -252,15 +292,19 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
     ctx.fill();
     if (!f.floor) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.7; ctx.stroke(); }
   }
+  drawLabels(ctx, labels, project);
+  return { ctx, project, ray, width: w, height: h };
+}
+
+function drawLabels(ctx, labels, project) {
   ctx.font = '12px system-ui'; ctx.textAlign = 'center';
   for (const label of labels) {
     const q = project(label.p); if (q.z <= 0) continue;
-    const tw = ctx.measureText(label.text).width + 10;
-    ctx.fillStyle = 'rgba(20,30,40,.75)'; ctx.fillRect(q.x - tw / 2, q.y - 14, tw, 18);
+    const tw = ctx.measureText(label.text).width + 12;
+    ctx.fillStyle = label.color || 'rgba(20,26,34,.78)'; ctx.beginPath(); ctx.roundRect(q.x - tw / 2, q.y - 14, tw, 19, 5); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(label.text, q.x, q.y);
   }
   ctx.textAlign = 'left';
-  return { ctx, project, width: w, height: h };
 }
 
 // The glass picture on its quad: the quad is cut into cells, each drawn as two triangles with an affine map, which

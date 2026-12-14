@@ -39,7 +39,7 @@ the built-in mocks.
 │＋│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                              │
 │≣ │                                                                                                      │
 ├──┴──────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 1967 · data folder   │
+│ workspace · run state · t                       ● renode ● openocd ● gdb … · catalog 1968 · data folder   │
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -56,7 +56,7 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
 | **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary, findings, sections, symbols, strings, disassembly, hex |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
-| **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 232 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
+| **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 268 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
 | **HDL** | OpenHDL Designer (`externals/openhdl-designer`): components with bus interfaces and registers, designs, HDL generation, pin planner, simulation with waves, FPGA build flow (below) |
@@ -465,14 +465,14 @@ and a saved project behaves the same from the CLI.
 
 `embeddyn/mechatronics/arduino_parts.py` is one table of what sits on a maker's desk: 57 boards and shields (the
 Arduino UNO, Mega, Nano, MKR, GIGA and Portenta lines, ESP32 and ESP8266 kits, Pico, Teensy, Blue Pill, XIAO,
-Feather, micro:bit, breadboards, motor, Ethernet, CNC and display shields), 89 sensor modules, 73 displays and LEDs (35 of them Waveshare e-paper, OLED and LCD modules)
+Feather, micro:bit, breadboards, motor, Ethernet, CNC and display shields), 89 sensor modules, 74 displays and LEDs (35 of them Waveshare e-paper, OLED and LCD modules)
 and 48 actuators and drivers. Every part has its pins, its size, a 3-D shape built from boxes and cylinders in
 millimetres, and what runs it:
 
 | Tier | Meaning | Count |
 |---|---|---|
 | `lab_devboard` | the board is one of the Lab's [dev boards](../guides/dev-boards.md): it boots firmware in Renode | 8 |
-| `driver_compatible` | the embeddyn Renode build has a model of the part (`Peripherals/Parts`, the class is in the row) or a board file for it, written against the real Arduino library | 183 |
+| `driver_compatible` | the embeddyn Renode build has a model of the part (`Peripherals/Parts`, the class is in the row) or a board file for it, written against the real Arduino library | 184 |
 | `shape_only` | geometry, pins and a Webots device; no electrical model yet | 76 |
 
 The rows also name the Arduino library and core (`fqbn`), the Wokwi part type and the Webots device where there is
@@ -543,11 +543,10 @@ Arduino_GigaDisplay_GFX, and the shield in the 3-D view shows what the LTDC scan
 
 ![The GIGA Display Shield in the 3-D view, showing the firmware's frame](../images/lab-display-glass.png)
 
-**On the breadboard.** The **3-D** button of the Breadboard tab shows the board as a model: resistors, capacitors,
-LEDs (lit by the measured current), transistors and DIP bodies in their holes, jumpers as arcs, supplies and
-generators as bench boxes, and an Arduino UNO for the pins the firmware drives. **＋ Arduino part…** sets catalog
-parts next to the board (a Nano, a servo, a display); they are kept in the layout file as `props`. They are scenery:
-the circuit is still the netlist.
+**On the breadboard.** The **3-D** button of the Breadboard tab shows the board as a model that runs: build it with the
+mouse, watch voltages and currents, use a meter and a scope ([guide](../guides/breadboard.md)). **＋ Arduino part…**
+sets catalog parts next to the board (a Nano, a servo, a display); they are kept in the layout file as `props`. They
+are scenery: the circuit is still the netlist.
 
 ![The breadboard in 3-D with Arduino parts beside it](../images/lab-breadboard-3d.png)
 
