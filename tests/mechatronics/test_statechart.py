@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples" / "mechatronics"
 OVEN = EXAMPLES / "statecharts" / "oven.html"
 pytestmark = pytest.mark.skipif(statechart.home() is None, reason="externals/chsm is not checked out")
+MAKE = next((tool for tool in ("make", "mingw32-make", "gmake") if shutil.which(tool)), None)
 
 
 def _wait(what, seconds=20.0):
@@ -167,12 +168,16 @@ def test_the_states_workspace(tmp_path, monkeypatch):
         server.server_close()
 
 
-@pytest.mark.skipif(not os.environ.get("RENODE_BIN") or not shutil.which("arm-none-eabi-gcc"), reason="needs RENODE_BIN and arm-none-eabi-gcc")
+@pytest.mark.skipif(not os.environ.get("RENODE_BIN") or not shutil.which("arm-none-eabi-gcc") or MAKE is None,
+                    reason="needs RENODE_BIN, arm-none-eabi-gcc and make")
 def test_firmware_does_what_the_drawing_says(service):
     """Generated C on an emulated STM32L476 beside its drawing: the same movements; its state read out of its memory;
     and an event that is sent to it."""
     made, runs, heard = service
-    subprocess.run(["make", "-C", str(EXAMPLES / "statecharts" / "oven-l476"), f"PYTHON={sys.executable}", f"CHSM_HOME={statechart.home()}"], check=True, capture_output=True)
+    # make recipes run under sh: backslashes in paths would be eaten as escapes
+    subprocess.run([MAKE, "-C", str(EXAMPLES / "statecharts" / "oven-l476"),
+                    f"PYTHON={Path(sys.executable).as_posix()}", f"CHSM_HOME={Path(statechart.home()).as_posix()}"],
+                   check=True, capture_output=True)
     made.call("live_start", {"source": "run-memory", "options": {"variable": "oven"}})
     session = RunSession(_graph(with_firmware=True), mock=False, realtime=False, duration=12).start()
     runs.append(session)
