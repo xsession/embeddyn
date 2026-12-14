@@ -194,6 +194,7 @@ class _Worker:
         self.state: dict[str, float] = {}
         self.altered: dict[str, float] = {}
         self.index, self.started, self.slice = 0, False, 0.01
+        self.horizon, self.print_step = 2.0, 0.0
 
     def load(self, circuit: dict[str, Any], keep: bool) -> None:
         if not keep:
@@ -203,9 +204,19 @@ class _Worker:
         lines = [_delayed(line, self.time) for line in circuit["lines"]]
         lines = [self._with_current(line) for line in lines]
         voltages = [f".ic v({name})={value:.9g}" for name, value in self.state.items() if not name.endswith("#branch") and abs(value) > 1e-9]
-        step = circuit["step"]
+        step = float(circuit["step"])
+        # ngspice estimates .tran memory up front as (tstop/tstep) * nodes and aborts
+        # past ~10 GB. Keep the horizon bounded and reload (with .ic state) when it
+        # runs out; only print less often when the step is too fine for the estimate.
+        nodes = max(1, len(circuit["nets"]))
+        horizon = 1e8 * step / nodes
+        if horizon >= 2.0:
+            self.print_step, self.horizon = step, min(horizon, 600.0)
+        else:
+            self.print_step, self.horizon = nodes * 2e-8, 2.0
         self.spice.command("destroy all")
-        self.spice.load([*lines, *voltages, f".tran {step!r} 1e6 0 {step!r} uic", ".end"])
+        self.spice.load([*lines, *voltages,
+                         f".tran {self.print_step!r} {self.horizon!r} 0 {step!r} uic", ".end"])
         self.index, self.started = 0, False
         for target, value in self.altered.items():
             self._alter(target, value)
@@ -223,12 +234,16 @@ class _Worker:
 
     def run(self, seconds: float, changes: dict[str, float], scope: list[str], budget: float) -> dict[str, Any]:
         import numpy as np
-        if self.index > MAX_POINTS // max(1, len(self.circuit["nets"]) // 12):
-            self.load(self.circuit, True)
+        length = min(seconds, self.slice)
+        elapsed = self.time - self.begin
+        margin = 8 * max(self.print_step, 1e-12)
+        if (self.index > MAX_POINTS // max(1, len(self.circuit["nets"]) // 12)
+                or elapsed + length > self.horizon - margin):
+            self.load(self.circuit, True)                 # the tran horizon ended: continue from .ic state
+            length = min(seconds, self.slice)
         for target, value in changes.items():
             self.altered[target] = value
             self._alter(target, value)
-        length = min(seconds, self.slice)
         target = self.time - self.begin + length
         began = time.perf_counter()
         self.owner._stop_time = target
@@ -251,7 +266,7 @@ class _Worker:
         when = read("time")
         if when is None or len(when) < 2:
             raise RuntimeError("the circuit does not converge: " + " / ".join(self.spice.output[-3:]))
-        if when[-1] < target - length * 0.01:
+        if when[-1] < target - max(length * 0.01, 2 * self.print_step):
             raise RuntimeError(f"ngspice stopped at {self.begin + when[-1]:.6g} s: " + " / ".join(self.spice.output[-3:]))
         width = when[-1] - when[0]
         gaps = np.diff(when)

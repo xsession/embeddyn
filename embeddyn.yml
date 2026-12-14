@@ -61,7 +61,7 @@
     "python": {
       "venv": ".venv",
       "lock_file": "requirements.lock.txt",
-      "minimum": "3.9"
+      "minimum": "3.10"
     },
     "workspace": {
       "path": "workspace",
@@ -91,7 +91,7 @@
         "name": "renode-source",
         "path": "externals/renode",
         "url": "https://github.com/xsession/renode.git",
-        "revision": "custom-cores",
+        "revision": "merge-renode-1.17.1",
         "groups": [
           "tools"
         ],

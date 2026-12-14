@@ -207,7 +207,6 @@ def test_the_kit_s_two_boards_talk_over_can_and_a_held_reset_stops_the_main_boar
     from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
     project = MechatronicProject.load(devboards.EXAMPLES / "ek-lm3s2965.yaml")
     project.duration_seconds = 1.0
-    project.instances["lm3s2965"].options["firmware"] = str(devboards.board("ek_lm3s2965").firmware)
     orchestrator = CoSimulationOrchestrator(project, build_adapters(project))
     frames, lines = [], []
     for row in orchestrator.iterate():

@@ -78,6 +78,7 @@ temperature, IMU, ...) are fed through a sysbus bridge peripheral and a plain
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import signal
@@ -138,6 +139,107 @@ INPUT_PROPERTIES = {"adc", "gpio", "sysbus"}
 DEFAULT_RENODE_ARGS = ("--disable-gui", "--console", "--plain")
 # Monitor messages that mean the startup script failed and the server will never open.
 STARTUP_ERROR_MARKERS = ("Errors during compilation", "There was an error executing command", "Could not find file", "Error E")
+
+LM3S_PLATFORM = "platforms/boards/ti/ek-lm3s2965.repl"
+LM3S_MARKERS = ("platforms/boards/ti/ek-lm3s2965", "platforms/cpus/ti/lm3s")
+LM3S_MODEL_SOURCES = (
+    "SAMD1x/SAMD1x_CounterCore.cs",
+    "Video/DisplayFrame.cs",
+    "Stellaris/Stellaris_SYSCTL.cs",
+    "Stellaris/Stellaris_Flash.cs",
+    "Stellaris/Stellaris_Misc.cs",
+    "Stellaris/Stellaris_GPIO.cs",
+    "Stellaris/Stellaris_CAN.cs",
+    "Stellaris/Stellaris_I2C.cs",
+    "Stellaris/Stellaris_SSI.cs",
+    "Parts/SSD1329.cs",
+    "Stellaris/Stellaris_GPTM.cs",
+    "Stellaris/Stellaris_PWM.cs",
+    "Stellaris/Stellaris_Watchdog.cs",
+)
+
+
+def _renode_overlay_root() -> Path:
+    return Path(__file__).resolve().parents[3] / "externals" / "renode"
+
+
+def _renode_install_root(executable: str) -> Path | None:
+    name = executable if Path(executable).exists() else shutil.which(executable)
+    if not name:
+        return None
+    path = Path(name).resolve()
+    for parent in (path.parent, *path.parents):
+        if (parent / "platforms" / "boards").is_dir():
+            return parent
+    return None
+
+
+def _merge_csharp_sources(paths: list[Path]) -> str:
+    """One compilation unit from small Renode model sources, with their compile-time dependencies resolved."""
+    uses: list[str] = []
+    bodies: list[str] = []
+    for path in paths:
+        body: list[str] = []
+        in_namespace = False
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not in_namespace and line.startswith("using ") and line.rstrip().endswith(";"):
+                if line not in uses:
+                    uses.append(line)
+                continue
+            if line.startswith("namespace "):
+                in_namespace = True
+            body.append(line)
+        bodies.append("\n".join(body))
+    return "\n".join(uses) + "\n\n" + "\n\n".join(bodies)
+
+
+def _lm3s_overlay_source(overlay: Path) -> Path:
+    peripheral_root = overlay / "src/Infrastructure/src/Emulator/Peripherals/Peripherals"
+    sources = [peripheral_root / name for name in LM3S_MODEL_SOURCES]
+    missing = [str(path) for path in sources if not path.is_file()]
+    if missing:
+        raise FileNotFoundError("Renode overlay model sources are missing: " + ", ".join(missing))
+    digest = hashlib.sha256()
+    for path in sources:
+        digest.update(path.name.encode())
+        digest.update(path.read_bytes())
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
+    else:
+        base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    folder = base / "embeddyn" / "renode-overlay"
+    folder.mkdir(parents=True, exist_ok=True)
+    output = folder / f"lm3s-models-{digest.hexdigest()[:16]}.cs"
+    if not output.exists():
+        output.write_text(_merge_csharp_sources(sources), encoding="utf-8")
+    return output
+
+
+def _lm3s_overlay_prefix(script: Path, executable: str) -> str:
+    """Renode monitor commands that make the fork's LM3S boards available on stock Renode 1.17+."""
+    try:
+        text = script.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    if not any(marker in text for marker in LM3S_MARKERS):
+        return ""
+    root = _renode_install_root(executable)
+    if root is not None and (root / LM3S_PLATFORM).is_file():
+        return ""
+    version = renode_version(executable)
+    if version is not None and version < (1, 17, 0):
+        found = ".".join(str(part) for part in version)
+        raise ValueError("the LM3S2965/LM3S2110 boards need Renode 1.17+ or embeddyn's Renode fork; "
+                         f"this Renode is {found}. Set RENODE_BIN to a newer Renode.")
+    overlay = _renode_overlay_root()
+    if not (overlay / LM3S_PLATFORM).is_file():
+        raise ValueError("the LM3S2965/LM3S2110 models are in externals/renode; fetch them with "
+                         "`git submodule update --init externals/renode` or use embeddyn's Renode fork")
+    models = _lm3s_overlay_source(overlay)
+    for path in (overlay, models):
+        if any(ch.isspace() or ch in ';"' for ch in str(path)):
+            raise ValueError(f"Renode overlay path must not contain whitespace, ';' or quotes: {path}")
+    return f"path add @{overlay.as_posix()}; include @{models.as_posix()}; "
 
 
 def _on_bus(peripheral: str) -> str:
@@ -445,7 +547,8 @@ class RenodeAdapter(SimulatorAdapter):
             sound = attach_commands(self.speakers, self.microphones, Path(self._sound_folder.name), self.machine or "") + "; "
         # embeddyn paces the run; Renode must not wait for the wall clock on top
         pace = "emulation SetGlobalAdvanceImmediately true; " if self.advance_immediately else ""
-        monitor = f'{prefix}include @{script}; {sound}{pace}emulation CreateExternalControlServer "{self.server_name}" {self.port}'
+        overlay = _lm3s_overlay_prefix(script, self.executable)
+        monitor = f'{overlay}{prefix}include @{script}; {sound}{pace}emulation CreateExternalControlServer "{self.server_name}" {self.port}'
         for uart in self.uarts:
             monitor += (f'; emulation CreateServerSocketTerminal {uart.port} "{uart.name}" false'
                         f'; connector Connect {uart.peripheral} {uart.name}')

@@ -20,6 +20,7 @@ from typing import Optional, Annotated
 from subprocess import CalledProcessError
 
 from embeddyn import env
+from embeddyn.mechatronics.devboards import renode_executable
 from embeddyn.utils import git_command, git_commit_sha
 from embeddyn.dependency_manager import (
     DEFAULT_LOCK,
@@ -278,39 +279,117 @@ def build_pipeline_manager(workspace):
         sys.exit(e.returncode)
 
 
+def renode_portable_assets(version: str, system: Optional[str] = None,
+                           machine: Optional[str] = None) -> list[tuple[str, str]]:
+    """Candidate (filename, kind) portable archives on builds.renode.io for this host.
+
+    kind is "tar.gz", "zip" or "dmg". The pinned version predates the Windows and
+    macOS portables, so those fall back to the moving ``renode-latest`` alias; on
+    Linux the self-contained ``-dotnet`` package is tried before the plain one."""
+    import platform
+    system = (system or platform.system()).lower()
+    machine = (machine or platform.machine()).lower()
+    if system == "windows":
+        return [(f"renode-{version}.windows-portable.zip", "zip"),
+                ("renode-latest.windows-portable.zip", "zip")]
+    if system == "darwin":
+        if machine in {"arm64", "aarch64"}:
+            return [(f"renode-{version}.osx-arm64-portable.dmg", "dmg"),
+                    ("renode-latest.osx-arm64-portable.dmg", "dmg")]
+        return []
+    arch = "-arm64" if machine in {"arm64", "aarch64"} else ""
+    base = f"renode-{version}.linux{arch}-portable"
+    return [(f"{base}-dotnet.tar.gz", "tar.gz"), (f"{base}.tar.gz", "tar.gz")]
+
+
+def _system_renode() -> Optional[Path]:
+    """A Renode already usable on this machine: env vars, PATH, the official
+    installers, or the embeddyn fork build in externals/renode."""
+    found = renode_executable()
+    return Path(found) if found else None
+
+
+def _extract_renode_archive(archive: Path, kind: str, portable_dir: Path) -> Path:
+    """Unpack a portable archive into ``portable_dir`` and return the executable."""
+    if kind == "zip":
+        import zipfile
+        portable_dir.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(portable_dir)
+    elif kind == "dmg":
+        # macOS: mount read-only, copy the .app out, unmount again
+        import shutil
+        import tempfile
+        mount = Path(tempfile.mkdtemp(prefix="renode-dmg-")) / "mnt"
+        mount.mkdir(parents=True)
+        try:
+            subprocess.check_call(["hdiutil", "attach", "-nobrowse", "-readonly",
+                                   "-mountpoint", str(mount), str(archive)])
+            apps = [p for p in mount.iterdir() if p.suffix == ".app" and p.is_dir()]
+            if not apps:
+                raise RuntimeError("the Renode disk image has no .app inside")
+            shutil.copytree(apps[0], portable_dir / apps[0].name)
+        finally:
+            subprocess.run(["hdiutil", "detach", str(mount), "-quiet"],
+                           capture_output=True)
+            shutil.rmtree(mount.parent, ignore_errors=True)
+    else:
+        portable_dir.mkdir(parents=True, exist_ok=True)
+        subprocess.check_call(["tar", "xzf", str(archive), "--strip-components=1",
+                               "-C", str(portable_dir)])
+    for candidate in sorted(portable_dir.rglob("*"), key=lambda p: len(p.parts)):
+        if candidate.is_file() and candidate.name.lower() in {"renode", "renode.exe"}:
+            return candidate
+    raise RuntimeError("Renode archive has no renode executable inside")
+
+
 def get_renode_portable(workspace):
     # NOTE: When updating the Renode version here, check if dts2repl shouldn't be updated as well.
     #       dts2repl version is recorded in pyproject.toml.
+    import platform
     renode_version = "1.15.0+20240414gitf47548cef"
 
     portable_dir = workspace / "renode-portable"
-    renode_portable = portable_dir / "renode"
-
+    exe_name = "renode.exe" if os.name == "nt" else "renode"
+    renode_portable = portable_dir / exe_name
     if renode_portable.exists():
         return renode_portable
 
-    url = f"https://builds.renode.io/renode-{renode_version}.linux-portable-dotnet.tar.gz"
+    system = platform.system().lower()
+    if system != "linux":
+        # The pinned portable was only ever published for Linux; on other hosts an
+        # installed Renode (the embeddyn fork build counts) is the better choice.
+        found = _system_renode()
+        if found is not None:
+            logging.info(f"Using Renode at {found}")
+            return found
 
-    logging.info(f"Downloading {url} and extracting into {portable_dir}")
-
-    os.makedirs(portable_dir, exist_ok=True)
-    archive = portable_dir / f".renode-download-{os.getpid()}.tar.gz"
-    try:
-        subprocess.check_call([
-            "curl", "--fail", "--silent", "--show-error", "--location",
-            url, "--output", str(archive),
-        ])
-        subprocess.check_call([
-            "tar", "xzf", str(archive), "--strip-components=1", "-C", str(portable_dir),
-        ])
-    finally:
-        archive.unlink(missing_ok=True)
-
-    if not renode_portable.exists():
-        logging.error("Renode portable wasn't downloaded.")
+    assets = renode_portable_assets(renode_version)
+    if not assets:
+        logging.error("No Renode portable exists for this host; install Renode and set RENODE_BIN.")
         sys.exit(1)
 
-    return renode_portable
+    portable_dir.mkdir(parents=True, exist_ok=True)
+    last_error: Optional[Exception] = None
+    for filename, kind in assets:
+        url = f"https://builds.renode.io/{filename}"
+        logging.info(f"Downloading {url} and extracting into {portable_dir}")
+        archive = portable_dir / f".renode-download-{os.getpid()}{Path(filename).suffix}"
+        try:
+            try:
+                subprocess.check_call([
+                    "curl", "--fail", "--silent", "--show-error", "--location",
+                    url, "--output", str(archive),
+                ])
+            except CalledProcessError as e:
+                last_error = e
+                continue                        # this host's portable is not published for this version
+            renode_portable = _extract_renode_archive(archive, kind, portable_dir)
+            return renode_portable
+        finally:
+            archive.unlink(missing_ok=True)
+    logging.error(f"Renode portable wasn't downloaded. ({last_error})")
+    sys.exit(1)
 
 
 def init(dir: Annotated[Path, typer.Argument()] = ".",

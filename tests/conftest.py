@@ -3,6 +3,18 @@ from __future__ import annotations
 
 import os
 
+# Tests gate on RENODE_BIN; when it is unset, point it at the embeddyn Renode
+# fork built in externals/renode (stock Renode lacks the custom platform files
+# these tests need, so it deliberately does not count here).
+if not os.environ.get("RENODE_BIN"):
+    try:
+        from embeddyn.mechatronics.devboards import fork_renode_build
+        _fork = fork_renode_build()
+        if _fork is not None:
+            os.environ["RENODE_BIN"] = str(_fork)
+    except Exception:
+        pass
+
 
 def pytest_terminal_summary(terminalreporter) -> None:
     """On GitHub each failure also becomes an annotation, readable in the run's summary without opening the log."""

@@ -56,7 +56,7 @@ def node_version(executable: str | None = None) -> str:
     if not executable:
         return ""
     try:
-        return subprocess.run([executable, "--version"], capture_output=True, text=True, timeout=15,
+        return subprocess.run([executable, "--version"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=15,
                               check=True).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -157,7 +157,7 @@ class UiDesigner:
                 env.pop(name, None)
             self.log = []
             self.process = subprocess.Popen([node() or "node", str(MAIN), "--no-browser"], cwd=path, env=env,
-                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                             start_new_session=True)
             threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
             deadline = time.time() + timeout

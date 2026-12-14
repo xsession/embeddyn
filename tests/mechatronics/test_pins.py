@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 import threading
 import urllib.error
@@ -40,6 +41,22 @@ def test_missing_modules_are_reported():
     expected = [m for m in pins.REQUIRED_MODULES if importlib.util.find_spec(m) is None]
     assert missing == expected
     assert pins.missing_modules("/nonexistent/python")[0].startswith("python (")
+
+
+def test_module_check_does_not_inherit_stdin(monkeypatch):
+    calls = []
+
+    def fake_run(*args, **kwargs):
+        calls.append((args, kwargs))
+
+        class Done:
+            stdout = ""
+
+        return Done()
+
+    monkeypatch.setattr(pins.subprocess, "run", fake_run)
+    assert pins.missing_modules("python") == []
+    assert calls[0][1]["stdin"] is subprocess.DEVNULL
 
 
 def test_start_refuses_without_the_modules(tmp_path, monkeypatch):

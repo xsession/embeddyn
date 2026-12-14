@@ -114,6 +114,8 @@ class LabState:
         self._states: Any = None                     # CHSM's editor (States workspace), in this process
         self.programmers: dict[str, Any] = {}        # OpenOCD Studio and openFPGALoader Control Center processes
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
+        self.service_log: list[str] = []             # automatic workspace-service starts (the desktop app)
+        self._services_started = False
 
     @property
     def live_circuit(self) -> Any:
@@ -138,6 +140,56 @@ class LabState:
                 roots = [EXAMPLES / "statecharts", *(Path(lib["path"]) for lib in _library_list() if lib.get("path")), Path.cwd()]
                 self._states = make_service(self.latest_session, roots)
             return self._states
+
+    def workspace_services(self, port: int) -> dict[str, Any]:
+        """The frameable workspace tools, with this Lab's origins filled in."""
+        from .harness import HarnessStudio
+        from .hdl import HdlDesigner
+        from .pins import PinConfigurator
+        from .uidesign import UiDesigner
+
+        origins = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
+        with self.lock:
+            if self.pins is None:
+                self.pins = PinConfigurator()
+            if self.hdl is None:
+                self.hdl = HdlDesigner()
+            if self.harness is None:
+                self.harness = HarnessStudio()
+            self.harness.embedders = origins
+            if self.uidesign is None:
+                self.uidesign = UiDesigner()
+            self.uidesign.embedders = origins
+            return {"pins": self.pins, "hdl": self.hdl, "harness": self.harness, "uidesign": self.uidesign}
+
+    def _service_note(self, text: str) -> None:
+        with self.lock:
+            self.service_log.append(text)
+            del self.service_log[:-80]
+
+    def autostart_workspace_services(self, port: int) -> None:
+        """Start the frameable workspace tools in the background (used by the desktop app).
+
+        A missing or not-yet-built tool is only noted: the Lab must open regardless, and the workspace's usual
+        Start button still reports that same problem. SolidCraft is deliberately not here: it is a CAD window,
+        not a background service.
+        """
+        with self.lock:
+            if self._services_started:
+                return
+            self._services_started = True
+        services = self.workspace_services(port)
+
+        def launch(name: str, service: Any) -> None:
+            try:
+                status = service.start()
+            except Exception as error:                 # noqa: BLE001 - one optional tool must not stop the others
+                self._service_note(f"{name}: not auto-started: {type(error).__name__}: {error}")
+                return
+            self._service_note(f"{name}: started{(' at ' + status['url']) if status.get('url') else ''}")
+
+        for name, service in services.items():
+            threading.Thread(target=launch, args=(name, service), name=f"{name}-autostart", daemon=True).start()
 
     def latest_session(self) -> RunSession | None:
         runs = [s for s in list(self.sessions.values()) if isinstance(s, RunSession)]
@@ -239,7 +291,19 @@ def make_handler(state: LabState):
                     return True
             return False
 
+        def _discard_body(self) -> None:
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return
+            while length > 0:
+                chunk = self.rfile.read(min(length, 65536))
+                if not chunk:
+                    break
+                length -= len(chunk)
+
         def _refuse(self) -> None:
+            self._discard_body()
             url = urlparse(self.path)
             query = {k: v[-1] for k, v in parse_qs(url.query).items()}
             given = query.pop("token", None)
@@ -352,7 +416,7 @@ def make_handler(state: LabState):
                 if url.path == "/api/state":
                     return self._json({"examples": _examples(), "designs": _designs(), "libraries": _library_list(), "parts": part_library(), "cwd": os.getcwd(),
                                        "startup": str(state.startup) if state.startup else None,
-                                       "renode": bool(os.environ.get("RENODE_BIN"))})
+                                       "renode": bool(os.environ.get("RENODE_BIN")), "services": list(state.service_log)})
                 if url.path == "/api/session":
                     return self._json(state.session(query.get("session", "")).info())
                 if url.path == "/api/analyzer":

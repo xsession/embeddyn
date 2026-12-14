@@ -19,6 +19,8 @@ def main() -> int:
     from embeddyn.mechatronics.gui.server import serve
 
     server = serve(None, "127.0.0.1", 0, token=token)
+    if os.environ.get("EMBEDDYN_AUTOSTART_SERVICES", "1").lower() not in {"0", "false", "no"}:
+        server.lab_state.autostart_workspace_services(server.server_address[1])
 
     def watch_parent() -> None:
         # Electron owns the write end of this pipe: EOF (a normal quit or a crash) stops the server.

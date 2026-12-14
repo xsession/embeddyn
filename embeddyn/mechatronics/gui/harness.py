@@ -58,7 +58,7 @@ def node_version(executable: str | None = None) -> str:
     if not executable:
         return ""
     try:
-        return subprocess.run([executable, "--version"], capture_output=True, text=True, timeout=15,
+        return subprocess.run([executable, "--version"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=15,
                               check=True).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -206,7 +206,7 @@ class HarnessStudio:
             if project:
                 command += ["--project", str(project)]
             self.log = []
-            self.process = subprocess.Popen(command, cwd=path, env=env, stdout=subprocess.PIPE,
+            self.process = subprocess.Popen(command, cwd=path, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
             threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
             deadline = time.time() + timeout
@@ -261,7 +261,7 @@ class HarnessStudio:
         if self.running() and target.exists():        # the studio may hold the file open: let go of it first
             self.stop()
         done = subprocess.run([node() or "node", str(IMPORTER), str(source), "--output", str(target), "--force"],
-                              cwd=path, capture_output=True, text=True, timeout=120)
+                              cwd=path, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
         if done.returncode != 0:
             raise RuntimeError("RouteCore's importer failed: " + (done.stderr or done.stdout).strip()[-400:])
         report = json.loads(done.stdout.strip().splitlines()[-1])

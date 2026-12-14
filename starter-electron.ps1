@@ -21,8 +21,8 @@ $python = if ($env:EMBEDDYN_PYTHON) { $env:EMBEDDYN_PYTHON } else { Join-Path $P
 Step 'Checking Node.js'
 $major = 0
 if (Have 'node') { $major = [int](node -p "process.versions.node.split('.')[0]") }
-if ($major -lt 20) {
-  if (-not (Have 'winget')) { throw 'Node.js 20+ not found: install it from https://nodejs.org and run again' }
+if ($major -lt 22) {
+  if (-not (Have 'winget')) { throw 'Node.js 22+ not found: install it from https://nodejs.org and run again' }
   winget install --id OpenJS.NodeJS.LTS --exact --silent --accept-package-agreements --accept-source-agreements
   $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 }
@@ -32,6 +32,39 @@ Step 'Installing Electron'
 if (-not (Test-Path packaging\electron\node_modules\.bin\electron.cmd)) {
   npm --prefix packaging/electron ci
   if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+}
+
+Step 'Preparing workspace services'
+$openhdl = Join-Path $PSScriptRoot 'externals\openhdl-designer'
+if ((Test-Path (Join-Path $openhdl 'pnpm-workspace.yaml')) -and
+    (-not (Test-Path (Join-Path $openhdl 'apps\server\dist\index.js')) -or
+     -not (Test-Path (Join-Path $openhdl 'apps\web\dist\index.html')) -or
+     -not (Test-Path (Join-Path $openhdl 'apps\server\node_modules\fastify')))) {
+  Write-Host 'building OpenHDL Designer (first time only)'
+  Push-Location $openhdl
+  try {
+    corepack pnpm install --frozen-lockfile
+    if ($LASTEXITCODE -ne 0) { throw 'OpenHDL Designer dependency install failed' }
+    corepack pnpm build
+    if ($LASTEXITCODE -ne 0) { throw 'OpenHDL Designer build failed' }
+  } finally {
+    Pop-Location
+  }
+}
+$routecore = Join-Path $PSScriptRoot 'externals\route_core'
+if ((Test-Path (Join-Path $routecore 'apps\studio\server\main.mjs')) -and
+    (-not (Test-Path (Join-Path $routecore 'packages\harness-editor-core\dist\index.js')) -or
+     -not (Test-Path (Join-Path $routecore 'apps\studio\public\js\main.js')))) {
+  Write-Host 'building RouteCore (first time only)'
+  Push-Location $routecore
+  try {
+    npm ci
+    if ($LASTEXITCODE -ne 0) { throw 'RouteCore dependency install failed' }
+    npm run build
+    if ($LASTEXITCODE -ne 0) { throw 'RouteCore build failed' }
+  } finally {
+    Pop-Location
+  }
 }
 
 if ($Check) { Write-Host "`nCheck complete - run .\starter-electron.ps1 to open the desktop app."; exit 0 }

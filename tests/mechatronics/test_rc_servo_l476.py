@@ -6,6 +6,7 @@ set RENODE_BIN to the `renode` launcher and build the firmware with
 """
 import math
 import os
+import select
 import socket
 from dataclasses import replace
 from pathlib import Path
@@ -152,8 +153,10 @@ def test_uart_lines_are_drained_per_step():
     ours.setblocking(False)
     adapter.uarts[0].sock = ours
     renode_side.sendall(b"ready\r\nt=100 sp=")
+    assert select.select([ours], [], [], 5.0)[0]        # Windows delivers socketpair bytes asynchronously
     assert adapter._drain_uarts(0.1) == [{"time_seconds": 0.1, "topic": "mcu.console", "payload": "ready"}]
     renode_side.sendall(b"2\r\n")
+    assert select.select([ours], [], [], 5.0)[0]
     assert [e["payload"] for e in adapter._drain_uarts(0.2)] == ["t=100 sp=2"]
     assert adapter.uart_write("console", "R") == 1 and renode_side.recv(8) == b"R"
     with pytest.raises(KeyError):

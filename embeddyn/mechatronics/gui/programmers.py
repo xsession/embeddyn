@@ -50,7 +50,7 @@ def node_version() -> str:
     if not executable:
         return ""
     try:
-        return subprocess.run([executable, "--version"], capture_output=True, text=True, timeout=15,
+        return subprocess.run([executable, "--version"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=15,
                               check=True).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -169,7 +169,7 @@ class Tool:
             self.port = _free_port(self.host)
             self.log = []
             self.process = subprocess.Popen([node() or "node", str(path / self.server)], cwd=path,
-                                            env={**os.environ, **self.environment(path)}, stdout=subprocess.PIPE,
+                                            env={**os.environ, **self.environment(path)}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
             threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
             deadline = time.time() + timeout
@@ -205,7 +205,7 @@ class Tool:
 
 def _version(command: list[str]) -> str:
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        done = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=15)
     except (OSError, subprocess.SubprocessError):
         return ""
     lines = (done.stdout + done.stderr).strip().splitlines()

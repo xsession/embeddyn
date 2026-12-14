@@ -41,5 +41,6 @@ def build() -> dict:
 
 if __name__ == "__main__":
     path = PROJECT / "ek-lm3s2965.yaml"
-    path.write_text(to_yaml(build()), encoding="utf-8")
+    with path.open("w", encoding="utf-8", newline="\n") as out:
+        out.write(to_yaml(build()))
     print(path)

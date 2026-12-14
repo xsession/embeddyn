@@ -21,6 +21,60 @@ $userEnv = Join-Path $(if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else {
 if (Test-Path -LiteralPath $userEnv) { . $userEnv }
 
 function Step($text) { Write-Host "`n== $text ==" }
+function Renode-Version($exe) {
+  try {
+    $text = (& $exe --version 2>$null | Select-Object -First 1)
+    if ($text -match '(\d+)\.(\d+)\.(\d+)') { return [version]$Matches[0] }
+  } catch {}
+  return $null
+}
+function Renode-Root($exe) {
+  try { $path = (Resolve-Path -LiteralPath $exe).Path } catch { return $null }
+  $dir = Split-Path -Parent $path
+  while ($dir) {
+    if (Test-Path (Join-Path $dir 'platforms\boards')) { return $dir }
+    $parent = Split-Path -Parent $dir
+    if ($parent -eq $dir) { break }
+    $dir = $parent
+  }
+  return $null
+}
+
+if (-not $env:RENODE_BIN -and $env:EMBEDDYN_RENODE -ne '0') {
+  # the pinned fork build (tools/renode/build-embeddyn.sh) carries the custom cores and boards
+  $forkExe = Join-Path $PSScriptRoot 'externals\renode\output\embeddyn-renode\renode.exe'
+  if (-not (Test-Path -LiteralPath $forkExe)) {
+    $forkExe = Join-Path $PSScriptRoot 'externals\renode\output\bin\Release\renode.exe'
+  }
+  if (Test-Path -LiteralPath $forkExe) {
+    $env:RENODE_BIN = (Resolve-Path -LiteralPath $forkExe).Path
+    Write-Host "RENODE_BIN=$env:RENODE_BIN (embeddyn Renode fork)"
+  } else {
+  $candidate = $null
+  if (Get-Command renode -ErrorAction SilentlyContinue) { $candidate = (Get-Command renode).Source }
+  if (-not $candidate) {
+    $installed = Join-Path ${env:ProgramFiles} 'Renode\bin\renode.exe'
+    if (Test-Path -LiteralPath $installed) { $candidate = $installed }
+  }
+  $useCandidate = $false
+  if ($candidate) {
+    $version = Renode-Version $candidate
+    $root = Renode-Root $candidate
+    $custom = $root -and ((Test-Path (Join-Path $root 'platforms\boards\ti\ek-lm3s2965.repl')) -or
+                          (Test-Path (Join-Path $root 'platforms\cpus\microchip\dspic30f5011.repl')) -or
+                          (Test-Path (Join-Path $root 'platforms\boards\st\nucleo_l476rg.repl')))
+    $useCandidate = $custom -or ($version -and $version -ge [version]'1.17.0')
+  }
+  if ($useCandidate) {
+    $env:RENODE_BIN = (Resolve-Path -LiteralPath $candidate).Path
+  } else {
+    Step 'Checking embeddyn-compatible Renode'
+    $renodeExe = & (Join-Path $PSScriptRoot 'packaging\install-renode-windows.ps1') -Quiet | Select-Object -Last 1
+    if ($renodeExe) { $env:RENODE_BIN = "$renodeExe" }
+  }
+  if ($env:RENODE_BIN) { Write-Host "RENODE_BIN=$env:RENODE_BIN" }
+  }
+}
 function Have($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
 
 function Find-Python {
@@ -59,10 +113,30 @@ if ($env:EMBEDDYN_PYTHON) {
   }
 }
 
-if ((Test-Path .git) -and -not (Test-Path externals\pin_configurator\run.py)) {
-  Step 'Fetching the pin configurator'
-  git submodule update --init externals/pin_configurator
-  if ($LASTEXITCODE -ne 0) { Write-Host 'note: could not fetch it; the Pins workspace will say how' }
+if (Test-Path .git) {
+  $submodules = @(
+    @('externals\pin_configurator\run.py', 'externals/pin_configurator', 'the pin configurator'),
+    @('externals\openhdl-designer\pnpm-workspace.yaml', 'externals/openhdl-designer', 'OpenHDL Designer'),
+    @('externals\route_core\apps\studio\server\main.mjs', 'externals/route_core', 'RouteCore'),
+    @('externals\astro_ui_designer\launch-designer.mjs', 'externals/astro_ui_designer', 'the UI designer')
+  )
+  foreach ($item in $submodules) {
+    if (-not (Test-Path $item[0])) {
+      Step "Fetching $($item[2])"
+      git submodule update --init --recursive $item[1]
+      if ($LASTEXITCODE -ne 0) { Write-Host "note: could not fetch it; its workspace will say how" }
+    }
+  }
+}
+
+if ($env:EMBEDDYN_NGSPICE -ne '0') {
+  Step 'Checking ngspice'
+  try {
+    & (Join-Path $PSScriptRoot 'packaging\install-ngspice-windows.ps1') -Python $python
+    if ($LASTEXITCODE -ne 0) { Write-Host 'note: ngspice is not ready; electrical workspaces will say how' }
+  } catch {
+    Write-Host "note: ngspice is not ready: $($_.Exception.Message)"
+  }
 }
 
 & $python -c 'import embeddyn.mechatronics.gui.server'

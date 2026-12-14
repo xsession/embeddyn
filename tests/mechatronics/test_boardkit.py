@@ -136,7 +136,7 @@ def test_parts_on_one_spi_bus_need_their_chip_selects(tree):
     first = {"id": "a", "kind": "tft_ili9341", "pins": {"bus": "spi1", "cs": "PA4", "dc": "PA3"}}
     built = build(tree, first, {"id": "b", "kind": "sensor", "chip": "BMP280", "pins": {"bus": "spi1", "cs": "PB1"}})
     assert built.errors == [] and "a: Video.ILI9341 @ spi1Select 0" in built.board.models
-    assert "b: Sensors.BMP280 @ spi1Select 1" in built.board.models and "1 -> spi1Select@1" in built.board.models
+    assert "b: Parts.BME280 @ spi1Select 1" in built.board.models and "1 -> spi1Select@1" in built.board.models
     assert built.board.knobs[0].target.startswith("set sysbus.spi1.spi1Select.b.")
     built = build(tree, first, {"id": "b", "kind": "sensor", "chip": "BMP280", "pins": {"bus": "spi1"}})
     assert "needs its chip select" in built.errors[0]["message"]

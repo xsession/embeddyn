@@ -166,7 +166,7 @@ class Mechanical:
             raise FileNotFoundError("solidcraft-cli not found: build SolidCraft (`" + BUILD + "`) or set SOLIDCRAFT_CLI")
         folder = data_dir()
         folder.mkdir(parents=True, exist_ok=True)
-        done = subprocess.run([program, *arguments], cwd=folder, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run([program, *arguments], cwd=folder, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=timeout)
         if done.returncode != 0:
             raise RuntimeError("SolidCraft: " + (done.stderr or done.stdout).strip()[-600:])
         return done
@@ -296,7 +296,7 @@ class Mechanical:
             folder.mkdir(parents=True, exist_ok=True)
             self.log = []
             self.design = design.name if design else ""
-            self.process = subprocess.Popen(command, cwd=folder, env=env, stdout=subprocess.PIPE,
+            self.process = subprocess.Popen(command, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
             threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
             deadline = time.time() + timeout

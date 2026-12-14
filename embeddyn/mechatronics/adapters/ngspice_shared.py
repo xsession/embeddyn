@@ -32,6 +32,7 @@ import ctypes.util
 import math
 import os
 import re
+import shutil
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -73,17 +74,84 @@ class NgspiceError(RuntimeError):
     pass
 
 
+_DLL_DIRECTORY_HANDLES: list[Any] = []
+
+
+def _as_library_file(candidate: str | os.PathLike[str]) -> Path | None:
+    """A library path, or the shared library inside an extracted ngspice folder."""
+    path = Path(candidate).expanduser()
+    if path.is_file():
+        return path
+    if path.is_dir():
+        for relative in (Path("dll-vs") / "ngspice.dll", Path("bin") / "ngspice.dll",
+                         Path("Spice64_dll") / "dll-vs" / "ngspice.dll", Path("Spice64") / "bin" / "ngspice.dll",
+                         Path("ngspice.dll"), Path("libngspice-0.dll"), Path("libngspice.so"), Path("libngspice.so.0")):
+            if (path / relative).is_file():
+                return path / relative
+    return None
+
+
+def _windows_candidates() -> list[Path]:
+    """Usual Windows homes of ngspice.dll (embeddyn's per-user copy first)."""
+    candidates: list[Path] = []
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        candidates.append(Path(local) / "embeddyn" / "ngspice-47" / "Spice64_dll" / "dll-vs" / "ngspice.dll")
+    for root in (os.environ.get("NGSPICE_HOME"), r"C:\Spice64_dll", r"C:\Spice64",
+                 r"C:\ProgramData\chocolatey\lib\ngspice\tools"):
+        if root:
+            base = Path(root)
+            candidates += [base / "dll-vs" / "ngspice.dll", base / "bin" / "ngspice.dll",
+                           base / "Spice64_dll" / "dll-vs" / "ngspice.dll", base / "Spice64" / "bin" / "ngspice.dll"]
+    return candidates
+
+
 def find_library(explicit: str | os.PathLike[str] | None = None) -> str:
-    """Locate libngspice: explicit path, $NGSPICE_LIBRARY, then the system search path."""
+    """Locate libngspice: explicit path, $NGSPICE_LIBRARY, then the system and per-user installs."""
     for candidate in (explicit, os.environ.get("NGSPICE_LIBRARY")):
         if candidate:
-            if not Path(candidate).exists():
+            found = _as_library_file(candidate)
+            if found is None:
                 raise NgspiceError(f"libngspice not found at {candidate}")
-            return str(candidate)
-    found = ctypes.util.find_library("ngspice")
-    if not found:
-        raise NgspiceError("libngspice not found: install libngspice0 (Debian/Ubuntu) or set NGSPICE_LIBRARY")
-    return found
+            return str(found)
+    for name in ("ngspice", "libngspice-0", "libngspice"):
+        found = ctypes.util.find_library(name)
+        if found:
+            return found
+    if os.name == "nt":
+        for name in ("ngspice.dll", "libngspice-0.dll", "libngspice.dll"):
+            found = shutil.which(name)
+            if found:
+                return found
+        for candidate in _windows_candidates():
+            if candidate.is_file():
+                return str(candidate)
+    raise NgspiceError("libngspice not found: install libngspice0 (Debian/Ubuntu), let starter-electron.bat fetch "
+                       "the Windows shared library, or set NGSPICE_LIBRARY")
+
+
+def _load_library(path: str) -> ctypes.CDLL:
+    """Load the library with its own folder in Windows' dependency search path.
+
+    The official Windows shared-library package keeps ``libomp140.x86_64.dll`` and the audio DLLs next to
+    ``ngspice.dll``. Python 3.8+ no longer uses PATH for dependent DLLs, so loading by a full path alone fails
+    unless that folder is added explicitly. Keep the handles: closing one removes the folder again.
+    """
+    if os.name == "nt" and hasattr(os, "add_dll_directory"):
+        file = Path(path)
+        if file.is_absolute():
+            root = file.parent.parent if file.parent.name.lower() in {"bin", "dll-vs"} else file.parent
+            share = root / "share" / "ngspice"
+            if share.is_dir():
+                os.environ.setdefault("SPICE_LIB_DIR", str(share))
+                os.environ.setdefault("SPICE_SCRIPTS", str(share / "scripts"))
+            for directory in (file.parent, root / "lib" / "ngspice"):
+                if directory.is_dir():
+                    try:
+                        _DLL_DIRECTORY_HANDLES.append(os.add_dll_directory(str(directory)))
+                    except OSError:
+                        pass
+    return ctypes.CDLL(path)
 
 
 class _Ngspice:
@@ -95,7 +163,7 @@ class _Ngspice:
 
     def __init__(self, path: str) -> None:
         self.path = path
-        self.lib = ctypes.CDLL(path)
+        self.lib = _load_library(path)
         self.lib.ngSpice_Command.argtypes = [ctypes.c_char_p]
         self.lib.ngSpice_Circ.argtypes = [ctypes.POINTER(ctypes.c_char_p)]
         self.lib.ngGet_Vec_Info.argtypes = [ctypes.c_char_p]

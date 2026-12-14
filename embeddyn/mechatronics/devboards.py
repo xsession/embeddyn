@@ -168,6 +168,7 @@ class DevBoard:
     image: Path | None = None     # the program such a board starts with
     sources: tuple[Path, ...] = ()    # Renode models of its own (.cs), compiled like embeddyn's
     debug_out: str = ""           # label of "the on-board debugger works on an external target", which holds the reset
+    check_text: str = "blink 2"   # what the demo prints twice when it boots ("" for a demo without a console)
 
     @property
     def panel(self) -> dict[str, Any] | None:
@@ -299,7 +300,7 @@ BOARDS: tuple[DevBoard, ...] = (
              "uart0", (Led("status", "gpioPortF", 2, color=GREEN, label="status LED (PF2)"),),
              (Button("up", "gpioPortF", 0, active_low=True, label="volume up, SW100 (PF0)"),
               Button("down", "gpioPortF", 1, active_low=True, label="volume down, SW101 (PF1)")),
-             reset="reset, SW102", fast_bitband=True, fixes=(LM3S_8MHZ,), can="can0",
+             reset="reset, SW102", fast_bitband=True, fixes=(LM3S_8MHZ,), can="can0", check_text="",
              notes="The small board at the other end of the CAN cable in the LM3S2965 and LM3S8962 kits. Its demo sends "
                    "the two buttons and shows the LED messages of TI's quickstart game (250 kbit/s)."),
     DevBoard("lpcxpresso812", "LPCXpresso LPC812", "LPC812M101", "nxp/lpcxpresso812max", "lpc812", "usart0",
@@ -607,7 +608,7 @@ def part(b: DevBoard) -> dict[str, Any]:
                    + ("Runs a demo (blink, console count, button LED) until you choose your own firmware. "
                       if b.demo else "Choose its firmware: ") + f"Firmware: {b.firmware_kinds}. {b.notes}").strip()
     options: dict[str, Any] = {"backend": "renode", "launch": True, "machine": b.machine,
-                               "port": "auto", "script": str(b.script),
+                               "port": "auto", "script": b.script.as_posix(),
                                "firmware": str(b.firmware) if b.firmware else "",
                                "board": b.id, "variables": {"quantum": "0.00001"}}
     return {"id": b.part_id, "name": b.name, "category": "Dev boards", "kind": "instance", "domain": "firmware",
@@ -760,11 +761,30 @@ def parts() -> list[dict[str, Any]]:
 
 # --- headless check ---------------------------------------------------------------------------------------------
 
+def fork_renode_build() -> Path | None:
+    """The embeddyn Renode fork built inside externals/renode (tools/renode/build-embeddyn.sh).
+
+    The fork carries the custom cores and board files embeddyn's own parts need
+    (ek-lm3s2965, dspic30f5011, nucleo_l476rg, ...); stock Renode lacks them."""
+    root = Path(__file__).resolve().parents[2] / "externals" / "renode"
+    names = ("renode.exe", "renode", "Renode.exe", "Renode") if os.name == "nt" else ("renode", "Renode")
+    for directory in (root / "output" / "embeddyn-renode",
+                      root / "output" / "bin" / "Release", root / "output" / "bin" / "Debug"):
+        for name in names:
+            candidate = directory / name
+            if candidate.is_file():
+                return candidate
+    return None
+
+
 def renode_executable() -> str | None:
     for key in ("RENODE_BIN", "RENODE"):
         value = os.environ.get(key)
         if value and Path(value).is_file():
             return value
+    fork = fork_renode_build()
+    if fork is not None:
+        return str(fork)
     from shutil import which
     found = which("renode")
     if found:
@@ -788,8 +808,8 @@ def renode_root(executable: str) -> Path:
 
 
 def check(b: DevBoard, seconds: float = 2.0, firmware: Path | None = None, timeout: float = 240.0) -> dict[str, Any]:
-    """Boot the board with its demo (or ``firmware``) for ``seconds`` of virtual time: ok when the console
-    counted at least two blinks."""
+    """Boot the board with its demo (or ``firmware``) for ``seconds`` of virtual time: ok when it shows
+    the board's check text (or, for a demo without a console, when Renode boots it without an error)."""
     exe = renode_executable()
     if exe is None:
         return {"board": b.id, "ok": False, "error": "Renode not found (set RENODE_BIN)"}
@@ -808,7 +828,9 @@ def check(b: DevBoard, seconds: float = 2.0, firmware: Path | None = None, timeo
                 model = f'$fpga="{fpga.build(b.fpga.path)["library"]}"; '
             except fpga.FpgaError as error:
                 return {"board": b.id, "ok": False, "error": str(error)}
-        monitor = (f"{model}$bin=@{Path(image).resolve()}; include @{b.script}; {feeds}"
+        from .adapters.renode import _lm3s_overlay_prefix
+        overlay = _lm3s_overlay_prefix(b.script, exe)
+        monitor = (f"{overlay}{model}$bin=@{Path(image).resolve()}; include @{b.script}; {feeds}"
                    f"{b.console} CreateFileBackend @{log} true; "
                    f'emulation RunFor "{seconds}"; quit')
         started = time.time()
@@ -816,17 +838,19 @@ def check(b: DevBoard, seconds: float = 2.0, firmware: Path | None = None, timeo
                               capture_output=True, text=True, timeout=timeout, cwd=renode_root(exe))
         console = log.read_text(errors="replace") if log.exists() else ""
     output = proc.stdout + proc.stderr
-    ok = "blink 2" in console
+    error = _first_error(output)
+    ok = (b.check_text in console) if b.check_text else (proc.returncode == 0 and not error)
+    lines = output.strip().splitlines()
     return {"board": b.id, "ok": ok, "console": console.strip().splitlines()[-4:],
             "seconds": round(time.time() - started, 1),
-            "error": "" if ok else _first_error(output)}
+            "error": "" if ok else error or (lines[-1].strip()[:200] if lines else "")}
 
 
 def _first_error(output: str) -> str:
     for line in output.splitlines():
         if any(k in line for k in ("rror", "Could not", "exception", "Exception")):
             return line.strip()[:200]
-    return output.strip().splitlines()[-1][:200] if output.strip() else ""
+    return ""
 
 
 # --- source-level debugging (cortex-debug, gdb) ---------------------------------------------------------
@@ -868,7 +892,10 @@ def debug_monitor(b: DevBoard, port: int = 3333, firmware: Path | str | None = N
     body = debug_reset(b)
     reset = f'macro reset "{body}"; ' if body else ""
     # the board scripts log errors only; VS Code's task waits for the "GDB server ... started" line (an INFO)
-    return (f"{model}$bin=@{image}; include @{b.script}; {reset}"
+    exe = renode_executable() or "renode"
+    from .adapters.renode import _lm3s_overlay_prefix
+    overlay = _lm3s_overlay_prefix(b.script, exe)
+    return (f"{overlay}{model}$bin=@{image}; include @{b.script}; {reset}"
             f"logLevel 1; machine StartGdbServer {port}; logLevel 3")
 
 

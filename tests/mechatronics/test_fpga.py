@@ -98,7 +98,7 @@ def test_the_board_with_the_fpga_binds_its_pins_through_the_window():
     spec = dict(devboards.part(b)["template"])
     spec["options"] = dict(spec["options"])
     devboards.instantiate(b, "brd", spec)                 # a dropped board names its design; the script stays its own
-    assert spec["options"]["fpga"]["design"] == str(design.path) and spec["options"]["script"] == str(b.script)
+    assert spec["options"]["fpga"]["design"] == str(design.path) and Path(spec["options"]["script"]) == b.script
 
 
 class Pins:

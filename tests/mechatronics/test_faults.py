@@ -1,6 +1,7 @@
 """Fault injection: signal faults in project files, scenarios and checkpoints."""
 import csv
 import json
+import select
 import statistics
 from pathlib import Path
 
@@ -269,10 +270,13 @@ def test_renode_adapter_faults_uart_bytes_and_can_frames():
     ours.setblocking(False)
     adapter.uarts[0].sock = ours
     renode_side.sendall(b"one\r\n")
+    assert select.select([ours], [], [], 5.0)[0]        # Windows delivers socketpair bytes asynchronously
     assert [e["payload"] for e in adapter._drain_uarts(0.1)] == ["one"]
     renode_side.sendall(b"two\r\n")
+    assert select.select([ours], [], [], 5.0)[0]
     assert adapter._drain_uarts(0.2) == []                                     # every byte lost
     renode_side.sendall(b"three\r\n")
+    assert select.select([ours], [], [], 5.0)[0]
     assert [e["payload"] for e in adapter._drain_uarts(0.3)] == ["three"]
     assert adapter.uart_write("console", "R") == 1 and renode_side.recv(8) != b"R"   # corrupted on the way in
     for time_ns, frame_id in [(100_000_000, 0x101), (200_000_000, 0x101), (200_000_000, 0x102)]:

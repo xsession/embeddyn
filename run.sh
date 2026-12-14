@@ -71,15 +71,36 @@ fi
 if [ -d .git ] || [ -f .git ]; then
   if [ ! -f externals/pin_configurator/run.py ]; then
     step "Fetching the pin configurator"
-    git submodule update --init externals/pin_configurator || echo "note: could not fetch it; the Pins workspace will say how"
+    git submodule update --init --recursive externals/pin_configurator || echo "note: could not fetch it; the Pins workspace will say how"
   fi
   if [ ! -f externals/openhdl-designer/pnpm-workspace.yaml ]; then
     step "Fetching OpenHDL Designer"
-    git submodule update --init externals/openhdl-designer || echo "note: could not fetch it; the HDL workspace will say how"
+    git submodule update --init --recursive externals/openhdl-designer || echo "note: could not fetch it; the HDL workspace will say how"
   fi
   if [ ! -f externals/route_core/apps/studio/server/main.mjs ]; then
     step "Fetching RouteCore"
-    git submodule update --init externals/route_core || echo "note: could not fetch it; the Harness workspace will say how"
+    git submodule update --init --recursive externals/route_core || echo "note: could not fetch it; the Harness workspace will say how"
+  fi
+  if [ ! -f externals/astro_ui_designer/launch-designer.mjs ]; then
+    step "Fetching the UI designer"
+    git submodule update --init --recursive externals/astro_ui_designer || echo "note: could not fetch it; the UI workspace will say how"
+  fi
+fi
+
+# the pinned Renode fork build (tools/renode/build-embeddyn.sh) when there is one
+if [ -z "${RENODE_BIN:-}" ] && [ "${EMBEDDYN_RENODE:-1}" != "0" ]; then
+  for candidate in externals/renode/output/embeddyn-renode/renode \
+                  externals/renode/output/embeddyn-renode/Renode \
+                  externals/renode/output/bin/Release/renode \
+                  externals/renode/output/bin/Release/Renode; do
+    if [ -f "$candidate" ]; then
+      export RENODE_BIN="$PWD/$candidate"
+      echo "RENODE_BIN=$RENODE_BIN (embeddyn Renode fork)"
+      break
+    fi
+  done
+  if [ -z "${RENODE_BIN:-}" ] && ! command -v renode >/dev/null 2>&1 && ! command -v Renode >/dev/null 2>&1; then
+    echo "note: no Renode found - build the embeddyn fork with tools/renode/build-embeddyn.sh or set RENODE_BIN"
   fi
 fi
 

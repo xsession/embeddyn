@@ -51,7 +51,7 @@ def missing_modules(interpreter: str | None = None) -> list[str]:
     code = ("import importlib.util, sys; print(','.join(m for m in sys.argv[1:] "
             "if importlib.util.find_spec(m) is None))")
     try:
-        out = subprocess.run([interpreter or python(), "-c", code, *REQUIRED_MODULES], capture_output=True, text=True,
+        out = subprocess.run([interpreter or python(), "-c", code, *REQUIRED_MODULES], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                              timeout=30, check=True).stdout.strip()
     except (OSError, subprocess.SubprocessError) as error:
         return [f"python ({error})"]
@@ -110,7 +110,7 @@ class PinConfigurator:
             self.log = []
             self.process = subprocess.Popen(
                 [python(), "run.py", "--host", self.host, "--port", str(self.port)], cwd=path, env=env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
             threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
             deadline = time.time() + timeout
             while time.time() < deadline:

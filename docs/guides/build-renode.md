@@ -1,6 +1,14 @@
 # Build Renode with custom cores
 
-embeddyn works with stock Renode ≥ 1.17 for most features. The xsession fork adds custom CPU cores and peripheral fixes (STM32 ADC `IADC`, STM32 timer PWM at CCR ≥ ARR) that the firmware examples rely on. Two builds exist.
+embeddyn works with stock Renode ≥ 1.17 for most features. The xsession fork adds custom CPU cores, peripheral fixes (STM32 ADC `IADC`, STM32 timer PWM at CCR ≥ ARR) and the board files embeddyn's own parts need (ek-lm3s2965, dspic30f5011, nucleo_l476rg, ...). Two builds exist.
+
+## Option 0 — the pinned fork, built in place (all platforms)
+
+```bash
+tools/renode/build-embeddyn.sh            # Linux, macOS, Windows (Git Bash/MSYS2)
+```
+
+This builds the `externals/renode` submodule (the `merge-renode-1.17.1` branch pinned in `.gitmodules`) with a user-local .NET 10 SDK and unpacks a self-contained portable Renode to `externals/renode/output/embeddyn-renode/`. embeddyn finds it by itself — `devboards.renode_executable()`, `run.sh` and `run.ps1` look there before PATH — so nothing needs to be exported. On Windows `packaging/install-renode-windows.ps1` runs the same script. `--force` rebuilds.
 
 ## Option A — the custom-cores branch (≤ 1.16 protocol)
 

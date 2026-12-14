@@ -146,3 +146,56 @@ def test_sysbus_float32_roundtrip(fake):
         assert adapter.step(0.001, 0.001, {"cal.target": 812.5}).outputs["cal.readback"] == 812.5
     finally:
         adapter.stop()
+
+
+def test_lm3s_overlay_merge_hoists_using_directives(tmp_path):
+    from embeddyn.mechatronics.adapters.renode import _merge_csharp_sources
+    first = tmp_path / "one.cs"
+    second = tmp_path / "two.cs"
+    first.write_text("using System;\nusing Antmicro.Renode.Core;\nnamespace A { class One {} }\n")
+    second.write_text("using System;\nusing System.Linq;\nnamespace B { class Two {} }\n")
+    merged = _merge_csharp_sources([first, second])
+    assert merged.startswith("using System;\nusing Antmicro.Renode.Core;\nusing System.Linq;")
+    assert merged.count("using System;") == 1
+    assert "namespace A" in merged and "namespace B" in merged
+
+
+def test_lm3s_overlay_prefix_only_for_stock_renode(tmp_path, monkeypatch):
+    import embeddyn.mechatronics.adapters.renode as renode_adapter
+
+    script = tmp_path / "ek_lm3s2965.resc"
+    script.write_text("machine LoadPlatformDescription @platforms/boards/ti/ek-lm3s2965.repl\n")
+    exe_dir = tmp_path / "stock" / "bin"
+    exe_dir.mkdir(parents=True)
+    exe = exe_dir / "renode.exe"
+    exe.write_text("")
+    (tmp_path / "stock" / "platforms" / "boards").mkdir(parents=True)
+    overlay = tmp_path / "overlay"
+    platform = overlay / renode_adapter.LM3S_PLATFORM
+    platform.parent.mkdir(parents=True)
+    platform.write_text("")
+    models = tmp_path / "lm3s-models.cs"
+    models.write_text("")
+
+    monkeypatch.setattr(renode_adapter, "renode_version", lambda executable: (1, 17, 1))
+    monkeypatch.setattr(renode_adapter, "_renode_overlay_root", lambda: overlay)
+    monkeypatch.setattr(renode_adapter, "_lm3s_overlay_source", lambda root: models)
+    prefix = renode_adapter._lm3s_overlay_prefix(script, str(exe))
+    assert prefix.startswith(f"path add @{overlay.as_posix()}; ")
+    assert f"include @{models.as_posix()};" in prefix
+
+    custom_platform = tmp_path / "stock" / renode_adapter.LM3S_PLATFORM
+    custom_platform.parent.mkdir(parents=True, exist_ok=True)
+    custom_platform.write_text("")
+    assert renode_adapter._lm3s_overlay_prefix(script, str(exe)) == ""
+
+
+def test_lm3s_overlay_rejects_too_old_stock_renode(tmp_path, monkeypatch):
+    import embeddyn.mechatronics.adapters.renode as renode_adapter
+
+    script = tmp_path / "ek_lm3s2965.resc"
+    script.write_text("machine LoadPlatformDescription @platforms/boards/ti/ek-lm3s2965.repl\n")
+    monkeypatch.setattr(renode_adapter, "_renode_install_root", lambda executable: tmp_path)
+    monkeypatch.setattr(renode_adapter, "renode_version", lambda executable: (1, 15, 3))
+    with pytest.raises(ValueError, match="need Renode 1.17"):
+        renode_adapter._lm3s_overlay_prefix(script, "renode")

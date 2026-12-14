@@ -198,6 +198,45 @@ def test_function_generator_waveforms():
         gen(waveform="noise")
 
 
+def test_workspace_services_autostart_in_the_background(monkeypatch):
+    from embeddyn.mechatronics.gui import harness, hdl, pins, uidesign
+
+    started = []
+
+    def fake(name):
+        class FakeService:
+            embedders = []
+
+            def start(self):
+                started.append(name)
+                return {"url": "http://127.0.0.1:1"}
+
+            def stop(self):
+                return True
+
+        return FakeService
+
+    monkeypatch.setattr(pins, "PinConfigurator", fake("pins"))
+    monkeypatch.setattr(hdl, "HdlDesigner", fake("hdl"))
+    monkeypatch.setattr(harness, "HarnessStudio", fake("harness"))
+    monkeypatch.setattr(uidesign, "UiDesigner", fake("uidesign"))
+    server = serve(None, "127.0.0.1", 0)
+    try:
+        port = server.server_address[1]
+        server.lab_state.autostart_workspace_services(port)
+        server.lab_state.autostart_workspace_services(port)              # one round only
+        deadline = time.monotonic() + 5
+        while (len(started) < 4 or len(server.lab_state.service_log) < 4) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert set(started) == {"pins", "hdl", "harness", "uidesign"}
+        origins = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
+        assert server.lab_state.harness.embedders == origins
+        assert server.lab_state.uidesign.embedders == origins
+        assert all(any(line.startswith(name + ": started") for line in server.lab_state.service_log) for name in started)
+    finally:
+        server.server_close()
+
+
 # -- HTTP API ------------------------------------------------------------------------------
 @pytest.fixture
 def lab():

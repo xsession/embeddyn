@@ -35,3 +35,18 @@ def test_zephyr_sdk_asset_per_host():
     assert zephyr_sdk_asset("0.17.0", "Linux", "x86_64") == "zephyr-sdk-0.17.0_linux-x86_64_minimal.tar.xz"
     assert zephyr_sdk_asset("0.17.0", "Darwin", "arm64") == "zephyr-sdk-0.17.0_macos-aarch64_minimal.tar.xz"
     assert zephyr_sdk_asset("0.17.0", "Windows", "AMD64") == "zephyr-sdk-0.17.0_windows-x86_64_minimal.7z"
+
+
+def test_renode_portable_asset_per_host():
+    from embeddyn.init import renode_portable_assets
+    linux = renode_portable_assets("1.15.0+20240414gitf47548cef", "Linux", "x86_64")
+    assert linux[0] == ("renode-1.15.0+20240414gitf47548cef.linux-portable-dotnet.tar.gz", "tar.gz")
+    arm = renode_portable_assets("1.15.0+20240414gitf47548cef", "Linux", "aarch64")
+    assert arm[0][1] == "tar.gz" and "linux-arm64-portable" in arm[0][0] and len(arm) == 2
+    assert renode_portable_assets("1.15.0+20240414gitf47548cef", "Windows", "AMD64") == [
+        ("renode-1.15.0+20240414gitf47548cef.windows-portable.zip", "zip"),
+        ("renode-latest.windows-portable.zip", "zip")]
+    assert renode_portable_assets("1.15.0+20240414gitf47548cef", "Darwin", "arm64") == [
+        ("renode-1.15.0+20240414gitf47548cef.osx-arm64-portable.dmg", "dmg"),
+        ("renode-latest.osx-arm64-portable.dmg", "dmg")]
+    assert renode_portable_assets("1.15.0+20240414gitf47548cef", "Darwin", "x86_64") == []

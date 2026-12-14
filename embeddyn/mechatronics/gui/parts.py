@@ -288,7 +288,7 @@ def _relative(value: str, root: Path) -> str:
     if not value or not os.path.isabs(value):
         return value
     try:
-        return os.path.relpath(value, root)
+        return Path(os.path.relpath(value, root)).as_posix()
     except ValueError:                       # another drive on Windows
         return value
 

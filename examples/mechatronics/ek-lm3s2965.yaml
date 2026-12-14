@@ -10,7 +10,7 @@ instances:
       machine: lm3s2965
       port: auto
       script: renode/devboards/ek_lm3s2965.resc
-      firmware: ek-lm3s2965/firmware/firmware.elf
+      firmware: firmware/devboards/bin/ek_lm3s2965.elf
       board: ek_lm3s2965
       variables:
         quantum: '0.00001'
