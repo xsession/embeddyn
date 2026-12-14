@@ -1,6 +1,8 @@
 """The sensor chips Renode has models for: their bus, usual I2C address and the physical values the Lab can set.
 
-``sensors.json`` is generated from the models' sources: ``python -m embeddyn.mechatronics.boardkit.sensors <renode>``."""
+``sensors.json`` is generated from the models' sources: ``python -m embeddyn.mechatronics.boardkit.sensors <renode>``. A
+model says itself what it is, with ``[Chip("LIS3DH", 0x18)]`` on the class (a third argument, ``"variant=LIS2DE"``, goes to the
+model) and ``[Measures("g", -16, 16)]`` on its properties. For models without them the names of the properties are read."""
 from __future__ import annotations
 
 import json
@@ -43,6 +45,54 @@ _SKIP = re.compile(r"Address|Threshold|Scale|Sensitiv|Default|Count|Width|Height
                    r"Frequency|Noise|Frame|Index|Depth|Capacity|ADCValue|Measurement", re.I)
 
 
+_CHIP = re.compile(r'\[Chip\("([^"]+)",\s*(0x[0-9A-Fa-f]+|\d+)(?:,\s*"([^"]*)")?\)\]')
+_MEASURES = re.compile(r'\[Measures\("([^"]*)",\s*([-\d.e+]+),\s*([-\d.e+]+)\)\]\s*public (?:virtual )?(?:double|decimal|int|bool) (\w+)([^\n]*(?:\n(?!\s*\[|\s*public )[^\n]*)*)')
+# where a quantity starts when the model does not say
+_START = {"Humidity": 45.0, "Temperature": 22.0}
+
+
+def snake(name: str) -> str:
+    """AccelerationX -> acceleration_x, PM25 -> pm25, the older models' AccelX and FieldX included."""
+    name = re.sub(r"^Accel(?=[XYZ]$)", "Acceleration", re.sub(r"^Gyro(?=[XYZ]$)", "AngularRate", re.sub(r"^Field(?=[XYZ]$)", "MagneticField", name)))
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", "_", name).lower()
+
+
+def _declared(source: str, classes: list[re.Match[str]], everything: dict[str, str]) -> list[dict[str, Any]]:
+    """The chips of the classes that carry [Chip]."""
+    found = []
+    for n, match in enumerate(classes):
+        attributes = source[classes[n - 1].end() if n else 0:match.start()].rpartition("}")[2]
+        chips = _CHIP.findall(attributes)
+        if not chips:
+            continue
+        body, seen, buses = "", set(), []
+        name: str | None = match[2]
+        while name in everything and name not in seen:         # the values and buses of its base classes are its own
+            seen.add(name)
+            bases, text = everything[name]
+            body += text
+            buses += [bus for bus, marker in (("i2c", "II2CPeripheral"), ("spi", "ISPIPeripheral")) if marker in bases]
+            name = re.match(r"\w+", bases)[0]
+        values = {}
+        for unit, low, high, prop, rest in _MEASURES.findall(body):
+            default = re.search(r"\}\s*=\s*(-?[\d.]+)", rest)
+            start = float(default[1]) if default else _START.get(prop, max(0.0, float(low)))
+            values.setdefault(snake(prop), [prop, unit, start, float(low), float(high), 1.0])
+        space = re.findall(r"namespace ([\w.]+)", source[:match.start()])[-1].removeprefix("Antmicro.Renode.Peripherals.")
+        constructor = (re.search(rf"public {match[2]}\(([^)]*)\)", source) or [""])[0]
+        for chip, address, arguments in chips:
+            number = int(address, 0)
+            speaks = [bus for bus in ("i2c", "spi") if bus in buses and (number or bus == "spi")]
+            if "spi" in speaks and number and "Transmit(" not in body.replace("This chip has no SPI port", "") and "SpiRead" not in body:
+                speaks.remove("spi")
+            row = {"chip": chip, "model": f"{space}.{match[2]}", "buses": speaks, "address": number or None, "values": values}
+            if arguments:
+                row["arguments"] = dict(pair.split("=", 1) for pair in arguments.split(","))
+            assert "IMachine" in constructor or not constructor, match[2]
+            found.append(row)
+    return found
+
+
 def describe(source: str) -> list[dict[str, Any]]:
     """The sensors a model's source file describes."""
     found = []
@@ -51,6 +101,8 @@ def describe(source: str) -> list[dict[str, Any]]:
     for match in classes:
         name, bases = match[2], match[3]
         buses = [bus for bus, marker in (("i2c", "II2CPeripheral"), ("spi", "ISPIPeripheral")) if marker in bases]
+        if _CHIP.search(source[classes[classes.index(match) - 1].end() if classes.index(match) else 0:match.start()].rpartition("}")[2]):
+            continue
         body, parent = bodies[name][1], re.match(r"\w+", bases)[0]
         if parent in bodies:                               # two dies of one package share a base class
             buses = buses or [bus for bus, marker in (("i2c", "II2CPeripheral"), ("spi", "ISPIPeripheral")) if marker in bodies[parent][0]]
@@ -103,10 +155,22 @@ def find(text: str) -> str | None:
     return best or None
 
 
-def generate(renode: Path) -> list[dict[str, Any]]:
-    folder = renode / "src" / "Infrastructure" / "src" / "Emulator" / "Peripherals" / "Peripherals" / "Sensors"
-    rows = [row for path in sorted(folder.rglob("*.cs")) for row in describe(path.read_text(encoding="utf-8-sig", errors="replace"))]
-    return sorted({row["chip"]: row for row in rows}.values(), key=lambda row: row["chip"])
+def generate(renode: Path | None, extra: list[Path] | None = None) -> list[dict[str, Any]]:
+    """The table out of Renode's sources; ``extra``: files outside of them."""
+    folder = (renode or Path()) / "src" / "Infrastructure" / "src" / "Emulator" / "Peripherals" / "Peripherals"
+    paths = [path for name in ("Sensors", "Parts") for path in sorted((folder / name).rglob("*.cs"))] if renode else []
+    sources = {path: path.read_text(encoding="utf-8-sig", errors="replace") for path in [*paths, *(extra or [])]}
+    classes = {path: list(re.finditer(r"public (?:sealed )?(abstract )?class (\w+)\s*:\s*([^\n{]+)", text)) for path, text in sources.items()}
+    everything: dict[str, tuple[str, str]] = {}
+    for path, found in classes.items():
+        for n, match in enumerate(found):
+            end = found[n + 1].start() if n + 1 < len(found) else len(sources[path])
+            everything.setdefault(match[2], (match[3], sources[path][match.end():end]))
+    declared = [row for path, text in sources.items() for row in _declared(text, classes[path], everything)]
+    if extra and not renode:
+        return declared
+    rows = {row["chip"]: row for path, text in sources.items() if path.is_relative_to(folder / "Sensors") for row in describe(text)}
+    return sorted({**rows, **{row["chip"]: row for row in declared}}.values(), key=lambda row: row["chip"])
 
 
 if __name__ == "__main__":

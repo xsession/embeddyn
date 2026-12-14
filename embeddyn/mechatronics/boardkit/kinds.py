@@ -431,7 +431,7 @@ def _sensor_chip(b: Wiring, p: PartView) -> None:
         inputs = {name: (list(row) + [1.0])[:6] for name, row in (p.raw.get("inputs") or {}).items()}
         if not re.match(r"^[A-Z][\w.]+$", model):
             raise PartError(f"{p.id}: choose the sensor, or name its Renode model")
-    _on_bus(b, p, model, buses, dc=False)
+    _on_bus(b, p, model, buses, dc=False, **(known.get("arguments", {}) if known else {}))
     for name, (prop, unit, value, low, high, scale) in inputs.items():
         # spec.py knows the model's full path once every part is on its bus
         b.knobs.append(Knob(f"{p.id}_{name}", f"set <{p.id}>.{prop}" + (f"*{scale:g}" if scale != 1.0 else ""), unit, value,
