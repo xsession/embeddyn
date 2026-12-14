@@ -85,6 +85,7 @@ boards = [                   # dev boards by name and from photos (embeddyn mech
     "pdfplumber>=0.10",
     "numpy>=1.24",
     "pillow>=10",
+    "scipy>=1.10",            # pcb_photo importer: ndimage + cKDTree
 ]
 mujoco = [
     "mujoco>=3.5",

@@ -456,7 +456,10 @@ class RenodeAdapter(SimulatorAdapter):
         self.script = script
         self.firmware = firmware
         self.variables = dict(variables or {})
-        self.executable = executable or os.environ.get("RENODE_BIN") or shutil.which("renode") or "renode"
+        if executable is None:
+            from ..devboards import renode_executable
+            executable = renode_executable()
+        self.executable = executable or "renode"
         self.renode_args = list(renode_args) if renode_args is not None else list(DEFAULT_RENODE_ARGS)
         self.server_name = server_name
         self.startup_timeout = float(startup_timeout)

@@ -316,6 +316,12 @@ def make_handler(state: LabState):
                 return self._send(401, LOGIN_PAGE, "text/html; charset=utf-8")
             self._json({"error": "this Lab needs its access token (open it as /?token=...)"}, 401)
 
+        def _refuse_origin(self) -> None:
+            # drain the request body first: answering with unread body bytes still
+            # in the socket makes Windows reset the connection before the reply lands
+            self._discard_body()
+            self._json({"error": "cross-origin request refused"}, 403)
+
         def _studio(self, method: str) -> None:
             """The Studio workspaces' API (/api/studio/...): see studio.py."""
             from .studio import Reply, StudioError
@@ -342,7 +348,7 @@ def make_handler(state: LabState):
             if not self._authorized():
                 return self._refuse()
             if not self._same_origin():
-                return self._json({"error": "cross-origin request refused"}, 403)
+                return self._refuse_origin()
             if self.path.startswith("/api/studio/"):
                 return self._studio("DELETE")
             self._json({"error": "not found"}, 404)
@@ -464,7 +470,7 @@ def make_handler(state: LabState):
             if not self._authorized():
                 return self._refuse()
             if not self._same_origin():
-                return self._json({"error": "cross-origin request refused"}, 403)
+                return self._refuse_origin()
             url = urlparse(self.path)
             if url.path.startswith("/api/studio/"):
                 return self._studio("POST")
