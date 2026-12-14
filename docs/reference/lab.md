@@ -64,6 +64,7 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **Debug probe** | OpenOCD Studio (`externals/openocd/gui`): adapters, targets, flash, memory, registers, run control. See [Debug probe and FPGA loader workspaces](#debug-probe-and-fpga-loader-workspaces) |
 | **FPGA loader** | openFPGALoader Control Center (`externals/openFPGALoader/gui`): programmers, chain detection, SRAM and flash loads. Same section |
 | **Mechanical** | SolidCraft (`externals/solidcraft`): parametric 3-D CAD with assemblies and a Multiphysics workspace; designs, their mass and studies, exports for the other engines. See [Mechanical workspace](#mechanical-workspace) |
+| **States** | CHSM (`externals/chsm`): state machines as a drawing and a linear statechart, with checks, simulation, code and a live view of the run. See [States workspace](#states-workspace) |
 | **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
 | **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
@@ -317,6 +318,55 @@ operator panel, or the screens of a display firmware. It starts on `~/.local/sha
 
 The API: `GET /api/uidesign`, `POST /api/uidesign/start`, `stop` and `open` with `{folder}`. A designer older than
 the one that knows `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the workspace then offers **⧉ Window**.
+
+## States workspace
+
+!!! info "The tool itself"
+    What the editor can do, its code generators and its use with cortex-debug: [CHSM](../tools/chsm.md).
+
+State machines as a drawing and as a linear statechart (the `externals/chsm` submodule; `CHSM_HOME` names another
+checkout). The editor runs in the Lab's own process: it needs no build and starts with the workspace. Drawings are kept
+in `~/.local/share/embeddyn/states` (`EMBEDDYN_STATES_HOME`); the examples, the private libraries and the folder the Lab
+was started in are in the file dialog too.
+
+![The States workspace follows emulated firmware, with the heat map](../images/lab-states.png)
+
+**Follow the run** shows where the firmware of the latest run is: the active states, each transition as a moving dot, and
+a heat map of recent or average activity, in simulated time. A new run is followed by itself. Two sources on the **Live**
+tab belong to the Lab:
+
+| Source | What it needs |
+|---|---|
+| Run of this Lab: serial text | the program writes `@oven off TOAST toasting` for each event; C from CHSM does with `-DOVEN_TRACE` |
+| Run of this Lab: state variable in memory | nothing in the program: the name of the variable. Read after every step of the co-simulation; no signals |
+
+Switch on *A click on a transition sends its event to the system* and a click writes `@oven TOAST` to the UART; the
+generated `oven_command()` takes it.
+
+**Add to the schematic** makes the drawing a part that runs without firmware, beside it or in its place:
+
+```yaml
+model:
+  domain: firmware
+  model: statecharts/oven.html
+  options:
+    backend: python
+    max_step: 1.0
+    parameters: {tick: TICK, period: 0.01}        # the signal TICK every 10 ms
+    inputs: {TOAST: user.toast, DOOR_OPEN: user.door}
+    outputs: {heater: oven.heater, state: oven.state}
+    events: {trace: oven.trace}
+```
+
+Inputs are its signals (sent when the input rises above 0.5), the guards without C in the drawing, and the variables that
+its C does not write. Outputs are `state` (its number in the generated code), `in_<state>` for each state, and the
+variables that its C writes.
+
+The example `oven-states-l476.yaml` runs the same oven twice, as generated C on an emulated STM32L476 and as the drawing.
+Build the firmware first: `make -C examples/mechatronics/statecharts/oven-l476`.
+
+The API: `GET /chsm/` (the page), `GET /chsm/api/events` (server-sent events), `POST /chsm/api/<name>` (the methods of
+`Service` in `externals/chsm/chsm/service.py`) and `POST /api/states/part` with `{path, id, root}`.
 
 ## Wokwi projects
 

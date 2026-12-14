@@ -1,0 +1,5 @@
+// The STM32L476 of the RC servo example, at the clock this program leaves as it is: MSI, 4 MHz.
+using "../../renode/stm32l476-servo.repl"
+
+nvic:
+    systickFrequency: 4000000

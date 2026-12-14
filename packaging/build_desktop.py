@@ -49,6 +49,9 @@ def main() -> int:
     pins = stage_pin_configurator(stage)
     if pins:
         data.append((pins, "externals/pin_configurator"))
+    chsm = ROOT / "externals" / "chsm" / "chsm"          # the States workspace: only the Python package
+    if chsm.is_dir():
+        data.append((chsm, "externals/chsm/chsm"))
     for source, _ in data:
         if not source.is_dir():
             raise FileNotFoundError(f"Required resource directory is missing: {source}")

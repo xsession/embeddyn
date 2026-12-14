@@ -78,6 +78,7 @@
   <button data-ws="loader" title="FPGA loader: program FPGAs and their flash (openFPGALoader Control Center)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="14" height="11"/><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M8 16h2M14 16h2"/></svg></button>
   <button data-ws="harness" title="Harness: wiring harness editor (RouteCore)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="5" height="14"/><rect x="17" y="8" width="5" height="8"/><path d="M7 8h4c2 0 2 2 4 2h2M7 12h10M7 16h4c2 0 2-2 4-2h2"/></svg></button>
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+  <button data-ws="states" title="States: state machines as a drawing and a linear statechart; checks, simulation, code, live from a run or a board (CHSM)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="8" height="6" rx="1.6"/><rect x="13" y="14.5" width="8" height="6" rx="1.6"/><path d="M7 9.5v8h6M11 6.5h6v8"/><path d="m11.2 15.7 1.8 1.8-1.8 1.8M15.2 12.7l1.8 1.8 1.8-1.8"/></svg></button>
   <button data-ws="uidesign" title="UI: visual designer for operator panels and display screens (Universal UI Designer)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 8h18M7 12h6M7 15h3M16 11v5"/><path d="M9 21h6"/></svg></button>
   <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
@@ -793,6 +794,19 @@
     </section>
   </div>
 </div>
+<div class="workspace" id="ws-states" aria-label="State machines">
+  <div class="ws-toolbar">
+    <b>States</b><span id="st-file" class="small"></span>
+    <span class="spacer"></span>
+    <button id="st-part" title="Run this machine as a part of the schematic: its signals and guards are inputs, its states and variables outputs">Add to the schematic</button>
+    <button id="st-live" title="Show where the firmware of the latest run is in this machine">Follow the run</button>
+    <button id="st-window" title="Open the editor in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="st-body">
+    <iframe id="states-frame" title="State machine editor" src="about:blank"></iframe>
+    <div id="st-empty" class="pins-empty hidden"><div></div></div>
+  </div>
+</div>
 <div class="workspace" id="ws-uidesign" aria-label="UI designer">
   <div class="ws-toolbar">
     <b>UI</b><span id="ui-state" class="pill">—</span><span id="ui-version" class="small"></span>
@@ -915,6 +929,7 @@
 <script type="module" src="/harness.js"></script>
 <script type="module" src="/programmers.js"></script>
 <script type="module" src="/mechanical.js"></script>
+<script type="module" src="/states.js"></script>
 <script type="module" src="/uidesign.js"></script>
 </body>
 </html>

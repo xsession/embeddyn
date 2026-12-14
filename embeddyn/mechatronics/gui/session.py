@@ -6,7 +6,8 @@ import threading
 import time
 import traceback
 import uuid
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
 
 from .document import controls, project_from_graph
 
@@ -42,6 +43,8 @@ class RunSession:
         self._stop = threading.Event()
         self._orchestrator = None
         self._sound = None
+        self._watches: dict[int, tuple] = {}
+        self._watch_count = 0
         self._thread = threading.Thread(target=self._run, name=f"embeddyn-lab-{self.id}", daemon=True)
 
     # control ---------------------------------------------------------------
@@ -106,6 +109,38 @@ class RunSession:
                                     "payload": text, "source": "lab"})
             return {"instance": name, "bytes": count}
         raise LookupError(f"no UART publishes {signal}")
+
+    def _microcontroller(self, instance: str = "") -> Any:
+        for name, adapter in (self._orchestrator.adapters.items() if self._orchestrator else ()):
+            if hasattr(adapter, "read_memory") and instance in ("", name):
+                return adapter
+        raise LookupError(f"the run has no microcontroller {instance} whose memory can be read".replace("  ", " "))
+
+    def firmware(self, instance: str = "") -> str:
+        """The program file of a Renode instance of this run."""
+        for spec in project_from_graph(self.graph).simulator_instances().items():
+            options = spec[1].options
+            if options.get("backend") == "renode" and instance in ("", spec[0]) and options.get("firmware"):
+                path = Path(str(options["firmware"]))
+                return str(path if path.is_absolute() else Path(str(self.graph.get("root") or ".")) / path)
+        raise LookupError("the run has no firmware")
+
+    def watch(self, instance: str, address: int, size: int, seen: Callable[[float, int], None]) -> int:
+        """Call ``seen(time, value)`` after every step with what is in the memory of a microcontroller; a number for ``unwatch``."""
+        self._watch_count += 1
+        self._watches[self._watch_count] = (instance, address, size, seen)
+        return self._watch_count
+
+    def unwatch(self, number: int) -> None:
+        self._watches.pop(number, None)
+
+    def _pump_watches(self, now: float) -> None:
+        for number, (instance, address, size, seen) in list(self._watches.items()):
+            try:
+                seen(now, self._microcontroller(instance).read_memory(address, size))
+            except (LookupError, OSError, RuntimeError, ValueError) as error:
+                self._watches.pop(number, None)
+                self.log.append(f"memory at {address:#x}: {error}")
 
     def display_png(self, signal: str) -> bytes | None:
         """The latest frame of the display that publishes `signal` (a Renode `displays` binding), as PNG.
@@ -252,6 +287,8 @@ class RunSession:
                 self._emit(row)
                 sound.step(self.forced)
                 self._pump_injections(float(row["time"]))
+                if self._watches:
+                    self._pump_watches(float(row["time"]))
                 if self._stop.is_set():
                     break
                 if not self._resume.is_set():

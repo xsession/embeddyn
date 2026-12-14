@@ -50,7 +50,7 @@ jobs:
           echo "prerelease=$(python tools/release.py version --prerelease)" >> "$GITHUB_OUTPUT"
       - name: Lab and deployment tests
         run: |
-          git submodule update --init --depth 1 externals/pin_configurator || true
+          git submodule update --init --depth 1 externals/pin_configurator externals/chsm || true
           python -m pip install -e '.[studio,pins,test]'
           python -m pytest -q tests/mechatronics/test_gui.py tests/mechatronics/test_builder_studio.py \
             tests/mechatronics/test_pins.py tests/local/test_deploy.py tests/local/test_vscode_backend.py
@@ -79,7 +79,7 @@ jobs:
         with:
           ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
-      - run: git submodule update --init --depth 1 externals/pin_configurator
+      - run: git submodule update --init --depth 1 externals/pin_configurator externals/chsm
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
@@ -108,7 +108,7 @@ jobs:
         with:
           ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
-      - run: git submodule update --init --depth 1 externals/pin_configurator
+      - run: git submodule update --init --depth 1 externals/pin_configurator externals/chsm
       - name: Build and push
         env:
           GH_TOKEN: ${{ github.token }}

@@ -39,7 +39,7 @@ jobs:
 
       - name: Fetch the pin configurator
         shell: bash
-        run: git submodule update --init --depth 1 externals/pin_configurator || echo "::warning::no pin configurator"
+        run: git submodule update --init --depth 1 externals/pin_configurator externals/chsm || echo "::warning::no pin configurator"
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7

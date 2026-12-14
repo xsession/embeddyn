@@ -109,7 +109,12 @@ export async function addPart(partId, x, y) {
   const base = partId.startsWith('devboard_') ? part?.template?.options?.machine : PART_BASE[partId];
   const id = uniqueNodeId(base || partId.replace(/^scene_/, ''));
   const result = await api('instantiate', { part: partId, id, root: state.graph.root, signals: state.graph.signals });
-  const node = result.node;
+  return placeNode(result, x, y, part?.name || partId, part);
+}
+
+/** A node that the server made, with what belongs to it, at a place of the schematic. */
+export async function placeNode(result, x, y, name, part = null) {
+  const { node } = result, { id } = node;
   node.x = Math.round(x / 10) * 10; node.y = Math.round(y / 10) * 10;
   node.label = id;
   Object.assign(state.graph.signals, result.signals);
@@ -122,12 +127,12 @@ export async function addPart(partId, x, y) {
     state.graph.nodes.push(extra);
   }
   state.selection = { type: 'node', id: node.id };
-  if (result.companions?.length || node.ports.some((p) => p.kind === 'event' && p.signal)) await regraph();
+  if (part?.category === 'Dev boards' || result.companions?.length || node.ports.some((p) => p.kind === 'event' && p.signal)) await regraph();
   else markDirty();
   // a new project stops after 2 s: too short for a board to press buttons on
   const endless = result.companions?.some((c) => c.part === 'board_panel') && state.graph.duration_seconds <= 2 && state.graph.step_seconds <= 0.001;
   if (endless) { state.graph.duration_seconds = 3600; state.graph.step_seconds = 0.01; markDirty(); }
-  toast(`Added ${part?.name || partId} as ${id}${endless ? '; the project now runs until you stop it' : ''}`);
+  toast(`Added ${name} as ${id}${endless ? '; the project now runs until you stop it' : ''}`);
   return node;
 }
 

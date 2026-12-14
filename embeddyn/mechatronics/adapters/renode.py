@@ -627,6 +627,12 @@ class RenodeAdapter(SimulatorAdapter):
     def _bus_bytes(self, address: int, count: int) -> bytes:
         return self.client.bus_read_bytes(self.machine or "", address, count)
 
+    def read_memory(self, address: int, size: int) -> int:
+        """An unsigned number of 1, 2 or 4 bytes, read from the bus between two steps."""
+        if self.client is None:
+            raise RuntimeError("Renode adapter is not started")
+        return self.client.bus_read(self.machine or "", address, size)
+
     def display_png(self, name_or_signal: str) -> bytes | None:
         """The latest frame of a display binding (by name or signal) as PNG, or None before the first frame."""
         for display in self.displays:

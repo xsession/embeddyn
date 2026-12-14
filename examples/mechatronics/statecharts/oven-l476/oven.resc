@@ -1,0 +1,12 @@
+# The oven on an STM32L476. Embeddyn advances the time: no `start` here.
+mach create "l476"
+machine LoadPlatformDescription $ORIGIN/oven.repl
+$bin?=$ORIGIN/../oven-l476.elf
+macro reset
+"""
+    sysbus LoadELF $bin
+"""
+runMacro $reset
+logLevel 3 sysbus
+$quantum?="0.0001"
+emulation SetGlobalQuantum $quantum

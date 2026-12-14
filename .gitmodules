@@ -24,3 +24,7 @@
 	path = externals/solidcraft
 	url = ../solidcraft.git
 	shallow = true
+[submodule "externals/chsm"]
+	path = externals/chsm
+	url = ../chsm.git
+	branch = merge-upstream

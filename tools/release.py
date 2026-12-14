@@ -142,6 +142,10 @@ def server_archive(root: Path = ROOT, output: Path | None = None) -> Path:
         else:
             print("note: externals/pin_configurator is not checked out; the archive has no pin configurator",
                   file=sys.stderr)
+        chsm = root / "externals" / "chsm" / "chsm"      # the States workspace: only the Python package
+        if chsm.is_dir():
+            for file in _files(chsm, ["."], SKIP):
+                archive.add(chsm / file, arcname=f"{name}/externals/chsm/chsm/{file}")
     return target
 
 

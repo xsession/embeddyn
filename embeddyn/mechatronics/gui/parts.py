@@ -293,7 +293,14 @@ def _relative(value: str, root: Path) -> str:
         return value
 
 
-def instantiate_part(part_id: str, node_id: str, root: Path, signals: dict[str, Any] | None = None) -> dict[str, Any]:
+def state_machine_part(path: Path) -> dict[str, Any]:
+    """A drawing of the States workspace as a part (statechart/plant.py); it reports its states on a trace topic."""
+    part = _plant_part(str(path), "state_machine", path.stem, "Controllers", "firmware", "chip", "", {"trace": "trace"})
+    part["template"]["options"]["max_step"] = 1.0
+    return part
+
+
+def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, signals: dict[str, Any] | None = None) -> dict[str, Any]:
     """A schematic node for `part_id` named `node_id`, plus the signals it creates.
 
     Python plant outputs get signals ``<node>.<output>`` right away; inputs stay
@@ -302,10 +309,13 @@ def instantiate_part(part_id: str, node_id: str, root: Path, signals: dict[str, 
     from .document import instance_ports, valid_node_id
     if not valid_node_id(node_id):
         raise ValueError(f"invalid part name {node_id!r}: use letters, digits and _ (start with a letter)")
-    parts = {part["id"]: part for part in part_library()}
-    if part_id not in parts:
-        raise KeyError(part_id)
-    part = parts[part_id]
+    if isinstance(part_id, dict):                # a part that is not in the library: state_machine_part()
+        part, part_id = part_id, part_id["id"]
+    else:
+        parts = {part["id"]: part for part in part_library()}
+        if part_id not in parts:
+            raise KeyError(part_id)
+        part = parts[part_id]
     new_signals: dict[str, Any] = {}
     node: dict[str, Any] = {"id": node_id, "kind": part["kind"], "part": part_id, "label": node_id,
                             "icon": part.get("icon", "box"), "x": 0, "y": 0}
@@ -327,6 +337,9 @@ def instantiate_part(part_id: str, node_id: str, root: Path, signals: dict[str, 
                     new_signals[name] = {"domain": spec["domain"], "unit": port["unit"], "initial": 0.0}
             if part_id == "rc_servo":           # the pot reads mid-rail at 0 deg
                 new_signals[f"{node_id}.feedback_voltage"]["initial"] = 1.65
+        if part_id == "state_machine":
+            options["events"] = {"trace": f"{node_id}.trace"}
+            new_signals[f"{node_id}.trace"] = {"domain": spec["domain"], "kind": "event"}
         companions: list[dict[str, Any]] = []
         if part.get("category") == "Dev boards":
             # a whole board: its bindings, console and signals, and the LEDs, buttons and console monitor wired

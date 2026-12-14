@@ -14,6 +14,7 @@ flowchart TB
     HAR[Harness]
     MECH[Mechanical]
     UI[UI]
+    ST[States]
     EMU[Emulation]
   end
   PINS --- PC[pin_configurator]
@@ -29,6 +30,7 @@ flowchart TB
   EMU --- OCD[openocd]
   OCD --- CD[cortex-debug and debug views]
   EMU --- RN[renode]
+  ST --- CH[chsm]
 ```
 
 | Tool | Submodule | Lab workspace | What it is for | Runs on |
@@ -41,6 +43,7 @@ flowchart TB
 | [SolidCraft](solidcraft.md) | `externals/solidcraft` | Mechanical | parametric 3-D CAD; exports to MuJoCo, Webots, FEM | Rust |
 | [SolidCraft Multiphysics](solidcraft-multiphysics.md) | (same) | Mechanical | airflow, heat, natural convection, dust in the design | Rust + `cfd-solve` |
 | [Universal UI Designer](ui-designer.md) | `externals/astro_ui_designer` | UI | operator panels and display screens (web, Qt, Python, LVGL) | Node 22+ |
+| [CHSM](chsm.md) | `externals/chsm` | States | hierarchical state machines: drawing and linear view, checks, simulation, code in ten languages, live view, cortex-debug | Python |
 | [OpenOCD](openocd.md) | `externals/openocd` (with its own submodules) | Emulation, debug launches | hardware debug and programming, TI C2000/MSPM0, Microchip PICkit/ICD, dsPIC30F | C |
 
 Renode, the emulator itself, is the `externals/renode` submodule; see [Build Renode with custom
@@ -51,7 +54,7 @@ cores](../guides/build-renode.md) and the [Renode adapter](../reference/renode.m
 The submodules are optional: each Lab workspace says what it is missing and works without the others.
 
 ```bash
-git submodule update --init externals/pin_configurator externals/route_core      # only the ones you need
+git submodule update --init externals/pin_configurator externals/chsm            # only the ones you need
 git submodule update --init --recursive externals/openocd                        # OpenOCD with its submodules
 ```
 

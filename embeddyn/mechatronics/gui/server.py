@@ -111,6 +111,7 @@ class LabState:
         self.harness: Any = None                     # the RouteCore process (Harness workspace)
         self.mechanical: Any = None                  # SolidCraft: designs, CLI and window (Mechanical workspace)
         self.uidesign: Any = None                    # the UI designer process (UI workspace)
+        self._states: Any = None                     # CHSM's editor (States workspace), in this process
         self.programmers: dict[str, Any] = {}        # OpenOCD Studio and openFPGALoader Control Center processes
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
 
@@ -128,6 +129,19 @@ class LabState:
                 from .studio import Studio
                 self._studio = Studio()
             return self._studio
+
+    def states(self) -> Any:
+        """The service behind the state machine editor (statechart/live.py)."""
+        with self.lock:
+            if self._states is None:
+                from ..statechart.live import make_service
+                roots = [EXAMPLES / "statecharts", *(Path(lib["path"]) for lib in _library_list() if lib.get("path")), Path.cwd()]
+                self._states = make_service(self.latest_session, roots)
+            return self._states
+
+    def latest_session(self) -> RunSession | None:
+        runs = [s for s in list(self.sessions.values()) if isinstance(s, RunSession)]
+        return runs[-1] if runs else None
 
     def session(self, session_id: str) -> RunSession:
         try:
@@ -155,6 +169,8 @@ class LabState:
             self._live.stop()
         if self._studio is not None:
             self._studio.close()
+        if self._states is not None:
+            self._states.close()
         if self.pins is not None:
             self.pins.stop()
         if self.hdl is not None:
@@ -372,6 +388,8 @@ def make_handler(state: LabState):
                     session = state.session(query.get("session", ""))
                     return self._send(200, session.csv().encode(), "text/csv",
                                       {"Content-Disposition": f'attachment; filename="run-{session.id}.csv"'})
+                if url.path.startswith("/chsm/"):
+                    return self._states_get(url.path.removeprefix("/chsm/"))
                 return self._static(url.path)
             except LookupError as error:
                 self._json({"error": str(error)}, 404)
@@ -386,6 +404,8 @@ def make_handler(state: LabState):
             url = urlparse(self.path)
             if url.path.startswith("/api/studio/"):
                 return self._studio("POST")
+            if url.path.startswith("/chsm/api/"):
+                return self._states_post(url.path.removeprefix("/chsm/api/"))
             try:
                 body = self._body()
                 handler = getattr(self, "_post_" + url.path.removeprefix("/api/").replace("/", "_"), None)
@@ -559,6 +579,48 @@ def make_handler(state: LabState):
             result = self._mechanical_do(lambda: self._mechanical().request(str(body.get("method") or ""),
                                                                             body.get("params") or {}))
             return {"result": result}
+
+        # state machines: the page and the service of externals/chsm, under /chsm/ ------------------------------
+        def _states_get(self, name: str) -> None:
+            from ..statechart import Missing
+            try:
+                service = state.states()
+            except Missing as error:
+                return self._json({"error": str(error)}, 404)
+            if name == "api/events":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.close_connection = True
+                events = service.events()
+                try:
+                    for batch in events:
+                        self.wfile.write(f"data: {json.dumps(batch)}\n\n".encode() if batch else b": still here\n\n")
+                        self.wfile.flush()
+                except OSError:
+                    return None
+                finally:
+                    events.close()
+            found = service.page(name)
+            return self._send(200, *found) if found else self._json({"error": "not found"}, 404)
+
+        def _states_post(self, name: str) -> None:
+            from ..statechart import Missing, library
+            try:
+                return self._json(state.states().call(name, self._body()))
+            except (Missing, ValueError) as error:
+                return self._json({"error": str(error)}, 400)
+            except Exception as error:                 # noqa: BLE001
+                told = isinstance(error, library().service.ServiceError)
+                return self._json({"error": str(error) if told else f"{type(error).__name__}: {error}"}, 400 if told else 500)
+
+        def _post_states_part(self, body: dict[str, Any]) -> dict[str, Any]:
+            """A drawing as a node of the schematic; its path is kept relative to the project where it can be."""
+            from .parts import state_machine_part
+            path = state.states()._path(str(body["path"]))
+            return instantiate_part(state_machine_part(path), str(body["id"]), Path(str(body.get("root") or os.getcwd())),
+                                    dict(body.get("signals") or {}))
 
         def _uidesign(self) -> Any:
             from .uidesign import UiDesigner

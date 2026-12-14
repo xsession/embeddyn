@@ -1,0 +1,78 @@
+name: oven-states-stm32l476
+step_seconds: 0.005
+duration_seconds: 12
+metadata:
+  description: >
+    A toaster oven twice: as C that CHSM wrote from the drawing statecharts/oven.html, running on an emulated STM32L476,
+    and as the drawing itself, without firmware. Both get the same buttons and door. Open the drawing in the States
+    workspace and press "Follow the run" to watch the states of the firmware.
+    Build the firmware first: make -C examples/mechatronics/statecharts/oven-l476
+  gui:
+    nodes:
+      - id: console
+        kind: instrument
+        part: serial_monitor
+        label: USART2 console
+        icon: terminal
+        settings: {line_end: CRLF}
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: mcu.console}
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: all, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: mcu.heater, B: model.heater, C: mcu.lamp, D: user.door}
+
+instances:
+  mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      script: statecharts/oven-l476/oven.resc
+      firmware: statecharts/oven-l476.elf
+      machine: l476
+      port: 21242
+      bindings: statecharts/oven-l476/bindings.yaml
+      variables: {quantum: "0.0001"}
+      log: ../../.embeddyn/renode-oven-states.log
+      uarts:
+        - {name: console, peripheral: sysbus.usart2, signal: mcu.console}
+  model:
+    domain: firmware
+    model: statecharts/oven.html
+    options:
+      backend: python
+      max_step: 1.0
+      parameters: {tick: TICK, period: 0.01}
+      inputs: {TOAST: user.toast, BAKE: user.bake, DOOR_OPEN: user.door, DOOR_CLOSE: user.door_closed}
+      outputs: {state: model.state, heater: model.heater, lamp: model.lamp, left: model.left}
+      events: {trace: model.trace}
+  user:
+    domain: environment
+    model: statecharts/oven-l476/buttons.csv
+    options:
+      backend: replay
+      columns: {toast: user.toast, bake: user.bake, door: user.door, door_closed: user.door_closed}
+
+signals:
+  user.toast: {domain: environment, initial: 0.0}
+  user.bake: {domain: environment, initial: 0.0}
+  user.door: {domain: environment, initial: 0.0}
+  user.door_closed: {domain: environment, initial: 1.0}
+  mcu.heater: {domain: firmware, initial: 0.0}
+  mcu.lamp: {domain: firmware, initial: 0.0}
+  mcu.console: {domain: firmware, kind: event}
+  model.state: {domain: firmware, initial: 0.0}
+  model.heater: {domain: firmware, initial: 0.0}
+  model.lamp: {domain: firmware, initial: 0.0}
+  model.left: {domain: firmware, initial: 0.0}
+  model.trace: {domain: firmware, kind: event}
+
+metrics:
+  firmware_heats: {type: stats, signal: mcu.heater}
+  drawing_heats: {type: stats, signal: model.heater}

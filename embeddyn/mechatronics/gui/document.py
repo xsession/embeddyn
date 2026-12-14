@@ -182,19 +182,21 @@ def _event_ports(spec: dict[str, Any], root: Path) -> list[dict[str, Any]]:
     """Event pins of a python plant: its declared event ports plus the mapped ones."""
     options = spec.get("options") or {}
     published, subscribed = dict(options.get("events") or {}), dict(options.get("subscribe") or {})
-    outs, ins = list(published), list(subscribed)
+    outs, ins, text = list(published), list(subscribed), ()
     if spec.get("model"):
         try:
             from ..adapters.python_model import load_plant_class
             cls = load_plant_class(str(spec["model"]), root)
+            text = getattr(cls, "text_outputs", ())       # lines for a serial monitor, like the console of a UART
             outs = [*getattr(cls, "event_outputs", ()), *[n for n in published if n not in getattr(cls, "event_outputs", ())]]
             ins = [*getattr(cls, "event_inputs", ()), *[n for n in subscribed if n not in getattr(cls, "event_inputs", ())]]
         except Exception:            # noqa: BLE001
             pass
     ports = [{"name": f"event:{n}", "direction": "in", "signal": subscribed.get(n), "kind": "event", "event": n,
               "mappable": False, "unit": "", "label": f"event input {n}"} for n in ins]
-    ports += [{"name": f"event:{n}", "direction": "out", "signal": published.get(n), "kind": "event", "event": n,
-               "mappable": False, "unit": "", "label": f"event output {n}"} for n in outs]
+    ports += [{"name": f"uart:{n}" if n in text else f"event:{n}", "direction": "out", "signal": published.get(n),
+               "kind": "event", "event": n, "mappable": False, "unit": "",
+               "label": n if n in text else f"event output {n}"} for n in outs]
     return ports
 
 

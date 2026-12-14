@@ -39,7 +39,11 @@ from .base import SimulatorAdapter, StepResult
 
 
 def load_plant_class(reference: str, root: Path | None = None) -> type:
-    """`package.module:Class` or `path/to/file.py:Class` (relative to the project)."""
+    """`package.module:Class` or `path/to/file.py:Class` (relative to the project), or the drawing of a state machine."""
+    if reference.endswith((".html", ".qmodel")):
+        from ..statechart.plant import plant_class
+        path = Path(reference)
+        return plant_class(path if path.is_absolute() or root is None else (root / path).resolve())
     if ":" not in reference:
         raise ValueError(f"plant model {reference!r} must be 'module:Class' or 'file.py:Class'")
     location, class_name = reference.rsplit(":", 1)

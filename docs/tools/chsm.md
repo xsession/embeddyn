@@ -1,0 +1,46 @@
+# CHSM: state machines
+
+**Submodule** `externals/chsm` · **Lab workspace** States · **Language** Python, JavaScript (no build step) ·
+**Licence** see its `LICENSE`
+
+CHSM draws hierarchical state machines, checks and simulates them, writes their code and shows where a running one is.
+One machine has two views, side by side, and both can be edited: the **drawing**, and the **linear statechart**, an
+outline in which each state is a rail and each transition an arrow at its side.
+
+![The States workspace follows emulated firmware, with the heat map](../images/lab-states.png)
+
+## What it does
+
+| | |
+|---|---|
+| **Draw** | states in states, initial states, guards, entry and exit actions, internal events; undo, automatic layout; on a phone too |
+| **Check** | states that are never reached, missing initial states, transitions without a signal, undeclared functions |
+| **Simulate** | runs the C written in the drawing. **Click on a transition to take it**; what can be taken stands out |
+| **Generate** | C, CRF C, C++, Python, Rust, C#, TypeScript, JavaScript, Verilog, VHDL; one Jinja template each |
+| **Live** | the state, the movement and a heat map of a real or emulated system |
+| **Exchange** | QModel files of QP/QM, both ways |
+
+On the command line, from its folder: `python -m chsm edit oven.html`, `generate`, `check`, `convert`.
+
+## In a debug session
+
+`externals/chsm/vscode-debug` is a VS Code extension that follows the machine while you debug with cortex-debug: the
+state after every step, while the program runs through Live Watch, or every event from the text of an emulated UART.
+
+![cortex-debug on emulated firmware, with the state machine beside the code](../images/chsm-cortex-debug.png)
+
+```json
+"chsm.debug.machines": [{ "drawing": "oven.html", "variable": "oven", "trace": "localhost:3456" }]
+```
+
+For firmware in Renode use `trace`, with `emulation CreateServerSocketTerminal 3456 "term" false` and
+`connector Connect sysbus.usart2 term` in the script: Renode's GDB server takes one client, so there is no Live Watch.
+A click on a transition calls the paused program, or sends the event to it while it runs. Its
+`vscode-debug/README.md` says how to install it.
+
+## How embeddyn uses it
+
+- The [States workspace](../reference/lab.md#states-workspace) serves the editor from the Lab's own process and adds two
+  live sources: the text of a run, and a variable in the memory of an emulated microcontroller.
+- A drawing is a part of a co-simulation: `model: statecharts/oven.html` with the `python` backend.
+- Code: `embeddyn/mechatronics/statechart/`. Example: `examples/mechatronics/oven-states-l476.yaml`.

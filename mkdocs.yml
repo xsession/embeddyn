@@ -185,6 +185,7 @@ nav:
       - SolidCraft CAD: tools/solidcraft.md
       - SolidCraft Multiphysics: tools/solidcraft-multiphysics.md
       - Universal UI Designer: tools/ui-designer.md
+      - CHSM state machines: tools/chsm.md
       - OpenOCD and debug extensions: tools/openocd.md
   - Platform:
       - user/README.md
