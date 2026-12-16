@@ -11,10 +11,12 @@ Where each one comes from:
 * OpenOCD Studio: ``$OPENOCD_GUI_HOME`` (a built ``gui`` folder), else ``externals/openocd/gui`` of this checkout.
   It needs ``dist/index.html`` and ``dist-electron/server.mjs`` (``npm ci && npm run build``). The Tcl scripts it
   lists come from ``$OPENOCD_SCRIPTS``, else the submodule's ``tcl`` folder; ``openocd`` itself from
-  ``$OPENOCD_BIN``, else the path.
+  ``$OPENOCD_BIN``, else the path, else the prebuilt binary the submodule carries in ``artifacts`` (the server is
+  told about it through ``OPENOCD_BIN``).
 * openFPGALoader Control Center: ``$OPENFPGALOADER_GUI_HOME``, else ``externals/openFPGALoader/gui``. It needs
   ``dist/public/index.html`` and ``dist/electron-backend/server.mjs``. The tool: ``$OPENFPGALOADER_EXECUTABLE``,
-  else a build in the submodule, the OSS CAD Suite (``$OSS_CAD_SUITE_ROOT``) or the path. Uploaded images and its
+  else the GUI's ``runtime`` folder (``npm run sync:runtime`` copies or builds one there), a build in the
+  submodule, the OSS CAD Suite (``$OSS_CAD_SUITE_ROOT``) or the path. Uploaded images and its
   settings go to ``~/.local/share/embeddyn/openfpgaloader``.
 
 A link may carry a choice into a page: :meth:`Tool.link` adds ``target=``, ``interface=``, ``board=`` (OpenOCD) or
@@ -26,6 +28,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -39,6 +42,16 @@ from .pins import _free_port
 ROOT = Path(__file__).resolve().parents[3]
 BUILD = "npm ci && npm run build"
 NODE_MINIMUM = 20
+EXE_SUFFIX = ".exe" if sys.platform == "win32" else ""
+
+
+def _exe(candidates: list[Path]) -> Path | None:
+    """The first existing executable: each candidate is tried as written and with the platform suffix."""
+    for candidate in candidates:
+        for variant in (candidate, Path(str(candidate) + EXE_SUFFIX)):
+            if variant.is_file():
+                return variant
+    return None
 
 
 def node() -> str | None:
@@ -225,15 +238,29 @@ class OpenOcdStudio(Tool):
         configured = os.environ.get("OPENOCD_SCRIPTS")
         return Path(configured).expanduser() if configured else ROOT / self.submodule / "tcl"
 
+    def _artifact_openocd(self) -> Path | None:
+        """The prebuilt openocd this checkout ships: artifacts/<platform>/<pkg>/bin/openocd[.exe]."""
+        artifacts = ROOT / self.submodule / "artifacts"
+        family = {"win32": "windows", "darwin": "darwin"}.get(sys.platform, "linux")
+        bins = sorted(artifacts.glob(f"{family}/*/bin")) or sorted(artifacts.glob("*/*/bin"))
+        return _exe([directory / "openocd" for directory in bins])
+
     def executable(self) -> dict[str, str]:
         path = os.environ.get("OPENOCD_BIN") or shutil.which("openocd") or ""
+        if not path:
+            artifact = self._artifact_openocd()
+            path = str(artifact) if artifact else ""
         return {"path": path, "version": _version([path, "--version"]) if path else ""}
 
     def environment(self, path: Path) -> dict[str, str]:
         scripts = self.scripts()
-        return {"OPENOCD_GUI_PORT": str(self.port), "OPENOCD_GUI_PUBLIC": str(path / "dist"),
-                "OPENOCD_GUI_REPO_ROOT": str(scripts.parent), "OPENOCD_GUI_TCL_ROOT": str(scripts),
-                "OPENOCD_GUI_EMBED_ORIGINS": " ".join(self.embedders)}
+        env = {"OPENOCD_GUI_PORT": str(self.port), "OPENOCD_GUI_PUBLIC": str(path / "dist"),
+               "OPENOCD_GUI_REPO_ROOT": str(scripts.parent), "OPENOCD_GUI_TCL_ROOT": str(scripts),
+               "OPENOCD_GUI_EMBED_ORIGINS": " ".join(self.embedders)}
+        found = (self._tool or self.executable())["path"]
+        if found and found != "openocd":
+            env["OPENOCD_BIN"] = found
+        return env
 
     def query(self) -> dict[str, str]:
         return {"ws": f"ws://{self.host}:{self.port}", "embed": "1"}
@@ -250,18 +277,25 @@ class FpgaLoaderCenter(Tool):
 
     def _candidates(self) -> list[str]:
         repo = ROOT / self.submodule
+        gui = repo / "gui"
         suite = os.environ.get("OSS_CAD_SUITE_ROOT")
-        return [value for value in (
-            os.environ.get("OPENFPGALOADER_EXECUTABLE"), str(repo / "build" / "openFPGALoader"),
-            str(repo / "build" / "src" / "openFPGALoader"), str(Path(suite) / "bin" / "openFPGALoader") if suite else None,
-            shutil.which("openFPGALoader")) if value]
+        fixed = [os.environ.get("OPENFPGALOADER_EXECUTABLE"), str(gui / "runtime" / "openFPGALoader"),
+                 str(repo / "build" / "openFPGALoader"), str(repo / "build" / "src" / "openFPGALoader"),
+                 str(Path(suite) / "bin" / "openFPGALoader") if suite else None, shutil.which("openFPGALoader")]
+        candidates = [value for value in fixed if value]
+        # Nested cmake build trees (out/build/<preset>/…), like the server's own search.
+        for tree in (repo / "build", repo / "out" / "build"):
+            if tree.is_dir():
+                candidates.extend(str(child / "openFPGALoader") for child in sorted(tree.iterdir()) if child.is_dir())
+        return candidates
 
     def executable(self) -> dict[str, str]:
         for candidate in self._candidates():
-            if Path(candidate).is_file():
-                version = _version([candidate, "--version"])
+            found = _exe([Path(candidate)])
+            if found:
+                version = _version([str(found), "--version"])
                 if version:
-                    return {"path": candidate, "version": version}
+                    return {"path": str(found), "version": version}
         return {"path": "", "version": ""}
 
     def environment(self, path: Path) -> dict[str, str]:
