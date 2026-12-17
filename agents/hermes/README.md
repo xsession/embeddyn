@@ -14,7 +14,7 @@ dsPIC30F5011 into Renode:
 
 | Path | What |
 |---|---|
-| `skills/embedded-emulation/` | nine skills (agentskills.io format): the workflow and one skill per phase, with templates and worked examples |
+| `skills/embedded-emulation/` | eleven skills (agentskills.io format): the workflow and one skill per phase, with templates and worked examples |
 | `../../embeddyn/agents/mcu_emu/` | the `mcu-emu` MCP server: 17 deterministic tools, standard library only |
 | `../../embeddyn/agents/mcu_emu/profiles/` | MCU profiles (dsPIC30F5011; an STM32L476/SVD example) |
 | `config.example.yaml` | the Hermes `config.yaml` fragment |
@@ -24,6 +24,7 @@ dsPIC30F5011 into Renode:
 
 | Skill | Phase |
 |---|---|
+| `add-target` | a new MCU, FPGA, SoC or SOM: which path, where each piece goes in Renode and embeddyn, done-gates |
 | `mcu-emulation-workflow` | the plan: phases, done-gates, tool map; read it first |
 | `mcu-facts-extraction` | profile, SFR map, vectors, pin and clock facts |
 | `mcu-cpu-core` | the core as a standalone C interpreter, plus a native runner |
@@ -33,6 +34,7 @@ dsPIC30F5011 into Renode:
 | `renode-firmware-tests` | test firmware with precomputed expectations, run through `renode_run` |
 | `real-firmware-bringup` | product firmware on a board file, gaps, speed |
 | `emulation-privacy-hygiene` | private names out of repositories; `privacy_scan` before commits |
+| `sensor-chips` | a sensor chip: Renode model, CHSM driver, and the bench that checks one against the other |
 
 ## MCP tools
 

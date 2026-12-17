@@ -13,7 +13,7 @@ The agent kit packages that workflow so that an agent running a 27B-class open m
 [Hermes Agent](https://hermes-agent.nousresearch.com/docs) can repeat it for other MCUs.
 
 * **Skills** (`agents/hermes/skills/embedded-emulation/`, agentskills.io format):
-  - nine procedural skills, one per phase, each with *When to Use*, *Procedure*, *Pitfalls* and
+  - eleven procedural skills: one per phase, plus adding a target and adding a sensor chip, each with *When to Use*, *Procedure*, *Pitfalls* and
     *Verification*;
   - templates (MCU profile, core header, native runner, C# SFR base, test firmware);
   - worked examples from the dsPIC30 work.
@@ -66,7 +66,7 @@ agents/hermes/install.sh
 
 Then merge `agents/hermes/config.example.yaml` into `~/.hermes/config.yaml` and run
 `hermes mcp test mcu_emu`. The kit was checked with Hermes Agent v0.23.2: the server connects and
-its 17 tools are discovered, and the nine skills are listed and enabled.
+its 17 tools are discovered, and the eleven skills are listed and enabled.
 
 ## Using it
 
