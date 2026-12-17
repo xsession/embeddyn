@@ -1,0 +1,5 @@
+// STM32L476 at the 4 MHz MSI clock the CANopen example firmware runs on.
+using "platforms/cpus/st/stm32l476.repl"
+
+nvic:
+    systickFrequency: 4000000

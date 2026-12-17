@@ -1,0 +1,25 @@
+# Two STM32L476 on one CAN bus: the CANopen master and the pump of the CHSM CANopen module
+# (firmware/canopen-chsm-l476, build with make -C examples/mechatronics/firmware/canopen-chsm-l476).
+# Each prints what happens on its USART2. Renode >= 1.17.
+#   renode -e 'include @examples/mechatronics/renode/canopen-chsm-l476.resc; start'
+$master?=$ORIGIN/../firmware/canopen-master-l476.elf
+$pump?=$ORIGIN/../firmware/canopen-pump-l476.elf
+
+# Set before the machines exist. Without it the pump's USART2 stopped setting TXE again after about 4 s in our runs, and
+# the firmware waited for it for ever (the default quantum is the same 100 us, so it is the order that matters).
+emulation SetGlobalQuantum "0.0001"
+emulation CreateCANHub "canHub"
+
+mach create "master"
+machine LoadPlatformDescription $ORIGIN/canopen-chsm-l476.repl
+sysbus LoadELF $master
+connector Connect sysbus.can1 canHub
+logLevel 3
+
+mach create "pump"
+machine LoadPlatformDescription $ORIGIN/canopen-chsm-l476.repl
+sysbus LoadELF $pump
+connector Connect sysbus.can1 canHub
+logLevel 3
+
+mach clear

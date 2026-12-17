@@ -486,6 +486,29 @@ an SDO client (expedited and segmented) and a heartbeat consumer.
 Not modelled: SDO block transfer, segmented downloads, LSS, TIME, PDO remapping over SDO
 at run time, and error-control guarding.
 
+### The CHSM CANopen stack as firmware
+
+For all of those, the CANopen module of CHSM
+(`externals/chsm/languages/c/modules/protocols/canopen`, see its README) runs as real
+firmware. `examples/mechatronics/firmware/canopen-chsm-l476` builds two STM32L476
+programs that share one Renode CAN hub through their bxCAN:
+
+* the **master** (node 1) boots the pump the CiA 302 way (device type and identity read
+  by SDO, configuration written by SDO, NMT start), produces SYNC every 50 ms, sends the
+  speed set point by PDO and listens to emergencies;
+* the **pump** (node 5) is `pump.eds` turned into C by the module's `tools/co_od.py` when
+  it is built. It ramps its speed, sends speed, temperature and pressure with every SYNC,
+  and raises an over-temperature emergency (0x4210) and clears it again.
+
+```sh
+make -C examples/mechatronics/firmware/canopen-chsm-l476
+renode -e 'include @examples/mechatronics/renode/canopen-chsm-l476.resc; start'
+```
+
+Each board prints what happens on its USART2. `tests/mechatronics/test_canopen_chsm_l476.py`
+runs 11 s of it and checks the boot, both PDO directions, the emergency and its end
+(opt-in: `RENODE_BIN` and the built firmware).
+
 ## BLE and 802.11 (`comms.ble`, `comms.wifi`)
 
 **BLE** packets are stored the way sniffers capture them, de-whitened:
