@@ -9,6 +9,7 @@ import { fit as fitBreadboard, projectSaved, setActive as setBreadboard, updateL
 import { fit as fitScan, setActive as setScan } from './scan.js';
 import { editComponent } from './components.js';
 import { designFolder, designRows } from './libraries.js';
+import { pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 let stream = null;
@@ -163,8 +164,7 @@ async function exportWokwi(download) {
   const g = state.graph;
   let folder = null;
   if (!download) {
-    folder = prompt('Write diagram.json and wokwi.toml into folder (absolute or relative to the project folder):',
-      `${g.root}/wokwi`);
+    folder = await pickPath({ mode: 'dir', start: g.root, title: 'Folder for diagram.json and wokwi.toml' });
     if (!folder) return;
   }
   try {
@@ -186,7 +186,8 @@ async function save(as = false) {
   const g = state.graph;
   let path = g.path;
   if (as || !path) {
-    path = prompt('Save project as (.yaml, absolute or relative to the project folder):', path || `${designFolder() || g.root}/${g.name || 'project'}.yaml`);
+    const suggested = path || `${designFolder() || g.root}/${g.name || 'project'}.yaml`;
+    path = await pickPath({ mode: 'save', start: suggested.replace(/[\\/][^\\/]*$/, ''), name: suggested.split(/[\\/]/).pop(), ext: '.yaml,.yml', title: 'Save project as' });
     if (!path) return;
   }
   try {

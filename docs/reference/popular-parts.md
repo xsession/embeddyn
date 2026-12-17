@@ -6,10 +6,10 @@ How they were ranked: presence on development boards and maker modules (Arduino,
 
 | Category | Parts | Supported | Relative only | Unfinished | Model not offered yet | Missing |
 |---|---|---|---|---|---|---|
-| mcu | 300 | 193 | 55 | 1 | 0 | 51 |
-| sensor | 350 | 199 | 0 | 0 | 2 | 149 |
-| display | 150 | 61 | 0 | 0 | 0 | 89 |
-| actuator | 200 | 117 | 0 | 0 | 0 | 83 |
+| mcu | 300 | 199 | 47 | 5 | 0 | 49 |
+| sensor | 350 | 203 | 0 | 0 | 10 | 137 |
+| display | 150 | 61 | 0 | 0 | 5 | 84 |
+| actuator | 200 | 127 | 0 | 0 | 4 | 69 |
 
 Status: *supported* - a chip file of the part, or a model, driver or board part kind that runs it (some through a generic model, as the DHT22 through `DHT` or a TMC2209's step and direction through `StepDirDriver`); *relative* - a chip file of another member of the family, from which `embeddyn mechatronics target new` starts; *in tree* - Renode has a model, embeddyn does not offer it yet.
 
@@ -21,7 +21,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 2 | ATmega328P | Microchip (Atmel) | 8-bit MCU | UART,SPI,I2C,ADC | supported | cpus/microchip/atmega328p |
 | 3 | RP2040 | Raspberry Pi | 32-bit MCU | USB FS,UART,SPI,I2C,PIO,ADC | supported | cpus/raspberrypi/rp2040 |
 | 4 | STM32F103C8 | STMicroelectronics | 32-bit MCU | USB FS,CAN,UART,SPI,I2C,ADC | supported | cpus/st/stm32f103 |
-| 5 | ESP32-S3 | Espressif | Wi-Fi/BLE SoC | Wi-Fi,BLE5,USB OTG,UART,SPI,I2C,I2S,CAN,camera,LCD | relative | cpus/espressif/esp32 |
+| 5 | ESP32-S3 | Espressif | Wi-Fi/BLE SoC | Wi-Fi,BLE5,USB OTG,UART,SPI,I2C,I2S,CAN,camera,LCD | unfinished | cpus/espressif/esp32s3 |
 | 6 | ESP8266EX | Espressif | Wi-Fi SoC | Wi-Fi,UART,SPI,I2C,ADC | supported | cpus/espressif/esp8266 |
 | 7 | ESP32-C3 | Espressif | Wi-Fi/BLE SoC | Wi-Fi,BLE5,USB-JTAG,UART,SPI,I2C,ADC | supported | cpus/espressif/esp32c3 |
 | 8 | nRF52840 | Nordic Semiconductor | BLE/802.15.4 SoC | BLE5,Thread,Zigbee,USB FS,QSPI,UART,SPI,I2C | supported | cpus/nordic/nrf52840 |
@@ -40,7 +40,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 21 | STM32G431KB | STMicroelectronics | mixed-signal MCU | FDCAN,USB FS,UART,SPI,I2C,ADC,OPAMP | supported | cpus/st/stm32g431 |
 | 22 | STM32F446RE | STMicroelectronics | 32-bit MCU | USB OTG,CAN,UART,SPI,I2C,QSPI,SAI | supported | cpus/st/stm32f446 |
 | 23 | STM32L476RG | STMicroelectronics | low-power MCU | USB OTG,CAN,UART,SPI,I2C,QSPI,LCD,ADC | supported | cpus/st/stm32l476 |
-| 24 | ESP32-S2 | Espressif | Wi-Fi SoC | Wi-Fi,USB OTG,UART,SPI,I2C,I2S,ADC,DAC | relative | cpus/espressif/esp32 |
+| 24 | ESP32-S2 | Espressif | Wi-Fi SoC | Wi-Fi,USB OTG,UART,SPI,I2C,I2S,ADC,DAC | unfinished | cpus/espressif/esp32s2 |
 | 25 | ATSAMD51J19 | Microchip (Atmel) | 32-bit MCU | USB FS,SERCOM,QSPI,ADC,DAC | supported | cpus/microchip/atsamd51g19a |
 | 26 | STM32H743ZI | STMicroelectronics | high-perf MCU | Ethernet,USB HS/FS,FDCAN,UART,SPI,I2C,QSPI,SDMMC | supported | cpus/st/stm32h743 |
 | 27 | STM32F405RG | STMicroelectronics | 32-bit MCU | USB OTG,CAN,UART,SPI,I2C,SDIO | supported | cpus/st/stm32f405 |
@@ -61,12 +61,12 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 42 | STM32F072RB | STMicroelectronics | 32-bit MCU | USB FS crystal-less,CAN,UART,SPI,I2C,DAC | supported | cpus/st/stm32f072 |
 | 43 | nRF52833 | Nordic Semiconductor | BLE SoC | BLE5,Thread,USB FS,UART,SPI,I2C | supported | cpus/nordic/nrf52833 |
 | 44 | STM32U585AI | STMicroelectronics | low-power MCU | USB FS,FDCAN,OCTOSPI,UART,SPI,I2C | supported | cpus/st/stm32u585 |
-| 45 | STM32H723ZG | STMicroelectronics | high-perf MCU | Ethernet,USB HS,FDCAN,OCTOSPI,UART,SPI,I2C | relative | cpus/st/stm32h743 |
+| 45 | STM32H723ZG | STMicroelectronics | high-perf MCU | Ethernet,USB HS,FDCAN,OCTOSPI,UART,SPI,I2C | supported | cpus/st/stm32h723zg |
 | 46 | STM32L432KC | STMicroelectronics | low-power MCU | USB FS,CAN,UART,SPI,I2C,DAC | supported | cpus/st/stm32l432 |
 | 47 | ATSAMD21E18 | Microchip (Atmel) | 32-bit MCU | USB FS,SERCOM,ADC,DAC | supported | cpus/microchip/atsamd21g18a |
 | 48 | TM4C123GH6PM | Texas Instruments | 32-bit MCU | USB OTG,CAN,UART,SPI,I2C,ADC | supported | cpus/ti/tm4c123gh6pm |
 | 49 | STM32G474RE | STMicroelectronics | mixed-signal MCU | FDCAN,USB FS,HRTIM,UART,SPI,I2C,ADC,DAC,OPAMP | supported | cpus/st/stm32g474 |
-| 50 | ATmega168 | Microchip (Atmel) | 8-bit MCU | UART,SPI,I2C,ADC | relative | cpus/microchip/atmega1608 |
+| 50 | ATmega168 | Microchip (Atmel) | 8-bit MCU | UART,SPI,I2C,ADC | supported | cpus/microchip/atmega168 |
 | 51 | STM32H750VB | STMicroelectronics | high-perf MCU | USB HS/FS,FDCAN,QSPI,SAI | supported | cpus/st/stm32h750 |
 | 52 | STM32H747XI | STMicroelectronics | high-perf MCU | Ethernet,USB HS,MIPI-DSI,FDCAN,QSPI | supported | cpus/stm32h747 |
 | 53 | TMS320F28379D | Texas Instruments | real-time DSP MCU | CAN,SCI,SPI,I2C,ePWM,ADC | supported | cpus/ti/tms320f28379d |
@@ -74,13 +74,13 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 55 | STM32F103RC | STMicroelectronics | 32-bit MCU | USB FS,CAN,UART,SPI,I2C,SDIO,FSMC | supported | cpus/st/stm32f103 |
 | 56 | STM32G0B1RE | STMicroelectronics | 32-bit MCU | USB FS,FDCAN,UART,SPI,I2C | supported | cpus/st/stm32g0 |
 | 57 | dsPIC33CK256MP508 | Microchip | 16-bit DSC | CAN FD,UART,SPI,I2C,ADC,PWM | unfinished | cpus/microchip/dspic33ck256mp508 |
-| 58 | PIC18F45K22 | Microchip | 8-bit MCU | 2x EUSART,2x MSSP,ADC | relative | cpus/microchip/pic18f4520 |
+| 58 | PIC18F45K22 | Microchip | 8-bit MCU | 2x EUSART,2x MSSP,ADC | supported | cpus/microchip/pic18f45k22 |
 | 59 | MK64FN1M0VLL12 | NXP | 32-bit MCU | Ethernet,USB OTG,CAN,UART,SPI,I2C,SDHC | supported | cpus/nxp/mk64f12 |
-| 60 | EFR32MG24B220F1536 | Silicon Labs | 802.15.4/BLE SoC | BLE5.3,Thread,Zigbee,Matter,UART,SPI,I2C | relative | cpus/silabs/efr32/efr32mg13 |
-| 61 | nRF54L15 | Nordic Semiconductor | BLE/802.15.4 SoC | BLE6,Thread,Zigbee,UART,SPI,I2C | missing |  |
-| 62 | PIC18F4550 | Microchip | 8-bit MCU | USB FS,EUSART,MSSP,ADC | relative | cpus/microchip/pic18f4520 |
-| 63 | STC15W204S | STC Micro | 8-bit MCU | UART,SPI,ADC | missing |  |
-| 64 | CH32V203C8 | WCH | 32-bit MCU | USB FS,CAN,UART,SPI,I2C | relative | cpus/wch/ch32v307 |
+| 60 | EFR32MG24B220F1536 | Silicon Labs | 802.15.4/BLE SoC | BLE5.3,Thread,Zigbee,Matter,UART,SPI,I2C | supported | cpus/silabs/efr32s2/efr32mg24b220f1536 |
+| 61 | nRF54L15 | Nordic Semiconductor | BLE/802.15.4 SoC | BLE6,Thread,Zigbee,UART,SPI,I2C | unfinished | cpus/nordic/nrf54l15 |
+| 62 | PIC18F4550 | Microchip | 8-bit MCU | USB FS,EUSART,MSSP,ADC | supported | cpus/microchip/pic18f4550 |
+| 63 | STC15W204S | STC Micro | 8-bit MCU | UART,SPI,ADC | unfinished | cpus/stc/stc15w204s |
+| 64 | CH32V203C8 | WCH | 32-bit MCU | USB FS,CAN,UART,SPI,I2C | supported | cpus/wch/ch32v203c8 |
 | 65 | MSPM0G3507 | Texas Instruments | 32-bit MCU | CAN FD,UART,SPI,I2C,ADC,OPAMP | supported | cpus/ti/mspm0g3507 |
 | 66 | Nuvoton N76E003 | Nuvoton | 8-bit MCU | UART,SPI,I2C,ADC | relative | cpus/nuvoton/nuvoton_npcx9 |
 | 67 | STM32F042K6 | STMicroelectronics | 32-bit MCU | USB FS crystal-less,CAN,UART,SPI,I2C | supported | cpus/st/stm32f042 |
@@ -113,7 +113,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 94 | MK20DX256VLH7 | NXP | 32-bit MCU | USB FS,CAN,UART,SPI,I2C | missing |  |
 | 95 | MKL25Z128VLK4 | NXP | 32-bit MCU | USB OTG,UART,SPI,I2C,ADC | supported | cpus/nxp/mkl25z128 |
 | 96 | MKL26Z64 | NXP | 32-bit MCU | USB OTG,I2S | missing |  |
-| 97 | EFR32MG21A020F1024 | Silicon Labs | 802.15.4/BLE SoC | BLE,Zigbee,Thread | relative | cpus/silabs/efr32/efr32mg13 |
+| 97 | EFR32MG21A020F1024 | Silicon Labs | 802.15.4/BLE SoC | BLE,Zigbee,Thread | relative | cpus/silabs/efr32s2/efr32mg24b220f1536 |
 | 98 | CY8C4247AZI (PSoC 4200) | Infineon (Cypress) | programmable-analog MCU | SCB,UDB,CapSense | missing |  |
 | 99 | CY8C5888LTI (PSoC 5LP) | Infineon (Cypress) | programmable SoC | USB,UDB,CAN,SAR/DelSig ADC | missing |  |
 | 100 | XMC1100 | Infineon | industrial MCU | USIC,ADC | missing |  |
@@ -161,8 +161,8 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 142 | PIC12F675 | Microchip | 8-bit MCU | ADC,COMP | supported | cpus/microchip/pic12f675 |
 | 143 | PIC12F629 | Microchip | 8-bit MCU | COMP | supported | cpus/microchip/pic12f629 |
 | 144 | PIC10F200 | Microchip | 8-bit MCU | GPIO | supported | cpus/microchip/pic10f200 |
-| 145 | PIC18F47Q10 | Microchip | 8-bit MCU | EUSART,MSSP,ADC2,CLC | relative | cpus/microchip/pic18f4420 |
-| 146 | PIC18F57Q43 | Microchip | 8-bit MCU | UART,SPI,I2C,ADC,DMA,CLC | relative | cpus/microchip/pic18f2420 |
+| 145 | PIC18F47Q10 | Microchip | 8-bit MCU | EUSART,MSSP,ADC2,CLC | relative | cpus/microchip/pic18f45k22 |
+| 146 | PIC18F57Q43 | Microchip | 8-bit MCU | UART,SPI,I2C,ADC,DMA,CLC | relative | cpus/microchip/pic18f45k22 |
 | 147 | dsPIC33CH128MP508 | Microchip | 16-bit DSC | CAN FD,UART,SPI,I2C,ADC,PWM | relative | cpus/microchip/dspic33ep128gm604 |
 | 148 | dsPIC33EP128GM604 | Microchip | 16-bit DSC | ECAN,UART,SPI,I2C,ADC,PWM | supported | cpus/microchip/dspic33ep128gm604 |
 | 149 | dsPIC30F4011 | Microchip | 16-bit DSC | CAN,UART,SPI,I2C,ADC,MCPWM | relative | cpus/microchip/dspic30f5011 |
@@ -339,7 +339,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 15 | MAX30102 | Analog Devices (Maxim) | pulse oximetry/heart rate | I2C | supported | MAX30102 |
 | 16 | BH1750 | ROHM | ambient light | I2C | supported | sensor BH1750 |
 | 17 | AHT20 | Aosong | temperature/humidity | I2C | supported | sensor AHT20 |
-| 18 | MAX6675 | Analog Devices (Maxim) | thermocouple K | SPI | missing |  |
+| 18 | MAX6675 | Analog Devices (Maxim) | thermocouple K | SPI | supported | sensor MAX6675 |
 | 19 | SHT40 | Sensirion | temperature/humidity | I2C | supported | sensor SHT40 |
 | 20 | BME680 | Bosch Sensortec | gas/temperature/humidity/pressure | I2C, SPI | supported | sensor BME680 |
 | 21 | MPU9250 | TDK InvenSense | IMU 9-axis | I2C, SPI | supported | sensor MPU9250 |
@@ -348,8 +348,8 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 24 | ADXL345 | Analog Devices | accelerometer | I2C, SPI | supported | sensor ADXL345 |
 | 25 | SCD41 | Sensirion | CO2 (photoacoustic) | I2C | supported | sensor SCD41 |
 | 26 | MQ-2 | Hanwei/Winsen | gas (LPG/smoke) | analog | supported | catalog mq-2 (AnalogSensor) |
-| 27 | PMS5003 | Plantower | particulate matter | UART | missing |  |
-| 28 | MH-Z19B | Winsen | CO2 NDIR | UART, PWM | missing |  |
+| 27 | PMS5003 | Plantower | particulate matter | UART | in tree | Parts.PMS5003 |
+| 28 | MH-Z19B | Winsen | CO2 NDIR | UART, PWM | in tree | Parts.MHZ19B |
 | 29 | TCS34725 | ams OSRAM | colour | I2C | supported | sensor TCS34725 |
 | 30 | APDS9960 | Broadcom | proximity/gesture/colour | I2C | supported | sensor APDS9960 |
 | 31 | MLX90614 | Melexis | IR thermometer | I2C (SMBus), PWM | supported | sensor MLX90614 |
@@ -376,13 +376,13 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 52 | SGP30 | Sensirion | VOC/eCO2 | I2C | supported | sensor SGP30 |
 | 53 | CCS811 | ScioSense (ams) | VOC/eCO2 | I2C | supported | sensor CCS811 |
 | 54 | ENS160 | ScioSense | VOC/AQI | I2C, SPI | supported | sensor ENS160 |
-| 55 | INMP441 | TDK InvenSense | MEMS microphone I2S | I2S | missing |  |
-| 56 | MAX4466 | Analog Devices (Maxim) | microphone amplifier | analog | missing |  |
+| 55 | INMP441 | TDK InvenSense | MEMS microphone I2S | I2S | in tree | Parts.INMP441 |
+| 56 | MAX4466 | Analog Devices (Maxim) | microphone amplifier | analog | supported | catalog max4466-mic (ElectretAmplifier) |
 | 57 | TMP117 | Texas Instruments | temperature precision | I2C | supported | sensor TMP117 |
 | 58 | MCP9808 | Microchip | temperature | I2C | supported | sensor MCP9808 |
 | 59 | LM35 | Texas Instruments | temperature analog | analog | supported | catalog lm35 (AnalogSensor) |
 | 60 | MQ-135 | Hanwei/Winsen | gas (air quality) | analog | supported | catalog mq-135 (AnalogSensor) |
-| 61 | SDS011 | Nova Fitness | particulate matter | UART | missing |  |
+| 61 | SDS011 | Nova Fitness | particulate matter | UART | in tree | Parts.SDS011 |
 | 62 | PMSA003I | Plantower | particulate matter | I2C | supported | sensor PMSA003I |
 | 63 | SCD30 | Sensirion | CO2 NDIR | I2C, UART, Modbus | supported | sensor SCD30 |
 | 64 | AS5600 | ams OSRAM | magnetic angle encoder | I2C, analog, PWM | supported | sensor AS5600 |
@@ -390,12 +390,12 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 66 | TSL2591 | ams OSRAM | ambient light | I2C | supported | sensor TSL2591 |
 | 67 | VEML7700 | Vishay | ambient light | I2C | supported | sensor VEML7700 |
 | 68 | LTR390 | Lite-On | UV/ambient light | I2C | supported | sensor LTR390 |
-| 69 | GUVA-S12SD | GenUV | UV photodiode | analog | missing |  |
+| 69 | GUVA-S12SD | GenUV | UV photodiode | analog | supported | catalog guva-s12sd-uv (UvSensorModule) |
 | 70 | VL6180X | STMicroelectronics | distance ToF short/light | I2C | supported | sensor VL6180X |
-| 71 | TF-Luna | Benewake | distance lidar | UART, I2C | missing |  |
-| 72 | TFmini-S | Benewake | distance lidar | UART, I2C | missing |  |
+| 71 | TF-Luna | Benewake | distance lidar | UART, I2C | in tree | Parts.TFLuna |
+| 72 | TFmini-S | Benewake | distance lidar | UART, I2C | in tree | Parts.TFminiS |
 | 73 | NEO-M8N | u-blox | GNSS receiver | UART, I2C, SPI | supported | NEO_M8 |
-| 74 | ATGM336H | ZhongKeWei | GNSS receiver | UART | missing |  |
+| 74 | ATGM336H | ZhongKeWei | GNSS receiver | UART | in tree | Parts.ATGM336H |
 | 75 | NEO-M9N | u-blox | GNSS receiver | UART, I2C, SPI | missing |  |
 | 76 | ZED-F9P | u-blox | GNSS RTK | UART, I2C, SPI | missing |  |
 | 77 | OV2640 | OmniVision | camera 2 MP | DVP, SCCB | in tree | Sensors.OV2640 |
@@ -472,7 +472,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 148 | LSM6DSO | STMicroelectronics | IMU 6-axis | I2C, SPI | supported | sensor LSM6DSO |
 | 149 | H3LIS331DL | STMicroelectronics | accelerometer 400 g | I2C, SPI | supported | sensor H3LIS331DL |
 | 150 | GP2Y0A02YK0F | Sharp | distance IR analog long | analog | missing |  |
-| 151 | TFmini Plus | Benewake | distance lidar | UART, I2C | missing |  |
+| 151 | TFmini Plus | Benewake | distance lidar | UART, I2C | supported | catalog tfmini-s (TFminiS) |
 | 152 | INA238 | Texas Instruments | current/voltage/power | I2C | missing |  |
 | 153 | MAX17043 | Analog Devices (Maxim) | battery fuel gauge | I2C | missing |  |
 | 154 | NTC 10K thermistor | generic (MF52, KY-013) | temperature analog | analog | missing |  |
@@ -650,7 +650,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 326 | MLX90632 | Melexis | IR thermometer small | I2C | supported | sensor MLX90632 |
 | 327 | Lepton 3.5 | Teledyne FLIR | thermal camera module | SPI, I2C | missing |  |
 | 328 | CAP1188 | Microchip | capacitive touch 8-key | I2C, SPI | supported | sensor CAP1188 |
-| 329 | CST816S | Hynitron | touch controller | I2C | missing |  |
+| 329 | CST816S | Hynitron | touch controller | I2C | in tree | Parts.CST816S |
 | 330 | MAX32664 | Analog Devices (Maxim) | biometric hub | I2C | missing |  |
 | 331 | SPH0645LM4H | Knowles | MEMS microphone I2S | I2S | missing |  |
 | 332 | MP34DT05 | STMicroelectronics | MEMS microphone PDM | PDM | supported | PdmMicrophone |
@@ -695,20 +695,20 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 16 | SSD1680 | Solomon Systech | e-paper controller | SPI | supported | SSD168x |
 | 17 | PCD8544 | NXP (Philips) | graphic LCD | SPI | supported | PCD8544 (lcd_nokia) |
 | 18 | ST7920 | Sitronix | graphic LCD | SPI (serial), parallel | supported | ST7920 |
-| 19 | APA102 | APA Electronic | addressable LED | 2-wire SPI | missing |  |
+| 19 | APA102 | APA Electronic | addressable LED | 2-wire SPI | in tree | Parts.APA102 |
 | 20 | HT16K33 | Holtek | LED matrix / 7-seg driver | I2C | supported | Video.HT16K33 (basic, not in inventory) |
 | 21 | ST7796S | Sitronix | TFT controller | SPI, 8080 | supported | MipiDisplay |
 | 22 | FT6236 | FocalTech (FT6206/FT6336U family) | capacitive touch | I2C | supported | Video/Input.FT5x06 (not in inventory, plausibly) |
-| 23 | CST816S | Hynitron | capacitive touch | I2C | missing |  |
+| 23 | CST816S | Hynitron | capacitive touch | I2C | in tree | Parts.CST816S |
 | 24 | SSD1351 | Solomon Systech | OLED colour | SPI | supported | SSD1351 (oled_ssd1351) |
 | 25 | ILI9486 | Ilitek | TFT controller | 8080 16-bit, SPI | supported | MipiDisplay |
 | 26 | UC8151 | UltraChip (IL0373) | e-paper controller | SPI | supported | UC81xx |
 | 27 | SSD1681 | Solomon Systech | e-paper controller | SPI | supported | SSD168x |
 | 28 | SSD1309 | Solomon Systech | OLED mono | I2C, SPI | supported | SSD1306 (plausibly) |
-| 29 | SH1107 | Sino Wealth | OLED mono | I2C, SPI | missing |  |
-| 30 | SSD1331 | Solomon Systech | OLED colour | SPI | missing |  |
+| 29 | SH1107 | Sino Wealth | OLED mono | I2C, SPI | in tree | Parts.SH1107 |
+| 30 | SSD1331 | Solomon Systech | OLED colour | SPI | in tree | Parts.SSD1331 |
 | 31 | SSD1327 | Solomon Systech | OLED grey | I2C, SPI | supported | SSD1327 (oled_ssd1327) |
-| 32 | RM67162 | Raydium | AMOLED controller | QSPI, SPI | missing |  |
+| 32 | RM67162 | Raydium | AMOLED controller | QSPI, SPI | in tree | Parts.RM67162 |
 | 33 | ST7701S | Sitronix | RGB/MIPI panel controller | SPI init + RGB, MIPI DSI | supported | Video.ST7701 (DSI, not in inventory) |
 | 34 | SSD1315 | Solomon Systech | OLED mono | I2C, SPI | supported | SSD1306 (plausibly) |
 | 35 | TM1638 | Titan Micro | LED + key driver | 3-wire | missing |  |
@@ -851,23 +851,23 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 17 | DFPlayer Mini (YX5200-24SS) | DFRobot / clones | MP3 player module | UART 9600 | supported | catalog dfplayer-mini (DFPlayerMini) |
 | 18 | DRV8833 | Texas Instruments | DC motor driver (dual) | IN1/IN2 PWM | supported | catalog drv8833-breakout (HBridgeMotor) |
 | 19 | TMC2208 | Trinamic / ADI | stepper driver (silent) | STEP/DIR + UART | supported | StepDirDriver; board kind stepper |
-| 20 | MCP23017 | Microchip | I/O expander | I2C 16-bit GPIO | missing |  |
-| 21 | PCF8574 | NXP / TI | I/O expander | I2C 8-bit quasi-bidir | missing |  |
+| 20 | MCP23017 | Microchip | I/O expander | I2C 16-bit GPIO | in tree | Parts.MCP23017 |
+| 21 | PCF8574 | NXP / TI | I/O expander | I2C 8-bit quasi-bidir | in tree | Parts.PCF8574 |
 | 22 | BTS7960 (IBT-2 module) | Infineon | DC motor driver (43 A half-bridge pair) | RPWM/LPWM + R_EN/L_EN | supported | catalog bts7960-driver (HBridgeMotor) |
-| 23 | MAX98357A | Analog Devices (Maxim) | I2S class-D amplifier | I2S | missing |  |
-| 24 | PAM8403 | Diodes Inc. | analog class-D amplifier 2x3 W | analog in | missing |  |
+| 23 | MAX98357A | Analog Devices (Maxim) | I2S class-D amplifier | I2S | in tree | Parts.MAX98357A |
+| 24 | PAM8403 | Diodes Inc. | analog class-D amplifier 2x3 W | analog in | supported | catalog pam8403-amp (ClassDAmplifier) |
 | 25 | Speaker 8 ohm 0.5-3 W | various | speaker | analog / PWM | supported | kind speaker |
-| 26 | MCP4725 | Microchip | DAC 12-bit | I2C | missing |  |
+| 26 | MCP4725 | Microchip | DAC 12-bit | I2C | in tree | Parts.MCP4725 |
 | 27 | IRF520 MOSFET module | Vishay (+module makers) | MOSFET switch module | GPIO/PWM | supported | catalog mosfet-irf520-module (Relay) |
 | 28 | TMC5160 | Trinamic / ADI | stepper driver/controller (high current) | SPI + STEP/DIR | supported | StepDirDriver; board kind stepper |
 | 29 | TMC2130 | Trinamic / ADI | stepper driver | SPI + STEP/DIR | supported | StepDirDriver; board kind stepper |
 | 30 | DRV8871 | Texas Instruments | DC motor driver (3.6 A) | IN1/IN2 PWM | supported | HBridgeMotor; board kind dc_motor |
 | 31 | SSR Fotek SSR-25DA / G3MB-202P | Fotek / Omron | solid-state relay | GPIO | supported | Relay; board kind relay |
 | 32 | MG90S | TowerPro (+clones) | hobby servo (micro metal) | PWM | supported | catalog servo-mg90s (Servo) |
-| 33 | Dynamixel XL430-W250 | ROBOTIS | smart servo | TTL half-duplex Dynamixel Protocol 2.0 | missing |  |
-| 34 | Feetech STS3215 | Feetech | smart servo | TTL half-duplex SCS bus | missing |  |
+| 33 | Dynamixel XL430-W250 | ROBOTIS | smart servo | TTL half-duplex Dynamixel Protocol 2.0 | supported | catalog dynamixel-xl430-w250 (DynamixelXL430) |
+| 34 | Feetech STS3215 | Feetech | smart servo | TTL half-duplex SCS bus | supported | catalog feetech-sts3215 (FeetechSTS3215) |
 | 35 | PCA9633 | NXP | LED driver (4-ch) | I2C | supported | PCA9633 |
-| 36 | DRV2605L | Texas Instruments | haptic driver (ERM/LRA) | I2C | missing |  |
+| 36 | DRV2605L | Texas Instruments | haptic driver (ERM/LRA) | I2C | supported | catalog drv2605l-haptic (DRV2605) |
 | 37 | Coin vibration motor (1027 ERM) | various | vibration motor | GPIO via transistor | supported | catalog vibration-motor-module (Relay) |
 | 38 | Submersible mini pump 3-5 V | various | pump | via relay/MOSFET | supported | Relay (switched load) |
 | 39 | 5V/12V DC gear motor TT (yellow) | various | DC motor | via H-bridge | supported | HBridgeMotor; board kind dc_motor |
@@ -891,8 +891,8 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 57 | TLC5947 | Texas Instruments | LED driver 24-ch | SPI-like | missing |  |
 | 58 | Linear actuator 12V (generic) | various | linear actuator | via H-bridge | supported | catalog linear-actuator-12v (HBridgeMotor) |
 | 59 | Peristaltic pump 12V | various | pump | via MOSFET/H-bridge | supported | catalog peristaltic-pump (HBridgeMotor) |
-| 60 | Dynamixel AX-12A | ROBOTIS | smart servo | TTL half-duplex Protocol 1.0 | missing |  |
-| 61 | Feetech SCS0009 / SCS15 | Feetech | smart servo | TTL SCS bus | missing |  |
+| 60 | Dynamixel AX-12A | ROBOTIS | smart servo | TTL half-duplex Protocol 1.0 | supported | catalog dynamixel-xl430-w250 (DynamixelXL430) |
+| 61 | Feetech SCS0009 / SCS15 | Feetech | smart servo | TTL SCS bus | supported | catalog feetech-sts3215 (FeetechSTS3215) |
 | 62 | TIP120 | onsemi / ST | Darlington transistor (motor/solenoid switch) | GPIO | supported | Relay; board kind relay |
 | 63 | MG995 | TowerPro | hobby servo | PWM | supported | Servo; board kind servo |
 | 64 | IRLZ44N | Infineon | logic-level MOSFET | GPIO/PWM | supported | Relay; board kind relay |
@@ -943,16 +943,16 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 109 | JGB37-520 encoder gearmotor | various | DC gear motor | via H-bridge + Hall encoder | supported | catalog dc-gear-motor-jgb37 (HBridgeMotor) |
 | 110 | Pololu 37D metal gearmotor | Pololu | DC gear motor | via H-bridge + encoder | supported | HBridgeMotor; board kind dc_motor |
 | 111 | 775 / 550 DC motor | various | DC motor | via high-current driver | supported | HBridgeMotor; board kind dc_motor |
-| 112 | Dynamixel XL330-M288 | ROBOTIS | smart servo | TTL Protocol 2.0 | missing |  |
-| 113 | Dynamixel XM430-W350 | ROBOTIS | smart servo | TTL/RS485 P2.0 | missing |  |
-| 114 | Feetech STS3032 | Feetech | smart servo micro | TTL SCS | missing |  |
+| 112 | Dynamixel XL330-M288 | ROBOTIS | smart servo | TTL Protocol 2.0 | supported | catalog dynamixel-xl430-w250 (DynamixelXL430) |
+| 113 | Dynamixel XM430-W350 | ROBOTIS | smart servo | TTL/RS485 P2.0 | supported | catalog dynamixel-xl430-w250 (DynamixelXL430) |
+| 114 | Feetech STS3032 | Feetech | smart servo micro | TTL SCS | supported | catalog feetech-sts3215 (FeetechSTS3215) |
 | 115 | Hiwonder LX-16A | Hiwonder (LewanSoul) | smart servo | TTL half-duplex | missing |  |
 | 116 | Waveshare ST3215 (Feetech) | Waveshare/Feetech | smart servo | TTL SCS | missing |  |
 | 117 | Pololu Maestro (Micro/Mini) | Pololu | servo controller module | USB/TTL serial | missing |  |
 | 118 | Pimoroni Servo 2040 | Pimoroni | servo controller board | RP2040 18-ch | supported | Servo (outputs) |
 | 119 | SX1509 | Semtech | I/O expander + LED driver | I2C | missing |  |
 | 120 | TCA9555 / PCA9555 | TI / NXP | I/O expander 16-bit | I2C | missing |  |
-| 121 | MCP23008 | Microchip | I/O expander 8-bit | I2C | missing |  |
+| 121 | MCP23008 | Microchip | I/O expander 8-bit | I2C | supported | catalog mcp23008-breakout (MCP23017) |
 | 122 | MCP23S17 | Microchip | I/O expander 16-bit | SPI | missing |  |
 | 123 | PCF8575 | NXP / TI | I/O expander 16-bit | I2C | missing |  |
 | 124 | AW9523 | Awinic | I/O expander + LED current sink | I2C | missing |  |

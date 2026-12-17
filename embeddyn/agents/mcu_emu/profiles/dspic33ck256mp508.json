@@ -1,0 +1,57 @@
+{
+  "name": "dspic33ck256mp508",
+  "description": "UNFINISHED (copied by `target new` with the relative's name changed: check flags, files and addresses): Microchip dsPIC33CK256MP508 (16-bit DSC, 80-pin, 100 MIPS, 256 KB flash, 24 KB RAM, 3 multiprotocol UARTs, 8 SCCP + 1 MCCP, PPS): XC16 toolchain, Renode CPU.dsPIC33 core with the dsPIC33E settings. The core lacks the dsPIC33C-only instructions (BFINS/BFEXT, FLIM, MAX/MIN, NORM, LAC.D/SAC.D, CTXTSWP); XC16 emits BFINS for some bit-field writes.",
+  "env_defaults": {
+    "XC16_BIN": "/opt/microchip/xc16/v2.10/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${XC16_BIN}/xc16-gcc",
+    "cflags": [
+      "-mcpu=33CK256MP508",
+      "-O1"
+    ],
+    "cflags_post": [
+      "-Wl,--script=${XC16_BIN}/../support/dsPIC33C/gld/p33CK256MP508.gld"
+    ],
+    "as": "${XC16_BIN}/xc16-as",
+    "asflags": [
+      "-p33CK256MP508"
+    ],
+    "ld": "${XC16_BIN}/xc16-ld",
+    "ldflags": [
+      "-p33CK256MP508"
+    ],
+    "ldflags_post": [
+      "--script=${XC16_BIN}/../support/dsPIC33C/gld/p33CK256MP508.gld"
+    ],
+    "bin2hex": "${XC16_BIN}/xc16-bin2hex",
+    "objdump": "${XC16_BIN}/xc16-objdump"
+  },
+  "files": {
+    "header": "${XC16_BIN}/../support/dsPIC33C/h/p33CK256MP508.h",
+    "linker_script": "${XC16_BIN}/../support/dsPIC33C/gld/p33CK256MP508.gld"
+  },
+  "image": {
+    "base": "0x01000000",
+    "phantom_lane": 3,
+    "notes": "program word at ISA address a sits at 0x01000000 + 2a, 4 bytes (24-bit instruction + phantom byte), the byte layout of XC16 HEX files"
+  },
+  "memory": {
+    "data_space": ["0x0000", "0xFFFF"],
+    "sfr": ["0x0000", "0x0FFF"],
+    "ram": ["0x1000", "0x6FFF"],
+    "ydata": ["0x5000", "0x6FFF"],
+    "config_words": ["0x02BF00", "0x02BF47"],
+    "cpu_registers": [["0x0000", "0x0058"], ["0x08C0", "0x08C2"]]
+  },
+  "renode": {
+    "platform": "platforms/cpus/microchip/dspic33ck256mp508.repl",
+    "pc_command": "cpu GetRegister 26",
+    "vector_skip_traps": 8,
+    "notes": "dsPIC33C: configuration words in the last flash page (FOSCSEL at ISA 0x2BF18; load both hex2prog images). Oscillator 'osc' at 0x0F80 (FRC 8 MHz, PLL FOSC = FPLLO/2, Fcy = FOSC/2), multiprotocol UARTs uart1-3 (0x0238, 0x0260, 0x0F00), Timer1, ccp1-ccp9 in timer modes, ports A-E at 0x0E00 (stride 0x1C), pin select ppsin (RPINR at 0x0D04) / ppsout (RPOR at 0x0D80). The core takes Y RAM 0x3000-0x4FFF (33E settings), not the device's 0x5000-0x6FFF."
+  },
+  "reference": {
+    "simulator": "none for the 33C here; device facts from the MPLAB X dsPIC33CK-MP_DFP EDC file and the XC16 header/linker script"
+  }
+}

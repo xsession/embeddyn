@@ -21,9 +21,9 @@
         <div class="menu-title">Examples</div>
         <div id="example-list"></div>
         <div class="menu-title">Project file</div>
-        <div class="menu-row"><input id="open-path" placeholder="/path/to/project.yaml"><button id="btn-open-path">Open</button></div>
+        <div class="menu-row"><input id="open-path" placeholder="/path/to/project.yaml" data-browse="file" data-ext=".yaml,.yml,.json"><button id="btn-open-path">Open</button></div>
         <div class="menu-title">Wokwi project</div>
-        <div class="menu-row"><input id="wokwi-path" placeholder="/path/to/wokwi-project (folder or diagram.json)"
+        <div class="menu-row"><input id="wokwi-path" data-browse="file" data-ext=".json" placeholder="/path/to/wokwi-project (folder or diagram.json)"
           title="A Wokwi project on this computer: diagram.json, wokwi.toml and its firmware build"><button id="btn-wokwi-import">Import</button></div>
         <div class="menu-row">
           <button id="btn-wokwi-upload" title="Pick diagram.json (and wokwi.toml) from your files">Upload diagram.json…</button>
@@ -143,18 +143,18 @@
           <input id="sc-input" type="file" multiple accept=".pdf,image/*" class="hidden">
           <span id="sc-files" class="small"></span>
           <span class="sc-drawing">
-          <input id="sc-path" placeholder="…or path(s) on this computer: board.pdf, page2.png" title="Paths are read by the Lab server; relative to the project folder">
+          <input id="sc-path" data-browse="file" data-multiple data-base="project" data-ext=".pdf,.png,.jpg,.jpeg" placeholder="…or path(s) on this computer: board.pdf, page2.png" title="Paths are read by the Lab server; relative to the project folder">
           <label class="small" title="PDF pages to read, e.g. 2-5 or 1,3 (empty: all)">pages <input id="sc-pages" size="5"></label>
           <label class="small" title="Picture resolution (empty: from the file, else 200); scanned PDF pages are rendered at this resolution (default 300)">dpi <input id="sc-dpi" type="number" min="50" max="1200" step="50" style="width:64px"></label>
-          <label class="small" title="A KiCad netlist of the same design to score the scan against (optional)">reference <input id="sc-ref" placeholder="—" size="12"></label>
+          <label class="small" title="A KiCad netlist of the same design to score the scan against (optional)">reference <input id="sc-ref" data-browse="file" data-base="project" data-ext=".net,.xml" placeholder="—" size="12"></label>
           </span>
           <span class="sc-board hidden">
-          <label class="small" title="The component side, whole board in the picture (path, or the name of a chosen file)">top <input id="sc-top" size="14" placeholder="top.jpg"></label>
-          <label class="small" title="The other side, whole board in the picture (optional)">bottom <input id="sc-bottom" size="14" placeholder="—"></label>
-          <label class="small" title="Close-ups for the markings, comma separated (optional)">close-ups <input id="sc-closeups" size="18" placeholder="—"></label>
+          <label class="small" title="The component side, whole board in the picture (path, or the name of a chosen file)">top <input id="sc-top" data-browse="file" data-base="project" data-ext=".jpg,.jpeg,.png" size="14" placeholder="top.jpg"></label>
+          <label class="small" title="The other side, whole board in the picture (optional)">bottom <input id="sc-bottom" data-browse="file" data-base="project" data-ext=".jpg,.jpeg,.png" size="14" placeholder="—"></label>
+          <label class="small" title="Close-ups for the markings, comma separated (optional)">close-ups <input id="sc-closeups" data-browse="file" data-multiple data-base="project" data-ext=".jpg,.jpeg,.png" size="18" placeholder="—"></label>
           <label class="small" title="Board width x height in mm (optional: else estimated from parts of known size)">size mm <input id="sc-boardmm" size="8" placeholder="107x126"></label>
           </span>
-          <label class="small" title="Folder for schematic.net, scan.json and the overlays (empty: .embeddyn/scans/NAME in the project folder)">out <input id="sc-out" placeholder="auto" size="12"></label>
+          <label class="small" title="Folder for schematic.net, scan.json and the overlays (empty: .embeddyn/scans/NAME in the project folder)">out <input id="sc-out" data-browse="dir" data-base="project" placeholder="auto" size="12"></label>
           <button id="sc-run" class="primary">Scan</button>
           <span id="sc-status" class="small"></span>
         </div>
@@ -185,7 +185,7 @@
               <summary class="menu-title">Import as an emulated board</summary>
               <label class="small">title <input id="sc-title" placeholder="board"></label>
               <label class="small" title="Emulate a part as another library part, e.g. U300=goertek-spl06-001; also names the MCU when its value was not read">substitute <input id="sc-subst" placeholder="REF=PART, …"></label>
-              <label class="small" title="An ELF/HEX/BIN the board should run (optional)">firmware <input id="sc-fw" placeholder="/path/to/firmware.elf"></label>
+              <label class="small" title="An ELF/HEX/BIN the board should run (optional)">firmware <input id="sc-fw" data-browse="file" data-ext=".elf,.hex,.bin,.uf2" placeholder="/path/to/firmware.elf"></label>
               <button id="sc-import" class="primary" disabled title="Renode board, bindings and a project from the scanned netlist; opens the project">Import &amp; open</button>
               <div id="sc-import-result"></div>
             </details>
@@ -655,9 +655,9 @@
       <div class="bd-group">Firmware project: emulation setup</div>
       <div class="pins-emu">
         <label>Board<select id="emu-board"></select></label>
-        <label>Project folder<input id="emu-project" placeholder="/path/to/firmware-project"></label>
-        <label>Firmware ELF<input id="emu-elf" placeholder="build/app.elf (relative to the project)"></label>
-        <label>Pinout<input id="emu-pinout" placeholder="board.zpinproj (optional)"></label>
+        <label>Project folder<input id="emu-project" data-browse="dir" placeholder="/path/to/firmware-project"></label>
+        <label>Firmware ELF<input id="emu-elf" data-browse="file" data-base="#emu-project" data-ext=".elf" placeholder="build/app.elf (relative to the project)"></label>
+        <label>Pinout<input id="emu-pinout" data-browse="file" data-base="#emu-project" data-ext=".zpinproj" placeholder="board.zpinproj (optional)"></label>
         <div class="pins-emu-buttons">
           <label class="small" title="Also rewrite env.sh, build.sh and lab.yaml"><input type="checkbox" id="emu-force"> overwrite mine</label>
           <span class="spacer"></span>
@@ -920,6 +920,7 @@
 <div id="modal" class="modal hidden"><div class="modal-box"><div class="modal-head"><span id="modal-title"></span>
   <button id="modal-close">✕</button></div><div id="modal-body"></div></div></div>
 <div id="toast"></div>
+<script type="module" src="/browse.js"></script>
 <script type="module" src="/app.js"></script>
 <script type="module" src="/studio.js"></script>
 <script type="module" src="/builder.js"></script>

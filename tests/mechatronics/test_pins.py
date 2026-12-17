@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -132,3 +133,23 @@ def test_pins_api_in_the_lab(lab, monkeypatch):
     assert status == 200 and match["matches"] == {"STM32L476RG": []}           # not running: no packages yet
     status, stopped = _call(lab, "/api/pins/stop", {})
     assert status == 200 and stopped["stopped"] is False
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell-script stand-in for openFPGALoader")
+def test_fpga_bring_up_gets_the_loader_the_lab_finds(tmp_path, monkeypatch):
+    """The FPGA bring-up page runs openFPGALoader from the path: the Lab appends the folder of the one it finds."""
+    suite = tmp_path / "suite"
+    (suite / "bin").mkdir(parents=True)
+    loader = suite / "bin" / "openFPGALoader"
+    loader.write_text("#!/bin/sh\necho 'openFPGALoader v0.13.1'\n")
+    loader.chmod(0o755)
+    monkeypatch.setenv("OSS_CAD_SUITE_ROOT", str(suite))
+    monkeypatch.delenv("OPENFPGALOADER_EXECUTABLE", raising=False)
+    plain = str(tmp_path / "empty")
+    path = pins.tool_path(plain)
+    assert path.split(os.pathsep) == [plain, str(suite / "bin")]           # appended: the computer's tools stay first
+    (tmp_path / "own").mkdir()
+    own = tmp_path / "own" / "openFPGALoader"
+    own.write_text("#!/bin/sh\n")
+    own.chmod(0o755)
+    assert pins.tool_path(str(tmp_path / "own")) == str(tmp_path / "own")  # one on the path already: unchanged

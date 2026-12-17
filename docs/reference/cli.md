@@ -380,6 +380,24 @@ and copies the relative's profile with the chip's name changed. `check` loads th
 it knows, runs a program that writes OK through it (needs `ARM_GCC`); `--finish` takes the UNFINISHED line away only after that
 program ran.
 
+## stm32
+
+STM32 chips on real hardware: OpenOCD over an ST-LINK, GDB and cortex-debug (`embeddyn/mechatronics/stm32debug.py`).
+
+```
+embeddyn mechatronics stm32 table [--json]
+embeddyn mechatronics stm32 probes [--identify]
+embeddyn mechatronics stm32 config PART [--serial S] [--speed KHZ]
+embeddyn mechatronics stm32 launch PART ELF [--serial S] [--svd FILE] [--write PROJECT]
+embeddyn mechatronics stm32 check PART [--serial S]
+```
+
+`table` lists every family with its OpenOCD target file and flash driver. `probes` lists the ST-LINKs by serial number;
+`--identify` reads the chip's DBGMCU_IDCODE behind each (read-only: the core keeps running). `config` prints the OpenOCD
+configuration for a part (ST-LINK, SWD, the right target file, single or dual bank); without `--serial` it takes the probe
+from `STLINK_SERIAL`. `launch` prints the cortex-debug entry, or writes `openocd-stlink.cfg` and `.vscode/launch.json`
+into a project. `check` connects with the part's own target file and probes its flash bank without halting or writing.
+
 ## kicad-export
 
 Export a KiCad schematic to a SPICE netlist with kicad-cli.

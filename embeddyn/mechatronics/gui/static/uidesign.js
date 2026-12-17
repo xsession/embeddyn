@@ -1,6 +1,7 @@
 // embeddyn Lab: the UI workspace. The Universal UI Designer (externals/astro_ui_designer) runs as a child process
 // of the Lab (gui/uidesign.py) and shows here in a frame, opened with the token the Lab made for this launch.
 import { api, toast } from './store.js';
+import { pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -82,8 +83,8 @@ function init() {
   $('ui-side').onclick = () => { side = !side; render(); };
   $('ui-reload').onclick = () => { if (status?.running) $('ui-frame').src = status.url; };
   $('ui-window').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
-  $('ui-folder').onclick = () => {
-    const folder = prompt('Folder on this computer to open in the designer', status?.workspace || '');
+  $('ui-folder').onclick = async () => {
+    const folder = await pickPath({ mode: 'dir', start: status?.workspace || '', title: 'Folder to open in the designer' });
     if (folder) run('open', { folder: folder.trim() }, () => { $('ui-frame').src = status.url; toast('Folder opened'); });
   };
   document.addEventListener('workspace', (e) => { if (e.detail === 'uidesign') refresh(); });

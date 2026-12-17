@@ -130,7 +130,8 @@ def _models(wiring: Wiring) -> tuple[str, dict[str, str]]:
     paths: dict[str, str] = {}
     text = "\n\n".join(wiring.models)
     for bus, devices in wiring.selects.items():
-        slot = " 0" if bus.lower().startswith("sercom") else ""
+        # SERCOM takes the SPI slave at 0; the AVR SPI registers slaves by their chip select pin, -1 = always selected
+        slot = " 0" if bus.lower().startswith("sercom") else " -1" if re.search(r"\bAVR\w*_SPI$", wiring.chip.peripherals.get(bus, "")) else ""
         if len(devices) == 1 and devices[0][2] is None:    # with a chip select the part also sees where a transfer ends
             name = devices[0][0]
             text = text.replace(f"<{bus}:{name}>", f"{bus}{slot}")

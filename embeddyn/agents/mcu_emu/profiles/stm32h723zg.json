@@ -1,0 +1,62 @@
+{
+  "name": "stm32h723zg",
+  "description": "ST STM32H723ZG (Cortex-M7 550 MHz, single core, 1 MB single-bank flash, 564 KB RAM: ITCM 64 KB, DTCM 128 KB, AXI SRAM 320 KB, SRAM1/2/4 16 KB each, backup 4 KB; OCTOSPI x2, FDCAN x3, 10 U(S)ARTs + LPUART1, I2C x5, ADC1/2 16-bit + ADC3 12-bit, Ethernet, OTG HS): GNU Arm toolchain with STM32CubeH7, Renode stm32h723zg platform (board NUCLEO-H723ZG)",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "CUBE": "/opt/STM32CubeH7",
+    "SVD_DIR": "/opt/svd",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m7",
+      "-mthumb",
+      "-mfpu=fpv5-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DSTM32H723xx",
+      "-DUSE_HAL_DRIVER",
+      "-I${CUBE}/Drivers/STM32H7xx_HAL_Driver/Inc",
+      "-I${CUBE}/Drivers/CMSIS/Device/ST/STM32H7xx/Include",
+      "-I${CUBE}/Drivers/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with STM32H723ZGTx_FLASH.ld and startup_stm32h723xx.s from a Cube example (Projects/NUCLEO-H723ZG/Templates)."
+  },
+  "files": {
+    "header": "${CUBE}/Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h723xx.h",
+    "svd": "${SVD_DIR}/STM32H723.svd"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at 0x08000000"
+  },
+  "memory": {
+    "flash": ["0x08000000", "0x080FFFFF"],
+    "itcm": ["0x00000000", "0x0000FFFF"],
+    "dtcm": ["0x20000000", "0x2001FFFF"],
+    "axi_sram": ["0x24000000", "0x2404FFFF"],
+    "sram1_2": ["0x30000000", "0x30007FFF"],
+    "sram4": ["0x38000000", "0x38003FFF"],
+    "backup_sram": ["0x38800000", "0x38800FFF"],
+    "peripherals": ["0x40000000", "0x5FFFFFFF"]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm32h723zg.repl",
+    "pc_command": "cpu PC",
+    "notes": "Made from cpus/stm32h7.repl (STM32H743). Console on NUCLEO-H723ZG is usart3 (ST-LINK VCP, PD8/PD9). The TCM/AXI split is the reset default (ITCM 64 KB). Tags only: OCTOSPI1/2, OCTOSPIM, CORDIC, FMAC, PSSI, DTS, SAI1/4, DFSDM1; OCTOSPI memory windows (0x90000000, 0x70000000) are plain memory. The flash controller model's second bank is off the bus. ADC3 uses the 16-bit H7 ADC model although the part's ADC3 is 12-bit. EXTI lines and timer AF pins come from the H743 file."
+  },
+  "reference": {
+    "simulator": "none; embeddyn target check (usart1) and more_uarts (uart9, usart10, usart3, lpuart1 with the stack at the top of each RAM)"
+  }
+}

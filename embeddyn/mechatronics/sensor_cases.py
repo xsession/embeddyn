@@ -146,4 +146,9 @@ _TMP102 = {
     "tmp102": Case(values={"temperature": (-27.3125, 121.0)}, tolerance={"temperature": 0.0625}),    # 12 bits, 0.0625 degC a bit
 }
 
-CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102}
+# --- max6675 ---------------------------------------------------------------------------------------------------------
+_MAX6675 = {
+    "max6675": Case(values={"temperature": (310.4, 842.7)}, tolerance={"temperature": 0.125}),     # steps of 0.25 degrees
+}
+
+CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102, **_MAX6675}

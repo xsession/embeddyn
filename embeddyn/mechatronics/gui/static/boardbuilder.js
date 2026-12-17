@@ -79,7 +79,7 @@ function start() {
   b.board = null;
   for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = true;
   $('be-title').textContent = 'Bring a board into the Lab';
-  const path = h('input', { id: 'be-path', placeholder: '/path/to/project, board.kicad_pcb, project.ioc or .zip', onkeydown: (e) => { if (e.key === 'Enter') fromPath(); } });
+  const path = h('input', { id: 'be-path', 'data-browse': 'any', placeholder: '/path/to/project, board.kicad_pcb, project.ioc or .zip', onkeydown: (e) => { if (e.key === 'Enter') fromPath(); } });
   const fromPath = () => { if (path.value.trim()) bring({ path: path.value.trim() }, `Reading ${path.value.trim()}…`); };
   const boards = b.info.platforms.filter((p) => p.kind === 'board');
   const known = h('input', { id: 'be-known', list: 'be-known-list', placeholder: `search ${boards.length} boards…`, onchange: () => {
@@ -233,7 +233,7 @@ function renderBoard() {
     field('Colour', h('input', { type: 'color', value: board.color || '#12513c', onchange: (e) => { board.color = e.target.value; changed(); } })),
     field('Photo', board.photo ? h('span', { class: 'be-row' }, h('small', {}, board.photo), h('button', { onclick: () => { board.photo = undefined; changed(); renderBoard(); } }, 'Remove')) : photo,
       'A photo from above, straightened, becomes the background. Enter the board\'s size first.'),
-    field('Firmware', h('input', { value: board.firmware || '', placeholder: 'path of an .elf or .hex (optional)', id: 'be-firmware', onchange: (e) => {
+    field('Firmware', h('input', { value: board.firmware || '', placeholder: 'path of an .elf or .hex (optional)', id: 'be-firmware', 'data-browse': 'file', 'data-ext': '.elf,.hex,.bin,.uf2,.axf,.out', onchange: (e) => {
       const path = e.target.value.trim();
       board.firmware = path ? path.split(/[\\/]/).pop() : undefined;
       if (path.includes('/') || path.includes('\\')) b.files[board.firmware] = path;
@@ -348,7 +348,7 @@ function renderPart() {
         renderPart();
       };
       const buses = role.what === 'bus' ? [...(b.chip?.i2c || []), ...(b.chip?.spi || [])].filter((name) => !sensor || sensor.buses.some((s) => (b.chip[s] || []).includes(name)))
-        : role.what === 'i2c' || role.what === 'spi' ? b.chip?.[role.what] || [] : null;
+        : ['i2c', 'spi', 'uart'].includes(role.what) ? b.chip?.[role.what] || [] : null;
       const input = buses ? h('select', { 'data-role': role.name, onchange: (e) => write(e.target.value) }, h('option', { value: '' }, role.required ? 'choose…' : 'none'),
         ...buses.map((name) => h('option', { value: name, selected: name === value }, name)))
         : h('input', { 'data-role': role.name, list: 'be-pins', value: value ?? '', placeholder: role.what === 'analog' ? 'PA1 or adc1 1' : role.required ? 'PA5' : 'optional', onchange: (e) => write(e.target.value.trim()) });

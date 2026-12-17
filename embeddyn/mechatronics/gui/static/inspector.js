@@ -126,7 +126,8 @@ function instancePanel(node) {
     // the firmware slot: a path (absolute or relative to the project), or the board's demo again
     const part = state.partsById[node.part];
     const demo = part?.template?.options?.firmware || '';
-    const box = input(options.firmware || '', (v) => { options.firmware = v; markDirty(); });
+    const box = input(options.firmware || '', (v) => { options.firmware = v; markDirty(); }, 'text',
+      { 'data-browse': 'file', 'data-base': 'project', 'data-ext': '.elf,.hex,.bin,.uf2,.axf,.out,.cof' });
     box.placeholder = demo ? 'demo firmware' : '/path/to/firmware.elf';
     const row = h('div', { class: 'btn-row' });
     if (demo) row.append(h('button', { title: 'Run the board\'s demo firmware again', onclick: () => { options.firmware = demo; markDirty(); render(); } }, 'Demo'));
@@ -293,7 +294,7 @@ function gadgetPanel(node) {
         node.settings[key] = v;
         if (key === 'unit' && node.kind === 'source' && state.graph.signals[node.ports[0].signal]) state.graph.signals[node.ports[0].signal].unit = v;
         markDirty();
-      });
+      }, 'text', /(^|_)(path|file|folder|dir)$/.test(key) ? { 'data-browse': /folder|dir/.test(key) ? 'dir' : 'file', 'data-base': 'project' } : {});
     }
     body.append(field(key, el));
   }

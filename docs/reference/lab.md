@@ -742,6 +742,39 @@ Projects without `metadata.gui` open with an automatic layout in columns:
 sources | firmware | electrical | mechanical | observers. A coupling whose signal no
 part exposes gets a net-label terminal.
 
+## Choosing files and folders
+
+Every field that takes a file or folder has a **Browse…** button next to it. It opens the Lab's own
+picker, which lists folders on the computer the Lab runs on. The browser's file dialog can't be
+used for this: it only hands over a copy of the file, never its path. In the picker:
+
+* **↑**, **⌂** and **Project** go to the parent folder, the home folder and the project folder. The
+  drop-down lists the roots, or the drive letters on Windows.
+* You can type a folder into the path box and press Enter.
+* A field that expects certain file types shows only those; untick the box to see every file. Tick
+  **hidden** to see dot-files.
+* Fields that are relative to the project folder (or to a firmware project) get a relative path back.
+* Save As, opening a netlist or a capture, the Wokwi export folder, adding a Mechanical design and
+  the UI designer's folder all use the same picker.
+
+For contributors:
+
+* Give an `<input>` a Browse button with `data-browse="file|dir|save|any"`. Add `data-ext=".elf,.hex"`,
+  `data-base="project"` (or the selector of an input that holds the base folder) and
+  `data-multiple` as needed. This works for inputs that scripts create later, too.
+* From a script, call `pickPath({mode, ext, start, title, name})` from `browse.js`; it resolves to the
+  chosen path, or to null if the user cancelled.
+* The listing comes from `GET /api/fs?path=&kind=&ext=&hidden=` (`gui/filebrowse.py`), which
+  refuses requests from other sites.
+* `tests/mechatronics/test_lab_ui.py` fails when:
+    * a path field has no Browse button;
+    * a script asks for a path through `prompt()`;
+    * a workspace tab has no workspace, or the other way round;
+    * a button or field with an id is not used by any script;
+    * a button without an id has no `data-*` attribute that a script listens for.
+
+    Mark a field that only looks like a path with `data-nobrowse`.
+
 ## Architecture
 
 | Piece | Role |
@@ -753,6 +786,7 @@ part exposes gets a net-label terminal.
 | `gui/server.py` | `ThreadingHTTPServer`; JSON API under `/api`, Server-Sent Events at `/api/stream` |
 | `arduino_parts.py` | the Arduino bench: parts table, 3-D shapes, catalog file, Webots PROTOs and world |
 | `gui/programmers.py` | OpenOCD Studio and the openFPGALoader Control Center as child processes (`/api/probe`, `/api/loader`) |
+| `gui/filebrowse.py` | folder listings for the Browse buttons (`/api/fs`); `static/browse.js` is the picker |
 | `gui/studio.py` | the Studio workspaces' API under `/api/studio` (catalog, assets, firmware, RF, sessions, telemetry, logs) |
 | `gui/builder.py` | component builder: spec checks, expression whitelist, plant code generation, test run, parts folder |
 | `devboards.py` | the bench's development boards as one-piece parts: board file, LEDs, buttons, console, demo firmware |
@@ -794,6 +828,14 @@ It opens in the Lab the same way, and running it there gives the same metrics as
 * function-generator waveforms;
 * the HTTP API: open, run, stream, CSV, save-as with path rebasing, cross-origin and
   path-traversal refusal, and pin re-derivation.
+
+`tests/mechatronics/test_lab_ui.py` keeps the page's controls honest:
+
+* every workspace tab has a workspace;
+* every control is wired up by a script;
+* every path field, including those scripts build, has a Browse button;
+* no script asks for a path through `prompt()`;
+* the `/api/fs` listing filters and sorts as expected, and refuses other sites.
 
 `tests/mechatronics/test_breadboard.py` covers the breadboard view:
 

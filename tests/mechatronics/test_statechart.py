@@ -168,6 +168,35 @@ def test_the_states_workspace(tmp_path, monkeypatch):
         server.server_close()
 
 
+def test_the_states_editor_browses_the_project_folder_and_home(tmp_path, monkeypatch):
+    """Open and Save As reach drawings beside the open project and in the home folder, nothing else."""
+    from embeddyn.mechatronics.gui.server import serve
+    home, project = tmp_path / "home", tmp_path / "project"
+    (home / "drawings").mkdir(parents=True)
+    project.mkdir()
+    shutil.copy(EXAMPLES / "rc-servo-lab.yaml", project / "lab.yaml")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("EMBEDDYN_STATES_HOME", str(tmp_path / "states"))
+    monkeypatch.chdir(home)
+    server = serve(project / "lab.yaml", "127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        def listing(path):
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+            connection.request("POST", "/chsm/api/list", json.dumps({"path": path}), {"Content-Type": "application/json"})
+            answer = connection.getresponse()
+            return answer.status, json.loads(answer.read() or b"{}")
+        status, found = listing(str(project))
+        assert status == 200 and Path(found["path"]) == project.resolve()
+        status, found = listing(str(home))
+        assert status == 200 and "drawings" in found["folders"]
+        assert listing("/etc")[0] == 400                                         # still only these folders
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 @pytest.mark.skipif(not os.environ.get("RENODE_BIN") or not shutil.which("arm-none-eabi-gcc") or MAKE is None,
                     reason="needs RENODE_BIN, arm-none-eabi-gcc and make")
 def test_firmware_does_what_the_drawing_says(service):

@@ -54,6 +54,12 @@ def test_plan_reads_memory_and_uart(platforms: Path) -> None:
     assert plan == targetkit.Plan("cpu", 0x08000000, 0x20008000, "usart1", 0x40013800, 14, "W(U)=0xD")
 
 
+def test_plan_knows_the_nrf54_uarte(platforms: Path) -> None:
+    (platforms / "cpus" / "acme" / "nrf.repl").write_text(RELATIVE.replace("UART.STM32F7_USART", "UART.NRF54H20_UARTE"))
+    plan = targetkit.plan("cpus/acme/nrf", platforms)
+    assert (plan.mode, plan.init) == (15, "W(U+0x500)=8")
+
+
 def test_plan_says_why_not(platforms: Path) -> None:
     (platforms / "cpus" / "acme" / "riscy.repl").write_text('cpu: CPU.RiscV32 @ sysbus\n    cpuType: "rv32imac"\n')
     with pytest.raises(targetkit.TargetError, match="Cortex-M"):

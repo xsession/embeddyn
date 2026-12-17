@@ -9,6 +9,7 @@
 import { api, data, log, on, signalValue, state, toast } from './store.js';
 import * as bb3d from './breadboard3d.js';
 import * as live from './livebench.js';
+import { pickPath } from './browse.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const P = 18;                                  // hole pitch (0.1 inch) in drawing units
@@ -1088,7 +1089,8 @@ async function showNetlist() {
 
 async function exportNetlist() {
   if (!bb.board) return;
-  const target = prompt('Write the netlist from the breadboard to (.cir):', bb.path.replace(/(\.\w+)$/, '.breadboard$1'));
+  const suggested = bb.path.replace(/(\.\w+)$/, '.breadboard$1');
+  const target = await pickPath({ mode: 'save', start: suggested.replace(/[\\/][^\\/]*$/, ''), name: suggested.split(/[\\/]/).pop(), ext: '.cir,.sp,.spice,.net,.ckt', title: 'Write the breadboard\'s netlist to' });
   if (!target) return;
   if (target === bb.path && !confirm(`Overwrite ${target}? The original lines of removed parts are kept as comments.`)) return;
   try {
@@ -1196,14 +1198,14 @@ function bind() {
   svg.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') fit(); else onKey(e); });
   $('bb-circuit').onchange = async (e) => {
     if (e.target.value === '__new') {
-      const target = prompt('New board: the netlist to create (.cir), absolute or relative to the project folder:', 'my-circuit.cir');
+      const target = await pickPath({ mode: 'save', start: state.graph?.root || '', name: 'my-circuit.cir', ext: '.cir', title: 'New board: the netlist to create' });
       e.target.value = bb.path || '';
       if (!target) return;
       try { const made = await api('breadboard/new', { path: target, root: state.graph?.root }); await openNetlist(made.path); } catch (error) { toast(error.message, true); }
       return;
     }
     if (e.target.value !== '__open') return openNetlist(e.target.value);
-    const path = prompt('Netlist (.cir), absolute or relative to the project folder:', bb.path || `${state.graph?.root || ''}/circuit.cir`);
+    const path = await pickPath({ mode: 'file', start: bb.path || state.graph?.root || '', ext: '.cir,.sp,.spice,.net,.ckt', title: 'Open a netlist' });
     if (path) openNetlist(path); else e.target.value = bb.path || '';
   };
   $('bb-add').onclick = () => $('bb-add').parentElement.classList.toggle('open');

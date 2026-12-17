@@ -1533,3 +1533,90 @@ def target_check(
             typer.echo(f"  not finished: {result['finish_refused']}")
         typer.echo("ok" if result["ok"] else "FAILED")
     raise typer.Exit(0 if result["ok"] else 1)
+
+
+stm32_app = typer.Typer(name="stm32", help="Debug STM32 chips on real hardware: OpenOCD over an ST-LINK, GDB and cortex-debug.",
+                        no_args_is_help=True)
+mechatronics_app.add_typer(stm32_app)
+
+
+@stm32_app.command("table")
+def stm32_table(as_json: bool = typer.Option(False, "--json", help="Print it as JSON.")) -> None:
+    """Every STM32 family: OpenOCD target file, flash driver, core, DBGMCU_IDCODE address."""
+    from . import stm32debug
+    rows = stm32debug.table()
+    if as_json:
+        typer.echo(json.dumps(rows, indent=2))
+        return
+    for row in rows:
+        mark = "" if row["present"] else "  (missing)"
+        typer.echo(f"{row['family']:8} {row['core']:24} {row['target']:34} {row['flash']:9}{mark}"
+                   f"{'  ' + row['note'] if row['note'] else ''}")
+
+
+@stm32_app.command("probes")
+def stm32_probes(
+    identify: bool = typer.Option(False, "--identify", help="Also read each chip's ID (read-only: the core keeps running)."),
+) -> None:
+    """The ST-LINKs on the USB bus, by serial number, and (with --identify) the chip behind each."""
+    from . import stm32debug
+    found = stm32debug.probes()
+    if not found:
+        typer.echo("no ST-LINK found (the list is read from Linux sysfs; elsewhere OpenOCD finds the probe itself)")
+    for probe in found:
+        line = f"{probe['serial']}  {probe['model']}  usb {probe['usb']}"
+        if identify:
+            chip = stm32debug.identify(probe["serial"])
+            line += f"  -> {chip['chip']} ({chip['idcode']})" if chip["ok"] else f"  -> {chip['error']}"
+        typer.echo(line)
+
+
+@stm32_app.command("config")
+def stm32_config(
+    part: str = typer.Argument(..., help="The part number, e.g. STM32L476RG."),
+    serial: Optional[str] = typer.Option(None, "--serial", help="The ST-LINK's serial (default: STLINK_SERIAL, else the only one)."),
+    speed: Optional[int] = typer.Option(None, "--speed", help="SWD clock in kHz."),
+) -> None:
+    """Print the OpenOCD configuration: ST-LINK, SWD, the part's target file and flash driver."""
+    from . import stm32debug
+    try:
+        typer.echo(stm32debug.config_text(part, serial, speed), nl=False)
+    except ValueError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+
+
+@stm32_app.command("launch")
+def stm32_launch(
+    part: str = typer.Argument(..., help="The part number, e.g. STM32L476RG."),
+    elf: str = typer.Argument(..., help="The firmware ELF, relative to the project (e.g. build/app.elf)."),
+    serial: Optional[str] = typer.Option(None, "--serial", help="The ST-LINK's serial number."),
+    svd: Optional[str] = typer.Option(None, "--svd", help="CMSIS-SVD file for cortex-debug's peripheral view."),
+    write: Optional[Path] = typer.Option(None, "--write", help="Project folder: write openocd-stlink.cfg and .vscode/launch.json there."),
+) -> None:
+    """The cortex-debug launch entry that flashes the ELF over the ST-LINK and stops at main."""
+    from . import stm32debug
+    try:
+        if write:
+            for path in stm32debug.write(write, part, "${workspaceFolder}/" + elf, svd, serial):
+                typer.echo(f"wrote {path}")
+            return
+        typer.echo(json.dumps(stm32debug.launch(part, "${workspaceFolder}/" + elf, "${workspaceFolder}/openocd-stlink.cfg",
+                                                svd, serial), indent=2))
+    except ValueError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+
+
+@stm32_app.command("check")
+def stm32_check(
+    part: str = typer.Argument(..., help="The part number, e.g. STM32L476RG."),
+    serial: Optional[str] = typer.Option(None, "--serial", help="The ST-LINK's serial number."),
+) -> None:
+    """Read-only: connect with the part's own target file and probe its flash bank (no halt, nothing written)."""
+    from . import stm32debug
+    result = stm32debug.check(part, serial)
+    typer.echo(json.dumps({k: v for k, v in result.items() if k != "output"}, indent=2))
+    if not result["ok"]:
+        typer.echo(result.get("output", ""), err=True)
+    raise typer.Exit(0 if result["ok"] else 1)

@@ -211,6 +211,7 @@ export function microphoneCard(node, header) {
     element('input', { type: 'number', value: s[key] ?? 1, min, max, step, style: 'width:72px', onchange: (e) => { s[key] = Number(e.target.value); push(); } }));
   const frequency = number('frequency', 'Hz', 20, 8000, 10), amplitude = number('amplitude', 'level', 0, 1, 0.05), gain = number('gain', 'gain', 0, 100, 0.1);
   const path = element('input', { placeholder: 'file.wav, beside the project', value: s.path || '', onchange: (e) => { s.path = e.target.value; push(); } });
+  Object.assign(path.dataset, { browse: 'file', base: 'project', ext: '.wav' });
   const show = () => {
     const m = s.mode || 'live';
     listenButton.hidden = m !== 'live'; frequency.hidden = m !== 'tone'; amplitude.hidden = m !== 'tone' && m !== 'noise'; path.hidden = m !== 'file';

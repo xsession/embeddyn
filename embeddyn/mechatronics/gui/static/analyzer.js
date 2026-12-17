@@ -6,6 +6,7 @@
 // bytes. Clicking a packet moves the run's time cursor there, so instruments show that moment.
 import { api, data, emit, markDirty, state, toast } from './store.js';
 import { buildStats, correlate, messageKey, readingOf, readings } from './bytediff.js';
+import { pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 const COLORS = { CANopen: '#e67e22', CAN: '#d35400', BLE: '#2f80d1', '802.11': '#27ae60', NFC: '#c0392b', RFID: '#8e44ad', LoRa: '#16a085', I2C: '#b7950b',
@@ -556,7 +557,7 @@ function senderSend() {
 }
 
 async function openCapture() {
-  const path = prompt('Capture file (pcap, pcapng or candump log), absolute or relative to the project folder:', an.captureName || `${state.graph?.root || ''}/capture.pcap`);
+  const path = await pickPath({ mode: 'file', start: an.captureName || state.graph?.root || '', ext: '.pcap,.pcapng,.log,.txt,.candump', title: 'Capture file (pcap, pcapng or candump log)' });
   if (!path) return;
   try {
     const canopen = !!config().canopen && confirm('Decode CAN frames as CANopen, with this project\'s node names and PDO layouts?\n\nCancel: plain CAN (for captures of other buses).');

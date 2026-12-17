@@ -36,6 +36,21 @@ def home() -> Path | None:
     return None
 
 
+def tool_path(path: str) -> str:
+    """The pin configurator's FPGA bring-up page runs openFPGALoader from the path. Hand it the one the FPGA loader
+    workspace finds (``$OPENFPGALOADER_EXECUTABLE``, a build in the submodule, the OSS CAD Suite), appended so the
+    computer's own tools keep coming first."""
+    import shutil
+    if shutil.which("openFPGALoader", path=path or None):
+        return path
+    try:
+        from .programmers import FpgaLoaderCenter
+        found = FpgaLoaderCenter().executable()["path"]
+    except Exception:                       # no loader anywhere: the page says so and explains the tool path
+        found = ""
+    return os.pathsep.join(filter(None, [path, str(Path(found).parent) if found else ""]))
+
+
 def python() -> str:
     configured = os.environ.get("PIN_CONFIGURATOR_PYTHON")
     if configured:
@@ -107,6 +122,7 @@ class PinConfigurator:
             self.port = _free_port(self.host)
             env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(path), os.environ.get("PYTHONPATH")])),
                    "PYTHONUNBUFFERED": "1"}
+            env["PATH"] = tool_path(env.get("PATH", ""))
             self.log = []
             self.process = subprocess.Popen(
                 [python(), "run.py", "--host", self.host, "--port", str(self.port)], cwd=path, env=env,

@@ -1,0 +1,63 @@
+{
+  "name": "nrf54l15",
+  "description": "Nordic nRF54L15 application core (Cortex-M33 128 MHz with FPU, 1524 KB RRAM, 256 KB RAM, UARTE00/20/21/22/30, GRTC, GPIO P0-P2; the RISC-V FLPR coprocessor is not modelled): GNU Arm toolchain with the nrfx MDK, Renode nRF54L models",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "NRFX": "/opt/nrfx",
+    "CMSIS": "/opt/CMSIS/Core/Include",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m33",
+      "-mthumb",
+      "-mfpu=fpv5-sp-d16",
+      "-mfloat-abi=hard",
+      "-O1",
+      "-g",
+      "-DNRF54L15_XXAA",
+      "-DNRF_APPLICATION",
+      "-I${NRFX}",
+      "-I${NRFX}/mdk",
+      "-I${NRFX}/hal",
+      "-I${CMSIS}",
+      "-nostartfiles",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "-lc",
+      "-lgcc"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Bare-metal programs bring their own vector table (Cortex-M33, 16 system vectors then IRQ n = peripheral ID: UARTE20 198, GRTC group 2 = 228 for secure code). The UARTE is the nRF54 EasyDMA one: DMA.TX.PTR 0x73C, DMA.TX.MAXCNT 0x740, TASKS_DMA.TX.START 0x50, EVENTS_DMA.TX.END 0x168."
+  },
+  "files": {
+    "svd": "${NRFX}/mdk/nrf54l15_application.svd",
+    "header": "${NRFX}/mdk/nrf54l15_application.h"
+  },
+  "image": {
+    "base": "0x0",
+    "notes": "load the ELF (vector table at 0x0 in RRAM)"
+  },
+  "memory": {
+    "flash": ["0x00000000", "0x0017CFFF"],
+    "sram": ["0x20000000", "0x2003FFFF"],
+    "ficr": ["0x00FFC000", "0x00FFCFFF"],
+    "uicr": ["0x00FFD000", "0x00FFDFFF"],
+    "peripherals_secure": ["0x50000000", "0x5FFFFFFF"],
+    "peripherals_nonsecure": ["0x40000000", "0x4FFFFFFF"]
+  },
+  "renode": {
+    "platform": "platforms/cpus/nordic/nrf54l15.repl",
+    "pc_command": "cpu PC",
+    "notes": "UARTEs uart00/uart20/uart21/uart22/uart30 (UART.NRF54H20_UARTE), grtc (Timers.NRF54L_GRTC, 1 MHz, IRQ 228), gpio0/gpio1/gpio2 (GPIOPort.NRF54L_GPIO: 'gpio1 OnGPIO 11 true', 'gpio1 Pins'), clock (NRF54L_CLOCK), timer20-24, rtc10/rtc30, wdt30/31 (nRF52 models). Everything else is tagged; see the file's header."
+  },
+  "reference": {
+    "simulator": "none; the chip file is checked by `embeddyn mechatronics target check cpus/nordic/nrf54l15` (UARTE mode) and a GRTC/GPIO/UARTE20 test program"
+  }
+}

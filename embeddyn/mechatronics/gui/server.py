@@ -137,7 +137,10 @@ class LabState:
         with self.lock:
             if self._states is None:
                 from ..statechart.live import make_service
-                roots = [EXAMPLES / "statecharts", *(Path(lib["path"]) for lib in _library_list() if lib.get("path")), Path.cwd()]
+                # the editor's Open and Save As dialogs browse these folders: also the project's own folder and home
+                project = [self.startup.resolve().parent] if self.startup else []
+                roots = [EXAMPLES / "statecharts", *(Path(lib["path"]) for lib in _library_list() if lib.get("path")), Path.cwd(),
+                         *project, Path.home()]
                 self._states = make_service(self.latest_session, roots)
             return self._states
 
@@ -363,6 +366,12 @@ def make_handler(state: LabState):
             try:
                 if url.path == "/api/health":
                     return self._json({"ok": True, "app": "embeddyn-lab", "version": _version()})
+                if url.path == "/api/fs":                  # the Browse buttons' folder listings
+                    if not self._same_origin():
+                        return self._refuse_origin()
+                    from .filebrowse import listing
+                    return self._json(listing(query.get("path", ""), query.get("kind", "file"), query.get("ext", ""),
+                                              query.get("hidden") == "1"))
                 if url.path == "/api/pins":
                     return self._json(self._pins().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/hdl":

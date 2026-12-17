@@ -2,6 +2,7 @@
 // workspace) is a native program with its own window; the Lab (gui/mechanical.py) keeps the designs, opens one in
 // that window, reads bodies, mass and studies through the headless CLI and exports for the other engines.
 import { api, toast } from './store.js';
+import { pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -142,8 +143,8 @@ function init() {
     const name = prompt('Name of the new design');
     if (name) act('new', { name: name.trim() }, (r) => { toast(`${r.created} created`); select(r.created); });
   };
-  $('mech-add').onclick = () => {
-    const path = prompt('Path of a design (.sc) or STEP file on this computer');
+  $('mech-add').onclick = async () => {
+    const path = await pickPath({ mode: 'file', ext: '.sc,.step,.stp', title: 'A design (.sc) or STEP file' });
     if (path) act('add', { path: path.trim() }, (r) => { toast(`${r.created} added`); select(r.created); });
   };
   $('mech-open').onclick = () => act('open', { name: selected || null }, () => toast('SolidCraft is starting in its own window'));

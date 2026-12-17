@@ -21,7 +21,7 @@ class Role:
     name: str
     title: str = ""
     required: bool = True
-    what: str = "pin"              # pin | analog | spi | i2c
+    what: str = "pin"              # pin | analog | spi | i2c | bus (I2C or SPI) | uart
 
 
 @dataclass(frozen=True)
@@ -351,6 +351,28 @@ def _seven_segment(b: Wiring, p: PartView) -> None:
     _screen(b, p, p.id)
 
 
+def _apa102(b: Wiring, p: PartView) -> None:
+    """DotStar: on an SPI bus (MOSI = DI, SCK = CI, no chip select) or on two pins."""
+    arguments = dict(count=p.opt("count"), columns=p.opt("columns") or p.opt("count"))
+    if p.has("bus"):
+        _on_bus(b, p, "Parts.APA102", ("spi",), dc=False, **arguments)
+    else:
+        b.model(p.id, "Parts.APA102", **arguments)
+        b.wire(p.pin("data"), f"{p.id}@0")
+        b.wire(p.pin("clock"), f"{p.id}@1")
+    _screen(b, p, p.id, "#ffffff")
+
+
+def _sh1107(b: Wiring, p: PartView) -> None:
+    _on_bus(b, p, "Parts.SH1107", ("i2c", "spi"), rows=p.opt("rows"))
+    _screen(b, p, p.id)
+
+
+def _ssd1331(b: Wiring, p: PartView) -> None:
+    _on_bus(b, p, "Parts.SSD1331", ("spi",))
+    _screen(b, p, p.id, "#ffffff")
+
+
 # --- actuators ----------------------------------------------------------------------------------------------------------
 
 def _servo(b: Wiring, p: PartView) -> None:
@@ -392,6 +414,40 @@ def _relay(b: Wiring, p: PartView) -> None:
     b.shapes.append(p.place(type="relay", signal=p.id, label=p.label))
 
 
+SERIAL_ROLES = (Role("bus", "UART (or leave empty and give rx/tx pins)", False, "uart"),
+                Role("rx", "MCU RX pin (software serial)", False), Role("tx", "MCU TX pin (software serial)", False))
+
+
+def _serial(b: Wiring, p: PartView, baud: int) -> str:
+    """The UART a serial module talks to, as a reference: one of the chip's (role bus), or a PinUART on two pins for a
+    software serial port (the module's TX to the MCU's rx pin, the MCU's tx pin to the module's RX)."""
+    if p.has("bus"):
+        return f"&{p.bus('uart')}"
+    tx, rx = p.pin("tx"), p.pin("rx")
+    link = f"{p.id}_uart"
+    b.model(link, "Parts.PinUART", f"{tx[0]} {tx[1]}", baud=baud)
+    b.wire(p.chip.open_drain(tx), f"{link}@0")          # the bus view: high while the TX pin is still an input
+    b.models.append(f"{link}:\n    TX -> {rx[0]}@{rx[1]}")
+    return f"&{link}"
+
+
+SERVO_MODELS = {"XL430-W250": ("Parts.DynamixelXL430", 1), "STS3215": ("Parts.FeetechSTS3215", 0)}   # class, default baud index
+
+
+def _smart_servo(b: Wiring, p: PartView) -> None:
+    """Smart servos (DYNAMIXEL Protocol 2.0, Feetech SCS/STS) on one half-duplex UART bus, IDs first_id.."""
+    model, baud = SERVO_MODELS[str(p.opt("model"))]
+    bus, direction = f"{p.id}_bus", p.maybe("dir")
+    b.model(bus, "Parts.HalfDuplexServoBus", uart=f"&{p.bus('uart')}", directionPin=direction is not None)
+    if direction:
+        b.wire(direction, f"{bus}@0")
+    for k in range(p.opt("count")):
+        name = f"{p.id}{k + 1}"
+        b.model(name, model, bus=f"&{bus}", id=p.opt("first_id") + k, baudIndex=baud)
+        b.taps.append(Tap(name, f"sysbus.{name}.PresentPosition", "step", f"{p.label} {k + 1}"))
+    b.shapes.append(p.place(type="servo", signal=f"{p.id}1", label=p.label, range=360.0))
+
+
 # --- sensors ------------------------------------------------------------------------------------------------------------
 
 def _analog_sensor(b: Wiring, p: PartView) -> None:
@@ -419,6 +475,56 @@ def _sonar(b: Wiring, p: PartView) -> None:
     b.shapes.append(p.place(type="sensor", signal=p.id, label=p.label, unit="cm"))
 
 
+UART_SENSORS = {   # module -> (Renode class, baud, Lab knobs: name -> (property, unit, start, min, max, scale))
+    "PMS5003": ("Parts.PMS5003", 9600, {"pm1": ("Pm1", "ug/m3", 8, 0, 1000, 1), "pm25": ("Pm25", "ug/m3", 12, 0, 1000, 1),
+                                        "pm10": ("Pm10", "ug/m3", 15, 0, 1000, 1)}),
+    "MH-Z19B": ("Parts.MHZ19B", 9600, {"co2": ("Co2", "ppm", 600, 0, 10000, 1), "temperature": ("Temperature", "degC", 23.5, 0, 50, 1)}),
+    "SDS011": ("Parts.SDS011", 9600, {"pm25": ("Pm25", "ug/m3", 12.3, 0, 999.9, 1), "pm10": ("Pm10", "ug/m3", 25.6, 0, 999.9, 1)}),
+    "TF-Luna": ("Parts.TFLuna", 115200, {"distance": ("Distance", "cm", 150, 0, 800, 1), "strength": ("Amplitude", "", 1200, 0, 65535, 1)}),
+    "TFmini-S": ("Parts.TFminiS", 115200, {"distance": ("Distance", "cm", 150, 0, 1200, 1), "strength": ("Amplitude", "", 1200, 0, 65535, 1)}),
+}
+
+
+def _uart_sensor(b: Wiring, p: PartView) -> None:
+    """A serial sensor module on a UART of the chip or on two pins (software serial)."""
+    model, baud, inputs = UART_SENSORS[str(p.opt("model"))]
+    b.model(p.id, model, uart=_serial(b, p, baud))
+    if p.has("set") and model == "Parts.PMS5003":
+        b.wire(p.chip.open_drain(p.pin("set")), f"{p.id}@0")      # SET low: sleep
+    if p.has("pwm") and model == "Parts.MHZ19B":
+        gpio, pin = p.pin("pwm")
+        b.models.append(f"{p.id}:\n    Pwm -> {gpio}@{pin}")
+    for name, (prop, unit, value, low, high, scale) in inputs.items():
+        b.knobs.append(Knob(f"{p.id}_{name}", f"set sysbus.{p.id}.{prop}" + (f"*{scale:g}" if scale != 1 else ""), unit, value, low, high,
+                            f"{p.label} {name}"))
+    rows = {f"{p.id}_{name}": row[1] for name, row in inputs.items()}
+    b.shapes.append(p.place(type="sensor", signal=next(iter(rows)), label=p.label, unit=next(iter(rows.values())), values=rows))
+
+
+GNSS_MODELS = {"ATGM336H": ("Parts.ATGM336H", 9600), "NEO-M9N": ("Parts.UbloxNeoM9N", 38400),
+               "ZED-F9P": ("Parts.UbloxZedF9P", 38400), "NEO-6M": ("Parts.UbloxNeo6", 9600)}
+
+
+def _gnss(b: Wiring, p: PartView) -> None:
+    """A GNSS receiver on a UART of the chip or on two pins (software serial)."""
+    model, default_baud = GNSS_MODELS[str(p.opt("model"))]
+    baud = p.opt("baud") or default_baud
+    b.model(p.id, model, uart=_serial(b, p, baud), baud=baud)
+    b.knobs += [Knob(f"{p.id}_lat", f"set sysbus.{p.id}.Latitude", "deg", 47.4979, -90.0, 90.0, f"{p.label} latitude"),
+                Knob(f"{p.id}_lon", f"set sysbus.{p.id}.Longitude", "deg", 19.0402, -180.0, 180.0, f"{p.label} longitude"),
+                Knob(f"{p.id}_speed", f"set sysbus.{p.id}.SpeedKnots", "kn", 0.0, 0.0, 100.0, f"{p.label} speed")]
+    b.shapes.append(p.place(type="sensor", signal=f"{p.id}_lat", label=p.label, unit="deg"))
+
+
+def _hall(b: Wiring, p: PartView) -> None:
+    """A Hall switch (A3144): open collector, low while the field is past the operate point."""
+    gpio, pin = p.pin("pin")
+    b.model(p.id, "Parts.HallSwitch", operatePoint=p.opt("operate"), releasePoint=p.opt("release"))
+    b.models.append(f"{p.id}:\n    Output -> {gpio}@{pin}")
+    b.knobs.append(Knob(p.id, f"set sysbus.{p.id}.FluxDensity", "G", 0.0, -500.0, 500.0, p.label))
+    b.shapes.append(p.place(type="knob", signal=p.id, label=p.label, minimum=-500.0, maximum=500.0, unit="G"))
+
+
 def _sensor_chip(b: Wiring, p: PartView) -> None:
     """A chip of sensors.json, or any Renode model: {model: Sensors.X, inputs: {name: [property, unit, value, min, max, scale]}}."""
     known = sensors.table().get(str(p.raw.get("chip") or ""))
@@ -439,6 +545,44 @@ def _sensor_chip(b: Wiring, p: PartView) -> None:
     rows = {f"{p.id}_{name}": row[1] for name, row in inputs.items()}
     b.shapes.append(p.place(type="sensor", signal=next(iter(rows), ""), label=p.label, unit=next(iter(rows.values()), ""),
                             values=rows))
+
+
+# --- I/O expanders, DAC, haptic driver -----------------------------------------------------------------------------------
+
+EXPANDERS = {"MCP23017": ("Parts.MCP23017", 16, "0x20"), "MCP23008": ("Parts.MCP23017", 8, "0x20"),
+             "PCF8574": ("Parts.PCF8574", 8, "0x20"), "PCF8574A": ("Parts.PCF8574", 8, "0x38")}   # class, pins, address
+
+
+def _io_expander(b: Wiring, p: PartView) -> None:
+    chip = str(p.opt("chip"))
+    model, pins, address = EXPANDERS[chip]
+    if not p.has("address"):
+        p.raw = {**p.raw, "address": address}
+    _on_bus(b, p, model, ("i2c",), dc=False, chip=chip)
+    # INT/INTA (and INTB) to MCU input pins: the model's GPIO outputs after the port pins
+    lines = [f"    {pins + k} -> {gpio}@{pin}" for k, role in enumerate(("int", "intb")) if p.has(role) for gpio, pin in [p.pin(role)]]
+    if lines:
+        b.models.append(f"{p.id}:\n" + "\n".join(lines))
+    b.taps.append(Tap(p.id, f"sysbus.{p.bus('i2c')}.{p.id}.Levels", "", p.label))
+    b.shapes.append(p.place(type="body", label=p.label, style="chip"))
+
+
+def _dac(b: Wiring, p: PartView) -> None:
+    arguments: dict[str, Any] = {}
+    if p.has("out"):                               # V_OUT wired to an analog input of the MCU
+        converter, channel = p.analog("out")
+        arguments = {"adc": f"&{converter}", "channel": channel}
+    _on_bus(b, p, "Parts.MCP4725", ("i2c",), dc=False, vdd=p.opt("vdd"), **arguments)
+    b.taps.append(Tap(p.id, f"sysbus.{p.bus('i2c')}.{p.id}.Voltage", "V", p.label))
+    b.shapes.append(p.place(type="sensor", signal=p.id, label=p.label, unit="V"))
+
+
+def _haptic(b: Wiring, p: PartView) -> None:
+    _on_bus(b, p, "Parts.DRV2605", ("i2c",), dc=False, chip=p.opt("chip"))
+    if p.has("trig"):
+        b.wire(p.pin("trig"), f"{p.id}@0")         # IN/TRIG follows the MCU pin
+    b.taps.append(Tap(p.id, f"sysbus.{p.bus('i2c')}.{p.id}.Strength", "", p.label))
+    b.shapes.append(p.place(type="motor", signal=p.id, label=p.label, maximum=1))
 
 
 FLASHES = tuple(json.loads((Path(__file__).with_name("flashes.json")).read_text(encoding="utf-8")))     # tools/serial_flash_chips.py
@@ -474,6 +618,25 @@ def _microphone(b: Wiring, p: PartView) -> None:
     b.shapes.append(p.place(type="microphone", signal=p.id, label=p.label))
 
 
+def _i2s(p: PartView) -> str:
+    i2s = str(p.opt("i2s"))
+    if i2s not in p.chip.peripherals:
+        raise PartError(f"{p.id}: the platform has no {i2s!r} (an nRF52840 I2S)")
+    return f"&{i2s}"
+
+
+def _i2s_amp(b: Wiring, p: PartView) -> None:
+    b.model(p.id, "Parts.MAX98357A", i2s=_i2s(p), gain=p.opt("gain"), sdModeVoltage=p.opt("sd_mode"))
+    b.speakers.append(Speaker(p.id, f"sysbus.{p.id}.Level", p.label, high_pass=p.opt("high_pass")))
+    b.shapes.append(p.place(type="speaker", signal=p.id, label=p.label))
+
+
+def _i2s_mic(b: Wiring, p: PartView) -> None:
+    b.model(p.id, "Parts.INMP441", i2s=_i2s(p), sampleWidth=p.opt("sample_width"), sampleRate=p.opt("sample_rate"),
+            right=p.opt("right"), toneFrequency=p.opt("tone"), soundLevel=p.opt("level"))
+    b.shapes.append(p.place(type="microphone", signal=p.id, label=p.label))
+
+
 # --- just drawn --------------------------------------------------------------------------------------------------------
 
 def _picture(b: Wiring, p: PartView) -> None:
@@ -489,6 +652,9 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
     Kind("pixels", "Addressable LEDs (WS2812)", "Indicators", PIN,
          (Option("count", 8, "LEDs"), Option("columns", 0, "per row (0 = one row)"), Option("white", False, "has a white LED (RGBW)")),
          (40.0, 5.0), _pixels),
+    Kind("dotstar", "Addressable LEDs (APA102 / DotStar)", "Indicators",
+         (Role("bus", "SPI bus (MOSI = DI, SCK = CI)", False, "spi"), Role("data", "DI", False), Role("clock", "CI", False)),
+         (Option("count", 8, "LEDs"), Option("columns", 0, "per row (0 = one row)")), (40.0, 5.0), _apa102),
     Kind("button", "Push button", "Controls", PIN, (Option("active_low", True, "pressed pulls the pin low"),
          Option("key", "", "keyboard key")), (6.2, 6.2), _button),
     Kind("switch", "Slide or DIP switch", "Controls", PIN, (Option("active_low", False, "on pulls the pin low"),), (8.6, 4.0), _switch),
@@ -502,9 +668,12 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
          (55.0, 13.1), _oled("Parts.SSD1305")),
     Kind("oled_sh1106", "OLED, SH1106", "Displays", OLED_ROLES, (ADDRESS, Option("width", 128), Option("height", 64), WHITE),
          (29.4, 14.7), _oled("Parts.SH1106")),
+    Kind("oled_sh1107", "OLED 128 × 128 / 128 × 64, SH1107", "Displays", OLED_ROLES,
+         (ADDRESS, Option("rows", 128, "COM rows", (128, 64)), WHITE), (23.0, 23.0), _sh1107),
     Kind("oled_ssd1327", "Grey OLED, SSD1327", "Displays", OLED_ROLES, (ADDRESS, Option("width", 128), Option("height", 128), WHITE),
          (27.0, 27.0), _oled("Parts.SSD1327")),
     Kind("oled_ssd1351", "Colour OLED, SSD1351", "Displays", TFT_ROLES, (Option("width", 128), Option("height", 128)), (27.0, 27.0), _ssd1351),
+    Kind("oled_ssd1331", "Colour OLED 96 × 64, SSD1331", "Displays", TFT_ROLES, (), (20.1, 13.4), _ssd1331),
     Kind("tft_ili9341", "Colour TFT 240 × 320, ILI9341", "Displays", TFT_ROLES, (), (43.2, 57.6), _tft("Video.ILI9341")),
     Kind("tft_st7789", "Colour TFT, ST7789", "Displays", TFT_ROLES, (Option("height", 240, "lines", (240, 320)),), (23.4, 23.4), _tft("Video.ST7789")),
     Kind("lcd_nokia", "Nokia 5110 LCD, PCD8544", "Displays", TFT_ROLES, (Option("color", "#9fc08a", "colour"),), (30.0, 20.0), _nokia),
@@ -532,20 +701,47 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
          (Role("step", "STEP", False), Role("dir", "DIR", False), Role("enable", "enable (low = on)", False), Role("sleep", "sleep (low = off)", False),
           *(Role(f"in{k}", f"IN{k} (without a STEP pin)", False) for k in range(1, 5))),
          (Option("steps", 200, "steps per turn"), Option("microsteps", 1)), (28.0, 28.0), _stepper, True),
+    Kind("smart_servo", "Smart servos on a serial bus (DYNAMIXEL, Feetech)", "Actuators",
+         (Role("bus", "UART", what="uart"), Role("dir", "direction pin (buffer DIR)", False)),
+         (Option("model", "XL430-W250", "servo", tuple(SERVO_MODELS)), Option("count", 1, "servos on the bus"),
+          Option("first_id", 1, "ID of the first servo")), (28.5, 34.0), _smart_servo, True),
+    Kind("haptic", "Haptic motor driver, DRV2605L", "Actuators", (*I2C_ROLES, Role("trig", "IN/TRIG", False)),
+         (Option("chip", "DRV2605L", "chip", ("DRV2605L", "DRV2605")), Option("address", "0x5A", "I2C address")), (10.0, 10.0), _haptic, True),
     Kind("relay", "Relay or solid-state switch", "Actuators", (Role("pin", "control"),), (Option("active_low", False, "closes when the pin is low"),),
          (15.5, 19.0), _relay),
     Kind("speaker", "Speaker or buzzer", "Sound", (Role("pin", "PWM pin (or dac.OutputVoltage)"),), (Option("high_pass", 120.0, "lowest tone (Hz)"),),
          (12.0, 12.0), _speaker),
     Kind("microphone", "Microphone", "Sound", ANALOG, (Option("bias", 1.65, "volts in silence"), Option("swing", 1.65, "volts at full scale")),
          (6.0, 6.0), _microphone),
+    Kind("i2s_amp", "I2S amplifier, MAX98357A", "Sound", (),
+         (Option("i2s", "i2s", "I2S controller"), Option("gain", 9, "dB", (3, 6, 9, 12, 15)),
+          Option("sd_mode", 0.45, "SD_MODE volts (<0.16 off, (L+R)/2, >0.77 right, >1.4 left)"),
+          Option("high_pass", 120.0, "lowest tone (Hz)")), (17.8, 19.3), _i2s_amp),
+    Kind("i2s_mic", "I2S microphone, INMP441", "Sound", (),
+         (Option("i2s", "i2s", "I2S controller"), Option("sample_width", 32, "bits per slot", (16, 32)),
+          Option("sample_rate", 15625, "Hz (as the firmware sets it)"), Option("right", False, "L/R high (right word)"),
+          Option("tone", 1000.0, "Hz"), Option("level", 94.0, "dB SPL")), (14.0, 14.0), _i2s_mic),
     Kind("analog_sensor", "Analog sensor", "Sensors", ANALOG, (Option("value", 1.0, "volts at the start"), Option("minimum", 0.0, "lowest voltage"),
          Option("maximum", 3.3, "highest voltage")), (6.0, 5.0), _analog_sensor),
     Kind("dht", "Temperature and humidity, DHT", "Sensors", PIN, (Option("model", "DHT22", "", ("DHT22", "DHT11")),), (15.5, 20.0), _dht, True),
     Kind("sonar", "Distance, HC-SR04", "Sensors", (Role("trigger"), Role("echo")), (), (45.0, 20.0), _sonar, True),
+    Kind("hall_switch", "Hall switch, A3144", "Sensors", PIN, (Option("operate", 155.0, "operate point (G)"),
+         Option("release", 100.0, "release point (G)")), (4.0, 3.0), _hall, True),
+    Kind("uart_sensor", "Serial sensor module (PMS5003, MH-Z19B, SDS011, TF-Luna, TFmini-S)", "Sensors",
+         (*SERIAL_ROLES, Role("set", "PMS5003 SET", False), Role("pwm", "MH-Z19B PWM", False)),
+         (Option("model", "PMS5003", "module", tuple(UART_SENSORS)),), (40.0, 30.0), _uart_sensor, True),
+    Kind("gnss", "GNSS receiver (GPS, BeiDou, ...)", "Sensors", SERIAL_ROLES,
+         (Option("model", "NEO-M9N", "receiver", tuple(GNSS_MODELS)), Option("baud", 0, "baud rate (0: the module's default)")),
+         (25.0, 35.0), _gnss, True),
     Kind("sensor", "Sensor or other chip on I2C or SPI", "Sensors", (Role("bus", "I2C or SPI bus", what="bus"), Role("cs", "chip select (SPI)", False)),
          (Option("chip", "", "chip", tuple(sensors.table())), Option("address", "", "I2C address")), (3.0, 3.0), _sensor_chip),
     Kind("flash", "Serial flash memory", "Other", (Role("bus", "SPI bus", what="spi"), Role("cs", "chip select")), (Option("chip", "MT25QL256ABA", "chip", FLASHES),
          Option("image", "", "file it holds at the start")), (8.0, 6.0), _flash),
+    Kind("io_expander", "I/O expander, MCP23017 / MCP23008 / PCF8574", "Other",
+         (*I2C_ROLES, Role("int", "INT / INTA", False), Role("intb", "INTB (MCP23017)", False)),
+         (Option("chip", "MCP23017", "chip", tuple(EXPANDERS)), Option("address", "", "I2C address")), (12.0, 8.0), _io_expander),
+    Kind("dac", "DAC, MCP4725", "Other", (*I2C_ROLES, Role("out", "V_OUT to an analog input", False, "analog")),
+         (Option("address", "0x62", "I2C address"), Option("vdd", 5.0, "VDD = reference (V)")), (8.0, 6.0), _dac),
     Kind("picture", "Chip, connector or other body (only drawn)", "Other", (), (Option("look", "chip", "look", ("chip", "connector", "metal", "crystal")),),
          (8.0, 8.0), _picture),
 )}

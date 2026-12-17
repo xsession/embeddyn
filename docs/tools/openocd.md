@@ -18,6 +18,7 @@ that lets the same debugger front ends talk to Renode's emulated cores. The subm
 | **TI MSPM0** | MSPM0C1103 and MSPM0C1104 target configurations, XDS110/CMSIS-DAP boards, an experimental XDS100v2 path |
 | **Microchip programmers** | one Tcl command surface for PICkit 2 (`pk2cmd`), PICkit 3, PICkit 4 and ICD 4 (MPLAB IPECMD), plus CMSIS-DAP interface presets for PICkit 4 and ICD 4 |
 | **dsPIC30F debugging** | a native RI4 layer (`src/target/mchp_ri4_dspic30.c`) that loads Microchip's debug executive over a PICkit 4 or ICD 4 and serves GDB: ICSP programming with verify, halt, step, run, registers, data and program memory, software breakpoints |
+| **STM32H5 flash** | the `stm32h5x` flash driver (in `src/flash/nor/stm32h7x.c`, with its loader `contrib/loaders/flash/stm32/stm32h5x.S`), `tcl/target/stm32h5x.cfg` and `tcl/board/st_nucleo_h5.cfg` for the H503, H52x/H53x and H56x/H57x; PRODUCT_STATE changes are refused |
 | **Renode target** | `tcl/target/mchp-renode.cfg`: the Microchip custom cores (PIC16, PIC18, dsPIC) of embeddyn's Renode build behind an OpenOCD target, backed by Renode's GDB server through a separate bridge process (the file's header names it; it is not part of this tree) |
 | **SVD files** | curated peripheral descriptions in `svd/` for dsPIC30F5011, dsPIC33EP128GM604, dsPIC33FJ128MC802, TMS320F28069, F280049, F28M35x and others |
 | **OpenOCD Studio** | a TypeScript/React control surface in `gui/` (below) |
@@ -79,6 +80,19 @@ See [Bootstrap and dependency versioning](../BOOTSTRAP_AND_DEPENDENCY_VERSIONING
   with a native c28x GDB.
 - **dsPIC30F.** `examples/microchip/dspic30f5011-pickit4-debug.cfg` and its cortex-debug launch debug a
   dsPIC30F5011 over a PICkit 4 with `pic30-elf-gdb`; the same tools also work against the Renode dsPIC30F model.
+
+- **STM32 on real hardware.** `embeddyn mechatronics stm32` picks the target file and flash driver for any STM32 part
+  number, lists the ST-LINKs and identifies the chip behind each read-only, and writes the OpenOCD configuration and
+  the cortex-debug launch. `devboards setup` adds a "(ST-LINK)" launch next to the Renode one for STM32 boards, so the
+  same project debugs the emulated and the real board. The STM32H5 (H503, H52x/H53x, H56x/H57x) has a flash
+  driver of the fork's own, `stm32h5x` (`target/stm32h5x.cfg`, `board/st_nucleo_h5.cfg`); it needs an `openocd` built
+  from the fork. The STM32WB0 has no target file yet.
+  See the [command reference](../reference/cli.md#stm32).
+
+```bash
+embeddyn mechatronics stm32 probes --identify          # serial numbers and chips
+embeddyn mechatronics stm32 config STM32L476RG > stm32.cfg && openocd -f stm32.cfg
+```
 
 ```bash
 # TI C2000 over an XDS100v2

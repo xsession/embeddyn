@@ -36,7 +36,7 @@ export function libraryChoice(libraries, chosen, pick, field) {
 export function librariesCard(info, again) {
   const found = h('div', { class: 'be-checked' });
   const go = async (what, then = again) => { try { await then(await change(what)); } catch (error) { toast(error.message, true); } };
-  const path = h('input', { id: 'lib-path', placeholder: '/home/me/acme-boards, or git@server:acme/boards.git' });
+  const path = h('input', { id: 'lib-path', 'data-browse': 'dir', placeholder: '/home/me/acme-boards, or git@server:acme/boards.git' });
   const name = h('input', { id: 'lib-name', placeholder: 'name of a new one, e.g. Acme boards' });
   const remote = (text) => /^(\w+:\/\/|[\w.-]+@[\w.-]+:)/.test(text);
   const add = () => { const text = path.value.trim(); if (text) go(remote(text) ? { do: 'clone', url: text } : { do: 'add', path: text }); };
