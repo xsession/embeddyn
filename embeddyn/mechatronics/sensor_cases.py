@@ -141,5 +141,9 @@ _LIGHT = {
                      values={"ambient_temperature": (21.0, 27.5)}),
 }
 
-CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT}
+# --- tmp102 ----------------------------------------------------------------------------------------------------------
+_TMP102 = {
+    "tmp102": Case(values={"temperature": (-27.3125, 121.0)}, tolerance={"temperature": 0.0625}),    # 12 bits, 0.0625 degC a bit
+}
 
+CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102}

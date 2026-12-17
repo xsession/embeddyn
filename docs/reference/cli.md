@@ -347,6 +347,39 @@ embeddyn mechatronics board list [--chips TEXT | --parts]
 `SOURCE` is a project folder, a `.zip`, a `.kicad_pcb`, an `.ioc` or the name of a Renode board. `check` loads the board in
 Renode, asks every part for an answer, starts the firmware and ends with 1 when something does not work.
 
+## sensor
+
+A sensor chip: a Renode model and a CHSM driver that the bench checks against each other ([reference](sensor-chips.md); the
+`sensor-chips` agent skill has the whole procedure).
+
+```
+embeddyn mechatronics sensor new PART -c NAME:UNIT:LOW:HIGH... -o WORK [--address 0x48] [--bus i2c|spi] [--kind register|word] [--maker M] [--family F]
+embeddyn mechatronics sensor try WORK [CHIP...] [--renode TREE]
+embeddyn mechatronics sensor add WORK [--renode TREE] [--replace] [--unfinished]
+```
+
+`new` writes a model, a driver and `cases.py` that pass the bench together; every place that needs a fact of the part says
+`TODO(data sheet)`. `try` runs the bench on the work folder without building anything and ends with 1 when a chip is wrong. `add`
+puts the files into Renode's tree, `src/chips/` of the sensor module and `sensor_cases.py`, then writes `sensor_chips.h` and
+`boardkit/sensors.json`; it refuses while marks are left or names clash. Renode's sources come from `--renode`,
+`EMBEDDYN_RENODE_TREE` or `RENODE_BIN`'s tree.
+
+## target
+
+A microcontroller's chip file (the `add-target` agent skill has the whole procedure, also for FPGAs, SoCs and modules).
+
+```
+embeddyn mechatronics target find PART [--json]
+embeddyn mechatronics target new PART --like RELATIVE [--vendor V] [--flash SIZE] [--ram SIZE] [--copy] [--no-profile]
+embeddyn mechatronics target check PLATFORM [--finish] [--seconds S] [--json]
+```
+
+`find` lists the chip file, the nearest relatives, UNFINISHED files, the agent profile and openFPGALoader's entry for a part number.
+`new` writes `platforms/cpus/<vendor>/<part>.repl` on top of a relative (sizes like `512K` or `0x80000`), marked `// UNFINISHED`,
+and copies the relative's profile with the chip's name changed. `check` loads the file in Renode and, on a Cortex-M chip with a UART
+it knows, runs a program that writes OK through it (needs `ARM_GCC`); `--finish` takes the UNFINISHED line away only after that
+program ran.
+
 ## kicad-export
 
 Export a KiCad schematic to a SPICE netlist with kicad-cli.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Optional
@@ -1372,3 +1373,163 @@ def cluster_info(
         for client in clients.values():
             client.close()
     typer.echo(json.dumps(report, indent=2))
+
+
+sensor_app = typer.Typer(name="sensor", help="Add a sensor chip: a Renode model and a CHSM driver that the bench checks against each other.",
+                         no_args_is_help=True)
+mechatronics_app.add_typer(sensor_app)
+
+
+@sensor_app.command("new")
+def sensor_new(
+    part: str = typer.Argument(..., help="The part number, e.g. SHT45."),
+    channel: list[str] = typer.Option(..., "--channel", "-c", help="name:unit:low:high, once for each value, e.g. temperature:degC:-40:125."),
+    folder: Path = typer.Option(..., "--folder", "-o", help="The work folder to write."),
+    address: str = typer.Option("0x48", "--address", help="The usual I2C address (ignored for --bus spi)."),
+    bus: str = typer.Option("i2c", "--bus", help="i2c or spi."),
+    kind: str = typer.Option("register", "--kind", help="register (8-bit registers) or word (16-bit registers behind a pointer)."),
+    maker: str = typer.Option("", "--maker", help="Who makes it, for the comments."),
+    family: Optional[str] = typer.Option(None, "--family", help="File name for both files when they will hold relatives too (e.g. Sensirion)."),
+) -> None:
+    """Write a model, a driver and cases that pass the bench together; then replace every TODO(data sheet) with the part's facts."""
+    from . import sensorkit
+    try:
+        written = sensorkit.new(part, [sensorkit.channel(text) for text in channel], folder, address=int(address, 0), bus=bus,
+                                kind=kind, maker=maker, family=family)
+    except (sensorkit.SensorKitError, ValueError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    for path in written:
+        typer.echo(str(path))
+    typer.echo(f"next: embeddyn mechatronics sensor try {folder}")
+
+
+@sensor_app.command("try")
+def sensor_try(
+    folder: Path = typer.Argument(..., exists=True, file_okay=False, help="The work folder (its *.cs, *.c and cases.py)."),
+    chips: Optional[list[str]] = typer.Argument(None, help="Drivers to run (default: all drivers of the folder)."),
+    renode_tree: Optional[Path] = typer.Option(None, "--renode", help="Renode's sources (default: EMBEDDYN_RENODE_TREE, RENODE_BIN's tree)."),
+) -> None:
+    """Run the bench on a work folder: the driver against the model, without building Renode. Exits with 1 when a chip is wrong."""
+    from . import sensorkit
+    try:
+        results = sensorkit.trial(folder, chips, renode_tree)
+    except (sensorkit.SensorKitError, RuntimeError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    for result in results:
+        typer.echo(f"{result.driver}: " + ("ok" if not result.problems else "; ".join(result.problems)))
+        for name, wanted, got, unit in result.rows:
+            typer.echo(f"    {name:<22} set {wanted:>11.4f}   read {got:>11.4f} {unit}")
+    left = sensorkit.marks(folder)
+    if left:
+        typer.echo(f"{len(left)} TODO(data sheet) marks left, the first: {left[0]}")
+    raise typer.Exit(1 if any(result.problems for result in results) else 0)
+
+
+@sensor_app.command("add")
+def sensor_add(
+    folder: Path = typer.Argument(..., exists=True, file_okay=False, help="The work folder, passing `sensor try`."),
+    renode_tree: Optional[Path] = typer.Option(None, "--renode", help="Renode's sources to put the model in."),
+    replace: bool = typer.Option(False, "--replace", help="Overwrite files of the same name."),
+    unfinished: bool = typer.Option(False, "--unfinished", help="Add it although TODO(data sheet) marks are left."),
+) -> None:
+    """Put the model into Renode's tree, the driver into CHSM's sensor module and the cases into sensor_cases.py; update the lists."""
+    from . import sensorkit
+    try:
+        done = sensorkit.add(folder, renode_tree, replace=replace, unfinished=unfinished)
+    except sensorkit.SensorKitError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    for line in done:
+        typer.echo(line)
+    typer.echo("next: build Renode, `make -C examples/mechatronics/sensors`, then `python -m embeddyn.mechatronics.sensor_bench "
+               + " ".join(sensorkit.driver_names(folder)) + "`")
+
+
+target_app = typer.Typer(name="target", help="Add a microcontroller: find what exists, start a chip file from a relative, check it in Renode.",
+                         no_args_is_help=True)
+mechatronics_app.add_typer(target_app)
+
+
+@target_app.command("find")
+def target_find(
+    part: str = typer.Argument(..., help="The part number, e.g. STM32L486RG or XC7A35T."),
+    as_json: bool = typer.Option(False, "--json", help="Print it as JSON."),
+) -> None:
+    """What embeddyn has for a part: chip file (exact or a relative), UNFINISHED files, agent profile, FPGA table."""
+    from . import targetkit
+    found = targetkit.find(part)
+    if as_json:
+        typer.echo(json.dumps(found, indent=2))
+        return
+    chip = found.get("chip")
+    typer.echo(f"chip file:  {chip} ({'its name starts the part number' if found.get('exact') else 'nearest relative'})" if chip else "chip file:  none")
+    if found.get("relatives") and not found.get("exact"):
+        typer.echo(f"relatives:  {', '.join(found['relatives'])}  (start with: target new {part} --like <one of them>)")
+    for path in found.get("unfinished") or []:
+        typer.echo(f"unfinished: {path}")
+    typer.echo(f"profile:    {found['profile'] or 'none'}")
+    if found["fpga"]:
+        typer.echo(f"fpga:       {found['fpga']} (openFPGALoader's table; see the add-target skill, FPGA)")
+
+
+@target_app.command("new")
+def target_new(
+    part: str = typer.Argument(..., help="The new part, e.g. STM32L486RG."),
+    like: str = typer.Option(..., "--like", help="The relative it starts from: a platform (cpus/st/stm32l476) or a part number."),
+    vendor: Optional[str] = typer.Option(None, "--vendor", help="Folder under platforms/cpus (default: the relative's)."),
+    flash: Optional[str] = typer.Option(None, "--flash", help="Flash size, e.g. 0x80000 or 512K."),
+    ram: Optional[str] = typer.Option(None, "--ram", help="Main RAM size, e.g. 0x18000 or 96K."),
+    copy: bool = typer.Option(False, "--copy", help="Copy the relative's text instead of `using` it (for a chip that differs a lot)."),
+    profile: bool = typer.Option(True, "--profile/--no-profile", help="Copy the relative's agent profile too."),
+) -> None:
+    """Write platforms/cpus/<vendor>/<part>.repl on top of a relative, marked UNFINISHED, and copy its profile."""
+    from . import targetkit
+    def size(text: Optional[str]) -> Optional[int]:
+        if text is None:
+            return None
+        match = re.fullmatch(r"(\d+)\s*([KkMm])", text.strip())
+        return int(match[1]) * (1024 if match[2] in "Kk" else 1024 * 1024) if match else int(text, 0)
+    try:
+        written = targetkit.new(part, like, vendor=vendor, flash=size(flash), ram=size(ram), copy=copy, profile=profile)
+    except (targetkit.TargetError, ValueError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    for path in written:
+        typer.echo(str(path))
+    typer.echo(f"next: edit it from the data sheet, then embeddyn mechatronics target check cpus/{written[0].parent.name}/{written[0].stem}")
+
+
+@target_app.command("check")
+def target_check(
+    platform_name: str = typer.Argument(..., metavar="PLATFORM", help="The chip file, e.g. cpus/st/stm32l486rg."),
+    finish: bool = typer.Option(False, "--finish", help="When it passes, take the UNFINISHED line away."),
+    seconds: float = typer.Option(0.02, "--seconds", min=0.001, help="Virtual time the program runs."),
+    as_json: bool = typer.Option(False, "--json", help="Print the result as JSON."),
+) -> None:
+    """Load the chip file in Renode and, on a Cortex-M chip with a UART it knows, run a program that writes OK through it."""
+    from . import targetkit
+    try:
+        result = targetkit.check(platform_name, seconds=seconds)
+    except targetkit.TargetError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    if result["ok"] and finish:
+        if result["ran"] is None:
+            result["finish_refused"] = "load-only: --finish needs the program to run (prove it with uart.py, then remove the line by hand)"
+        else:
+            result["finished"] = targetkit.finish(platform_name)
+    if as_json:
+        typer.echo(json.dumps(result, indent=2))
+    else:
+        typer.echo(f"{result['platform']}: loads {'yes' if result['loads'] else 'NO'}")
+        for line in result.get("errors") or []:
+            typer.echo(f"  | {line}")
+        typer.echo(f"  program: {result['ran']}" if result["ran"] else f"  program: not run ({result['note']})")
+        if result.get("finished"):
+            typer.echo("  UNFINISHED line taken away")
+        if result.get("finish_refused"):
+            typer.echo(f"  not finished: {result['finish_refused']}")
+        typer.echo("ok" if result["ok"] else "FAILED")
+    raise typer.Exit(0 if result["ok"] else 1)

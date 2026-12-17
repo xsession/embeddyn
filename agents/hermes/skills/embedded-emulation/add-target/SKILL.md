@@ -1,7 +1,7 @@
 ---
 name: add-target
 description: Add a new MCU, FPGA, SoC or SOM (system-on-module) to embeddyn - from the part number to a chip that the Lab, the board tools, the debugger and the tests know. Use for "support <part number>", "add this processor/FPGA/module", or to finish a chip file that is marked UNFINISHED. It says which path to take and where every piece goes; the per-phase skills do the deep work.
-version: 1.0.0
+version: 1.1.0
 platforms: [linux]
 metadata:
   hermes:
@@ -20,9 +20,22 @@ Two trees are involved. Paths below start with **R/** for the Renode tree you bu
 `src/Infrastructure` is its own repository) and **E/** for embeddyn. embeddyn reads the chips live from Renode's `platforms/`;
 there is no chip catalogue to regenerate.
 
+Three commands do the mechanical part of an MCU:
+
+| Command | Does |
+|---|---|
+| `embeddyn mechatronics target find PART` | chip file (one whose name starts the part number, or the nearest relative), the relatives with the longest name in common (nearest number first), UNFINISHED files, the agent profile, the FPGA table |
+| `embeddyn mechatronics target new PART --like RELATIVE [--flash 512K] [--ram 0x18000] [--vendor v] [--copy]` | `R/platforms/cpus/<vendor>/<part>.repl` that `using`s the relative (or copies it, `--copy`) with the memory sizes changed and `// UNFINISHED` as its first line; the relative's profile copied with the chip's name changed where it is the chip's (`-DSTM32L476xx`, `stm32l476.repl`, not `NUCLEO-L476RG`) |
+| `embeddyn mechatronics target check cpus/<vendor>/<part> [--finish]` | loads the file in Renode; on a Cortex-M chip with a UART it knows (PL011, 16550, STM32 USARTs, LPUART, LPC8xx, K6x, eUSCI, nRF UARTE, MSPM0, XMC, MAX326xx) it builds and runs a program that writes OK through the first one; `--finish` then takes the UNFINISHED line away and the mark from the profile |
+
+`target check` needs `ARM_GCC` (an arm-none-eabi-gcc with its assembler and linker) and `RENODE_BIN`. Other cores and UARTs get a
+load-only check; give those a `T` entry in `uart.py` (step 4 below). Of the tree's 104 Cortex-M files, 52 run the program and 48
+load only; 4 Silicon Labs files are partial and do not load alone.
+
 ## 0. Decide what it is, and whether it is there already
 
 ```bash
+embeddyn mechatronics target find <PART>           # all of the below in one
 embeddyn mechatronics board list --chips <name>    # chips and boards whose file name contains it (stm32l476)
 python -c "from embeddyn.mechatronics.boardkit import chips; print(chips.find('STM32L476RG'))"
                                                    # a full part number: (platform, exact) or None; False = only a relative
@@ -39,8 +52,10 @@ grep -i <part> embeddyn/mechatronics/boardkit/fpgas.json
 | **SoC** | a boot loader and an operating system from external memory | section 3 (and 1 for the core) |
 | **SOM** | an MCU or SoC with its memory and parts on a module, on a carrier board | section 4 (after 1 or 3) |
 
-A relative of the part (same die, other package or memory size) is usually one new `.repl` that `using`s the relative and changes
-the memory sizes, plus the pins. Do that and stop; do not copy models.
+A relative of the part (same die, other package or memory size, a block more or less) is usually one new `.repl` that `using`s
+the relative and changes the memory sizes, plus the pins: `target new PART --like RELATIVE`, then add what the data sheet says
+differs (a block Renode has no model for is a `Tag` in `sysbus: init add:`), `target check ... --finish`. Do that and stop; do not
+copy models. Worked example: the STM32L486 is the STM32L476 with AES, four lines on top of it.
 
 ## 1. MCU
 
@@ -52,7 +67,8 @@ the memory sizes, plus the pins. Do that and stop; do not copy models.
 3. **Chip file** `R/platforms/cpus/<vendor>/<part>.repl`: CPU, interrupt controller, memories at their real addresses and sizes,
    then the peripherals (`renode-peripheral-models`, in the order the workflow skill gives). Until a program runs on it, its first
    line is `// UNFINISHED: <why>`; `chips._usable` hides such a file everywhere in embeddyn. Remove the line only when step 4 passes.
-4. **First proof**: add the chip to `R/tests/chip-files/uart.py` (dict `T`: `'vendor/part': (cflags, code address, stack, uart
+4. **First proof**: `embeddyn mechatronics target check cpus/<vendor>/<part> --finish` when it runs the program (a Cortex-M with a
+   UART it knows); it refuses `--finish` after a load-only check. Otherwise add the chip to `R/tests/chip-files/uart.py` (dict `T`: `'vendor/part': (cflags, code address, stack, uart
    name, uart base, mode, init)`; a UART of a new register style is a new `MODE` branch in `uart.c`) and, for a new interrupt
    controller, a case in `interrupts.py`. Run `RENODE_BIN=./renode python3 tests/chip-files/uart.py vendor/part`: it must print OK.
 5. **Peripheral tests** (`renode-firmware-tests`): a small program per peripheral with computed expectations; then the detail pass.
@@ -134,7 +150,8 @@ embeddyn has no separate module concept; a module is a **board file** and the ca
 
 * Memory from a relative is the classic error: flash and RAM sizes and the SRAM2 or CCM addresses differ by package and suffix.
   Read them from the part's own data sheet.
-* A file that loads is not a chip that runs. Without the `uart.py` proof, keep `// UNFINISHED`.
+* A file that loads is not a chip that runs. Without the `uart.py` proof or a `target check` that ran the program, keep
+  `// UNFINISHED`.
 * A board file without `using` or a `CPU.` line is hidden on purpose (it only adds parts); do not "fix" that.
 * The chip list is cached by file time (`chips._usable`): after editing a `.repl` in place, a running Lab may need a restart.
 * Vendor SDK start-up code, linker scripts, ROMs, bitstreams and data sheets are reference material, not repository content.

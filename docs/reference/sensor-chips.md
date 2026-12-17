@@ -5,9 +5,19 @@ written from the data sheet, and a **driver** that a firmware runs, written in C
 has to read the same values back, within the part's resolution.
 
 How to add a chip, step by step, is the `sensor-chips` agent skill (`agents/hermes/skills/embedded-emulation/sensor-chips/SKILL.md`;
-`/add-sensor` in Claude Code).
+`/add-sensor` in Claude Code). Its mechanical part is three commands:
 
-## The sensor machine: 177 drivers
+```bash
+embeddyn mechatronics sensor new TMP102 -c temperature:degC:-40:125 --address 0x48 --kind word -o work/tmp102
+embeddyn mechatronics sensor try work/tmp102      # the bench on the work folder, nothing built
+embeddyn mechatronics sensor add work/tmp102      # into Renode's tree, the CHSM module, sensor_cases.py and the chip lists
+```
+
+`new` writes a model, a driver and a `cases.py` that pass the bench together as they are; their register layout is a skeleton, and
+every place that needs a fact of the part says `TODO(data sheet)`. `add` refuses while one is left, or when a class, file or driver
+of that name exists (`--replace` to overwrite).
+
+## The sensor machine: 178 drivers
 
 `externals/chsm/languages/c/modules/devices/sensor` is one state machine for all of them. A chip is a table of constant steps (writes,
 reads, checks, pauses) and a decode function in `src/chips/<family>.c`; `list_chips.py` writes the list in `inc/sensor_chips.h`.
@@ -19,11 +29,11 @@ python -m embeddyn.mechatronics.sensor_bench               # all drivers against
 
 The bench reads the models' `[Chip]` and `[Measures]` attributes (collected in `boardkit/sensors.json`), sets two values in each
 channel's range and compares what the firmware prints. The exceptions are in `embeddyn/mechatronics/sensor_cases.py`, each tolerance
-with its reason. All 177 pass.
+with its reason. All 178 pass.
 
 | Family | Chips |
 |---|---|
-| Temperature, humidity | ADT7410, AHT20, AM2301B, AM2315(C), AM2320/1, DHT20, EMC2101, HDC1008/1080/302x, HTS221, HTU21D, HTU31, LM73, MCP9808, MS8607, PCT2075, SHT30, SHT4x, SHTC3, SI7021, TC74, TMP006/007/117/119/468 |
+| Temperature, humidity | ADT7410, AHT20, AM2301B, AM2315(C), AM2320/1, DHT20, EMC2101, HDC1008/1080/302x, HTS221, HTU21D, HTU31, LM73, MCP9808, MS8607, PCT2075, SHT30, SHT4x, SHTC3, SI7021, TC74, TMP006/007/102/117/119/468 |
 | Thermocouples, RTD | MAX31855, MAX31856, MAX31865 (PT100, PT1000), MCP9600/9601 |
 | Pressure | BMP085/180/280/388/390/58x, BME280/680/688, DPS310, LPS22HB/25HB/28DFW/33HW/35HW, MPL115A2, MPL3115A2, MPRLS, SPA06-003 |
 | Gas, particles | AGS02MA, CCS811, ENS160/161, PMSA003I, SCD30/40/41/43, SEN54/55/66, SGP30/40/41, STCC4 |

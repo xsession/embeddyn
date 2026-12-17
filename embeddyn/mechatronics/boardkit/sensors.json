@@ -196,6 +196,7 @@
 {"chip": "TMF8806", "model": "Sensors.TMF8801", "buses": ["i2c", "spi"], "address": 65, "values": {"distance": ["Distance", "mm", 250.0, 20.0, 2500.0, 1.0], "temperature": ["Temperature", "degC", 30.0, -30.0, 70.0, 1.0]}, "arguments": {"variant": "TMF8806"}},
 {"chip": "TMP006", "model": "Sensors.TMP006", "buses": ["i2c", "spi"], "address": 64, "values": {"temperature": ["Temperature", "degC", 25.0, -40.0, 125.0, 1.0], "object_temperature": ["ObjectTemperature", "degC", 25.0, -40.0, 125.0, 1.0]}},
 {"chip": "TMP007", "model": "Sensors.TMP007", "buses": ["i2c", "spi"], "address": 64, "values": {"temperature": ["Temperature", "degC", 25.0, -40.0, 125.0, 1.0], "object_temperature": ["ObjectTemperature", "degC", 25.0, -40.0, 125.0, 1.0]}},
+{"chip": "TMP102", "model": "Sensors.TMP102", "buses": ["i2c", "spi"], "address": 72, "values": {"temperature": ["Temperature", "degC", 25.0, -40.0, 125.0, 1.0]}},
 {"chip": "TMP108", "model": "Sensors.TMP108", "buses": ["i2c"], "address": 72, "values": {"temperature": ["Temperature", "degC", 22.0, -40.0, 125.0, 1.0]}},
 {"chip": "TMP117", "model": "Sensors.TMP117", "buses": ["i2c", "spi"], "address": 72, "values": {"temperature": ["Temperature", "degC", 25.0, -55.0, 150.0, 1.0]}},
 {"chip": "TMP119", "model": "Sensors.TMP117", "buses": ["i2c", "spi"], "address": 72, "values": {"temperature": ["Temperature", "degC", 25.0, -55.0, 150.0, 1.0]}, "arguments": {"variant": "TMP119"}},

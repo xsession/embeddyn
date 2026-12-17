@@ -173,7 +173,13 @@ def generate(renode: Path | None, extra: list[Path] | None = None) -> list[dict[
     return sorted({**rows, **{row["chip"]: row for row in declared}}.values(), key=lambda row: row["chip"])
 
 
+def write(rows: list[dict[str, Any]]) -> None:
+    """sensors.json, one chip a line."""
+    TABLE.write_text("[\n" + ",\n".join(json.dumps(row) for row in rows) + "\n]\n", encoding="utf-8")
+    table.cache_clear()
+
+
 if __name__ == "__main__":
     rows = generate(Path(sys.argv[1]))
-    TABLE.write_text("[\n" + ",\n".join(json.dumps(row) for row in rows) + "\n]\n", encoding="utf-8")
+    write(rows)
     print(f"{TABLE}: {len(rows)} sensors")

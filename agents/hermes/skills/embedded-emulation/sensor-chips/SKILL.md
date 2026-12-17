@@ -1,7 +1,7 @@
 ---
 name: sensor-chips
 description: Add a sensor chip to embeddyn precisely - the Renode model from its data sheet, the CHSM state machine driver, and the bench that runs one against the other. Use for "add support for <part number>", for a list of breakout boards, or to repair a model a real driver does not accept.
-version: 1.0.0
+version: 1.1.0
 platforms: [linux]
 metadata:
   hermes:
@@ -18,6 +18,14 @@ A chip is supported when three things exist and agree:
 | the **model**, what the chip does on the bus | `Sensors/<Family>.cs` in Renode (`src/Infrastructure/src/Emulator/Peripherals/Peripherals/`) |
 | the **driver**, what a firmware does with it | `externals/chsm/languages/c/modules/devices/sensor/src/chips/<family>.c` |
 | the **bench** says they agree | `python -m embeddyn.mechatronics.sensor_bench` |
+
+Three commands do the mechanical part; the facts stay yours:
+
+| Command | Does |
+|---|---|
+| `embeddyn mechatronics sensor new PART -c name:unit:low:high ... --address 0x48 [--kind word] [--bus spi] -o WORK` | a model, a driver and `cases.py` in a work folder that already pass the bench together; every place that needs a fact of the part says `TODO(data sheet)` |
+| `embeddyn mechatronics sensor try WORK` | the bench on the work folder (Renode compiles the model, the firmware is built with only this driver); lists the marks left |
+| `embeddyn mechatronics sensor add WORK` | refuses while marks are left or names clash; else the model into Renode's tree (`Sensors/` or `Parts/` by its namespace), the driver into `src/chips/`, the cases into `sensor_cases.py` as a section of their own, then `sensor_chips.h` and `boardkit/sensors.json` |
 
 The driver has no state machine of its own. All chips share CHSM's *sensor* machine (`modules/devices/sensor/doc/sensor.html`,
 open it in the States workspace): find, configure, measure, rest, sleep, offline and retry. A chip is data for it.
@@ -45,6 +53,11 @@ are not 0, how a measurement is started and recognised as done, its time, the ou
 the range, what the interrupt pin does, checksum. Note the source of each.
 
 ### 2. The model
+
+Start with `sensor new`: one `-c` for each value, in the driver's order (`-c temperature:degC:-40:125 -c humidity:%RH:0:100`),
+`--kind register` (8-bit registers) or `--kind word` (16-bit registers behind a pointer), `--bus spi` for an SPI part, and
+`--family Sensirion` when the files will hold sister parts too. Then replace the skeleton's register layout with the part's, mark
+by mark; for a command chip change the base to `CommandChip` by hand.
 
 Pick the base in `Sensors/SensorChip.cs` and derive from it:
 
@@ -123,8 +136,11 @@ While you write, nothing has to be built:
 
 ```bash
 export RENODE_BIN=.../renode TMPDIR=<a folder with room>
+embeddyn mechatronics sensor try WORK          # the same as the line below, with the work folder's files in the right order
 python -m embeddyn.mechatronics.sensor_bench --renode <renode sources> --with mychips.c --with MyChips.cs --with cases.py
 ```
+
+Renode's sources are found from `EMBEDDYN_RENODE_TREE`, else from `RENODE_BIN`'s tree; `--renode` names them.
 
 It prints what was set and what the firmware read, for two settings each. A case is needed only when the defaults do not fit:
 `CASES = {"partname": Case(tolerance={"pressure": 0.5}, values={"distance": (120, 900)}, names={"lux": "illuminance"})}`.
@@ -140,13 +156,18 @@ A tolerance is the resolution of the part in the mode that is set, with the reas
   the stop variable of the VL53L0X) or a firmware upload (VL53L5CX) gets a driver that assumes the reset values, says so in a
   comment, and a model case (`_PRELOADED`) that starts where the maker's start-up code leaves it.
 
-When it passes: model into Renode's tree and build, driver into `src/chips/`, the case into `embeddyn/mechatronics/sensor_cases.py`, then
+When it passes and no mark is left, `embeddyn mechatronics sensor add WORK` puts the files in place. By hand that is: model into
+Renode's tree, driver into `src/chips/`, the case into `embeddyn/mechatronics/sensor_cases.py`, then
+`python externals/chsm/languages/c/modules/devices/sensor/list_chips.py` (the list in `sensor_chips.h`) and
+`python -m embeddyn.mechatronics.boardkit.sensors <renode sources>` (`boardkit/sensors.json`: the board tool offers it).
+Either way, then build Renode and run every chip once more:
 
 ```bash
-python externals/chsm/languages/c/modules/devices/sensor/list_chips.py      # the list in sensor_chips.h
-python -m embeddyn.mechatronics.boardkit.sensors <renode sources>           # boardkit/sensors.json: the board tool offers it
-make -C examples/mechatronics/sensors && python -m embeddyn.mechatronics.sensor_bench
+make -C examples/mechatronics/sensors && python -m embeddyn.mechatronics.sensor_bench -q
 ```
+
+A file that should hold the new class beside its sisters (`TiTemperature.cs`, `ti_temperature.c`) is moved there by hand after
+`add`; run `list_chips.py` and the bench again.
 
 ### 5. Check once more, against the source
 
