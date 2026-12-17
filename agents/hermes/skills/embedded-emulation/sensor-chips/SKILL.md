@@ -130,6 +130,16 @@ It prints what was set and what the firmware read, for two settings each. A case
 `CASES = {"partname": Case(tolerance={"pressure": 0.5}, values={"distance": (120, 900)}, names={"lux": "illuminance"})}`.
 A tolerance is the resolution of the part in the mode that is set, with the reason beside it. Never widen one to make a chip pass.
 
+* `--with` files are compiled one at a time in the order given: a `.cs` with a base class (`SizedRegisterChip`, `WideRegisterChip`,
+  `StMotion`) comes before the models that derive from it. Helper `.cs` files that are already in the tree need no `--with`.
+* A `Measures` property of type `int` needs whole numbers in `Case.values`; the bench's own choice is a fraction and fails with
+  "Could not convert FloatToken to Int32". Prefer `double` for anything measured.
+* A driver name and a model name match without case and without `_` (`lidarlite_v3` finds `LIDARLITE_V3`); a driver for a chip
+  that the model serves under another name needs `Case(chip="LPS22HB")`.
+* The bench can only follow constant steps of up to 255 bytes. A chip that wants a read value written back (factory trim bits,
+  the stop variable of the VL53L0X) or a firmware upload (VL53L5CX) gets a driver that assumes the reset values, says so in a
+  comment, and a model case (`_PRELOADED`) that starts where the maker's start-up code leaves it.
+
 When it passes: model into Renode's tree and build, driver into `src/chips/`, the case into `embeddyn/mechatronics/sensor_cases.py`, then
 
 ```bash
@@ -161,4 +171,12 @@ ranges, the bits a driver of someone else would use that you skipped. If a maker
   on BMP3/BMP5/BMI parts and none on BMx280.
 * A chip that does not acknowledge cannot be modelled; reads give 0xFF and the CRC does not fit. Drivers must wait, not rely on it.
 * The firmware runs at 4 MHz and prints 4 digits after the point: use units where that is enough.
+* A Renode monitor `Write` to an SPI peripheral does not end with `FinishTransmission`: a script test calls it itself.
+* To try a corrected copy of a model that is already built into Renode, give the copy a temporary class name: the same name
+  fails with "assembly already loaded". Rename it back when it replaces the original in the tree.
+* One driver talks to one I2C address. A chip that answers on two (VEML6070: 0x38 and 0x39) gets a model but no sensor-machine
+  driver yet; say so in the model's summary.
+* Wire the interrupt pin in the board files too (`Interrupt -> gpio0@19`): a library that polls works without it and hides that it
+  is missing.
+* In a `.repl` for the STM32L476, `dac` and `rtc` are taken by the platform; name the part `chip` or after the part.
 * Never copy text, tables or code from a data sheet or a GPL driver into the repository. Facts (addresses, formulas) are fine.

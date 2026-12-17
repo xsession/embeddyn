@@ -16,5 +16,6 @@ Complete descriptions of every file format, option and command. For explanations
 | [Verification](verification.md) | energy, convergence, golden, scenarios |
 | [The Lab](lab.md) | screen layout, editing, instruments, file format, API |
 | [Integrated tools](../tools/index.md) | the submodule tools behind the Pins, HDL, Harness, Mechanical, UI and Emulation workspaces |
+| [Sensor chips](sensor-chips.md) | the 177 sensor drivers and their models, the bench, CHSM's device modules |
 | [Example: STM32L476 RC servo](rc-servo-l476.md) | the firmware, platform and servo model in detail |
 | [Examples catalogue](examples.md) | every example project and spec |

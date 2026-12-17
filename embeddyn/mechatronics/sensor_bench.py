@@ -167,7 +167,7 @@ def run(names: list[str] | None = None, renode: str | None = None, timeout: int 
             special = {**special, **own["CASES"]}
     known = {row["chip"]: row for row in sensors.generate(tree, models)} if tree or models else sensors.table()
     every = drivers(sources)
-    by_name = {re.sub(r"\W", "", chip).upper(): row for chip, row in known.items()}
+    by_name = {re.sub(r"[\W_]", "", chip).upper(): row for chip, row in known.items()}   # lidarlite_v3 finds LIDARLITE_V3
     results, script, waiting = [], [], []
     with tempfile.TemporaryDirectory(prefix="sensors") as temporary:
         folder, firmware = Path(temporary), FIRMWARE
