@@ -71,7 +71,8 @@ def test_display_panels_are_dot_exact():
     displays = [p for p in ap.parts() if p["kind"] == "display"]
     without = {p["id"] for p in displays if p["id"] not in ap.PANELS and p["id"] not in ap.CHAINS}
     assert without == {"tm1637-4digit", "seven-segment-1digit", "ht16k33-backpack", "led-5mm-red", "led-5mm-green", "led-5mm-blue",
-                       "led-5mm-yellow", "led-5mm-white", "led-rgb-5mm", "led-bar-10", "traffic-light-module"}      # segments and single LEDs
+                       "led-5mm-yellow", "led-5mm-white", "led-rgb-5mm", "led-bar-10", "traffic-light-module",
+                       "tm1638-led-key", "ht1621-lcd-6digit"}      # segments and single LEDs
     for part_id in ap.PANELS:
         glass, prims = ap.panel(part_id), ap.shape(part_id)
         (w, h), (aw, ah), u, v, origin = glass["pixels"], glass["active_mm"], glass["u"], glass["v"], glass["origin"]

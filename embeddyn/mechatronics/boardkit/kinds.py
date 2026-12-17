@@ -373,6 +373,105 @@ def _ssd1331(b: Wiring, p: PartView) -> None:
     _screen(b, p, p.id, "#ffffff")
 
 
+def _tft_rs(model: str) -> Callable[[Wiring, PartView], None]:
+    """SPI display with D/C (RS, A0) on input 0 and an optional reset on input 4."""
+    def build(b: Wiring, p: PartView) -> None:
+        _on_bus(b, p, model, ("spi",))
+        if p.has("reset"):
+            b.wire(p.pin("reset"), f"{p.id}@4")
+        _screen(b, p, p.id, "#ffffff")
+    return build
+
+
+def _st756x(model: str) -> Callable[[Wiring, PartView], None]:
+    """ST7565 (SPI) or ST7567 (SPI or I2C) 128 x 64 LCD; the glass may be mirrored as on the common modules."""
+    def build(b: Wiring, p: PartView) -> None:
+        _on_bus(b, p, model, ("spi", "i2c") if model == "Parts.ST7567" else ("spi",), width=p.opt("width"), height=p.opt("height"),
+                mirrorX=p.opt("mirror_x"), mirrorY=p.opt("mirror_y"))
+        if p.has("reset"):
+            b.wire(p.pin("reset"), f"{p.id}@4")
+        _screen(b, p, p.id)
+    return build
+
+
+def _ra8875(b: Wiring, p: PartView) -> None:
+    """RA8875 800 x 480 TFT controller on SPI (no D/C line: the first byte says command or data)."""
+    _on_bus(b, p, "Parts.RA8875", ("spi",), dc=False)
+    if p.has("int"):
+        gpio, pin = p.pin("int")
+        b.models.append(f"{p.id}:\n    IRQ -> {gpio}@{pin}")       # INT#, low active
+    if p.has("reset"):
+        b.wire(p.pin("reset"), f"{p.id}@4")
+    _screen(b, p, p.id, "#ffffff")
+
+
+RESET_ROLE = Role("reset", "reset (RST)", False)
+ST756X_OPTIONS = (Option("width", 128), Option("height", 64),
+                  Option("mirror_x", True, "ADC-reverse glass (U8g2 64128N / JLX12864)"),
+                  Option("mirror_y", False, "COM-reverse glass (U8g2 ERC12864)"))
+
+
+def _tm1638(b: Wiring, p: PartView) -> None:
+    """LED & KEY module: 8 digits, 8 LEDs, 8 buttons on one TM1638 (S1-S8 are the model's GPIO inputs 8-15)."""
+    dio = p.pin("dio")
+    b.model(p.id, "Parts.TM1638")
+    b.models.append(f"{p.id}:\n    Dio -> {dio[0]}@{dio[1]}")
+    for role, index in (("stb", 0), ("clk", 1), ("dio", 2)):
+        b.wire(p.chip.open_drain(p.pin(role)), f"{p.id}@{index}")
+    b.model(f"{p.id}_glass", "Video.SegmentDisplay", digits=8, driver=f"&{p.id}")
+    b.peripherals.add("SegmentDisplay")
+    _screen(b, p, f"{p.id}_glass")
+    for k in range(8):
+        b.buttons.append(Button(f"{p.id}_s{k + 1}", p.id, 8 + k, False, f"{p.label} S{k + 1}"))
+
+
+def _is31fl3731(b: Wiring, p: PartView) -> None:
+    _on_bus(b, p, "Parts.IS31FL3731", ("i2c",), dc=False, layout="wing" if p.opt("wing") else None)
+    _screen(b, p, p.id)
+
+
+def _tlc5947(b: Wiring, p: PartView) -> None:
+    b.model(p.id, "Parts.TLC5947", devices=p.opt("devices"))
+    for role, index in (("din", 0), ("clk", 1), ("lat", 2), ("oe", 3)):
+        if p.has(role):
+            b.wire(p.pin(role), f"{p.id}@{index}")
+    _screen(b, p, p.id, "#ffffff")
+
+
+def _tlc5940(b: Wiring, p: PartView) -> None:
+    """On the SPI bus (MOSI = SIN, SCK = SCLK, no chip select; what the Tlc5940 library uses) or SIN/SCLK on two pins."""
+    arguments = dict(devices=p.opt("devices"), dcprgHigh=not p.has("dcprg"))
+    if p.has("bus"):
+        _on_bus(b, p, "Parts.TLC5940", ("spi",), dc=False, **arguments)
+    else:
+        b.model(p.id, "Parts.TLC5940", **arguments)
+        b.wire(p.pin("sin"), f"{p.id}@0")
+        b.wire(p.pin("sclk"), f"{p.id}@1")
+    for role, index in (("xlat", 2), ("blank", 3), ("gsclk", 4), ("vprg", 5), ("dcprg", 6)):
+        if p.has(role):
+            b.wire(p.pin(role), f"{p.id}@{index}")
+    outs = [f"    {name} -> {gpio}@{pin}" for name, role in (("Sout", "sout"), ("Xerr", "xerr")) if p.has(role)
+            for gpio, pin in [p.pin(role)]]
+    if outs:
+        b.models.append(f"{p.id}:\n" + "\n".join(outs))
+    _screen(b, p, p.id, "#ffffff")
+
+
+def _ht1621(b: Wiring, p: PartView) -> None:
+    data = p.pin("data")
+    b.model(p.id, "Parts.HT1621", layout="six-digit" if p.opt("six_digit") else None)
+    b.models.append(f"{p.id}:\n    Data -> {data[0]}@{data[1]}")
+    for role, index in (("cs", 0), ("wr", 1), ("data", 2), ("rd", 3)):
+        if p.has(role):
+            b.wire(p.chip.open_drain(p.pin(role)) if role == "data" else p.pin(role), f"{p.id}@{index}")
+    if p.opt("six_digit"):
+        b.model(f"{p.id}_glass", "Video.SegmentDisplay", digits=6, driver=f"&{p.id}")
+        b.peripherals.add("SegmentDisplay")
+        _screen(b, p, f"{p.id}_glass")
+    else:
+        _screen(b, p, p.id)          # the raw 32 x 4 RAM
+
+
 # --- actuators ----------------------------------------------------------------------------------------------------------
 
 def _servo(b: Wiring, p: PartView) -> None:
@@ -412,6 +511,72 @@ def _relay(b: Wiring, p: PartView) -> None:
     gpio, pin = p.pin("pin")
     b.leds.append(Led(p.id, gpio, pin, p.opt("active_low"), COLORS["green"], p.label))
     b.shapes.append(p.place(type="relay", signal=p.id, label=p.label))
+
+
+def _bldc_motor(b: Wiring, p: PartView) -> str:
+    motor = f"{p.id}_motor"
+    b.model(motor, "Parts.BldcMotor", polePairs=p.opt("pole_pairs"), resistance=p.opt("resistance"), inductance=p.opt("inductance"))
+    b.taps.append(Tap(motor, f"sysbus.{motor}.Speed", "rpm", p.label))
+    b.shapes.append(p.place(type="motor", signal=motor, label=p.label, maximum=p.opt("rpm")))
+    return motor
+
+
+def _drv8313(b: Wiring, p: PartView) -> None:
+    """DRV8313 (chip DRV8313) or the SimpleFOC Shield v2 (chip L6234 + INA240 current sense) with a BLDC motor."""
+    motor = _bldc_motor(b, p)
+    sense: dict[str, Any] = {}
+    if p.has("sense_a"):
+        adc, channel_a = p.analog("sense_a")
+        sense = dict(adc=f"&{adc}", senseChannelA=channel_a, senseChannelB=p.analog("sense_b")[1] if p.has("sense_b") else None,
+                     senseGain=0.5, senseOffset=p.opt("sense_supply") / 2, senseSupply=p.opt("sense_supply"))
+    b.model(p.id, "Parts.TripleHalfBridge", chip=str(p.opt("chip")), motor=f"&{motor}", supply=p.opt("supply"),
+            nSleep=not p.has("nsleep"), nReset=not p.has("nreset"), **sense)
+    b.peripherals.add("Actuators")
+    for role, index in (("in1", 0), ("in2", 1), ("in3", 2), ("en1", 3), ("en2", 4), ("en3", 5), ("nsleep", 6),
+                        ("nreset", 7), ("enable", 8)):
+        if p.has(role):
+            b.wire(p.pin(role), f"{p.id}@{index}")
+    if p.has("nfault"):
+        gpio, pin = p.pin("nfault")
+        b.models.append(f"{p.id}:\n    Fault -> {gpio}@{pin}")
+    if p.has("hall_a"):
+        halls = [f"    Hall{'ABC'[k]} -> {gpio}@{pin}" for k, role in enumerate(("hall_a", "hall_b", "hall_c")) for gpio, pin in [p.pin(role)]]
+        b.models.append(f"{motor}:\n" + "\n".join(halls))
+
+
+def _drv8302(b: Wiring, p: PartView) -> None:
+    """DRV8302 three-phase gate driver (with its current-sense amplifiers and buck) and a BLDC motor."""
+    motor = _bldc_motor(b, p)
+    arguments: dict[str, Any] = dict(motor=f"&{motor}", pvdd=p.opt("supply"), vref=p.opt("vref"), shunt=p.opt("shunt"),
+                                     ocAdj=p.opt("oc_adj"))
+    if p.has("so1"):
+        adc, channel = p.analog("so1")
+        arguments.update(adc=f"&{adc}", so1Channel=channel)
+        if p.has("so2"):
+            arguments.update(so2Channel=p.analog("so2")[1])
+    b.model(p.id, "Parts.DRV8302", **arguments)
+    b.peripherals.add("Actuators")
+    for role, index in (("inh_a", 0), ("inl_a", 1), ("inh_b", 2), ("inl_b", 3), ("inh_c", 4), ("inl_c", 5),
+                        ("en_gate", 6), ("m_pwm", 7), ("m_oc", 8), ("gain", 9), ("dc_cal", 10), ("oc_adj", 11)):
+        if p.has(role):
+            b.wire(p.pin(role), f"{p.id}@{index}")
+    outs = [f"    {out} -> {gpio}@{pin}" for role, out in (("nfault", "Fault"), ("noctw", "OverCurrentWarning")) if p.has(role)
+            for gpio, pin in [p.pin(role)]]
+    if outs:
+        b.models.append(f"{p.id}:\n" + "\n".join(outs))
+
+
+def _pwm_fan(b: Wiring, p: PartView) -> None:
+    """A 4-wire PWM fan (Intel's 4-wire PWM fan specification): speed from the PWM duty, tach two pulses a turn."""
+    b.model(p.id, "Parts.PwmFan", maxRpm=p.opt("rpm"), minRpm=p.opt("min_rpm"), minDuty=p.opt("min_duty") / 100,
+            type=str(p.opt("type")), timeConstant=p.opt("spin_up"))
+    b.peripherals.add("Actuators")
+    if p.has("pwm"):
+        b.wire(p.pin("pwm"), f"{p.id}@0")
+    gpio, pin = p.pin("tach")
+    b.models.append(f"{p.id}:\n    Tach -> {gpio}@{pin}")
+    b.taps.append(Tap(p.id, f"sysbus.{p.id}.Rpm", "rpm", p.label))
+    b.shapes.append(p.place(type="fan", signal=p.id, label=p.label))
 
 
 SERIAL_ROLES = (Role("bus", "UART (or leave empty and give rx/tx pins)", False, "uart"),
@@ -467,11 +632,18 @@ def _dht(b: Wiring, p: PartView) -> None:
 
 
 def _sonar(b: Wiring, p: PartView) -> None:
-    trigger, echo = p.pin("trigger"), p.pin("echo")
-    b.model(p.id, "Parts.HCSR04")
-    b.wire(trigger, f"{p.id}@0")
-    b.models.append(f"{p.id}:\n    Echo -> {echo[0]}@{echo[1]}")
-    b.knobs.append(Knob(p.id, f"set sysbus.{p.id}.Distance*0.01", "cm", 20.0, 2.0, 400.0, p.label))
+    """HC-SR04, or the JSN-SR04T in trigger/echo mode or (MODE pad) in one of its serial modes on a UART or two pins."""
+    jsn = str(p.opt("model")) == "JSN-SR04T"
+    mode = str(p.opt("mode")) if jsn else "trigger"
+    if mode.startswith("serial"):
+        b.model(p.id, "Parts.JSNSR04T", uart=_serial(b, p, 9600), mode=mode)
+    else:
+        trigger, echo = p.pin("trigger"), p.pin("echo")
+        b.model(p.id, "Parts.JSNSR04T" if jsn else "Parts.HCSR04", mode=mode if jsn else None)
+        b.wire(trigger, f"{p.id}@0")
+        b.models.append(f"{p.id}:\n    Echo -> {echo[0]}@{echo[1]}")
+    start, top = (100.0, 600.0) if jsn else (20.0, 400.0)
+    b.knobs.append(Knob(p.id, f"set sysbus.{p.id}.Distance*0.01", "cm", start, 2.0, top, p.label))
     b.shapes.append(p.place(type="sensor", signal=p.id, label=p.label, unit="cm"))
 
 
@@ -482,6 +654,11 @@ UART_SENSORS = {   # module -> (Renode class, baud, Lab knobs: name -> (property
     "SDS011": ("Parts.SDS011", 9600, {"pm25": ("Pm25", "ug/m3", 12.3, 0, 999.9, 1), "pm10": ("Pm10", "ug/m3", 25.6, 0, 999.9, 1)}),
     "TF-Luna": ("Parts.TFLuna", 115200, {"distance": ("Distance", "cm", 150, 0, 800, 1), "strength": ("Amplitude", "", 1200, 0, 65535, 1)}),
     "TFmini-S": ("Parts.TFminiS", 115200, {"distance": ("Distance", "cm", 150, 0, 1200, 1), "strength": ("Amplitude", "", 1200, 0, 65535, 1)}),
+    "AS608": ("Parts.AS608", 57600, {"finger": ("Finger", "", 0, 0, 10, 1)}),
+    "LD2410": ("Parts.LD2410", 256000, {"moving_cm": ("MovingDistance", "cm", 150, 0, 600, 1),
+                                        "moving_energy": ("MovingEnergy", "", 0, 0, 100, 1),
+                                        "still_cm": ("StationaryDistance", "cm", 150, 0, 600, 1),
+                                        "still_energy": ("StationaryEnergy", "", 0, 0, 100, 1)}),
 }
 
 
@@ -494,6 +671,9 @@ def _uart_sensor(b: Wiring, p: PartView) -> None:
     if p.has("pwm") and model == "Parts.MHZ19B":
         gpio, pin = p.pin("pwm")
         b.models.append(f"{p.id}:\n    Pwm -> {gpio}@{pin}")
+    if p.has("out") and model == "Parts.LD2410":
+        gpio, pin = p.pin("out")
+        b.models.append(f"{p.id}:\n    Out -> {gpio}@{pin}")
     for name, (prop, unit, value, low, high, scale) in inputs.items():
         b.knobs.append(Knob(f"{p.id}_{name}", f"set sysbus.{p.id}.{prop}" + (f"*{scale:g}" if scale != 1 else ""), unit, value, low, high,
                             f"{p.label} {name}"))
@@ -523,6 +703,42 @@ def _hall(b: Wiring, p: PartView) -> None:
     b.models.append(f"{p.id}:\n    Output -> {gpio}@{pin}")
     b.knobs.append(Knob(p.id, f"set sysbus.{p.id}.FluxDensity", "G", 0.0, -500.0, 500.0, p.label))
     b.shapes.append(p.place(type="knob", signal=p.id, label=p.label, minimum=-500.0, maximum=500.0, unit="G"))
+
+
+def _ir_ranger(b: Wiring, p: PartView) -> None:
+    """Sharp GP2Y0A21YK0F: Vo from the distance (data sheet Fig. 2), a new value every 38.3 ms."""
+    converter, channel = p.analog("pin")
+    b.model(p.id, "Parts.GP2Y0A21YK0F", adc=f"&{converter}", channel=channel, distance=p.opt("distance"), noise=p.opt("noise"))
+    b.knobs.append(Knob(p.id, f"set sysbus.{p.id}.Distance", "cm", p.opt("distance"), 5.0, 80.0, p.label))
+    b.shapes.append(p.place(type="sensor", signal=p.id, label=p.label, unit="cm"))
+
+
+def _soil_probe(b: Wiring, p: PartView) -> None:
+    """FC-28 / YL-69 probe on its LM393 board: AO falls as the soil gets wetter, DO low when wetter than the trimmer."""
+    converter, channel = p.analog("pin")
+    b.model(p.id, "Parts.ResistiveSoilModule", adc=f"&{converter}", channel=channel, vcc=p.opt("vcc"), moisture=p.opt("moisture"),
+            threshold=p.opt("threshold"))
+    if p.has("do"):
+        gpio, pin = p.pin("do")
+        b.models.append(f"{p.id}:\n    DigitalOut -> {gpio}@{pin}")
+    b.knobs.append(Knob(p.id, f"set sysbus.{p.id}.Moisture", "%", p.opt("moisture"), 0.0, 100.0, p.label))
+    b.shapes.append(p.place(type="knob", signal=p.id, label=p.label, minimum=0.0, maximum=100.0, unit="%"))
+
+
+CAMERAS = {"OV2640": ("Sensors.OV2640", 0x30), "OV5640": ("Sensors.OV5640", 0x3C), "OV7670": ("Parts.OV767x", 0x21)}
+
+
+def _camera(b: Wiring, p: PartView) -> None:
+    """A DVP camera: SCCB on an I2C bus, pixels through the chip's DCMI (frame size follows the sensor for OV2640/OV5640)."""
+    model, address = CAMERAS[str(p.opt("model"))]
+    bus = p.bus("i2c")
+    extra = {}
+    if model.startswith("Sensors."):
+        if "dcmi" not in p.chip.peripherals:
+            raise PartError(f"{p.id}: the platform has no DCMI named dcmi (an STM32H7_DCMI, as on the GIGA R1)")
+        extra = {"dcmi": "&dcmi"}
+    b.model(p.id, model, f"{bus} 0x{address:02X}", **extra)
+    b.shapes.append(p.place(type="sensor", signal=p.id, label=p.label, unit=""))
 
 
 def _sensor_chip(b: Wiring, p: PartView) -> None:
@@ -637,6 +853,25 @@ def _i2s_mic(b: Wiring, p: PartView) -> None:
     b.shapes.append(p.place(type="microphone", signal=p.id, label=p.label))
 
 
+def _lm386(b: Wiring, p: PartView) -> None:
+    """LM386 amplifier fed from a tone pin, with its speaker."""
+    b.model(p.id, "Parts.LM386", supply=p.opt("supply"), gainResistor=p.opt("gain_resistor"), volume=p.opt("volume"),
+            sourceHigh=p.opt("source_high"))
+    b.wire(p.pin("pin"), f"{p.id}@0")
+    b.speakers.append(Speaker(p.id, f"sysbus.{p.id}.Level", p.label, high_pass=p.opt("high_pass")))
+    b.shapes.append(p.place(type="speaker", signal=p.id, label=p.label))
+
+
+def _i2s_dac(b: Wiring, p: PartView) -> None:
+    """PCM5102A stereo DAC on the chip's I2S, with its line output as a speaker."""
+    b.model(p.id, "Parts.PCM5102A", i2s=_i2s(p), sckWired=p.opt("sck_wired"), fmt=p.opt("left_justified"), flt=p.opt("low_latency"),
+            demp=p.opt("deemphasis"))
+    if p.has("xsmt"):
+        b.wire(p.pin("xsmt"), f"{p.id}@0")
+    b.speakers.append(Speaker(p.id, f"sysbus.{p.id}.Level", p.label, high_pass=p.opt("high_pass")))
+    b.shapes.append(p.place(type="speaker", signal=p.id, label=p.label))
+
+
 # --- just drawn --------------------------------------------------------------------------------------------------------
 
 def _picture(b: Wiring, p: PartView) -> None:
@@ -686,6 +921,20 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
           *(Role(f"digit{k}", f"digit {k}", False) for k in range(1, 9))),
          (Option("digits", 1), COLOR, Option("active_low", False, "segments light when low (common anode)"),
           Option("digits_active_low", True, "a digit is on when its pin is low")), (12.7, 19.0), _seven_segment),
+    Kind("tft_ili9225", "Colour TFT 176 × 220, ILI9225", "Displays", (*TFT_ROLES, RESET_ROLE), (), (35.0, 44.0), _tft_rs("Parts.ILI9225")),
+    Kind("lcd_st7565", "Graphic LCD 128 × 64, ST7565", "Displays", (*TFT_ROLES, RESET_ROLE), ST756X_OPTIONS, (52.0, 30.0),
+         _st756x("Parts.ST7565")),
+    Kind("lcd_st7567", "Graphic LCD 128 × 64, ST7567 (SPI or I2C)", "Displays", (*OLED_ROLES, RESET_ROLE), (*ST756X_OPTIONS, ADDRESS),
+         (52.0, 30.0), _st756x("Parts.ST7567")),
+    Kind("tft_ra8875", "TFT controller 800 × 480, RA8875", "Displays", (*SPI_ROLES, Role("int", "INT (touch)", False), RESET_ROLE), (),
+         (154.0, 86.0), _ra8875),
+    Kind("tm1638", "LED & KEY board, TM1638", "Displays", (Role("stb", "STB"), Role("clk", "CLK"), Role("dio", "DIO")), (COLOR,),
+         (76.0, 50.0), _tm1638),
+    Kind("led_matrix_is31fl3731", "Charlieplexed LED matrix, IS31FL3731", "Displays", I2C_ROLES,
+         (Option("address", "0x74", "I2C address", ("0x74", "0x75", "0x76", "0x77")), Option("wing", False, "15 × 7 CharlieWing"), COLOR),
+         (42.0, 27.0), _is31fl3731),
+    Kind("lcd_ht1621", "Segment LCD, HT1621", "Displays", (Role("cs", "CS"), Role("wr", "WR"), Role("data", "DATA"), Role("rd", "RD", False)),
+         (Option("six_digit", True, "the common 6-digit module"),), (60.0, 32.0), _ht1621),
     Kind("tm1637", "Clock display, TM1637", "Displays", (Role("clk", "CLK"), Role("dio", "DIO")), (Option("digits", 4), COLOR),
          (30.0, 14.0), _tm1637),
     Kind("led_matrix", "LED matrix 8 × 8, MAX7219", "Displays",
@@ -707,6 +956,39 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
           Option("first_id", 1, "ID of the first servo")), (28.5, 34.0), _smart_servo, True),
     Kind("haptic", "Haptic motor driver, DRV2605L", "Actuators", (*I2C_ROLES, Role("trig", "IN/TRIG", False)),
          (Option("chip", "DRV2605L", "chip", ("DRV2605L", "DRV2605")), Option("address", "0x5A", "I2C address")), (10.0, 10.0), _haptic, True),
+    Kind("bldc_driver", "BLDC driver + motor (DRV8313, SimpleFOC Shield v2 / L6234)", "Actuators",
+         (*(Role(r, r.upper(), False) for r in ("in1", "in2", "in3", "en1", "en2", "en3")),
+          Role("enable", "EN (all three, the shield's enable pin)", False), Role("nsleep", "nSLEEP", False),
+          Role("nreset", "nRESET", False), Role("nfault", "nFAULT (open drain, pull-up on the MCU)", False),
+          Role("hall_a", "hall A", False), Role("hall_b", "hall B", False), Role("hall_c", "hall C", False),
+          Role("sense_a", "current sense A (shield: A0 or A1)", False, "analog"),
+          Role("sense_b", "current sense B (shield: A2 or A3)", False, "analog")),
+         (Option("chip", "DRV8313", "driver", ("DRV8313", "L6234")), Option("supply", 12.0, "VM (V)"),
+          Option("pole_pairs", 7), Option("resistance", 5.0, "phase resistance (ohm)"),
+          Option("inductance", 0.002, "phase inductance (H)"), Option("rpm", 1000.0, "scale of the speed gauge"),
+          Option("sense_supply", 5.0, "INA240 ADC range pads (V)", (3.3, 5.0))), (40.0, 30.0), _drv8313, True),
+    Kind("gate_driver", "3-phase gate driver + motor, DRV8302", "Actuators",
+         (*(Role(r, r.upper(), False) for r in ("inh_a", "inl_a", "inh_b", "inl_b", "inh_c", "inl_c")),
+          Role("en_gate", "EN_GATE"), Role("m_pwm", "M_PWM (high = 3-PWM)", False), Role("m_oc", "M_OC (high = latch)", False),
+          Role("gain", "GAIN (high = 40 V/V)", False), Role("dc_cal", "DC_CAL", False), Role("oc_adj", "OC_ADJ from a pin", False),
+          Role("nfault", "nFAULT", False), Role("noctw", "nOCTW", False),
+          Role("so1", "SO1", False, "analog"), Role("so2", "SO2", False, "analog")),
+         (Option("supply", 24.0, "PVDD (V)"), Option("vref", 3.3, "REF (V)"), Option("shunt", 0.002, "shunt (ohm)"),
+          Option("oc_adj", 3.3, "OC_ADJ (V, >= 3.3 = protection off)"), Option("pole_pairs", 7),
+          Option("resistance", 0.1, "phase resistance (ohm)"), Option("inductance", 0.0001, "phase inductance (H)"),
+          Option("rpm", 3000.0, "scale of the speed gauge")), (60.0, 45.0), _drv8302, True),
+    Kind("pwm_fan", "4-wire PWM fan (Intel spec)", "Actuators", (Role("pwm", "PWM (25 kHz)", False), Role("tach", "tach (pull-up)")),
+         (Option("rpm", 2000.0, "maximum speed (rpm)"), Option("min_rpm", 400.0, "minimum speed (rpm, <= 30 %)"),
+          Option("min_duty", 20.0, "minimum duty (%)"), Option("type", "B", "below the minimum duty", ("A", "B", "C")),
+          Option("spin_up", 1.0, "time constant (s)")), (40.0, 40.0), _pwm_fan, True),
+    Kind("tlc5947", "24-channel PWM LED driver, TLC5947", "Indicators",
+         (Role("din", "DIN"), Role("clk", "CLK"), Role("lat", "LAT"), Role("oe", "/OE (BLANK)", False)),
+         (Option("devices", 1, "boards in the chain"),), (36.0, 28.0), _tlc5947),
+    Kind("tlc5940", "16-channel PWM LED driver, TLC5940", "Indicators",
+         (Role("bus", "SPI bus (MOSI = SIN, SCK = SCLK)", False, "spi"), Role("sin", "SIN", False), Role("sclk", "SCLK", False),
+          Role("xlat", "XLAT"), Role("blank", "BLANK"), Role("gsclk", "GSCLK"), Role("vprg", "VPRG", False), Role("dcprg", "DCPRG", False),
+          Role("sout", "SOUT", False), Role("xerr", "XERR", False)),
+         (Option("devices", 1, "chips in the chain"),), (36.0, 9.0), _tlc5940),
     Kind("relay", "Relay or solid-state switch", "Actuators", (Role("pin", "control"),), (Option("active_low", False, "closes when the pin is low"),),
          (15.5, 19.0), _relay),
     Kind("speaker", "Speaker or buzzer", "Sound", (Role("pin", "PWM pin (or dac.OutputVoltage)"),), (Option("high_pass", 120.0, "lowest tone (Hz)"),),
@@ -721,14 +1003,36 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
          (Option("i2s", "i2s", "I2S controller"), Option("sample_width", 32, "bits per slot", (16, 32)),
           Option("sample_rate", 15625, "Hz (as the firmware sets it)"), Option("right", False, "L/R high (right word)"),
           Option("tone", 1000.0, "Hz"), Option("level", 94.0, "dB SPL")), (14.0, 14.0), _i2s_mic),
+    Kind("audio_amp", "Audio amplifier LM386 + speaker", "Sound", (Role("pin", "input (tone pin)"),),
+         (Option("supply", 9.0, "VS (V)"), Option("gain_resistor", -1.0, "R in series with C across pins 1-8 (ohm; -1 open = 20, 0 = 200)"),
+          Option("volume", 0.05, "volume pot (0..1)"), Option("source_high", 5.0, "high level of the MCU pin (V)"),
+          Option("high_pass", 120.0, "lowest tone (Hz)")), (25.0, 20.0), _lm386),
+    Kind("i2s_dac", "I2S stereo DAC, PCM5102A", "Sound", (Role("xsmt", "XSMT (soft mute)", False),),
+         (Option("i2s", "i2s", "I2S controller"), Option("sck_wired", False, "SCK from the controller's MCK (else PLL from BCK)"),
+          Option("left_justified", False, "FMT high"), Option("low_latency", False, "FLT high"), Option("deemphasis", False, "DEMP high"),
+          Option("high_pass", 20.0, "lowest tone (Hz)")), (32.0, 20.0), _i2s_dac),
     Kind("analog_sensor", "Analog sensor", "Sensors", ANALOG, (Option("value", 1.0, "volts at the start"), Option("minimum", 0.0, "lowest voltage"),
          Option("maximum", 3.3, "highest voltage")), (6.0, 5.0), _analog_sensor),
     Kind("dht", "Temperature and humidity, DHT", "Sensors", PIN, (Option("model", "DHT22", "", ("DHT22", "DHT11")),), (15.5, 20.0), _dht, True),
-    Kind("sonar", "Distance, HC-SR04", "Sensors", (Role("trigger"), Role("echo")), (), (45.0, 20.0), _sonar, True),
+    Kind("sonar", "Distance, HC-SR04 / JSN-SR04T", "Sensors",
+         (Role("trigger", "TRIG (JSN-SR04T serial modes: leave empty)", False), Role("echo", "ECHO", False),
+          Role("bus", "UART (JSN-SR04T serial modes)", False, "uart"), Role("rx", "MCU RX pin (serial modes)", False),
+          Role("tx", "MCU TX pin (serial modes)", False)),
+         (Option("model", "HC-SR04", "module", ("HC-SR04", "JSN-SR04T")),
+          Option("mode", "trigger", "JSN-SR04T MODE pad", ("trigger", "serial-auto", "serial-trigger", "pwm-auto", "low-power", "switch"))),
+         (45.0, 20.0), _sonar, True),
+    Kind("ir_ranger", "IR distance, Sharp GP2Y0A21YK0F", "Sensors", ANALOG,
+         (Option("distance", 30.0, "cm at the start"), Option("noise", 0.0, "V rms")), (44.5, 13.5), _ir_ranger, True),
+    Kind("soil_probe", "Soil moisture probe, FC-28 / YL-69", "Sensors", (*ANALOG, Role("do", "DO (comparator)", False)),
+         (Option("moisture", 30.0, "% at the start"), Option("vcc", 5.0, "supply (V)"), Option("threshold", 2.5, "trimmer (V)")),
+         (20.0, 60.0), _soil_probe, True),
+    Kind("camera", "Camera (DVP: OV2640, OV5640, OV7670) on the DCMI", "Sensors", (Role("bus", "SCCB (I2C) bus", what="i2c"),),
+         (Option("model", "OV2640", "sensor", tuple(CAMERAS)),), (32.0, 32.0), _camera, True),
     Kind("hall_switch", "Hall switch, A3144", "Sensors", PIN, (Option("operate", 155.0, "operate point (G)"),
          Option("release", 100.0, "release point (G)")), (4.0, 3.0), _hall, True),
-    Kind("uart_sensor", "Serial sensor module (PMS5003, MH-Z19B, SDS011, TF-Luna, TFmini-S)", "Sensors",
-         (*SERIAL_ROLES, Role("set", "PMS5003 SET", False), Role("pwm", "MH-Z19B PWM", False)),
+    Kind("uart_sensor", "Serial sensor module (PMS5003, MH-Z19B, SDS011, TF-Luna, TFmini-S, AS608, LD2410)", "Sensors",
+         (*SERIAL_ROLES, Role("set", "PMS5003 SET", False), Role("pwm", "MH-Z19B PWM", False),
+          Role("out", "LD2410 OUT pin (LD2410 at 256000 baud needs a hardware UART)", False)),
          (Option("model", "PMS5003", "module", tuple(UART_SENSORS)),), (40.0, 30.0), _uart_sensor, True),
     Kind("gnss", "GNSS receiver (GPS, BeiDou, ...)", "Sensors", SERIAL_ROLES,
          (Option("model", "NEO-M9N", "receiver", tuple(GNSS_MODELS)), Option("baud", 0, "baud rate (0: the module's default)")),

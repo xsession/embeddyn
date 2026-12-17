@@ -151,4 +151,25 @@ _MAX6675 = {
     "max6675": Case(values={"temperature": (310.4, 842.7)}, tolerance={"temperature": 0.125}),     # steps of 0.25 degrees
 }
 
-CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102, **_MAX6675}
+# --- mcp3008 ---------------------------------------------------------------------------------------------------------
+MCP3008_LSB = 5.0 / 1024                       # one step at VREF = 5 V; the code is the floor of 1024 * VIN / VREF
+
+_MCP3008 = {
+    "mcp3008": Case(tolerance={f"channel{n}": MCP3008_LSB for n in range(8)}),
+}
+
+# --- paj7620 ---------------------------------------------------------------------------------------------------------
+_PAJ7620 = {
+    # brightness and size are whole numbers in the registers
+    "paj7620": Case(tolerance={"object_brightness": 0.5, "object_size": 0.5}),
+}
+
+# --- as3935 ----------------------------------------------------------------------------------------------------------
+_AS3935 = {
+    # strikes come from the storm variant (one every 0.5 s); the distance register only has the steps of the data sheet's
+    # table, so the settings are two of them; the energy is a whole number
+    "as3935": Case(chip="AS3935_STORM", values={"distance": (14, 31), "energy": (123456, 1500000)},
+                   tolerance={"distance": 0.01, "energy": 0.5}),
+}
+
+CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102, **_MAX6675, **_MCP3008, **_PAJ7620, **_AS3935}

@@ -1,0 +1,65 @@
+{
+  "name": "at32f435rg",
+  "description": "Artery AT32F435RG (Cortex-M4F 288 MHz, 1 MB flash, 384 KB SRAM, USART x8, SPI x4, I2C x3, TMR1-14/20, QSPI x2, OTGFS x2): GNU Arm toolchain with Artery's AT32F435_437 firmware library, Renode at32f435rg platform (board AT-START-F435)",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "AT32LIB": "/opt/AT32F435_437_Firmware_Library",
+    "SVD_DIR": "/opt/svd",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfpu=fpv4-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DAT32F435RGT7",
+      "-I${AT32LIB}/libraries/drivers/inc",
+      "-I${AT32LIB}/libraries/cmsis/cm4/device_support",
+      "-I${AT32LIB}/libraries/cmsis/cm4/core_support",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with startup_at32f435_437.s and AT32F435xG_FLASH.ld of the library's GCC templates; system_clock_config() of at32f435_437_clock.c sets 288 MHz from the 8 MHz HEXT."
+  },
+  "files": {
+    "header": "${AT32LIB}/libraries/cmsis/cm4/device_support/at32f435_437.h",
+    "svd": "${SVD_DIR}/AT32F435xx_v2.svd"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at 0x08000000"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x080FFFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x2005FFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x5006FFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/artery/at32f435rg.repl",
+    "pc_command": "cpu PC",
+    "notes": "CRM is the new AT32_CRM model (PLL, HICK/HEXT, SysTick and timer clocks follow it). USART, GPIO, SPI, TMR use the STM32 models (same register maps); I2C uses STM32F7_I2C (Artery's I2C is the F7/L4-style one). TMR2/TMR5 plus mode (32-bit) is not modelled. Tags only: ADC, QSPI, OTGFS, EDMA/DMA, flash controller, PWC, SCFG, CAN, DAC, SDIO, XMC, DVP, CRC, WDT/WWDT. SRAM is the default 384 KB (EOPB0)."
+  },
+  "reference": {
+    "simulator": "none; embeddyn target check (usart1) and a register-level test (CRM 288 MHz PLL, USART1, TMR2 and SysTick 1 ms interrupts, GPIOD in/out, I2C1 NACK)"
+  }
+}

@@ -29,7 +29,9 @@ UARTS = {"PL011": (1, "W(U+0x2C)=0x70;W(U+0x30)=0x301"), "NS16550": (2, "W(U+0xC
          "NRF52840_UART": (8, "W(U+0x508)=0;W(U+0x50C)=1;W(U+0x500)=8"),
          "MSPM0_UART": (9, "W(U+0x804)=0xB1000001;W(U+0x800)=0x26000001;W(U+0x1008)=8;W(U+0x1110)=2;W(U+0x1114)=0;W(U+0x1104)=0x30;W(U+0x1100)=0x19"),
          "XMC4XXX_UART": (12, "W(U+0x40)=2"), "MAX32655_UART": (13, "W(U)=0x8C00"), "NRF54H20_UARTE": (15, "W(U+0x500)=8"),
-         "SiLabs_USART_0": (16, "W(U+4)=1;W(U+0x14)=4"), "SiLabs_EUSART_2": (17, "W(U+4)=1;W(U+0x38)=4")}
+         "SiLabs_USART_0": (16, "W(U+4)=1;W(U+0x14)=4"), "SiLabs_EUSART_2": (17, "W(U+4)=1;W(U+0x38)=4"),
+         "RenesasRA6M5_SCI": (18, "*(volatile unsigned char*)(U+2)=0x30"),
+         "XMC1_USIC": (19, "W(U+0xC)=3;W(U+0x34)=0x07070102;W(U+0x38)=0x400;W(U+0x40)=2")}
 
 HELLO = r"""typedef volatile unsigned int R;
 #define W(a) (*(R*)(a))
@@ -64,6 +66,10 @@ static void put(char c){
   W(U+0x3C)=c;
 #elif MODE==17 /* Silicon Labs EUSART: TXDATA */
   W(U+0x44)=c;
+#elif MODE==18 /* Renesas RA SCI: SSR.TDRE +4, TDR +3 */
+  while(!(*(volatile unsigned char*)(U+4)&0x80)); *(volatile unsigned char*)(U+3)=c;
+#elif MODE==19 /* XMC1 USIC channel: TCSR.TDV, TBUF[0] */
+  while(W(U+0x38)&0x80); W(U+0x80)=c;
 #endif
 }
 void start(void){ INIT; const char*s="OK\n"; while(*s) put(*s++); for(;;); }

@@ -1,0 +1,39 @@
+{
+  "name": "r7fa6m4af",
+  "description": "Renesas RA6M4 R7FA6M4AF (Cortex-M33 with TrustZone 200 MHz, 1 MB code flash, 256 KB SRAM, 8 KB data flash; SCI x10, IIC x2, SPI x2, OSPI, QSPI, Ethernet, CAN x2, USB FS): GNU Arm toolchain with Renesas FSP, Renode renesas-r7fa6m4af platform (board EK-RA6M4)",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "FSP": "/opt/fsp",
+    "SVD_DIR": "/opt/svd",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": ["-mcpu=cortex-m33", "-mthumb", "-mfpu=fpv5-sp-d16", "-mfloat-abi=hard", "-Os", "-g",
+               "-I${FSP}/ra/fsp/inc", "-I${FSP}/ra/fsp/inc/api", "-I${FSP}/ra/fsp/src/bsp/cmsis/Device/RENESAS/Include",
+               "-I${FSP}/ra/arm/CMSIS_6/CMSIS/Core/Include", "-ffunction-sections", "-fdata-sections"],
+    "cflags_post": ["-Wl,--gc-sections", "--specs=nano.specs", "--specs=nosys.specs"],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "An FSP project (e2 studio or RASC) generates the start-up code, the linker scripts (fsp.ld, memory_regions.ld) and the vector table with the ICU event links."
+  },
+  "files": {
+    "header": "${FSP}/ra/fsp/src/bsp/cmsis/Device/RENESAS/Include/R7FA6M4AF.h",
+    "svd": "${SVD_DIR}/R7FA6M4AF.svd"
+  },
+  "image": {"base": "0x00000000", "notes": "load the ELF; the vector table is at 0x00000000"},
+  "memory": {
+    "code_flash": ["0x00000000", "0x000FFFFF"],
+    "data_flash": ["0x08000000", "0x08001FFF"],
+    "sram": ["0x20000000", "0x2003FFFF"],
+    "peripherals": ["0x40000000", "0x407FFFFF"]
+  },
+  "renode": {
+    "platform": "platforms/cpus/renesas/renesas-r7fa6m4af.repl",
+    "pc_command": "cpu PC",
+    "notes": "Made from the RA6M5 file (renesas-r7fa6m5b) after comparing FSP bsp_elc.h, bsp_feature.h and R7FA6M4AF.h: same addresses and ICU event numbers; SRAM 256 KB, code flash 1 MB, no IIC2, CAN instead of CAN FD, no CEC/USBHS/I3C. Which SCI is the EK-RA6M4 debugger's virtual COM port was not checked. Tags only: OSPI, QSPI, Ethernet, SDHI, SSIE, USBFS, CAN, ADC, DAC, DMAC/DTC, CTSU, flash controller. The standby SRAM (0x28000000) is not mapped."
+  },
+  "reference": {
+    "simulator": "none; embeddyn target check (sci0, RA SCI mode added in this batch) and a peripheral test (SCI0 polled and TXI interrupt via ICU, AGT0 1 ms underflow interrupts, port 4 in/out)"
+  }
+}

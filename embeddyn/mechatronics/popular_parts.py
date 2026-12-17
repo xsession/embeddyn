@@ -62,15 +62,18 @@ def known_names(tree: Path | None) -> dict[str, str]:
     for path in module.glob("*.c"):
         for name in re.findall(r"^const sensor_chip_tst sensor_(\w+)_st", path.read_text(encoding="utf-8", errors="replace"), re.M):
             found.setdefault(_norm(name), f"driver {name}")
+    def offered(name: str, where: str) -> None:            # a kind or catalog part outranks a bare Renode model of that name
+        if not found.get(name, "").startswith(("sensor ", "driver ", "kind ", "catalog ")):
+            found[name] = where
     from .boardkit.kinds import KINDS
     for name in KINDS:
-        found.setdefault(_norm(name), f"kind {name}")
+        offered(_norm(name), f"kind {name}")
     from .arduino_parts import parts
     for part in parts():                                    # catalog modules with an electrical model (MQ-2 as AnalogSensor)
         if part.get("renode_class") and part["kind"] != "devboard":
-            for name in {part["id"], part["model"].split()[0], part["id"].split("-")[0]}:
+            for name in {part["id"], part["model"].split()[0], part["id"].split("-")[0], part["renode_class"].split(".")[-1]}:
                 if name == part["id"] or len(_norm(name)) >= 4:
-                    found.setdefault(_norm(name), f"catalog {part['id']} ({part['renode_class']})")
+                    offered(_norm(name), f"catalog {part['id']} ({part['renode_class']})")
     return found
 
 
