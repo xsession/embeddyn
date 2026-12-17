@@ -17,5 +17,6 @@ Complete descriptions of every file format, option and command. For explanations
 | [The Lab](lab.md) | screen layout, editing, instruments, file format, API |
 | [Integrated tools](../tools/index.md) | the submodule tools behind the Pins, HDL, Harness, Mechanical, UI and Emulation workspaces |
 | [Sensor chips](sensor-chips.md) | the 178 sensor drivers and their models, the bench, adding one, CHSM's device modules |
+| [The 1000 most popular parts](popular-parts.md) | microcontrollers, sensors, displays and actuators by popularity, and which embeddyn emulates |
 | [Example: STM32L476 RC servo](rc-servo-l476.md) | the firmware, platform and servo model in detail |
 | [Examples catalogue](examples.md) | every example project and spec |
