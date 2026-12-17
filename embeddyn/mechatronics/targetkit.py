@@ -123,7 +123,7 @@ def find(part: str) -> dict[str, object]:
         for path in sorted((base / "cpus").rglob("*.repl")):
             name = re.sub(r"[^a-z0-9]", "", path.stem.lower())
             if len(name) >= 5 and (wanted.startswith(name) or name.startswith(wanted)) and unfinished(path):
-                hidden.append(str(path.relative_to(base).with_suffix("")))
+                hidden.append(path.relative_to(base).with_suffix("").as_posix())
         out["unfinished"] = hidden
         out["relatives"] = relatives(part, base)
     profile = None
@@ -149,7 +149,7 @@ def relatives(part: str, base: Path, most: int = 5) -> list[str]:
             def number(text: str) -> int:
                 digits = re.match(r"\d+", text[common:])
                 return int(digits[0]) if digits else 0
-            scored.append((-common, abs(number(name) - number(wanted)), str(path.relative_to(base).with_suffix(""))))
+            scored.append((-common, abs(number(name) - number(wanted)), path.relative_to(base).with_suffix("").as_posix()))
     scored.sort()
     return [platform for score, distance, platform in scored if score == scored[0][0]][:most] if scored else []
 
@@ -284,7 +284,7 @@ def check(platform: str, *, seconds: float = 0.02, base: Path | None = None, ren
     from .devboards import renode_executable
     base = base or root()
     path = file_of(platform, base)
-    platform = str(path.relative_to(base).with_suffix(""))
+    platform = path.relative_to(base).with_suffix("").as_posix()
     renode = renode or renode_executable()
     if renode is None:
         raise TargetError("no Renode (set RENODE_BIN)")
