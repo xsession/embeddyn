@@ -9,7 +9,7 @@
   "interfaces": "single-wire",
   "status": "supported",
   "supported_by": "DHT",
-  "found_in_tree": "DHT",
+  "found_in_tree": "catalog dht22 (DHT)",
   "popularity_evidence": "Adafruit breakout; SparkFun breakout; DFRobot module; Seeed Grove/XIAO; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); PlatformIO libs; ESPHome component; Tasmota driver (score 21)",
   "sources": [
    "https://www.adafruit.com/search?q=DHT22",
@@ -55,7 +55,7 @@
   "interfaces": "PWM 50 Hz pulse",
   "status": "supported",
   "supported_by": "Servo; board kind servo",
-  "found_in_tree": "Servo; board kind servo",
+  "found_in_tree": "catalog servo-sg90 (Servo)",
   "popularity_evidence": "In every starter kit; Adafruit/SparkFun/Pololu/AliExpress; Arduino Servo/ESP32Servo/ServoEasing",
   "sources": [
    "https://www.adafruit.com/category/34",
@@ -95,7 +95,7 @@
   "interfaces": "single-wire",
   "status": "supported",
   "supported_by": "DHT",
-  "found_in_tree": "DHT",
+  "found_in_tree": "catalog dht11 (DHT)",
   "popularity_evidence": "Adafruit breakout; DFRobot module; Seeed Grove/XIAO; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); PlatformIO libs; ESPHome component; Tasmota driver (score 18)",
   "sources": [
    "https://www.adafruit.com/search?q=DHT11",
@@ -165,7 +165,7 @@
   "interfaces": "IN1/IN2/EN logic + PWM",
   "status": "supported",
   "supported_by": "HBridgeMotor; board kind dc_motor",
-  "found_in_tree": "HBridgeMotor; board kind dc_motor",
+  "found_in_tree": "catalog l298n-module (HBridgeMotor)",
   "popularity_evidence": "Ubiquitous red AliExpress module; most tutorials; obsolete-tech but top seller",
   "sources": [
    "https://www.aliexpress.com/",
@@ -268,7 +268,7 @@
   "interfaces": "4 GPIO",
   "status": "supported",
   "supported_by": "UnipolarStepper; board kind stepper",
-  "found_in_tree": "UnipolarStepper; board kind stepper",
+  "found_in_tree": "catalog uln2003-driver (UnipolarStepper)",
   "popularity_evidence": "Sold paired with 28BYJ-48 in every kit; Arduino Stepper lib; ESPHome uln2003",
   "sources": [
    "https://www.aliexpress.com/",
@@ -382,7 +382,7 @@
   "interfaces": "via ULN2003",
   "status": "supported",
   "supported_by": "UnipolarStepper; board kind stepper",
-  "found_in_tree": "UnipolarStepper; board kind stepper",
+  "found_in_tree": "catalog stepper-28byj48 (UnipolarStepper)",
   "popularity_evidence": "Starter-kit staple, AccelStepper/Stepper examples",
   "sources": [
    "https://www.aliexpress.com/",
@@ -599,7 +599,7 @@
   "interfaces": "PWM 50 Hz pulse",
   "status": "supported",
   "supported_by": "Servo; board kind servo",
-  "found_in_tree": "Servo; board kind servo",
+  "found_in_tree": "catalog servo-mg996r (Servo)",
   "popularity_evidence": "Robot-arm kits, AliExpress bestseller",
   "sources": [
    "https://www.aliexpress.com/",
@@ -915,7 +915,7 @@
   "interfaces": "STEP/DIR + UART config",
   "status": "supported",
   "supported_by": "StepDirDriver; board kind stepper",
-  "found_in_tree": "StepDirDriver; board kind stepper",
+  "found_in_tree": "catalog tmc2209-driver (StepDirDriver)",
   "popularity_evidence": "Klipper/Marlin/ESPHome support, TMCStepper lib, BTT/FYSETC modules",
   "sources": [
    "https://www.klipper3d.org/Config_Reference.html",
@@ -1125,7 +1125,7 @@
   "interfaces": "PWM tone",
   "status": "supported",
   "supported_by": "Buzzer; board kind speaker",
-  "found_in_tree": "Buzzer; board kind speaker",
+  "found_in_tree": "catalog buzzer-passive (Buzzer)",
   "popularity_evidence": "Every kit; Arduino tone()",
   "sources": [
    "https://www.aliexpress.com/"
@@ -1234,7 +1234,7 @@
   "interfaces": "GPIO",
   "status": "supported",
   "supported_by": "Buzzer; board kind speaker",
-  "found_in_tree": "Buzzer; board kind speaker",
+  "found_in_tree": "catalog buzzer-active (Buzzer)",
   "popularity_evidence": "Every kit",
   "sources": [
    "https://www.aliexpress.com/"
@@ -1545,7 +1545,7 @@
   "interfaces": "IN/EN logic",
   "status": "supported",
   "supported_by": "HBridgeMotor; board kind dc_motor",
-  "found_in_tree": "HBridgeMotor; board kind dc_motor",
+  "found_in_tree": "catalog l293d-ic (HBridgeMotor)",
   "popularity_evidence": "Classic Adafruit motor shield v1 clones, Arduino kits",
   "sources": [
    "https://www.aliexpress.com/",
@@ -1561,9 +1561,9 @@
   "maker": "Hanwei/Winsen",
   "subcategory": "gas (LPG/smoke)",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mq-2 (AnalogSensor)",
   "popularity_evidence": "DFRobot module; Seeed Grove/XIAO; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Tasmota driver (score 12)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-2.html",
@@ -1749,7 +1749,7 @@
   "interfaces": "UART 9600",
   "status": "supported",
   "supported_by": "DFPlayerMini",
-  "found_in_tree": "DFPlayerMini",
+  "found_in_tree": "catalog dfplayer-mini (DFPlayerMini)",
   "popularity_evidence": "DFRobotDFPlayerMini + DFPlayerMini_Fast libs, every MP3 project",
   "sources": [
    "https://github.com/DFRobot/DFRobotDFPlayerMini",
@@ -1858,7 +1858,7 @@
   "interfaces": "IN1/IN2 PWM",
   "status": "supported",
   "supported_by": "HBridgeMotor; board kind dc_motor",
-  "found_in_tree": "HBridgeMotor; board kind dc_motor",
+  "found_in_tree": "catalog drv8833-breakout (HBridgeMotor)",
   "popularity_evidence": "Pololu/Adafruit breakouts, cheap AliExpress module",
   "sources": [
    "https://www.pololu.com/category/11/brushed-dc-motor-drivers",
@@ -2268,7 +2268,7 @@
   "interfaces": "RPWM/LPWM + R_EN/L_EN",
   "status": "supported",
   "supported_by": "HBridgeMotor; board kind dc_motor",
-  "found_in_tree": "HBridgeMotor; board kind dc_motor",
+  "found_in_tree": "catalog bts7960-driver (HBridgeMotor)",
   "popularity_evidence": "High-current AliExpress IBT-2 module, ESPHome hbridge fan",
   "sources": [
    "https://www.aliexpress.com/",
@@ -2302,9 +2302,9 @@
   "maker": "Allegro MicroSystems",
   "subcategory": "current hall analog",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog acs712-module (AnalogSensor)",
   "popularity_evidence": "SparkFun breakout; DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 11)",
   "sources": [
    "https://www.sparkfun.com/search/results?term=ACS712",
@@ -2378,9 +2378,9 @@
   "maker": "Tontek",
   "subcategory": "capacitive touch",
   "interfaces": "GPIO",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog ttp223-touch (DigitalSensor)",
   "popularity_evidence": "DFRobot module; Seeed Grove/XIAO; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 10)",
   "sources": [
    "https://www.dfrobot.com/search-TTP223.html",
@@ -2692,9 +2692,9 @@
   "maker": "generic (BISS0001)",
   "subcategory": "PIR motion",
   "interfaces": "GPIO",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog hc-sr501 (DigitalSensor)",
   "popularity_evidence": "Adafruit breakout; DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 11)",
   "sources": [
    "https://www.adafruit.com/search?q=HC-SR501",
@@ -2752,7 +2752,7 @@
   "interfaces": "GPIO/PWM",
   "status": "supported",
   "supported_by": "Relay; board kind relay",
-  "found_in_tree": "Relay; board kind relay",
+  "found_in_tree": "catalog mosfet-irf520-module (Relay)",
   "popularity_evidence": "Arduino kits, AliExpress",
   "sources": [
    "https://www.aliexpress.com/"
@@ -2767,9 +2767,9 @@
   "maker": "generic",
   "subcategory": "microwave motion radar",
   "interfaces": "GPIO",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog rcwl-0516 (DigitalSensor)",
   "popularity_evidence": "Adafruit breakout; DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Tasmota driver (score 13)",
   "sources": [
    "https://www.adafruit.com/search?q=RCWL-0516",
@@ -3249,7 +3249,7 @@
   "interfaces": "PWM",
   "status": "supported",
   "supported_by": "Servo; board kind servo",
-  "found_in_tree": "Servo; board kind servo",
+  "found_in_tree": "catalog servo-mg90s (Servo)",
   "popularity_evidence": "Drones/robot kits",
   "sources": [
    "https://www.aliexpress.com/"
@@ -3421,9 +3421,9 @@
   "maker": "Texas Instruments",
   "subcategory": "temperature analog",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lm35 (AnalogSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 8)",
   "sources": [
    "https://www.dfrobot.com/search-LM35.html",
@@ -3476,9 +3476,9 @@
   "maker": "Hanwei/Winsen",
   "subcategory": "gas (air quality)",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mq-135 (AnalogSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Tasmota driver (score 10)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-135.html",
@@ -3727,9 +3727,9 @@
   "maker": "various",
   "subcategory": "vibration motor",
   "interfaces": "GPIO via transistor",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog vibration-motor-module (Relay)",
   "popularity_evidence": "Kits, Adafruit/AliExpress",
   "sources": [
    "https://www.adafruit.com/category/34",
@@ -4015,7 +4015,7 @@
   "interfaces": "via MOSFET/relay",
   "status": "supported",
   "supported_by": "Relay (switched load)",
-  "found_in_tree": "Relay (switched load)",
+  "found_in_tree": "catalog solenoid-push-pull (Relay)",
   "popularity_evidence": "Adafruit/AliExpress, lock/door projects",
   "sources": [
    "https://www.adafruit.com/category/34",
@@ -4445,7 +4445,7 @@
   "interfaces": "DVP, SCCB",
   "status": "supported",
   "supported_by": "OV767x",
-  "found_in_tree": "OV767x",
+  "found_in_tree": "catalog ov7670-camera (OV767x)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Linux driver (score 7)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-OV7670.html",
@@ -4555,9 +4555,9 @@
   "maker": "generic (DFRobot SEN0193 clone)",
   "subcategory": "soil moisture",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog soil-moisture-capacitive (AnalogSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 8)",
   "sources": [
    "https://www.dfrobot.com/search-Capacitive+Soil+Moisture+v1.2.html",
@@ -5161,7 +5161,7 @@
   "interfaces": "PWM",
   "status": "supported",
   "supported_by": "Servo; board kind servo",
-  "found_in_tree": "Servo; board kind servo",
+  "found_in_tree": "catalog servo-ds3218 (Servo)",
   "popularity_evidence": "Robot arms, AliExpress",
   "sources": [
    "https://www.aliexpress.com/"
@@ -5292,9 +5292,9 @@
   "maker": "Analog Devices",
   "subcategory": "temperature analog",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog tmp36 (AnalogSensor)",
   "popularity_evidence": "Adafruit breakout; SparkFun breakout; mass-market clone modules (AliExpress/Amazon kits) (score 13)",
   "sources": [
    "https://www.adafruit.com/search?q=TMP36",
@@ -5579,9 +5579,9 @@
   "maker": "Analog Devices",
   "subcategory": "accelerometer analog",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog adxl335-breakout (AnalogSensor)",
   "popularity_evidence": "Adafruit breakout; SparkFun breakout; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 12)",
   "sources": [
    "https://www.adafruit.com/search?q=ADXL335",
@@ -5739,7 +5739,7 @@
   "interfaces": "via H-bridge",
   "status": "supported",
   "supported_by": "HBridgeMotor; board kind dc_motor",
-  "found_in_tree": "HBridgeMotor; board kind dc_motor",
+  "found_in_tree": "catalog linear-actuator-12v (HBridgeMotor)",
   "popularity_evidence": "DIY furniture, solar trackers",
   "sources": [
    "https://www.aliexpress.com/"
@@ -5833,7 +5833,7 @@
   "interfaces": "via MOSFET/H-bridge",
   "status": "supported",
   "supported_by": "Relay (switched load)",
-  "found_in_tree": "Relay (switched load)",
+  "found_in_tree": "catalog peristaltic-pump (HBridgeMotor)",
   "popularity_evidence": "Dosing projects, Adafruit",
   "sources": [
    "https://www.adafruit.com/category/34"
@@ -5961,9 +5961,9 @@
   "maker": "Interlink Electronics",
   "subcategory": "force sensitive resistor",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog fsr402 (AnalogSensor)",
   "popularity_evidence": "Adafruit breakout; SparkFun breakout; mass-market clone modules (AliExpress/Amazon kits) (score 12)",
   "sources": [
    "https://www.adafruit.com/search?q=FSR402",
@@ -6053,9 +6053,9 @@
   "maker": "World Famous Electronics",
   "subcategory": "pulse PPG analog",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog pulse-sensor (AnalogSensor)",
   "popularity_evidence": "SparkFun breakout; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 12)",
   "sources": [
    "https://www.sparkfun.com/search/results?term=PulseSensor",
@@ -6225,9 +6225,9 @@
   "maker": "Analog Devices",
   "subcategory": "ECG front end",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog ad8232-ecg (AnalogSensor)",
   "popularity_evidence": "SparkFun breakout; DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 11)",
   "sources": [
    "https://www.sparkfun.com/search/results?term=AD8232",
@@ -6339,9 +6339,9 @@
   "maker": "Qingxian Zeming",
   "subcategory": "AC voltage transformer",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog zmpt101b (AnalogSensor)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 11)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-ZMPT101B.html",
@@ -7120,9 +7120,9 @@
   "maker": "Hanwei/Winsen",
   "subcategory": "gas (CO)",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mq-7 (AnalogSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Tasmota driver (score 10)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-7.html",
@@ -7402,9 +7402,9 @@
   "maker": "Vishay",
   "subcategory": "IR reflective (line tracking)",
   "interfaces": "analog, GPIO",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog tcrt5000-module (AnalogSensor)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 10)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-TCRT5000.html",
@@ -7493,9 +7493,9 @@
   "maker": "generic",
   "subcategory": "water flow hall",
   "interfaces": "pulse",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog yf-s201 (DigitalSensor)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 10)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-YF-S201.html",
@@ -8720,9 +8720,9 @@
   "maker": "Analog Devices (Maxim)",
   "subcategory": "microphone AGC amplifier",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog max9814-mic (AnalogSensor)",
   "popularity_evidence": "Adafruit breakout; mass-market clone modules (AliExpress/Amazon kits) (score 9)",
   "sources": [
    "https://www.adafruit.com/search?q=MAX9814",
@@ -10456,7 +10456,7 @@
   "interfaces": "via H-bridge + Hall encoder",
   "status": "supported",
   "supported_by": "HBridgeMotor + RotaryEncoder",
-  "found_in_tree": "HBridgeMotor + RotaryEncoder",
+  "found_in_tree": "catalog dc-gear-motor-jgb37 (HBridgeMotor)",
   "popularity_evidence": "Robot chassis kits",
   "sources": [
    "https://www.aliexpress.com/"
@@ -11021,7 +11021,7 @@
   "interfaces": "I2C, SPI",
   "status": "supported",
   "supported_by": "LSM303AGR",
-  "found_in_tree": "LSM303AGR",
+  "found_in_tree": "catalog lsm303agr-breakout (LSM303AGR_Mag)",
   "popularity_evidence": "Adafruit breakout; Arduino Library Manager driver(s); Linux driver; Zephyr driver (score 7)",
   "sources": [
    "https://www.adafruit.com/search?q=LSM303AGR",
@@ -12168,9 +12168,9 @@
   "maker": "generic",
   "subcategory": "2-axis joystick",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog joystick-ky023 (AnalogSensor)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits) (score 7)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-Joystick%20KY-023.html"
@@ -12516,9 +12516,9 @@
   "maker": "generic",
   "subcategory": "rain/leaf wetness",
   "interfaces": "analog, GPIO",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog rain-sensor-fc37 (AnalogSensor)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits) (score 7)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-Rain%20sensor%20FC-37.html"
@@ -12584,9 +12584,9 @@
   "maker": "generic",
   "subcategory": "water level resistive",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog water-level-sensor (AnalogSensor)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits) (score 7)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-Water%20level%20sensor.html"
@@ -14879,9 +14879,9 @@
   "maker": "generic",
   "subcategory": "vibration switch",
   "interfaces": "GPIO",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog sw-420 (DigitalSensor)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits) (score 6)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-SW-420.html"
@@ -15702,7 +15702,7 @@
   "interfaces": "via MOSFET",
   "status": "supported",
   "supported_by": "Relay (switched load)",
-  "found_in_tree": "Relay (switched load)",
+  "found_in_tree": "catalog electromagnet-5v (Relay)",
   "popularity_evidence": "Kits",
   "sources": [
    "https://www.aliexpress.com/"
@@ -16058,7 +16058,7 @@
   "interfaces": "PWM",
   "status": "supported",
   "supported_by": "Servo; board kind servo",
-  "found_in_tree": "Servo; board kind servo",
+  "found_in_tree": "catalog linear-actuator-12v (HBridgeMotor)",
   "popularity_evidence": "AliExpress",
   "sources": [
    "https://www.aliexpress.com/"
@@ -17386,7 +17386,7 @@
   "interfaces": "PWM",
   "status": "supported",
   "supported_by": "Servo (positional only)",
-  "found_in_tree": "Servo (positional only)",
+  "found_in_tree": "catalog servo-sg90 (Servo)",
   "popularity_evidence": "Robot cars",
   "sources": [
    "https://www.aliexpress.com/"

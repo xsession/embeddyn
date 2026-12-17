@@ -7,9 +7,9 @@ How they were ranked: presence on development boards and maker modules (Arduino,
 | Category | Parts | Supported | Relative only | Unfinished | Model not offered yet | Missing |
 |---|---|---|---|---|---|---|
 | mcu | 300 | 193 | 55 | 1 | 0 | 51 |
-| sensor | 350 | 177 | 0 | 0 | 2 | 171 |
+| sensor | 350 | 199 | 0 | 0 | 2 | 149 |
 | display | 150 | 61 | 0 | 0 | 0 | 89 |
-| actuator | 200 | 116 | 0 | 0 | 0 | 84 |
+| actuator | 200 | 117 | 0 | 0 | 0 | 83 |
 
 Status: *supported* - a chip file of the part, or a model, driver or board part kind that runs it (some through a generic model, as the DHT22 through `DHT` or a TMC2209's step and direction through `StepDirDriver`); *relative* - a chip file of another member of the family, from which `embeddyn mechatronics target new` starts; *in tree* - Renode has a model, embeddyn does not offer it yet.
 
@@ -322,8 +322,8 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 
 | # | Part | Maker | Kind | Interfaces | Status | Where |
 |---|---|---|---|---|---|---|
-| 1 | DHT22 | Aosong | temperature/humidity | single-wire | supported | DHT |
-| 2 | DHT11 | Aosong | temperature/humidity | single-wire | supported | DHT |
+| 1 | DHT22 | Aosong | temperature/humidity | single-wire | supported | catalog dht22 (DHT) |
+| 2 | DHT11 | Aosong | temperature/humidity | single-wire | supported | catalog dht11 (DHT) |
 | 3 | DS18B20 | Analog Devices (Maxim) | temperature | 1-Wire | supported | DS18B20 |
 | 4 | HC-SR04 | generic (Chinese module) | distance ultrasonic | GPIO trig/echo | supported | HCSR04 |
 | 5 | BME280 | Bosch Sensortec | temperature/humidity/pressure | I2C, SPI | supported | sensor BME280 |
@@ -347,7 +347,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 23 | HMC5883L | Honeywell | magnetometer | I2C | supported | sensor HMC5883L |
 | 24 | ADXL345 | Analog Devices | accelerometer | I2C, SPI | supported | sensor ADXL345 |
 | 25 | SCD41 | Sensirion | CO2 (photoacoustic) | I2C | supported | sensor SCD41 |
-| 26 | MQ-2 | Hanwei/Winsen | gas (LPG/smoke) | analog | missing |  |
+| 26 | MQ-2 | Hanwei/Winsen | gas (LPG/smoke) | analog | supported | catalog mq-2 (AnalogSensor) |
 | 27 | PMS5003 | Plantower | particulate matter | UART | missing |  |
 | 28 | MH-Z19B | Winsen | CO2 NDIR | UART, PWM | missing |  |
 | 29 | TCS34725 | ams OSRAM | colour | I2C | supported | sensor TCS34725 |
@@ -360,15 +360,15 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 36 | BMP180 | Bosch Sensortec | pressure/temperature | I2C | supported | sensor BMP180 |
 | 37 | MAX31855 | Analog Devices (Maxim) | thermocouple K | SPI | supported | sensor MAX31855 |
 | 38 | MAX31865 | Analog Devices (Maxim) | RTD PT100/PT1000 | SPI | supported | sensor MAX31865 |
-| 39 | ACS712 | Allegro MicroSystems | current hall analog | analog | missing |  |
-| 40 | TTP223 | Tontek | capacitive touch | GPIO | missing |  |
+| 39 | ACS712 | Allegro MicroSystems | current hall analog | analog | supported | catalog acs712-module (AnalogSensor) |
+| 40 | TTP223 | Tontek | capacitive touch | GPIO | supported | catalog ttp223-touch (DigitalSensor) |
 | 41 | PN532 | NXP | RFID/NFC reader | I2C, SPI, UART | in tree | Miscellaneous.PN532 |
 | 42 | BNO055 | Bosch Sensortec | IMU 9-axis fusion | I2C, UART | supported | sensor BNO055 |
 | 43 | LSM6DS3 | STMicroelectronics | IMU 6-axis | I2C, SPI | supported | sensor LSM6DS3 |
 | 44 | ICM20948 | TDK InvenSense | IMU 9-axis | I2C, SPI | supported | sensor ICM20948 |
 | 45 | BNO085 | CEVA (Hillcrest) | IMU 9-axis fusion | I2C, SPI, UART | supported | sensor BNO085 |
-| 46 | HC-SR501 | generic (BISS0001) | PIR motion | GPIO | missing |  |
-| 47 | RCWL-0516 | generic | microwave motion radar | GPIO | missing |  |
+| 46 | HC-SR501 | generic (BISS0001) | PIR motion | GPIO | supported | catalog hc-sr501 (DigitalSensor) |
+| 47 | RCWL-0516 | generic | microwave motion radar | GPIO | supported | catalog rcwl-0516 (DigitalSensor) |
 | 48 | KY-040 | generic (EC11 encoder) | rotary encoder | GPIO quadrature | supported | RotaryEncoder |
 | 49 | MPR121 | NXP | capacitive touch | I2C | supported | sensor MPR121 |
 | 50 | LIS3DH | STMicroelectronics | accelerometer | I2C, SPI | supported | sensor LIS3DH |
@@ -380,8 +380,8 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 56 | MAX4466 | Analog Devices (Maxim) | microphone amplifier | analog | missing |  |
 | 57 | TMP117 | Texas Instruments | temperature precision | I2C | supported | sensor TMP117 |
 | 58 | MCP9808 | Microchip | temperature | I2C | supported | sensor MCP9808 |
-| 59 | LM35 | Texas Instruments | temperature analog | analog | missing |  |
-| 60 | MQ-135 | Hanwei/Winsen | gas (air quality) | analog | missing |  |
+| 59 | LM35 | Texas Instruments | temperature analog | analog | supported | catalog lm35 (AnalogSensor) |
+| 60 | MQ-135 | Hanwei/Winsen | gas (air quality) | analog | supported | catalog mq-135 (AnalogSensor) |
 | 61 | SDS011 | Nova Fitness | particulate matter | UART | missing |  |
 | 62 | PMSA003I | Plantower | particulate matter | I2C | supported | sensor PMSA003I |
 | 63 | SCD30 | Sensirion | CO2 NDIR | I2C, UART, Modbus | supported | sensor SCD30 |
@@ -399,9 +399,9 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 75 | NEO-M9N | u-blox | GNSS receiver | UART, I2C, SPI | missing |  |
 | 76 | ZED-F9P | u-blox | GNSS RTK | UART, I2C, SPI | missing |  |
 | 77 | OV2640 | OmniVision | camera 2 MP | DVP, SCCB | in tree | Sensors.OV2640 |
-| 78 | OV7670 | OmniVision | camera VGA | DVP, SCCB | supported | OV767x |
+| 78 | OV7670 | OmniVision | camera VGA | DVP, SCCB | supported | catalog ov7670-camera (OV767x) |
 | 79 | OV5640 | OmniVision | camera 5 MP | DVP, MIPI CSI-2 | missing |  |
-| 80 | Capacitive Soil Moisture v1.2 | generic (DFRobot SEN0193 clone) | soil moisture | analog | missing |  |
+| 80 | Capacitive Soil Moisture v1.2 | generic (DFRobot SEN0193 clone) | soil moisture | analog | supported | catalog soil-moisture-capacitive (AnalogSensor) |
 | 81 | SGP40 | Sensirion | VOC index | I2C | supported | sensor SGP40 |
 | 82 | AS608 | Synochip | fingerprint | UART | missing |  |
 | 83 | LD2410 | Hi-Link | mmWave presence radar | UART | missing |  |
@@ -414,26 +414,26 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 90 | TSL2561 | ams OSRAM | ambient light | I2C | supported | sensor TSL2561 |
 | 91 | AS7341 | ams OSRAM | spectral 11-channel | I2C | supported | sensor AS7341 |
 | 92 | GP2Y0A21YK0F | Sharp | distance IR analog | analog | missing |  |
-| 93 | TMP36 | Analog Devices | temperature analog | analog | missing |  |
+| 93 | TMP36 | Analog Devices | temperature analog | analog | supported | catalog tmp36 (AnalogSensor) |
 | 94 | FC-28/YL-69 | generic | soil moisture resistive | analog, GPIO | missing |  |
 | 95 | BMP390 | Bosch Sensortec | pressure/temperature | I2C, SPI | supported | sensor BMP390 |
 | 96 | BMI160 | Bosch Sensortec | IMU 6-axis | I2C, SPI | supported | sensor BMI160 |
 | 97 | LSM6DSOX | STMicroelectronics | IMU 6-axis + ML core | I2C, SPI | supported | sensor LSM6DSOX |
-| 98 | ADXL335 | Analog Devices | accelerometer analog | analog | missing |  |
+| 98 | ADXL335 | Analog Devices | accelerometer analog | analog | supported | catalog adxl335-breakout (AnalogSensor) |
 | 99 | PAJ7620 | PixArt | gesture | I2C | missing |  |
 | 100 | MAX17048 | Analog Devices (Maxim) | battery fuel gauge | I2C | supported | sensor MAX17048 |
 | 101 | JSN-SR04T | generic | distance ultrasonic waterproof | GPIO, UART | missing |  |
 | 102 | SHTC3 | Sensirion | temperature/humidity | I2C | supported | sensor SHTC3 |
 | 103 | MCP9600 | Microchip | thermocouple I2C | I2C | supported | sensor MCP9600 |
 | 104 | XPT2046 | XPTEK | resistive touch controller | SPI | missing |  |
-| 105 | FSR402 | Interlink Electronics | force sensitive resistor | analog | missing |  |
+| 105 | FSR402 | Interlink Electronics | force sensitive resistor | analog | supported | catalog fsr402 (AnalogSensor) |
 | 106 | TSOP38238 | Vishay | IR receiver 38 kHz | GPIO | supported | IRReceiver |
-| 107 | PulseSensor | World Famous Electronics | pulse PPG analog | analog | missing |  |
+| 107 | PulseSensor | World Famous Electronics | pulse PPG analog | analog | supported | catalog pulse-sensor (AnalogSensor) |
 | 108 | BMP388 | Bosch Sensortec | pressure/temperature | I2C, SPI | supported | sensor BMP388 |
 | 109 | DPS310 | Infineon | pressure/temperature | I2C, SPI | supported | sensor DPS310 |
-| 110 | AD8232 | Analog Devices | ECG front end | analog | missing |  |
+| 110 | AD8232 | Analog Devices | ECG front end | analog | supported | catalog ad8232-ecg (AnalogSensor) |
 | 111 | NAU7802 | Nuvoton | load cell ADC 24-bit | I2C | supported | sensor NAU7802 |
-| 112 | ZMPT101B | Qingxian Zeming | AC voltage transformer | analog | missing |  |
+| 112 | ZMPT101B | Qingxian Zeming | AC voltage transformer | analog | supported | catalog zmpt101b (AnalogSensor) |
 | 113 | MLX90393 | Melexis | 3-D magnetometer | I2C, SPI | supported | sensor MLX90393 |
 | 114 | HDC1080 | Texas Instruments | temperature/humidity | I2C | supported | sensor HDC1080 |
 | 115 | BMP581 | Bosch Sensortec | pressure | I2C, SPI, I3C | supported | sensor BMP581 |
@@ -448,14 +448,14 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 124 | SPS30 | Sensirion | particulate matter | I2C, UART | missing |  |
 | 125 | GP2Y1010AU0F | Sharp | dust optical | analog | missing |  |
 | 126 | PMS7003 | Plantower | particulate matter | UART | missing |  |
-| 127 | MQ-7 | Hanwei/Winsen | gas (CO) | analog | missing |  |
+| 127 | MQ-7 | Hanwei/Winsen | gas (CO) | analog | supported | catalog mq-7 (AnalogSensor) |
 | 128 | MQ-3 | Hanwei/Winsen | gas (alcohol) | analog | missing |  |
 | 129 | AHT10 | Aosong | temperature/humidity | I2C | missing |  |
 | 130 | SHT41 | Sensirion | temperature/humidity | I2C | supported | sensor SHT41 |
 | 131 | ISM330DHCX | STMicroelectronics | IMU 6-axis industrial | I2C, SPI | supported | sensor ISM330DHCX |
-| 132 | TCRT5000 | Vishay | IR reflective (line tracking) | analog, GPIO | missing |  |
+| 132 | TCRT5000 | Vishay | IR reflective (line tracking) | analog, GPIO | supported | catalog tcrt5000-module (AnalogSensor) |
 | 133 | VS1838B | generic | IR receiver 38 kHz | GPIO | supported | IRReceiver |
-| 134 | YF-S201 | generic | water flow hall | pulse | missing |  |
+| 134 | YF-S201 | generic | water flow hall | pulse | supported | catalog yf-s201 (DigitalSensor) |
 | 135 | MS5611 | TE Connectivity | pressure (altimeter) | I2C, SPI | supported | sensor MS5611 |
 | 136 | LPS22HB | STMicroelectronics | pressure | I2C, SPI | supported | sensor LPS22HB |
 | 137 | BMI270 | Bosch Sensortec | IMU 6-axis | I2C, SPI | supported | sensor BMI270 |
@@ -478,7 +478,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 154 | NTC 10K thermistor | generic (MF52, KY-013) | temperature analog | analog | missing |  |
 | 155 | LM75A | NXP | temperature | I2C | missing |  |
 | 156 | TMP102 | Texas Instruments | temperature | I2C | supported | sensor TMP102 |
-| 157 | MAX9814 | Analog Devices (Maxim) | microphone AGC amplifier | analog | missing |  |
+| 157 | MAX9814 | Analog Devices (Maxim) | microphone AGC amplifier | analog | supported | catalog max9814-mic (AnalogSensor) |
 | 158 | RDM6300 | generic (EM4100) | RFID 125 kHz reader | UART | missing |  |
 | 159 | HuskyLens | DFRobot (K210) | AI vision camera module | UART, I2C | missing |  |
 | 160 | MS8607 | TE Connectivity | pressure/temperature/humidity | I2C | supported | MS8607_PT |
@@ -522,7 +522,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 198 | MiCS-5524 | SGX Sensortech | gas (CO/VOC) | analog | missing |  |
 | 199 | SHT35 | Sensirion | temperature/humidity | I2C | supported | sensor SHT35 |
 | 200 | MPU6500 | TDK InvenSense | IMU 6-axis | I2C, SPI | missing |  |
-| 201 | LSM303AGR | STMicroelectronics | accelerometer/magnetometer | I2C, SPI | supported | LSM303AGR |
+| 201 | LSM303AGR | STMicroelectronics | accelerometer/magnetometer | I2C, SPI | supported | catalog lsm303agr-breakout (LSM303AGR_Mag) |
 | 202 | LSM6DSV16X | STMicroelectronics | IMU 6-axis | I2C, SPI, I3C | missing |  |
 | 203 | FXOS8700 | NXP | accelerometer/magnetometer | I2C, SPI | supported | sensor FXOS8700 |
 | 204 | FXAS21002 | NXP | gyroscope | I2C, SPI | supported | sensor FXAS21002 |
@@ -544,15 +544,15 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 220 | MR24HPC1 | Seeed | mmWave presence radar | UART | missing |  |
 | 221 | PCF8591 | NXP | ADC/DAC 8-bit | I2C | missing |  |
 | 222 | FT6206 | FocalTech | touch controller | I2C | missing |  |
-| 223 | Joystick KY-023 | generic | 2-axis joystick | analog | missing |  |
+| 223 | Joystick KY-023 | generic | 2-axis joystick | analog | supported | catalog joystick-ky023 (AnalogSensor) |
 | 224 | AM312 | generic | PIR motion mini | GPIO | missing |  |
 | 225 | KY-026 flame sensor | generic | IR flame | analog, GPIO | missing |  |
 | 226 | KY-038 | generic (LM393) | sound detector | analog, GPIO | missing |  |
 | 227 | OV5647 | OmniVision | camera 5 MP | MIPI CSI-2 | missing |  |
 | 228 | TDS meter (SEN0244) | DFRobot | water TDS | analog | missing |  |
 | 229 | Gravity pH (SEN0161) | DFRobot | water pH | analog | missing |  |
-| 230 | Rain sensor FC-37 | generic | rain/leaf wetness | analog, GPIO | missing |  |
-| 231 | Water level sensor (Funduino) | generic | water level resistive | analog | missing |  |
+| 230 | Rain sensor FC-37 | generic | rain/leaf wetness | analog, GPIO | supported | catalog rain-sensor-fc37 (AnalogSensor) |
+| 231 | Water level sensor (Funduino) | generic | water level resistive | analog | supported | catalog water-level-sensor (AnalogSensor) |
 | 232 | SEN66 | Sensirion | PM/CO2/VOC/NOx/RH/T | I2C | supported | sensor SEN66 |
 | 233 | MH-Z14A | Winsen | CO2 NDIR | UART, PWM, analog | missing |  |
 | 234 | AM2315C | Aosong | temperature/humidity encased | I2C | supported | sensor AM2315C |
@@ -597,7 +597,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 273 | SS49E | Honeywell (clones) | linear hall analog | analog | missing |  |
 | 274 | TMAG5273 | Texas Instruments | 3-D hall | I2C | supported | TMAG5273A1 |
 | 275 | HC-020K / FC-03 | generic | optical speed/slot sensor | GPIO | missing |  |
-| 276 | SW-420 | generic | vibration switch | GPIO | missing |  |
+| 276 | SW-420 | generic | vibration switch | GPIO | supported | catalog sw-420 (DigitalSensor) |
 | 277 | MAX30101 | Analog Devices (Maxim) | pulse oximetry | I2C | missing |  |
 | 278 | ICS-43434 | TDK InvenSense | MEMS microphone I2S | I2S | missing |  |
 | 279 | ST25DV | STMicroelectronics | NFC dynamic tag | I2C | missing |  |
@@ -832,46 +832,46 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 
 | # | Part | Maker | Kind | Interfaces | Status | Where |
 |---|---|---|---|---|---|---|
-| 1 | SG90 | TowerPro (+clones) | hobby servo | PWM 50 Hz pulse | supported | Servo; board kind servo |
-| 2 | L298N | STMicroelectronics | DC motor driver | IN1/IN2/EN logic + PWM | supported | HBridgeMotor; board kind dc_motor |
-| 3 | ULN2003 | TI / ST (Darlington array) | stepper driver / low-side driver | 4 GPIO | supported | UnipolarStepper; board kind stepper |
-| 4 | 28BYJ-48 | Kiatong (+clones) | stepper motor (unipolar 5 V) | via ULN2003 | supported | UnipolarStepper; board kind stepper |
+| 1 | SG90 | TowerPro (+clones) | hobby servo | PWM 50 Hz pulse | supported | catalog servo-sg90 (Servo) |
+| 2 | L298N | STMicroelectronics | DC motor driver | IN1/IN2/EN logic + PWM | supported | catalog l298n-module (HBridgeMotor) |
+| 3 | ULN2003 | TI / ST (Darlington array) | stepper driver / low-side driver | 4 GPIO | supported | catalog uln2003-driver (UnipolarStepper) |
+| 4 | 28BYJ-48 | Kiatong (+clones) | stepper motor (unipolar 5 V) | via ULN2003 | supported | catalog stepper-28byj48 (UnipolarStepper) |
 | 5 | A4988 | Allegro | stepper driver | STEP/DIR | supported | StepDirDriver; board kind stepper |
-| 6 | MG996R | TowerPro (+clones) | hobby servo (metal gear) | PWM 50 Hz pulse | supported | Servo; board kind servo |
+| 6 | MG996R | TowerPro (+clones) | hobby servo (metal gear) | PWM 50 Hz pulse | supported | catalog servo-mg996r (Servo) |
 | 7 | Relay module 5V 1/2/4/8-ch (SRD-05VDC-SL-C) | Songle (+module makers) | relay module | GPIO (opto, often active-low) | supported | Relay; board kind relay |
 | 8 | NEMA17 bipolar stepper (17HS4401 etc.) | various | stepper motor | via STEP/DIR driver | supported | StepDirDriver; board kind stepper |
-| 9 | TMC2209 | Trinamic / ADI | stepper driver (silent) | STEP/DIR + UART config | supported | StepDirDriver; board kind stepper |
+| 9 | TMC2209 | Trinamic / ADI | stepper driver (silent) | STEP/DIR + UART config | supported | catalog tmc2209-driver (StepDirDriver) |
 | 10 | PCA9685 | NXP | PWM/servo controller | I2C, 16-ch 12-bit PWM | supported | PCA9685 |
-| 11 | Passive buzzer | various | buzzer | PWM tone | supported | Buzzer; board kind speaker |
-| 12 | Active buzzer | various | buzzer | GPIO | supported | Buzzer; board kind speaker |
+| 11 | Passive buzzer | various | buzzer | PWM tone | supported | catalog buzzer-passive (Buzzer) |
+| 12 | Active buzzer | various | buzzer | GPIO | supported | catalog buzzer-active (Buzzer) |
 | 13 | DRV8825 | Texas Instruments | stepper driver | STEP/DIR | supported | StepDirDriver; board kind stepper |
 | 14 | TB6612FNG | Toshiba | DC motor driver | IN1/IN2/PWM/STBY | supported | HBridgeMotor; board kind dc_motor |
-| 15 | L293D | TI / ST | DC motor driver | IN/EN logic | supported | HBridgeMotor; board kind dc_motor |
+| 15 | L293D | TI / ST | DC motor driver | IN/EN logic | supported | catalog l293d-ic (HBridgeMotor) |
 | 16 | 74HC595 | Nexperia / TI | shift register output expander | 3-wire serial | supported | ShiftRegister595 |
-| 17 | DFPlayer Mini (YX5200-24SS) | DFRobot / clones | MP3 player module | UART 9600 | supported | DFPlayerMini |
-| 18 | DRV8833 | Texas Instruments | DC motor driver (dual) | IN1/IN2 PWM | supported | HBridgeMotor; board kind dc_motor |
+| 17 | DFPlayer Mini (YX5200-24SS) | DFRobot / clones | MP3 player module | UART 9600 | supported | catalog dfplayer-mini (DFPlayerMini) |
+| 18 | DRV8833 | Texas Instruments | DC motor driver (dual) | IN1/IN2 PWM | supported | catalog drv8833-breakout (HBridgeMotor) |
 | 19 | TMC2208 | Trinamic / ADI | stepper driver (silent) | STEP/DIR + UART | supported | StepDirDriver; board kind stepper |
 | 20 | MCP23017 | Microchip | I/O expander | I2C 16-bit GPIO | missing |  |
 | 21 | PCF8574 | NXP / TI | I/O expander | I2C 8-bit quasi-bidir | missing |  |
-| 22 | BTS7960 (IBT-2 module) | Infineon | DC motor driver (43 A half-bridge pair) | RPWM/LPWM + R_EN/L_EN | supported | HBridgeMotor; board kind dc_motor |
+| 22 | BTS7960 (IBT-2 module) | Infineon | DC motor driver (43 A half-bridge pair) | RPWM/LPWM + R_EN/L_EN | supported | catalog bts7960-driver (HBridgeMotor) |
 | 23 | MAX98357A | Analog Devices (Maxim) | I2S class-D amplifier | I2S | missing |  |
 | 24 | PAM8403 | Diodes Inc. | analog class-D amplifier 2x3 W | analog in | missing |  |
 | 25 | Speaker 8 ohm 0.5-3 W | various | speaker | analog / PWM | supported | kind speaker |
 | 26 | MCP4725 | Microchip | DAC 12-bit | I2C | missing |  |
-| 27 | IRF520 MOSFET module | Vishay (+module makers) | MOSFET switch module | GPIO/PWM | supported | Relay; board kind relay |
+| 27 | IRF520 MOSFET module | Vishay (+module makers) | MOSFET switch module | GPIO/PWM | supported | catalog mosfet-irf520-module (Relay) |
 | 28 | TMC5160 | Trinamic / ADI | stepper driver/controller (high current) | SPI + STEP/DIR | supported | StepDirDriver; board kind stepper |
 | 29 | TMC2130 | Trinamic / ADI | stepper driver | SPI + STEP/DIR | supported | StepDirDriver; board kind stepper |
 | 30 | DRV8871 | Texas Instruments | DC motor driver (3.6 A) | IN1/IN2 PWM | supported | HBridgeMotor; board kind dc_motor |
 | 31 | SSR Fotek SSR-25DA / G3MB-202P | Fotek / Omron | solid-state relay | GPIO | supported | Relay; board kind relay |
-| 32 | MG90S | TowerPro (+clones) | hobby servo (micro metal) | PWM | supported | Servo; board kind servo |
+| 32 | MG90S | TowerPro (+clones) | hobby servo (micro metal) | PWM | supported | catalog servo-mg90s (Servo) |
 | 33 | Dynamixel XL430-W250 | ROBOTIS | smart servo | TTL half-duplex Dynamixel Protocol 2.0 | missing |  |
 | 34 | Feetech STS3215 | Feetech | smart servo | TTL half-duplex SCS bus | missing |  |
 | 35 | PCA9633 | NXP | LED driver (4-ch) | I2C | supported | PCA9633 |
 | 36 | DRV2605L | Texas Instruments | haptic driver (ERM/LRA) | I2C | missing |  |
-| 37 | Coin vibration motor (1027 ERM) | various | vibration motor | GPIO via transistor | missing |  |
+| 37 | Coin vibration motor (1027 ERM) | various | vibration motor | GPIO via transistor | supported | catalog vibration-motor-module (Relay) |
 | 38 | Submersible mini pump 3-5 V | various | pump | via relay/MOSFET | supported | Relay (switched load) |
 | 39 | 5V/12V DC gear motor TT (yellow) | various | DC motor | via H-bridge | supported | HBridgeMotor; board kind dc_motor |
-| 40 | Push-pull solenoid JF-0530B | various | solenoid | via MOSFET/relay | supported | Relay (switched load) |
+| 40 | Push-pull solenoid JF-0530B | various | solenoid | via MOSFET/relay | supported | catalog solenoid-push-pull (Relay) |
 | 41 | 12V solenoid valve 1/2" | various | valve | via relay/MOSFET | supported | Relay (switched load) |
 | 42 | Electric lock solenoid 12V | various | solenoid lock | via relay/MOSFET | supported | Relay (switched load) |
 | 43 | ESC BLHeli_S 30A (generic) | various (BLHeli_S firmware) | BLDC ESC | PWM/DShot | supported | Servo (PWM throttle approximation) |
@@ -883,14 +883,14 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 49 | VNH5019 | STMicroelectronics | DC motor driver (12 A) | INA/INB/PWM | supported | HBridgeMotor; board kind dc_motor |
 | 50 | VNH2SP30 | STMicroelectronics | DC motor driver (14 A) | INA/INB/PWM | supported | HBridgeMotor; board kind dc_motor |
 | 51 | Adafruit Motor Shield v2 (PCA9685 + TB6612) | Adafruit | motor shield | I2C | supported | PCA9685 + HBridgeMotor |
-| 52 | DS3218 20kg servo | DSServo | hobby servo (high torque) | PWM | supported | Servo; board kind servo |
+| 52 | DS3218 20kg servo | DSServo | hobby servo (high torque) | PWM | supported | catalog servo-ds3218 (Servo) |
 | 53 | Continuous rotation servo FS90R | Feetech | continuous servo | PWM | supported | Servo (positional only) |
 | 54 | Fan 5V/12V PWM 4-pin (Noctua etc.) | various | fan | PWM 25 kHz + tach | missing |  |
 | 55 | EMC2101 | Microchip | fan controller | I2C | supported | sensor EMC2101 |
 | 56 | TLC5940 | Texas Instruments | LED driver 16-ch 12-bit | SPI-like + GSCLK | missing |  |
 | 57 | TLC5947 | Texas Instruments | LED driver 24-ch | SPI-like | missing |  |
-| 58 | Linear actuator 12V (generic) | various | linear actuator | via H-bridge | supported | HBridgeMotor; board kind dc_motor |
-| 59 | Peristaltic pump 12V | various | pump | via MOSFET/H-bridge | supported | Relay (switched load) |
+| 58 | Linear actuator 12V (generic) | various | linear actuator | via H-bridge | supported | catalog linear-actuator-12v (HBridgeMotor) |
+| 59 | Peristaltic pump 12V | various | pump | via MOSFET/H-bridge | supported | catalog peristaltic-pump (HBridgeMotor) |
 | 60 | Dynamixel AX-12A | ROBOTIS | smart servo | TTL half-duplex Protocol 1.0 | missing |  |
 | 61 | Feetech SCS0009 / SCS15 | Feetech | smart servo | TTL SCS bus | missing |  |
 | 62 | TIP120 | onsemi / ST | Darlington transistor (motor/solenoid switch) | GPIO | supported | Relay; board kind relay |
@@ -940,7 +940,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 106 | Hoverboard hub motor + driver board | various (GD32/STM32 board) | BLDC hub motor | UART (hoverboard-firmware-hack-FOC) | missing |  |
 | 107 | Coreless motor 8520/716 | various | brushed micro motor | PWM via MOSFET | supported | Relay (switch only) |
 | 108 | N20 micro gear motor (with encoder) | various / Pololu | DC gear motor | via H-bridge + encoder | supported | HBridgeMotor + RotaryEncoder |
-| 109 | JGB37-520 encoder gearmotor | various | DC gear motor | via H-bridge + Hall encoder | supported | HBridgeMotor + RotaryEncoder |
+| 109 | JGB37-520 encoder gearmotor | various | DC gear motor | via H-bridge + Hall encoder | supported | catalog dc-gear-motor-jgb37 (HBridgeMotor) |
 | 110 | Pololu 37D metal gearmotor | Pololu | DC gear motor | via H-bridge + encoder | supported | HBridgeMotor; board kind dc_motor |
 | 111 | 775 / 550 DC motor | various | DC motor | via high-current driver | supported | HBridgeMotor; board kind dc_motor |
 | 112 | Dynamixel XL330-M288 | ROBOTIS | smart servo | TTL Protocol 2.0 | missing |  |
@@ -998,11 +998,11 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 164 | Air pump 370 (3-6V) | various | pump | via MOSFET | supported | Relay (switched load) |
 | 165 | Plastic water solenoid valve 12V (Adafruit 997) | Adafruit / various | valve | via MOSFET/relay | supported | Relay (switched load) |
 | 166 | Motorised ball valve (CWX-15Q) | various | valve actuator | 2/3-wire DC | supported | Relay; board kind relay |
-| 167 | Electromagnet module KK-P20/15 | various | electromagnet | via MOSFET | supported | Relay (switched load) |
+| 167 | Electromagnet module KK-P20/15 | various | electromagnet | via MOSFET | supported | catalog electromagnet-5v (Relay) |
 | 168 | Peltier TEC1-12706 | various | thermoelectric | via MOSFET/H-bridge | supported | Relay (switched load) |
 | 169 | Heater cartridge 24V 40W | various | heater | via MOSFET | supported | Relay (switched load) |
 | 170 | Actuonix L16 / PQ12 micro linear | Actuonix | linear actuator | RC (-R variant) / analog | supported | Servo (-R variant) |
-| 171 | Linear servo (generic 6 V) | various | linear servo | PWM | supported | Servo; board kind servo |
+| 171 | Linear servo (generic 6 V) | various | linear servo | PWM | supported | catalog linear-actuator-12v (HBridgeMotor) |
 | 172 | MKS SERVO42C / 57D | Makerbase | closed-loop stepper module | STEP/DIR + UART/CAN | supported | StepDirDriver; board kind stepper |
 | 173 | BTT S42C | BigTreeTech | closed-loop stepper module | STEP/DIR | supported | StepDirDriver; board kind stepper |
 | 174 | Pololu Tic T825 / T249 | Pololu | USB stepper controller module | USB/TTL/I2C/RC | missing |  |
@@ -1017,7 +1017,7 @@ Status: *supported* - a chip file of the part, or a model, driver or board part 
 | 183 | Futaba S3003 | Futaba | hobby servo | PWM | supported | Servo; board kind servo |
 | 184 | Emax ES08MA II | Emax | micro servo | PWM | supported | Servo; board kind servo |
 | 185 | DS3225 / DS3235 | DSServo | high-torque servo | PWM | supported | Servo; board kind servo |
-| 186 | SG90 360-degree continuous | TowerPro clones | continuous servo | PWM | supported | Servo (positional only) |
+| 186 | SG90 360-degree continuous | TowerPro clones | continuous servo | PWM | supported | catalog servo-sg90 (Servo) |
 | 187 | PCA9632 | NXP | LED driver 4-ch | I2C | missing |  |
 | 188 | PCA9533 | NXP | LED dimmer 4-ch | I2C | missing |  |
 | 189 | TLC59711 | Texas Instruments | LED driver 12-ch 16-bit | SPI-like | missing |  |

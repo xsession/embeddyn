@@ -7,8 +7,8 @@ the four lists by their relative rank. The ranks past the first few dozen of eac
 
 ``python -m embeddyn.mechatronics.popular_parts refresh [RENODE_TREE]`` sets each row's status from the trees:
 
-* ``supported``: a chip file of that part (microcontrollers), or a Renode model, a sensor driver or a board part kind of
-  that name;
+* ``supported``: a chip file of that part (microcontrollers), or a sensor model or driver, a board part kind or a catalog part
+  with an electrical model (``arduino_parts``) of that name;
 * ``relative``: only a chip file of a relative (another member of the family) - ``target new`` starts from it;
 * ``unfinished``: a chip file marked ``// UNFINISHED``;
 * ``in tree``: a Renode model of that name that embeddyn does not offer yet;
@@ -65,6 +65,12 @@ def known_names(tree: Path | None) -> dict[str, str]:
     from .boardkit.kinds import KINDS
     for name in KINDS:
         found.setdefault(_norm(name), f"kind {name}")
+    from .arduino_parts import parts
+    for part in parts():                                    # catalog modules with an electrical model (MQ-2 as AnalogSensor)
+        if part.get("renode_class") and part["kind"] != "devboard":
+            for name in {part["id"], part["model"].split()[0], part["id"].split("-")[0]}:
+                if name == part["id"] or len(_norm(name)) >= 4:
+                    found.setdefault(_norm(name), f"catalog {part['id']} ({part['renode_class']})")
     return found
 
 
@@ -98,7 +104,7 @@ def status(row: dict[str, Any], names: dict[str, str], files: dict[str, tuple[st
             if near:
                 return "relative", near[0]
         return "missing", None
-    if key in names and names[key].startswith(("sensor ", "driver ", "kind ")):
+    if key in names and names[key].startswith(("sensor ", "driver ", "kind ", "catalog ")):
         return "supported", names[key]
     if row.get("supported_by"):
         return "supported", row["supported_by"]
