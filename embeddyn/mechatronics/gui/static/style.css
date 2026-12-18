@@ -54,6 +54,7 @@ label { user-select: none; }
 .menu { display: none; position: absolute; top: 26px; left: 0; z-index: 30; width: 460px; background: var(--panel);
   border: 1px solid var(--line); border-radius: 2px; padding: 4px; box-shadow: 0 8px 24px #000a; }
 .dropdown.open .menu { display: block; }
+#open-menu { max-height: calc(100vh - 70px); overflow-y: auto; }   /* many examples: the menu scrolls */
 .menu-title { color: var(--muted); font-size: 11px; text-transform: uppercase; margin: 6px 4px 4px; }
 .menu-item { padding: 6px 8px; border-radius: 4px; cursor: pointer; }
 .menu-item:hover { background: var(--panel2); }

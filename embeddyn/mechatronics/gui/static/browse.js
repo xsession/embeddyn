@@ -10,6 +10,8 @@
 //                             input holding the base folder, e.g. "#emu-project")
 //   data-multiple             several files, written comma separated
 // Script use: pickPath({mode, ext, start, title, name}) -> Promise<path | null>.
+// askFields({title, fields: [{label, value}], ok}) -> Promise<string[] | null> and askText({title, label, value}) ->
+// Promise<string | null>: an in-page text dialog. The desktop app (Electron) has no window.prompt; it throws there.
 
 const style = document.createElement('style');
 style.textContent = `
@@ -32,6 +34,9 @@ style.textContent = `
 .picker-foot { display: flex; gap: 6px; align-items: center; }
 .picker-foot .grow { flex: 1; }
 .picker-err { color: var(--err, #e5484d); font-size: 12px; min-height: 14px; }
+.ask-box { width: min(440px, 94vw); height: auto; }
+.ask-box label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.ask-box .picker-foot { justify-content: flex-end; }
 `;
 document.head.appendChild(style);
 
@@ -48,6 +53,41 @@ const el = (tag, attrs = {}, ...children) => {
 
 const size = (n) => n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 1024 ** 2).toFixed(1)} MiB`;
 const isAbsolute = (p) => /^([a-zA-Z]:[\\/]|[\\/]|~)/.test(p);
+
+/** A small dialog with one text field per entry of ``fields``; resolves with their values, or null on Cancel/Esc. */
+export function askFields({ title = '', fields = [], ok = 'OK' } = {}) {
+  return new Promise((resolve) => {
+    const inputs = fields.map((f) => el('input', { type: 'text', value: f.value ?? '', placeholder: f.placeholder || '' }));
+    let finished = false;
+    const done = (value) => {
+      if (finished) return;
+      finished = true;
+      overlay.remove();
+      document.removeEventListener('keydown', keys, true);
+      resolve(value);
+    };
+    const accept = () => done(inputs.map((i) => i.value));
+    const keys = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }
+      else if (e.key === 'Enter' && inputs.includes(e.target)) { e.preventDefault(); e.stopPropagation(); accept(); }
+    };
+    const overlay = el('div', { class: 'picker', onmousedown: (e) => { if (e.target === overlay) done(null); } },
+      el('div', { class: 'picker-box ask-box', role: 'dialog', 'aria-label': title || 'Input' },
+        el('div', { class: 'picker-head' }, el('span', {}, title), el('button', { title: 'Cancel (Esc)', onclick: () => done(null) }, '✕')),
+        ...fields.map((f, i) => el('label', {}, f.label || '', inputs[i])),
+        el('div', { class: 'picker-foot' }, el('button', { onclick: () => done(null) }, 'Cancel'), el('button', { class: 'primary', onclick: accept }, ok))));
+    document.body.append(overlay);
+    document.addEventListener('keydown', keys, true);
+    inputs[0]?.focus();
+    inputs[0]?.select();
+  });
+}
+
+/** One text value (a prompt() that also works in the desktop app); null on Cancel. */
+export async function askText({ title = '', label = '', value = '', ok = 'OK' } = {}) {
+  const answer = await askFields({ title, fields: [{ label, value }], ok });
+  return answer ? answer[0] : null;
+}
 
 /** The project folder of the open project ('' before one is open). */
 export function projectFolder() {

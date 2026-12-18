@@ -6,7 +6,7 @@
 // bytes. Clicking a packet moves the run's time cursor there, so instruments show that moment.
 import { api, data, emit, markDirty, state, toast } from './store.js';
 import { buildStats, correlate, messageKey, readingOf, readings } from './bytediff.js';
-import { pickPath } from './browse.js';
+import { askFields, pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 const COLORS = { CANopen: '#e67e22', CAN: '#d35400', BLE: '#2f80d1', '802.11': '#27ae60', NFC: '#c0392b', RFID: '#8e44ad', LoRa: '#16a085', I2C: '#b7950b',
@@ -204,13 +204,23 @@ function namedFields(side, key) {
     html('b', { title: 'Remove', onclick: () => { fields.splice(i, 1); saveConfig(); } }, '×')))));
 }
 
-function nameBytes(s, start, end) {
+async function nameBytes(s, start, end) {
   const fit = an.fit && an.fit.key === s.key && an.fit.start === start && an.fit.end === end && an.fit.kind === an.diffReading ? an.fit : null;
-  const name = prompt(`Name for bytes ${start}${end - start > 1 ? '–' + (end - 1) : ''} of ${s.key} (${an.diffReading}):`, fit ? fit.signal.split('.').pop() : '');
+  const answer = await askFields({
+    title: `Name bytes ${start}${end - start > 1 ? '–' + (end - 1) : ''} of ${s.key} (${an.diffReading})`,
+    fields: [
+      { label: 'Name', value: fit ? fit.signal.split('.').pop() : '' },
+      { label: 'Unit (optional)', value: fit ? (data.units[fit.signal] || '') : '' },
+      { label: 'Scale (value = scale × raw + offset)', value: fit ? String(Number(fit.scale.toPrecision(6))) : '1' },
+      { label: 'Offset', value: fit ? String(Number(fit.offset.toPrecision(6))) : '0' }
+    ],
+    ok: 'Name'
+  });
+  const name = answer?.[0]?.trim();
   if (!name) return;
-  const unit = prompt('Unit (optional):', fit ? (data.units[fit.signal] || '') : '') ?? '';
-  const scale = Number(prompt('Scale (value = scale × raw + offset):', fit ? String(Number(fit.scale.toPrecision(6))) : '1'));
-  const offset = Number(prompt('Offset:', fit ? String(Number(fit.offset.toPrecision(6))) : '0'));
+  const unit = answer[1] ?? '';
+  const scale = Number(answer[2]);
+  const offset = Number(answer[3]);
   const cfg = config();
   cfg.fields = cfg.fields || {};
   (cfg.fields[s.key] = cfg.fields[s.key] || []).push({ name, start, reading: an.diffReading, scale: Number.isFinite(scale) ? scale : 1,

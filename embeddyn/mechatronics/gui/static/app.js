@@ -9,7 +9,7 @@ import { fit as fitBreadboard, projectSaved, setActive as setBreadboard, updateL
 import { fit as fitScan, setActive as setScan } from './scan.js';
 import { editComponent } from './components.js';
 import { designFolder, designRows } from './libraries.js';
-import { pickPath } from './browse.js';
+import { askText, pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 let stream = null;
@@ -382,13 +382,23 @@ function bind() {
   };
   $('btn-new').onclick = async () => {
     if (state.dirty && !confirm('Discard unsaved changes?')) return;
-    const name = prompt('Project name:', 'my-system');
+    const name = (await askText({ title: 'New project', label: 'Project name', value: 'my-system', ok: 'Create' }))?.trim();
     if (!name) return;
-    setGraph(await api('new', { name, root: state.graph?.root }));
+    try {
+      setGraph(await api('new', { name, root: state.graph?.root }));
+      log(`new project ${name} (Save writes it as a .yaml file)`, 'ok');
+    } catch (error) { toast(error.message, true); log(error.message, 'err'); }
   };
   $('btn-open').onclick = () => $('open-menu').parentElement.classList.toggle('open');
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('.dropdown')) $('open-menu').parentElement.classList.remove('open'); });
   $('btn-open-path').onclick = () => openPath($('open-path').value.trim());
+  $('btn-open-file').onclick = async () => {
+    $('open-menu').parentElement.classList.remove('open');
+    const last = localStorage.getItem('embeddyn-lab-last') || state.graph?.path || '';
+    const path = await pickPath({ mode: 'file', ext: '.yaml,.yml', start: last.replace(/[\\/][^\\/]*$/, '') || designFolder() || state.graph?.root || '',
+      title: 'Open a project file (.yaml)' });
+    if (path) openPath(path);
+  };
   $('open-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') openPath($('open-path').value.trim()); });
   $('btn-wokwi-import').onclick = () => importWokwi({ path: $('wokwi-path').value.trim() });
   $('wokwi-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') importWokwi({ path: $('wokwi-path').value.trim() }); });

@@ -2,7 +2,7 @@
 // workspace) is a native program with its own window; the Lab (gui/mechanical.py) keeps the designs, opens one in
 // that window, reads bodies, mass and studies through the headless CLI and exports for the other engines.
 import { api, toast } from './store.js';
-import { pickPath } from './browse.js';
+import { askText, pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -139,8 +139,8 @@ function init() {
     const button = event.target.closest('button[data-name]');
     if (button) select(button.dataset.name);
   };
-  $('mech-new').onclick = () => {
-    const name = prompt('Name of the new design');
+  $('mech-new').onclick = async () => {
+    const name = await askText({ title: 'New design', label: 'Name of the new design', ok: 'Create' });
     if (name) act('new', { name: name.trim() }, (r) => { toast(`${r.created} created`); select(r.created); });
   };
   $('mech-add').onclick = async () => {

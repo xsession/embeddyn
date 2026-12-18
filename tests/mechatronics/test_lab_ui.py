@@ -24,6 +24,7 @@ STATIC = Path(__file__).resolve().parents[2] / "embeddyn/mechatronics/gui/static
 HTML = (STATIC / "index.html").read_text(encoding="utf-8")
 SCRIPTS = {p.name: p.read_text(encoding="utf-8") for p in sorted(STATIC.glob("*.js"))}
 JS = "\n".join(SCRIPTS.values())
+CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 
 # What a path field looks like: its placeholder, title or id speaks of a path, folder or a file type.
 PATHLIKE = re.compile(r"/path\b|\bpath\b|folder|directory|\.(elf|hex|yaml|json|cir|ioc|kicad_pcb|wav|pdf|png|jpe?g|zpinproj|sc|step|pcap)\b"
@@ -152,6 +153,24 @@ def test_no_script_asks_for_a_path_with_prompt():
             if PATHLIKE.search(m.group(2)) and not NOT_A_PATH.search(m.group(2)):
                 asked.append(f"{name}:{text.count(chr(10), 0, m.start()) + 1} {m.group(2)[:60]}")
     assert not asked, f"paths asked through prompt(); use pickPath from browse.js: {asked}"
+
+
+def test_no_script_calls_prompt():
+    """The desktop app is Electron, where window.prompt() throws; text comes from askText/askFields (browse.js)."""
+    calls = []
+    for name, text in SCRIPTS.items():
+        code = re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
+        for m in re.finditer(r"(?<![\w.])(?:window\.)?prompt\(", code):
+            calls.append(f"{name}: {code[m.start():m.start() + 50]}")
+    assert not calls, f"prompt() does not exist in the desktop app; use askText/askFields from browse.js: {calls}"
+
+
+def test_open_menu_starts_with_the_project_file_and_scrolls():
+    """Many examples made the Open menu taller than the window, with the project-file field out of reach."""
+    menu = HTML[HTML.index('id="open-menu"'):]
+    assert menu.index('id="btn-open-file"') < menu.index('id="example-list"')
+    assert menu.index('id="open-path"') < menu.index('id="example-list"')
+    assert re.search(r"#open-menu\s*\{[^}]*overflow-y:\s*auto", CSS), "the Open menu must scroll"
 
 
 def test_browse_modes_are_known():

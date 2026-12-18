@@ -16,12 +16,13 @@
     <div class="dropdown">
       <button id="btn-open" title="Open an example or a project file">Open ▾</button>
       <div class="menu" id="open-menu">
+        <div class="menu-row"><button id="btn-open-file" class="primary" title="Choose any project .yaml file on this computer">Open a project file…</button></div>
+        <div class="menu-row"><input id="open-path" placeholder="/path/to/project.yaml" data-browse="file" data-ext=".yaml,.yml,.json"
+          title="Or type the full path of a project .yaml and press Enter"><button id="btn-open-path">Open</button></div>
         <div class="menu-title" hidden>Private designs</div>
         <div id="design-list"></div>
         <div class="menu-title">Examples</div>
         <div id="example-list"></div>
-        <div class="menu-title">Project file</div>
-        <div class="menu-row"><input id="open-path" placeholder="/path/to/project.yaml" data-browse="file" data-ext=".yaml,.yml,.json"><button id="btn-open-path">Open</button></div>
         <div class="menu-title">Wokwi project</div>
         <div class="menu-row"><input id="wokwi-path" data-browse="file" data-ext=".json" placeholder="/path/to/wokwi-project (folder or diagram.json)"
           title="A Wokwi project on this computer: diagram.json, wokwi.toml and its firmware build"><button id="btn-wokwi-import">Import</button></div>
