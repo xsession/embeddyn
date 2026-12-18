@@ -1,0 +1,67 @@
+{
+  "name": "stm32c031c6",
+  "description": "ST STM32C031C6 (Cortex-M0+ 48 MHz, 32 KB flash, 12 KB SRAM, USART1-2, SPI1, I2C1, TIM1/3/14/16/17, ADC, DMA1 3 channels + DMAMUX): GNU Arm toolchain with the STM32CubeC0 HAL/LL, Renode stm32c031c6 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "CUBE": "/opt/STM32CubeC0",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0plus",
+      "-mthumb",
+      "-mfloat-abi=soft",
+      "-Os",
+      "-g",
+      "-DSTM32C031xx",
+      "-DUSE_HAL_DRIVER",
+      "-I${CUBE}/Drivers/STM32C0xx_HAL_Driver/Inc",
+      "-I${CUBE}/Drivers/CMSIS/Device/ST/STM32C0xx/Include",
+      "-I${CUBE}/Drivers/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the linker script and startup_stm32c031xx.s of a STM32CubeC0 example (Projects/NUCLEO-C031C6/Templates). CubeIDE board projects build with `embeddyn mechatronics import`."
+  },
+  "files": {
+    "header": "${CUBE}/Drivers/CMSIS/Device/ST/STM32C0xx/Include/stm32c031xx.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at 0x08000000"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x08007FFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20002FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x40023FFF"
+    ],
+    "gpio": [
+      "0x50000000",
+      "0x500017FF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm32c031c6.repl",
+    "pc_command": "cpu PC",
+    "notes": "NUCLEO-C031C6: LD4 PA5, B1 PC13 (active low), VCP usart2. The RCC (STM32C0_RCC: HSI48/HSIDIV, HSE, LSI, LSE, HPRE, PPRE; 12 MHz after reset) drives SysTick and the timers. DMA requests go to DMAMUX inputs by request ID (USART2_TX = 53). EXTI lines 0-15 take the port EXTI_EXTICR selects. ADC: 'adc SetVoltage microvolts channel'. Not modelled: PWR, SYSCFG ITLINE registers, I2S, IRTIM. Test: chips-relatives stm32/run_stm32.py (register-level program on ST's CMSIS header)."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level program built on ST's CMSIS device header (batch 3 chips-relatives stm32/run_stm32.py)"
+  }
+}

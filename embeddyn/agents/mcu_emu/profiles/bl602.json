@@ -1,0 +1,62 @@
+{
+  "name": "bl602",
+  "description": "UNFINISHED (copied by `target new` with the relative's name changed: check flags, files and addresses): Bouffalo Lab BL602 (RV32IMAFC SiFive E24-class, 192 MHz, 276 KB SRAM, XIP flash at 0x23000000; Wi-Fi/BLE not emulated): RISC-V GCC with bl_iot_sdk (bl602_std), Renode bl602 platform (PineCone, Pinenut, DT-BL10, Ai-WB2). Peripheral interrupts need core work (SiFive CLIC mode 2).",
+  "env_defaults": {
+    "RISCV_BIN": "/usr/bin",
+    "BL_IOT_SDK": "/opt/bl_iot_sdk",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${RISCV_BIN}/riscv-none-elf-gcc",
+    "cflags": [
+      "-march=rv32imafc_zicsr",
+      "-mabi=ilp32f",
+      "-Os",
+      "-g",
+      "-DARCH_RISCV",
+      "-I${BL_IOT_SDK}/components/bl602/bl602_std/bl602_std/Device/Bouffalo/BL602/Peripherals",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "-nostartfiles"
+    ],
+    "objcopy": "${RISCV_BIN}/riscv-none-elf-objcopy",
+    "objdump": "${RISCV_BIN}/riscv-none-elf-objdump",
+    "notes": "Code in flash at 0x23000000 (XIP), data in RAM 0x42020000; SDK images call mask-ROM driver functions that are not in the emulator."
+  },
+  "files": {
+    "header": "${BL_IOT_SDK}/components/bl602/bl602_std/bl602_std/Device/Bouffalo/BL602/Peripherals/bl602.h"
+  },
+  "image": {
+    "base": "0x23000000",
+    "notes": "load the ELF; reset PC comes from its entry"
+  },
+  "memory": {
+    "rom": [
+      "0x21000000",
+      "0x2101FFFF"
+    ],
+    "flash": [
+      "0x23000000",
+      "0x233FFFFF"
+    ],
+    "sram": [
+      "0x42008000",
+      "0x4204CFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x4000FFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/bouffalo/bl602.repl",
+    "pc_command": "cpu PC",
+    "notes": "Models BL602_UART (UART0/1) and BL602_GLB (GLB storage + 23 GPIOs). CLINT-compatible mtime/mtimecmp at 0x02000000 (10 MHz) gives the machine timer interrupt. CLIC per-hart registers are storage: peripheral interrupts are not delivered (mtvec mode 2 = SiFive CLIC direct is not implemented in the core). Mask ROM empty."
+  },
+  "reference": {
+    "simulator": "none; register-level test written from bl602_uart.c/bl602_glb.c: UART0 TX/RX polled, GPIO11 blink from the mtimecmp interrupt, GPIO8 rising-edge status"
+  }
+}

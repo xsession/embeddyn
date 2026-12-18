@@ -1563,7 +1563,7 @@
   "interfaces": "analog",
   "status": "supported",
   "supported_by": null,
-  "found_in_tree": "catalog mq-2 (AnalogSensor)",
+  "found_in_tree": "catalog mq-2 (MQGasSensor)",
   "popularity_evidence": "DFRobot module; Seeed Grove/XIAO; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Tasmota driver (score 12)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-2.html",
@@ -3478,7 +3478,7 @@
   "interfaces": "analog",
   "status": "supported",
   "supported_by": null,
-  "found_in_tree": "catalog mq-135 (AnalogSensor)",
+  "found_in_tree": "catalog mq-135 (MQGasSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Tasmota driver (score 10)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-135.html",
@@ -3763,9 +3763,9 @@
   "maker": "Allegro (clones)",
   "subcategory": "hall switch",
   "interfaces": "GPIO",
-  "status": "missing",
-  "supported_by": null,
-  "found_in_tree": null,
+  "status": "supported",
+  "supported_by": "Parts.HallSwitch",
+  "found_in_tree": "Parts.HallSwitch",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 6)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-A3144.html",
@@ -6784,9 +6784,9 @@
   "maker": "Texas Instruments",
   "subcategory": "class-D amp 2x50 W",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog tpa3116d2-board (TPA3116D2)",
   "popularity_evidence": "AliExpress bestseller amp boards",
   "sources": [
    "https://www.aliexpress.com/"
@@ -6836,9 +6836,9 @@
   "maker": "Ambiq",
   "subcategory": "ultra-low-power MCU+BLE",
   "interfaces": "BLE5,UART,SPI,I2C",
-  "status": "missing",
-  "supported_by": null,
-  "found_in_tree": null,
+  "status": "supported",
+  "supported_by": "cpus/ambiq/ambiq-apollo3",
+  "found_in_tree": "cpus/ambiq/ambiq-apollo3",
   "popularity_evidence": "SparkFun Artemis/Edge/RedBoard Artemis [dev-board count, maker/community use]",
   "sources": [
    "https://docs.platformio.org/en/latest/boards/index.html",
@@ -6912,9 +6912,9 @@
   "maker": "Texas Instruments",
   "subcategory": "current/voltage 3-channel",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "sensor INA3221",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Linux driver; Zephyr driver; ESPHome component (score 10)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-INA3221.html",
@@ -6933,9 +6933,9 @@
   "maker": "ITE",
   "subcategory": "e-paper timing controller",
   "interfaces": "SPI, I80, I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog epaper-103-it8951 (IT8951)",
   "popularity_evidence": "Waveshare 6/7.8/9.7/10.3in HAT; LovyanGFX, ESPHome",
   "sources": [
    "https://github.com/lovyan03/LovyanGFX",
@@ -6987,9 +6987,9 @@
   "maker": "Sensirion",
   "subcategory": "particulate matter",
   "interfaces": "I2C, UART",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "sensor SPS30",
   "popularity_evidence": "SparkFun breakout; Arduino Library Manager driver(s); Linux driver; ESPHome component; Tasmota driver (score 10)",
   "sources": [
    "https://www.sparkfun.com/search/results?term=SPS30",
@@ -6998,7 +6998,7 @@
    "https://esphome.io/components/sensor/",
    "https://tasmota.github.io/docs/Supported-Peripherals/"
   ],
-  "notes": ""
+  "notes": "I2C only; the UART/SHDLC interface is not modelled"
  },
  {
   "overall": 355,
@@ -7008,9 +7008,9 @@
   "maker": "Bouffalo Lab",
   "subcategory": "Wi-Fi/BLE SoC",
   "interfaces": "Wi-Fi,BLE5,UART,SPI,I2C",
-  "status": "missing",
+  "status": "unfinished",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "cpus/bouffalo/bl602",
   "popularity_evidence": "Pine64 PineCone; Tuya-like modules [maker/community use, dev-board count]",
   "sources": [
    "https://docs.platformio.org/en/latest/boards/index.html",
@@ -7027,9 +7027,9 @@
   "maker": "Sharp",
   "subcategory": "dust optical",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog sharp-gp2y1010 (GP2Y1010AU0F)",
   "popularity_evidence": "Seeed Grove/XIAO; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); ESPHome component (score 10)",
   "sources": [
    "https://www.seeedstudio.com/catalogsearch/result/?q=GP2Y1010AU0F",
@@ -7047,9 +7047,9 @@
   "maker": "Solomon Systech",
   "subcategory": "e-paper controller",
   "interfaces": "SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog epaper-397-ssd1677 (SSD1677)",
   "popularity_evidence": "3.7/4.26/7.5/13.3in panels; GxEPD2",
   "sources": [
    "https://github.com/ZinggJM/GxEPD2"
@@ -7100,9 +7100,9 @@
   "maker": "Plantower",
   "subcategory": "particulate matter",
   "interfaces": "UART",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog pms7003-module (PMS7003)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); ESPHome component; Tasmota driver (score 10)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-PMS7003.html",
@@ -7122,7 +7122,7 @@
   "interfaces": "analog",
   "status": "supported",
   "supported_by": null,
-  "found_in_tree": "catalog mq-7 (AnalogSensor)",
+  "found_in_tree": "catalog mq-7 (MQGasSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Tasmota driver (score 10)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-7.html",
@@ -7176,9 +7176,9 @@
   "maker": "Hynitron",
   "subcategory": "capacitive touch",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog cst816d-touch (CST816D)",
   "popularity_evidence": "ESP32-2424S012 round, LilyGO T-Display S3 touch",
   "sources": [
    "https://github.com/bitbank2/bb_captouch"
@@ -7193,9 +7193,9 @@
   "maker": "Hanwei/Winsen",
   "subcategory": "gas (alcohol)",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mq-3 (MQGasSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Tasmota driver (score 10)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-3.html",
@@ -7213,9 +7213,9 @@
   "maker": "WinnerMicro",
   "subcategory": "Wi-Fi SoC",
   "interfaces": "Wi-Fi,UART,SPI",
-  "status": "missing",
-  "supported_by": null,
-  "found_in_tree": null,
+  "status": "supported",
+  "supported_by": "cpus/winnermicro/w600",
+  "found_in_tree": "cpus/winnermicro/w600",
   "popularity_evidence": "Wemos W600-PICO [dev-board count, maker/community use]",
   "sources": [
    "https://docs.platformio.org/en/latest/boards/index.html",
@@ -7231,9 +7231,9 @@
   "maker": "Aosong",
   "subcategory": "temperature/humidity",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "sensor AHT10",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); ESPHome component; Tasmota driver (score 10)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-AHT10.html",
@@ -7309,14 +7309,14 @@
   "maker": "AXS",
   "subcategory": "QSPI TFT + touch controller",
   "interfaces": "QSPI, I2C touch",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lcd-35-axs15231b (AXS15231B)",
   "popularity_evidence": "JC3248W535 3.5in 320x480 (popular CYD-like); ESPHome mipi_spi",
   "sources": [
    "https://esphome.io/components/display/mipi_spi/"
   ],
-  "notes": ""
+  "notes": "emulated on the classic ESP32's SPI2/3 (QSPI byte stream); the ESP32-S3 platform is unfinished"
  },
  {
   "overall": 372,
@@ -7420,9 +7420,9 @@
   "maker": "Solomon Systech",
   "subcategory": "OLED grey",
   "interfaces": "SPI, 8080",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog oled-312-ssd1322 (SSD1322)",
   "popularity_evidence": "2.8/3.12in 256x64 yellow/white OLEDs; u8g2, ESPHome",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp",
@@ -7455,9 +7455,9 @@
   "maker": "LogicGreen",
   "subcategory": "8-bit MCU",
   "interfaces": "UART,SPI,I2C,ADC,DAC",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "cpus/logicgreen/lgt8f328p",
   "popularity_evidence": "cheap Arduino Nano clones (LGT8F328P Nano) [maker/community use, dev-board count]",
   "sources": [
    "https://docs.platformio.org/en/latest/boards/index.html",
@@ -7755,9 +7755,9 @@
   "maker": "Microchip (Atmel)",
   "subcategory": "8-bit MCU",
   "interfaces": "UART,SPI,I2C,ADC",
-  "status": "relative",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": "cpus/microchip/atmega808",
+  "found_in_tree": "cpus/microchip/atmega8",
   "popularity_evidence": "legacy USBasp programmers, old Arduino NG [maker/community use, distributor/industrial volume]",
   "sources": [
    "https://docs.arduino.cc/hardware/",
@@ -7773,9 +7773,9 @@
   "maker": "Broadcom",
   "subcategory": "proximity/ambient light",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "sensor APDS9930",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Linux driver; ESPHome component (score 9)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-APDS9930.html",
@@ -7845,9 +7845,9 @@
   "maker": "Vishay",
   "subcategory": "ambient light phototransistor",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog temt6000-module (TEMT6000)",
   "popularity_evidence": "SparkFun breakout; DFRobot module; mass-market clone modules (AliExpress/Amazon kits) (score 9)",
   "sources": [
    "https://www.sparkfun.com/search/results?term=TEMT6000",
@@ -7903,9 +7903,9 @@
   "maker": "STMicroelectronics",
   "subcategory": "stepper controller+driver",
   "interfaces": "SPI motion commands",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "kind l6470",
   "popularity_evidence": "SparkFun AutoDriver, X-NUCLEO-IHM02A1",
   "sources": [
    "https://www.sparkfun.com/"
@@ -8015,9 +8015,9 @@
   "maker": "STMicroelectronics",
   "subcategory": "32-bit MCU",
   "interfaces": "UART,SPI,I2C,ADC",
-  "status": "relative",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": "cpus/st/stm32c011",
+  "found_in_tree": "cpus/st/stm32c031c6",
   "popularity_evidence": "Nucleo-C031C6; ST's 8-bit replacement line [dev-board count, vendor flagship/new line]",
   "sources": [
    "https://docs.platformio.org/en/latest/boards/index.html",
@@ -8072,9 +8072,9 @@
   "maker": "STMicroelectronics",
   "subcategory": "32-bit MCU",
   "interfaces": "USB FS,UART,SPI,I2C",
-  "status": "relative",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": "cpus/st/stm32c011",
+  "found_in_tree": "cpus/st/stm32c071rb",
   "popularity_evidence": "Nucleo-C071RB (2024) [dev-board count, vendor flagship/new line]",
   "sources": [
    "https://docs.platformio.org/en/latest/boards/index.html",
@@ -8108,9 +8108,9 @@
   "maker": "HiLink/HLW",
   "subcategory": "AC power metering",
   "interfaces": "pulse",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog hlw8012-module (HLW8012)",
   "popularity_evidence": "Arduino Library Manager driver(s); ESPHome component (score 9)",
   "sources": [
    "https://registry.platformio.org/search?q=HLW8012",
@@ -8200,9 +8200,9 @@
   "maker": "STMicroelectronics",
   "subcategory": "low-power MCU",
   "interfaces": "USB FS,LCD,UART,SPI,I2C",
-  "status": "relative",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": "cpus/st/stm32u575",
+  "found_in_tree": "cpus/st/stm32u083rc",
   "popularity_evidence": "Nucleo-U083RC (2024) [dev-board count, vendor flagship/new line]",
   "sources": [
    "https://docs.platformio.org/en/latest/boards/index.html",
@@ -8296,9 +8296,9 @@
   "maker": "Opsco",
   "subcategory": "addressable LED",
   "interfaces": "2-wire SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog dotstar-sk9822-strip-30 (SK9822)",
   "popularity_evidence": "APA102 clone, many DotStar strips",
   "sources": [
    "https://github.com/FastLED/FastLED"
@@ -8352,9 +8352,9 @@
   "maker": "Sharp",
   "subcategory": "distance IR analog long",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog sharp-gp2y0a02 (GP2Y0A02YK0F)",
   "popularity_evidence": "SparkFun breakout; DFRobot module; mass-market clone modules (AliExpress/Amazon kits) (score 9)",
   "sources": [
    "https://www.sparkfun.com/search/results?term=GP2Y0A02YK0F",
@@ -8371,14 +8371,14 @@
   "maker": "Cytron",
   "subcategory": "DC motor driver module 13 A",
   "interfaces": "PWM/DIR",
-  "status": "missing",
-  "supported_by": null,
-  "found_in_tree": null,
+  "status": "supported",
+  "supported_by": "BrushedDcDriver; catalog md10c-driver",
+  "found_in_tree": "BrushedDcDriver; catalog md10c-driver",
   "popularity_evidence": "Popular high-current module",
   "sources": [
    "https://www.aliexpress.com/"
   ],
-  "notes": "Sign-magnitude PWM/DIR; HBridgeMotor needs a PH/EN mode"
+  "notes": "Sign-magnitude PWM/DIR"
  },
  {
   "overall": 429,
@@ -8427,9 +8427,9 @@
   "maker": "Titan Micro",
   "subcategory": "LED driver",
   "interfaces": "2-wire",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "kind tm1640",
   "popularity_evidence": "8x16 matrix and 16-digit modules (WeMos Matrix shield)",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp"
@@ -8480,9 +8480,9 @@
   "maker": "Texas Instruments",
   "subcategory": "current/voltage/power",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "sensor INA238",
   "popularity_evidence": "Adafruit breakout; Arduino Library Manager driver(s); Linux driver; Zephyr driver; ESPHome component (score 9)",
   "sources": [
    "https://www.adafruit.com/search?q=INA238",
@@ -8520,9 +8520,9 @@
   "maker": "Analog Devices (Maxim)",
   "subcategory": "battery fuel gauge",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "sensor MAX17043",
   "popularity_evidence": "SparkFun breakout; Arduino Library Manager driver(s); ESPHome component; Tasmota driver (score 9)",
   "sources": [
    "https://www.sparkfun.com/search/results?term=MAX17043",
@@ -8540,9 +8540,9 @@
   "maker": "Titan Micro",
   "subcategory": "7-seg LED driver",
   "interfaces": "2-wire",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "kind tm1650",
   "popularity_evidence": "4-digit modules, cheap clocks",
   "sources": [
    "https://github.com/avishorp/TM1637"
@@ -8591,9 +8591,9 @@
   "maker": "generic (MF52, KY-013)",
   "subcategory": "temperature analog",
   "interfaces": "analog",
-  "status": "missing",
-  "supported_by": null,
-  "found_in_tree": null,
+  "status": "supported",
+  "supported_by": "Parts.NtcThermistorModule; catalog ntc-thermistor-module",
+  "found_in_tree": "Parts.NtcThermistorModule; catalog ntc-thermistor-module",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 9)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-NTC%2010K%20thermistor.html",
@@ -8609,9 +8609,9 @@
   "maker": "NXP",
   "subcategory": "temperature",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "sensor LM75A",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); Linux driver; Tasmota driver (score 9)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-LM75A.html",
@@ -8646,9 +8646,9 @@
   "maker": "Basicmicro",
   "subcategory": "DC motor controller module",
   "interfaces": "packet serial/RC",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog roboclaw-2x15a (RoboClaw)",
   "popularity_evidence": "Robotics",
   "sources": [
    "https://www.aliexpress.com/"
@@ -8663,9 +8663,9 @@
   "maker": "Titan Micro",
   "subcategory": "segment LCD driver",
   "interfaces": "3-wire",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog tm1621-lcd-6digit (TM1621)",
   "popularity_evidence": "Sonoff POW R2/THR316D LCD, segment LCDs; ESPHome tm1621",
   "sources": [
    "https://esphome.io/components/display/"
@@ -8774,9 +8774,9 @@
   "maker": "generic (EM4100)",
   "subcategory": "RFID 125 kHz reader",
   "interfaces": "UART",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog rdm6300-rfid (RDM6300)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 9)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-RDM6300.html",
@@ -8792,9 +8792,9 @@
   "maker": "Chipone / FM",
   "subcategory": "LED panel column drivers",
   "interfaces": "HUB75 parallel",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "kind hub75",
   "popularity_evidence": "P2.5-P10 RGB LED matrix panels; ESP32-HUB75-MatrixPanel-DMA, ESPHome hub75",
   "sources": [
    "https://github.com/mrcodetastic/ESP32-HUB75-MatrixPanel-DMA",
@@ -8829,9 +8829,9 @@
   "maker": "Texas Instruments",
   "subcategory": "DC motor driver small",
   "interfaces": "PH/EN",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog drv8838-carrier (BrushedDcDriver)",
   "popularity_evidence": "Pololu carrier",
   "sources": [
    "https://www.pololu.com/category/11/brushed-dc-motor-drivers"
@@ -8920,9 +8920,9 @@
   "maker": "Analog Devices",
   "subcategory": "DC motor driver",
   "interfaces": "DIR/PWM",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog max14870-carrier (BrushedDcDriver)",
   "popularity_evidence": "Pololu carrier",
   "sources": [
    "https://www.pololu.com/category/11/brushed-dc-motor-drivers"
@@ -8976,9 +8976,9 @@
   "maker": "Peacefair",
   "subcategory": "AC power meter",
   "interfaces": "UART Modbus",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog pzem-004t-v3 (PZEM004T)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); ESPHome component (score 8)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-PZEM-004T.html",
@@ -8995,9 +8995,9 @@
   "maker": "Microchip",
   "subcategory": "8-bit MCU",
   "interfaces": "USART,CCP,COMP",
-  "status": "relative",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": "cpus/microchip/pic16f690",
+  "found_in_tree": "cpus/microchip/pic16f628a",
   "popularity_evidence": "classic hobby PIC [maker/community use, distributor/industrial volume]",
   "sources": [
    "https://www.microchip.com/en-us/products/microcontrollers-and-microprocessors"
@@ -9029,15 +9029,15 @@
   "maker": "Sino Wealth",
   "subcategory": "AMOLED controller",
   "interfaces": "QSPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog amoled-18-sh8601 (SH8601)",
   "popularity_evidence": "Waveshare ESP32-S3 1.8in/1.43in AMOLED; esp_lcd",
   "sources": [
    "https://components.espressif.com/components?q=esp_lcd",
    "https://esphome.io/components/display/mipi_spi/"
   ],
-  "notes": ""
+  "notes": "emulated on the classic ESP32's SPI2/3 (QSPI byte stream); the ESP32-S3 platform is unfinished"
  },
  {
   "overall": 465,
@@ -9047,9 +9047,9 @@
   "maker": "YHDC",
   "subcategory": "AC current transformer clamp",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog sct-013 (SCT013)",
   "popularity_evidence": "Seeed Grove/XIAO; mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 8)",
   "sources": [
    "https://www.seeedstudio.com/catalogsearch/result/?q=SCT-013",
@@ -9066,9 +9066,9 @@
   "maker": "Microchip",
   "subcategory": "8-bit MCU",
   "interfaces": "USB FS crystal-less,EUSART,MSSP",
-  "status": "relative",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": "cpus/microchip/pic16f1823",
+  "found_in_tree": "cpus/microchip/pic16f1459",
   "popularity_evidence": "cheap USB PIC (USB bridges) [maker/community use, distributor/industrial volume]",
   "sources": [
    "https://www.microchip.com/en-us/products/microcontrollers-and-microprocessors"
@@ -9083,9 +9083,9 @@
   "maker": "Shanghai Belling",
   "subcategory": "AC power metering",
   "interfaces": "UART, SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog bl0942-meter (BL0942)",
   "popularity_evidence": "Arduino Library Manager driver(s); ESPHome component (score 8)",
   "sources": [
    "https://registry.platformio.org/search?q=BL0942",
@@ -9101,9 +9101,9 @@
   "maker": "Texas Instruments",
   "subcategory": "BLDC gate driver",
   "interfaces": "SPI + PWM",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog drv8301-board (DRV8301)",
   "popularity_evidence": "ODrive v3.x",
   "sources": [
    "https://github.com/odriverobotics/ODrive"
@@ -9138,9 +9138,9 @@
   "maker": "Chipsea",
   "subcategory": "AC power metering",
   "interfaces": "UART",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog cse7766-meter (CSE7766)",
   "popularity_evidence": "Arduino Library Manager driver(s); ESPHome component (score 8)",
   "sources": [
    "https://registry.platformio.org/search?q=CSE7766",
@@ -9156,14 +9156,14 @@
   "maker": "Chipone",
   "subcategory": "AMOLED controller",
   "interfaces": "QSPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog amoled-143-co5300 (CO5300)",
   "popularity_evidence": "Waveshare ESP32-S3 Touch AMOLED 1.75/2.06; ESPHome",
   "sources": [
    "https://esphome.io/components/display/mipi_spi/"
   ],
-  "notes": ""
+  "notes": "emulated on the classic ESP32's SPI2/3 (QSPI byte stream); the ESP32-S3 platform is unfinished"
  },
  {
   "overall": 472,
@@ -9190,9 +9190,9 @@
   "maker": "ODrive Robotics",
   "subcategory": "FOC BLDC controller module",
   "interfaces": "USB/UART/CAN/step-dir",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog odrive-v36 (ODrive)",
   "popularity_evidence": "ODrive repo ~3.9k stars",
   "sources": [
    "https://github.com/odriverobotics/ODrive"
@@ -9207,9 +9207,9 @@
   "maker": "generic",
   "subcategory": "distance ultrasonic temp-compensated",
   "interfaces": "GPIO, UART",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog us-100 (US100)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s) (score 8)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-US-100.html",
@@ -9242,9 +9242,9 @@
   "maker": "Hi-Link",
   "subcategory": "mmWave multi-target radar",
   "interfaces": "UART",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog ld2450-radar (LD2450)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); ESPHome component (score 8)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-LD2450.html",
@@ -9261,14 +9261,14 @@
   "maker": "Raydium",
   "subcategory": "AMOLED controller",
   "interfaces": "QSPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog amoled-241-rm690b0 (RM690B0)",
   "popularity_evidence": "LilyGO T4-S3 2.41in AMOLED; ESPHome",
   "sources": [
    "https://esphome.io/components/display/mipi_spi/"
   ],
-  "notes": ""
+  "notes": "emulated on the classic ESP32's SPI2/3 (QSPI byte stream); the ESP32-S3 platform is unfinished"
  },
  {
   "overall": 478,
@@ -9312,9 +9312,9 @@
   "maker": "Hi-Link",
   "subcategory": "mmWave presence radar",
   "interfaces": "UART",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog ld2420-radar (LD2420)",
   "popularity_evidence": "mass-market clone modules (AliExpress/Amazon kits); Arduino Library Manager driver(s); ESPHome component (score 8)",
   "sources": [
    "https://www.aliexpress.com/w/wholesale-LD2420.html",
@@ -9331,9 +9331,9 @@
   "maker": "Seeed (Hynetek)",
   "subcategory": "particulate matter",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "sensor HM3301",
   "popularity_evidence": "Seeed Grove/XIAO; Arduino Library Manager driver(s); ESPHome component; Tasmota driver (score 8)",
   "sources": [
    "https://www.seeedstudio.com/catalogsearch/result/?q=HM3301",
@@ -9388,15 +9388,15 @@
   "maker": "Sitronix",
   "subcategory": "QSPI TFT controller (round)",
   "interfaces": "QSPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lcd-round-18-st77916 (ST77916)",
   "popularity_evidence": "JC3636W518 1.8in 360x360 round; LovyanGFX",
   "sources": [
    "https://github.com/lovyan03/LovyanGFX",
    "https://esphome.io/components/display/mipi_spi/"
   ],
-  "notes": ""
+  "notes": "emulated on the classic ESP32's SPI2/3 (QSPI byte stream); the ESP32-S3 platform is unfinished"
  },
  {
   "overall": 485,
@@ -9406,9 +9406,9 @@
   "maker": "Hanwei/Winsen",
   "subcategory": "gas (methane)",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mq-4 (MQGasSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Tasmota driver (score 8)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-4.html",
@@ -9445,9 +9445,9 @@
   "maker": "Hanwei/Winsen",
   "subcategory": "gas (LPG/natural gas)",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mq-5 (MQGasSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Tasmota driver (score 8)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-5.html",
@@ -9464,9 +9464,9 @@
   "maker": "Trinamic / ADI",
   "subcategory": "BLDC driver low-V",
   "interfaces": "3x2 PWM",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "kind tmc6300",
   "popularity_evidence": "SparkFun breakout, SimpleFOC",
   "sources": [
    "https://github.com/simplefoc/Arduino-FOC",
@@ -9501,9 +9501,9 @@
   "maker": "Hanwei/Winsen",
   "subcategory": "gas (CO/combustible)",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mq-9 (MQGasSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Tasmota driver (score 8)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-9.html",
@@ -9520,14 +9520,14 @@
   "maker": "Novatek-like (UpTo)",
   "subcategory": "QSPI TFT controller",
   "interfaces": "QSPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lcd-43-nv3041a (NV3041A)",
   "popularity_evidence": "JC4827W543 4.3in 480x272; Arduino_GFX",
   "sources": [
    "https://esphome.io/components/display/mipi_spi/"
   ],
-  "notes": ""
+  "notes": "emulated on the classic ESP32's SPI2/3 (QSPI byte stream); the ESP32-S3 platform is unfinished"
  },
  {
   "overall": 492,
@@ -9556,9 +9556,9 @@
   "maker": "Texas Instruments",
   "subcategory": "BLDC driver integrated",
   "interfaces": "PWM + SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog drv8316r-board (DRV8316)",
   "popularity_evidence": "SimpleFOC/MKS boards",
   "sources": [
    "https://github.com/simplefoc/Arduino-FOC"
@@ -9573,9 +9573,9 @@
   "maker": "Hanwei/Winsen",
   "subcategory": "gas (hydrogen)",
   "interfaces": "analog",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mq-8 (MQGasSensor)",
   "popularity_evidence": "DFRobot module; mass-market clone modules (AliExpress/Amazon kits); Tasmota driver (score 8)",
   "sources": [
    "https://www.dfrobot.com/search-MQ-8.html",
@@ -9647,9 +9647,9 @@
   "maker": "STMicroelectronics",
   "subcategory": "3-phase driver",
   "interfaces": "3 PWM",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog l6234-board (TripleHalfBridge)",
   "popularity_evidence": "SimpleFOC Shield",
   "sources": [
    "https://github.com/simplefoc/Arduino-FOC"
@@ -9736,9 +9736,9 @@
   "maker": "Texas Instruments",
   "subcategory": "BLDC gate driver",
   "interfaces": "PWM + SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog drv8323rs-board (DRV8323)",
   "popularity_evidence": "BOOSTXL-DRV8323, moteus-like",
   "sources": [
    "https://github.com/simplefoc/Arduino-FOC"
@@ -9878,14 +9878,14 @@
   "maker": "Solomon Systech",
   "subcategory": "QSPI TFT + touch",
   "interfaces": "QSPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lcd-round-146-spd2010 (SPD2010)",
   "popularity_evidence": "Seeed SenseCAP Watcher 412x412 round; ESPHome",
   "sources": [
    "https://esphome.io/components/display/mipi_spi/"
   ],
-  "notes": ""
+  "notes": "emulated on the classic ESP32's SPI2/3 (QSPI byte stream); the ESP32-S3 platform is unfinished"
  },
  {
   "overall": 512,
@@ -11002,9 +11002,9 @@
   "maker": "Hiwonder (LewanSoul)",
   "subcategory": "smart servo",
   "interfaces": "TTL half-duplex",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog hiwonder-lx16a (LX16A)",
   "popularity_evidence": "Cheap hexapod/humanoid kits",
   "sources": [
    "https://www.aliexpress.com/"
@@ -11095,9 +11095,9 @@
   "maker": "Waveshare/Feetech",
   "subcategory": "smart servo",
   "interfaces": "TTL SCS",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog waveshare-st3215 (FeetechSTS3215)",
   "popularity_evidence": "Waveshare robot kits, LeRobot",
   "sources": [
    "https://www.feetechrc.com/"
@@ -11190,9 +11190,9 @@
   "maker": "Pololu",
   "subcategory": "servo controller module",
   "interfaces": "USB/TTL serial",
-  "status": "missing",
-  "supported_by": null,
-  "found_in_tree": null,
+  "status": "supported",
+  "supported_by": "PololuMaestro; catalog maestro-micro-6, maestro-mini-12",
+  "found_in_tree": "PololuMaestro; catalog maestro-micro-6, maestro-mini-12",
   "popularity_evidence": "Animatronics standard",
   "sources": [
    "https://www.pololu.com/category/23/rc-servos"
@@ -11376,9 +11376,9 @@
   "maker": "Semtech",
   "subcategory": "I/O expander + LED driver",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog sx1509-breakout (SX1509)",
   "popularity_evidence": "SparkFun breakout, Klipper sx1509, ESPHome",
   "sources": [
    "https://www.klipper3d.org/Config_Reference.html",
@@ -11470,9 +11470,9 @@
   "maker": "TI / NXP",
   "subcategory": "I/O expander 16-bit",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog tca9555-module (PCA9555)",
   "popularity_evidence": "ESPHome tca9555, many boards",
   "sources": [
    "https://esphome.io/components/"
@@ -11580,9 +11580,9 @@
   "maker": "Solomon Systech",
   "subcategory": "OLED grey",
   "interfaces": "SPI, I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog oled-27-ssd1325 (SSD1325)",
   "popularity_evidence": "1.6/2.7in 128x64 grey OLED; u8g2, ESPHome",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp",
@@ -11656,9 +11656,9 @@
   "maker": "Microchip",
   "subcategory": "I/O expander 16-bit",
   "interfaces": "SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mcp23s17-chip (MCP23S17)",
   "popularity_evidence": "ESPHome mcp23sxx",
   "sources": [
    "https://esphome.io/components/"
@@ -11748,9 +11748,9 @@
   "maker": "NXP / TI",
   "subcategory": "I/O expander 16-bit",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog pcf8575-module (PCF8574)",
   "popularity_evidence": "ESPHome pcf8574 (8575 mode)",
   "sources": [
    "https://esphome.io/components/"
@@ -11822,9 +11822,9 @@
   "maker": "Sino Wealth",
   "subcategory": "OLED grey",
   "interfaces": "SPI, I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog oled-208-sh1122 (SH1122)",
   "popularity_evidence": "2.08in 256x64 OLED; u8g2, ESPHome",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp",
@@ -11840,9 +11840,9 @@
   "maker": "Awinic",
   "subcategory": "I/O expander + LED current sink",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog aw9523-breakout (AW9523)",
   "popularity_evidence": "Adafruit breakout, M5 boards",
   "sources": [
    "https://www.adafruit.com/category/34"
@@ -11932,9 +11932,9 @@
   "maker": "WCH",
   "subcategory": "I/O expander",
   "interfaces": "I2C-like",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog ch422g-chip (CH422G)",
   "popularity_evidence": "Waveshare ESP32-S3 touch boards, ESPHome",
   "sources": [
    "https://esphome.io/components/"
@@ -11949,9 +11949,9 @@
   "maker": "Solomon Systech",
   "subcategory": "OLED grey",
   "interfaces": "SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog oled-312-ssd1362 (SSD1362)",
   "popularity_evidence": "3.12in 256x64 OLED; u8g2",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp"
@@ -12022,9 +12022,9 @@
   "maker": "Xinluda",
   "subcategory": "I/O expander 16-bit",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog xl9535-module (PCA9555)",
   "popularity_evidence": "ESPHome, relay boards",
   "sources": [
    "https://esphome.io/components/"
@@ -12077,9 +12077,9 @@
   "maker": "UltraChip",
   "subcategory": "graphic LCD",
   "interfaces": "SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lcd-19264-uc1609 (UC1609)",
   "popularity_evidence": "192x64 COG LCDs; u8g2",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp"
@@ -12113,9 +12113,9 @@
   "maker": "NXP / TI",
   "subcategory": "I/O expander 8-bit",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog pca9554-module (PCA9555)",
   "popularity_evidence": "ESPHome, ESP32 dev boards",
   "sources": [
    "https://esphome.io/components/"
@@ -12185,9 +12185,9 @@
   "maker": "Sitronix",
   "subcategory": "graphic LCD",
   "interfaces": "SPI, I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lcd-256128-st75256 (ST75256)",
   "popularity_evidence": "JLX256128 / 240x160 COG LCDs; u8g2",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp"
@@ -12289,9 +12289,9 @@
   "maker": "Nexperia / TI",
   "subcategory": "shift register (no latch)",
   "interfaces": "2-wire serial",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog 74hc164 (ShiftRegister164)",
   "popularity_evidence": "Older LED/relay chains",
   "sources": [
    "https://www.aliexpress.com/"
@@ -12306,9 +12306,9 @@
   "maker": "Samsung",
   "subcategory": "graphic LCD",
   "interfaces": "parallel",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lcd-12864-ks0108 (KS0108)",
   "popularity_evidence": "128x64 parallel GLCD; u8g2, openGLCD",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp"
@@ -12375,9 +12375,9 @@
   "maker": "Microchip",
   "subcategory": "DAC 4-ch 12-bit",
   "interfaces": "I2C",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog mcp4728-dac (MCP4728)",
   "popularity_evidence": "Adafruit, Klipper mcp4728, ESPHome",
   "sources": [
    "https://www.klipper3d.org/Config_Reference.html",
@@ -12533,9 +12533,9 @@
   "maker": "Sitronix",
   "subcategory": "reflective LCD",
   "interfaces": "SPI",
-  "status": "missing",
-  "supported_by": null,
-  "found_in_tree": null,
+  "status": "supported",
+  "supported_by": "Parts.ST7302; board kind lcd_st7302",
+  "found_in_tree": "Parts.ST7302; board kind lcd_st7302",
   "popularity_evidence": "2.13/4.2in low-power reflective LCDs (Waveshare RLCD); u8g2",
   "sources": [
    "https://github.com/olikraus/u8g2/wiki/u8g2setupcpp"
@@ -12656,9 +12656,9 @@
   "maker": "Sitronix",
   "subcategory": "reflective LCD",
   "interfaces": "SPI",
-  "status": "missing",
+  "status": "supported",
   "supported_by": null,
-  "found_in_tree": null,
+  "found_in_tree": "catalog lcd-168384-st7305 (ST7305)",
   "popularity_evidence": "Reflective LCD modules; ESPHome st7305, u8g2",
   "sources": [
    "https://esphome.io/components/display/",

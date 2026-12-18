@@ -1,0 +1,67 @@
+{
+  "name": "stm32u083rc",
+  "description": "ST STM32U083RC (Cortex-M0+ 56 MHz, 256 KB flash, 40 KB SRAM, USART1-4, LPUART1-3, SPI1-3, I2C1-4, TIM1/2/3/6/7/15/16, LPTIM1-3, ADC, DAC, segment LCD, TSC, RNG, DMA1/2 + DMAMUX, USB FS device not modelled): GNU Arm toolchain with the STM32CubeU0 HAL/LL, Renode stm32u083rc platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "CUBE": "/opt/STM32CubeU0",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0plus",
+      "-mthumb",
+      "-mfloat-abi=soft",
+      "-Os",
+      "-g",
+      "-DSTM32U083xx",
+      "-DUSE_HAL_DRIVER",
+      "-I${CUBE}/Drivers/STM32U0xx_HAL_Driver/Inc",
+      "-I${CUBE}/Drivers/CMSIS/Device/ST/STM32U0xx/Include",
+      "-I${CUBE}/Drivers/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the linker script and startup_stm32u083xx.s of a STM32CubeU0 example (Projects/NUCLEO-U083RC/Templates). CubeIDE board projects build with `embeddyn mechatronics import`."
+  },
+  "files": {
+    "header": "${CUBE}/Drivers/CMSIS/Device/ST/STM32U0xx/Include/stm32u083xx.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at 0x08000000"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x0803FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20009FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x40026FFF"
+    ],
+    "gpio": [
+      "0x50000000",
+      "0x500017FF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm32u083rc.repl",
+    "pc_command": "cpu PC",
+    "notes": "NUCLEO-U083RC: LD4 PA5, B1 PC13 (active low), VCP usart2. The RCC (STM32U0_RCC: MSI ranges, HSI16, HSE, PLL R, LSI, LSE, HSI48; MSI 4 MHz after reset) drives SysTick, the timers and LPTIM1-3. DMA requests go to DMAMUX inputs by request ID (USART2_TX = 72). LCD: 'lcd Dump'. Not modelled: USB device, AES (tagged), COMP, OPAMP, CRS, DAC triggered mode (software mode only)."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level program built on ST's CMSIS device header (batch 3 chips-relatives stm32/run_stm32.py)"
+  }
+}

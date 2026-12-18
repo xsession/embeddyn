@@ -1,0 +1,72 @@
+{
+  "name": "ambiq-apollo3",
+  "description": "Ambiq Apollo3 Blue (Cortex-M4F 48/96 MHz, 1 MB flash, 384 KB SRAM, UART0/1, IOM0-5, CTIMER, STIMER, 50-pad GPIO; BLE not emulated): GNU Arm toolchain with AmbiqSuite (or SparkFun's AmbiqSuite SDK), Renode ambiq-apollo3 platform (SparkFun Artemis / RedBoard Artemis, Apollo3 EVB)",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "AMBIQSUITE": "/opt/AmbiqSuiteSDK",
+    "SVD_DIR": "/opt/svd",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfpu=fpv4-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DAM_PART_APOLLO3",
+      "-DAM_PACKAGE_BGA",
+      "-I${AMBIQSUITE}/mcu/apollo3",
+      "-I${AMBIQSUITE}/mcu/apollo3/hal",
+      "-I${AMBIQSUITE}/CMSIS/AmbiqMicro/Include",
+      "-I${AMBIQSUITE}/CMSIS/ARM/Include",
+      "-I${AMBIQSUITE}/utils",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "AmbiqSuite examples link at 0xC000 (after Ambiq's secure boot loader), SparkFun SVL programs at 0x10000; a bare program can link at 0."
+  },
+  "files": {
+    "header": "${AMBIQSUITE}/CMSIS/AmbiqMicro/Include/apollo3.h",
+    "svd": "${SVD_DIR}/apollo3.svd"
+  },
+  "image": {
+    "base": "0x0000C000",
+    "notes": "load the ELF, then `cpu VectorTableOffset 0xC000` (0x10000 for SparkFun SVL builds, 0 for a program linked at 0)"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x000FFFFF"
+    ],
+    "sram": [
+      "0x10000000",
+      "0x1005FFFF"
+    ],
+    "bootrom": [
+      "0x08000000",
+      "0x08000FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x5FFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/ambiq/ambiq-apollo3.repl",
+    "pc_command": "cpu PC",
+    "notes": "New models AmbiqApollo3_GPIO (PADKEY, PADREG/CFG/WT/EN, interrupts), AmbiqApollo3_CounterTimer (CTIMER A/B timers in count modes + STIMER with delta compares), AmbiqApollo3_PowerController. UART0/1 are the tree's PL011. Boot ROM stand-in for the g_am_hal_flash entry points (delay, read/write word; flash programming stops the run). Tags only: IOM0-5, IOS, MSPI, PDM, ADC, SCARD, BLEIF, RTC, WDT, VCOMP, APBDMA."
+  },
+  "reference": {
+    "simulator": "none; embeddyn target check (uart0) and AmbiqSuite 2.4.2 prebuilt apollo3_evb examples: hello_world_uart (UART0 text), stimer (STIMER compare walks the EVB LEDs every 1 s), binary_counter (CTIMER A0 repeat at LFRC/32 counts on the LEDs)"
+  }
+}

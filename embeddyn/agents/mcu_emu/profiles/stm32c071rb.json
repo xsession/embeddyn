@@ -1,0 +1,67 @@
+{
+  "name": "stm32c071rb",
+  "description": "ST STM32C071RB (Cortex-M0+ 48 MHz, 128 KB flash, 24 KB SRAM, USART1-2, SPI1-2, I2C1-2, TIM1/2/3/14/16/17, ADC, DMA1 5 channels + DMAMUX, HSIUSB48, USB FS device not modelled): GNU Arm toolchain with the STM32CubeC0 HAL/LL, Renode stm32c071rb platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "CUBE": "/opt/STM32CubeC0",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0plus",
+      "-mthumb",
+      "-mfloat-abi=soft",
+      "-Os",
+      "-g",
+      "-DSTM32C071xx",
+      "-DUSE_HAL_DRIVER",
+      "-I${CUBE}/Drivers/STM32C0xx_HAL_Driver/Inc",
+      "-I${CUBE}/Drivers/CMSIS/Device/ST/STM32C0xx/Include",
+      "-I${CUBE}/Drivers/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the linker script and startup_stm32c071xx.s of a STM32CubeC0 example (Projects/NUCLEO-C071RB/Templates). CubeIDE board projects build with `embeddyn mechatronics import`."
+  },
+  "files": {
+    "header": "${CUBE}/Drivers/CMSIS/Device/ST/STM32C0xx/Include/stm32c071xx.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at 0x08000000"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x0801FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20005FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x40023FFF"
+    ],
+    "gpio": [
+      "0x50000000",
+      "0x500017FF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm32c071rb.repl",
+    "pc_command": "cpu PC",
+    "notes": "NUCLEO-C071RB: LD1 PA5, B1 PC13 (active low), VCP usart2. The RCC (STM32C0_RCC with HSIUSB48 and SYSDIV; 12 MHz after reset) drives SysTick and the timers. DMA requests go to DMAMUX inputs by request ID. Not modelled: the USB device (tagged), CRS (memory), PWR, I2S. No FDCAN on this part (only STM32C092)."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level program built on ST's CMSIS device header (batch 3 chips-relatives stm32/run_stm32.py)"
+  }
+}

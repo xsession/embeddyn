@@ -1,0 +1,58 @@
+{
+  "name": "lgt8f328p",
+  "description": "LogicGreen LGT8F328P (ATmega328P-compatible LGT8FX8P: 32 KB flash, 2 KB SRAM, emulated EEPROM, 32 MHz RC, 12-bit ADC, DAC, Timer 3): avr-gcc/avr-libc with -mmcu=atmega328p, Renode CPU.AVR core as an ATmega328P plus the LGT registers as memory",
+  "env_defaults": {
+    "AVR_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${AVR_BIN}/avr-gcc",
+    "cflags": [
+      "-mmcu=atmega328p",
+      "-DF_CPU=16000000UL",
+      "-Os",
+      "-g",
+      "-std=gnu99",
+      "-I${RENODE_ROOT}/tools/avr/baremetal"
+    ],
+    "objcopy": "${AVR_BIN}/avr-objcopy",
+    "objdump": "${AVR_BIN}/avr-objdump",
+    "notes": "Build as for the ATmega328P (-mmcu=atmega328p, F_CPU=16000000UL) or with the lgt8fx Arduino core (Boards Manager package lgt8fx; not installed here), whose clock menu offers 16 MHz."
+  },
+  "files": {
+    "examples": "${RENODE_ROOT}/tools/avr/baremetal"
+  },
+  "image": {
+    "base": "0x000000",
+    "loader": "sysbus LoadELF @{elf}",
+    "notes": "load the ELF (its .data image sits behind .text in flash; .eeprom sections are not loaded: use 'eeprom LoadFile' or 'eeprom Poke')."
+  },
+  "memory": {
+    "flash": [
+      "0x000000",
+      "0x007FFF"
+    ],
+    "sram": [
+      "0x800100",
+      "0x8008FF"
+    ],
+    "io": [
+      "0x800000",
+      "0x8000FF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/logicgreen/lgt8f328p.repl",
+    "pc_command": "cpu PC",
+    "uart": "usart0",
+    "notes": "Runs ATmega328P code (Uno/Nano builds). Not modelled: the LGT8's faster instruction timing (cycle-counted loops run faster on the chip), 12-bit ADC modes (10 bits here), DAC, Timer 3, PMX/PMCR/HDR/DSU/comparator 1/ECCR (plain memory: reads give what was written), ports E/F pins. 16 MHz as the ATmega328P file. See the chip file's header for the list and sources."
+  },
+  "debug": {
+    "gdb": "avr-gdb",
+    "renode": "avr-gdb (GDB 15 from embeddyn tools/gdb-mcu/build.sh with TARGETS=avr, tested; the Arduino toolchain's avr-gdb 7.8 stops with an internal error on 'continue' because Renode offers reverse execution) against Renode's GDB server: 'machine StartGdbServer 3333 true' after loading the platform and the ELF, then 'target remote :3333'. Addresses as avr-gdb uses them: program memory 0x000000 (bytes), data space 0x800000 + address (SRAM, I/O registers), so 'x/4xb 0x800100', 'p/x *(char*)0x800025' (PORTB on the ATmega328P), watchpoints on variables. Registers: r0-r31, SREG, SP, PC2 (byte address; $pc shows the same). VS Code: examples/avr/launch.json (cortex-debug, targetCore custom, servertype external).",
+    "hardware": "Not hardware-verified. The LGT8F328P has no debugWIRE; it is programmed over LogicGreen's two-wire SWC/SWD interface (LGTISP/LarduinoISP) or a serial bootloader. Debug in Renode."
+  },
+  "reference": {
+    "simulator": "GDB's own AVR simulator (sim/avr, 'target sim' in an avr-gdb built with --enable-sim) as an instruction-level oracle; tools/avr/run_isa.sh in the Renode tree compares the core against host-compiled C."
+  }
+}

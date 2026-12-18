@@ -1,0 +1,64 @@
+{
+  "name": "w600",
+  "description": "WinnerMicro W600 (Cortex-M3 80 MHz, 1 MB flash at 0x08000000, 288 KB SRAM, UART0/1, GPIOA/B, 6 timers; Wi-Fi not emulated): GNU Arm toolchain with the WinnerMicro W60X SDK (wm_libraries) or RT-Thread bsp/w60x, Renode w600 platform (W600-PICO, TW-02/TB-01 modules)",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "WM_LIBRARIES": "/opt/wm_libraries",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m3",
+      "-mthumb",
+      "-Os",
+      "-g",
+      "-I${WM_LIBRARIES}/Include",
+      "-I${WM_LIBRARIES}/Include/Driver",
+      "-I${WM_LIBRARIES}/Platform/Boot/gcc",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Applications link at 0x08010100 (after the 256-byte image header at 0x08010000, RT-Thread link.lds); the image tool (makeimg) adds the header for real flashing, the emulator loads the ELF."
+  },
+  "files": {
+    "header": "${WM_LIBRARIES}/Include/wm_regs.h"
+  },
+  "image": {
+    "base": "0x08010100",
+    "notes": "load the ELF; the boot ROM stub sets VTOR to 0x08010100 and takes SP and PC from there"
+  },
+  "memory": {
+    "rom": [
+      "0x00000000",
+      "0x0003FFFF"
+    ],
+    "flash": [
+      "0x08000000",
+      "0x080FFFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20047FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x40011DFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/winnermicro/w600.repl",
+    "pc_command": "cpu PC",
+    "notes": "New models W600_UART (UART0/1 with RX FIFO and interrupt sources), W600_GPIO (GPIOA 16 / GPIOB 32 lines, DATA_EN mask, edge/level interrupts), W600_Timer (6 timers, us/ms units, one-shot). Boot ROM stub jumps to 0x08010100. Clock unit is storage with the reset dividers (CPU 80 MHz, APB 40 MHz). Tags only: Wi-Fi, SDIO/HSPI/DMA, PMU, flash controller, RSA/GPSEC, I2C, ADC, SPI, WDOG, LCD, PWM, I2S, UART2."
+  },
+  "reference": {
+    "simulator": "none; embeddyn target check (uart0, W600_UART mode) and a register-level test written from wm_uart.c/wm_gpio.c/wm_timer.c: UART0 TX + RX interrupt, timer0 1 ms repeat toggling PA1, timer1 one-shot delay, PB7 rising-edge interrupt, DATA_EN masking"
+  }
+}

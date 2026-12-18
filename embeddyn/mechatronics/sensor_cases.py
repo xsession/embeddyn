@@ -172,4 +172,43 @@ _AS3935 = {
                    tolerance={"distance": 0.01, "energy": 0.5}),
 }
 
-CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102, **_MAX6675, **_MCP3008, **_PAJ7620, **_AS3935}
+# --- ina3221 ---------------------------------------------------------------------------------------------------------
+_INA3221 = {
+    # one step of the shunt voltage is 40 uV, 0.8 mA through 0.05 ohm; one step of the bus voltage 8 mV
+    "ina3221": Case(tolerance={"current1": 0.0008, "current2": 0.0008, "current3": 0.0008,
+                               "bus_voltage1": 0.008, "bus_voltage2": 0.008, "bus_voltage3": 0.008}),
+}
+
+# --- ina238 ----------------------------------------------------------------------------------------------------------
+_INA238 = {
+    # the model has no power of its own (the chip computes it from current and bus voltage): printed only.
+    # Temperature: one step is 0.125 degC.
+    "ina238": Case(skip=("power",), tolerance={"temperature": 0.125}),
+}
+
+# --- apds9930 --------------------------------------------------------------------------------------------------------
+_APDS9930 = {
+    # at gain 1x with CH1 = 0.3 CH0 the counts are full at about 4200 lx (the bench would try up to 3900): two settings well
+    # inside; proximity counts are whole numbers
+    "apds9930": Case(values={"illuminance": (850.0, 3100.0), "proximity": (123.0, 700.0)}),
+}
+
+# --- max17043 --------------------------------------------------------------------------------------------------------
+_MAX17043 = {
+    # one step of VCELL is 1.25 mV
+    "max17043": Case(tolerance={"voltage": 0.00125}),
+}
+
+# --- lm75a -----------------------------------------------------------------------------------------------------------
+_LM75A = {
+    # one step is 0.125 degC
+    "lm75a": Case(tolerance={"temperature": 0.125}),
+}
+
+# --- hm3301 ----------------------------------------------------------------------------------------------------------
+_HM3301 = {
+    # whole ug/m3: the settings are whole numbers
+    "hm3301": Case(values={"pm1": (123.0, 456.0), "pm25": (234.0, 567.0), "pm10": (345.0, 678.0)}),
+}
+
+CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102, **_MAX6675, **_MCP3008, **_PAJ7620, **_AS3935, **_INA3221, **_INA238, **_APDS9930, **_MAX17043, **_LM75A, **_HM3301}
