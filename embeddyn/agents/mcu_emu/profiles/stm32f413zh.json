@@ -1,0 +1,62 @@
+{
+  "name": "stm32f413zh",
+  "description": "ST STM32F413ZH (Cortex-M4F 100 MHz, 1.5 MB flash, 320 KB SRAM): GNU Arm toolchain with the STM32CubeF4 CMSIS headers, Renode stm32f413zh platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "CUBE": "/opt/STM32CubeF4"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfpu=fpv4-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DSTM32F413xx",
+      "-I${CUBE}/Drivers/CMSIS/Device/ST/STM32F4xx/Include",
+      "-I${CUBE}/Drivers/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the Cube example's linker script and startup file of the part."
+  },
+  "files": {
+    "header": "${CUBE}/Drivers/CMSIS/Device/ST/STM32F4xx/Include/stm32f413xx.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x0817FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x2004FFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x5FFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm32f413zh.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console USART2 (Nucleo-64 ST-LINK port). Reset clock only modelled through the RCC model of the family."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "name": "xmc4700",
+  "description": "Infineon XMC4700 (Cortex-M4F 144 MHz, 2 MB flash, 96 KB PSRAM + 256 KB DSRAM, USIC0-2 UARTs, PORT0-9/14/15): GNU Arm toolchain with XMC Lib (mtb-xmclib-cat3), Renode xmc4700 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "XMCLIB": "/opt/mtb-xmclib-cat3",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfloat-abi=hard",
+      "-mfpu=fpv4-sp-d16",
+      "-Os",
+      "-g",
+      "-DXMC4700_F144x2048",
+      "-I${XMCLIB}/CMSIS/Infineon/COMPONENT_XMC4700/Include",
+      "-I${XMCLIB}/XMCLib/inc",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link at 0x0C000000 (uncached flash, also seen at 0x08000000), data in DSRAM 0x20000000 or PSRAM 0x1FFE8000; set 'cpu VectorTableOffset 0x0C000000'. SysTick and USIC clocks are the 144 MHz SystemInit sets; the SCU is only tagged."
+  },
+  "files": {
+    "header": "${XMCLIB}/CMSIS/Infineon/COMPONENT_XMC4700/Include/XMC4700.h"
+  },
+  "image": {
+    "base": "0x0C000000",
+    "notes": "load the ELF"
+  },
+  "memory": {
+    "rom": [
+      "0x00000000",
+      "0x00007FFF"
+    ],
+    "flash": [
+      "0x0C000000",
+      "0x0C1FFFFF"
+    ],
+    "flash_cached": [
+      "0x08000000",
+      "0x081FFFFF"
+    ],
+    "psram": [
+      "0x1FFE8000",
+      "0x1FFFFFFF"
+    ],
+    "dsram": [
+      "0x20000000",
+      "0x2003FFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x5FFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/infineon/xmc4700.repl",
+    "pc_command": "cpu PC",
+    "notes": "Tree models: XMC1_USIC on the six USIC channels (SR0-5 of each module to NVIC 84-101), XMC1_Port for the ports. ERU, CCU4/8, VADC, DAC, CAN, Ethernet, USB are tags."
+  },
+  "reference": {
+    "simulator": "none; xmc4700/test/periph.c (USIC0 CH0 RBUF + RIEN on SR1, USIC1 CH0 FIFOs on SR0, SysTick, P5.9 out, P3.0 in)"
+  }
+}

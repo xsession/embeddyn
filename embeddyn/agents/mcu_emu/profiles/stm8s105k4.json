@@ -1,0 +1,59 @@
+{
+  "name": "stm8s105k4",
+  "description": "ST STM8S105K4 (8-bit STM8, 16 KB flash, 2 KB RAM, 1 KB EEPROM; UART2, TIM1/2/3/4, SPI, I2C, 10-bit ADC1): SDCC, Renode CPU.STM8 core and the STM8_* models",
+  "env_defaults": {
+    "SDCC_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${SDCC_BIN}/sdcc",
+    "cflags": [
+      "-mstm8",
+      "--std-sdcc11"
+    ],
+    "notes": "sdcc writes an Intel HEX (.ihx) to load with sysbus LoadHEX; the reset vector at 0x8000 starts it. Interrupt handlers: void f(void) __interrupt(N) with N from DS5855 table 10 (UART2 RX 21, TIM4 23)."
+  },
+  "files": {
+    "reference_manual": "RM0016",
+    "datasheet": "DS5855"
+  },
+  "image": {
+    "base": "0x008000",
+    "loader": "sysbus LoadHEX @{hex}"
+  },
+  "memory": {
+    "ram": [
+      "0x0000",
+      "0x07FF"
+    ],
+    "eeprom": [
+      "0x4000",
+      "0x43FF"
+    ],
+    "option_bytes": [
+      "0x4800",
+      "0x480F"
+    ],
+    "registers": [
+      "0x5000",
+      "0x57FF"
+    ],
+    "flash": [
+      "0x8000",
+      "0xBFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm8s105k4.repl",
+    "pc_command": "cpu PC",
+    "uart": "uart2",
+    "notes": "TIM2/TIM3/TIM4 models sit at 0x6000/0x6040/0x6080 and the data-sheet addresses forward to them (the STM8S105 has no reserved bytes after TIMx_CR1). Test: batch 4 chips-8bit stm8/run_stm8.py."
+  },
+  "debug": {
+    "renode": "No STM8 GDB here: monitor (cpu PC, sysbus ReadByte, tim3 DutyCycle 1).",
+    "hardware": "Not hardware-verified (ST-LINK SWIM with stm8flash/OpenOCD stm8 on real parts)."
+  },
+  "reference": {
+    "simulator": "ucsim s51/sstm8 from SDCC (sdcc-ucsim on disk, not run for this part)"
+  }
+}

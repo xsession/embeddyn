@@ -1,0 +1,58 @@
+{
+  "name": "atsamd11c14a",
+  "description": "Microchip ATSAMD11C14A (Cortex-M0+ 48 MHz, 16 KB flash, 4 KB SRAM): GNU Arm toolchain with the SAMD11 device headers, Renode atsamd11c14a platform (SAMD10/D11 models)",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "CMSIS_PACK": "/opt/Microchip_DFP"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0plus",
+      "-mthumb",
+      "-mfloat-abi=soft",
+      "-Os",
+      "-g",
+      "-D__SAMD11C14A__",
+      "-I${CMSIS_PACK}/samd11/include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with samd11c14a_flash.ld."
+  },
+  "files": {},
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x00003FFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20000FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x42FFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/microchip/atsamd11c14a.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console SERCOM0 (USART)."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "name": "rtl8720dn",
+  "description": "Realtek RTL8720DN (AmebaD, KM4 Real-M300 Armv8-M core at 200 MHz emulated as Cortex-M33, 512 KB SRAM, XIP SPI flash with the KM4 image at 0x0E000000, UART0/1, LOG_UART, LUART; KM0 core and Wi-Fi/BLE not emulated): Arm GCC with the AmebaD SDK, Renode rtl8720dn platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "AMEBAD_SDK": "/opt/amebad_sdk",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m33",
+      "-mthumb",
+      "-mfloat-abi=hard",
+      "-mfpu=fpv5-sp-d16",
+      "-Os",
+      "-g",
+      "-DARM_CORE_CM4",
+      "-I${AMEBAD_SDK}/component/soc/realtek/amebad/fwlib/include",
+      "-I${AMEBAD_SDK}/component/soc/realtek/amebad/cmsis",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "The SDK's KM4 image is started by the KM0 core and the mask ROM, neither of which is emulated; only bare-metal KM4 images with their own vector table run (set cpu VectorTableOffset, e.g. 0x0E000000). The log UART (UART2, 0x48012000) is reachable from the KM4. UART character I/O: LSR 0x14 THRE b5, RB_THR 0x24."
+  },
+  "files": {
+    "header": "${AMEBAD_SDK}/component/soc/realtek/amebad/fwlib/include/hal_platform.h"
+  },
+  "image": {
+    "base": "0x0E000000",
+    "notes": "load the ELF; set VectorTableOffset to its vector table"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x083FFFFF"
+    ],
+    "km4_img2": [
+      "0x0E000000",
+      "0x0E3FFFFF"
+    ],
+    "sram": [
+      "0x10000000",
+      "0x1007FFFF"
+    ],
+    "ext_sram": [
+      "0x100E0000",
+      "0x100FFFFF"
+    ],
+    "rom": [
+      "0x10100000",
+      "0x101D7FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x4801EFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/realtek/rtl8720dn.repl",
+    "pc_command": "cpu PC",
+    "notes": "Tree NVIC (SysTick 200 MHz), new Ameba_UART (UART0 0x40004000 IRQ 34, UART1 0x4000A000 IRQ 35, LOG_UART 0x48012000 IRQ 3, LUART 0x4800E000 IRQ 9). System control is storage; KM0 core, IPC, RSIP, GPIO, timers, SPI, I2C, GDMA, USB, LCDC, audio, crypto, ADC, PSRAM, Wi-Fi/BLE are tags or absent; mask ROM empty."
+  },
+  "reference": {
+    "simulator": "none; ameba/test/ameba.c (LOG_UART TX, RX interrupt, SysTick) written from the SDK headers"
+  }
+}

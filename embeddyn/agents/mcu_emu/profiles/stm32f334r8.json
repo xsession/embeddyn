@@ -1,0 +1,66 @@
+{
+  "name": "stm32f334r8",
+  "description": "ST STM32F334R8 (Cortex-M4F 72 MHz, 64 KB flash, 12 KB SRAM + 4 KB CCM SRAM, HRTIM tagged): GNU Arm toolchain with the STM32CubeF3 CMSIS headers, Renode stm32f334r8 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "CUBE": "/opt/STM32CubeF3"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfpu=fpv4-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DSTM32F334x8",
+      "-I${CUBE}/Drivers/CMSIS/Device/ST/STM32F3xx/Include",
+      "-I${CUBE}/Drivers/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the Cube example's linker script and startup file of the part."
+  },
+  "files": {
+    "header": "${CUBE}/Drivers/CMSIS/Device/ST/STM32F3xx/Include/stm32f334x8.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x0800FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20002FFF"
+    ],
+    "ccmsram": [
+      "0x10000000",
+      "0x10000FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x5FFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm32f334r8.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console USART2 (Nucleo-64 ST-LINK port). Reset clock only modelled through the RCC model of the family."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "name": "cc2340r5",
+  "description": "TI CC2340R5 (Cortex-M0+ 48 MHz, 512 KB flash, 36 KB SRAM, UART0, DIO0-25; the BLE radio is not emulated): GNU Arm toolchain with the SimpleLink Low Power F3 SDK (driverlib cc23x0r5), Renode cc2340r5 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "LPF3_SDK": "/opt/ti/simplelink_lowpower_f3_sdk",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0plus",
+      "-mthumb",
+      "-Os",
+      "-g",
+      "-DDeviceFamily_CC23X0R5",
+      "-I${LPF3_SDK}/source",
+      "-I${LPF3_SDK}/source/ti/devices/cc23x0r5",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link at 0 (flash 512K) with RAM at 0x20000000 (36K). The ROM boot code and the trim set-up from FCFG are not emulated; start-up that waits on CKMD/HFOSC status will not finish (tags read 0). Radio stacks cannot run."
+  },
+  "files": {
+    "header": "${LPF3_SDK}/source/ti/devices/cc23x0r5/inc/hw_memmap.h"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; vector table at 0"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0007FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20008FFF"
+    ],
+    "fcfg": [
+      "0x4E000000",
+      "0x4E000FFF"
+    ],
+    "ccfg": [
+      "0x4E020000",
+      "0x4E0207FF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x400CFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/ti/cc2340r5.repl",
+    "pc_command": "cpu PC",
+    "notes": "UART0 is the tree's PL011 (48 MHz); GPIO is the new CC23X0_GPIO with CC23X0_IOC (edge interrupts on NVIC 5). Clocks, timers (LGPT, SYSTIM, RTC), SPI, I2C, ADC, DMA and the radio are tags."
+  },
+  "reference": {
+    "simulator": "none; cc2340r5/test/periph.c (UART0 RX IRQ, DIO20 out, DIO5 falling-edge IRQ, SysTick)"
+  }
+}

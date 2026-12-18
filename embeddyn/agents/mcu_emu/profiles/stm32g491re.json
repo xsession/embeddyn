@@ -1,0 +1,70 @@
+{
+  "name": "stm32g491re",
+  "description": "ST STM32G491RE (Cortex-M4F 170 MHz, 512 KB flash, 80 KB SRAM1 + 16 KB SRAM2 + 16 KB CCM SRAM; RCC is the new STM32G4_RCC model): GNU Arm toolchain with the STM32CubeG4 CMSIS headers, Renode stm32g491re platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "CUBE": "/opt/STM32CubeG4"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfpu=fpv4-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DSTM32G491xx",
+      "-I${CUBE}/Drivers/CMSIS/Device/ST/STM32G4xx/Include",
+      "-I${CUBE}/Drivers/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the Cube example's linker script and startup file of the part."
+  },
+  "files": {
+    "header": "${CUBE}/Drivers/CMSIS/Device/ST/STM32G4xx/Include/stm32g491xx.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x0807FFFF"
+    ],
+    "sram1": [
+      "0x20000000",
+      "0x20013FFF"
+    ],
+    "sram2": [
+      "0x20014000",
+      "0x20017FFF"
+    ],
+    "ccmsram": [
+      "0x10000000",
+      "0x10003FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x5FFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm32g491re.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console USART2 (Nucleo-64 ST-LINK port). Reset clock only modelled through the RCC model of the family."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

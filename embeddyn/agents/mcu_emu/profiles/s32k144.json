@@ -1,0 +1,63 @@
+{
+  "name": "s32k144",
+  "description": "NXP S32K144 (Cortex-M4F 112 MHz, 512 KB flash, 60 KB SRAM, FlexCAN tagged): GNU Arm toolchain with the MCUXpresso SDK device headers, Renode s32k144 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "MCUX_SDK": "/opt/mcux-sdk"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfpu=fpv4-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-I${MCUX_SDK}/devices",
+      "-I${MCUX_SDK}/CMSIS/Core/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the SDK linker file of the part."
+  },
+  "files": {},
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0007FFFF"
+    ],
+    "sram_l": [
+      "0x1FFF8000",
+      "0x1FFFFFFF"
+    ],
+    "sram_u": [
+      "0x20000000",
+      "0x20006FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x4007FFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/nxp/s32k144.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console LPUART1 (S32K144EVB OpenSDA)."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

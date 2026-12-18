@@ -1,0 +1,55 @@
+{
+  "name": "stc8h1k08",
+  "description": "UNFINISHED: STC STC8H1K08 (1T 8051, 8 KB flash, 256 B RAM + 1 KB xRAM, UART1, Timer 0/1, P1/P3): SDCC (mcs51) with FwLib_STC8 or the STC8H header, Renode stc8h1k08 platform",
+  "env_defaults": {
+    "SDCC_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${SDCC_BIN}/sdcc",
+    "cflags": [
+      "-mmcs51",
+      "--code-size",
+      "0x2000",
+      "--iram-size",
+      "256",
+      "--xram-size",
+      "0x400",
+      "-D__CONF_MCU_MODEL=MCU_MODEL_STC8H1K08",
+      "-D__CONF_FOSC=24000000UL"
+    ],
+    "cflags_post": [],
+    "objcopy": "${SDCC_BIN}/packihx",
+    "objdump": "",
+    "notes": "sdcc writes an Intel HEX (.ihx); load it with 'sysbus LoadHEX'. Use Timer 1 for the UART1 baud rate (S1ST2 = 0): the STC Timer 2, Timers 3/4, AUXR fast timers, IAP and the extended XDATA SFRs are not modelled."
+  },
+  "files": {
+    "header": "FwLib_STC8 include/fw_reg_stc8h.h"
+  },
+  "image": {
+    "base": "0x0000",
+    "notes": "sysbus LoadHEX of the .ihx; code space at 0, IRAM at 0x100000, xRAM at 0x200000, SFRs through 'system'"
+  },
+  "memory": {
+    "code": [
+      "0x0000",
+      "0x1FFF"
+    ],
+    "iram": [
+      "0x00",
+      "0xFF"
+    ],
+    "xram": [
+      "0x0000",
+      "0x03FF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/stc/stc8h1k08.repl",
+    "pc_command": "cpu PC",
+    "notes": "Tree MCS51 core and models: MCS51_System (Timer 0/1, interrupts, 24 MHz, 12 clocks per machine cycle), MCS51_Port P1/P3, MCS51_UART (UART1)."
+  },
+  "reference": {
+    "simulator": "SDCC's s51 simulator could run the same .ihx as a plain 8051; stc8h1k08/test/periph.c (UART1 RX IRQ, Timer 0 IRQ, P1.4, INT0)"
+  }
+}

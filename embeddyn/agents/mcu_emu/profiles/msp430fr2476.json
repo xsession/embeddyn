@@ -1,0 +1,53 @@
+{
+  "name": "msp430fr2476",
+  "description": "TI MSP430FR2476 (MSP430X 16 MHz, 64 KB FRAM, 8 KB SRAM, eUSCI_A0/A1/B0/B1, Timer_A0-A3, Timer_B0): msp430-elf GCC with the TI support files, Renode msp430fr2476 platform",
+  "env_defaults": {
+    "MSP430_GCC": "/opt/ti/msp430-gcc",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${MSP430_GCC}/bin/msp430-elf-gcc",
+    "cflags": [
+      "-mmcu=msp430fr2476",
+      "-Os",
+      "-g",
+      "-I${MSP430_GCC}/include",
+      "-L${MSP430_GCC}/include"
+    ],
+    "objcopy": "${MSP430_GCC}/bin/msp430-elf-objcopy",
+    "objdump": "${MSP430_GCC}/bin/msp430-elf-objdump"
+  },
+  "files": {
+    "header": "${MSP430_GCC}/include/msp430fr2476.h"
+  },
+  "image": {
+    "base": "0x00008000",
+    "notes": "reset vector at 0xFFFE"
+  },
+  "memory": {
+    "sram": [
+      "0x00002000",
+      "0x00003FFF"
+    ],
+    "fram": [
+      "0x00008000",
+      "0x0000FFFF"
+    ],
+    "fram2": [
+      "0x00010000",
+      "0x00017FFF"
+    ],
+    "peripherals": [
+      "0x00000000",
+      "0x00000FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/ti/msp430fr2476.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console eUSCI_A0. Same models as the MSP430FR2433 file."
+  },
+  "reference": {
+    "simulator": "none; checked with a hand-assembled test (eUSCI_A0 TX interrupt, TA0 CCR0 interrupt against emulated time)"
+  }
+}

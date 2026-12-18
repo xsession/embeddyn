@@ -1,0 +1,66 @@
+{
+  "name": "bl616",
+  "description": "Bouffalo Lab BL616 / BL618 (T-Head E907 RV32IMAFCP at 320 MHz, 320 KB OCRAM + 160 KB WRAM, XIP QSPI flash at 0xA0000000, UART0/1, GPIO0-34; Wi-Fi 6/BLE/802.15.4 not emulated): RISC-V GCC with bouffalo_sdk, Renode bl616 platform",
+  "env_defaults": {
+    "RISCV_BIN": "/usr/bin",
+    "BL_SDK_BASE": "/opt/bouffalo_sdk",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${RISCV_BIN}/riscv-none-elf-gcc",
+    "cflags": [
+      "-march=rv32imafc_zicsr_zifencei",
+      "-mabi=ilp32f",
+      "-Os",
+      "-g",
+      "-DBL616",
+      "-I${BL_SDK_BASE}/drivers/lhal/include",
+      "-I${BL_SDK_BASE}/drivers/lhal/include/arch/risc-v/t-head/Core/Include",
+      "-I${BL_SDK_BASE}/drivers/soc/bl616/std/include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "-nostartfiles",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${RISCV_BIN}/riscv-none-elf-objcopy",
+    "objdump": "${RISCV_BIN}/riscv-none-elf-objdump",
+    "notes": "The SDK start.S sets mtvec = handler | 3 (CLIC mode); the emulator has the CLIC at 0xE0800000 and the machine timer (1 MHz) at 0xE0004000/0xE000BFF8. Drivers that call romapi_* functions need the mask ROM, which is not available: build the lhal from source. The T-Head GCC -march=rv32imafcpzpsfoperand_xtheade907 code (P extension, xthead*) does not run; use a plain rv32imafc build."
+  },
+  "files": {
+    "header": "${BL_SDK_BASE}/drivers/soc/bl616/std/include/hardware/bl616.h"
+  },
+  "image": {
+    "base": "0xA0000000",
+    "notes": "load the ELF (XIP flash at 0xA0000000, RAM sections at 0x20FC0000/0x62FC0000); no boot ROM or boot header parsing"
+  },
+  "memory": {
+    "flash": [
+      "0xA0000000",
+      "0xA03FFFFF"
+    ],
+    "ocram": [
+      "0x20FC0000",
+      "0x2100FFFF"
+    ],
+    "wram": [
+      "0x21010000",
+      "0x21037FFF"
+    ],
+    "peripherals": [
+      "0x20000000",
+      "0x2007FFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/bouffalo/bl616.repl",
+    "pc_command": "cpu PC",
+    "notes": "CoreLocalInterruptController (CLIC, 0xE0800000) and CoreLevelInterruptor (machine timer 1 MHz) from the tree, BL602_UART for UART0/1 (40 MHz), new BL616_GLB (GPIO cfg registers 0x8C4+, set/clear 0xAEC/0xAF4, interrupts on CLIC 60). The rest of the GLB is storage; DMA, SPI, I2C, PWM, TIMER, USB, EMAC, SDH, PSRAM, flash controller, eFuse and power blocks are tags; radio not emulated; no mask ROM."
+  },
+  "reference": {
+    "simulator": "none; bl616/test/periph.c (UART0 TX + RX interrupt, GPIO27 set/clear, GPIO2 pull-up + falling-edge interrupt, machine timer 1 ms) written from bouffalo_sdk headers"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "name": "stm32n657x0",
+  "description": "UNFINISHED: ST STM32N657X0 (Cortex-M55 800 MHz, 4.2 MB SRAM, no on-chip flash; NPU, RCC, EXTI, XSPI and the boot ROM not modelled): GNU Arm toolchain with the cmsis-device-n6 headers, Renode stm32n657x0 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "CUBE": "/opt/STM32CubeN6"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m55",
+      "-mthumb",
+      "-mfloat-abi=soft",
+      "-Os",
+      "-g",
+      "-DSTM32N657xx",
+      "-I${CUBE}/Drivers/CMSIS/Device/ST/STM32N6xx/Include",
+      "-I${CUBE}/Drivers/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link the program into AXI SRAM (0x34000000 secure alias), as an FSBL."
+  },
+  "files": {
+    "header": "${CUBE}/Drivers/CMSIS/Device/ST/STM32N6xx/Include/stm32n657xx.h"
+  },
+  "image": {
+    "base": "0x34000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "axisram": [
+      "0x34000000",
+      "0x343BFFFF"
+    ],
+    "dtcm": [
+      "0x30000000",
+      "0x3001FFFF"
+    ],
+    "itcm": [
+      "0x10000000",
+      "0x1000FFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x5FFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/st/stm32n657x0.repl",
+    "pc_command": "cpu PC",
+    "notes": "Load the ELF, then 'cpu VectorTableOffset 0x34000000'. Peripherals are mapped at both the non-secure and the secure (+0x10000000) address. SysTick at HSI 64 MHz."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

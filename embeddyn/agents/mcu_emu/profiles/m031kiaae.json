@@ -1,0 +1,58 @@
+{
+  "name": "m031kiaae",
+  "description": "UNFINISHED: Nuvoton M031KIAAE (Cortex-M0 48 MHz, 512 KB flash, 96 KB SRAM, UART0-7): GNU Arm toolchain with the M031 BSP, Renode m031kiaae platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "M031BSP": "/opt/M031BSP"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0",
+      "-mthumb",
+      "-mfloat-abi=soft",
+      "-Os",
+      "-g",
+      "-I${M031BSP}/Library/Device/Nuvoton/M031/Include",
+      "-I${M031BSP}/Library/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the BSP GCC linker file."
+  },
+  "files": {},
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0007FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20017FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x400FFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/nuvoton/m031kiaae.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console UART0 (new NuMicro_UART model, needs a Renode build); timers and GPIO tagged."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

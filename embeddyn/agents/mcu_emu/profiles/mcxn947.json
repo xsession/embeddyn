@@ -1,0 +1,67 @@
+{
+  "name": "mcxn947",
+  "description": "NXP MCXN947 (2 x Cortex-M33 150 MHz, core 0 emulated; 2 MB flash, 416 KB SRAM + 96 KB SRAMX, LP_FLEXCOMM0-9 as LPUARTs, GPIO0-5, CTIMER0-4): GNU Arm toolchain with the MCUXpresso SDK (devices/MCXN947), Renode mcxn947 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "MCUX_SDK": "/opt/mcux-sdk",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m33",
+      "-mthumb",
+      "-mfloat-abi=hard",
+      "-mfpu=fpv5-sp-d16",
+      "-Os",
+      "-g",
+      "-DCPU_MCXN947VDF_cm33_core0",
+      "-I${MCUX_SDK}/devices/MCXN947",
+      "-I${MCUX_SDK}/devices/MCXN947/drivers",
+      "-I${MCUX_SDK}/CMSIS/Core/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Start-up gcc/startup_MCXN947_cm33_core0.S and gcc/MCXN947_cm33_core0_flash.ld (flash 0 768K for core 0, data 0x20000000 312K). Build without CMSE (non-secure peripheral aliases at 0x40000000); keep the reset clocks (SCG is storage)."
+  },
+  "files": {
+    "header": "${MCUX_SDK}/devices/MCXN947/MCXN947_cm33_core0.h"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; vector table at 0"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x001FFFFF"
+    ],
+    "sramx": [
+      "0x04000000",
+      "0x04017FFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20067FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x4011AFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/nxp/mcxn947.repl",
+    "pc_command": "cpu PC",
+    "notes": "NXP_LPUART at each LP_FLEXCOMM base (12 MHz) with a Python PSELID register at +0xFF8, NXP_RGPIO (GPIO0-5), LPC_CTimer (CTIMER0-4). Core 1, secure aliases, SCG/SYSCON/SPC/PORT (storage) and the other peripherals are not modelled."
+  },
+  "reference": {
+    "simulator": "none; mcx/test/mcx.c built for the MCXN947 (LP_FLEXCOMM4 UART, GPIO3 pin 2 out, GPIO1 pin 7 falling-edge IRQ, CTIMER0, SysTick)"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "name": "ch552t",
+  "description": "UNFINISHED: WCH CH552T (enhanced 1T 8051, 16 KB flash, 256 B RAM + 1 KB xRAM, UART0, Timer 0/1/2, P1/P3; USB not emulated): SDCC (mcs51) with a CH554/CH552 SFR header (ch554_sdcc), Renode ch552t platform",
+  "env_defaults": {
+    "SDCC_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${SDCC_BIN}/sdcc",
+    "cflags": [
+      "-mmcs51",
+      "--code-size",
+      "0x3800",
+      "--iram-size",
+      "256",
+      "--xram-size",
+      "0x400"
+    ],
+    "cflags_post": [],
+    "objcopy": "${SDCC_BIN}/packihx",
+    "objdump": "",
+    "notes": "sdcc writes an Intel HEX (.ihx); load it with 'sysbus LoadHEX'. The code ends at 0x3800 (the boot loader lives above). Timers count Fsys/12 (T2MOD fast clocks are not modelled); the clock set through SAFE_MOD/CLOCK_CFG is not followed (fixed 24 MHz)."
+  },
+  "files": {
+    "header": "ch554.h (SFR definitions for CH554/CH552, e.g. from ch554_sdcc)"
+  },
+  "image": {
+    "base": "0x0000",
+    "notes": "sysbus LoadHEX of the .ihx; code space at 0, IRAM at 0x100000, xRAM at 0x200000, SFRs through 'system'"
+  },
+  "memory": {
+    "code": [
+      "0x0000",
+      "0x3FFF"
+    ],
+    "iram": [
+      "0x00",
+      "0xFF"
+    ],
+    "xram": [
+      "0x0000",
+      "0x03FF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/wch/ch552t.repl",
+    "pc_command": "cpu PC",
+    "notes": "Tree MCS51 core and models: MCS51_System (Timer 0/1/2, interrupts, 24 MHz, 12 clocks per machine cycle), MCS51_Port P1/P3, MCS51_UART (UART0). UART1, USB, PWM, SPI, ADC, touch keys, flash programming are missing."
+  },
+  "reference": {
+    "simulator": "SDCC's s51 simulator could run the same .ihx as a plain 8052; ch552t/test/periph.c (UART0 RX IRQ, Timer 0/2 IRQs, P1.4, INT0)"
+  }
+}

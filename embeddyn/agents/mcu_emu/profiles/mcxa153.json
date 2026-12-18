@@ -1,0 +1,65 @@
+{
+  "name": "mcxa153",
+  "description": "NXP MCXA153 (Cortex-M33 96 MHz, 128 KB flash, 24 KB SRAM + 8 KB SRAMX, LPUART0-2, GPIO0-3, CTIMER0-2): GNU Arm toolchain with the MCUXpresso SDK (devices/MCXA153), Renode mcxa153 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "MCUX_SDK": "/opt/mcux-sdk",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m33+nofp",
+      "-mthumb",
+      "-Os",
+      "-g",
+      "-DCPU_MCXA153VLH",
+      "-I${MCUX_SDK}/devices/MCXA153",
+      "-I${MCUX_SDK}/devices/MCXA153/drivers",
+      "-I${MCUX_SDK}/CMSIS/Core/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Start-up gcc/startup_MCXA153.S and gcc/MCXA153_flash.ld of the SDK (flash 0 128K, data 0x20000000 24K, SRAMX 0x04000000 8K). Keep the reset clocks: SCG is storage in the emulator."
+  },
+  "files": {
+    "header": "${MCUX_SDK}/devices/MCXA153/MCXA153.h"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; vector table at 0"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0001FFFF"
+    ],
+    "sramx": [
+      "0x04000000",
+      "0x04001FFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20005FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x40105FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/nxp/mcxa153.repl",
+    "pc_command": "cpu PC",
+    "notes": "NXP_LPUART (LPUART0-2, 12 MHz), NXP_RGPIO (GPIO0-3 with ICR pin interrupts), LPC_CTimer (CTIMER0-2, 12 MHz). SCG0, MRCC/SYSCON, SPC0, PORT0-3 and FMU0 are storage; LPSPI, LPI2C, ADC, PWM, timers other than CTIMER and USB are tags."
+  },
+  "reference": {
+    "simulator": "none; mcx/test/mcx.c built for the MCXA153 (LPUART0, GPIO3 pin 12 out, GPIO1 pin 7 falling-edge IRQ, CTIMER0, SysTick)"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "name": "py32f002a",
+  "description": "Puya PY32F002A (Cortex-M0+ 24 MHz, 20 KB flash, 3 KB SRAM, USART1, TIM1, TIM16, GPIO A/B/F): GNU Arm toolchain with the PY32F0xx HAL/LL (CMSIS py32f002ax5.h), Renode py32f002a platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "PY32F0_SDK": "/opt/py32f0-template",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0plus",
+      "-mthumb",
+      "-Os",
+      "-g",
+      "-DPY32F002Ax5",
+      "-I${PY32F0_SDK}/Libraries/CMSIS/Device/PY32F0xx/Include",
+      "-I${PY32F0_SDK}/Libraries/CMSIS/Core/Include",
+      "-I${PY32F0_SDK}/Libraries/PY32F0xx_HAL_Driver/Inc",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Start-up startup_py32f002a.s and a linker script with FLASH 0x08000000 20K, RAM 0x20000000 3K (py32f0-template's Misc files)."
+  },
+  "files": {
+    "header": "${PY32F0_SDK}/Libraries/CMSIS/Device/PY32F0xx/Include/py32f002ax5.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; set cpu VectorTableOffset 0x08000000 (SystemInit moves the table to SRAM itself)"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x08004FFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20000BFF"
+    ],
+    "info": [
+      "0x1FFF0000",
+      "0x1FFF0FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x50001BFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/puya/py32f002a.repl",
+    "pc_command": "cpu PC",
+    "notes": "STM32_UART (USART1, F1 layout), STM32_GPIOPort (A, B, F; G0 layout), STM32_Timer (TIM1, TIM16), PY32F0_RCC (HSI by ICSCR.HSI_FS 4/8/16/22.12/24 MHz, drives SysTick and the timers). EXTI is a tag (its layout matches no tree model), flash interface and SYSCFG are storage; factory calibration bytes are zero."
+  },
+  "reference": {
+    "simulator": "none; py32f002a/test/periph.c (HSI 24 MHz, USART1, PB1, TIM1, SysTick) written from the CMSIS header and SVD"
+  }
+}

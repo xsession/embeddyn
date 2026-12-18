@@ -32,7 +32,7 @@ UARTS = {"PL011": (1, "W(U+0x2C)=0x70;W(U+0x30)=0x301"), "NS16550": (2, "W(U+0xC
          "SiLabs_USART_0": (16, "W(U+4)=1;W(U+0x14)=4"), "SiLabs_EUSART_2": (17, "W(U+4)=1;W(U+0x38)=4"),
          "RenesasRA6M5_SCI": (18, "*(volatile unsigned char*)(U+2)=0x30"),
          "XMC1_USIC": (19, "W(U+0xC)=3;W(U+0x34)=0x07070102;W(U+0x38)=0x400;W(U+0x40)=2"),
-         "W600_UART": (21, "W(U)=0xC3")}
+         "W600_UART": (21, "W(U)=0xC3"), "HC32F460_USART": (22, "W(U+0xC)=0x8"), "Ameba_UART": (23, "W(U+0xC)=0x3")}
 
 HELLO = r"""typedef volatile unsigned int R;
 #define W(a) (*(R*)(a))
@@ -73,6 +73,10 @@ static void put(char c){
   while(W(U+0x38)&0x80); W(U+0x80)=c;
 #elif MODE==21 /* WinnerMicro W600 UART: FIFO_STATUS TX count +0x1C, TX window +0x20 */
   while(W(U+0x1C)&0x3F); *(volatile unsigned char*)(U+0x20)=c;
+#elif MODE==22 /* HC32F460 USART: CR1.TE; SR.TXE b7, DR +4 */
+  while(!(W(U)&0x80)); W(U+4)=c;
+#elif MODE==23 /* Realtek Ameba UART: LCR 8 bits; LSR +0x14 THRE b5, RB_THR +0x24 */
+  while(!(W(U+0x14)&0x20)); W(U+0x24)=c;
 #endif
 }
 void start(void){ INIT; const char*s="OK\n"; while(*s) put(*s++); for(;;); }

@@ -1,0 +1,64 @@
+{
+  "name": "da14531",
+  "description": "Renesas (Dialog) DA14531 SmartBond TINY (Cortex-M0+ 16 MHz, 48 KB SysRAM, 32 KB OTP, UART/UART2, P0_0-P0_11; the BLE radio is not emulated): GNU Arm toolchain with SDK6, Renode da14531 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "SDK6": "/opt/renesas/sdk6",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0plus",
+      "-mthumb",
+      "-Os",
+      "-g",
+      "-D__DA14531__",
+      "-I${SDK6}/sdk/platform/include",
+      "-I${SDK6}/sdk/platform/arch",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "The image runs from SysRAM: link code at 0 (SysRAM remapped to 0 as the boot ROM leaves it) and data higher in SysRAM (0x07FC0000 alias). The boot ROM, OTP header processing and the BLE ROM functions are not present, so SDK6 BLE applications that call into the ROM cannot run."
+  },
+  "files": {
+    "header": "${SDK6}/sdk/platform/include/da14531.h"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF into SysRAM (0 = 0x07FC0000)"
+  },
+  "memory": {
+    "sysram": [
+      "0x07FC0000",
+      "0x07FCBFFF"
+    ],
+    "sysram_remap": [
+      "0x00000000",
+      "0x0000BFFF"
+    ],
+    "otp": [
+      "0x07F80000",
+      "0x07F87FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x50004FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/renesas/da14531.repl",
+    "pc_command": "cpu PC",
+    "notes": "UART/UART2 use the tree's NS16550 with 32-bit spacing (the DW APB extras USR/TFL/RFL/DLF are absent); P0 is the new DA14531_GPIO. CRG_TOP/CRG_AON are storage; timers, GPIO interrupts, SPI, I2C, ADC and the radio are tags."
+  },
+  "reference": {
+    "simulator": "none; da14531/test/periph.c (UART RX IRQ, P0_9 out, P0_5/P0_6 pulls, SysTick)"
+  }
+}

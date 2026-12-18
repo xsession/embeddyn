@@ -211,4 +211,218 @@ _HM3301 = {
     "hm3301": Case(values={"pm1": (123.0, 456.0), "pm25": (234.0, 567.0), "pm10": (345.0, 678.0)}),
 }
 
-CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102, **_MAX6675, **_MCP3008, **_PAJ7620, **_AS3935, **_INA3221, **_INA238, **_APDS9930, **_MAX17043, **_LM75A, **_HM3301}
+# --- adxl362 ----------------------------------------------------------------------------------------------------------
+_ADXL362 = {
+    # 4 mg per LSB at +-8 g; 0.065 degC per LSB
+    "adxl362": Case(tolerance={"acceleration_x": 0.004, "acceleration_y": 0.004, "acceleration_z": 0.004, "temperature": 0.065}),
+}
+
+# --- apds9306 ---------------------------------------------------------------------------------------------------------
+_APDS9306 = {
+    # one count is 0.17 lx at gain 3 and 100 ms; 18 bits reach 44589 lx
+    "apds9306": Case(tolerance={"illuminance": 0.18}, values={"illuminance": (1234.5, 30000)}),
+}
+
+# --- as5048a ----------------------------------------------------------------------------------------------------------
+_AS5048A = {
+    # 360/16384 deg per step
+    "as5048a": Case(tolerance={"angle": 0.022}),
+}
+
+# --- as726x -----------------------------------------------------------------------------------------------------------
+_AS7265X = {name: 0.03 for name in ("band_a", "band_b", "band_c", "band_d", "band_e", "band_f", "band_g", "band_h",
+                                     "band_i", "band_j", "band_k", "band_l", "band_r", "band_s", "band_t", "band_u")}
+_AS726X = {
+    # whole counts: 1/21.3 uW/cm2 at 16x and 36 x 2.8 ms
+    "as7263": Case(tolerance={"band610": 0.05, "band680": 0.05, "band730": 0.05, "band760": 0.05, "band810": 0.05,
+                              "band860": 0.05, "temperature": 1}),
+    # whole counts: 1/34.8 uW/cm2 at 16x and 59 x 2.8 ms
+    "as7265x": Case(tolerance=_AS7265X, seconds=3.0, settle=2.0),
+}
+
+# --- bh1745 -----------------------------------------------------------------------------------------------------------
+_BH1745 = {
+    # whole counts
+    "bh1745": Case(tolerance={"red": 1, "green": 1, "blue": 1, "clear": 1}),
+}
+
+# --- bno086 -----------------------------------------------------------------------------------------------------------
+_BNO086 = {
+    "bno086": Case(seconds=2.5, skip=("quaternion_i", "quaternion_j", "quaternion_k", "quaternion_real")),
+}
+
+# --- bq27441 ----------------------------------------------------------------------------------------------------------
+_BQ27441 = {
+    # 1 mV, 1 %, 1 mA and 0.1 K steps
+    "bq27441": Case(tolerance={"voltage": 0.002, "charge": 0.6, "current": 1, "temperature": 0.1}),
+}
+
+# --- hdc2080 ----------------------------------------------------------------------------------------------------------
+_HDC2080 = {
+    # 14 bits: 165/16384 degC and 100/16384 % per step
+    "hdc2080": Case(tolerance={"temperature": 0.011, "humidity": 0.007}),
+    "hdc2010": Case(tolerance={"temperature": 0.011, "humidity": 0.007}),
+}
+
+# --- isl29125 ---------------------------------------------------------------------------------------------------------
+_ISL29125 = {
+    # 10000 lx range, 16 bits: 0.153 lx per count; a new triple every 303 ms
+    "isl29125": Case(tolerance={"red": 0.16, "green": 0.16, "blue": 0.16}),
+}
+
+# --- ist8310 ----------------------------------------------------------------------------------------------------------
+_IST8310 = {
+    # 0.3 uT per LSB
+    "ist8310": Case(tolerance={"magnetic_field_x": 0.3, "magnetic_field_y": 0.3, "magnetic_field_z": 0.3}),
+}
+
+# --- kx134 ------------------------------------------------------------------------------------------------------------
+_KX134 = {
+    # 1/512 g per LSB at +-64 g
+    "kx134": Case(tolerance={"acceleration_x": 0.002, "acceleration_y": 0.002, "acceleration_z": 0.002}),
+}
+
+# --- lc709203f --------------------------------------------------------------------------------------------------------
+_LC709203F = {
+    # 1 mV, 0.1 % and 0.1 K steps
+    "lc709203f": Case(tolerance={"voltage": 0.002, "charge": 0.1, "temperature": 0.1}),
+}
+
+# --- lsm6dsv16x -------------------------------------------------------------------------------------------------------
+_LSM6DSV16X = {
+    # 0.488 mg at +-16 g, 70 mdeg/s at +-2000 deg/s, 1/256 degC
+    "lsm6dsv16x": Case(tolerance={"acceleration_x": 0.0005, "acceleration_y": 0.0005, "acceleration_z": 0.0005,
+                                  "angular_rate_x": 0.07, "angular_rate_y": 0.07, "angular_rate_z": 0.07, "temperature": 0.004}),
+}
+
+# --- max30101 ---------------------------------------------------------------------------------------------------------
+_MAX30101 = {
+    # whole counts at 18 bits; the die temperature in sixteenths, truncated
+    "max30101": Case(tolerance={"red": 1, "infrared": 1, "temperature": 0.0625}),
+}
+
+# --- mmc5983ma --------------------------------------------------------------------------------------------------------
+_MMC5983MA = {
+    # 18 bits: 100/16384 uT per count
+    "mmc5983ma": Case(tolerance={"magnetic_field_x": 0.007, "magnetic_field_y": 0.007, "magnetic_field_z": 0.007}),
+}
+
+# --- mpu6500 ----------------------------------------------------------------------------------------------------------
+_MPU6500_STEPS = {"acceleration_x": 0.0005, "acceleration_y": 0.0005, "acceleration_z": 0.0005,     # 1/2048 g at +-16 g
+          "angular_rate_x": 0.061, "angular_rate_y": 0.061, "angular_rate_z": 0.061,         # 1/16.4 deg/s at +-2000
+          "temperature": 0.0031}                                                             # 1/326.8 degC
+_MPU6500 = {
+    "mpu6500": Case(tolerance=_MPU6500_STEPS),
+    "icm20602": Case(tolerance=_MPU6500_STEPS),
+    "icm20689": Case(tolerance=_MPU6500_STEPS),
+}
+
+# --- ms58xx -----------------------------------------------------------------------------------------------------------
+_MS58XX = {
+    # one digit of the compensated pressure (0.1 / 0.01 mbar), one of the temperature 0.01 degC, plus the rounding of the
+    # integer compensation
+    "ms5837_30ba": Case(tolerance={"pressure": 0.2, "temperature": 0.02}),
+    "ms5837_02ba": Case(tolerance={"pressure": 0.02, "temperature": 0.02}),
+    "ms5803_14ba": Case(tolerance={"pressure": 0.2, "temperature": 0.02}),
+}
+
+# --- mt6701 -----------------------------------------------------------------------------------------------------------
+_MT6701 = {
+    # 360/16384 deg per step
+    "mt6701": Case(tolerance={"angle": 0.022}),
+}
+
+# --- pcf8591 ----------------------------------------------------------------------------------------------------------
+_PCF8591 = {
+    # one step is 5 V / 256, and the converter truncates
+    "pcf8591": Case(tolerance={"voltage0": 0.0196, "voltage1": 0.0196, "voltage2": 0.0196, "voltage3": 0.0196}),
+}
+
+# --- sc7a20 -----------------------------------------------------------------------------------------------------------
+_SC7A20 = {
+    # 2 mg per digit at +-4 g, high resolution; +-4 g is the setting, so the values stay inside it
+    "sc7a20": Case(tolerance={"acceleration_x": 0.002, "acceleration_y": 0.002, "acceleration_z": 0.002},
+                   values={"acceleration_x": (0.95, -2.5), "acceleration_y": (-1.25, 3.1), "acceleration_z": (1.03, -0.4)}),
+}
+
+# --- tmp1075 ----------------------------------------------------------------------------------------------------------
+_TMP1075 = {
+    # one step is 0.0625 degC
+    "tmp1075": Case(tolerance={"temperature": 0.0625}),
+}
+
+# --- veml6030 ---------------------------------------------------------------------------------------------------------
+_VEML6030 = {
+    # one count is 0.5376 lx at gain 1/8 and 100 ms; 65535 counts are 35232 lx, the most this setting reads
+    "veml6030": Case(tolerance={"illuminance": 0.54}, values={"illuminance": (1234.5, 30000)}, skip=()),
+}
+
+# --- ad7705 -----------------------------------------------------------------------------------------------------------
+# bipolar, gain 1, VREF 2.5 V: one code is 2 * VREF / 2^16 = 76 uV and the code is a floor; the bench firmware prints volts
+# with 4 digits after the point (another 100 uV of truncation), so the step of what can be read is the sum.
+AD7705_STEP = 5.0 / 65536 + 0.0001
+
+_AD7705 = {
+    "ad7705": Case(tolerance={"input1": AD7705_STEP, "input2": AD7705_STEP}),
+}
+
+# --- ade7953 ----------------------------------------------------------------------------------------------------------
+# rms: one code is 39 nV, the bench prints 0.1 mV steps; frequency: the period register counts 223 kHz periods, so the
+# frequency is off by up to f^2 / (2 * 223 kHz) = 0.0098 Hz at 66 Hz; angle: half an ANGLE LSB (0.053 deg at 66 Hz) plus
+# the frequency error over 180 deg (0.027 deg)
+_ADE7953 = {
+    "ade7953": Case(tolerance={"voltage": 0.0001, "current_a": 0.0001, "current_b": 0.0001,
+                               "angle_a": 0.081, "angle_b": 0.081, "frequency": 0.0099}, skip=()),
+}
+
+# --- ads1220 ----------------------------------------------------------------------------------------------------------
+# the driver measures AINx against AVSS with the internal 2.048 V reference at gain 1, so the settings stay below 2.048 V;
+# one code is 2.048 V / 2^23 (0.24 uV), below the 4 digits the bench firmware prints (0.1 mV)
+ADS1220_STEP = 0.0001
+
+_ADS1220 = {
+    "ads1220": Case(values={"input0": (0.35, 1.62), "input1": (0.71, 1.93), "input2": (0.12, 1.08), "input3": (1.27, 0.46)},
+                    tolerance={"input0": ADS1220_STEP, "input1": ADS1220_STEP, "input2": ADS1220_STEP, "input3": ADS1220_STEP,
+                               "temperature": 0.03125}),
+}
+
+# --- ads1256 ----------------------------------------------------------------------------------------------------------
+# one code is 0.6 uV at VREF 2.5 V and PGA 1; the bench firmware prints 4 digits after the point (0.1 mV)
+ADS1256_STEP = 0.0001
+
+_ADS1256 = {
+    "ads1256": Case(tolerance={f"input{n}": ADS1256_STEP for n in range(8)}),
+}
+
+# --- ads1292r ---------------------------------------------------------------------------------------------------------
+# one code is 0.29 uV at 2.42 V and gain 1; the bench firmware prints 4 digits after the point (0.1 mV)
+ADS1292R_STEP = 0.0001
+
+_ADS1292R = {
+    "ads1292r": Case(tolerance={"channel1": ADS1292R_STEP, "channel2": ADS1292R_STEP}, skip=()),
+}
+
+# --- atm90e32 ---------------------------------------------------------------------------------------------------------
+# register resolution (tables 14, 13, 15) plus the 4-digit print: 0.01 V, 0.001 A, 0.001 PF, 0.01 Hz, 1 degC
+_ATM90E32 = {
+    "atm90e32": Case(tolerance={"voltage_a": 0.0051, "voltage_b": 0.0051, "voltage_c": 0.0051,
+                                "current_a": 0.00051, "current_b": 0.00051, "current_c": 0.00051,
+                                "power_factor_a": 0.00051, "power_factor_b": 0.00051, "power_factor_c": 0.00051,
+                                "frequency": 0.0051, "temperature": 0.51}, skip=()),
+}
+
+# --- chirp ------------------------------------------------------------------------------------------------------------
+_CHIRP = {
+    # whole counts and tenths of a degree in the registers; light below 65535 (that value means a timer overflow)
+    "chirp": Case(values={"capacitance": (318, 655), "light": (4210, 31877)},
+                  tolerance={"capacitance": 0.5, "temperature": 0.05, "light": 0.5}),
+}
+
+# --- mcp3208 ----------------------------------------------------------------------------------------------------------
+MCP3208_LSB = 5.0 / 4096                       # one step at VREF = 5 V; the code is the floor of 4096 * VIN / VREF
+
+_MCP3208 = {
+    "mcp3208": Case(tolerance={f"channel{n}": MCP3208_LSB for n in range(8)}),
+}
+
+CASES: dict[str, Case] = {**_PRESSURE, **_TEMPERATURE, **_MOTION, **_DISTANCE, **_LIGHT, **_TMP102, **_MAX6675, **_MCP3008, **_PAJ7620, **_AS3935, **_INA3221, **_INA238, **_APDS9930, **_MAX17043, **_LM75A, **_HM3301, **_ADXL362, **_APDS9306, **_AS5048A, **_AS726X, **_BH1745, **_BNO086, **_BQ27441, **_HDC2080, **_ISL29125, **_IST8310, **_KX134, **_LC709203F, **_LSM6DSV16X, **_MAX30101, **_MMC5983MA, **_MPU6500, **_MS58XX, **_MT6701, **_PCF8591, **_SC7A20, **_TMP1075, **_VEML6030, **_AD7705, **_ADE7953, **_ADS1220, **_ADS1256, **_ADS1292R, **_ATM90E32, **_CHIRP, **_MCP3208}

@@ -1,0 +1,66 @@
+{
+  "name": "bk7231n",
+  "description": "Beken BK7231N (ARM968E-S ARMv5TE at 120 MHz, emulated with the arm946e-s core type; 2 MB flash, 192 KB SRAM + TCM, UART1/2, ICU; Wi-Fi/BLE not emulated): Arm GCC (-mcpu=arm968e-s) with the Beken BK7231N SDK, Renode bk7231n platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "BK7231N_SDK": "/opt/bk7231n_os",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=arm968e-s",
+      "-marm",
+      "-mthumb-interwork",
+      "-Os",
+      "-g",
+      "-I${BK7231N_SDK}/beken378/driver/include",
+      "-I${BK7231N_SDK}/beken378/common",
+      "-I${BK7231N_SDK}/beken378/app/config",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "-nostartfiles",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "The CPU sees flash without the 2-byte-per-32 CRC that the flash file holds: load the ELF (or a CRC-stripped binary). SDK apps link at 0x10000 behind the boot loader: load the app ELF and put a branch to its vectors at 0, or link bare-metal tests at 0. Interrupts: ICU 0x00802000 (enable 0x40, global 0x44, status 0x4C) drives the core IRQ/FIQ lines."
+  },
+  "files": {
+    "header": "${BK7231N_SDK}/beken378/driver/icu/icu.h"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; exception vectors at the image start"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x001FFFFF"
+    ],
+    "tcm": [
+      "0x003F0000",
+      "0x003FFFFF"
+    ],
+    "sram": [
+      "0x00400000",
+      "0x0042FFFF"
+    ],
+    "peripherals": [
+      "0x00800000",
+      "0x00809FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/beken/bk7231n.repl",
+    "pc_command": "cpu PC",
+    "notes": "New BK7231_ICU (IRQ/FIQ) and BK7231_UART (UART1 ICU bit 0, UART2 bit 1). System control is storage; GPIO, timers/PWM, SPI, I2C, SARADC, WDT, flash controller and DMA are tags; Wi-Fi/BLE not emulated."
+  },
+  "reference": {
+    "simulator": "none; bk7231n/test/bk.c + start.S (UART1 TX, RX interrupt through the ICU) written from the SDK headers"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "name": "gd32f303cc",
+  "description": "GigaDevice GD32F303CC (Cortex-M4F 120 MHz, 256 KB flash, 48 KB SRAM, USART0-2, TIMER0-6, GPIO A-D on LQFP48): GNU Arm toolchain with the GD32F30x firmware library, Renode gd32f303cc platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "GD32F30X_FW": "/opt/GD32F30x_Firmware_Library",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfloat-abi=hard",
+      "-mfpu=fpv4-sp-d16",
+      "-Os",
+      "-g",
+      "-DGD32F30X_HD",
+      "-DUSE_STDPERIPH_DRIVER",
+      "-I${GD32F30X_FW}/Firmware/CMSIS/GD/GD32F30x/Include",
+      "-I${GD32F30X_FW}/Firmware/CMSIS",
+      "-I${GD32F30X_FW}/Firmware/GD32F30x_standard_peripheral/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Start-up and linker script from the GD32F30x firmware library (startup_gd32f30x_hd.s, GD32F30x_HD linker file; flash 0x08000000 256K, RAM 0x20000000 48K)."
+  },
+  "files": {
+    "header": "${GD32F30X_FW}/Firmware/CMSIS/GD/GD32F30x/Include/gd32f30x.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; the vector table is at 0x08000000 (set cpu VectorTableOffset 0x08000000)"
+  },
+  "memory": {
+    "flash": [
+      "0x08000000",
+      "0x0803FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x2000BFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x40023FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/gd/gd32f303cc.repl",
+    "pc_command": "cpu PC",
+    "notes": "STM32F1 models: STM32_UART (USART0-2), STM32F1GPIOPort + STM32F1AFIO + STM32F4_EXTI, STM32_Timer (TIMER0-6), STM32F1_RCC as RCU (PLL multipliers up to x16; GD's bits 27/29-30 are not modelled), STM32F1_FlashController (2 KB pages). PMU_CS reads HDRF|HDSRF for the 120 MHz SystemInit. DMA, ADC, SPI, I2C, USB, CAN, RTC are tags."
+  },
+  "reference": {
+    "simulator": "none; gd32f303cc/test/periph.c (RCU 120 MHz, USART0, PC13, TIMER1, SysTick, EXTI0) written from the firmware library headers"
+  }
+}

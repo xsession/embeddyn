@@ -1,0 +1,72 @@
+{
+  "name": "s32k344",
+  "description": "NXP S32K344 (Cortex-M7 160 MHz lockstep, 4 MB program flash at 0x00400000, 128 KB data flash, 64 KB ITCM, 128 KB DTCM, 320 KB SRAM, LPUART0-15, SIUL2, STM0/1, SWT0): GNU Arm toolchain with NXP RTD or Zephyr, Renode s32k344 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "S32K3_RTD": "/opt/nxp/S32K3_RTD",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m7",
+      "-mthumb",
+      "-mfloat-abi=hard",
+      "-mfpu=fpv5-sp-d16",
+      "-Os",
+      "-g",
+      "-DS32K344",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "The image starts at 0x00400000 (the IVT/boot header of the real part is not checked by the emulator); set the vector table with 'cpu VectorTableOffset 0x00400000'. Keep the reset clocks: MC_CGM/PLLDIG/FIRC are tags."
+  },
+  "files": {
+    "header": "S32K344.h (from the NXP S32K3 RTD BaseNXP header folder)"
+  },
+  "image": {
+    "base": "0x00400000",
+    "notes": "load the ELF; vector table at 0x00400000"
+  },
+  "memory": {
+    "itcm": [
+      "0x00000000",
+      "0x0000FFFF"
+    ],
+    "program_flash": [
+      "0x00400000",
+      "0x007FFFFF"
+    ],
+    "data_flash": [
+      "0x10000000",
+      "0x1001FFFF"
+    ],
+    "dtcm": [
+      "0x20000000",
+      "0x2001FFFF"
+    ],
+    "sram": [
+      "0x20400000",
+      "0x2044FFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x404FFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/nxp/s32k344.repl",
+    "pc_command": "cpu PC",
+    "notes": "Tree models of the S32K3 family (the S32K388 file): NXP_LPUART x16, S32K3XX SIUL2/STM/SWT, S32KXX MC_ME. MSCM is storage (one core, interrupts go straight to the NVIC). STM channels are one-shot."
+  },
+  "reference": {
+    "simulator": "none; s32k344/test/periph.c (LPUART0 TX/RX IRQ, SIUL2 pads 29/3, STM0 ch0 IRQ, SysTick)"
+  }
+}

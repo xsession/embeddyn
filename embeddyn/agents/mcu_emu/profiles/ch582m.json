@@ -1,0 +1,65 @@
+{
+  "name": "ch582m",
+  "description": "WCH CH582M (QingKe V4A RV32IMAC, up to 80 MHz, 448 KB flash + 32 KB data flash, 32 KB SRAM, UART0-3, GPIO PA/PB; BLE not emulated): RISC-V GCC with the CH58x EVT StdPeriphDriver (CH583SFR.h), Renode ch582m platform",
+  "env_defaults": {
+    "RISCV_BIN": "/usr/bin",
+    "CH58X_EVT": "/opt/ch583/EVT/EXAM/SRC",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${RISCV_BIN}/riscv-none-elf-gcc",
+    "cflags": [
+      "-march=rv32imac_zicsr",
+      "-mabi=ilp32",
+      "-msmall-data-limit=8",
+      "-Os",
+      "-g",
+      "-I${CH58X_EVT}/StdPeriphDriver/inc",
+      "-I${CH58X_EVT}/RVMSIS",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "-nostartfiles",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${RISCV_BIN}/riscv-none-elf-objcopy",
+    "objdump": "${RISCV_BIN}/riscv-none-elf-objdump",
+    "notes": "Start-up startup_CH583.S and Ld/Link.ld of the EVT (FLASH 0 448K, RAM 0x20000000 32K). Use __attribute__((interrupt(\"machine\"))) handlers (no HPE stacking in the emulator); BLE library code cannot run."
+  },
+  "files": {
+    "header": "${CH58X_EVT}/StdPeriphDriver/inc/CH583SFR.h"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; reset at 0"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0006FFFF"
+    ],
+    "data_flash": [
+      "0x00070000",
+      "0x00077FFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20007FFF"
+    ],
+    "peripherals": [
+      "0x40001000",
+      "0x40008FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/wch/ch582m.repl",
+    "pc_command": "cpu PC",
+    "notes": "Models CH58x_UART (UART0-3, CH58x byte register layout), CH58x_GPIO (PA 16 pins, PB 24 pins); WCH_PFIC and WCH_SysTick (60 MHz) from the tree. SYS block and flash controller are storage; timers, SPI, I2C, PWM, USB tags; BLE not emulated."
+  },
+  "reference": {
+    "simulator": "none; ch582m/test/periph.c (UART1 TX + RX interrupt, PA8 from SysTick, PB4 pull-up) written from CH583SFR.h"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "name": "max32690",
+  "description": "Analog Devices MAX32690 (Cortex-M4F 120 MHz, 3 MB flash, 1 MB SRAM; BLE not modelled): GNU Arm toolchain with the MSDK, Renode max32690 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "MSDK": "/opt/msdk"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfpu=fpv4-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DTARGET=MAX32690",
+      "-I${MSDK}/Libraries/CMSIS/Device/Maxim/MAX32690/Include",
+      "-I${MSDK}/Libraries/CMSIS/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with max32690.ld of the MSDK."
+  },
+  "files": {
+    "header": "${MSDK}/Libraries/CMSIS/Device/Maxim/MAX32690/Include/max32690.h"
+  },
+  "image": {
+    "base": "0x10000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x10000000",
+      "0x1033FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x2011FFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x400FFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/maxim/max32690.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console UART0 (cpu runs from 0x10000000: set the vector table offset there after LoadELF). The GCR clock model has the MAX32650 oscillator table: select IPO (SYSCLK_SEL=4) as SystemInit does."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "name": "efm32gg11b820f2048",
+  "description": "Silicon Labs EFM32GG11B820F2048 (Cortex-M4F 72 MHz, 2 MB flash, 512 KB SRAM): GNU Arm toolchain with the Gecko SDK device headers, Renode efm32gg11b820f2048 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "GECKO_SDK": "/opt/gecko_sdk"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfpu=fpv4-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DEFM32GG11B820F2048GL192",
+      "-I${GECKO_SDK}/platform/Device/SiliconLabs/EFM32GG11B/Include",
+      "-I${GECKO_SDK}/platform/CMSIS/Core/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the Gecko SDK GCC linker file of the part."
+  },
+  "files": {},
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x001FFFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x2007FFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x400FFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/silabs/efm32gg11b820f2048.repl",
+    "pc_command": "cpu PC",
+    "notes": "USART0-5, UART0/1 (EFM32_UART: one TX interrupt per write), LEUART0/1; timers and the rest tagged."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

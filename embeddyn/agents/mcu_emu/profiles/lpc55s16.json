@@ -1,0 +1,67 @@
+{
+  "name": "lpc55s16",
+  "description": "NXP LPC55S16 (Cortex-M33 150 MHz, 256 KB flash, 96 KB SRAM; uses the LPC55S69 models): GNU Arm toolchain with the MCUXpresso SDK device headers, Renode lpc55s16 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "MCUX_SDK": "/opt/mcux-sdk"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m33",
+      "-mthumb",
+      "-mfpu=fpv5-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-I${MCUX_SDK}/devices",
+      "-I${MCUX_SDK}/CMSIS/Core/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the SDK linker file of the part."
+  },
+  "files": {},
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0003FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x2000FFFF"
+    ],
+    "usb_sram": [
+      "0x20010000",
+      "0x20013FFF"
+    ],
+    "sramx": [
+      "0x04000000",
+      "0x04003FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x400FFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/nxp/lpc55s16.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console FLEXCOMM0 (usart0); cpu name cpu0."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "name": "hc32f460",
+  "description": "HDSC/XHSC HC32F460xE (Cortex-M4F 200 MHz, 512 KB flash, 188 KB SRAM + 4 KB retention SRAM, USART1-4, PORT A-E/H, INTC with selectable NVIC sources): GNU Arm toolchain with the HC32F460 DDL, Renode hc32f460 platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "HC32F460_DDL": "/opt/hc32f460_ddl",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfloat-abi=hard",
+      "-mfpu=fpv4-sp-d16",
+      "-Os",
+      "-g",
+      "-DHC32F460",
+      "-DUSE_DEVICE_DRIVER_LIB",
+      "-I${HC32F460_DDL}/drivers/cmsis/Device/HDSC/hc32f46x/Include",
+      "-I${HC32F460_DDL}/drivers/cmsis/Include",
+      "-I${HC32F460_DDL}/drivers/hc32_ddl/inc",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Start-up startup_hc32f460.S and the DDL's linker script (FLASH 0x00000000 512K with the ICG words at 0x400, RAM 0x1FFF8000 188K, RET_RAM 0x200F0000 4K)."
+  },
+  "files": {
+    "header": "${HC32F460_DDL}/drivers/cmsis/Device/HDSC/hc32f46x/Include/hc32f460.h"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; the vector table is at 0"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0007FFFF"
+    ],
+    "otp": [
+      "0x03000C00",
+      "0x03000FFF"
+    ],
+    "sram": [
+      "0x1FFF8000",
+      "0x20026FFF"
+    ],
+    "ret_sram": [
+      "0x200F0000",
+      "0x200F0FFF"
+    ],
+    "peripherals": [
+      "0x40008000",
+      "0x400FFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/hdsc/hc32f460.repl",
+    "pc_command": "cpu PC",
+    "notes": "Models HC32F460_INTC (SEL0-127 source routing, VSSEL shared vectors, EIRQ0-15 edge/level), HC32F460_PORT (one block, GPIO 16*port+pin, H = 80..82; outputs 96-111 = EIRQ lines), HC32F460_USART (EI/RI/TI/TCI outputs to INTC sources 278+5n...), HC32F460_SYSREG (CKSWR/PLLCFGR/SCFGR -> SysTick, oscillators stable at once). Timers, ADC, DMA, SPI, I2C, CAN, USB are tags; EFM, MSTP, SRAMC storage."
+  },
+  "reference": {
+    "simulator": "none; hc32f460/test/periph.c (MPLL 168 MHz, USART1 RX through INTC SEL0, PA0, PB1 EIRQ1, SysTick) written from the DDL headers"
+  }
+}

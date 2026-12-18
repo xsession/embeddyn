@@ -1,0 +1,68 @@
+{
+  "name": "ln882h",
+  "description": "Lightning Semiconductor LN882H (Cortex-M4F at 160 MHz, 296 KB SRAM, 2 MB flash through the cache at 0x10000000, UART0-2; Wi-Fi/BLE not emulated): Arm GCC with the LN882H SDK, Renode ln882h platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "LN882H_SDK": "/opt/ln882h_sdk",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfloat-abi=hard",
+      "-mfpu=fpv4-sp-d16",
+      "-Os",
+      "-g",
+      "-DLN882H",
+      "-I${LN882H_SDK}/mcu/ln882h",
+      "-I${LN882H_SDK}/mcu/driver_ln882h",
+      "-I${LN882H_SDK}/mcu/driver_ln882h/hal",
+      "-I${LN882H_SDK}/mcu/driver_ln882h/reg",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "SDK images link at 0x10007100 (after the boot loader and partition table); load the ELF and set VectorTableOffset to its vector table. The boot ROM is not available. SystemInit's clock and flash-cache set-up writes go to storage."
+  },
+  "files": {
+    "header": "${LN882H_SDK}/mcu/ln882h/ln882h.h"
+  },
+  "image": {
+    "base": "0x10000000",
+    "notes": "load the ELF; set VectorTableOffset to its vector table"
+  },
+  "memory": {
+    "rom": [
+      "0x00000000",
+      "0x0001FFFF"
+    ],
+    "flash": [
+      "0x10000000",
+      "0x101FFFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20051FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x4043FFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/lightning/ln882h.repl",
+    "pc_command": "cpu PC",
+    "notes": "Tree NVIC (SysTick 160 MHz) and STM32F7_USART for UART0-2 (same register layout; 40 MHz APB0). GPIO, timers, WDT, PWM, SPI, I2C, I2S, ADC, DMA, QSPI/cache, AES, TRNG, RTC are tags; system control is storage; Wi-Fi/BLE not emulated."
+  },
+  "reference": {
+    "simulator": "none; ln882h/test/ln.c (UART0 TX, RXNE interrupt, SysTick) written from the SDK headers"
+  }
+}

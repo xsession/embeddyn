@@ -1,0 +1,65 @@
+{
+  "name": "rtl8710bx",
+  "description": "Realtek RTL8710BX (AmebaZ, Cortex-M4F at 62.5 MHz, 256 KB SRAM, XIP SPI flash at 0x08000000, UART0/1 + LOG_UART; Wi-Fi not emulated): Arm GCC with the AmebaZ SDK, Renode rtl8710bx platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "AMEBAZ_SDK": "/opt/amebaz_sdk",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m4",
+      "-mthumb",
+      "-mfloat-abi=hard",
+      "-mfpu=fpv4-sp-d16",
+      "-Os",
+      "-g",
+      "-I${AMEBAZ_SDK}/component/soc/realtek/8711b/fwlib/include",
+      "-I${AMEBAZ_SDK}/component/soc/realtek/8711b/cmsis",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "The SDK image (rlx8711B-symbol-v02-img2_xip1.ld) links against mask-ROM symbols and boots through the ROM; the emulator has no ROM contents, so only bare-metal images with their own vector table run (set cpu VectorTableOffset to the table, e.g. 0x08000000). UART character I/O: LSR 0x14 THRE b5, RB_THR 0x24."
+  },
+  "files": {
+    "header": "${AMEBAZ_SDK}/component/soc/realtek/8711b/fwlib/include/hal_platform.h"
+  },
+  "image": {
+    "base": "0x08000000",
+    "notes": "load the ELF; set VectorTableOffset to its vector table"
+  },
+  "memory": {
+    "rom": [
+      "0x00000000",
+      "0x0007FFFF"
+    ],
+    "flash": [
+      "0x08000000",
+      "0x081FFFFF"
+    ],
+    "sram": [
+      "0x10000000",
+      "0x1003FFFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x400C2FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/realtek/rtl8710bx.repl",
+    "pc_command": "cpu PC",
+    "notes": "Tree NVIC (SysTick 62.5 MHz), new Ameba_UART (UART0 0x40040000 IRQ 8, UART1 0x40040400 IRQ 10, LOG_UART 0x40003000 IRQ 28). System control is storage; GPIO, timers, SPI, I2C, flash controller, GDMA, I2S, crypto, ADC, RTC, SDIO and Wi-Fi are tags; mask ROM empty."
+  },
+  "reference": {
+    "simulator": "none; ameba/test/ameba.c (LOG_UART TX, RX interrupt, SysTick) written from the SDK headers"
+  }
+}

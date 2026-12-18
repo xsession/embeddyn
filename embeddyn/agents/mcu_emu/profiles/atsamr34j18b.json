@@ -1,0 +1,62 @@
+{
+  "name": "atsamr34j18b",
+  "description": "UNFINISHED: Microchip ATSAMR34J18B (Cortex-M0+ 48 MHz SAML21 core + SX1276 LoRa die, 256 KB flash, 40 KB SRAM): GNU Arm toolchain with the SAMR34 device headers, Renode atsamr34j18b platform",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "CMSIS_PACK": "/opt/Microchip_DFP"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m0plus",
+      "-mthumb",
+      "-mfloat-abi=soft",
+      "-Os",
+      "-g",
+      "-D__SAMR34J18B__",
+      "-I${CMSIS_PACK}/samr34/include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with samr34j18b_flash.ld."
+  },
+  "files": {},
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0003FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20007FFF"
+    ],
+    "lpram": [
+      "0x30000000",
+      "0x30001FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x42FFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/microchip/atsamr34j18b.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console SERCOM0. The LoRa die is the SX127x model on SERCOM4 SPI (PB31 NSS, PB15 RESET). TC/TCC/RTC/EIC tagged (no L21-layout models)."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "name": "efr32bg22c224f512",
+  "description": "Silicon Labs EFR32BG22C224F512 (Cortex-M33 76.8 MHz, 512 KB flash, 32 KB SRAM; radio not modelled): GNU Arm toolchain with the Gecko SDK device headers, Renode efr32bg22c224f512 platform (EFR32xG22 models)",
+  "env_defaults": {
+    "ARM_BIN": "/usr/bin",
+    "RENODE_ROOT": "/opt/renode",
+    "GECKO_SDK": "/opt/gecko_sdk"
+  },
+  "toolchain": {
+    "cc": "${ARM_BIN}/arm-none-eabi-gcc",
+    "cflags": [
+      "-mcpu=cortex-m33",
+      "-mthumb",
+      "-mfpu=fpv5-sp-d16",
+      "-mfloat-abi=hard",
+      "-Os",
+      "-g",
+      "-DEFR32BG22C224F512IM40",
+      "-I${GECKO_SDK}/platform/Device/SiliconLabs/EFR32BG22/Include",
+      "-I${GECKO_SDK}/platform/CMSIS/Core/Include",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${ARM_BIN}/arm-none-eabi-objcopy",
+    "objdump": "${ARM_BIN}/arm-none-eabi-objdump",
+    "notes": "Link with the Gecko SDK GCC linker file of the part."
+  },
+  "files": {},
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; the vector table is at the image base"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0007FFFF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20007FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x4FFFFFFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/silabs/efr32bg22c224f512.repl",
+    "pc_command": "cpu PC",
+    "notes": "Console USART0. DEVINFO reports the EFR32MG22 family (the model has no BG22 family code)."
+  },
+  "reference": {
+    "simulator": "none; checked with a register-level test program (UART interrupt, SysTick against emulated time, timer interrupt where modelled)"
+  }
+}

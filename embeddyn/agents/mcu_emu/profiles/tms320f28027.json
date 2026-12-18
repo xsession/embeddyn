@@ -1,0 +1,53 @@
+{
+  "name": "tms320f28027",
+  "description": "UNFINISHED: TI TMS320F28027 Piccolo (C28x 60 MHz, 32K x 16 (64 KB) flash, 12 KB SARAM, SCI-A, SPI-A, I2C, ePWM1-4, ADC; GPIO pin mux is the F2806x one): TI C2000 code generation tools with C2000Ware f2802x headers, Renode tms320f28027 platform",
+  "env_defaults": {
+    "C2000_CGT": "/opt/ti/ti-cgt-c2000",
+    "C2000WARE": "/opt/ti/C2000Ware",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${C2000_CGT}/bin/cl2000",
+    "cflags": [
+      "-v28",
+      "-ml",
+      "-mt",
+      "-O1",
+      "-I${C2000_CGT}/include",
+      "-I${C2000WARE}/device_support/f2802x/common/include",
+      "-I${C2000WARE}/device_support/f2802x/headers/include"
+    ],
+    "notes": "Link with F28027.cmd and F2802x_Headers_nonBIOS.cmd, rts2800_ml.lib, --stack_size=0x200 (RAMM0 limit)."
+  },
+  "files": {},
+  "image": {
+    "base": "0x003F7FF6",
+    "notes": "TI COFF out file: 'cpu LoadTIProgram @file false', then 'machine Reset' (boot through the generated boot ROM to the flash entry)"
+  },
+  "memory": {
+    "m0m1": [
+      "0x0000",
+      "0x07FF"
+    ],
+    "l0": [
+      "0x8000",
+      "0x8FFF"
+    ],
+    "flash": [
+      "0x3F0000",
+      "0x3F7FFF"
+    ],
+    "peripherals": [
+      "0x6800",
+      "0x7FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/ti/tms320f28027.repl",
+    "pc_command": "cpu PC",
+    "notes": "word addresses x2 on sysbus as in the F28069 file. SCI-A TX interrupt: use FIFO mode (the C2000_SCI model misses the edge when a character moves to the shift register at once)."
+  },
+  "reference": {
+    "simulator": "none; checked with a C test (SCI-A TX interrupt, CPU timer 0 against emulated time)"
+  }
+}

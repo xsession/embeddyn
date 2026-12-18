@@ -1,0 +1,61 @@
+{
+  "name": "ch32x035",
+  "description": "WCH CH32X035 (QingKe V4C RV32IMAC, 48 MHz HSI, 62 KB flash, 20 KB SRAM, USART1-4, GPIO A-C): RISC-V GCC with the WCH EVT library (ch32x035.h), Renode ch32x035 platform",
+  "env_defaults": {
+    "RISCV_BIN": "/usr/bin",
+    "CH32X035_EVT": "/opt/ch32x035/EVT/EXAM/SRC",
+    "RENODE_ROOT": "/opt/renode"
+  },
+  "toolchain": {
+    "cc": "${RISCV_BIN}/riscv-none-elf-gcc",
+    "cflags": [
+      "-march=rv32imac_zicsr",
+      "-mabi=ilp32",
+      "-msmall-data-limit=8",
+      "-Os",
+      "-g",
+      "-I${CH32X035_EVT}/Peripheral/inc",
+      "-I${CH32X035_EVT}/Core",
+      "-ffunction-sections",
+      "-fdata-sections"
+    ],
+    "cflags_post": [
+      "-Wl,--gc-sections",
+      "-nostartfiles",
+      "--specs=nano.specs",
+      "--specs=nosys.specs"
+    ],
+    "objcopy": "${RISCV_BIN}/riscv-none-elf-objcopy",
+    "objdump": "${RISCV_BIN}/riscv-none-elf-objdump",
+    "notes": "Start-up startup_ch32x035.S and Ld/Link.ld of the EVT (FLASH 0x00000000 62K, RAM 0x20000000 20K). Build without WCH's XW extension (plain rv32imac): the emulated core has no XW instructions. Handlers must use the standard interrupt attribute (no HPE hardware stacking): __attribute__((interrupt(\"machine\"))) instead of WCH-Interrupt-fast."
+  },
+  "files": {
+    "header": "${CH32X035_EVT}/Peripheral/inc/ch32x035.h"
+  },
+  "image": {
+    "base": "0x00000000",
+    "notes": "load the ELF; reset at 0 (flash aliased at 0x08000000)"
+  },
+  "memory": {
+    "flash": [
+      "0x00000000",
+      "0x0000F7FF"
+    ],
+    "sram": [
+      "0x20000000",
+      "0x20004FFF"
+    ],
+    "peripherals": [
+      "0x40000000",
+      "0x40026FFF"
+    ]
+  },
+  "renode": {
+    "platform": "platforms/cpus/wch/ch32x035.repl",
+    "pc_command": "cpu PC",
+    "notes": "WCH_PFIC + WCH_SysTick (48 MHz) + WCH_RCC, STM32_UART (USART1-4), STM32F1GPIOPort (A-C, pins 0-15 only). Timers, DMA, ADC, OPA, USB FS/PD, PIOC, EXTI are tags."
+  },
+  "reference": {
+    "simulator": "none; ch32x035/test/periph.c (USART1 TX + RX interrupt, PA0 toggled from the STK interrupt, PB1 pull-up) written from the EVT headers"
+  }
+}
