@@ -422,6 +422,13 @@ def make_handler(state: LabState):
                 if url.path == "/api/board-3d":
                     from . import boards
                     return self._json(boards.solid_of(query.get("board", "")))
+                if url.path == "/api/board3d-file":          # an imported board's exact 3-D model, beside its project
+                    project = Path(query.get("project", "")).expanduser().resolve()
+                    model = project.parent / "board3d.json"
+                    if query.get("file", "board3d.json") != "board3d.json" or project.suffix not in (".yaml", ".yml") \
+                            or not project.is_file() or not model.is_file():
+                        return self._json({"error": "no exact 3-D board beside this project"}, 404)
+                    return self._send(200, model.read_bytes(), "application/json")
                 if url.path == "/api/board-photo":
                     from . import boards
                     picture = boards.photo_file(query.get("board", ""))
@@ -1023,6 +1030,12 @@ def make_handler(state: LabState):
         def _post_scan_board(self, body: dict[str, Any]) -> dict[str, Any]:
             from .pcbview import read
             result = read(body, state.boards)
+            self._allow_images(result)
+            return result
+
+        def _post_scan_files(self, body: dict[str, Any]) -> dict[str, Any]:
+            from .pcbview import read_files
+            result = read_files(body, state.boards)
             self._allow_images(result)
             return result
 

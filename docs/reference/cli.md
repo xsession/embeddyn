@@ -46,6 +46,13 @@ All mechatronics commands live under `embeddyn mechatronics` (or `python -m embe
 | [`uncertainty-run`](#uncertainty-run) | Run an uncertainty propagation from a specification file. |
 | [`requirements-verify`](#requirements-verify) | Check requirements against computed metrics. |
 | [`evidence-report`](#evidence-report) | Render a Markdown evidence report from verification results. |
+| [`import`](#import) | Turn a board project (KiCad, CubeMX, CubeIDE or Makefile firmware) into a Renode board, firmware and projects. |
+| [`board`](#board) | Bring a development or production board into embeddyn (KiCad, CubeMX, Renode, photo, YAML); the exact 3-D board. |
+| [`library`](#library) | Private libraries: your company's boards, parts and designs, in a repository of their own. |
+| [`cluster`](#cluster) | Run one co-simulation across several machines and their GPUs (gRPC nodes). |
+| [`sensor`](#sensor) | A sensor chip: a Renode model and a CHSM driver checked against each other. |
+| [`target`](#target) | A microcontroller's chip file: find, start from a relative, check. |
+| [`stm32`](#stm32) | STM32 chips on real hardware: OpenOCD over an ST-LINK, GDB and cortex-debug. |
 
 ## compile
 
@@ -337,6 +344,7 @@ embeddyn mechatronics board find TEXT [--limit N]
 embeddyn mechatronics board fetch NAME [--size WxH] [--variant V] [--all] [--no-documents] [-o DIR] [--overwrite]
 embeddyn mechatronics board datasheets BOARD [--all] [--dry-run]
 embeddyn mechatronics board model BOARD [-o FILE.glb]
+embeddyn mechatronics board exact FILES... [--pos FILE] [-o FILE.glb] [--png FILE] [--mask COLOUR] [--finish ENIG|HASL|OSP] [--texture PX]
 embeddyn mechatronics board new MCU [--name NAME] [-o DIR]
 embeddyn mechatronics board check BOARD [--firmware ELF] [--seconds S] [--json]
 embeddyn mechatronics board list [--chips TEXT | --parts]
@@ -344,8 +352,47 @@ embeddyn mechatronics board list [--chips TEXT | --parts]
 
 `find` and `fetch` bring in a dev board by its name: description, datasheets, photo and 3-D model come from the internet.
 `datasheets` fetches only the documents, also for the boards that come with embeddyn; `model` writes a board as glTF.
+`exact` writes the board as it was made, from a `.kicad_pcb` or from Gerber and drill files (a folder, a `.zip` or the
+files) with a placement file: outline, holes, copper, mask, silk and every part, from KiCad's 3-D models in
+`EMBEDDYN_KICAD_3D` or made from its package; `--png` also writes a picture, `--mask` and `--finish` override the
+colours read from the files ([the exact 3-D board](../guides/pcb-files.md#the-exact-3-d-board)).
 `SOURCE` is a project folder, a `.zip`, a `.kicad_pcb`, an `.ioc` or the name of a Renode board. `check` loads the board in
 Renode, asks every part for an answer, starts the firmware and ends with 1 when something does not work.
+
+## library
+
+Private libraries of a company's boards, parts and designs, kept outside embeddyn, usually in git ([guide](../guides/private-library.md)).
+
+```
+embeddyn mechatronics library new FOLDER [--name NAME] [--git/--no-git] [--default]
+embeddyn mechatronics library add SOURCE [--folder DIR] [--default]
+embeddyn mechatronics library list
+embeddyn mechatronics library use [LIBRARY]
+embeddyn mechatronics library remove LIBRARY
+embeddyn mechatronics library update [LIBRARY]
+embeddyn mechatronics library put WHAT [-L LIBRARY] [--overwrite]
+embeddyn mechatronics library check LIBRARY [--run] [--json]
+```
+
+`new` starts one (a git repository unless `--no-git`); `add` uses one that exists, a folder or a repository to clone. `use`
+chooses where new boards and parts are saved (no argument: your personal folders again). `remove` stops using one and deletes
+nothing. `update` pulls, fast-forward only. `put` copies a board, a part of the component builder or a Lab project into a library;
+a project brings the boards, parts and files it uses. `check` finds what does not work, or would not on another computer, and
+ends with 1 on an error; `--run` also loads every board in Renode and starts its firmware.
+
+## cluster
+
+One co-simulation across several machines and their GPUs ([guide](../guides/cluster.md)).
+
+```
+embeddyn mechatronics cluster node [--listen HOST:PORT] [--token-env VAR] [--name N] [--label L]... [--cache-dir DIR]
+                                   [--allow-module PREFIX]... [--tls-cert FILE --tls-key FILE] [--insecure]
+embeddyn mechatronics cluster info PROJECT|ADDRESS [--token-env VAR] [--place]
+```
+
+`node` serves simulator adapters to co-simulations that run on other machines (default `127.0.0.1:50551`); a listen address other
+than loopback needs an access token (`--token-env`) unless `--insecure` is given. `info` shows the nodes (CPUs, memory, GPUs, simulators, round-trip time) and with `--place` where each simulator
+instance of the project would run.
 
 ## sensor
 

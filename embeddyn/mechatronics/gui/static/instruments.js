@@ -253,6 +253,14 @@ function canvasCard(node, controls = [], wide = false) {
   return { root, canvas };
 }
 
+/** A card whose code loads when it is first shown (the 3-D views). */
+function lazyCard(node, load) {
+  const root = h('div', { class: 'card wide board-card' }, header(node));
+  let card = null;
+  load().then((made) => { card = made; root.className = made.root.className; root.tabIndex = made.root.tabIndex; root.replaceChildren(...made.root.childNodes); }).catch((error) => { root.append(h('div', { class: 'note' }, error.message)); });
+  return { root, draw: (...args) => card?.draw(...args) };
+}
+
 function buildCard(node) {
   const kind = node.part;
   if (kind === 'oscilloscope') {
@@ -298,6 +306,7 @@ function buildCard(node) {
   if (kind === 'serial_monitor') return serialCard(node);
   if (kind === 'display') return displayCard(node);
   if (kind === 'board_panel') return boardCard(node, setControl, header);
+  if (kind === 'board_3d') return lazyCard(node, () => import('./exact3d.js').then((m) => m.exactCard(node, header)));
   if (kind === 'speaker') return speakerCard(node, header, setting);
   if (kind === 'microphone') return microphoneCard(node, header);
   if (kind === 'slider') return sliderCard(node);

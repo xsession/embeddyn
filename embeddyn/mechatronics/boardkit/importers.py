@@ -776,7 +776,10 @@ class KicadBoard:
 
 
 def from_kicad(pcb: Path, netlist: Path | None = None, ioc: Path | None = None, mcu: str = "", platform: str = "") -> Draft:
-    return KicadBoard(Path(pcb), netlist, ioc, mcu, platform).run()
+    draft = KicadBoard(Path(pcb), netlist, ioc, mcu, platform).run()
+    draft.raw["pcb"] = Path(pcb).name                    # kept beside board.yaml: the exact 3-D board (exact3d)
+    draft.files[Path(pcb).name] = Path(pcb)
+    return draft
 
 
 # --- CubeMX -----------------------------------------------------------------------------------------------------------

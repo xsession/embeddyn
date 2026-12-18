@@ -51,9 +51,27 @@ function top(prim, lift = 0) {
   });
 }
 
+/** The exact board (made from its .kicad_pcb, exact3d.js), with the same interface. */
+function exactBoard(canvas, panel, solid, camera) {
+  let view = null, pending = null, gone = false;
+  const ready = import('./exact3d.js').then(({ exactView }) => {
+    if (gone) return;
+    view = exactView(canvas, solid, { camera, panel });
+    if (pending) view.draw(pending);
+  });
+  return {
+    get camera() { return view?.camera; },
+    ready,
+    draw(values) { if (view) view.draw(values); else pending = values; },
+    hit(event) { return view ? view.hit(event) : null; },
+    dispose() { gone = true; view?.dispose(); },
+  };
+}
+
 /** A view on a canvas: {draw(values), hit(event), dispose}. values: what shape n of the picture shows now,
  *  {lit: 0..1, color, angle (degrees), down, on, image}. */
 export function boardView(canvas, panel, solid, { photo = true, camera = null } = {}) {
+  if (solid.exact) return exactBoard(canvas, panel, solid, camera);
   const base = I();
   const reach = [0, 2].map((k) => [Math.min(...solid.shape.map((p) => p.p[k] - p.s[k] / 2)), Math.max(...solid.shape.map((p) => p.p[k] + p.s[k] / 2))]);      // with what hangs beside the board
   const spread = Math.hypot(...reach.map(([a, b]) => b - a));

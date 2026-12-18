@@ -69,6 +69,14 @@ embeddyn mechatronics board model ek_lm3s2965 -o ek-lm3s2965.glb
 
 opens in Blender, a CAD program or a simulator. Heights are the usual ones of each kind of part, not measured.
 
+A board made from a `.kicad_pcb` is shown **exact** instead: the board cut from its outline with its holes, the copper,
+mask and silk of its faces, and each part from KiCad's 3-D model (from the folder in `EMBEDDYN_KICAD_3D`) or from its
+package. It is just as live: LEDs glow through their lens, buttons go down, displays show their frames.
+`embeddyn mechatronics board exact board.kicad_pcb -o board.glb` writes it; see
+[the exact 3-D board](pcb-files.md#the-exact-3-d-board) for what it reads and the licence of KiCad's models.
+
+![The 3-D view of a board made from a .kicad_pcb, every body made from its package](../images/pcb-files/exact3d-board.png)
+
 ## In the editor
 
 1. **Board** (left): name, microcontroller, size in millimetres. *Renode model* is what emulates the chip. When Renode

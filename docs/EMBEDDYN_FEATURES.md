@@ -42,6 +42,16 @@ Embeddyn combines all implemented Phase 1-6 capabilities into one engineering pl
 - ngspice and LTspice electrical simulation adapters
 - KiCad extraction, SPICE inspection, and plugin integration path
 - reusable multi-fidelity mechatronic component catalog
+- the 1000 most popular microcontrollers, sensors, displays and actuators, ranked, with the state of each in embeddyn; Renode models, board part kinds and tests for the parts added from it
+- sensor chips as a Renode model and a CHSM driver checked against each other (`sensor new|try|add`); chip files started from a relative and checked (`target find|new|check`)
+- STM32 debugging on real hardware: OpenOCD target and flash driver per part number (STM32H5 included), ST-LINK identification, cortex-debug launches
+
+## Boards and the Lab
+- boards of your own from KiCad, CubeMX, a photo or by hand, live in 2-D and 3-D; private libraries of a company's boards, parts and designs in git
+- boards read from photos, or from Gerber, drill, pick-and-place, IPC-D-356 and assembly PDF files, into a netlist and an emulated board
+- the exact 3-D board from a `.kicad_pcb` or Gerber files, with KiCad's 3-D models where installed, and its LEDs, buttons and displays live
+- sound: a speaker that plays a pin or a board's speaker, a microphone that feeds an ADC pin
+- one file and folder picker behind every path field of every workspace, and Browse buttons in the integrated tools
 
 ## Distributed execution and HIL
 - worker registry, heartbeat, and capability matching

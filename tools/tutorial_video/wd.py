@@ -8,6 +8,10 @@ class Session:
     def __init__(self, base=os.environ.get("GECKODRIVER_URL", "http://localhost:4455"), width=1600, height=900, headless=True):
         self.base = base
         args = (["-headless"] if headless else []) + [f"--width={width}", f"--height={height}"]
+        profile = os.environ.get("TUTVID_FF_PROFILE")   # a profile folder of your own (a snap Firefox needs one it may read)
+        if profile:
+            os.makedirs(profile, exist_ok=True)
+            args += ["-profile", profile]
         caps = {"capabilities": {"alwaysMatch": {"moz:firefoxOptions": {"args": args,
                 "prefs": {"layout.css.devPixelsPerPx": "1.0", "ui.prefersReducedMotion": 0}}}}}
         self.id = self._req("POST", "/session", caps)["sessionId"]

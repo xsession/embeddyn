@@ -163,6 +163,9 @@ def import_board(body: dict[str, Any]) -> dict[str, Any]:
                 options["firmware"] = str(path)
         project.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
     plan = result.plan
+    exact = out / "board3d.json"
+    if exact.is_file():                                  # read from its files: the exact 3-D board, lit by its LEDs
+        add_board_3d(project, exact, [(led.ref, f"{led.instance}.brightness") for led in plan.leds])
     return {
         "project": str(project), "folder": str(target),
         "mcu": f"{plan.mcu_ref} {plan.mcu_part}".strip() if plan.mcu_ref else None,
@@ -171,3 +174,19 @@ def import_board(body: dict[str, Any]) -> dict[str, Any]:
         "findings": [f"{f.level}: {f.message}" for f in plan.findings],
         "report": (target / "report.md").read_text(encoding="utf-8") if (target / "report.md").exists() else "",
     }
+
+
+def add_board_3d(project: Path, model: Path, leds: list[tuple[str, str]]) -> None:
+    """Put the exact 3-D board ``model`` (board3d.json) beside ``project`` and a card for it into the project, with
+    a port per LED (named by its reference) on the LED's brightness."""
+    import yaml
+    shutil.copyfile(model, project.parent / "board3d.json")
+    raw = yaml.safe_load(project.read_text(encoding="utf-8")) or {}
+    gui = raw.setdefault("metadata", {}).setdefault("gui", {})
+    nodes = [n for n in gui.get("nodes") or [] if n.get("id") != "board_3d"]
+    nodes.append({"id": "board_3d", "kind": "instrument", "part": "board_3d", "label": "board in 3-D", "icon": "board",
+                  "settings": {"model": "board3d.json"},
+                  "ports": [{"name": ref, "direction": "in", "unit": ""} for ref, _ in leds],
+                  "channels": {ref: signal for ref, signal in leds}})
+    gui["nodes"] = nodes
+    project.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")

@@ -126,6 +126,16 @@ The Overview lists the three steps: pick a probe and target, start OpenOCD, conn
 - **Run control.** The buttons wait for a connection. A session without a CPU (an FPGA or CPLD) shows its JTAG
   chain instead.
 
+### Files and folders
+
+Every field that takes a path (the OpenOCD executable and working folder, image and dump files, SVD files, MPLAB X /
+CCS project folders, NAND, bitstream, SVF and XSVF files) has a **Browse…** button. The panel under the field lists
+folders of the computer the bridge runs on (a `listDir` message over the bridge's WebSocket), so the chosen path is
+one OpenOCD can open, also when the page is shown in the Lab or in another browser. A field that expects certain
+files lists only those (**all files** shows the rest); relative paths start in the session's working folder.
+
+![Browse beside the image field of the Flash page](../images/tools/openocd-studio-browse.png)
+
 ### In the Lab, and by link
 
 The Lab's **Debug probe** workspace runs the studio in a frame

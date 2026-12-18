@@ -56,7 +56,7 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
 | **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary, findings, sections, symbols, strings, disassembly, hex |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
-| **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 268 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
+| **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 397 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
 | **HDL** | OpenHDL Designer (`externals/openhdl-designer`): components with bus interfaces and registers, designs, HDL generation, pin planner, simulation with waves, FPGA build flow (below) |
@@ -119,6 +119,10 @@ Below them, **Firmware project: emulation setup** runs the setup builder (`emuse
 cortex-debug launch, and `lab.yaml`, which **Open lab.yaml** opens here
 ([tutorial 13](../tutorials/mspm0c1104-pinout-debug.md)).
 
+The configurator's own path fields have **Browse** buttons too: the folder of **Save to folder** for bare-metal output
+and the *openFPGALoader executable override* of FPGA Bring-up. They open the operating system's dialog on the computer
+the configurator runs on (`POST /api/path-dialog`).
+
 The side panel lists the configurator's board packages that fit the dev boards of the open project, best first: the
 package letter of an STM32 part number picks the pin count (STM32L476**R**G: `stm32l476_lqfp64`); click one to copy
 its name for the configurator's board list. It also shows where the configurator was found, the Python that runs it,
@@ -153,6 +157,10 @@ description, into `emulation/` next to the project (`POST /api/hdl/emulation`, `
 model is compiled with Verilator at the first run. [An FPGA beside an MCU on SPI](../guides/fpga-mcu-spi.md)
 walks through it.
 
+**Write generated files** (the designer's File menu or HDL workspace) writes the HDL into the project's own folder
+under `OPENHDL_DATA`: `<project>/<Output directory>`, where *Output directory* is a setting of the designer's Project
+workspace (`generated` when empty) that cannot leave the project folder.
+
 It has to be built once, in its folder: `corepack pnpm install && corepack pnpm build` (Node 20 or newer). The side
 panel says what is missing.
 
@@ -175,7 +183,11 @@ RouteCore Offline Studio (the `externals/route_core` submodule, a Node applicati
 editor: connectors and devices with pin banks, wires and cables with routing patterns and colours, bundles, a 3-D
 spatial view, BOM, formboard, revisions and exports, with a project in one SQLite `.routecore` file. The Lab runs
 its server as a child process (`gui/harness.py`): **Start** picks a free localhost port and shows the studio in the
-workspace; it stops with the Lab. RouteCore lets only the Lab's own page show it in a frame.
+workspace; it stops with the Lab. RouteCore lets only the Lab's own page show it in a frame. Its **New** and
+**Open** project dialogs have a **Browse…** panel that lists the folders of this computer (RouteCore's own
+`GET /api/fs`, which answers only its own page).
+
+![RouteCore's Open dialog with its folder list](../images/tools/routecore-open-browse.png)
 
 ![The Harness workspace with a project made from a Lab schematic](../images/lab-harness.png)
 
@@ -223,6 +235,15 @@ a frame; only the Lab's own page may frame it, and the process stops with the La
 ![OpenOCD Studio in the Debug probe workspace, opened from a catalog target](../images/lab-probe.png)
 
 ![The openFPGALoader Control Center in the FPGA loader workspace](../images/lab-loader.png)
+
+**Paths inside the two GUIs.** Every path field of OpenOCD Studio (the OpenOCD executable and working folder in
+Session Setup, the image and dump files, SVD, NAND, bitstream, SVF and XSVF files, MPLAB X / CCS project folders) has
+a **Browse…** button. Its panel lists the folders of the computer the studio's bridge runs on, through the bridge's
+`listDir` message, so the path is one OpenOCD can open. The Control Center's Browse buttons open the operating
+system's file dialog on that computer (`zenity`, else `kdialog` on Linux); in **Read flash to file** mode the output
+file is asked for with a Save dialog.
+
+![Browse beside the image field of OpenOCD Studio's Flash page](../images/tools/openocd-studio-browse.png)
 
 **Programming targets in the catalog.** `tools/programmer_catalog.py` reads the two submodules' own tables
 (openFPGALoader's FPGA and SPI-flash lists; OpenOCD's SPI and NAND flash tables and its `tcl/target`, `tcl/fpga`
@@ -308,7 +329,9 @@ it stops with the Lab.
 The designer guards its page and its file API with a token made for each launch. The Lab makes that token and opens
 the frame with it; the bare address stays locked for anything else on the computer, and only the Lab's own page may
 frame the designer. **Open folder…** makes a folder of this computer the designer's workspace: the sources of an
-operator panel, or the screens of a display firmware. It starts on `~/.local/share/embeddyn/ui`.
+operator panel, or the screens of a display firmware. It starts on `~/.local/share/embeddyn/ui`. Inside the
+designer, **Sync → Open Workspace** has a **Browse…** button beside its path field: it opens the operating
+system's folder dialog on this computer and only fills the field.
 
 | Variable | Default |
 |---|---|
@@ -327,7 +350,8 @@ the one that knows `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the wo
 State machines as a drawing and as a linear statechart (the `externals/chsm` submodule; `CHSM_HOME` names another
 checkout). The editor runs in the Lab's own process: it needs no build and starts with the workspace. Drawings are kept
 in `~/.local/share/embeddyn/states` (`EMBEDDYN_STATES_HOME`); the examples, the private libraries and the folder the Lab
-was started in are in the file dialog too.
+was started in are in the file dialog too, and so are the open project's folder and the home folder: **Open** and
+**Save As** reach drawings there and nowhere else on the computer (`POST /chsm/api/list` refuses other folders).
 
 ![The States workspace follows emulated firmware, with the heat map](../images/lab-states.png)
 
@@ -510,20 +534,30 @@ and a saved project behaves the same from the CLI.
   [Multi-board buses, radios and the analyzer](multiboard-comms.md#in-the-lab).
 * **3-D view:** drag to orbit, shift- or right-drag to pan, wheel to zoom, double-click to
   re-frame. Angles follow the signal unit (deg or rad) unless the body's `unit` is set.
+* **Exact 3-D board:** a board read from its Gerber files (Scan → Board files → **Import & open**) gets a
+  **board in 3-D** card (instrument `board_3d`, model `board3d.json` beside the project, served by
+  `GET /api/board3d-file?project=...`); a board made from a `.kicad_pcb` in the board editor shows the exact board in
+  its board card's **3-D** view (`GET /api/board-3d?board=id` answers `exact: true`). The board is cut from its
+  outline with its holes, its faces are painted from copper, mask and silk, and its parts are KiCad's 3-D models
+  (from the folder in `EMBEDDYN_KICAD_3D`) or bodies made from their package. LEDs glow through their lens, buttons
+  go down and displays show their frames on the top of the display. See
+  [the exact 3-D board](../guides/pcb-files.md#the-exact-3-d-board): what makes it exact, where the KiCad models come
+  from and their licence, limits.
 
 ## Arduino bench
 
 `embeddyn/mechatronics/arduino_parts.py` is one table of what sits on a maker's desk: 57 boards and shields (the
 Arduino UNO, Mega, Nano, MKR, GIGA and Portenta lines, ESP32 and ESP8266 kits, Pico, Teensy, Blue Pill, XIAO,
-Feather, micro:bit, breadboards, motor, Ethernet, CNC and display shields), 89 sensor modules, 74 displays and LEDs (35 of them Waveshare e-paper, OLED and LCD modules)
-and 48 actuators and drivers. Every part has its pins, its size, a 3-D shape built from boxes and cylinders in
+Feather, micro:bit, breadboards, motor, Ethernet, CNC and display shields), 134 sensor modules, 116 displays and LEDs (35 of them Waveshare e-paper, OLED and LCD modules)
+and 90 actuators and drivers. Most of the parts added since the first version came from the
+[popular-parts batches](parts-added.md). Every part has its pins, its size, a 3-D shape built from boxes and cylinders in
 millimetres, and what runs it:
 
 | Tier | Meaning | Count |
 |---|---|---|
 | `lab_devboard` | the board is one of the Lab's [dev boards](../guides/dev-boards.md): it boots firmware in Renode | 8 |
-| `driver_compatible` | the embeddyn Renode build has a model of the part (`Peripherals/Parts`, the class is in the row) or a board file for it, written against the real Arduino library | 184 |
-| `shape_only` | geometry, pins and a Webots device; no electrical model yet | 76 |
+| `driver_compatible` | the embeddyn Renode build has a model of the part (`Peripherals/Parts`, the class is in the row) or a board file for it, written against the real Arduino library | 320 |
+| `shape_only` | geometry, pins and a Webots device; no electrical model yet | 69 |
 
 The rows also name the Arduino library and core (`fqbn`), the Wokwi part type and the Webots device where there is
 one. `python -m embeddyn.mechatronics.arduino_parts write` regenerates the catalog file
@@ -729,6 +763,16 @@ decodes it, numbers its pins from the marking's direction and rewrites the netli
 **SMD decoder** box decodes any marking (`472`, `A7` + `SOT-23`, `74HC595D`) or finds the
 package for a body size. See [Reverse engineer a board from photos](../guides/pcb-photo.md).
 
+**Board files (Gerber / PDF)** reads a board from its manufacturing files: the **Gerbers** (a folder,
+a `.zip` or the files), optionally the **drill** file, the **placement** (pick-and-place / CPL) file,
+an **IPC-356** netlist and an **assembly PDF** with its BOM; files chosen or dropped on the tab are
+sorted into these fields by name. Nets are exact when the Gerbers carry X2 attributes or an IPC-356
+netlist is given, else traced from the copper. The pages are the top and bottom copper coloured by
+net, the draft schematic and the PDF's pages; clicking a part shows its package, side, part number
+and source. See [Read a board from its manufacturing files](../guides/pcb-files.md).
+
+![Board files read in the Scan view: copper coloured by net, parts with their package](../images/pcb-files/scan-files.png)
+
 ## Files
 
 Saving writes an ordinary project file. Simulator instances, signals and couplings
@@ -744,6 +788,8 @@ part exposes gets a net-label terminal.
 
 ## Choosing files and folders
 
+![Browse beside the placement field, then a scan of the board files](../images/lab/lab-browse-scan.gif)
+
 Every field that takes a file or folder has a **Browse…** button next to it. It opens the Lab's own
 picker, which lists folders on the computer the Lab runs on. The browser's file dialog can't be
 used for this: it only hands over a copy of the file, never its path. In the picker:
@@ -756,6 +802,9 @@ used for this: it only hands over a copy of the file, never its path. In the pic
 * Fields that are relative to the project folder (or to a firmware project) get a relative path back.
 * Save As, opening a netlist or a capture, the Wokwi export folder, adding a Mechanical design and
   the UI designer's folder all use the same picker.
+* The tools in the other workspaces have Browse buttons of their own: OpenOCD Studio and RouteCore list folders
+  through their own servers; the openFPGALoader Control Center, the pin configurator and the UI designer open the
+  operating system's dialog. Each of them runs on the same computer as the Lab, so the paths are the same.
 
 For contributors:
 
@@ -790,7 +839,7 @@ For contributors:
 | `gui/studio.py` | the Studio workspaces' API under `/api/studio` (catalog, assets, firmware, RF, sessions, telemetry, logs) |
 | `gui/builder.py` | component builder: spec checks, expression whitelist, plant code generation, test run, parts folder |
 | `devboards.py` | the bench's development boards as one-piece parts: board file, LEDs, buttons, console, demo firmware |
-| `gui/pcbview.py` | Scan view, board-photo mode: read a board from photos, markings typed in by hand, SMD decoder |
+| `gui/pcbview.py` | Scan view, board-photo and board-files modes: read a board from photos (markings typed in by hand, SMD decoder) or from its Gerber/drill/placement/IPC-356/PDF files |
 | `gui/scanview.py` | Scan view: schematic scan of uploaded or local files, pin and part positions for the overlay, import as a board |
 | `gui/breadboard.py` | SPICE netlist parser, part types and palette, automatic breadboard layout, connectivity check, netlist export, `.breadboard.yaml` sidecars |
 | `gui/static/` | `studio.js` (workspaces, activity and status bars, Studio pages), `builder.js` (component builder), `studio.css`; `app.js` (Design shell), `schematic.js` (SVG editor), `breadboard.js` (breadboard view), `scan.js` (scan view), `ops.js` (edit operations), `inspector.js`, `instruments.js`, `analyzer.js` (protocol analyzer) with `bytediff.js` (changes view), `scene3d.js` (flat-shaded canvas renderer) |

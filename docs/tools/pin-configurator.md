@@ -56,6 +56,9 @@ flowchart LR
   (`embeddyn/mechatronics/gui/pins.py`). It stops with the Lab.
 - The side panel lists the board packages that fit the dev boards of the open project, best first (the package
   letter of an STM32 part number picks the pin count: STM32L476**R**G → `stm32l476_lqfp64`).
+- Its path fields have **Browse** buttons: the folder that **Save to folder** writes bare-metal output into, and the
+  openFPGALoader executable of FPGA Bring-up. They open the operating system's dialog on the computer the
+  configurator runs on (`POST /api/path-dialog`).
 - **Firmware project: emulation setup** then turns the firmware folder into an emulated one: Renode scripts,
   VS Code tasks, the cortex-debug launch and `lab.yaml`.
 

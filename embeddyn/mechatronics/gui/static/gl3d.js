@@ -56,6 +56,7 @@ float shadow(vec3 p, vec3 n) {
 void main() {
   vec4 base = vColor; float rough = vMat.x, metal = vMat.y, glow = vMat.z;
   if (uMode > 0) base = texture(uTex, vUv);
+  if (uMode == 1 && base.a < 0.004) discard;
   if (uMode == 2) { if (base.a < 0.004) discard; color = vec4(linear(base.rgb) * 1.15, base.a); return; }   // a display, a halo: its own light
   vec3 N = normalize(vNor), V = normalize(uEye - vPos);
   if (dot(N, V) < 0.0) N = -N;
@@ -232,15 +233,30 @@ function ownGeometry(mesh) {
 function geometry(mesh) {
   let g = meshes.get(mesh);
   if (g) return g;
-  const { data, index } = mesh.kind === 'box' ? boxGeometry() : mesh.kind === 'round' ? roundGeometry(mesh.sides) : ownGeometry(mesh);
+  // a mesh made elsewhere (exact3d.js): its vertices already in this layout
+  const { data, index } = mesh.raw ? mesh : mesh.kind === 'box' ? boxGeometry() : mesh.kind === 'round' ? roundGeometry(mesh.sides) : ownGeometry(mesh);
   g = { array: gl.createVertexArray(), count: index.length, buffers: [gl.createBuffer(), gl.createBuffer()] };
   gl.bindVertexArray(g.array);
-  gl.bindBuffer(gl.ARRAY_BUFFER, g.buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, g.buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, data instanceof Float32Array ? data : new Float32Array(data), gl.STATIC_DRAW);
   for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 36, k * 12); }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(index), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index instanceof Uint32Array ? index : new Uint32Array(index), gl.STATIC_DRAW);
   for (let k = 0; k < 6; k++) { gl.enableVertexAttribArray(3 + k); gl.vertexAttribDivisor(3 + k, 1); }
   gl.bindVertexArray(null);
   meshes.set(mesh, g);
+  return g;
+}
+
+/** A textured mesh (a board's face, exact3d.js): {data: 8 floats a vertex (point, picture's u v, normal), index}. */
+function pictureGeometry(tri) {
+  let g = meshes.get(tri);
+  if (g) return g;
+  g = { array: gl.createVertexArray(), count: tri.index.length, buffers: [gl.createBuffer(), gl.createBuffer()] };
+  gl.bindVertexArray(g.array);
+  gl.bindBuffer(gl.ARRAY_BUFFER, g.buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, tri.data, gl.STATIC_DRAW);
+  for (const [k, n, o] of [[0, 3, 0], [1, 2, 12], [2, 3, 20]]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, 32, o); }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri.index, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  meshes.set(tri, g);
   return g;
 }
 
@@ -339,14 +355,21 @@ export function render(bodies, view, w, h, dpr, { sky, floor, room = 1 }) {
   const t = targetFor(W, H), { eye, fwd, right, up } = view;
 
   // sort the bodies by mesh: solid ones, clear ones (far to near), pictures
-  const groups = new Map(), clear = [], quads = [], lights = [];
+  const groups = new Map(), clear = [], quads = [], lights = [], pictures = [];
   const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
   let count = 0;
   for (const body of bodies) {
+    if (body.tri) { pictures.push(body); continue; }
     if (body.quad) { quads.push(body); continue; }
     if (body.light > 0) lights.push(body);
     const m = body.m;
-    for (let k = 0; k < 3; k++) { const reach = body.mesh.reach ? 0 : (Math.abs(m[k]) + Math.abs(m[4 + k]) + Math.abs(m[8 + k])) / 2; low[k] = Math.min(low[k], m[12 + k] - reach); high[k] = Math.max(high[k], m[12 + k] + reach); }
+    if (body.mesh.box) {                               // a mesh of its own size: the corners of its box
+      const [a, b] = body.mesh.box;
+      for (const x of [a[0], b[0]]) for (const y of [a[1], b[1]]) for (const z of [a[2], b[2]]) {
+        const p = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+        for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], p[k]); high[k] = Math.max(high[k], p[k]); }
+      }
+    } else for (let k = 0; k < 3; k++) { const reach = body.mesh.reach ? 0 : (Math.abs(m[k]) + Math.abs(m[4 + k]) + Math.abs(m[8 + k])) / 2; low[k] = Math.min(low[k], m[12 + k] - reach); high[k] = Math.max(high[k], m[12 + k] + reach); }
     if (body.alpha !== undefined && body.alpha < 1) { clear.push(body); continue; }
     if (!groups.has(body.mesh)) groups.set(body.mesh, []);
     groups.get(body.mesh).push(body); count += 1;
@@ -454,6 +477,14 @@ export function render(bodies, view, w, h, dpr, { sky, floor, room = 1 }) {
     const n = [vv[1] * uu[2] - vv[2] * uu[1], vv[2] * uu[0] - vv[0] * uu[2], vv[0] * uu[1] - vv[1] * uu[0]];
     if (dot(n, a.map((x, i) => eye[i] - x)) > 0) gl.drawArrays(gl.TRIANGLE_FAN, (k + (floor ? 1 : 0)) * 4, 4);       // seen from its front only
   });
+  if (pictures.length) {                              // textured meshes: lit like a body, over their plain stand-in
+    gl.depthMask(true); gl.uniform1i(u.uMode, 1);
+    for (const p of pictures) {
+      const g = pictureGeometry(p.tri);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, textureOf(p.texture, p.fresh));
+      gl.bindVertexArray(g.array); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0);
+    }
+  }
   gl.depthMask(true); gl.disable(gl.POLYGON_OFFSET_FILL);
   if (clearRuns.length) { setup(programs.body); gl.depthMask(false); clearRuns.forEach(draw); gl.depthMask(true); }
   gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);

@@ -1108,6 +1108,31 @@ def board_model(
     typer.echo(f"{output}: {made['size'][0]:g} x {made['size'][2]:g} mm, {made['size'][1]:g} mm high, {len(made['shape'])} pieces")
 
 
+@board_app.command("exact")
+def board_exact(
+    files: list[Path] = typer.Argument(..., help="A .kicad_pcb, or Gerber and drill files (a folder, a .zip or the files)."),
+    pos: list[Path] = typer.Option([], "--pos", help="Pick-and-place file (else one among the files is used)."),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="The .glb to write (default: beside the board)."),
+    picture: Optional[Path] = typer.Option(None, "--png", help="Also write a picture of it (PNG)."),
+    mask: str = typer.Option("", "--mask", help="Solder mask colour (green, blue, red, black, white, #rrggbb); default: from the files."),
+    finish: str = typer.Option("", "--finish", help="Pad finish: ENIG (gold), HASL (silver), OSP (copper); default: from the files."),
+    texture: int = typer.Option(4096, "--texture", help="Longest side of the face pictures, px."),
+) -> None:
+    """Write the exact 3-D board (outline, holes, copper, mask, silk, parts) as .glb. KiCad's 3-D models come from
+    the folder in EMBEDDYN_KICAD_3D; parts without one get a body made from their package."""
+    from .exact3d.__main__ import main as exact
+    args = [str(f) for f in files] + [a for p in pos for a in ("--pos", str(p))] + ["--texture", str(texture)]
+    args += ["--glb", str(output)] if output else []
+    args += ["--png", str(picture)] if picture else []
+    args += ["--mask", mask] if mask else []
+    args += ["--finish", finish] if finish else []
+    try:
+        raise typer.Exit(exact(args))
+    except (OSError, ValueError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+
+
 @board_app.command("new")
 def board_new(
     mcu: str = typer.Argument(..., help="The microcontroller, e.g. STM32F411CEU6."),

@@ -138,6 +138,7 @@
           <select id="sc-mode" title="What the pictures show">
             <option value="drawing">Schematic drawing</option>
             <option value="board">Board photos</option>
+            <option value="files">Board files (Gerber / PDF)</option>
           </select>
           <button id="sc-choose" title="A PDF (vector or scanned) or pictures of the schematic; several files are the pages of one design">Choose files…</button>
           <input id="sc-input" type="file" multiple accept=".pdf,image/*" class="hidden">
@@ -153,6 +154,13 @@
           <label class="small" title="The other side, whole board in the picture (optional)">bottom <input id="sc-bottom" data-browse="file" data-base="project" data-ext=".jpg,.jpeg,.png" size="14" placeholder="—"></label>
           <label class="small" title="Close-ups for the markings, comma separated (optional)">close-ups <input id="sc-closeups" data-browse="file" data-multiple data-base="project" data-ext=".jpg,.jpeg,.png" size="18" placeholder="—"></label>
           <label class="small" title="Board width x height in mm (optional: else estimated from parts of known size)">size mm <input id="sc-boardmm" size="8" placeholder="107x126"></label>
+          </span>
+          <span class="sc-pcbfiles hidden">
+          <label class="small" title="Gerber files: a folder, a .zip, or the files (comma separated); drill, pick-and-place, IPC-356 and PDF files inside are found too">Gerbers <input id="sc-gerbers" data-browse="any" data-multiple data-base="project" data-ext=".zip,.gbr,.gtl,.gbl,.gko,.gm1,.cmp,.sol" size="16" placeholder="fab/ or fab.zip"></label>
+          <label class="small" title="Excellon drill file(s) (optional when in the Gerber folder or .zip)">drill <input id="sc-drill" data-browse="file" data-multiple data-base="project" data-ext=".drl,.xln,.txt,.exc,.drd" size="10" placeholder="—"></label>
+          <label class="small" title="Pick-and-place / centroid / CPL file: references, values, packages, positions, rotation">placement <input id="sc-pos" data-browse="file" data-base="project" data-ext=".pos,.csv,.txt,.xy" size="10" placeholder="—"></label>
+          <label class="small" title="IPC-D-356 netlist: exact nets and pin numbers">IPC-356 <input id="sc-ipc" data-browse="file" data-base="project" data-ext=".ipc,.d356,.356,.txt" size="10" placeholder="—"></label>
+          <label class="small" title="Assembly drawing PDF: designators on the drawing, values and part numbers from its BOM table">assembly PDF <input id="sc-pdf" data-browse="file" data-base="project" data-ext=".pdf" size="10" placeholder="—"></label>
           </span>
           <label class="small" title="Folder for schematic.net, scan.json and the overlays (empty: .embeddyn/scans/NAME in the project folder)">out <input id="sc-out" data-browse="dir" data-base="project" placeholder="auto" size="12"></label>
           <button id="sc-run" class="primary">Scan</button>

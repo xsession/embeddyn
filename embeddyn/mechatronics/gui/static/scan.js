@@ -21,15 +21,29 @@ function readFile(file) {
   });
 }
 
+// board files: which field a chosen file goes to, by its name
+const FILE_KIND = [
+  ['pdf', /\.pdf$/i], ['ipc', /\.(ipc|d356|356|ipc356)$/i], ['drill', /\.(drl|xln|exc|drd|tap|nc)$|[-_](n?pth)\.txt$/i],
+  ['pos', /\.(pos|xy|mnt|cpl|pnp)$|(pos|cpl|pick|place|centroid).*\.(csv|txt)$/i],
+  ['gerbers', /\.(zip|g[a-z0-9]{1,3}|gbr|ger|pho|art|cmp|sol|plc|pls|stc|sts|crc|crs|\d{1,2}|txt|csv)$/i],
+];
+
+function fileKind(name) { return (FILE_KIND.find(([, re]) => re.test(name)) || [null])[0]; }
+
 async function addFiles(files) {
-  const accepted = [...files].filter((f) => /\.(pdf|png|jpe?g|tiff?|bmp|gif|webp)$/i.test(f.name));
-  if (!accepted.length) { toast('Drop a PDF or an image', true); return; }
+  const pattern = sc.mode === 'files' ? null : /\.(pdf|png|jpe?g|tiff?|bmp|gif|webp)$/i;
+  const accepted = [...files].filter((f) => (pattern ? pattern.test(f.name) : fileKind(f.name)));
+  if (!accepted.length) { toast(sc.mode === 'files' ? 'Drop Gerber, drill, placement, IPC-356, PDF or .zip files' : 'Drop a PDF or an image', true); return; }
   const tooBig = accepted.find((f) => f.size > 24 * 1024 * 1024);
   if (tooBig) { toast(`${tooBig.name} is larger than 24 MB: give its path instead`, true); return; }
   sc.uploads = await Promise.all(accepted.map(readFile));
   $('sc-files').textContent = sc.uploads.map((u) => u.name).join(', ');
   $('sc-files').title = 'These files are sent to the Lab server and scanned';
-  if (sc.mode === 'board') {
+  if (sc.mode === 'files') {
+    const fields = { gerbers: [], drill: [], pos: [], ipc: [], pdf: [] };
+    for (const u of sc.uploads) fields[fileKind(u.name)].push(u.name);
+    for (const [key, names] of Object.entries(fields)) $(`sc-${key}`).value = names.join(', ');
+  } else if (sc.mode === 'board') {
     // first file: top, second: bottom, the rest: close-ups (edit the fields to change)
     const names = sc.uploads.map((u) => u.name);
     $('sc-top').value = names[0] || '';
@@ -44,10 +58,13 @@ function setMode(mode) {
   sc.mode = mode;
   document.querySelectorAll('#sc-toolbar .sc-drawing').forEach((el) => el.classList.toggle('hidden', mode !== 'drawing'));
   document.querySelectorAll('#sc-toolbar .sc-board').forEach((el) => el.classList.toggle('hidden', mode !== 'board'));
-  $('sc-input').accept = mode === 'board' ? 'image/*' : '.pdf,image/*';
+  document.querySelectorAll('#sc-toolbar .sc-pcbfiles').forEach((el) => el.classList.toggle('hidden', mode !== 'files'));
+  $('sc-input').accept = mode === 'board' ? 'image/*' : mode === 'files' ? '' : '.pdf,image/*';
   $('sc-choose').title = mode === 'board'
     ? 'Photos of the board: the top side, the bottom side, then close-ups (in that order)'
-    : 'A PDF (vector or scanned) or pictures of the schematic; several files are the pages of one design';
+    : mode === 'files'
+      ? 'Manufacturing files: Gerbers (or their .zip), drill, pick-and-place, IPC-356, assembly PDF'
+      : 'A PDF (vector or scanned) or pictures of the schematic; several files are the pages of one design';
 }
 
 async function runBoard() {
@@ -84,8 +101,39 @@ async function runBoard() {
   } finally { button.disabled = false; }
 }
 
+async function runFiles() {
+  const value = (id) => $(id).value.trim();
+  const body = {
+    root: state.graph?.root, gerbers: value('sc-gerbers'), drill: value('sc-drill'), pos: value('sc-pos'),
+    ipc: value('sc-ipc'), pdf: value('sc-pdf'), out: value('sc-out') || null,
+  };
+  const named = ['gerbers', 'drill', 'pos', 'ipc', 'pdf'].flatMap((k) => body[k].split(/[,;\n]/).map((n) => n.trim())).filter(Boolean);
+  if (!named.length) { toast('Choose the Gerber folder or .zip, a placement file, an IPC-356 netlist or an assembly PDF', true); return; }
+  body.uploads = sc.uploads.filter((u) => named.includes(u.name));
+  const button = $('sc-run');
+  button.disabled = true;
+  status('reading the board files…');
+  const t0 = performance.now();
+  try {
+    sc.result = await api('scan/files', body);
+    sc.page = sc.result.pages[0]?.index || 1;
+    sc.selected = null;
+    $('sc-out').placeholder = sc.result.out;
+    const r = sc.result;
+    status(`${r.parts.length} parts, ${r.nets.length} nets (${r.net_source}) in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    log(`board files: ${r.parts.length} parts, ${r.nets.length} nets → ${r.netlist}`, 'ok');
+    if (!$('sc-title').value) $('sc-title').value = r.out.split('/').pop();
+    render();
+    requestAnimationFrame(fitPage);
+  } catch (error) {
+    status('');
+    toast(error.message, true); log(error.message, 'err');
+  } finally { button.disabled = false; }
+}
+
 async function runScan() {
   if (sc.mode === 'board') return runBoard();
+  if (sc.mode === 'files') return runFiles();
   const paths = $('sc-path').value.split(/[,;\n]/).map((p) => p.trim()).filter(Boolean);
   if (!paths.length && !sc.uploads.length) { toast('Choose or drop a PDF/image, or type its path', true); return; }
   const body = {
@@ -220,6 +268,7 @@ function renderLists() {
   summary.innerHTML = `
     <div><b>${r.parts.length}</b> parts · <b>${r.nets.length}</b> nets · <b>${r.pages.length}</b> page(s)</div>
     ${guessed ? `<div class="small" title="Pins the drawing gives no number for: numbered 1, 2 left to right / top to bottom. Check diodes and polarised capacitors.">${guessed} pin numbers guessed (red)</div>` : ''}
+    ${r.mode === 'board-files' ? `<div class="small">${r.board_mm.join(' x ')} mm · nets ${r.net_source === 'x2' ? 'exact (Gerber X2)' : r.net_source === 'ipc' ? 'exact (IPC-356)' : r.net_source === 'copper' ? 'traced from the copper' : 'none (no copper given)'} · ${r.layers.length} Gerber layer(s)</div>` : ''}
     ${r.mode === 'board' ? `<div class="small">board ${r.board_mm.join(' x ')} mm at ${r.px_per_mm} px/mm · ${r.parts.filter((p) => p.marking).length} markings read: click a part to type one</div>` : ''}
     ${r.pages.some((p) => p.raster) ? '<div class="small warn">Read from pixels: check the overlay before trusting the netlist.</div>' : ''}
     ${r.score ? `<div class="sc-score">${esc(r.score.summary)}</div>` : ''}
@@ -234,7 +283,7 @@ function renderLists() {
       if (query && !`${part.ref} ${part.value} ${part.package || ''} ${part.marking || ''}`.toLowerCase().includes(query)) continue;
       const row = document.createElement('div');
       row.className = 'sc-row' + (sc.selected?.kind === 'part' && sc.selected.ref === part.ref ? ' sel' : '');
-      const where = r.mode === 'board' ? esc(part.package || part.kind || '') : `p${part.page ?? '?'}`;
+      const where = r.mode === 'board' || r.mode === 'board-files' ? esc(part.package || part.kind || '') : `p${part.page ?? '?'}`;
       row.innerHTML = `<b>${esc(part.ref)}</b><span>${esc(part.value) || '<i class="small">no value</i>'}</span><span class="small">${part.pins} pins · ${where}</span>`;
       row.onclick = () => {
         sc.selected = { kind: 'part', ref: part.ref };
@@ -270,9 +319,23 @@ function readingLine(r) {
   return `<div class="sc-reading"><b>${esc(r.part)}</b>${r.package ? ` · ${esc(r.package)}` : ''}${r.detail ? ` — ${esc(r.detail)}` : ''}${r.pins ? ` · pins ${esc(r.pins)}` : ''}${flag} <span class="small">${Math.round((r.score || 0) * 100)}%</span></div>`;
 }
 
+function renderFilePart(panel, part) {
+  panel.classList.remove('hidden');
+  panel.innerHTML = `
+    <div class="sc-part-head"><b>${esc(part.ref)}</b><span>${esc(part.value || '')}</span><span class="small">${esc(part.kind || '')}</span></div>
+    <div class="small">${esc(part.package || part.footprint || '?')} · ${esc(part.side)} · ${part.pins} pads${part.rotation != null ? ` · ${part.rotation}°` : ''}</div>
+    ${part.part_number ? `<div class="small">part number: <code>${esc(part.part_number)}</code></div>` : ''}
+    <div class="small">from: ${esc(part.source || '?')}</div>
+    ${(part.notes || []).map((n) => `<div class="small">${esc(n)}</div>`).join('')}`;
+}
+
 function renderPart() {
   const panel = $('sc-part');
   const r = sc.result;
+  if (r && r.mode === 'board-files' && sc.selected?.kind === 'part') {
+    const filePart = r.parts.find((p) => p.ref === sc.selected.ref);
+    if (filePart) { renderFilePart(panel, filePart); return; }
+  }
   const part = r && r.mode === 'board' && sc.selected?.kind === 'part' ? r.parts.find((p) => p.ref === sc.selected.ref) : null;
   if (!part) { panel.classList.add('hidden'); return; }
   panel.classList.remove('hidden');

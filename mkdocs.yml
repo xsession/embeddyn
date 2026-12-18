@@ -151,6 +151,7 @@ nav:
       - A processor inside the FPGA: guides/soft-mcu-in-fpga.md
       - Mechanical design and physical simulation: guides/mechanical-multiphysics.md
       - Reverse engineer a board from photos: guides/pcb-photo.md
+      - Read a board from its manufacturing files: guides/pcb-files.md
       - Import a printed schematic: guides/schematic-scan.md
       - Emulate a real product end to end: guides/emulate-a-product.md
       - 'Agent kit: full MCU emulation with Hermes': guides/agent-kit-mcu-emulation.md
@@ -173,6 +174,9 @@ nav:
       - Verification: reference/verification.md
       - Fault injection: reference/faults.md
       - The Lab: reference/lab.md
+      - Sensor chips: reference/sensor-chips.md
+      - The 1000 most popular parts: reference/popular-parts.md
+      - "Popular parts: what was added": reference/parts-added.md
       - "Example: STM32L476 RC servo": reference/rc-servo-l476.md
       - Examples catalogue: reference/examples.md
   - Tools:

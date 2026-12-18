@@ -1,6 +1,6 @@
 """Scripted screen recorder for the embeddyn Lab: a WebDriver session, an overlay (cursor, captions, cards),
 frames with nominal durations, and narration clips placed on the same timeline."""
-import json, math, os, subprocess, time, wave
+import json, math, os, shutil, subprocess, time, wave
 from pathlib import Path
 
 from wd import Session
@@ -47,8 +47,42 @@ if (!document.getElementById('tv-root')) {
 """
 
 
+class Voice:
+    """The narrator: Piper (a neural text-to-speech voice) or espeak-ng.
+
+    EMBEDDYN_TTS=piper|espeak picks the engine; by default it is Piper when the piper program (EMBEDDYN_PIPER, else
+    `piper` on PATH) and a voice (EMBEDDYN_PIPER_VOICE, an .onnx file with its .onnx.json beside it) are found, else
+    espeak-ng. EMBEDDYN_PIPER_SPEED scales Piper's pace (1.0 is the voice's own; 1.1 is ten percent faster)."""
+
+    def __init__(self, engine=None, espeak_voice="en-gb-x-rp", espeak_speed=158):
+        self.espeak_voice, self.espeak_speed = espeak_voice, espeak_speed
+        self.piper = os.environ.get("EMBEDDYN_PIPER") or shutil.which("piper") or ""
+        self.model = os.environ.get("EMBEDDYN_PIPER_VOICE", "")
+        self.pace = float(os.environ.get("EMBEDDYN_PIPER_SPEED") or 1.0)
+        found = bool(self.piper and self.model and os.path.isfile(self.piper) and os.path.isfile(self.model))
+        self.engine = (engine or os.environ.get("EMBEDDYN_TTS") or ("piper" if found else "espeak")).lower()
+        if self.engine == "piper" and not found:
+            raise RuntimeError("Piper narration needs EMBEDDYN_PIPER (the piper program) and EMBEDDYN_PIPER_VOICE "
+                               "(an .onnx voice); EMBEDDYN_TTS=espeak uses espeak-ng instead")
+        if self.engine not in ("piper", "espeak"):
+            raise RuntimeError(f"EMBEDDYN_TTS={self.engine}: piper or espeak")
+
+    def __str__(self):
+        return f"piper ({os.path.basename(self.model)})" if self.engine == "piper" else f"espeak-ng ({self.espeak_voice})"
+
+    def speak(self, text, wav):
+        """Write `text` spoken as a mono 16-bit WAV file."""
+        if self.engine == "piper":
+            subprocess.run([self.piper, "--model", self.model, "--output_file", str(wav),
+                            "--length_scale", f"{1.0 / self.pace:.3f}", "--sentence_silence", "0.25"],
+                           input=text.encode(), check=True, capture_output=True)
+        else:
+            subprocess.run(["espeak-ng", "-v", self.espeak_voice, "-s", str(self.espeak_speed), "-w", str(wav), text],
+                           check=True)
+
+
 class Recorder:
-    def __init__(self, out, width=1600, height=900, fps=20, voice="en-gb-x-rp", speed=158, dry=False):
+    def __init__(self, out, width=1600, height=900, fps=20, voice="en-gb-x-rp", speed=158, dry=False, tts=None):
         self.dry = dry
         self.out = Path(out)
         (self.out / "frames").mkdir(parents=True, exist_ok=True)
@@ -59,7 +93,8 @@ class Recorder:
         self.t = 0.0              # video time
         self.clips = []           # (start, wav, text)
         self.voice_until = 0.0
-        self.voice, self.speed = voice, speed
+        self.voice = Voice(tts, voice, speed)             # voice/speed: espeak-ng's, when that is the engine
+        self.respell = None                               # text -> text as the voice should say it (part numbers...)
         self.chapters = []        # (start, title)
         self.s = Session(width=width, height=height)
         sid = Path(os.environ.get("TUTVID_DIR", "/dev/shm/embeddyn-tutvid")) / "sid"   # reset.sh closes it
@@ -138,7 +173,7 @@ class Recorder:
         if self.dry:
             self.clips.append((self.t, "", caption))
             return
-        subprocess.run(["espeak-ng", "-v", self.voice, "-s", str(self.speed), "-w", str(wav), spoken], check=True)
+        self.voice.speak(self.respell(spoken) if self.respell else spoken, wav)
         with wave.open(str(wav)) as w:
             length = w.getnframes() / w.getframerate()
         self.clips.append((self.t, str(wav), caption))

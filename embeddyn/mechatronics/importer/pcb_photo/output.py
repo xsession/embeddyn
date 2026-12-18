@@ -123,11 +123,22 @@ def schematic_svg(result: BoardResult, path: Path) -> Path:
     parts = sorted([p for p in result.parts if p.pads],
                    key=lambda p: (order.get("".join(ch for ch in p.ref if ch.isalpha()), 9), _num(p.ref)))
     boxes = []
-    x, y, row_h = 40, 60, 0
-    width = 1600
     for part in parts:
         side = result.top if part.side == "top" else result.bottom
         pins = sorted([side.pads[p] for p in part.pads], key=lambda p: _num(p.pin))
+        boxes.append((part.ref, part.value or part.package, [(pad.pin, pad.guessed) for pad in pins]))
+    return net_label_svg(boxes, pin_nets, path, "Draft schematic from board photos: net labels at each pin "
+                                                "(red: pin number guessed)")
+
+
+def net_label_svg(parts: list[tuple[str, str, list[tuple[str, bool]]]], pin_nets: dict[tuple[str, str], str],
+                  path: Path, title: str) -> Path:
+    """Draw ``parts`` ((ref, value or package, [(pin, guessed)]) in the order given) as boxes in rows with the net
+    name of ``pin_nets`` at each pin end; guessed pin numbers in red."""
+    boxes = []
+    x, y, row_h = 40, 60, 0
+    width = 1600
+    for ref, sub, pins in parts:
         n = len(pins)
         left = pins[: (n + 1) // 2] if n > 2 else pins[:1]
         right = pins[(n + 1) // 2:] if n > 2 else pins[1:]
@@ -136,36 +147,34 @@ def schematic_svg(result: BoardResult, path: Path) -> Path:
         label_w = 150
         if x + w + 2 * label_w > width:
             x, y, row_h = 40, y + row_h + 50, 0
-        boxes.append((part, x + label_w, y, w, h, left, right))
+        boxes.append((ref, sub, x + label_w, y, w, h, left, right))
         x += w + 2 * label_w + 20
         row_h = max(row_h, h)
     height = y + row_h + 60
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
            f'viewBox="0 0 {width} {height}" font-family="monospace" font-size="11">',
            '<rect width="100%" height="100%" fill="#fbfbf7"/>',
-           '<text x="20" y="28" font-size="15" fill="#1d2b3a">Draft schematic from board photos: net labels at each '
-           'pin (red: pin number guessed)</text>']
-    for part, bx, by, w, h, left, right in boxes:
+           f'<text x="20" y="28" font-size="15" fill="#1d2b3a">{html.escape(title)}</text>']
+    for ref, sub, bx, by, w, h, left, right in boxes:
         out.append(f'<rect x="{bx}" y="{by}" width="{w}" height="{h}" fill="#fff" stroke="#1d2b3a"/>')
-        out.append(f'<text x="{bx + 4}" y="{by + 14}" font-weight="bold">{html.escape(part.ref)}</text>')
-        sub = part.value or part.package
+        out.append(f'<text x="{bx + 4}" y="{by + 14}" font-weight="bold">{html.escape(ref)}</text>')
         if sub:
             out.append(f'<text x="{bx + 4}" y="{by + h - 6}" fill="#555">{html.escape(sub[:16])}</text>')
-        for k, pad in enumerate(left):
+        for k, (pin, guessed) in enumerate(left):
             py = by + 30 + 20 * k
-            net = pin_nets.get((part.ref, pad.pin), "")
-            colour = "#c0392b" if pad.guessed else "#1d2b3a"
+            net = pin_nets.get((ref, pin), "")
+            colour = "#c0392b" if guessed else "#1d2b3a"
             out.append(f'<line x1="{bx - 30}" y1="{py}" x2="{bx}" y2="{py}" stroke="#1d2b3a"/>')
-            out.append(f'<text x="{bx - 28}" y="{py - 3}" fill="{colour}">{html.escape(pad.pin)}</text>')
+            out.append(f'<text x="{bx - 28}" y="{py - 3}" fill="{colour}">{html.escape(pin)}</text>')
             if net:
                 out.append(f'<text x="{bx - 34}" y="{py + 4}" text-anchor="end" fill="#1f6fb2">'
                            f'{html.escape(net[:22])}</text>')
-        for k, pad in enumerate(right):
+        for k, (pin, guessed) in enumerate(right):
             py = by + 30 + 20 * k
-            net = pin_nets.get((part.ref, pad.pin), "")
-            colour = "#c0392b" if pad.guessed else "#1d2b3a"
+            net = pin_nets.get((ref, pin), "")
+            colour = "#c0392b" if guessed else "#1d2b3a"
             out.append(f'<line x1="{bx + w}" y1="{py}" x2="{bx + w + 30}" y2="{py}" stroke="#1d2b3a"/>')
-            out.append(f'<text x="{bx + w + 4}" y="{py - 3}" fill="{colour}">{html.escape(pad.pin)}</text>')
+            out.append(f'<text x="{bx + w + 4}" y="{py - 3}" fill="{colour}">{html.escape(pin)}</text>')
             if net:
                 out.append(f'<text x="{bx + w + 34}" y="{py + 4}" fill="#1f6fb2">{html.escape(net[:22])}</text>')
     out.append("</svg>")

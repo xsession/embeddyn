@@ -229,6 +229,24 @@ const LIGHT = normalize([0.4, 0.9, 0.3]);
 
 /** Draw bodies ({mesh, m, color, emissive}) on the canvas; one with `under` (a board) comes before all that stands on it. options: sky [top, bottom], floor {size, tile, y} or null,
  *  labels [{text, p}], room (how bright it is, 1: daylight). Returns the projection so a caller can place its own overlays. */
+const boxes = new WeakMap();
+function facesOf(raw) {
+  let mesh = boxes.get(raw);
+  if (!mesh) {
+    const v = [], f = [], d = raw.data;
+    for (let k = 0; k < d.length; k += 9) v.push([d[k], d[k + 1], d[k + 2]]);
+    for (let k = 0; k < raw.index.length; k += 3) f.push([raw.index[k], raw.index[k + 1], raw.index[k + 2]]);
+    mesh = { v, f };
+    boxes.set(raw, mesh);
+  }
+  return mesh;
+}
+function boxOf([a, b]) {
+  let box = boxes.get(a);
+  if (!box) { box = { v: BOX.v.map((p) => p.map((c, k) => (c < 0 ? a[k] : b[k]))), f: BOX.f }; boxes.set(a, box); }
+  return box;
+}
+
 export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], floor = null, labels = [], room = 1 } = {}) {
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return null;
@@ -268,8 +286,10 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
       if (dot(n, sub(e, center)) < 0) faces.push({ pts, center, texture: body.texture, bias: 2e-4, under: body.under, cells: body.cells });
       continue;
     }
-    for (const face of body.mesh.f) {
-      const pts = face.map((k) => apply(body.m, body.mesh.v[k]));
+    // a mesh of its own (exact3d.js): small ones face by face, large ones as their box (the painter sorts faces)
+    const mesh = body.mesh.raw ? (body.mesh.index.length <= 1200 ? facesOf(body.mesh) : boxOf(body.mesh.box)) : body.mesh;
+    for (const face of mesh.f) {
+      const pts = face.map((k) => apply(body.m, mesh.v[k]));
       const n = normalize(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
       const center = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
       if (dot(n, sub(e, center)) <= 0) continue;

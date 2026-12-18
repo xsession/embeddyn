@@ -11,4 +11,6 @@ export EMBEDDYN_LOCAL_DATA_DIR="$HOME/embeddyn-tutorial/data"
 export EMBEDDYN_PARTS_DIR="$HOME/embeddyn-tutorial/data/parts"
 mkdir -p "$EMBEDDYN_LOCAL_DATA_DIR"
 cd "$HOME/embeddyn-tutorial"
-exec "$repo/.venv/bin/python" -m embeddyn lab --port "${1:-8792}"
+# EMBEDDYN_PYTHON: another Python environment (one without embeddyn installed finds it in this checkout)
+export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}"
+exec "${EMBEDDYN_PYTHON:-$repo/.venv/bin/python}" -m embeddyn lab --port "${1:-8792}"

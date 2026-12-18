@@ -142,3 +142,165 @@ def payload(result, out: Path) -> dict[str, Any]:
             "guessed": sorted(guessed_set), "notes": result.notes + result.connectivity.notes,
             "closeups": result.closeups, "px_per_mm": round(px, 2),
             "board_mm": [round(v, 1) for v in result.top.image.size_mm]}
+
+
+# --- board files mode: Gerber / Excellon / pick-and-place / IPC-D-356 / assembly PDF ---------------------------------
+
+FILE_SUFFIX = re.compile(r"\.(g[a-z0-9]{1,3}|gbr|ger|pho|art|cmp|sol|plc|pls|stc|sts|crc|crs|smt|smb|spt|spb|sst|"
+                         r"ssb|oln|dim|out|bor|top|bot|drl|drd|xln|exc|txt|nc|tap|drill|pos|csv|xy|mnt|cpl|pnp|ipc|"
+                         r"d356|356|ipc356|pdf|zip|\d{1,2})$", re.I)
+MAX_UPLOADS = 64 * 1024 * 1024          # all uploaded files of one read together (decoded)
+
+
+def _entries(value: Any) -> list[str]:
+    if isinstance(value, (list, tuple)):
+        items = [str(v) for v in value]
+    else:
+        items = re.split(r"[,;\n]", str(value or ""))
+    return [i.strip() for i in items if i.strip()]
+
+
+def _board_file(text: str, root: Path, folder: Path, uploads: dict[str, dict], budget: list[int]) -> Path:
+    """A path on this computer (file or folder), or the name of an uploaded file (written into ``folder``)."""
+    if text in uploads:
+        name = _safe_name(text)
+        if not FILE_SUFFIX.search(name):
+            raise ValueError(f"{name}: not a Gerber, drill, placement, IPC-D-356, PDF or .zip file")
+        data = base64.b64decode(str(uploads[text].get("data") or ""), validate=True)
+        if len(data) > MAX_UPLOAD:
+            raise ValueError(f"{name}: larger than {MAX_UPLOAD // (1024 * 1024)} MB")
+        budget[0] += len(data)
+        if budget[0] > MAX_UPLOADS:
+            raise ValueError(f"uploads larger than {MAX_UPLOADS // (1024 * 1024)} MB together: give paths instead")
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / name
+        target.write_bytes(data)
+        return target
+    path = _resolve(text, root)
+    if not path.exists():
+        raise FileNotFoundError(str(path))
+    return path
+
+
+def read_files(body: dict[str, Any], store: dict[str, Any]) -> dict[str, Any]:
+    """Read a board from its manufacturing files into a scan folder (default ``.embeddyn/scans/files-NAME``)."""
+    from ..importer.pcb_files import read_files as read, write_all
+    root = Path(str(body.get("root") or ".")).expanduser().resolve()
+    uploads = {str(u.get("name")): u for u in body.get("uploads") or []}
+    fields = {k: _entries(body.get(k)) for k in ("gerbers", "drill", "pos", "ipc", "pdf")}
+    if not any(fields.values()):
+        fields["gerbers"] = list(uploads)
+    if not any(fields.values()):
+        raise ValueError("give the Gerber files (a folder, a .zip or the files), a pick-and-place file, an "
+                         "IPC-D-356 netlist or an assembly PDF")
+    first = next(v for k in ("gerbers", "pdf", "pos", "ipc", "drill") for v in fields[k])
+    out = _resolve(str(body["out"]), root) if body.get("out") else \
+        root / ".embeddyn" / "scans" / ("files-" + _safe_name(Path(first).stem))
+    folder = out / "input"
+    import shutil
+    for own in ("uploads", "unpacked", "pdf"):              # what an earlier read of this folder wrote
+        if (folder / own).is_dir():
+            shutil.rmtree(folder / own)
+    budget = [0]
+    paths = {k: [_board_file(v, root, folder / "uploads", uploads, budget) for v in values]
+             for k, values in fields.items()}
+    px = float(body["px_per_mm"]) if body.get("px_per_mm") else None
+    result = read(paths["gerbers"], paths["drill"], paths["pos"], paths["ipc"], paths["pdf"], work=folder,
+                  px_per_mm=px)
+    write_all(result, out, Path(first))
+    store[str(out)] = result
+    while len(store) > 3:
+        store.pop(next(iter(store)))
+    answer = files_payload(result, out)
+    answer["exact3d"] = exact_board(result, out, [folder, *paths["gerbers"]], Path(first).stem, body)
+    return answer
+
+
+def exact_board(result, out: Path, search: list[Path], name: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The exact 3-D board (exact3d) of a board read from its files, as ``out/board3d.json`` for the project that
+    "Import & open" makes. Its notes, or why there is none."""
+    if not result.gerbers:
+        return {"ok": False, "notes": ["no Gerber layers: no exact 3-D board"]}
+    try:
+        from ..exact3d import scene
+        job = scene.read_job([Path(p) for p in search if p])
+        body = body or {}
+        look = scene.Look.of(str(body.get("mask") or job.get("mask") or ""), str(body.get("finish") or job.get("finish") or ""),
+                             str(job.get("silk") or ""))
+        board = scene.from_files(result, job, look, name)
+        (out / "board3d.json").write_text(scene.to_json(board), encoding="utf-8")
+        return {"ok": True, "file": str(out / "board3d.json"), "parts": len(board.parts), "notes": board.notes}
+    except Exception as error:                                # the 3-D board is an extra: the scan stands without it
+        return {"ok": False, "notes": [f"exact 3-D board: {type(error).__name__}: {error}"]}
+
+
+def files_payload(result, out: Path) -> dict[str, Any]:
+    """The board read from files in the Scan view's shape (as ``payload``): pages top, bottom, schematic and the
+    assembly PDF's pages; positions and boxes in overlay pixels."""
+    from PIL import Image
+
+    from ..importer.pcb_files.board import _natural
+    from ..importer.pcb_files.output import overlay_grid, part_box, sides
+    pages = []
+    grid = overlay_grid(result)
+    page_of = {}
+    for k, side in enumerate(sides(result), 1):
+        path = out / f"overlay-{side}.png"
+        if not path.exists():
+            continue
+        with Image.open(path) as image:
+            w, h = image.size
+        pages.append({"index": k, "name": side, "width": w, "height": h, "overlay": str(path),
+                      "source": "Gerber" if result.copper else "placement", "raster": False,
+                      "parts": sum(1 for p in result.parts if p.side == side), "unnamed": 0})
+        page_of[side] = k
+    svg = out / "schematic.svg"
+    if svg.exists():
+        m = re.search(r'width="(\d+)" height="(\d+)"', svg.read_text(encoding="utf-8")[:400])
+        sw, sh = (int(m.group(1)), int(m.group(2))) if m else (1600, 1200)
+        pages.append({"index": 3, "name": "schematic", "width": sw, "height": sh, "overlay": str(svg),
+                      "source": "draft schematic", "raster": False, "parts": len(result.parts), "unnamed": 0})
+    if result.assembly is not None:
+        for page in result.assembly.pages:
+            if page.image is None:
+                continue
+            with Image.open(page.image) as image:
+                w, h = image.size
+            pages.append({"index": 3 + page.index, "name": f"assembly p{page.index}", "width": w, "height": h,
+                          "overlay": str(page.image), "source": str(result.assembly.path), "raster": page.raster,
+                          "parts": len(page.refs), "unnamed": 0})
+    positions, boxes, parts, guessed = {}, {}, [], []
+    for part in result.parts:
+        page = page_of.get(part.side) or page_of.get("top")
+        box = part_box(part, grid) if grid is not None and page else None
+        if box is not None:
+            boxes[part.ref] = [page, *(round(v, 1) for v in box)]
+        for p in part.pins:
+            key = f"{part.ref}.{p.pin}"
+            if grid is not None and page:
+                pin_page = page if p.side in (part.side, "both") else page_of.get(p.side, page)
+                x, y = grid.to_px(p.x, p.y)
+                positions.setdefault(key, [pin_page, round(x, 1), round(y, 1)])
+            if p.guessed:
+                guessed.append(key)
+        ext = part.extent()
+        parts.append({"ref": part.ref, "value": part.value or part.part_number or "", "page": boxes.get(part.ref,
+                                                                                                         [None])[0],
+                      "pins": len(part.pins), "package": part.package, "candidates": [], "kind": part.kind,
+                      "marking": "", "readings": [], "part_number": part.part_number, "footprint": part.footprint,
+                      "side": part.side, "source": part.source, "rotation": part.rotation,
+                      "size_mm": [round(ext[2] - ext[0], 2), round(ext[3] - ext[1], 2)] if ext else [0, 0],
+                      "notes": part.notes})
+    guessed_set = set(guessed)
+    names = {(part.ref, p.pin): p.name for part in result.parts for p in part.pins}
+    nets = [{"name": name, "nodes": [{"ref": r, "pin": p, "name": names.get((r, p), ""),
+                                      "guessed": f"{r}.{p}" in guessed_set} for r, p in nodes]}
+            for name, nodes in result.nets.items()]
+    parts.sort(key=lambda p: _natural(p["ref"]))
+    board = result.board
+    return {"mode": "board-files", "out": str(out), "netlist": str(out / "board.net"),
+            "report": str(out / "board.json"), "pages": pages, "parts": parts, "nets": nets, "positions": positions,
+            "boxes": boxes, "guessed": sorted(guessed_set), "notes": list(result.notes), "closeups": [],
+            "net_source": result.net_source, "layers": result.layers,
+            "px_per_mm": round(grid.px, 2) if grid else None,
+            "board_mm": [round(board[2] - board[0] - 2, 1), round(board[3] - board[1] - 2, 1)] if board else [0, 0]}

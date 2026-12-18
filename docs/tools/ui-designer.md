@@ -63,6 +63,9 @@ Hermes skill, the `astroUIDesigner.*` command IDs and the `ASTRO_UI_DESIGNER_*` 
   and names its own origin in `ASTRO_UI_DESIGNER_EMBED_ORIGINS`, so only the Lab's page may frame the designer.
 - **Open folder…** makes a folder the designer's workspace: the sources of an operator panel, or the LVGL screens
   of a display firmware. It starts on `~/.local/share/embeddyn/ui`.
+- Inside the designer, **Sync → Open Workspace** has a **Browse…** button beside the path: the operating system's
+  folder dialog on this computer (`POST /api/workspace/pick-folder`), which only fills the field; nothing is opened
+  until you confirm.
 - A designer too old to know `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the workspace then offers
   **⧉ Window**.
 

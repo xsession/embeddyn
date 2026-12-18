@@ -52,6 +52,11 @@ npm install && npm run build
   medium of the simulation; its cable is drawn in RouteCore).
 - The netlist it was made from is kept next to the project (`<project>.netlist.json`), and an existing project is
   only replaced when you confirm.
+- The **New** and **Open** project dialogs have a **Browse…** panel: the folders of the computer the studio runs on,
+  from the studio's own `GET /api/fs` (it answers only its own page), with **↑**, **⌂**, the roots and an
+  *only .routecore* filter.
+
+![The Open dialog with its folder list](../images/tools/routecore-open-browse.png)
 
 Without the GUI, from a Lab graph:
 

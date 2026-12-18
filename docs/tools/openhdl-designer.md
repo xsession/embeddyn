@@ -71,6 +71,9 @@ a pinned OSS CAD Suite inside. Only commands listed in `OPENHDL_ALLOWED_TOOLS` m
   of the project. Verilator compiles the model at the first run, and the emulated C2000 firmware talks to it over
   SPI. The guide [An FPGA beside an MCU on SPI](../guides/fpga-mcu-spi.md) walks through it with the
   `examples/spartan6-spi-bridge` project.
+- **Write generated files** writes into the project's own folder under `OPENHDL_DATA`:
+  `<project>/<Output directory>` (a setting of the Project workspace, `generated` when empty; it cannot point
+  outside the project).
 - The ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when it is checked out
   (`FPGA_EMULATOR_HOME`, and `OPENHDL_PYTHON` for Python 3.12 or newer).
 

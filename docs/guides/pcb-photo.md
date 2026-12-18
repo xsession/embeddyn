@@ -17,6 +17,9 @@ python -m embeddyn.mechatronics.importer.pcb_photo top.jpg --out board/ --markin
 | `board/overlay-top.jpg`, `overlay-bottom.jpg` | the straightened board, each net's copper in its own colour, parts boxed with their reference, pins as dots (red: number guessed), vias in cyan |
 | `board/schematic.svg` | a draft net-label schematic: each part as a box, the net name at every pin |
 
+When the board's Gerber, drill, pick-and-place or assembly drawing files exist, read those instead: see
+[Read a board from its manufacturing files](pcb-files.md) (exact copper, inner layers, exact nets with X2 or IPC-D-356).
+
 In the Lab, the **Scan** tab has a **Board photos** mode: choose the photos (top, bottom, then close-ups), read,
 click a part to see what was found and to type its marking; the **SMD decoder** box decodes a marking or a body
 size on its own. **Import & open** turns the netlist into an emulated board project.

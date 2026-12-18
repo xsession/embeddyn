@@ -44,3 +44,8 @@ A click on a transition calls the paused program, or sends the event to it while
   live sources: the text of a run, and a variable in the memory of an emulated microcontroller.
 - A drawing is a part of a co-simulation: `model: statecharts/oven.html` with the `python` backend.
 - Code: `embeddyn/mechatronics/statechart/`. Example: `examples/mechatronics/oven-states-l476.yaml`.
+- The editor's **Open** and **Save As** reach the examples, the private libraries, the folder the Lab was started in,
+  the open project's folder and the home folder.
+- The **sensor machine** (`languages/c/modules/devices/sensor`, one state machine for 190 I2C and SPI sensor chips)
+  is the driver half of embeddyn's [sensor chips](../reference/sensor-chips.md): each chip is checked against its
+  Renode model on an emulated STM32L476. Its README says how chips are listed (`list_chips.py`).

@@ -30,6 +30,12 @@ embeddyn runs each part of a product in the simulator best suited to it and keep
 
 On top of a run it can **measure** (step-response, statistics and energy metrics), **tune** parameters with Nelder–Mead or CMA-ES, compute **yield and Sobol sensitivity** under component tolerances, **estimate** physical parameters from bench recordings, **verify** a model (energy balance, step-size convergence, golden waveforms, scenario matrices), and **inject faults** (stuck, noisy, drifting or dropped-out signals, lost or corrupted UART and CAN frames) to check that the firmware reacts. The **Lab** is a browser GUI with a schematic editor, virtual instruments and a 3-D view on the same project files.
 
+Boards come in from KiCad, CubeMX, [photos](guides/pcb-photo.md) or [Gerber and assembly files](guides/pcb-files.md),
+or are [drawn by hand](guides/your-own-board.md); they run their firmware with their LEDs, buttons and displays live, in
+2-D and as the exact 3-D board. [The 1000 most popular parts](reference/popular-parts.md) list says which
+microcontrollers, sensors, displays and actuators embeddyn emulates, and [what was added](reference/parts-added.md)
+from it and how each part is proven.
+
 ```mermaid
 flowchart LR
   subgraph Project["project.yaml"]

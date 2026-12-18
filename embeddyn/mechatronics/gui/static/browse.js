@@ -78,7 +78,7 @@ async function list(path, kind, ext, hidden) {
 
 /**
  * Open the picker. mode: 'file' (an existing file), 'dir' (a folder), 'save' (a folder and a new or existing file
- * name). Resolves to the absolute path, or null when cancelled. ``multiple`` (file mode) resolves to an array.
+ * name). Resolves to the absolute path, or null when cancelled. ``multiple`` (file and any modes) resolves to an array.
  */
 export function pickPath({ mode = 'file', ext = '', start = '', title = '', name = '', multiple = false } = {}) {
   return new Promise((resolve) => {
@@ -135,7 +135,11 @@ export function pickPath({ mode = 'file', ext = '', start = '', title = '', name
     const accept = () => {
       if (!current) return;
       if (mode === 'dir') { const n = [...selected][0]; return done(n ? full(n) : current.path); }
-      if (mode === 'any') { const n = [...selected][0]; return done(n ? full(n) : current.path); }
+      if (mode === 'any') {
+        const names = [...selected];
+        if (multiple) return done(names.length ? names.map(full) : [current.path]);
+        return done(names.length ? full(names[0]) : current.path);
+      }
       if (mode === 'save') { const n = nameBox.value.trim(); if (!n) { error.textContent = 'give a file name'; return; } return done(isAbsolute(n) ? n : full(n)); }
       const names = [...selected];
       if (!names.length) return;
@@ -198,7 +202,7 @@ export function attachBrowse(input) {
     const picked = await pickPath({ mode, ext: input.dataset.ext || '', start, multiple, title: label ? `${label}` : '' });
     if (picked === null) return;
     const shown = (p) => base ? relativeTo(base, p) : p;
-    input.value = multiple ? picked.map(shown).join(', ') : shown(picked);
+    input.value = multiple ? [].concat(picked).map(shown).join(', ') : shown(picked);
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });

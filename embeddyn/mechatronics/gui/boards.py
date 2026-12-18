@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import re
 import shutil
 import tempfile
@@ -178,7 +179,7 @@ def _home(raw: dict[str, Any], body: dict[str, Any]) -> Path:
 def _own_files(raw: dict[str, Any], folder: Any) -> dict[str, str]:
     if not folder:
         return {}
-    return {str(raw[key]): str(Path(str(folder)) / str(raw[key])) for key in ("photo", "firmware") if raw.get(key)}
+    return {str(raw[key]): str(Path(str(folder)) / str(raw[key])) for key in ("photo", "firmware", "pcb") if raw.get(key)}
 
 
 def preview(body: dict[str, Any]) -> dict[str, Any]:
@@ -205,8 +206,27 @@ def preview(body: dict[str, Any]) -> dict[str, Any]:
     if answer["panel"] and raw.get("photo") and (home / str(raw["photo"])).is_file():
         answer["photo"] = str((home / str(raw["photo"])).resolve())
     if answer["panel"]:
-        answer["solid"] = solid.model(answer["panel"])
+        answer["solid"] = _exact(raw, home, answer["panel"]) or solid.model(answer["panel"])
     return answer
+
+
+def _exact(raw: dict[str, Any], folder: Path | None, panel: dict[str, Any]) -> dict[str, Any] | None:
+    """The exact 3-D board (exact3d) of a board made from a .kicad_pcb kept in its folder, linked to the shapes of
+    its picture so that it lights and presses with the emulation; None without one."""
+    name = raw.get("pcb")
+    path = (Path(folder) / Path(str(name)).name) if name and folder else None
+    if path is None or not path.is_file():
+        return None
+    from ..exact3d import scene
+    key = (str(path), path.stat().st_mtime_ns, json.dumps(panel, sort_keys=True, default=str))
+    if _EXACT.get("key") != key:
+        board = scene.from_kicad(path)
+        scene.link(board, panel, raw)
+        _EXACT.update(key=key, value=scene.payload(board))
+    return _EXACT["value"]
+
+
+_EXACT: dict[str, Any] = {}
 
 
 def try_board(body: dict[str, Any]) -> dict[str, Any]:
@@ -231,8 +251,8 @@ def save(body: dict[str, Any]) -> dict[str, Any]:
     if "yaml" in body:
         raw = yaml.safe_load(str(body["yaml"]))
     home = _home(raw, body)
-    files = {name: home / Path(name).name for name in (raw.get("photo"), raw.get("firmware")) if name and (home / Path(name).name).is_file()}
-    for key in ("photo", "firmware"):
+    files = {name: home / Path(name).name for name in (raw.get("photo"), raw.get("firmware"), raw.get("pcb")) if name and (home / Path(name).name).is_file()}
+    for key in ("photo", "firmware", "pcb"):
         if raw.get(key):
             raw[key] = Path(str(raw[key])).name            # beside board.yaml
     place = None if body.get("library") is None else str(body["library"])
@@ -249,7 +269,9 @@ def solid_of(board_id: str) -> dict[str, Any]:
     board = devboards.BY_ID.get(board_id) or library.find(board_id)
     if board is None or not board.panel:
         raise KeyError(f"{board_id} has no picture")
-    return solid.model(board.panel)
+    folder = getattr(board, "folder", None)
+    exact = _exact(spec.read(folder), folder, board.panel) if folder is not None else None
+    return exact or solid.model(board.panel)
 
 
 def photo_file(board_id: str) -> Path:

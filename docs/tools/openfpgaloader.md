@@ -132,6 +132,10 @@ The Lab's **FPGA loader** workspace runs the Control Center in a frame
   refuses frames as before.
 - A link can carry the form: `?part=xc7a35tcsg324`, `?board=arty`, `?cable=digilent_hs2`,
   `?mode=write-sram|write-flash|dump-flash|auto`, `?tab=hardware`.
+- **Browse** beside a path field opens the operating system's file dialog on the computer the backend runs on
+  (`POST /api/browse`: PowerShell on Windows, `osascript` on macOS, `zenity` or else `kdialog` on Linux), starting
+  at the path in the field. In **Read flash to file** mode the bitstream field is the output, and Browse opens a
+  **Save** dialog where a new name can be typed.
 - The form survives a reload (it is kept in the browser; **Reset form** clears it). Board and cable fields suggest
   the names from `--list-boards` and `--list-cables` and say when a name is not one of them. The Catalogs tab has a
   line filter.
