@@ -1,15 +1,19 @@
 """Read the pages of a PDF schematic as drawn: strokes, closed shapes, junction dots and positioned text.
 
 MuPDF's ``mutool`` does the PDF work (no Python PDF package needed): ``mutool draw -F trace`` lists every path
-with its transform, ``mutool draw -F stext`` every character with its quad. Text drawn as strokes (KiCad's stroke
-font) comes with an invisible copy of the same text in KiCad PDFs; the strokes under any text box are dropped.
-A page that is a scanned picture (an image and almost no paths) is rendered and read as an image instead.
+with its transform, ``mutool draw -F stext`` every character with its quad. Newer mutool versions give a tight
+per-glyph quad; older ones the font's ascender-to-descender line box. The glyph quads are widened to that line
+box (``_font_metrics``), so the text heights the analysis is tuned to are the same on every mutool. Text drawn
+as strokes (KiCad's stroke font) comes with an invisible copy of the same text in KiCad PDFs; the strokes under
+any text box are dropped. A page that is a scanned picture (an image and almost no paths) is rendered and read
+as an image instead.
 """
 from __future__ import annotations
 
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -23,10 +27,36 @@ class PdfToolMissing(RuntimeError):
     pass
 
 
+# FreeType line metrics (ascender, descender, in em) of the standard 14 fonts: the stext quads of the mutool
+# the analysis was tuned against were exactly these boxes (baseline plus ascender, minus descender).
+_FONT_ASC_DESC = {
+    "helvetica": (1.070, 0.307), "helveticabold": (1.070, 0.284),
+    "helveticaoblique": (1.073, 0.309), "helveticaboldoblique": (1.053, 0.281),
+    "timesroman": (1.044, 0.341), "timesbold": (0.951, 0.270),
+    "timesitalic": (0.972, 0.324), "timesbolditalic": (0.932, 0.317),
+    "courier": (1.007, 0.393), "courierbold": (0.920, 0.317),
+    "courieroblique": (0.997, 0.393), "courierboldoblique": (1.010, 0.293),
+    "symbol": (0.819, 0.144), "zapfdingbats": (1.053, 0.281),
+}
+_DEFAULT_ASC_DESC = (1.05, 0.30)
+
+
+def _font_metrics(name: str | None) -> tuple[float, float]:
+    """(ascender, descender) in em for the font; a base-14 family match, else a mean of the measured ones."""
+    if name:
+        name = re.sub(r"^[0-9A-F]{6}\+", "", name, flags=re.I).split(",")[0].lower().replace("-", "").replace(" ", "")
+        for key in sorted(_FONT_ASC_DESC, key=len, reverse=True):
+            if name.startswith(key):
+                return _FONT_ASC_DESC[key]
+    return _DEFAULT_ASC_DESC
+
+
 def _mutool() -> str:
     tool = shutil.which(MUTOOL)
     if not tool:
-        raise PdfToolMissing("mutool (MuPDF tools) is needed to read PDF schematics: install mupdf-tools")
+        hint = ("download the Windows release zip from https://mupdf.com/releases and add the folder "
+                "holding mutool.exe to PATH" if sys.platform == "win32" else "install mupdf-tools")
+        raise PdfToolMissing(f"mutool (MuPDF tools) is needed to read PDF schematics: {hint}")
     return tool
 
 
@@ -94,13 +124,28 @@ def _texts(stext_page) -> list[Text]:
     for line in stext_page.iter("line"):
         direction = [float(v) for v in line.get("dir", "1 0").split()]
         vertical = abs(direction[1]) > abs(direction[0])
+        font = line.find("font")
+        size = 0.0
+        if font is not None and font.get("size"):
+            try:
+                size = float(font.get("size"))
+            except ValueError:
+                size = 0.0
+        asc, desc = _font_metrics(font.get("name") if font is not None else None)
         chars = []
         for char in line.iter("char"):
             q = [float(v) for v in char.get("quad", "").split()]
             if len(q) != 8:
                 continue
             xs, ys = q[0::2], q[1::2]
-            chars.append((char.get("c", ""), min(xs), min(ys), max(xs), max(ys)))
+            base = char.get("y")
+            if size and not vertical and base is not None:
+                # the new mutool's per-glyph quad is tight; widen it to the font's line box (the old mutool's
+                # quad) so text heights are the same on every mutool
+                y0, y1 = float(base) - asc * size, float(base) + desc * size
+            else:
+                y0, y1 = min(ys), max(ys)
+            chars.append((char.get("c", ""), min(xs), y0, max(xs), y1))
         if not chars:
             continue
         height = max((c[3] - c[1]) if vertical else (c[4] - c[2]) for c in chars) or 1.0

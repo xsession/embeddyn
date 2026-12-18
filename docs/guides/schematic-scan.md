@@ -38,6 +38,8 @@ result.report.guessed_pins                         # ["R12.1", "R12.2", ...]
 ## Needs
 
 `mutool` (MuPDF tools) for PDFs, `tesseract` for pictures and scanned PDF pages; numpy, scipy and Pillow.
+On Windows there is no package-manager build of the tools: take `mutool.exe` from a [MuPDF release zip](https://mupdf.com/releases)
+and put its folder on `PATH`.
 
 ## How it reads a page
 
