@@ -1,0 +1,133 @@
+WEBVTT
+
+1
+00:00:00.200 --> 00:00:11.119
+Welcome to embeddyn, from zero to hero. Part one: install embeddyn, start the Lab, take a tour of its workspaces, and run a first demo project.
+
+2
+00:00:11.119 --> 00:00:19.685
+embeddyn emulates real firmware in Renode, together with the electronics and the mechanics around it, in one co-simulation.
+
+3
+00:00:19.685 --> 00:00:31.998
+The README has the short version. On Linux or macOS, ./run.sh sets up a Python environment on the first run and starts the Lab; on Windows it is run.bat.
+
+4
+00:00:31.998 --> 00:00:40.311
+The table below it installs embeddyn for your user, the desktop app, the VS Code extension, or the Lab as a service.
+
+5
+00:00:40.311 --> 00:00:44.525
+First, get the code with git, with its submodules.
+
+6
+00:00:44.525 --> 00:00:53.743
+./run.sh --check sets up and checks without starting: Python, git, the virtual environment and the tools the Lab needs.
+
+7
+00:00:53.743 --> 00:01:04.877
+For everything, Zephyr and the Renode workspace included, there is the bootstrap script with a profile: python3 bootstrap.py bootstrap --profile full.
+
+8
+00:01:04.877 --> 00:01:21.003
+Once per computer, tell embeddyn where Renode and the Arm toolchain are. devboards user-env finds them and writes ~/.config/embeddyn/env.sh; run.sh and every firmware project read it.
+
+9
+00:01:21.003 --> 00:01:29.373
+Now start the Lab. It opens in your browser; this one runs on port 8771.
+
+10
+00:01:29.373 --> 00:01:36.473
+This is the Lab. The bar on the left switches the workspaces; Alt and a digit does it from the keyboard.
+
+11
+00:01:36.473 --> 00:01:44.762
+Design is where systems are built: the parts library, the schematic, the inspector on the right and the instruments below.
+
+12
+00:01:44.762 --> 00:01:54.422
+The status bar shows the tools the Lab found, Renode, OpenOCD and GDB among them, the size of the component catalog and the data folder.
+
+13
+00:01:54.422 --> 00:02:00.575
+Monitor plots the telemetry of an emulation session: time plots, scope, spectrum.
+
+14
+00:02:00.575 --> 00:02:08.841
+RF and EMC: antenna seeds, openEMS models, S11 and Smith charts, noise spectra.
+
+15
+00:02:08.841 --> 00:02:16.631
+Firmware RE takes ELF, HEX and UF2 files apart: sections, symbols, strings, disassembly.
+
+16
+00:02:16.631 --> 00:02:23.469
+Emulation starts and stops Renode, OpenOCD or native sessions with stored firmware.
+
+17
+00:02:23.469 --> 00:02:31.607
+Catalog: over two thousand components, displays, sensors, actuators and programming targets, with what emulates them.
+
+18
+00:02:31.607 --> 00:02:37.540
+The Component builder makes a part of your own from equations, without writing a model by hand.
+
+19
+00:02:37.540 --> 00:02:44.483
+Pins is the pin configurator: pinouts, devicetree, clocks, and a firmware project from them.
+
+20
+00:02:44.483 --> 00:02:51.681
+HDL designs FPGA logic; Debug probe and FPGA loader drive real programmers.
+
+21
+00:02:51.681 --> 00:03:01.444
+Harness draws wiring harnesses, Mechanical is 3-D CAD, States edits state machines, UI designs operator panels.
+
+22
+00:03:01.444 --> 00:03:08.195
+Logs collects every session's messages, and Settings has the data folder and the toolchains.
+
+23
+00:03:09.365 --> 00:03:22.548
+Every field that takes a file or a folder has a Browse button. It opens the Lab's own picker, which lists the folders of the computer the Lab runs on, so you get a real path, not a copy.
+
+24
+00:03:22.548 --> 00:03:29.108
+In Pins, for example, the firmware project setup asks for a folder. Browse.
+
+25
+00:03:29.108 --> 00:03:42.790
+The arrow goes up, the house goes home, and the path box takes a folder you type. Here: the dev-board demos that come with embeddyn. In a folder field, Choose this folder takes the folder you are in.
+
+26
+00:03:44.960 --> 00:03:52.651
+A file field lists only the files it expects: ELF files here, starting in the project folder.
+
+27
+00:03:55.691 --> 00:04:04.653
+Paths in a project come back relative to it. The same picker is behind Open, Save as, the scan and the board editor.
+
+28
+00:04:05.973 --> 00:04:22.778
+Open lists the example projects. motion-panel is an own board, made in the board editor: an STM32F411 with LEDs, a start button, a knob, an OLED, a servo, a motor and a thermometer.
+
+29
+00:04:27.318 --> 00:04:36.479
+Its firmware is a real ELF that runs in Renode. Below, the board card: the board drawn to scale, with its parts live. Press Run.
+
+30
+00:04:36.479 --> 00:04:42.713
+Large fills the window with the card. Press the start button on the board with the mouse.
+
+31
+00:04:44.485 --> 00:04:53.865
+Drag the knob and warm the thermometer: the firmware reads them through the ADC and the sensor, and the display, the servo and the motor follow.
+
+32
+00:04:53.865 --> 00:05:01.336
+The Serial monitor card shows what the board prints on its serial port; the box below it sends text back.
+
+33
+00:05:02.456 --> 00:05:11.372
+That is the Lab. In part two we build an Arduino Uno bench with parts from the catalog and run a sketch on it.

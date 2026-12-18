@@ -1,0 +1,103 @@
+1
+00:00:00,200 --> 00:00:11,733
+Part three: an STM32 program on an emulated Nucleo board. We build it, run it in the Lab, and debug it with breakpoints, without any hardware.
+
+2
+00:00:11,733 --> 00:00:33,633
+The program: a SysTick millisecond counter, LEDs on PA5, PA6, PA7 and PB0 lit in turn, the user button on PC13 turns the direction round, and USART2 counts the laps. On the Nucleo, PA5 is the green LED.
+
+3
+00:00:33,633 --> 00:00:46,520
+No vendor library: a startup file, a linker script for the 1 megabyte of flash and the first 96 kilobytes of RAM, and a Makefile that calls the Arm GCC with debug information.
+
+4
+00:00:46,520 --> 00:00:49,782
+Build it with make and the Arm GCC.
+
+5
+00:00:49,782 --> 00:01:02,437
+In Pins, Firmware project: emulation setup prepares a project for Renode and the Lab. Choose the board, the NUCLEO-L476RG.
+
+6
+00:01:03,207 --> 00:01:06,486
+The project folder, with Browse.
+
+7
+00:01:09,937 --> 00:01:13,153
+The ELF, relative to the project.
+
+8
+00:01:13,153 --> 00:01:14,702
+Set up.
+
+9
+00:01:15,573 --> 00:01:32,999
+It wrote env.sh with this computer's tool paths, debug.sh, which starts the board in Renode with a GDB server, gdb.sh, the VS Code tasks and launch configuration, and lab.yaml, a Lab project for it.
+
+10
+00:01:32,999 --> 00:01:42,374
+Open lab.yaml: the Nucleo with our ELF, its LED, the user button and the serial monitor, already wired.
+
+11
+00:01:46,734 --> 00:01:53,438
+Run. The green LED flashes once per lap, and the serial monitor counts the laps.
+
+12
+00:01:53,438 --> 00:01:59,146
+Hold the user button, B1: the firmware turns the chaser round and says so.
+
+13
+00:01:59,146 --> 00:02:04,747
+The serial monitor shows what the firmware printed: the laps, and the button.
+
+14
+00:02:06,117 --> 00:02:16,369
+debug.sh starts the board in Renode with a GDB server on port 3333; the program waits for the debugger.
+
+15
+00:02:16,369 --> 00:02:24,908
+gdb.sh is the Arm GDB from env.sh. Connect, and reset the board to the start.
+
+16
+00:02:24,908 --> 00:02:29,076
+A breakpoint on main, and continue: it stops there.
+
+17
+00:02:29,076 --> 00:02:35,131
+A breakpoint in led_set. Continue: the first LED is about to switch on.
+
+18
+00:02:35,131 --> 00:02:42,015
+The call stack, the arguments, and the LED it is about to switch: port A, pin 5.
+
+19
+00:02:42,015 --> 00:02:46,810
+The core's registers, and the next instructions, disassembled.
+
+20
+00:02:46,810 --> 00:02:57,985
+Finish the function, and read GPIOA's output register: bit 5 is set, the LED is on. The SysTick counter says how many milliseconds have passed.
+
+21
+00:02:57,985 --> 00:03:06,251
+Now a watchpoint on the lap counter: continue, and GDB stops when a lap is done, with the old and the new value.
+
+22
+00:03:06,251 --> 00:03:13,541
+Change a variable: the chaser now runs backwards. Delete the breakpoints and let it go.
+
+23
+00:03:14,441 --> 00:03:23,573
+For VS Code, the setup wrote this launch configuration for the cortex-debug extension. Open the folder and press F5.
+
+24
+00:03:23,573 --> 00:03:41,781
+The build task runs make, the server task starts debug.sh, and cortex-debug connects to port 3333 and stops at main. Breakpoints in the margin, variables, the call stack and the registers work as on a real board.
+
+25
+00:03:41,781 --> 00:03:53,855
+debug.sh is a short script: it reads env.sh and starts the board's Renode script with the ELF. It never touches a probe; the board is emulated.
+
+26
+00:03:56,255 --> 00:04:04,707
+The whole loop of build, run and debug, emulated. Part four reads a board from its manufacturing files.

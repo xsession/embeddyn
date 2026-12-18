@@ -1,0 +1,91 @@
+1
+00:00:00,200 --> 00:00:11,700
+The last part: your own hardware. We check that the microcontroller is there, draw a board from scratch, start a model for a sensor embeddyn does not have yet, and run the board.
+
+2
+00:00:11,700 --> 00:00:19,316
+target find tells what embeddyn has for a part number: a Renode chip file, a relative, an agent profile.
+
+3
+00:00:19,316 --> 00:00:29,904
+target check loads the chip file in Renode and runs a small program that writes OK through a UART: proof that the core, the memory map and the serial port work.
+
+4
+00:00:29,904 --> 00:00:38,442
+When there is no file yet, target new starts one from the closest relative; the add-target guide goes through the rest.
+
+5
+00:00:41,182 --> 00:00:52,049
+Our board has an STM32L476RG, four LEDs and a button. ＋ Board…, From scratch: name the microcontroller.
+
+6
+00:00:56,089 --> 00:01:01,313
+Name it, and give it its size: 60 by 40 millimetres.
+
+7
+00:01:01,313 --> 00:01:09,573
+Four LEDs, on PA5, PA6, PA7 and PB0, each with its colour.
+
+8
+00:01:30,593 --> 00:01:37,043
+A push button on PC13. It pulls the pin low, so it is active low.
+
+9
+00:01:37,043 --> 00:01:43,852
+Tick 3-D: the same board with bodies for the parts, to check the layout before it is made.
+
+10
+00:01:44,033 --> 00:01:49,658
+The console is USART2, and the firmware is the chaser from part three.
+
+11
+00:01:53,533 --> 00:01:55,582
+Try in Renode.
+
+12
+00:01:57,003 --> 00:02:04,457
+Save: the board is a folder with a board.yaml in your boards folder, and appears under Dev boards.
+
+13
+00:02:04,457 --> 00:02:19,826
+Say the board gets a MAX31875 temperature sensor, which embeddyn does not have yet. sensor new writes three files that already work together: a Renode model, a C driver and the bench cases.
+
+14
+00:02:19,826 --> 00:02:28,567
+Every place where the data sheet decides is marked TODO data sheet: the identity, the registers, the conversion formula.
+
+15
+00:02:28,567 --> 00:02:40,937
+The driver is a table of steps: how to identify the chip, configure it and read a measurement, and a function that turns the bytes into degrees. The same table runs on the bench and in firmware.
+
+16
+00:02:40,937 --> 00:02:47,508
+sensor try runs the driver against the model, on the bench, without rebuilding Renode.
+
+17
+00:02:47,508 --> 00:03:01,533
+Set a temperature in the model, read it through the driver: the same value. When the facts are in, sensor add puts the model into Renode and the driver into CHSM, and the board editor lists the chip.
+
+18
+00:03:02,103 --> 00:03:09,254
+In the project, the board brings its card, the controls and the serial monitor. Run it.
+
+19
+00:03:12,201 --> 00:03:19,306
+The LEDs run round. Press SW1: the chaser turns, and the serial monitor says so.
+
+20
+00:03:19,306 --> 00:03:21,587
+And in 3-D.
+
+21
+00:03:31,582 --> 00:03:40,566
+On the command line, board check does what Try in Renode does, and ends with an error code when something fails: good for CI.
+
+22
+00:03:40,566 --> 00:03:49,459
+And this is the board as text: a text editor and the board editor work on the same file, and it goes into version control with the firmware.
+
+23
+00:03:49,459 --> 00:04:00,837
+That is the series: install, the Lab, Arduino parts, STM32 debugging, boards from their files, and your own hardware. Have fun building.
