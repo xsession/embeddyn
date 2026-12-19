@@ -4,7 +4,8 @@
 The scanner is made up, not a model of any product. It has the parts a CT has, each as the kind of emulation
 embeddyn offers for it:
 
-* **Motion and supervision, on CAN** (behaviour models, `ct-scanner.yaml`): one CANopen segment per axis
+* **Motion and supervision, on CAN** (behaviour models, `ct-scanner.yaml`, a system file built from
+  `blocks/axis.yaml`): one CANopen segment per axis
   controller (gantry rotation, gantry tilt, table height, table travel, two collimator blades, the filter
   wheel). Each segment has a master that boots it and sends SYNC and the set-point, a drive that follows it,
   and sensor nodes (temperatures, positions) that report on their own timers.
@@ -97,6 +98,27 @@ def project(axes: int, sensors: int, duration: float, step: float) -> dict:
     }
 
 
+def system(axes: int, sensors: int, duration: float, step: float, block: str = "blocks/axis.yaml") -> dict:
+    """The CAN side as a system file: one `blocks/axis.yaml` element per axis (what `ct-scanner.yaml` is).
+    Compiled (embeddyn.mechatronics.system) it is `project()` with hierarchical names: `rotation.can` for the bus
+    `rotation_can`, `rotation.sensor003.temperature_c` for `rotation_sensor003.temperature_c`."""
+    if not 1 <= axes <= len(AXES):
+        raise SystemExit(f"--axes takes 1..{len(AXES)}")
+    if not 0 <= sensors <= 124:
+        raise SystemExit("--sensors takes 0..124 (CANopen node ids 3..126)")
+    contains = {}
+    for name, unit, (waveform, amplitude, offset, frequency), what in AXES[:axes]:
+        contains[name] = {"use": block, "with": {"sensors": "${sensors}", "unit": unit, "waveform": waveform,
+                                                 "amplitude": amplitude, "offset": offset, "frequency": frequency,
+                                                 "description": what}}
+    return {
+        "system": "ct-scanner", "schema_version": 3,
+        "metadata": {"description": f"Dummy CT scanner load test: {axes} CANopen segments (1 Mbit/s), each a master, "
+                                    f"a drive and {sensors} sensor nodes: {axes * (2 + sensors)} nodes. Written by generate.py."},
+        "step_seconds": step, "duration_seconds": duration, "params": {"sensors": sensors}, "contains": contains,
+    }
+
+
 def ring(index: int, modules: int, servers: int) -> dict:
     """One detector ring: `modules` emulated MCUs on a UART line (the first one polls the rest)."""
     if not 2 <= modules <= 124:
@@ -116,7 +138,9 @@ def write(folder: Path, axes: int, sensors: int, modules: int, rings: int, serve
     for old in folder.glob("detector-ring-*.yaml"):
         old.unlink()
     data = project(axes, sensors, duration, step)
-    (folder / "ct-scanner.yaml").write_text(yaml.safe_dump(data, sort_keys=False, width=120), encoding="utf-8")
+    block = "blocks/axis.yaml" if folder.resolve() == HERE else str(HERE / "blocks" / "axis.yaml")
+    (folder / "ct-scanner.yaml").write_text(yaml.safe_dump(system(axes, sensors, duration, step, block), sort_keys=False,
+                                                           width=120), encoding="utf-8")
     files = []
     for index in range(1, rings + 1):
         spec = ring(index, modules, servers)

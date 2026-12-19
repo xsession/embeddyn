@@ -97,7 +97,7 @@ def run_level(level: str, sensors: int, modules: int, rings: int, servers: int, 
     else:
         operational = [float(v) for v in re.findall(r'"\w+\.nodes_operational": ([\d.]+)', text)]
         lost = [float(v) for v in re.findall(r'"\w+\.nodes_lost": ([\d.]+)', text)]
-        frames = [float(v) for v in re.findall(r'"\w+_can\.frames": ([\d.]+)', text)]
+        frames = [float(v) for v in re.findall(r'"\w+(?:_can|\.can)\.frames": ([\d.]+)', text)]
         result["can_frames"] = int(sum(frames))
         if len(operational) != len(generate.AXES) or any(value != sensors + 1 for value in operational):
             result["problems"].append(f"CAN side: operational nodes per segment {operational}, expected {sensors + 1}")

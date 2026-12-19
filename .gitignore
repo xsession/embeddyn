@@ -28,3 +28,6 @@ site/
 *.wbproj
 /wslubuntu-backup.tar
 /.claude/launch.json
+
+# GDB builds of tools/gdb-mcu/build.sh copied here (the OpenOCD Studio looks in tools/gdb-mcu/inst/bin)
+tools/gdb-mcu/inst/

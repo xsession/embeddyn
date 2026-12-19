@@ -82,6 +82,38 @@ def test_setup_writes_the_st_link_launch(tmp_path) -> None:
     assert names["NUCLEO-L476RG (Renode)"]["servertype"] == "external"
 
 
+def test_written_launch_builds_first(tmp_path) -> None:
+    (tmp_path / "Debug").mkdir()
+    (tmp_path / "Debug" / "makefile").write_text("all:\n", encoding="utf-8")
+    vscode = tmp_path / ".vscode"
+    vscode.mkdir()
+    (vscode / "tasks.json").write_text(json.dumps({"version": "2.0.0", "tasks": [
+        {"label": "mine", "type": "shell", "command": "true"},
+        {"label": "build", "type": "shell", "command": "old"}]}), encoding="utf-8")
+    written = stm32debug.write(tmp_path, "STM32L476RG", "${workspaceFolder}/Debug/app.elf")
+    assert vscode / "tasks.json" in written
+    tasks = {t["label"]: t for t in json.loads((vscode / "tasks.json").read_text())["tasks"]}
+    assert tasks["build"]["command"] == "make -C Debug all" and "mine" in tasks
+    (entry,) = json.loads((vscode / "launch.json").read_text())["configurations"]
+    assert entry["preLaunchTask"] == "build"
+
+
+def test_build_command_choice(tmp_path) -> None:
+    assert stm32debug.build_command(tmp_path) is None
+    (tmp_path / "Makefile").write_text("", encoding="utf-8")
+    assert stm32debug.build_command(tmp_path) == "make"
+    (tmp_path / "CMakeLists.txt").write_text("", encoding="utf-8")
+    assert stm32debug.build_command(tmp_path).startswith("cmake -S . -B build")
+    (tmp_path / "build.sh").write_text("", encoding="utf-8")
+    assert stm32debug.build_command(tmp_path) == "./build.sh"
+    # nothing found and no --build: the launch is written without a build step
+    bare = tmp_path / "bare"
+    stm32debug.write(bare, "STM32L476RG", "app.elf")
+    assert "preLaunchTask" not in json.loads((bare / ".vscode" / "launch.json").read_text())["configurations"][0]
+    stm32debug.write(bare, "STM32L476RG", "app.elf", build="ninja -C out")
+    assert json.loads((bare / ".vscode" / "tasks.json").read_text())["tasks"][0]["command"] == "ninja -C out"
+
+
 HW = [item.split(":", 1) for item in os.environ.get("EMBEDDYN_STM32_HW", "").split(",") if ":" in item]
 
 

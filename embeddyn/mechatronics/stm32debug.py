@@ -333,17 +333,72 @@ def table() -> list[dict[str, Any]]:
     return rows
 
 
+BUILD_TASK = "build"
+
+
+def build_command(directory: Path) -> str | None:
+    """How the project in ``directory`` builds, from the files it has (None: nothing recognised).
+
+    build.sh first (the project's own script), then CMake, STM32CubeIDE's generated Debug/makefile, a Makefile.
+    """
+    if (directory / "build.sh").is_file():
+        return "./build.sh"
+    if (directory / "CMakePresets.json").is_file():
+        return "cmake --preset Debug && cmake --build --preset Debug"
+    if (directory / "CMakeLists.txt").is_file():
+        return "cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build"
+    if (directory / "Debug" / "makefile").is_file():
+        return "make -C Debug all"
+    if (directory / "Makefile").is_file() or (directory / "makefile").is_file():
+        return "make"
+    return None
+
+
+def build_task(command: str) -> dict[str, Any]:
+    """The VS Code task the launch runs first (also VS Code's default build task)."""
+    return {"label": BUILD_TASK, "type": "shell", "command": command,
+            "group": {"kind": "build", "isDefault": True},
+            "presentation": {"reveal": "silent", "revealProblems": "onProblem", "clear": True},
+            "problemMatcher": {"base": "$gcc", "fileLocation": ["autoDetect", "${workspaceFolder}"]}}
+
+
+def merge_task(path: Path, task: dict[str, Any]) -> None:
+    """Add or replace ``task`` (matched by label) in a .vscode/tasks.json; other tasks stay."""
+    data: dict[str, Any] = {"version": "2.0.0", "tasks": []}
+    if path.is_file():
+        text = re.sub(r"^\s*//.*$", "", path.read_text(encoding="utf-8-sig"), flags=re.M)
+        try:
+            data = json.loads(text or "{}") or data
+        except ValueError as error:
+            raise ValueError(f"{path} is not plain JSON; add the build task by hand") from error
+    data["tasks"] = [t for t in data.get("tasks", []) if t.get("label") != task["label"]] + [task]
+    data.setdefault("version", "2.0.0")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
+
+
 def write(directory: Path, part: str, executable: str, svd: str | None = None, serial: str | None = None,
-          name: str | None = None) -> list[Path]:
-    """Write <directory>/openocd-stlink.cfg and add the launch entry to <directory>/.vscode/launch.json."""
+          name: str | None = None, build: str | None = None) -> list[Path]:
+    """Write <directory>/openocd-stlink.cfg and add the launch entry to <directory>/.vscode/launch.json.
+
+    The launch builds first: ``build`` (a shell command), else what :func:`build_command` finds in the folder,
+    goes into .vscode/tasks.json as the "build" task and becomes the launch's preLaunchTask.
+    """
     from .devboards import write_vscode_launch
     directory.mkdir(parents=True, exist_ok=True)
     config = directory / "openocd-stlink.cfg"
     config.write_text(config_text(part), encoding="utf-8")
     entry = launch(part, executable, "${workspaceFolder}/openocd-stlink.cfg", svd, serial, name)
+    written = [config]
+    command = build or build_command(directory)
+    if command:
+        tasks = directory / ".vscode" / "tasks.json"
+        merge_task(tasks, build_task(command))
+        entry["preLaunchTask"] = BUILD_TASK
+        written.append(tasks)
     target = directory / ".vscode" / "launch.json"
     write_vscode_launch(target, entry)
-    return [config, target]
+    return written + [target]
 
 
 def main(argv: list[str] | None = None) -> int:

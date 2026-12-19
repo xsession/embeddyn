@@ -256,7 +256,17 @@ class OpenOcdStudio(Tool):
         scripts = self.scripts()
         env = {"OPENOCD_GUI_PORT": str(self.port), "OPENOCD_GUI_PUBLIC": str(path / "dist"),
                "OPENOCD_GUI_REPO_ROOT": str(scripts.parent), "OPENOCD_GUI_TCL_ROOT": str(scripts),
-               "OPENOCD_GUI_EMBED_ORIGINS": " ".join(self.embedders)}
+               "OPENOCD_GUI_EMBED_ORIGINS": " ".join(self.embedders),
+               # the GUI finds embeddyn's Renode profiles and builds here, also when it runs from a built copy
+               "EMBEDDYN_ROOT": str(ROOT)}
+        # pin_configurator as the Pins workspace runs it: its checkout and a Python with its modules (the data sheet
+        # parser needs pdfplumber, which a bare system python3 lacks)
+        from . import pins
+        home = pins.home()
+        if home and not os.environ.get("PIN_CONFIGURATOR_HOME"):
+            env["PIN_CONFIGURATOR_HOME"] = str(home)
+        if not os.environ.get("PIN_CONFIGURATOR_PYTHON"):
+            env["PIN_CONFIGURATOR_PYTHON"] = pins.python()
         found = (self._tool or self.executable())["path"]
         if found and found != "openocd":
             env["OPENOCD_BIN"] = found

@@ -75,7 +75,7 @@
   <button data-ws="builder" title="Component builder (Alt+7)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button data-ws="pins" title="Pins: pin configurator, devicetree, clocks (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
   <button data-ws="hdl" title="HDL: FPGA designer, registers, simulation, build"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3v8H3"/><path d="M6 12h4"/><rect x="10" y="7" width="6" height="10"/><path d="M16 10h5M16 14h5"/></svg></button>
-  <button data-ws="probe" title="Debug probe: flash and debug microcontrollers over JTAG or SWD (OpenOCD Studio)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="8" height="8"/><path d="M10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4"/><circle cx="12" cy="12" r="1.3"/></svg></button>
+  <button data-ws="probe" title="Debug probe: flash and debug microcontrollers over JTAG or SWD (OpenOCD Studio)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5a3 3 0 0 1 6 0"/><rect x="7.5" y="7.5" width="9" height="11" rx="4.5"/><path d="M12 10.5v8M3.5 10h4M16.5 10h4M3.5 14h4M16.5 14h4M4.5 19l3.5-2M19.5 19l-3.5-2M9.5 5L8 3M14.5 5L16 3"/></svg></button>
   <button data-ws="loader" title="FPGA loader: program FPGAs and their flash (openFPGALoader Control Center)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="14" height="11"/><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M8 16h2M14 16h2"/></svg></button>
   <button data-ws="harness" title="Harness: wiring harness editor (RouteCore)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="5" height="14"/><rect x="17" y="8" width="5" height="8"/><path d="M7 8h4c2 0 2 2 4 2h2M7 12h10M7 16h4c2 0 2-2 4-2h2"/></svg></button>
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
@@ -105,6 +105,18 @@
       <button data-view="scene">3-D view</button>
       <button data-view="split">Split</button>
       <span class="spacer"></span>
+      <span class="sch-tools" title="Large drawings: gather parts in groups that close to one box">
+        <select id="sch-cluster" title="Group parts by the system block they come from, the bus they are on or their names">
+          <option value="auto">Groups: auto</option><option value="block">Groups: by block</option>
+          <option value="bus">Groups: by bus</option><option value="name">Groups: by name</option><option value="off">Groups: off</option>
+        </select>
+        <button id="sch-collapse" title="Close every group to one box">Close all</button>
+        <button id="sch-expand" title="Open every group">Open all</button>
+        <button id="sch-arrange" title="Lay the drawing out again: each group from sources to sinks, groups in rows">Arrange</button>
+        <select id="sch-wires" title="How wires are drawn">
+          <option value="square">Wires: square</option><option value="curved">Wires: curved</option>
+        </select>
+      </span>
       <label class="small"><input type="checkbox" id="opt-values" checked> live values on pins</label>
       <button id="btn-fit" title="Fit the drawing (F)">Fit</button>
     </nav>
@@ -682,7 +694,7 @@
       <iframe id="pins-frame" title="Pin configurator" src="about:blank"></iframe>
       <div id="pins-empty" class="pins-empty"><div>The pin configurator (<code>externals/pin_configurator</code>): pin assignment
         with conflict checks, devicetree overlay and <code>prj.conf</code> generation, peripherals, clock trees, Kconfig
-        modules, Zephyr / Arduino / PlatformIO export, CANopen, LVGL, state machines, FPGA bring-up.<br><br>
+        modules, system settings (clock tree, memory map, RAM functions) of an imported firmware project, Zephyr / Arduino / PlatformIO export, CANopen, FPGA bring-up. State machines and display screens are in the States and UI workspaces.<br><br>
         Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.</div></div>
     </section>
   </div>

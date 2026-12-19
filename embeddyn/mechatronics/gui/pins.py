@@ -73,6 +73,26 @@ def missing_modules(interpreter: str | None = None) -> list[str]:
     return [m for m in out.split(",") if m]
 
 
+def studio_boards_dir() -> Path | None:
+    """The boards OpenOCD Studio made from data sheets (it re-exports pin_configurator's own boards too).
+
+    Same rule as the Studio's server/pinconfig.ts: OPENOCD_GUI_PIN_BOARDS, else pin-boards beside its state
+    file (OPENOCD_GUI_STATE, else <config>/openocd-studio/state.json). Used only once the Studio made one,
+    so a pin project written there (pin_config.zpinproj) opens here with its board.
+    """
+    if os.environ.get("OPENOCD_GUI_PIN_BOARDS"):
+        folder = Path(os.environ["OPENOCD_GUI_PIN_BOARDS"]).expanduser()
+    else:
+        if os.environ.get("OPENOCD_GUI_STATE"):
+            state = Path(os.environ["OPENOCD_GUI_STATE"]).expanduser()
+        elif os.name == "nt":
+            state = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "openocd-studio" / "state.json"
+        else:
+            state = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "openocd-studio" / "state.json"
+        folder = state.parent / "pin-boards"
+    return folder.resolve() if (folder / "__init__.py").is_file() else None
+
+
 def _free_port(host: str) -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind((host, 0))
@@ -107,7 +127,8 @@ class PinConfigurator:
                 "url": self.url if self.running() else None, "log": self.log[-40:],
                 "install": "pip install -e '.[pins]'  (or: python bootstrap.py bootstrap --profile studio)"}
 
-    def start(self, timeout: float = 45.0) -> dict[str, Any]:
+    def start(self, timeout: float = 120.0) -> dict[str, Any]:
+        # 120 s: on a busy NTFS drive (model_store) importing Flask and pdfplumber alone took 40-60 s
         with self.lock:
             if self.running():
                 return self.status()
@@ -123,6 +144,9 @@ class PinConfigurator:
             env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(path), os.environ.get("PYTHONPATH")])),
                    "PYTHONUNBUFFERED": "1"}
             env["PATH"] = tool_path(env.get("PATH", ""))
+            studio_boards = studio_boards_dir()
+            if studio_boards and not env.get("PIN_CONFIGURATOR_BOARDS_DIR"):
+                env["PIN_CONFIGURATOR_BOARDS_DIR"] = str(studio_boards)
             self.log = []
             self.process = subprocess.Popen(
                 [python(), "run.py", "--host", self.host, "--port", str(self.port)], cwd=path, env=env,
@@ -169,28 +193,9 @@ class PinConfigurator:
         return [item if isinstance(item, dict) else {"name": str(item)} for item in items]
 
 
-ALIASES = {"rp2040": "rpi_pico"}
-STM32_PINS = {"f": "20", "g": "28", "k": "32", "t": "36", "c": "48", "r": "64", "v": "100", "z": "144", "a": "169",
-              "i": "176", "b": "208", "n": "216", "q": "132", "m": "81"}
-
-
 def board_matches(mcus: list[str], packages: list[str]) -> dict[str, list[str]]:
-    """Pin configurator board packages for each MCU name, best first: STM32L476RG -> stm32l476_lqfp64 (the R of the
-    part number is its 64-pin package), nRF52840 -> nrf52840_qfn48, RP2040 -> rpi_pico."""
-    norm = lambda text: re.sub(r"[^a-z0-9]", "", text.lower())     # noqa: E731
-    matches: dict[str, list[str]] = {}
-    for mcu in mcus:
-        name = norm(mcu.split("(")[0])
-        hits = []
-        for package in packages:
-            stem = norm(ALIASES.get(name, "")) or None
-            base = norm(package.split("_")[0])
-            if (stem and norm(package).startswith(stem)) or (len(base) >= 5 and name.startswith(base)):
-                hits.append(package)
-        pins = ""
-        found = re.match(r"stm32[a-z]\d{3}([a-z])", name)
-        if found:
-            pins = STM32_PINS.get(found.group(1), "")
-        hits.sort(key=lambda package: (0 if pins and package.endswith(pins) else 1, package))
-        matches[mcu] = hits
-    return matches
+    """Pin configurator board packages for each MCU name (or dev board id), best first: STM32L476RG ->
+    stm32l476_lqfp64 (the R of the part number is its 64-pin package), nRF52840 -> nrf52840_qfn48, RP2040 ->
+    rpi_pico. The names and aliases come from the part registry (embeddyn.mechatronics.identity)."""
+    from ..identity import rank
+    return {mcu: rank(mcu, packages) for mcu in mcus}

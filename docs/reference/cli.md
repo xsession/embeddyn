@@ -435,7 +435,7 @@ STM32 chips on real hardware: OpenOCD over an ST-LINK, GDB and cortex-debug (`em
 embeddyn mechatronics stm32 table [--json]
 embeddyn mechatronics stm32 probes [--identify]
 embeddyn mechatronics stm32 config PART [--serial S] [--speed KHZ]
-embeddyn mechatronics stm32 launch PART ELF [--serial S] [--svd FILE] [--write PROJECT]
+embeddyn mechatronics stm32 launch PART ELF [--serial S] [--svd FILE] [--write PROJECT [--build CMD]]
 embeddyn mechatronics stm32 check PART [--serial S]
 ```
 
@@ -443,7 +443,8 @@ embeddyn mechatronics stm32 check PART [--serial S]
 `--identify` reads the chip's DBGMCU_IDCODE behind each (read-only: the core keeps running). `config` prints the OpenOCD
 configuration for a part (ST-LINK, SWD, the right target file, single or dual bank); without `--serial` it takes the probe
 from `STLINK_SERIAL`. `launch` prints the cortex-debug entry, or writes `openocd-stlink.cfg` and `.vscode/launch.json`
-into a project. `check` connects with the part's own target file and probes its flash bank without halting or writing.
+into a project. The written launch builds the project first: a `build` task in `.vscode/tasks.json` (its `preLaunchTask`)
+runs `--build`, else what the folder has (`build.sh`, CMake, CubeIDE's `Debug/makefile`, a `Makefile`). `check` connects with the part's own target file and probes its flash bank without halting or writing.
 
 ## kicad-export
 

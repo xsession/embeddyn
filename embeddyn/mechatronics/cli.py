@@ -414,11 +414,20 @@ def gui_command(
     if open_browser:
         import webbrowser
         webbrowser.open(url)
+    # SIGTERM (a service manager, the desktop app, `kill`) takes the Ctrl+C path, so the tools the Lab started
+    # (OpenOCD Studio, the FPGA loader, pin_configurator, ...) stop with it instead of running on as orphans
+    import signal
+
+    def _terminate(_signum, _frame):
+        raise KeyboardInterrupt
+
+    previous_term = signal.signal(signal.SIGTERM, _terminate)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        signal.signal(signal.SIGTERM, previous_term)
         server.lab_state.stop_all()
         server.server_close()
 
@@ -1618,12 +1627,14 @@ def stm32_launch(
     serial: Optional[str] = typer.Option(None, "--serial", help="The ST-LINK's serial number."),
     svd: Optional[str] = typer.Option(None, "--svd", help="CMSIS-SVD file for cortex-debug's peripheral view."),
     write: Optional[Path] = typer.Option(None, "--write", help="Project folder: write openocd-stlink.cfg and .vscode/launch.json there."),
+    build: Optional[str] = typer.Option(None, "--build", help="With --write: the build command the launch runs first "
+                                        "(default: found from build.sh, CMake, Debug/makefile or a Makefile)."),
 ) -> None:
     """The cortex-debug launch entry that flashes the ELF over the ST-LINK and stops at main."""
     from . import stm32debug
     try:
         if write:
-            for path in stm32debug.write(write, part, "${workspaceFolder}/" + elf, svd, serial):
+            for path in stm32debug.write(write, part, "${workspaceFolder}/" + elf, svd, serial, build=build):
                 typer.echo(f"wrote {path}")
             return
         typer.echo(json.dumps(stm32debug.launch(part, "${workspaceFolder}/" + elf, "${workspaceFolder}/openocd-stlink.cfg",

@@ -203,6 +203,7 @@ nav:
       - RF / EMC perspective: RF_EMC_PERSPECTIVE.md
       - Bootstrap and dependency versioning: BOOTSTRAP_AND_DEPENDENCY_VERSIONING.md
       - Local Studio architecture: LOCAL_STUDIO_ARCHITECTURE.md
+      - System workbench (design): SYSTEM_WORKBENCH.md
       - Observability: OBSERVABILITY.md
       - Reverse engineering: REVERSE_ENGINEERING.md
       - Security model: SECURITY_LOCAL.md

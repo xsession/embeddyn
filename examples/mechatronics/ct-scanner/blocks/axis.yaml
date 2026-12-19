@@ -1,0 +1,82 @@
+# One axis controller of the dummy CT scanner: a CANopen segment (1 Mbit/s) with a master that boots it and sends
+# SYNC and the set-point, a drive that follows it, and `sensors` sensor nodes (temperature, position) that report on
+# their own timers. Used once per axis by ../ct-scanner.yaml; every name here is local to the axis
+# (`target` becomes `rotation.target`, instance `master` becomes `rotation_master`).
+block: canopen-axis
+params:
+  sensors: 6                 # sensor nodes on the segment (CANopen node ids 3 …)
+  unit: mm
+  waveform: sine             # the set-point: a function generator
+  amplitude: 1.0
+  offset: 0.0
+  frequency: 1.0
+  description: ""
+ports:
+  target: target             # the set-point (input of the master)
+  position: position         # where the drive is
+  can: can                   # the bus itself (an event topic)
+
+signals:
+  target: {domain: environment, unit: "${unit}", initial: 0.0, description: "${description}"}
+  can.load: {domain: electrical, initial: 0.0}
+  can.load_avg: {domain: electrical, initial: 0.0}
+  can.frames: {domain: electrical, initial: 0.0}
+  nodes_operational: {domain: firmware, initial: 0.0}
+  reported: {domain: firmware, initial: 0.0}
+  nodes_lost: {domain: firmware, initial: 0.0}
+  position: {domain: firmware, initial: 0.0}
+  velocity: {domain: firmware, initial: 0.0}
+
+instances:
+  setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: "${waveform}", amplitude: "${amplitude}", offset: "${offset}", frequency: "${frequency}"}
+      outputs: {value: target}
+  can:
+    domain: electrical
+    model: embeddyn.mechatronics.comms.can:CanBus
+    options:
+      backend: python
+      parameters: {bitrate: 1000000}
+      outputs: {load: can.load, load_avg: can.load_avg, frames: can.frames}
+      subscribe: {tx: can.tx}
+      events: {wire: can}
+  master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters: {node_id: 1, nodes: "${list(range(2, 3 + sensors))}", sync_ms: 5.0}
+      inputs: {target_mm: target}
+      outputs: {nodes_operational: nodes_operational, axis_position_mm: reported, nodes_lost: nodes_lost}
+      events: {can_tx: can.tx}
+      subscribe: {can_rx: can}
+  drive:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:AxisNode
+    options:
+      backend: python
+      parameters: {node_id: 2, max_speed: 2000.0, acceleration: 20000.0}
+      outputs: {position_mm: position, velocity_mm_s: velocity}
+      events: {can_tx: can.tx}
+      subscribe: {can_rx: can}
+  "sensor${3 + k:03d}":
+    repeat: {count: "${sensors}", var: k}
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:SensorNode
+    signals:
+      "sensor${3 + k:03d}.temperature_c": {domain: firmware, unit: degC, initial: 25.0}
+    options:
+      backend: python
+      # periods spread from 10 to 50 ms; a limit most never reach, so the bus is not all alarms
+      parameters: {node_id: "${3 + k}", period_ms: "${10.0 + (k % 5) * 10.0}", temp_limit: "${60.0 + k}"}
+      inputs: {distance_mm: position}
+      outputs: {temperature_c: "sensor${3 + k:03d}.temperature_c"}
+      events: {can_tx: can.tx}
+      subscribe: {can_rx: can}
+
+metrics:
+  bus_load: {type: stats, signal: can.load_avg}

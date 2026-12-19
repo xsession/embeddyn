@@ -260,6 +260,11 @@ def make_handler(state: LabState):
             self.wfile.write(body)
 
         def _json(self, payload: Any, status: int = 200) -> None:
+            if status >= 400:                              # every error is a problem details object (problems.py)
+                from ...problems import CONTENT_TYPE, as_problem
+                body = as_problem(payload, status)
+                body.setdefault("instance", urlparse(self.path).path)
+                return self._send(status, json.dumps(body, allow_nan=False, default=str).encode(), CONTENT_TYPE)
             self._send(status, json.dumps(payload, allow_nan=False, default=str).encode(), "application/json")
 
         def _body(self) -> dict[str, Any]:
@@ -372,6 +377,13 @@ def make_handler(state: LabState):
                     from .filebrowse import listing
                     return self._json(listing(query.get("path", ""), query.get("kind", "file"), query.get("ext", ""),
                                               query.get("hidden") == "1"))
+                if url.path == "/api/v1/tools" or url.path.startswith("/api/v1/tools/"):   # tool manifests (tools.py)
+                    from .tools import BY_ID, listing
+                    wanted = url.path.removeprefix("/api/v1/tools").strip("/")
+                    if wanted and wanted not in BY_ID:
+                        return self._json({"error": f"no tool {wanted!r} (tools: {', '.join(BY_ID)})"}, 404)
+                    items = listing(self._tool_status, wanted)
+                    return self._json(items[0] if wanted else {"tools": items})
                 if url.path == "/api/pins":
                     return self._json(self._pins().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/hdl":
@@ -506,6 +518,12 @@ def make_handler(state: LabState):
                 self._json({"error": f"{type(error).__name__}: {error}"}, 500)
 
         # API -----------------------------------------------------------------
+        def _tool_status(self, tool: str) -> Any:
+            """The status of a framed tool by its manifest id (tools.py)."""
+            if tool in ("probe", "loader"):
+                return self._programmer(tool).status()
+            return {"pins": self._pins, "hdl": self._hdl, "harness": self._harness, "uidesign": self._uidesign}[tool]().status()
+
         def _pins(self) -> Any:
             from .pins import PinConfigurator
             with state.lock:
@@ -759,10 +777,13 @@ def make_handler(state: LabState):
             from .. import devboards
             from .pins import board_matches
             mcus = []
-            for part in body.get("parts") or []:
+            for part in body.get("parts") or []:          # dev board parts (devboard_<id>) name their MCU
                 board = devboards.BY_ID.get(str(part).removeprefix("devboard_"))
                 if board and board.mcu not in mcus:
                     mcus.append(board.mcu)
+            for mcu in body.get("mcus") or []:           # or MCU names / board ids straight (identity.py resolves them)
+                if str(mcu) not in mcus:
+                    mcus.append(str(mcu))
             packages = [b.get("id") or b.get("name", "") for b in self._pins().boards()]
             return {"packages": packages, "matches": board_matches(mcus, packages)}
 
@@ -951,7 +972,15 @@ def make_handler(state: LabState):
             if not path.is_absolute():
                 path = Path(graph.get("root") or os.getcwd()) / path
             path = path.resolve()
+            source = ((graph.get("extra") or {}).get("metadata") or {}).get("system", {}).get("source")
+            if source and Path(source).resolve() == path:
+                raise ValueError("this project is a system file built from blocks: Save would replace it with the "
+                                 "flat project. Change the block files, or use Save as to write a flat copy.")
             _rebase(graph, path.parent)
+            if source:                                     # a flat copy of a system: say where it came from
+                metadata = graph.setdefault("extra", {}).setdefault("metadata", {})
+                metadata["compiled_from"] = source
+                metadata.pop("system", None)
             text = to_yaml(raw_from_graph(graph))
             project_from_graph(graph)                     # refuse to write an invalid project
             path.parent.mkdir(parents=True, exist_ok=True)

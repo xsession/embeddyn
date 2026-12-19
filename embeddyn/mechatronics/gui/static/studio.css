@@ -28,6 +28,19 @@ body:not([data-workspace="design"]) #window-picker { opacity: .55; }
 .sb-led.on::before { background: var(--ok); box-shadow: 0 0 4px var(--ok); }
 
 body[data-lab-window] #activity, body[data-lab-window] #statusbar, body[data-lab-window] .ws-title { display: none; }
+
+/* Narrow windows: the toolbar and the status bar must not widen the page, or the whole Lab (frames included)
+   scrolls sideways. Status items are clipped; the toolbar drops its least needed parts first. */
+html, body { overflow-x: hidden; }
+#statusbar { overflow: hidden; }
+#toolbar .group { flex-shrink: 0; }
+#toolbar .group.run, #toolbar .group.status { flex-shrink: 1; min-width: 0; overflow: hidden; }
+@media (max-width: 1260px) {
+  #toolbar .group.run label { font-size: 0; gap: 0; }        /* checkboxes stay; their titles name them */
+}
+@media (max-width: 1040px) {
+  #toolbar .group.status { display: none; }
+}
 body[data-lab-window] #workspaces { left: 0; bottom: 0; }
 
 /* -- shared workspace pieces ---------------------------------------------------------------------------------- */

@@ -1,16 +1,23 @@
 // Schematic editor (SVG): parts with pins, wires, pan/zoom, drag & drop from the library.
+// Large drawings: parts gather in groups (clusters.js) that collapse to one box; wires run square, and the wires
+// leaving one pin (or reaching one) share a trunk with junction dots.
 import { connect, deleteNode, deleteWire, addPart } from './ops.js';
 import { emit, findNode, formatValue, GLYPHS, markDirty, nodeColor, on, signalUnit, signalValue, state } from './store.js';
+import { BIG, FRAME_HEAD, FRAME_PAD, bbox, clusterMode, computeGroups, flow, isCollapsed, setCollapsed } from './clusters.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const HEAD = 36, PITCH = 20, PAD = 10;
+const HEAD = 36, PITCH = 20, PAD = 10, GROUP_W = 250, LANE = 10;
 const svg = document.getElementById('schematic');
 const view = { x: 20, y: 20, scale: 1 };
-let root, wireLayer, nodeLayer, dragLayer;
+let root, frameLayer, wireLayer, nodeLayer, dragLayer;
 let valueTags = [];          // [{el, signal}]
 let busTags = [];            // [{el, topic}]: live traffic of bus nodes
 let busTraffic = {};         // topic -> {frames, rate_hz, lost, errors, impaired}
 let showValues = true;
+let clusters = { mode: 'off', groups: [], of: new Map() };
+let collapsedBox = new Map(); // group id -> the box drawn for it (a node-like object)
+let hiddenIn = new Map();     // node id -> the box of the collapsed group it is in
+let drawn = [];               // what is on the sheet (nodes, boxes, frames) for Fit: {x0, y0, x1, y1}
 
 const el = (tag, attrs = {}, parent) => {
   const e = document.createElementNS(NS, tag);
@@ -23,6 +30,7 @@ const LABEL_CHAR = 6.1;                       // average advance of a .pin-label
 export function nodeSize(node) {
   const ins = node.ports.filter((p) => p.direction === 'in').length;
   const outs = node.ports.filter((p) => p.direction === 'out').length;
+  if (node.kind === 'group') return { width: GROUP_W, height: HEAD + Math.max(ins, outs, node.lines.length, 1) * PITCH + PAD };
   const wide = node.kind === 'instance' && node.ports.some((p) => !p.mappable && p.kind !== 'event');
   let width = node.kind === 'terminal' ? 170 : node.kind === 'bus' ? 150 : node.kind === 'instance' ? (wide ? 250 : 210) : 160;
   if (node.kind === 'instance') {             // room for the longest input and output labels side by side
@@ -72,33 +80,177 @@ function applyView() {
   svg.style.backgroundPosition = `${view.x}px ${view.y}px`;
 }
 
+// -- groups ----------------------------------------------------------------------------------------------------
+const portKey = (dir, wire) => `${dir}:${wire.signal || (dir === 'out' ? wire.source.port : wire.target.port)}`;
+
+function modelName(node) {
+  if (node.kind === 'bus') return `${node.protocol || ''} bus`.trim();
+  if (node.kind !== 'instance') return state.partsById[node.part]?.name || node.kind;
+  return state.partsById[node.part]?.name || String(node.spec?.model || node.part || 'part').split(/[:.]/).pop();
+}
+
+// The box a collapsed group is drawn as: a pin for every signal that leaves or enters it, a line per kind of part.
+function groupBox(group) {
+  const members = new Set(group.members);
+  const ports = new Map();
+  let inner = 0;
+  for (const wire of state.graph.wires) {
+    const a = members.has(wire.source.node), b = members.has(wire.target.node);
+    if (a && b) { inner++; continue; }
+    if (!a && !b) continue;
+    const dir = a ? 'out' : 'in';
+    const key = portKey(dir, wire);
+    if (!ports.has(key)) {
+      ports.set(key, { name: key, direction: dir, signal: wire.signal || null, kind: wire.kind === 'bus' ? 'event' : undefined,
+                       display: wire.signal || (a ? wire.source.port : wire.target.port), count: 0 });
+    }
+    ports.get(key).count++;
+  }
+  const kinds = new Map();
+  for (const id of group.members) {
+    const node = findNode(id);
+    if (node) kinds.set(modelName(node), (kinds.get(modelName(node)) || 0) + 1);
+  }
+  const lines = [...kinds].sort((p, q) => q[1] - p[1]).map(([name, n]) => `${n} × ${name}`);
+  const box = bbox(state.graph, group.members, nodeSize);
+  return { id: `group:${group.id}`, kind: 'group', group, label: group.label, x: box.x0, y: box.y0, inner,
+           ports: [...ports.values()], lines: lines.length > 6 ? [...lines.slice(0, 5), `… ${lines.length - 5} more kinds`] : lines };
+}
+
+const boxSize = (group) => nodeSize(groupBox(group));
+
+export function groupInfo(id) {
+  const group = clusters.groups.find((g) => g.id === id);
+  if (!group) return null;
+  const box = groupBox(group);
+  return { group, collapsed: isCollapsed(state.graph, group), inner: box.inner, ports: box.ports, lines: box.lines };
+}
+
+function reflowIfArranged() {
+  if (state.graph.view?.arranged) flow(state.graph, clusters, nodeSize, boxSize, false);
+}
+
+export function toggleGroup(id, collapsed) {
+  const group = clusters.groups.find((g) => g.id === id);
+  if (!group) return;
+  setCollapsed(state.graph, id, collapsed ?? !isCollapsed(state.graph, group));
+  reflowIfArranged();
+  state.dirty = true;
+  render();
+  emit('selection');                               // the inspector says open or closed
+}
+
+export function setAllGroups(collapsed) {
+  for (const group of clusters.groups) setCollapsed(state.graph, group.id, collapsed);
+  reflowIfArranged();
+  state.dirty = true;
+  render();
+  fit();
+}
+
+// Show a part that is inside a collapsed group (the system tree, the inspector): open its group.
+export function revealNode(id) {
+  const box = hiddenIn.get(id);
+  if (box) toggleGroup(box.group.id, false);
+}
+
+export function arrange() {
+  if (!state.graph) return;
+  clusters = computeGroups(state.graph);
+  flow(state.graph, clusters, nodeSize, boxSize, true);
+  state.graph.view = { ...(state.graph.view || {}), arranged: true };
+  markDirty();
+  fit();
+}
+
+export function setCluster(mode) {
+  state.graph.view = { ...(state.graph.view || {}), cluster: mode };
+  state.dirty = true;
+  clusters = computeGroups(state.graph);
+  if (state.graph.view.arranged) flow(state.graph, clusters, nodeSize, boxSize, true);
+  render();
+  fit();
+}
+
+export function setWireStyle(style) {
+  state.graph.view = { ...(state.graph.view || {}), wires: style };
+  state.dirty = true;
+  render();
+}
+
+const wireStyle = () => (state.graph?.view?.wires === 'curved' ? 'curved' : 'square');
+
+// -- drawing ---------------------------------------------------------------------------------------------------
 export function render() {
   svg.innerHTML = '';
   valueTags = [];
   busTags = [];
+  drawn = [];
   root = el('g', {}, svg);
+  frameLayer = el('g', {}, root);
   wireLayer = el('g', {}, root);
   nodeLayer = el('g', {}, root);
   dragLayer = el('g', {}, root);
   applyView();
   const graph = state.graph;
+  syncToolbar();
   if (!graph) return;
   if (!graph.nodes.length) {
     const t = el('text', { x: 40, y: 60, class: 'sch-empty' }, root);
     t.textContent = 'Empty project: drag parts from the library on the left.';
   }
-  const connected = new Set();
-  for (const wire of graph.wires) {
-    connected.add(wire.source.node + '\u0000' + wire.source.port);
-    connected.add(wire.target.node + '\u0000' + wire.target.port);
+  clusters = computeGroups(graph);
+  if (!graph.view?.arranged && graph.nodes.length > BIG && clusters.groups.length) {   // a big drawing: lay it out by group
+    flow(graph, clusters, nodeSize, boxSize, true);
+    graph.view = { ...(graph.view || {}), arranged: true };
+    requestAnimationFrame(fit);
   }
-  for (const node of graph.nodes) drawNode(node, connected);
-  for (const wire of graph.wires) drawWire(wire);
+  collapsedBox = new Map();
+  hiddenIn = new Map();
+  for (const group of clusters.groups) {
+    if (!isCollapsed(graph, group)) continue;
+    const box = groupBox(group);
+    collapsedBox.set(group.id, box);
+    for (const id of group.members) hiddenIn.set(id, box);
+  }
+  const wires = visibleWires(graph);
+  const connected = new Set();
+  for (const w of wires) {
+    connected.add(w.a.node.id + '\u0000' + w.a.port);
+    connected.add(w.b.node.id + '\u0000' + w.b.port);
+  }
+  for (const group of clusters.groups) if (!collapsedBox.has(group.id)) drawFrame(group);
+  for (const node of graph.nodes) if (!hiddenIn.has(node.id)) drawNode(node, connected);
+  for (const box of collapsedBox.values()) drawGroupBox(box, connected);
+  drawWires(wires);
   updateValues();
+}
+
+// Wires as drawn: an end inside a collapsed group moves to that group's pin; wires inside one disappear, and the
+// same pin-to-pin connection is drawn once.
+function visibleWires(graph) {
+  const result = new Map();
+  for (const wire of graph.wires) {
+    const boxA = hiddenIn.get(wire.source.node), boxB = hiddenIn.get(wire.target.node);
+    if (boxA && boxA === boxB) continue;
+    const a = boxA ? { node: boxA, port: portKey('out', wire) } : { node: findNode(wire.source.node), port: wire.source.port };
+    const b = boxB ? { node: boxB, port: portKey('in', wire) } : { node: findNode(wire.target.node), port: wire.target.port };
+    if (!a.node || !b.node) continue;
+    const key = `${a.node.id}|${a.port}|${b.node.id}|${b.port}`;
+    if (result.has(key)) result.get(key).merged++;
+    else result.set(key, { wire, a, b, merged: 1 });
+  }
+  return [...result.values()];
+}
+
+function note(node) {
+  const { width, height } = nodeSize(node);
+  drawn.push({ x0: node.x, y0: node.y, x1: node.x + width, y1: node.y + height });
 }
 
 function drawNode(node, connected) {
   const { width, height } = nodeSize(node);
+  note(node);
   const selected = state.selection?.type === 'node' && state.selection.id === node.id;
   const g = el('g', { class: 'sch-node' + (selected ? ' selected' : ''), transform: `translate(${node.x},${node.y})` }, nodeLayer);
   g.dataset.node = node.id;
@@ -131,40 +283,165 @@ function drawNode(node, connected) {
   g.addEventListener('dblclick', () => emit('node-open', node.id));
 }
 
+function drawGroupBox(box, connected) {
+  const { width, height } = nodeSize(box);
+  note(box);
+  const group = box.group;
+  const selected = state.selection?.type === 'group' && state.selection.id === group.id;
+  const g = el('g', { class: 'sch-node sch-group' + (selected ? ' selected' : ''), transform: `translate(${box.x},${box.y})` }, nodeLayer);
+  el('rect', { class: 'stack', x: 5, y: 5, width, height, rx: 5 }, g);           // a stack: there is more inside
+  el('rect', { class: 'body', x: 0, y: 0, width, height, rx: 5 }, g);
+  el('rect', { class: 'head', x: 0.7, y: 0.7, width: width - 1.4, height: HEAD - 6, rx: 4 }, g);
+  const title = el('text', { x: 10, y: 14, class: 'title' }, g);
+  title.textContent = group.label.length > 30 ? group.label.slice(0, 29) + '…' : group.label;
+  const sub = el('text', { x: 10, y: 26, class: 'subtitle' }, g);
+  sub.textContent = `${group.block ? group.block + ' · ' : ''}${group.members.length} parts · ${box.inner} wires inside`;
+  const open = el('text', { x: width - 10, y: 20, class: 'title toggle', 'text-anchor': 'end' }, g);
+  open.textContent = '⊞';
+  el('title', {}, open).textContent = 'Open the group (or double-click it)';
+  open.addEventListener('mousedown', (e) => { e.stopPropagation(); toggleGroup(group.id, false); });
+  box.lines.forEach((line, i) => {
+    const t = el('text', { class: 'group-line', x: width / 2, y: HEAD + PITCH / 2 + 4 + i * PITCH, 'text-anchor': 'middle' }, g);
+    t.textContent = line.length > 26 ? line.slice(0, 25) + '…' : line;
+  });
+  const ins = box.ports.filter((p) => p.direction === 'in');
+  const outs = box.ports.filter((p) => p.direction === 'out');
+  ins.forEach((port, i) => drawPin(g, box, port, 0, HEAD + PITCH / 2 + i * PITCH, -1, width, connected));
+  outs.forEach((port, i) => drawPin(g, box, port, width, HEAD + PITCH / 2 + i * PITCH, 1, width, connected));
+  g.addEventListener('mousedown', (e) => startGroupDrag(e, group));
+}
+
+function drawFrame(group) {
+  const b = bbox(state.graph, group.members, nodeSize);
+  if (!Number.isFinite(b.x0)) return;
+  const x = b.x0 - FRAME_PAD, y = b.y0 - FRAME_PAD - FRAME_HEAD;
+  const width = b.x1 - b.x0 + 2 * FRAME_PAD, height = b.y1 - b.y0 + 2 * FRAME_PAD + FRAME_HEAD;
+  drawn.push({ x0: x, y0: y, x1: x + width, y1: y + height });
+  const selected = state.selection?.type === 'group' && state.selection.id === group.id;
+  const g = el('g', { class: 'sch-frame' + (selected ? ' selected' : ''), transform: `translate(${x},${y})` }, frameLayer);
+  el('rect', { class: 'frame', x: 0, y: 0, width, height, rx: 8 }, g);
+  const text = `▾ ${group.label}${group.block ? ' · ' + group.block : ''} · ${group.members.length} parts`;
+  const tab = el('g', { class: 'tab' }, g);
+  el('rect', { x: 0, y: 0, width: Math.min(width, text.length * 6.8 + 20), height: FRAME_HEAD - 4, rx: 6 }, tab);
+  el('text', { x: 10, y: 15 }, tab).textContent = text;
+  el('title', {}, tab).textContent = 'Drag to move the group; click ▾ or double-click to close it';
+  tab.addEventListener('mousedown', (e) => {
+    if (e.offsetX !== undefined && toWorld(e).x - x < 18) { e.stopPropagation(); return toggleGroup(group.id, true); }
+    startGroupDrag(e, group);
+  });
+}
+
 function drawPin(g, node, port, x, y, side, width, connected) {
   el('line', { class: 'pin-line', x1: x, y1: y, x2: x + side * 14, y2: y }, g);
   const isConnected = connected.has(node.id + '\u0000' + port.name);
-  const cls = 'pin' + (isConnected ? ' connected' : '') + (!port.signal ? ' unmapped' : '');
+  const cls = 'pin' + (isConnected ? ' connected' : '') + (!port.signal && node.kind !== 'group' ? ' unmapped' : '');
   const pin = port.kind === 'event'
     ? el('rect', { class: cls + ' event', x: x + side * 14 - 4, y: y - 4, width: 8, height: 8, transform: `rotate(45 ${x + side * 14} ${y})` }, g)
     : el('circle', { class: cls, cx: x + side * 14, cy: y, r: 4.2 }, g);
-  pin.dataset.node = node.id; pin.dataset.port = port.name;
   const label = el('text', { class: 'pin-label', x: x - side * 5, y: y + 3.5, 'text-anchor': side < 0 ? 'start' : 'end' }, g);
   label.textContent = pinLabel(node, port);
   const tip = el('title', {}, pin);
-  tip.textContent = `${port.name}${port.signal ? ' → ' + port.signal : ' (unconnected)'}${port.unit ? ' [' + port.unit + ']' : ''}${port.label ? '\n' + port.label : ''}`;
+  if (node.kind === 'group') {
+    tip.textContent = `${port.display}: ${port.count} wire${port.count === 1 ? '' : 's'} ${port.direction === 'out' ? 'leave' : 'enter'} the group`;
+  } else {
+    pin.dataset.node = node.id; pin.dataset.port = port.name;
+    tip.textContent = `${port.name}${port.signal ? ' → ' + port.signal : ' (unconnected)'}${port.unit ? ' [' + port.unit + ']' : ''}${port.label ? '\n' + port.label : ''}`;
+    pin.addEventListener('mousedown', (e) => startWireDrag(e, node, port));
+  }
   if (port.signal && port.kind !== 'event' && (port.direction === 'out' || node.kind === 'terminal')) {
     const value = el('text', { class: 'value', x: x + side * 18, y: y - 6, 'text-anchor': side < 0 ? 'end' : 'start' }, g);
     valueTags.push({ el: value, signal: port.signal });
   }
-  pin.addEventListener('mousedown', (e) => startWireDrag(e, node, port));
 }
 
-function drawWire(wire) {
-  const a = findNode(wire.source.node), b = findNode(wire.target.node);
-  if (!a || !b) return;
-  const p = pinPosition(a, wire.source.port), q = pinPosition(b, wire.target.port);
-  const d = wirePath(p, q);
-  const selected = state.selection?.type === 'wire' && state.selection.id === wire.id;
-  const pa = a.ports.find((x) => x.name === wire.source.port), pb = b.ports.find((x) => x.name === wire.target.port);
+// -- wires: square routing, shared trunks ---------------------------------------------------------------------
+function edges(node) {
+  const { width, height } = nodeSize(node);
+  return { top: node.y, bottom: node.y + height, left: node.x, right: node.x + width };
+}
+
+// The points of one wire from S (an output pin) to T (an input pin) over a vertical trunk at x = X.
+function route(S, T, X, a, b, side, k) {
+  const lane = 12 + LANE * k;
+  if (side === 'out' && X > T.x - 8) {          // the trunk is right of the target: go round the target part
+    const e = edges(b);
+    const y = S.y <= T.y ? e.top - lane : e.bottom + lane;
+    const back = Math.min(T.x - 16, e.left - lane);
+    return { points: [[S.x, S.y], [X, S.y], [X, y], [back, y], [back, T.y], [T.x, T.y]], branch: y };
+  }
+  if (side === 'in' && X < S.x + 8) {           // the trunk is left of the source: go round the source part
+    const e = edges(a);
+    const y = T.y <= S.y ? e.top - lane : e.bottom + lane;
+    const ahead = Math.max(S.x + 16, e.right + lane);
+    return { points: [[S.x, S.y], [ahead, S.y], [ahead, y], [X, y], [X, T.y], [T.x, T.y]], branch: y };
+  }
+  return { points: [[S.x, S.y], [X, S.y], [X, T.y], [T.x, T.y]], branch: side === 'out' ? T.y : S.y };
+}
+
+const pathOf = (points) => 'M' + points.filter((p, i) => i === 0 || p[0] !== points[i - 1][0] || p[1] !== points[i - 1][1])
+  .map(([x, y]) => `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`).join(' L');
+
+function drawWires(list) {
+  const square = wireStyle() === 'square';
+  const fromCount = new Map(), toCount = new Map();
+  const endKey = (end) => end.node.id + '\u0000' + end.port;
+  for (const w of list) {
+    w.S = pinPosition(w.a.node, w.a.port); w.T = pinPosition(w.b.node, w.b.port);
+    fromCount.set(endKey(w.a), (fromCount.get(endKey(w.a)) || 0) + 1);
+    toCount.set(endKey(w.b), (toCount.get(endKey(w.b)) || 0) + 1);
+  }
+  // a trunk per output pin (fan-out), else per input pin (fan-in); lanes side by side per part
+  const trees = new Map();
+  for (const w of list) {
+    const fanIn = fromCount.get(endKey(w.a)) === 1 && toCount.get(endKey(w.b)) > 1;
+    w.side = fanIn ? 'in' : 'out';
+    w.tree = (fanIn ? 'i' : 'o') + (fanIn ? endKey(w.b) : endKey(w.a));
+    if (!trees.has(w.tree)) trees.set(w.tree, { side: w.side, node: fanIn ? w.b.node : w.a.node, y: fanIn ? w.T.y : w.S.y, wires: [] });
+    trees.get(w.tree).wires.push(w);
+  }
+  const lanes = new Map();
+  for (const tree of [...trees.values()].sort((p, q) => p.y - q.y)) {
+    const key = tree.side + tree.node.id;
+    tree.k = lanes.get(key) || 0;
+    lanes.set(key, tree.k + 1);
+    const root = tree.side === 'out' ? tree.wires[0].S : tree.wires[0].T;
+    tree.x = tree.side === 'out' ? root.x + 16 + LANE * tree.k : root.x - 16 - LANE * tree.k;
+  }
+  for (const tree of trees.values()) {
+    const ys = [tree.y];
+    for (const w of tree.wires) {
+      const selected = state.selection?.type === 'wire' && state.selection.id === w.wire.id;
+      let d;
+      if (square) {
+        const r = route(w.S, w.T, tree.x, w.a.node, w.b.node, tree.side, tree.k);
+        d = pathOf(r.points);
+        ys.push(r.branch);
+      } else d = wirePath(w.S, w.T);
+      drawWire(w, d, selected);
+    }
+    if (square && tree.wires.length > 1) {        // junction dots where a branch leaves a trunk that goes on
+      const lo = Math.min(...ys), hi = Math.max(...ys);
+      const kind = tree.wires[0].wire.kind;
+      for (const y of new Set(ys)) {
+        if (y > lo && y < hi) el('circle', { class: `sch-junction ${kind}`, cx: tree.x, cy: y, r: kind === 'bus' ? 4 : 3.2 }, wireLayer);
+      }
+    }
+  }
+}
+
+function drawWire(w, d, selected) {
+  const wire = w.wire;
+  const a = w.a.node, b = w.b.node;
+  const pa = a.ports.find((x) => x.name === w.a.port), pb = b.ports.find((x) => x.name === w.b.port);
   const mismatch = (wire.kind === 'net' || wire.kind === 'probe') && pa?.unit && pb?.unit && pa.unit !== pb.unit;
   el('path', { d, class: `sch-wire ${wire.kind}${selected ? ' selected' : ''}${mismatch ? ' mismatch' : ''}` }, wireLayer);
   const hit = el('path', { d, class: 'sch-wire-hit' }, wireLayer);
   const tip = el('title', {}, hit);
-  tip.textContent = wire.kind === 'coupling' ? `${wire.signal} → ${wire.target_signal}`
+  tip.textContent = (wire.kind === 'coupling' ? `${wire.signal} → ${wire.target_signal}`
     : wire.kind === 'bus' ? `bus ${wire.signal}: ${wire.source.node}.${wire.source.port} → ${wire.target.node}.${wire.target.port}`
       : wire.kind === 'schematic' ? 'Schematic connection'
-      : `${wire.signal} (${wire.kind})${mismatch ? `\nunits differ: ${pa.unit} → ${pb.unit}` : ''}`;
+      : `${wire.signal} (${wire.kind})${mismatch ? `\nunits differ: ${pa.unit} → ${pb.unit}` : ''}`)
+    + (w.merged > 1 ? `\n${w.merged} wires drawn as one (a group is closed)` : '');
   hit.addEventListener('mousedown', (e) => {
     e.stopPropagation();
     state.selection = { type: 'wire', id: wire.id };
@@ -173,7 +450,7 @@ function drawWire(wire) {
   });
   const t = wire.spec?.transform || wire.spec;
   if (wire.kind === 'coupling' && t && (Number(t.gain ?? 1) !== 1 || Number(t.offset ?? 0) !== 0)) {
-    const label = el('text', { class: 'sch-wire-label', x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - 4, 'text-anchor': 'middle' }, wireLayer);
+    const label = el('text', { class: 'sch-wire-label', x: (w.S.x + w.T.x) / 2, y: (w.S.y + w.T.y) / 2 - 4, 'text-anchor': 'middle' }, wireLayer);
     label.textContent = `×${t.gain ?? 1}${Number(t.offset ?? 0) ? ' + ' + t.offset : ''}`;
   }
 }
@@ -239,6 +516,40 @@ function startNodeDrag(e, node) {
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
 }
 
+// A group (its box, or the tab of its frame) moves all its parts; a second click soon after opens or closes it.
+// (The sheet is drawn again after each click, so the browser's own dblclick never reaches the same element.)
+let lastGroupClick = { id: null, at: 0 };
+function startGroupDrag(e, group) {
+  if (e.button !== 0 || e.target.classList.contains('pin')) return;
+  e.stopPropagation();
+  const now = performance.now();
+  if (lastGroupClick.id === group.id && now - lastGroupClick.at < 450) {
+    lastGroupClick = { id: null, at: 0 };
+    return toggleGroup(group.id);
+  }
+  lastGroupClick = { id: group.id, at: now };
+  state.selection = { type: 'group', id: group.id };
+  emit('selection');
+  const start = toWorld(e);
+  const nodes = group.members.map(findNode).filter(Boolean);
+  const origin = nodes.map((n) => [n.x, n.y]);
+  let moved = false;
+  const move = (ev) => {
+    const p = toWorld(ev);
+    const dx = Math.round((p.x - start.x) / 10) * 10, dy = Math.round((p.y - start.y) / 10) * 10;
+    if (dx !== nodes[0].x - origin[0][0] || dy !== nodes[0].y - origin[0][1]) {
+      nodes.forEach((n, i) => { n.x = origin[i][0] + dx; n.y = origin[i][1] + dy; });
+      moved = true;
+      render();
+    }
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+    if (moved) markDirty(); else render();
+  };
+  window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+}
+
 function startWireDrag(e, node, port) {
   e.stopPropagation(); e.preventDefault();
   const from = pinPosition(node, port.name);
@@ -247,13 +558,13 @@ function startWireDrag(e, node, port) {
     const p = toWorld(ev);
     line.setAttribute('d', port.direction === 'out' ? wirePath(from, p) : wirePath(p, from));
     svg.querySelectorAll('.pin.hot').forEach((c) => c.classList.remove('hot'));
-    if (ev.target.classList?.contains('pin')) ev.target.classList.add('hot');
+    if (ev.target.classList?.contains('pin') && ev.target.dataset.node) ev.target.classList.add('hot');
   };
   const up = (ev) => {
     window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
     line.remove();
     const target = ev.target;
-    if (target.classList?.contains('pin') && !(target.dataset.node === node.id && target.dataset.port === port.name)) {
+    if (target.classList?.contains('pin') && target.dataset.node && !(target.dataset.node === node.id && target.dataset.port === port.name)) {
       connect({ node: node.id, port: port.name }, { node: target.dataset.node, port: target.dataset.port });
     } else render();
   };
@@ -261,7 +572,7 @@ function startWireDrag(e, node, port) {
 }
 
 svg.addEventListener('mousedown', (e) => {
-  if (e.target !== svg && e.target.closest('.sch-node')) return;
+  if (e.target !== svg && (e.target.closest('.sch-node') || e.target.closest('.sch-frame .tab'))) return;
   svg.focus();
   const sx = e.clientX, sy = e.clientY, vx = view.x, vy = view.y;
   let moved = false;
@@ -281,7 +592,7 @@ svg.addEventListener('wheel', (e) => {
   const rect = svg.getBoundingClientRect();
   const mx = e.clientX - rect.left, my = e.clientY - rect.top;
   const factor = Math.exp(-e.deltaY * 0.0015);
-  const scale = Math.min(3, Math.max(0.25, view.scale * factor));
+  const scale = Math.min(3, Math.max(0.1, view.scale * factor));
   view.x = mx - (mx - view.x) * (scale / view.scale);
   view.y = my - (my - view.y) * (scale / view.scale);
   view.scale = scale;
@@ -289,11 +600,12 @@ svg.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 svg.addEventListener('keydown', (e) => {
-  if ((e.key === 'Delete' || e.key === 'Backspace') && state.selection) {
+  if ((e.key === 'Delete' || e.key === 'Backspace') && state.selection && state.selection.type !== 'group') {
     e.preventDefault();
     if (state.selection.type === 'node') deleteNode(state.selection.id); else deleteWire(state.selection.id);
     emit('selection');
   } else if (e.key === 'f' || e.key === 'F') fit();
+  else if ((e.key === 'Enter' || e.key === ' ') && state.selection?.type === 'group') { e.preventDefault(); toggleGroup(state.selection.id); }
 });
 
 svg.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
@@ -306,21 +618,32 @@ svg.addEventListener('drop', async (e) => {
 });
 
 export function fit() {
-  const nodes = state.graph?.nodes || [];
-  if (!nodes.length) { view.x = 20; view.y = 20; view.scale = 1; return applyView(); }
+  if (!state.graph?.nodes.length || !drawn.length) { view.x = 20; view.y = 20; view.scale = 1; return applyView(); }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const n of nodes) {
-    const { width, height } = nodeSize(n);
-    x0 = Math.min(x0, n.x - 60); y0 = Math.min(y0, n.y - 20); x1 = Math.max(x1, n.x + width + 90); y1 = Math.max(y1, n.y + height + 20);
+  for (const b of drawn) {
+    x0 = Math.min(x0, b.x0 - 60); y0 = Math.min(y0, b.y0 - 20); x1 = Math.max(x1, b.x1 + 90); y1 = Math.max(y1, b.y1 + 20);
   }
   const rect = svg.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
-  view.scale = Math.min(1.4, Math.max(0.25, Math.min(rect.width / (x1 - x0), rect.height / (y1 - y0))));
+  view.scale = Math.min(1.4, Math.max(0.1, Math.min(rect.width / (x1 - x0), rect.height / (y1 - y0))));
   view.x = (rect.width - (x1 - x0) * view.scale) / 2 - x0 * view.scale;
   view.y = (rect.height - (y1 - y0) * view.scale) / 2 - y0 * view.scale;
   applyView();
 }
 
 export function setShowValues(value) { showValues = value; updateValues(); }
+
+// -- toolbar: groups and wires ----------------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+function syncToolbar() {
+  const mode = $('sch-cluster'), wires = $('sch-wires');
+  if (mode) mode.value = clusterMode(state.graph);
+  if (wires) wires.value = wireStyle();
+}
+$('sch-cluster')?.addEventListener('change', (e) => state.graph && setCluster(e.target.value));
+$('sch-wires')?.addEventListener('change', (e) => state.graph && setWireStyle(e.target.value));
+$('sch-collapse')?.addEventListener('click', () => state.graph && setAllGroups(true));
+$('sch-expand')?.addEventListener('click', () => state.graph && setAllGroups(false));
+$('sch-arrange')?.addEventListener('click', () => arrange());
 
 on('graph-changed', render);

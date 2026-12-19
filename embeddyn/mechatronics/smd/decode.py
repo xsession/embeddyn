@@ -16,6 +16,8 @@ from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 
+from ..identity import STM32_PINS  # one pin-letter table for every tool (identity.py)
+
 import yaml
 
 from .packages import package as find_package
@@ -142,8 +144,6 @@ LOGIC_PACKAGES = {  # suffix (NXP / TI / onsemi) -> package
     "N": "DIP", "BQ": "DHVQFN", "GW": "SOT-353", "GV": "SOT-753", "DBV": "SOT-23-5", "DCK": "SC-70-5",
     "GM": "XQFN", "DTR2G": "SOIC", "DR2G": "SOIC", "FN": "PLCC",
 }
-STM32_PINS = {"F": 20, "G": 28, "K": 32, "T": 36, "S": 44, "C": 48, "U": 63, "R": 64, "O": 90, "V": 100, "Q": 132,
-              "Z": 144, "A": 169, "I": 176, "B": 208, "N": 216, "X": 256, "E": 25, "J": 72}
 STM32_FLASH = {"3": "8 KB", "4": "16 KB", "6": "32 KB", "8": "64 KB", "B": "128 KB", "Z": "192 KB", "C": "256 KB",
                "D": "384 KB", "E": "512 KB", "F": "768 KB", "G": "1 MB", "H": "1.5 MB", "I": "2 MB", "K": "3 MB"}
 STM32_PACKAGE = {"T": "LQFP", "U": "UFQFPN", "H": "BGA", "Y": "WLCSP", "P": "TSSOP", "M": "SO", "I": "UFBGA",

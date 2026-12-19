@@ -5,7 +5,7 @@ embeddyn and see what the emulation costs as it grows.
 
 | Part of the scanner | How it is emulated | Files |
 |---|---|---|
-| Motion and supervision: gantry rotation and tilt, table height and travel, two collimator blades, filter wheel | One CANopen segment (1 Mbit/s) per axis controller: a master, a drive and N sensor nodes as behaviour models | `ct-scanner.yaml` |
+| Motion and supervision: gantry rotation and tilt, table height and travel, two collimator blades, filter wheel | One CANopen segment (1 Mbit/s) per axis controller: a master, a drive and N sensor nodes as behaviour models | `ct-scanner.yaml`: a system file, one `blocks/axis.yaml` per axis (see docs/SYSTEM_WORKBENCH.md) |
 | Detector: rings of data-acquisition modules | Each module is an LP-MSPM0C1104 running the real [`mspm0c1104-uartnet`](../firmware/mspm0c1104-uartnet) firmware in Renode; a ring is one multi-drop UART line whose first node polls the rest | `detector-ring-N.yaml` |
 
 The two sides run as separate processes and do not exchange data: the test is about load, not about imaging.
@@ -19,7 +19,8 @@ python -m embeddyn mechatronics run examples/mechatronics/ct-scanner/ct-scanner.
 python -m embeddyn.mechatronics.uartnet run examples/mechatronics/ct-scanner/detector-ring-1.yaml --seconds 1
 ```
 
-`ct-scanner.yaml` also opens in the Lab. The rings need Renode and the built firmware, as in the
+`generate.py` writes `ct-scanner.yaml` as a system file too (over this one, without its comments; `--out` writes
+elsewhere). Opened in the Lab, `ct-scanner.yaml` shows its axes as a tree in the project panel. The rings need Renode and the built firmware, as in the
 [UART network guide](../../../docs/guides/uart-network.md).
 
 ## Stress test

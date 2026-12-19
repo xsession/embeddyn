@@ -521,6 +521,13 @@ def to_yaml(raw: dict[str, Any]) -> str:
 def load_graph(path: Path) -> dict[str, Any]:
     path = Path(path).resolve()
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if isinstance(raw, dict) and "system" in raw:         # a system file: show the compiled project and its tree
+        from ..system import flatten, tree
+        flat = flatten(raw, path)
+        graph = graph_from_raw(flat, path.parent, path)
+        graph["system"] = {"source": str(path), "tree": tree(flat),
+                           "instances": len(flat.get("instances") or {}), "signals": len(flat.get("signals") or {})}
+        return graph
     return graph_from_raw(raw, path.parent, path)
 
 

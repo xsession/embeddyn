@@ -232,6 +232,23 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
     app.state.analyzer = analyzer
     app.state.lab_runtime = lab_runtime
 
+    # every error as problem details (embeddyn/problems.py), the same shape the Lab answers with
+    from fastapi.exceptions import RequestValidationError
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+
+    from embeddyn.problems import CONTENT_TYPE as PROBLEM_TYPE, problem
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_problem(request, error: StarletteHTTPException):  # noqa: ANN001
+        return JSONResponse(problem(error.status_code, error.detail, instance=request.url.path), error.status_code,
+                            headers=getattr(error, "headers", None), media_type=PROBLEM_TYPE)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_problem(request, error: RequestValidationError):  # noqa: ANN001
+        errors = json.loads(json.dumps(error.errors(), default=str))
+        return JSONResponse(problem(422, errors, instance=request.url.path, errors=errors), 422,
+                            media_type=PROBLEM_TYPE)
+
     static_dir = files("embeddyn.local.static")
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 

@@ -220,6 +220,9 @@ class MechatronicProject:
     def load(cls, path: Path) -> "MechatronicProject":
         path = path.resolve()
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if isinstance(raw, dict) and "system" in raw:          # a system file: blocks compiled to one flat project
+            from .system import flatten
+            raw = flatten(raw, path)
         return cls.from_mapping(raw, path.parent, path.stem)
 
     @classmethod
@@ -227,6 +230,9 @@ class MechatronicProject:
         """Project from an already parsed project document; relative paths
         resolve against `root` (the directory the document belongs to)."""
         raw = raw or {}
+        if "system" in raw:                                    # a system document not compiled yet (system.py)
+            from .system import flatten
+            raw = flatten(raw, root / f"{default_name}.yaml")
         if any(isinstance(raw.get(k), dict) for k in ("instances", "simulators")):
             from .libraries import resolve_boards
             raw = resolve_boards(raw, root)
