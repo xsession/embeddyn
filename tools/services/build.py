@@ -17,6 +17,7 @@ and copies their DLLs; this script then adds the rest and packs). The archive go
 from __future__ import annotations
 
 import argparse
+import collections
 import hashlib
 import json
 import os
@@ -46,9 +47,28 @@ EXTERNALS = ROOT / "externals"
 WINDOWS_HOST = os.name == "nt"
 
 
+def annotate(title: str, lines: list[str]) -> None:
+    """In GitHub Actions: an error annotation with the output's last lines, which the public API shows without the
+    sign-in the job logs need."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        text = "\n".join(lines[-60:])[-6000:]
+        text = text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+        print(f"::error title={title}::{text}", flush=True)
+
+
 def run(command: list[str] | str, cwd: Path | None = None, env: dict | None = None, shell: bool = False) -> None:
-    print("+", command if isinstance(command, str) else " ".join(map(str, command)), flush=True)
-    subprocess.run(command, cwd=cwd, env={**os.environ, **(env or {})}, check=True, shell=shell)
+    shown = command if isinstance(command, str) else " ".join(map(str, command))
+    print("+", shown, flush=True)
+    tail: collections.deque[str] = collections.deque(maxlen=80)
+    process = subprocess.Popen(command, cwd=cwd, env={**os.environ, **(env or {})}, shell=shell, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    assert process.stdout is not None
+    for line in process.stdout:
+        sys.stdout.write(line)
+        tail.append(line.rstrip("\n"))
+    if process.wait() != 0:
+        annotate(f"{shown[:120]} failed ({process.returncode})", list(tail))
+        raise subprocess.CalledProcessError(process.returncode, command)
 
 
 def tool(name: str) -> str:
@@ -124,8 +144,11 @@ def bundle_libs(binaries: list[Path], lib: Path) -> None:
     system = ("linux-vdso", "ld-linux", "libc.so", "libm.so", "libdl.so", "libpthread.so", "librt.so", "libgcc_s.so",
               "libstdc++.so", "libudev.so")                  # libudev must match the running udev
     lib.mkdir(parents=True, exist_ok=True)
+    binaries = [b for b in binaries if b.read_bytes()[:4] == b"\x7fELF"]      # not the shell and Python scripts
     for binary in binaries:
-        listing = subprocess.run(["ldd", str(binary)], capture_output=True, text=True, check=True).stdout
+        listing = subprocess.run(["ldd", str(binary)], capture_output=True, text=True).stdout
+        if "not a dynamic executable" in listing or not listing:
+            continue
         for line in listing.splitlines():
             parts = line.split("=>")
             if len(parts) != 2 or not parts[1].strip().startswith("/"):
@@ -329,7 +352,14 @@ def main() -> int:
     if a.prebuilt:
         copy_tree(a.prebuilt, stage)
     stage.mkdir(parents=True, exist_ok=True)
-    source = RECIPES[a.name](stage, platform, work)
+    try:
+        source = RECIPES[a.name](stage, platform, work)
+    except subprocess.CalledProcessError:
+        raise                                                    # run() annotated it with the output
+    except (SystemExit, Exception) as error:                     # noqa: BLE001 - say why in the annotation, then fail
+        import traceback
+        annotate(f"{a.name}: {error}"[:120], traceback.format_exc().splitlines())
+        raise
     pack.pack(a.name, stage, a.out, a.version or services.version(), platform, source, pack.SKIP)
     return 0
 

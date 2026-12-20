@@ -46,22 +46,10 @@ MARKERS = {
 def expected(name: str, platform: str) -> list[str]:
     """The paths the catalog promises for this service on this platform."""
     service = services.BY_NAME[name]
-    exe = ".exe" if platform.startswith("windows") else ""
-    windows = platform.startswith("windows")
-    fixed = {"EMBEDDYN_NODE": "node.exe" if windows else "bin/node",
-             "PIN_CONFIGURATOR_PYTHON": "python/python.exe" if windows else "python/bin/python3",
-             }
-    paths = []
-    for variable, relative in service.env.items():
-        if relative == ".":
-            continue
-        for key, value in fixed.items():                         # the catalog is written for the running OS
-            if variable == key or (key == "EMBEDDYN_NODE" and variable.endswith("_NODE")):
-                relative = value
-        paths.append(relative.replace("{exe}", exe))
-    paths += [p for p in service.path if p != "."]
-    paths += [m.replace("{exe}", exe) for m in MARKERS.get(name, [])]
-    return paths
+    paths = [services.expand(relative, platform) for relative in service.env.values() if relative != "."]
+    paths += [services.expand(p, platform) for p in service.path]
+    paths += [services.expand(m, platform) for m in MARKERS.get(name, [])]
+    return [p for p in paths if p != "."]
 
 
 def skipped(relative: str, patterns: list[str]) -> bool:
@@ -102,7 +90,10 @@ def pack(name: str, folder: Path, out: Path, release: str, platform: str, source
         raise SystemExit(f"no service {name!r}: {', '.join(services.BY_NAME)}")
     missing = [p for p in expected(name, platform) if not (folder / p).exists()]
     if missing:
-        raise SystemExit(f"{name}: {folder} lacks {', '.join(missing)}: the Lab would not find the tool")
+        message = f"{name}: {folder} lacks {', '.join(missing)}: the Lab would not find the tool"
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error title=pack {name}::{message}", flush=True)
+        raise SystemExit(message)
     meta = json.dumps({"name": name, "version": release, "platform": platform, "source": source,
                        "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, indent=1).encode() + b"\n"
     out.mkdir(parents=True, exist_ok=True)

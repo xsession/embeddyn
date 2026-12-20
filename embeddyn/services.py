@@ -52,9 +52,11 @@ class Service:
     platforms: tuple[str, ...] = ("linux-x86_64", "windows-x86_64")
 
 
-EXE = ".exe" if WINDOWS else ""
-NODE = "node.exe" if WINDOWS else "bin/node"
-PYTHON = "python/python.exe" if WINDOWS else "python/bin/python3"
+# paths in the catalog are written once for both platforms; expand() fills these in for one of them
+TOKENS = {"windows": {"{exe}": ".exe", "{node}": "node.exe", "{nodedir}": ".", "{python}": "python/python.exe"},
+          "linux": {"{exe}": "", "{node}": "bin/node", "{nodedir}": "bin", "{python}": "python/bin/python3"}}
+NODE = "{node}"
+PYTHON = "{python}"
 
 CATALOG: tuple[Service, ...] = (
     Service("renode", "Renode (embeddyn build)", "emulates the boards: the fork with embeddyn's cores and platforms",
@@ -67,7 +69,7 @@ CATALOG: tuple[Service, ...] = (
             {}, ("bin",)),
     Service("node", "Node.js", "runs the web tools the Lab shows in its workspaces",
             {"EMBEDDYN_NODE": NODE, "OPENHDL_NODE": NODE, "ROUTECORE_NODE": NODE, "ASTRO_UI_DESIGNER_NODE": NODE},
-            ("." if WINDOWS else "bin",)),
+            ("{nodedir}",)),
     Service("pin-configurator", "Pin configurator", "the Pins workspace, with a Python of its own (Flask, pdfplumber)",
             {"PIN_CONFIGURATOR_HOME": "app", "PIN_CONFIGURATOR_PYTHON": PYTHON}),
     Service("openhdl", "OpenHDL Designer", "the HDL workspace", {"OPENHDL_DESIGNER_HOME": "."}, needs=("node",)),
@@ -148,8 +150,12 @@ def archive_name(name: str, release: str, platform: str | None = None) -> str:
     return f"embeddyn-service-{name}-{release}-{platform}.{'zip' if platform.startswith('windows') else 'tar.gz'}"
 
 
-def _expand(relative: str) -> str:
-    return relative.replace("{exe}", EXE)
+def expand(relative: str, platform: str | None = None) -> str:
+    """A catalog path for a platform (default: this one): node.exe on Windows, bin/node on Linux…"""
+    tokens = TOKENS["windows" if (platform or platform_tag()).startswith("windows") else "linux"]
+    for token, value in tokens.items():
+        relative = relative.replace(token, value)
+    return relative
 
 
 def installed() -> dict[str, dict]:
@@ -363,11 +369,11 @@ def environment(found: dict[str, dict] | None = None) -> tuple[dict[str, str], l
             continue
         folder = Path(found[service.name]["folder"])
         for variable, relative in service.env.items():
-            path = (folder / _expand(relative)).resolve() if relative != "." else folder.resolve()
+            path = (folder / expand(relative)).resolve() if relative != "." else folder.resolve()
             if path.exists():
                 values.setdefault(variable, str(path))
         for relative in service.path:
-            path = folder / relative
+            path = folder / expand(relative)
             if path.is_dir():
                 folders.append(str(path.resolve()))
     return values, folders

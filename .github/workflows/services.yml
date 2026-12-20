@@ -180,6 +180,7 @@ jobs:
         if: matrix.name == 'gdb-mcu'
         shell: msys2 {0}
         run: |
+          exec > >(tee -a "$(cygpath -u "$RUNNER_TEMP")/msys.log") 2>&1
           tools/gdb-mcu/build.sh "$(cygpath -u "$RUNNER_TEMP")/gdb"
           pre="$(cygpath -u "$RUNNER_TEMP")/pre"
           mkdir -p "$pre"
@@ -189,12 +190,16 @@ jobs:
         if: matrix.name == 'openfpgaloader'
         shell: msys2 {0}
         run: |
+          exec > >(tee -a "$(cygpath -u "$RUNNER_TEMP")/msys.log") 2>&1
           pre="$(cygpath -u "$RUNNER_TEMP")/pre"
           cmake -S externals/openFPGALoader -B build-ofl -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_OPTIM=ON -DCMAKE_INSTALL_PREFIX="$pre"
           cmake --build build-ofl
           cmake --install build-ofl
           ldd "$pre/bin/openFPGALoader.exe" | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -r -I{} cp {} "$pre/bin/"
           "$pre/bin/openFPGALoader.exe" --version
+      - name: Report the MSYS2 build's last lines
+        if: failure() && matrix.msys
+        run: python -c "import os,pathlib; t=pathlib.Path(os.environ['RUNNER_TEMP'],'msys.log').read_text(errors='replace').splitlines()[-60:]; print('::error title=MSYS2 build::' + '%0A'.join(l.replace('%','%25') for l in t)[-6000:])"
       - name: Build
         run: |
           pre=()
