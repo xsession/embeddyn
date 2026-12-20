@@ -33,14 +33,6 @@ jobs:
             runner: windows-2025
             arch: x64
             files: dist/electron/*.exe
-          - platform: macos
-            runner: macos-15-intel
-            arch: x64
-            files: dist/electron/*.dmg
-          - platform: macos
-            runner: macos-15
-            arch: arm64
-            files: dist/electron/*.dmg
           - platform: linux
             runner: ubuntu-24.04
             arch: x64

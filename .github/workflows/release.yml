@@ -4,7 +4,7 @@ name: Release
 #   python tools/release.py version 0.2.0 && git commit -am "Release 0.2.0" && git tag v0.2.0 && git push --follow-tags
 # Tags with a suffix (v0.2.0-rc.1) are published as pre-releases.
 #
-# What it publishes: the desktop app (Windows .exe, macOS .dmg x64/arm64, Linux AppImage/.deb/.rpm/.tar.gz), the
+# What it publishes: the desktop app (Windows .exe, Linux AppImage/.deb/.rpm/.tar.gz), the
 # standalone Lab + CLI that needs no Python (embeddyn-standalone-*: Linux tar.gz/AppImage, Windows setup/zip, one-file), the
 # VS Code extension (.vsix), the server archive (embeddyn-server-<v>.tar.gz), the Python wheel, SHA256SUMS, and the
 # container image ghcr.io/<owner>/embeddyn:<v> (and :latest for a final release).
@@ -162,9 +162,9 @@ jobs:
             esac
             mv -- "$f" "release/$b"
           done
-          find downloaded -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \
+          find downloaded -type f \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \
             -o -name '*.rpm' -o -name '*.tar.gz' -o -name '*.whl' -o -name '*.vsix' \) -exec mv -t release {} +
-          for want in 'win-x64.exe' 'mac-x64.dmg' 'mac-arm64.dmg' 'linux-x86_64.AppImage' 'linux-amd64.deb' \
+          for want in 'win-x64.exe' 'linux-x86_64.AppImage' 'linux-amd64.deb' \
                       'linux-x86_64.rpm' 'linux-x64.tar.gz' "embeddyn-server-$VERSION.tar.gz" '.whl' '.vsix' \
                       'standalone-'"$VERSION"'-linux-x86_64.tar.gz' 'standalone-'"$VERSION"'-linux-x86_64.AppImage' \
                       'standalone-'"$VERSION"'-windows-x64-setup.exe' 'standalone-'"$VERSION"'-windows-x64.zip'; do
@@ -173,7 +173,7 @@ jobs:
           (cd release && sha256sum -- * | sort -k2) > SHA256SUMS && mv SHA256SUMS release/
 
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            notes="embeddyn $VERSION. Desktop app for Windows, macOS and Linux; standalone Lab + CLI without Python (embeddyn-standalone-*: Linux tar.gz/AppImage, Windows installer/zip, one-file programs); VS Code extension; server archive; Python wheel; container image \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/embeddyn:$VERSION\`. Install: \`./install-linux.sh --release $RELEASE_TAG\` or \`.\\install-windows.ps1 -Release -Tag $RELEASE_TAG\`."
+            notes="embeddyn $VERSION. Desktop app for Windows and Linux; standalone Lab + CLI without Python (embeddyn-standalone-*: Linux tar.gz/AppImage, Windows installer/zip, one-file programs); VS Code extension; server archive; Python wheel; container image \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/embeddyn:$VERSION\`. Install: \`./install-linux.sh --release $RELEASE_TAG\` or \`.\\install-windows.ps1 -Release -Tag $RELEASE_TAG\`."
             gh release create "$RELEASE_TAG" --verify-tag --draft --prerelease="$PRERELEASE" --title "embeddyn $VERSION" --notes "$notes"
           fi
           gh release upload "$RELEASE_TAG" release/* --clobber
