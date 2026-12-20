@@ -2,7 +2,7 @@
   "name": "embeddyn-studio",
   "productName": "Embeddyn",
   "desktopName": "embeddyn-desktop.desktop",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "description": "embeddyn Lab desktop app",
   "author": {
     "name": "Embeddyn contributors",

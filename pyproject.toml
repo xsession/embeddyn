@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "embeddyn"
-version = "0.0.1"
+version = "0.0.3"
 authors = [{name = "Antmicro Ltd.", email = "contact@antmicro.com"}]
 description = "Embeddyn integrated mechatronic emulation, co-simulation and digital-twin platform"
 dependencies = [
