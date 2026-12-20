@@ -135,8 +135,10 @@ def _clean(field: dict[str, Any], value: Any) -> Any:
 
 
 def from_environment(field: dict[str, Any]) -> bool:
+    """Whether the variable came from outside: not from these settings, nor from an installed service."""
     env = field.get("env")
-    return bool(env and env in os.environ and env not in _ours)
+    from ... import services
+    return bool(env and env in os.environ and env not in _ours and env not in services.provided())
 
 
 def apply(values: dict[str, Any] | None = None) -> list[str]:
@@ -159,6 +161,11 @@ def apply(values: dict[str, Any] | None = None) -> list[str]:
             changed.append(env)
         os.environ[env] = text
         _ours.add(env)
+    try:
+        from ... import services                     # the tools installed with `embeddyn services`, for the rest
+        services.apply_env()
+    except OSError:
+        pass
     return changed
 
 

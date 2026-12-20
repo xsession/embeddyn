@@ -1,0 +1,249 @@
+name: Services
+
+# The outside tools the installers put next to embeddyn (`embeddyn services install`): one archive per tool and
+# platform, built by tools/services/build.py from the submodules this commit pins or from pinned upstream releases.
+# release.yml calls this and publishes the archives with the release; run it by hand to try a change.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: version in the archive names (empty = pyproject.toml's)
+        type: string
+        required: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/services.yml'
+      - 'tools/services/**'
+      - 'embeddyn/services.py'
+  pull_request:
+    paths:
+      - '.github/workflows/services.yml'
+      - 'tools/services/**'
+      - 'embeddyn/services.py'
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+  PYTHONUTF8: '1'
+
+jobs:
+  downloaded:
+    # pinned upstream releases, checked against their published SHA-256; packed for both platforms from Linux
+    name: ${{ matrix.name }} (${{ matrix.platform }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [node, arm-gcc, fpga-tools]
+        platform: [linux-x86_64, windows-x86_64]
+        include:
+          - {name: ngspice, platform: windows-x86_64}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/services/build.py ${{ matrix.name }} --platform ${{ matrix.platform }} --out out --work "$RUNNER_TEMP/w" ${VERSION:+--version "$VERSION"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: service-${{ matrix.name }}-${{ matrix.platform }}
+          path: out/*
+          if-no-files-found: error
+
+  linux:
+    # built from the submodules on the oldest supported Ubuntu, so the programs run on newer ones too
+    name: ${{ matrix.name }} (linux-x86_64)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: renode, submodule: externals/renode, recursive: true, optional: false}
+          - {name: openocd, submodule: externals/openocd, recursive: false, optional: false}
+          - {name: gdb-mcu, submodule: '', recursive: false, optional: false}
+          - {name: openfpgaloader, submodule: externals/openFPGALoader, recursive: false, optional: false}
+          - {name: pin-configurator, submodule: externals/pin_configurator, recursive: false, optional: false}
+          - {name: openhdl, submodule: externals/openhdl-designer, recursive: false, optional: false}
+          - {name: routecore, submodule: externals/route_core, recursive: false, optional: false}
+          - {name: uidesigner, submodule: externals/astro_ui_designer, recursive: false, optional: false}
+          - {name: openocd-studio, submodule: externals/openocd, recursive: false, optional: false}
+          - {name: solidcraft, submodule: externals/solidcraft, recursive: true, optional: true}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - name: Check out the submodule
+        if: matrix.submodule != ''
+        run: git submodule update --init --depth 1 ${{ matrix.recursive && '--recursive' || '' }} ${{ matrix.submodule }}
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential cmake pkg-config patchelf bison flex texinfo \
+            libusb-1.0-0-dev libhidapi-dev libftdi1-dev libudev-dev libcap-dev libgpiod-dev zlib1g-dev \
+            libgmp-dev libmpfr-dev libexpat1-dev libgtk-3-dev libxkbcommon-dev libwayland-dev
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Build
+        run: python3 tools/services/build.py ${{ matrix.name }} --out out --work "$RUNNER_TEMP/w" ${VERSION:+--version "$VERSION"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: service-${{ matrix.name }}-linux-x86_64
+          path: out/*
+          if-no-files-found: error
+
+  openocd-windows:
+    # the fork's own static MinGW build (docker/Dockerfile.windows-cross)
+    name: openocd (windows-x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 externals/openocd
+      - name: Build
+        run: python3 tools/services/build.py openocd --platform windows-x86_64 --out out --work "$RUNNER_TEMP/w" ${VERSION:+--version "$VERSION"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: service-openocd-windows-x86_64
+          path: out/*
+          if-no-files-found: error
+
+  windows:
+    name: ${{ matrix.name }} (windows-x86_64)
+    runs-on: windows-2022
+    timeout-minutes: 200
+    continue-on-error: ${{ matrix.optional }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: renode, submodule: externals/renode, recursive: true, msys: false, optional: false}
+          - {name: gdb-mcu, submodule: '', recursive: false, msys: true, optional: false}
+          - {name: openfpgaloader, submodule: externals/openFPGALoader, recursive: false, msys: true, optional: false}
+          - {name: pin-configurator, submodule: externals/pin_configurator, recursive: false, msys: false, optional: false}
+          - {name: openhdl, submodule: externals/openhdl-designer, recursive: false, msys: false, optional: false}
+          - {name: routecore, submodule: externals/route_core, recursive: false, msys: false, optional: false}
+          - {name: uidesigner, submodule: externals/astro_ui_designer, recursive: false, msys: false, optional: false}
+          - {name: openocd-studio, submodule: externals/openocd, recursive: false, msys: false, optional: false}
+          - {name: solidcraft, submodule: externals/solidcraft, recursive: true, msys: false, optional: true}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - name: Check out the submodule
+        if: matrix.submodule != ''
+        run: git submodule update --init --depth 1 ${{ matrix.recursive && '--recursive' || '' }} ${{ matrix.submodule }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        if: matrix.msys
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            base-devel git bison flex
+            mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-gmp mingw-w64-ucrt-x86_64-mpfr
+            mingw-w64-ucrt-x86_64-expat mingw-w64-ucrt-x86_64-libftdi mingw-w64-ucrt-x86_64-libusb
+            mingw-w64-ucrt-x86_64-hidapi mingw-w64-ucrt-x86_64-zlib
+      - name: Build gdb-mcu in MSYS2
+        if: matrix.name == 'gdb-mcu'
+        shell: msys2 {0}
+        run: |
+          tools/gdb-mcu/build.sh "$(cygpath -u "$RUNNER_TEMP")/gdb"
+          pre="$(cygpath -u "$RUNNER_TEMP")/pre"
+          mkdir -p "$pre"
+          cp -a "$(cygpath -u "$RUNNER_TEMP")/gdb/inst/." "$pre/"
+          for exe in "$pre"/bin/*.exe; do ldd "$exe"; done | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -r -I{} cp {} "$pre/bin/"
+      - name: Build openFPGALoader in MSYS2
+        if: matrix.name == 'openfpgaloader'
+        shell: msys2 {0}
+        run: |
+          pre="$(cygpath -u "$RUNNER_TEMP")/pre"
+          cmake -S externals/openFPGALoader -B build-ofl -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_OPTIM=ON -DCMAKE_INSTALL_PREFIX="$pre"
+          cmake --build build-ofl
+          cmake --install build-ofl
+          ldd "$pre/bin/openFPGALoader.exe" | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | xargs -r -I{} cp {} "$pre/bin/"
+          "$pre/bin/openFPGALoader.exe" --version
+      - name: Build
+        run: |
+          pre=()
+          if [ "${{ matrix.msys }}" = "true" ]; then pre=(--prebuilt "$RUNNER_TEMP/pre"); fi
+          if [ "${{ matrix.name }}" = "gdb-mcu" ]; then
+            # MSYS2 built and gathered it; pack only
+            python tools/services/pack.py gdb-mcu "$RUNNER_TEMP/pre" --out out --source "binutils-gdb + externals/patches ($GITHUB_SHA)" ${VERSION:+--version "$VERSION"}
+          else
+            python tools/services/build.py ${{ matrix.name }} --out out --work "$RUNNER_TEMP/w" "${pre[@]}" ${VERSION:+--version "$VERSION"}
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: service-${{ matrix.name }}-windows-x86_64
+          path: out/*
+          if-no-files-found: error
+
+  check:
+    # every archive installs with the real command and gives the Lab what the catalog promises
+    name: Install them (${{ matrix.os }})
+    needs: [downloaded, linux, openocd-windows, windows]
+    if: always()
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: service-*
+          path: services
+          merge-multiple: true
+      - name: Install and check
+        run: |
+          python -m pip install -q -e .
+          cd services && sha256sum embeddyn-service-* > SHA256SUMS && cd ..
+          export EMBEDDYN_LOCAL_DATA_DIR="$RUNNER_TEMP/data" PYTHONPATH="$PWD"
+          v="${VERSION:-$(python -c 'from embeddyn import services; print(services.version())')}"
+          python -m embeddyn services install all --from services --version "$v"
+          python -m embeddyn services list
+          python tools/services/check.py

@@ -87,6 +87,7 @@ def main() -> int:
         command.append("--clean")
     for source, target in data:
         command.extend(["--add-data", f"{source}{separator}{target}"])
+    command.extend(["--add-data", f"{ROOT / 'pyproject.toml'}{separator}."])   # its version: `embeddyn services`
     command.append(str(entry))
     subprocess.check_call(command, cwd=ROOT)
     output = ROOT / "dist"

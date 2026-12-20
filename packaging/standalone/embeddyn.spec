@@ -22,6 +22,7 @@ ICON = ROOT / "packaging" / "icons" / "embeddyn.ico"
 
 datas = [(str(source), target) for source, target in build_desktop.bundle_data(STAGE)]
 datas.append((str(ROOT / "LICENSE"), "."))
+datas.append((str(ROOT / "pyproject.toml"), "."))      # the version `embeddyn services` installs tools for
 hiddenimports = []
 for package in build_desktop.COLLECT_DATA:
     datas += collect_data_files(package)

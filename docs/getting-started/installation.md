@@ -27,6 +27,10 @@ The full platform (Zephyr workspace, Renode download, Studio) has its own bootst
 
 embeddyn starts or loads each simulator only when a project uses it.
 
+`embeddyn services install` puts the embeddyn builds of Renode, OpenOCD, GDB, the Arm toolchain, Node.js and the web
+tools next to embeddyn (Windows also gets ngspice), and the Lab and the CLI then find them by themselves. The
+standalone installers do this for you. See [Standalone program ▸ External tools](standalone.md#external-tools).
+
 | Simulator | How embeddyn finds it | Check |
 |---|---|---|
 | **Renode** ≥ 1.17 (or the custom-cores fork) | `RENODE_BIN`, else `renode` on `PATH` | `"$RENODE_BIN" --version` |

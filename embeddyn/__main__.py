@@ -21,6 +21,8 @@ from embeddyn.library.cli import library_app
 from embeddyn.local.cli import studio_app
 from embeddyn.mechatronics.cli import gui_command, mechatronics_app
 from embeddyn.rf.cli import rf_app
+from embeddyn.services import apply_env as _services_env
+from embeddyn.services_cli import services_app
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.command()(init)
@@ -31,6 +33,7 @@ app.add_typer(library_app)
 app.add_typer(studio_app)
 app.add_typer(mechatronics_app)
 app.add_typer(rf_app)
+app.add_typer(services_app)
 
 # The original Embeddyn commands depend on Git-pinned Pipeline Manager, dts2repl and
 # pyrenode packages. Keep them available in a full workspace without making
@@ -59,6 +62,10 @@ def set_logging(log_level: Optional[str] = None):
     if not log_level:
         log_level = os.environ.get("LOGLEVEL", "INFO").upper()
     logging.basicConfig(level=log_level, format="%(levelname)s:EMBEDDYN: %(message)s")
+    try:
+        _services_env()                       # tools installed with `embeddyn services install`, where nothing else chose
+    except OSError as error:
+        logging.getLogger(__name__).debug("services not used: %s", error)
 
 
 def main():

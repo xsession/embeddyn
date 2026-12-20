@@ -6,7 +6,8 @@ name: Release
 #
 # What it publishes: the desktop app (Windows .exe, Linux AppImage/.deb/.rpm/.tar.gz), the
 # standalone Lab + CLI that needs no Python (embeddyn-standalone-*: Linux tar.gz/AppImage, Windows setup/zip, one-file), the
-# VS Code extension (.vsix), the server archive (embeddyn-server-<v>.tar.gz), the Python wheel, SHA256SUMS, and the
+# VS Code extension (.vsix), the outside tools the installers offer (embeddyn-service-*: Renode, OpenOCD, GDB,
+# Arm GCC, Node.js and the web tools; see services.yml), the server archive (embeddyn-server-<v>.tar.gz), the Python wheel, SHA256SUMS, and the
 # container image ghcr.io/<owner>/embeddyn:<v> (and :latest for a final release).
 
 on:
@@ -70,6 +71,14 @@ jobs:
     with:
       ref: ${{ github.event.inputs.tag || github.ref_name }}
 
+  services:
+    name: Services (outside tools)
+    needs: verify
+    uses: ./.github/workflows/services.yml
+    with:
+      ref: ${{ github.event.inputs.tag || github.ref_name }}
+      version: ${{ needs.verify.outputs.version }}
+
   vscode:
     name: VS Code extension
     needs: verify
@@ -132,7 +141,7 @@ jobs:
 
   publish:
     name: Publish the release
-    needs: [verify, installers, standalone, vscode, python, image]
+    needs: [verify, installers, standalone, services, vscode, python, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -142,6 +151,11 @@ jobs:
         with:
           pattern: embeddyn-*
           path: downloaded
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: service-*
+          path: services
+          merge-multiple: true
       - name: Upload, verify and publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -170,10 +184,19 @@ jobs:
                       'standalone-'"$VERSION"'-windows-x64-setup.exe' 'standalone-'"$VERSION"'-windows-x64.zip'; do
             ls release | grep -q -- "$want\$" || { echo "missing release file: *$want" >&2; exit 1; }
           done
+          # the outside tools `embeddyn services install` takes (the installers' components); optional ones may be absent
+          mv services/embeddyn-service-* release/
+          for name in renode openocd arm-gcc gdb-mcu node pin-configurator openhdl routecore uidesigner openocd-studio openfpgaloader; do
+            for platform in linux-x86_64.tar.gz windows-x86_64.zip; do
+              f="embeddyn-service-$name-$VERSION-$platform"
+              [ -f "release/$f" ] || { echo "missing release file: $f" >&2; exit 1; }
+            done
+          done
+          [ -f "release/embeddyn-service-ngspice-$VERSION-windows-x86_64.zip" ] || { echo "missing the Windows ngspice" >&2; exit 1; }
           (cd release && sha256sum -- * | sort -k2) > SHA256SUMS && mv SHA256SUMS release/
 
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            notes="embeddyn $VERSION. Desktop app for Windows and Linux; standalone Lab + CLI without Python (embeddyn-standalone-*: Linux tar.gz/AppImage, Windows installer/zip, one-file programs); VS Code extension; server archive; Python wheel; container image \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/embeddyn:$VERSION\`. Install: \`./install-linux.sh --release $RELEASE_TAG\` or \`.\\install-windows.ps1 -Release -Tag $RELEASE_TAG\`."
+            notes="embeddyn $VERSION. Desktop app for Windows and Linux; standalone Lab + CLI without Python (embeddyn-standalone-*: Linux tar.gz/AppImage, Windows installer/zip, one-file programs), which install the outside tools too (embeddyn-service-*: Renode, OpenOCD, GDB, Arm GCC, Node.js, the web tools; \`embeddyn services install\`); VS Code extension; server archive; Python wheel; container image \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/embeddyn:$VERSION\`. Install: \`./install-linux.sh --release $RELEASE_TAG\` or \`.\\install-windows.ps1 -Release -Tag $RELEASE_TAG\`."
             gh release create "$RELEASE_TAG" --verify-tag --draft --prerelease="$PRERELEASE" --title "embeddyn $VERSION" --notes "$notes"
           fi
           gh release upload "$RELEASE_TAG" release/* --clobber

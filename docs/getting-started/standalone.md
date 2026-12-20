@@ -37,7 +37,9 @@ program keeps them.
 ```bash
 tar xzf embeddyn-0.2.0-linux-x86_64.tar.gz
 cd embeddyn-0.2.0-linux-x86_64
-./install.sh                      # ~/.local/opt/embeddyn, the `embeddyn` command in ~/.local/bin, a menu entry
+./install.sh                      # ~/.local/opt/embeddyn, the `embeddyn` command in ~/.local/bin, a menu entry,
+                                  # then (it asks) the recommended tools: see External tools below
+./install.sh --tools all          # every tool; --tools none, or names: --tools renode,openocd,node
 ~/.local/opt/embeddyn/install.sh --uninstall
 ```
 
@@ -52,22 +54,59 @@ creates these Start menu entries:
 - **Embeddyn command prompt**;
 - **Uninstall Embeddyn**.
 
-The installer has two options:
+The installer's **Select components** page lists the outside tools (see [External tools](#external-tools)). *Embeddyn
+and the recommended tools* ticks all but SolidCraft and the OSS CAD Suite; *Embeddyn only* installs none. The ticked
+tools are downloaded at the end, in a console window that shows the progress.
+
+The installer has two more options:
 
 - a desktop icon;
 - adding `embeddyn` to your user PATH (on by default).
 
-To remove the program, use **Uninstall Embeddyn** or Settings ▸ Apps. Uninstalling also takes the program's folder
-out of your PATH.
+To remove the program, use **Uninstall Embeddyn** or Settings ▸ Apps. Uninstalling also removes the installed tools
+and takes the program's folder out of your PATH.
 
 ## External tools
 
-Emulators, debuggers and toolchains are **not** bundled. They are large, they come with their own licences, and
-you will often want a specific build of them. The Lab finds them in this order:
+The emulator, debuggers, compilers and the web tools the Lab shows in its workspaces are separate programs. Each
+release carries them as archives of their own, `embeddyn-service-<tool>-<version>-<platform>`, built from the
+submodules (or the pinned upstream release) that version was made with. The installers install them; the
+`embeddyn services` command adds, updates or removes them later:
+
+```bash
+embeddyn services list                       # what there is, what is installed, where
+embeddyn services install                    # the recommended ones (the default), or: all, or names
+embeddyn services install renode openocd-studio      # a tool brings what it runs on (here OpenOCD and Node.js)
+embeddyn services install all --from ./services      # offline: a folder with the archives and SHA256SUMS
+embeddyn services remove fpga-tools
+embeddyn services env                        # the variables, to use the tools from a shell of your own
+```
+
+| Tool | What it is for | Installed by default |
+|---|---|---|
+| `renode` | the embeddyn Renode fork: emulates the boards | yes |
+| `openocd` | the embeddyn OpenOCD fork: flashes and debugs real boards, dsPIC and C2000 included | yes |
+| `arm-gcc` | xPack GNU Arm Embedded GCC with GDB: Cortex-M firmware | yes |
+| `gdb-mcu` | GDB and binutils for dsPIC (`pic30-elf`), C28x (`c28x-elf`) and AVR | yes |
+| `node` | Node.js, which runs the web tools below | yes |
+| `pin-configurator` | the Pins workspace, with a Python of its own (Flask, pdfplumber) | yes |
+| `openhdl`, `routecore`, `uidesigner` | the HDL, Harness and UI workspaces | yes |
+| `openocd-studio`, `openfpgaloader` | the Debug probe and FPGA loader workspaces (openFPGALoader itself included) | yes |
+| `ngspice` | ngspice 47 for the analog parts (Windows; on Linux: `sudo apt install libngspice0`) | yes |
+| `solidcraft` | the Mechanical workspace (CAD and the flow solver) | no |
+| `fpga-tools` | the YosysHQ OSS CAD Suite: Yosys, nextpnr (about 1.5 GB unpacked) | no |
+
+The tools go into `services/<tool>` of the data folder (`~/.local/share/embeddyn/services`,
+`%LOCALAPPDATA%\CodeLayer\embeddyn\services`; `EMBEDDYN_SERVICES_DIR` chooses another). Every archive is checked
+against the release's `SHA256SUMS` before it is unpacked. A tool installed for an older version is replaced when you
+run `embeddyn services install` again after an update.
+
+The Lab finds a tool in this order:
 
 1. an environment variable that was set before the Lab started;
 2. **Lab ▸ Settings ▸ Tools**, which is saved in `lab-settings.yaml` in the data folder;
-3. the tool on `PATH`.
+3. an installed service (`embeddyn services`);
+4. the tool on `PATH`.
 
 | Tool | Variable | Lab ▸ Settings ▸ Tools |
 |---|---|---|
@@ -79,11 +118,27 @@ you will often want a specific build of them. The Lab finds them in this order:
 | ngspice (folder with the shared library) | `NGSPICE_HOME` / `NGSPICE_LIBRARY` | ngspice folder |
 | Webots | `WEBOTS_HOME` | Webots folder |
 
-Saving the Settings page takes effect at once: tools started after that use the new paths. `embeddyn mechatronics
-doctor` lists what it finds. See [Installation](installation.md#external-simulators) for the versions each tool needs.
+Saving the Settings page takes effect at once: tools started after that use the new paths. An empty field goes back
+to the installed service. `embeddyn mechatronics doctor` lists what it finds. Webots is not among the services: install
+it from Cyberbotics and set `WEBOTS_HOME`. See [Installation](installation.md#external-simulators) for the versions
+each tool needs.
 
-The **Pins** workspace runs the bundled pin configurator with a system Python 3 that has Flask and pdfplumber
-(`PIN_CONFIGURATOR_PYTHON` chooses which). The standalone program cannot run it with its own Python.
+Without the `pin-configurator` service, the **Pins** workspace runs the bundled pin configurator with a system Python 3
+that has Flask and pdfplumber (`PIN_CONFIGURATOR_PYTHON` chooses which).
+
+### Building the tools
+
+The **Services** workflow (`.github/workflows/services.yml`, run by the release) builds every archive with
+`tools/services/build.py`. Upstream releases are pinned at the top of that file and checked against their published
+SHA-256: Node.js, the Arm toolchain, the OSS CAD Suite, ngspice, and the standalone Python of the pin configurator.
+The rest is built from the submodules on the OS it is for. It then installs all of them with `embeddyn services install`
+on Linux and Windows and runs each one (`tools/services/check.py`).
+
+```bash
+python tools/services/build.py node --platform windows-x86_64 --out dist/services   # any host
+python tools/services/build.py openocd --out dist/services                          # on the OS it is for
+python tools/services/pack.py openocd ./my-openocd --out dist/services              # a folder you built yourself
+```
 
 ## Building
 
