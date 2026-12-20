@@ -39,3 +39,15 @@ couplings:
 """)
     with pytest.raises(ValueError, match="unknown coupling source"):
         MechatronicProject.load(path)
+
+
+def test_coupling_short_form_keeps_its_limits():
+    """min/max next to source and target clamp as they do inside transform: (they were dropped before)."""
+    from embeddyn.mechatronics.model import _parse_coupling
+
+    short = _parse_coupling({"source": "a.x", "target": "b.y", "gain": 2.0, "min": -1.0, "max": 3.0})
+    assert (short.transform.minimum, short.transform.maximum) == (-1.0, 3.0)
+    assert short.transform.apply(5.0) == 3.0 and short.transform.apply(-4.0) == -1.0
+    assert short.transform.apply(1.0) == 2.0
+    long = _parse_coupling({"source": "a.x", "target": "b.y", "transform": {"gain": 2.0, "max": 3.0}})
+    assert long.transform.apply(5.0) == 3.0

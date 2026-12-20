@@ -486,7 +486,10 @@ def _parse_coupling(item: dict[str, Any]) -> Coupling:
         raise ValueError("unsafe coupling expressions are no longer supported; use a typed transform")
     transform_raw = item.get("transform") or {}
     if not transform_raw:
-        transform_raw = {"type": "affine", "gain": item.get("gain", 1.0), "offset": item.get("offset", 0.0)}
+        # the short form: gain, offset, min/max, deadband and quantum next to source and target
+        transform_raw = {"type": "affine", "gain": item.get("gain", 1.0), "offset": item.get("offset", 0.0),
+                         **{key: item[key] for key in ("min", "max", "minimum", "maximum", "deadband", "quantum")
+                            if item.get(key) is not None}}
     timing = item.get("timing") or {}
     values: dict[str, float | None] = {}
     references: list[tuple[str, str]] = []
