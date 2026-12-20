@@ -176,6 +176,12 @@ jobs:
             mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-gmp mingw-w64-ucrt-x86_64-mpfr
             mingw-w64-ucrt-x86_64-expat mingw-w64-ucrt-x86_64-libftdi mingw-w64-ucrt-x86_64-libusb
             mingw-w64-ucrt-x86_64-hidapi mingw-w64-ucrt-x86_64-zlib
+      - name: MinGW for Renode's CPU cores
+        if: matrix.name == 'renode'
+        run: |
+          # the runner image's MinGW-w64 (gcc, mingw32-make); build-embeddyn.sh checks for them
+          for d in /c/mingw64/bin /c/ProgramData/mingw64/mingw64/bin; do [ -x "$d/gcc.exe" ] && { cygpath -w "$d" >> "$GITHUB_PATH"; echo "MinGW: $d"; break; }; done
+          [ -x /c/mingw64/bin/gcc.exe ] || [ -x /c/ProgramData/mingw64/mingw64/bin/gcc.exe ] || choco install -y --no-progress mingw
       - name: Build gdb-mcu in MSYS2
         if: matrix.name == 'gdb-mcu'
         shell: msys2 {0}

@@ -71,6 +71,12 @@ elif ! echo '#include <mpfr.h>' | cc -E - >/dev/null 2>&1; then
 	MPFR_OPT=(--with-mpfr="$WORK/mpfr")
 fi
 
+case "$(uname -s)" in
+MINGW*|MSYS*)
+	# bfd's _bfd_real_fopen calls PathIsNetworkPathA (shlwapi); MinGW GCC 16 no longer links it by itself
+	export LIBS="${LIBS:+$LIBS }-lshlwapi" ;;
+esac
+
 for TARGET in $TARGETS; do
 	COMMON=(--target="$TARGET" --prefix="$WORK/inst" --disable-nls --disable-werror
 		--without-zstd --disable-sim --disable-gdbserver --disable-gas --disable-ld

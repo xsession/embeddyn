@@ -79,6 +79,19 @@ def tool(name: str) -> str:
     return found
 
 
+def bash() -> str:
+    """Git Bash on Windows (a plain "bash" is WSL's, in System32, which comes first in the search), else bash."""
+    if WINDOWS_HOST:
+        git = shutil.which("git")
+        if git:
+            root = Path(git).resolve().parents[1]
+            for candidate in (root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"):
+                if candidate.is_file():
+                    return str(candidate)
+        raise SystemExit("Git Bash is needed: install Git for Windows")
+    return "bash"
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as f:
@@ -158,8 +171,9 @@ def bundle_libs(binaries: list[Path], lib: Path) -> None:
                 shutil.copy2(path, lib / path.name)
         relative = os.path.relpath(lib, binary.parent)
         run(["patchelf", "--set-rpath", f"$ORIGIN/{relative}", str(binary)])
-    for library in lib.iterdir():
-        run(["patchelf", "--set-rpath", "$ORIGIN", str(library)])
+    for library in lib.iterdir():                                 # what we copied: an install's lib/ has more (udev rules)
+        if library.is_file() and ".so" in library.name and library.read_bytes()[:4] == b"\x7fELF":
+            run(["patchelf", "--set-rpath", "$ORIGIN", str(library)])
 
 
 def commit(path: Path) -> str:
@@ -233,7 +247,7 @@ def pin_configurator(stage: Path, platform: str, work: Path) -> str:
 
 
 def renode(stage: Path, platform: str, work: Path) -> str:
-    run(["bash", str(ROOT / "tools" / "renode" / "build-embeddyn.sh")])
+    run([bash(), str(ROOT / "tools" / "renode" / "build-embeddyn.sh")])
     built = EXTERNALS / "renode" / "output" / "embeddyn-renode"
     copy_tree(built, stage)
     return f"embeddyn Renode fork {commit(EXTERNALS / 'renode')}"
@@ -257,7 +271,7 @@ def openocd(stage: Path, platform: str, work: Path) -> str:
 
 
 def gdb_mcu(stage: Path, platform: str, work: Path) -> str:
-    run(["bash", str(ROOT / "tools" / "gdb-mcu" / "build.sh"), str(work / "gdb")])
+    run([bash(), str(ROOT / "tools" / "gdb-mcu" / "build.sh"), str(work / "gdb")])
     copy_tree(work / "gdb" / "inst", stage)
     bundle_libs(sorted(p for p in (stage / "bin").iterdir() if p.is_file() and not p.is_symlink()), stage / "lib")
     return f"binutils-gdb with externals/patches/binutils-gdb ({commit(ROOT)})"

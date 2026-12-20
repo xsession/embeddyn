@@ -115,7 +115,8 @@ bash ./build.sh --no-gui -t -- "p:RestoreSources=$NUGET_SOURCE"
 
 # -- unpack the portable package ----------------------------------------------------------
 shopt -s nullglob
-zips=( output/packages/renode-*-portable*.zip )
+# Windows makes a .zip, Linux a .tar.gz (renode-<v>.linux-portable[-headless].tar.gz)
+zips=( output/packages/renode-*-portable*.zip output/packages/renode-*portable*.tar.gz )
 if [[ ${#zips[@]} -eq 0 ]]; then
     echo "build finished but no portable package is in output/packages" >&2
     exit 1
@@ -125,7 +126,9 @@ step "Unpacking $(basename "$zip")"
 
 unpack_dir="$(mktemp -d "$SRC/output/unpack.XXXXXX")"
 trap 'rm -rf "$unpack_dir"' EXIT
-if command -v unzip >/dev/null 2>&1; then
+if [[ $zip == *.tar.gz ]]; then
+    tar -xzf "$zip" -C "$unpack_dir"
+elif command -v unzip >/dev/null 2>&1; then
     unzip -q "$zip" -d "$unpack_dir"
 elif command -v python3 >/dev/null 2>&1; then
     python3 -m zipfile -e "$zip" "$unpack_dir"
@@ -135,7 +138,7 @@ else
     tar -xf "$zip" -C "$unpack_dir"     # bsdtar (Windows/macOS) reads zip
 fi
 
-pkg=( "$unpack_dir"/renode_*-portable*/ )
+pkg=( "$unpack_dir"/renode*/ )                      # renode_<v>-portable or renode_<v>_portable
 [[ -d "${pkg[0]}" ]] || { echo "the package has an unexpected layout" >&2; exit 1; }
 rm -rf "$DEST"
 mkdir -p "$SRC/output"
