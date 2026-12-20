@@ -36,7 +36,7 @@ class Option:
 class Kind:
     id: str
     title: str
-    group: str                     # Indicators, Controls, Displays, Actuators, Sensors, Sound, Other
+    group: str                     # Indicators, Controls, Displays, Touch, Actuators, Sensors, Sound, Other
     roles: tuple[Role, ...]
     options: tuple[Option, ...]
     size: tuple[float, float]      # on the board, millimetres
@@ -1226,6 +1226,40 @@ def _axs15231b(b: Wiring, p: PartView) -> None:
             b.models.append(f"{p.id}_touch:\n    Interrupt -> {gpio}@{pin}")
 
 
+# --- touch panels ---------------------------------------------------------------------------------------------------------
+
+TOUCH_ROLES = (Role("bus", "I2C bus", what="i2c"), Role("int", "INT / IRQ", False), Role("rst", "RST", False))
+TOUCH_OPTIONS = (Option("screen", "", "the display it lies on (its part id)"), Option("width", 240, "touch columns (pixels across)"),
+                 Option("height", 320, "touch rows (pixels down)"), Option("swap_xy", False, "the panel's X runs down the glass"),
+                 Option("invert_x", False, "X counts from the right"), Option("invert_y", False, "Y counts from the bottom"))
+
+
+def touch_knob(b: Wiring, p: PartView, span: tuple[float, float], screen: str = "") -> None:
+    """The Lab's finger on the glass: a slot of BoardIO (touch), and a mark for the display card that lies under it."""
+    sx, sy = span
+    if p.opt("swap_xy"):
+        sx, sy = sy, sx
+    sx, sy = -sx if p.opt("invert_x") else sx, -sy if p.opt("invert_y") else sy
+    b.knobs.append(Knob(f"{p.id}_finger", f"touch <{p.id}> {sx:g} {sy:g}{' swap' if p.opt('swap_xy') else ''}", "", -1.0, -1.0,
+                        16777215.0, f"{p.label} finger", step=1.0))
+    b.shapes.append({"type": "touch", "part": p.id, "signal": f"{p.id}_finger", "screen": screen or str(p.opt("screen") or ""), "x": 0.0, "y": 0.0})
+
+
+def _touch(model: str, irq: str = "Interrupt", span: str = "pixels", **fixed: Any) -> Callable[[Wiring, PartView], None]:
+    """An I2C touch controller; the Lab's clicks on the display reach its Touch(x, y) (pixels, percent or raw 12-bit)."""
+    def build(b: Wiring, p: PartView) -> None:
+        address = p.text("address") or str(p.opt("address") or "")
+        sizes = {"width": p.opt("width"), "height": p.opt("height")} if span == "construct" else {}
+        b.model(p.id, model, f"{p.bus('i2c')} 0x{int(address, 0):02X}", **sizes,
+                **{k: p.opt(k) if k in {o.name for o in p.kind.options} else v for k, v in fixed.items()})
+        if p.has("int"):
+            gpio, pin = p.pin("int")
+            b.models.append(f"{p.id}:\n    {irq} -> {gpio}@{pin}")
+        w, h = p.opt("width"), p.opt("height")
+        touch_knob(b, p, (100.0, 100.0) if span == "percent" else (4095.0, 4095.0) if span == "raw" else (max(1, w - 1), max(1, h - 1)))
+    return build
+
+
 def _gas_sensor(b: Wiring, p: PartView) -> None:
     """MQ-series gas sensor module: AO = VCC·RL/(RL+Rs) from the data sheet curve, DO low above the trimmer."""
     converter, channel = p.analog("pin")
@@ -1544,6 +1578,24 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
          (*QSPI_ROLES, Role("i2c", "I2C bus of the touch side", False, "i2c"), Role("int", "touch INT", False)),
          QSPI_OPTIONS, (55.0, 85.0), _axs15231b),
     Kind("qspi_spd2010", "Round LCD 412 × 412 (QSPI), SPD2010", "Displays", QSPI_ROLES, QSPI_OPTIONS, (40.0, 40.0), _qspi_panel("SPD2010")),
+    Kind("touch_ft6206", "Capacitive touch, FT6206 / FT6236 / FT6336U", "Touch", TOUCH_ROLES,
+         (Option("address", "0x38", "I2C address"), Option("variant", "FT6206", "chip", ("FT6206", "FT6236", "FT6336U")), *TOUCH_OPTIONS),
+         (6.0, 4.0), _touch("Parts.FT6206", variant="FT6206"), text="Adafruit_FT6206, LVGL and most 2.4-3.5 in capacitive panels"),
+    Kind("touch_cst816s", "Capacitive touch, CST816S", "Touch", TOUCH_ROLES, (Option("address", "0x15", "I2C address"), *TOUCH_OPTIONS),
+         (5.0, 4.0), _touch("Parts.CST816S"), text="round 1.28 in panels and small watch displays"),
+    Kind("touch_cst816d", "Capacitive touch, CST816D", "Touch", TOUCH_ROLES, (Option("address", "0x15", "I2C address"), *TOUCH_OPTIONS),
+         (5.0, 4.0), _touch("Parts.CST816D")),
+    Kind("touch_gt911", "Capacitive touch, GT911", "Touch", TOUCH_ROLES,
+         (Option("address", "0x5D", "I2C address", ("0x5D", "0x14")), *TOUCH_OPTIONS), (6.0, 4.0), _touch("Parts.GT911", "IRQ", "construct"),
+         text="4.3-7 in panels; the width and height are what the chip reports"),
+    Kind("touch_gt9271", "Capacitive touch, GT9271 (10 points)", "Touch", TOUCH_ROLES,
+         (Option("address", "0x5D", "I2C address", ("0x5D", "0x14")), *TOUCH_OPTIONS), (6.0, 4.0), _touch("Parts.GT9271", "IRQ", "construct")),
+    Kind("touch_tsc2007", "Resistive touch, TSC2007", "Touch", TOUCH_ROLES, (Option("address", "0x48", "I2C address", ("0x48", "0x49", "0x4A", "0x4B")), *TOUCH_OPTIONS),
+         (5.0, 4.0), _touch("Parts.TSC2007", span="percent")),
+    Kind("touch_ns2009", "Resistive touch, NS2009", "Touch", TOUCH_ROLES, (Option("address", "0x48", "I2C address", ("0x48", "0x49")), *TOUCH_OPTIONS),
+         (5.0, 4.0), _touch("Parts.NS2009", span="percent")),
+    Kind("touch_stmpe610", "Resistive touch, STMPE610 (I2C)", "Touch", TOUCH_ROLES, (Option("address", "0x41", "I2C address", ("0x41", "0x44")), *TOUCH_OPTIONS),
+         (5.0, 4.0), _touch("Parts.STMPE610", span="raw")),
     Kind("gas_sensor", "Gas sensor module, MQ-2 ... MQ-135", "Sensors", (*ANALOG, Role("do", "DO (comparator)", False)),
          (Option("type", "mq2", "sensor", ("mq2", "mq3", "mq4", "mq5", "mq7", "mq8", "mq9", "mq135")), Option("ppm", 0.0, "main gas at the start"),
           Option("rl", 1000.0, "board load resistor (ohm)"), Option("r0", 10000.0, "R0 (ohm)"), Option("threshold", 1.0, "trimmer (V)"),

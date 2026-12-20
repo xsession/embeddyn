@@ -9,6 +9,9 @@
 //   adc <converter> <channel>      volts on an ADC input, whatever way the converter's model takes them
 //   turn <encoder>                 the knob's position in detents; the encoder clicks its way there
 //   set <peripheral>.<property>    a property, times a scale
+//   touch <panel> <x> <y> [swap]   a finger on a touch panel: u * 4096 + v, where u and v (0-4095) go across and down
+//                                  the glass as seen; -1 lifts it (the model's Lift or Release). Touch gets u / 4095 * x
+//                                  and v / 4095 * y; a negative x or y counts from the other side; swap exchanges u and v
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -131,9 +134,52 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 }
                 return value => property.SetValue(owner, Convert.ChangeType(value * scale, property.PropertyType, CultureInfo.InvariantCulture), null);
             }
+            case "touch":
+                if(words.Length < 4)
+                {
+                    throw new ConstructionException($"board input '{text}': expected 'touch <panel> <x> <y> [swap]'");
+                }
+                return Touch(Find(words[1]), Number(words[2]), Number(words[3]), words.Length > 4 && words[4] == "swap", text);
             default:
-                throw new ConstructionException($"board input '{text}': expected adc, turn or set");
+                throw new ConstructionException($"board input '{text}': expected adc, turn, set or touch");
             }
+        }
+
+        private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
+
+        private Action<double> Touch(IPeripheral panel, double sx, double sy, bool swap, string text)
+        {
+            var type = panel.GetType();
+            var touch = type.GetMethods().FirstOrDefault(m => m.Name == "Touch" && m.GetParameters().Length >= 2
+                && m.GetParameters().Skip(2).All(p => p.IsOptional))
+                ?? throw new ConstructionException($"board input '{text}': {type.Name} takes no touches");
+            var lift = type.GetMethods().FirstOrDefault(m => (m.Name == "Lift" || m.Name == "Release") && m.GetParameters().All(p => p.IsOptional))
+                ?? throw new ConstructionException($"board input '{text}': {type.Name} cannot lift a finger");
+            var arguments = touch.GetParameters();
+            var down = false;
+            return value =>
+            {
+                if(value < 0)
+                {
+                    if(down)
+                    {
+                        lift.Invoke(panel, lift.GetParameters().Select(p => p.DefaultValue).ToArray());
+                        down = false;
+                    }
+                    return;
+                }
+                var cell = (int)Math.Round(value);
+                double u = ((cell >> 12) & 0xFFF) / 4095.0, v = (cell & 0xFFF) / 4095.0;
+                if(swap)
+                {
+                    (u, v) = (v, u);
+                }
+                var xy = new[] { sx < 0 ? (1 - u) * -sx : u * sx, sy < 0 ? (1 - v) * -sy : v * sy };
+                var call = arguments.Select((p, k) => k < 2 ? Convert.ChangeType(p.ParameterType == typeof(int) ? Math.Round(xy[k]) : xy[k], p.ParameterType,
+                    CultureInfo.InvariantCulture) : p.DefaultValue).ToArray();
+                touch.Invoke(panel, call);
+                down = true;
+            };
         }
 
         private Action<double> Volts(IPeripheral converter, int channel, string text)

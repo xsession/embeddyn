@@ -1,0 +1,112 @@
+name: Standalone builds
+
+# The Lab and the embeddyn CLI as one program that needs no Python (tools/deploy.py, packaging/standalone):
+# Linux tar.gz + AppImage and Windows installer + portable zip, each built on its own OS, started (smoke test)
+# and uploaded as workflow artifacts. Runs on pull requests that touch it; callable for releases.
+# Locally: `python tools/deploy.py build --package && python tools/deploy.py smoke dist/standalone/embeddyn/embeddyn`
+# (or this workflow's Linux job with `act -W .github/workflows/standalone.yml -j build --matrix target:linux`).
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Tag or commit to build
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/standalone.yml'
+      - 'embeddyn/**'
+      - 'examples/mechatronics/**'
+      - 'packaging/standalone/**'
+      - 'packaging/build_desktop.py'
+      - 'tools/deploy.py'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            runner: ubuntu-22.04          # the oldest glibc we support: the build runs on newer systems too
+            program: dist/standalone/embeddyn/embeddyn
+            files: |
+              dist/standalone/*.tar.gz
+              dist/standalone/*.AppImage
+              dist/standalone/embeddyn-onefile
+          - target: windows
+            runner: windows-2025
+            program: dist/standalone/embeddyn/embeddyn.exe
+            files: |
+              dist/standalone/*-setup.exe
+              dist/standalone/*.zip
+              dist/standalone/embeddyn-onefile.exe
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+          submodules: false
+
+      - name: Fetch the pin configurator and CHSM
+        shell: bash
+        run: git submodule update --init --depth 1 externals/pin_configurator externals/chsm || echo "::warning::no pin configurator in the bundle"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: packaging/requirements-studio.txt
+
+      - name: Install the build dependencies
+        run: python -m pip install -r packaging/requirements-studio.txt "pyinstaller>=6.10" -e .
+
+      - name: Install appimagetool
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libfuse2 desktop-file-utils
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+
+      - name: Install Inno Setup
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup --no-progress -y }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Check the deploy files
+        run: python tools/deploy.py check
+
+      - name: Build
+        run: python tools/deploy.py build --target ${{ matrix.target }} --onefile --package
+
+      - name: Smoke test (one-folder build)
+        run: python tools/deploy.py smoke ${{ matrix.program }}
+
+      - name: Smoke test (one file)
+        shell: bash
+        run: python tools/deploy.py smoke dist/standalone/embeddyn-onefile$([ "${{ matrix.target }}" = windows ] && echo .exe)
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: embeddyn-standalone-${{ matrix.target }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true

@@ -23,9 +23,11 @@ def main() -> int:
     if args.host not in _LOOPBACK:
         raise SystemExit("the editor backend only listens on loopback")
 
-    from embeddyn.mechatronics.gui.server import serve
+    from embeddyn.mechatronics.gui.server import autostart_enabled, serve
 
     server = serve(None, args.host, args.port)
+    if autostart_enabled():
+        server.lab_state.autostart_workspace_services(server.server_address[1])
 
     def watch_parent() -> None:
         # The extension owns the write end of this pipe: EOF (a normal stop, closing

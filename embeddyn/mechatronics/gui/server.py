@@ -22,13 +22,13 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 import yaml
 
-from . import breadboard
+from . import bench, breadboard
 from .document import graph_from_raw, instance_ports, load_graph, project_from_graph, raw_from_graph, to_yaml
 from .parts import EXAMPLES, instantiate_part, part_library
 from .session import CaptureSession, RunSession
 
 STATIC = Path(__file__).resolve().parent / "static"
-_PATH_KEYS = ("script", "firmware", "bindings", "log")
+_PATH_KEYS = ("script", "firmware", "firmware_fallback", "bindings", "log")
 _NETLIST_SUFFIXES = {".cir", ".sp", ".spice", ".net", ".ckt"}
 
 
@@ -170,8 +170,20 @@ class LabState:
             self.service_log.append(text)
             del self.service_log[:-80]
 
+    def programmer(self, key: str, port: int) -> Any:
+        """OpenOCD Studio ("probe") or the openFPGALoader Control Center ("loader"); only this Lab may frame it."""
+        from .programmers import TOOLS
+        with self.lock:
+            if key not in self.programmers:
+                self.programmers[key] = TOOLS[key]()
+            self.programmers[key].embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
+            return self.programmers[key]
+
     def autostart_workspace_services(self, port: int) -> None:
-        """Start the frameable workspace tools in the background (used by the desktop app).
+        """Start every workspace tool in the background: pin configurator, HDL designer, harness, UI designer,
+        OpenOCD Studio and the openFPGALoader Control Center. Every way of starting the Lab calls this (the
+        command line, the desktop app, the VS Code extension, the local studio); EMBEDDYN_AUTOSTART_SERVICES=0
+        or ``--no-services`` turns it off.
 
         A missing or not-yet-built tool is only noted: the Lab must open regardless, and the workspace's usual
         Start button still reports that same problem. SolidCraft is deliberately not here: it is a CAD window,
@@ -181,7 +193,8 @@ class LabState:
             if self._services_started:
                 return
             self._services_started = True
-        services = self.workspace_services(port)
+        from .programmers import TOOLS
+        services = {**self.workspace_services(port), **{key: self.programmer(key, port) for key in TOOLS}}
 
         def launch(name: str, service: Any) -> None:
             try:
@@ -390,6 +403,14 @@ def make_handler(state: LabState):
                     return self._json(self._hdl().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/harness":
                     return self._json(self._harness().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/harness/connectors":            # a board's connectors (board.yaml): no RouteCore needed
+                    from .. import devboards, partsbom
+                    try:
+                        return self._json(partsbom.connectors(devboards.board(query.get("board", ""))))
+                    except KeyError as error:
+                        return self._json({"error": str(error)}, 404)
+                if url.path in ("/api/harness/parts", "/api/harness/part", "/api/harness/bom", "/api/harness/bom.csv"):
+                    return self._harness_get(url.path.rsplit("/", 1)[-1], query)
                 if url.path == "/api/arduino/parts":
                     return self._json(self._arduino_parts())
                 if url.path == "/api/arduino/proto":
@@ -411,6 +432,9 @@ def make_handler(state: LabState):
                     return self._send(200, picture.read_bytes(), "image/png", {"Cache-Control": "no-store"})
                 if url.path == "/api/uidesign":
                     return self._json(self._uidesign().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/leds":                  # the LEDs workspace: presets and playlists (leds.py)
+                    from . import leds
+                    return self._json(leds.load())
                 if url.path == "/api/builder":
                     from . import builder
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.all_saved(),
@@ -421,6 +445,39 @@ def make_handler(state: LabState):
                 if url.path == "/api/board":
                     from . import boards
                     return self._json(boards.open_board(query.get("id", "")))
+                if url.path == "/api/labsettings":           # the Settings workspace (labsettings.py)
+                    from . import labsettings
+                    return self._json(labsettings.status())
+                if url.path == "/api/controls":              # the Control workspace (control.py)
+                    from . import control
+                    return self._json(control.status())
+                if url.path == "/api/control":
+                    from . import control
+                    return self._json(control.open_design(query.get("id", "")))
+                if url.path == "/api/emulations":            # the emulation assigner (emulationmods.py)
+                    from . import emulationmods
+                    return self._json(emulationmods.status())
+                if url.path == "/api/emulation":
+                    from . import emulationmods
+                    return self._json(emulationmods.open_emulation(query.get("id", "")))
+                if url.path == "/api/emulation-platforms":
+                    from . import emulationmods
+                    return self._json(emulationmods.platforms())
+                if url.path == "/api/actuators":             # the actuator designer (actuatormods.py)
+                    from . import actuatormods
+                    return self._json(actuatormods.status())
+                if url.path == "/api/actuator":
+                    from . import actuatormods
+                    return self._json(actuatormods.open_actuator(query.get("id", "")))
+                if url.path == "/api/displays":              # the display editor (displaymods.py)
+                    from . import displaymods
+                    return self._json(displaymods.status())
+                if url.path == "/api/display-module":
+                    from . import displaymods
+                    return self._json(displaymods.open_module(query.get("id", "")))
+                if url.path == "/api/display-model":
+                    from . import displaymods
+                    return self._json(displaymods.model(query))
                 if url.path == "/api/board-search":
                     from . import boards
                     return self._json(boards.search(query.get("q", "")))
@@ -540,6 +597,14 @@ def make_handler(state: LabState):
         def _post_pins_stop(self, body: dict[str, Any]) -> dict[str, Any]:
             return {"stopped": self._pins().stop(), **self._pins().status()}
 
+        def _post_leds_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import leds
+            return leds.save(body)
+
+        def _post_leds_export(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import leds
+            return leds.export(body)
+
         def _hdl(self) -> Any:
             from .hdl import HdlDesigner
             with state.lock:
@@ -592,13 +657,7 @@ def make_handler(state: LabState):
             return {"world": str(world), "protos": str(base / "protos"), "count": len(ids or BY_ID)}
 
         def _programmer(self, key: str) -> Any:
-            from .programmers import TOOLS
-            with state.lock:
-                if key not in state.programmers:
-                    state.programmers[key] = TOOLS[key]()
-                port = self.server.server_address[1]       # only the Lab's own page may show the tool in a frame
-                state.programmers[key].embedders = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
-                return state.programmers[key]
+            return state.programmer(key, self.server.server_address[1])   # only the Lab's own page may frame it
 
         def _programmer_start(self, key: str, body: dict[str, Any]) -> dict[str, Any]:
             """Start the tool's GUI. A ``choice`` (target, board, part, …) comes back as ``link``: its page with that chosen."""
@@ -630,6 +689,38 @@ def make_handler(state: LabState):
 
         def _post_harness_stop(self, body: dict[str, Any]) -> dict[str, Any]:
             return {"stopped": self._harness().stop(), **self._harness().status()}
+
+        def _harness_get(self, what: str, query: dict[str, str]) -> None:
+            """RouteCore's parts store and BOM, through the Lab: parts?q&kind&family&mates&pins, part?id,
+            bom?assembly[&q] (no assembly: the list of assemblies), bom.csv?assembly (a download)."""
+            studio = self._harness()
+            try:
+                if what == "parts":
+                    return self._json(studio.parts(query))
+                if what == "part":
+                    part = studio.part(query.get("id", ""))
+                    return self._json(part if part else {"error": f"no part {query.get('id', '')}"}, 200 if part else 404)
+                if what == "bom":
+                    return self._json(studio.get_bom(query["assembly"], query.get("q", "")) if query.get("assembly") else studio.assemblies())
+                name = query.get("assembly", "")
+                return self._send(200, studio.bom_csv(name).encode("utf-8"), "text/csv; charset=utf-8",
+                                  {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name or 'bom')}-bom.csv"})
+            except (FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
+                return self._json({"error": str(error)}, 400)
+
+        def _post_harness_plan(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The open project's board connectors with what can plug into each (Harness workspace, Connectors)."""
+            try:
+                return self._harness().plan(body["graph"])
+            except (FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_harness_bom(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The open project's BOM sent to RouteCore's store (with the harness's lines), and the whole BOM back."""
+            try:
+                return self._harness().bom(body["graph"], harness=body.get("harness", True) is not False)
+            except (FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
+                raise ValueError(str(error)) from error
 
         def _post_harness_export(self, body: dict[str, Any]) -> dict[str, Any]:
             """The schematic as a RouteCore project, opened in the studio."""
@@ -755,6 +846,31 @@ def make_handler(state: LabState):
             except (FileNotFoundError, RuntimeError, OSError) as error:
                 raise ValueError(str(error)) from error
 
+        # the screen of a display on a board, designed in the UI workspace and run with LVGL (lvglscreens.py)
+        def _post_lvgl_design(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import lvglscreens
+            from .. import lvglkit
+            try:
+                return lvglscreens.design(body, self._uidesign())
+            except (lvglkit.LvglError, FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_lvgl_screen(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import lvglscreens
+            return lvglscreens.screen(body)
+
+        def _post_lvgl_render(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import lvglscreens
+            return lvglscreens.render(body)
+
+        def _post_lvgl_run(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import lvglscreens
+            from .. import lvglkit
+            try:
+                return lvglscreens.run(body)
+            except lvglkit.LvglError as error:
+                raise ValueError(str(error)) from error
+
         def _post_hdl_projects(self, body: dict[str, Any]) -> dict[str, Any]:
             try:
                 return {"projects": self._hdl().projects()}
@@ -828,6 +944,70 @@ def make_handler(state: LabState):
         def _post_board_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from ..boardkit import library
             return {"deleted": library.delete(str(body["id"]), str(body.get("library") or "")), "parts": part_library()}
+
+        def _post_control_compute(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import control
+            return control.compute(body)
+
+        def _post_control_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import control
+            return control.save(body)
+
+        def _post_control_delete(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import control
+            return control.delete(body)
+
+        def _post_emulationmod_preview(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import emulationmods
+            return emulationmods.preview(body)
+
+        def _post_emulationmod_trial(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import emulationmods
+            return emulationmods.trial(body)
+
+        def _post_emulationmod_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import emulationmods
+            return emulationmods.save(body)
+
+        def _post_emulationmod_delete(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import emulationmods
+            return emulationmods.delete(body)
+
+        def _post_emulationmod_node(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import emulationmods
+            return emulationmods.node(body)
+
+        def _post_actuatormod_preview(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import actuatormods
+            return actuatormods.preview(body)
+
+        def _post_labsettings_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import labsettings
+            return labsettings.save(dict(body.get("values") or {}))
+
+        def _post_actuatormod_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import actuatormods
+            return actuatormods.save(body)
+
+        def _post_actuatormod_delete(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import actuatormods
+            return actuatormods.delete(body)
+
+        def _post_displaymod_preview(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import displaymods
+            return displaymods.preview(body)
+
+        def _post_displaymod_upload(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import displaymods
+            return displaymods.upload(body)
+
+        def _post_displaymod_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import displaymods
+            return displaymods.save(body)
+
+        def _post_displaymod_delete(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import displaymods
+            return displaymods.delete(body)
 
         def _post_builder_test(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
@@ -903,9 +1083,10 @@ def make_handler(state: LabState):
             return result
 
         def _post_new(self, body: dict[str, Any]) -> dict[str, Any]:
-            root = Path(str(body.get("root") or os.getcwd())).expanduser().resolve()
-            graph = graph_from_raw({"name": body.get("name") or "untitled", "step_seconds": 0.001,
-                                    "duration_seconds": 2.0, "signals": {}}, root)
+            from . import labsettings                  # the defaults of a new project (Settings workspace)
+            root = Path(str(body.get("root") or labsettings.value("projects_dir") or os.getcwd())).expanduser().resolve()
+            graph = graph_from_raw({"name": body.get("name") or "untitled", "step_seconds": labsettings.value("step_seconds"),
+                                    "duration_seconds": labsettings.value("duration_seconds"), "signals": {}}, root)
             return graph
 
         def _post_instantiate(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -1011,6 +1192,15 @@ def make_handler(state: LabState):
             board = breadboard.auto_layout(breadboard.parse_netlist(result["netlist"]), name=path.stem)
             board["saved"] = False
             return {**result, "board": board, "check": breadboard.check_board(board)}
+
+        def _post_breadboard_bench(self, body: dict[str, Any]) -> dict[str, Any]:
+            # the whole project on the bench: the schematic's parts as modules around its circuit (bench.py)
+            result = bench.bench_from_graph(body["graph"], fresh=bool(body.get("fresh")))
+            models = {k: v[0] for k, v in breadboard.parse_netlist(result["netlist"]).models.items()} if result["netlist"] else {}
+            return {**result, "models": models, "check": breadboard.check_board(result["board"])}
+
+        def _post_breadboard_bench_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"sidecar": str(bench.save_bench(body.get("project") or "", body["board"]))}
 
         def _post_breadboard_check(self, body: dict[str, Any]) -> dict[str, Any]:
             return breadboard.check_board(body["board"])
@@ -1387,10 +1577,20 @@ class LabServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
+def autostart_enabled() -> bool:
+    """Whether the Lab starts its workspace tools by itself (EMBEDDYN_AUTOSTART_SERVICES, default on)."""
+    return os.environ.get("EMBEDDYN_AUTOSTART_SERVICES", "1").strip().lower() not in {"0", "false", "no", "off"}
+
+
 def serve(project: Path | None = None, host: str = "127.0.0.1", port: int = 8710,
           token: str | None = None) -> ThreadingHTTPServer:
     """Create the server (not yet serving). `serve_forever()` runs it. With `token` every request must carry it
     (see ``_authorized``): give one whenever the Lab listens beyond localhost."""
+    from . import labsettings
+    try:
+        labsettings.apply()                          # the saved settings' folders and tools, before anything reads them
+    except labsettings.SettingsError as error:
+        print(f"embeddyn lab: settings not used: {error}")
     state = LabState(project)
     state.token = token or None
     server = LabServer((host, port), make_handler(state))

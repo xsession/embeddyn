@@ -304,7 +304,7 @@ function buildCard(node) {
     } };
   }
   if (kind === 'serial_monitor') return serialCard(node);
-  if (kind === 'display') return displayCard(node);
+  if (kind === 'display' || kind?.startsWith('displaymod_')) return displayCard(node);   // a display module (parts.py) too
   if (kind === 'board_panel') return boardCard(node, setControl, header);
   if (kind === 'board_3d') return lazyCard(node, () => import('./exact3d.js').then((m) => m.exactCard(node, header)));
   if (kind === 'speaker') return speakerCard(node, header, setting);

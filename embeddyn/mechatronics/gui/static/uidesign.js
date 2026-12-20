@@ -1,6 +1,7 @@
 // embeddyn Lab: the UI workspace. The Universal UI Designer (externals/astro_ui_designer) runs as a child process
 // of the Lab (gui/uidesign.py) and shows here in a frame, opened with the token the Lab made for this launch.
-import { api, toast } from './store.js';
+import { api, themed, toast } from './store.js';
+import { showWorkspace } from './studio.js';
 import { pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +9,8 @@ const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '
 let status = null;
 let busy = false;
 let side = false;           // the setup panel shown while the designer runs
+let screen = null;         // the screen of a display open in the designer (lvglscreens.py): {folder, setup, picture, ...}
+let screenBusy = '';
 
 function render() {
   const s = status;
@@ -27,7 +30,7 @@ function render() {
   const show = s.running && s.frameable;
   if (show && frame.dataset.src !== s.address) {
     frame.dataset.src = s.address;
-    frame.src = s.url;                              // the launch address: the designer trades its token for a cookie
+    frame.src = themed(screenUrl(s.url));                              // the launch address: the designer trades its token for a cookie
   }
   if (!show && frame.dataset.src) {
     frame.dataset.src = '';
@@ -38,7 +41,9 @@ function render() {
     $('ui-empty').firstElementChild.innerHTML = 'The designer is running, but this version does not let the Lab show it in a frame. '
       + 'Press <b>⧉ Window</b> to use it in a browser window of its own, or update <code>externals/astro_ui_designer</code>.';
   }
-  document.querySelector('.ui-body').classList.toggle('wide', show && !side);
+  document.querySelector('.ui-body').classList.toggle('wide', show && !side && !screen);
+  document.querySelector('.ui-body').classList.toggle('screen', Boolean(screen));
+  renderScreen();
   $('ui-setup').innerHTML = `
     <table class="kv">
       <tr><td>Source</td><td><code>${esc(s.path || 'not found')}</code></td></tr>
@@ -76,16 +81,105 @@ async function run(action, body, done) {
   render();
 }
 
+// -- the screen of a display ------------------------------------------------------------------------------------------
+// The board editor's "Design the screen" makes a screen folder (lvglscreens.py) and opens it here: the designer shows
+// the panel at its real size (?display), and this column shows what LVGL draws of it and what the emulated board shows.
+const screenUrl = (url) => (screen && url ? `${url}${url.includes('?') ? '&' : '?'}display=1` : url);
+
+export async function openDisplay(folder, { fromEditor = false } = {}) {
+  showWorkspace('uidesign');
+  try {
+    screen = { ...(await api('lvgl/screen', { folder })), fromEditor, problem: '', notes: [] };
+    status = await api('uidesign');
+  } catch (error) { toast(error.message, true); return; }
+  const frame = $('ui-frame');
+  if (status?.running && status.frameable) {
+    frame.dataset.src = status.address;
+    frame.src = themed(screenUrl(status.url));
+  }
+  render();
+}
+
+function closeScreen() {
+  screen = null;
+  if (status?.running) $('ui-frame').src = themed(status.url);
+  render();
+}
+
+async function screenAction(action, label) {
+  if (!screen || screenBusy) return;
+  screenBusy = label;
+  screen.problem = '';
+  renderScreen();
+  try {
+    const result = await api(`lvgl/${action}`, { folder: screen.folder });
+    if (action === 'render') screen.picture = result.picture;
+    if (action === 'run') {
+      screen.firmware = result.firmware;
+      screen.notes = result.notes || [];
+      screen.size = result.size;
+      if (result.on_board) screen.on_board = result.on_board;
+      if (!result.ok) screen.problem = `On the board: ${result.problem}`;
+      screen.messages = result.messages || [];
+    }
+  } catch (error) { screen.problem = error.message; }
+  screenBusy = '';
+  renderScreen();
+}
+
+function renderScreen() {
+  const box = $('ui-screen');
+  if (!box) return;
+  box.classList.toggle('hidden', !screen);
+  if (!screen) { box.replaceChildren(); return; }
+  const set = screen.setup || {}, missing = screen.lvgl?.missing || [];
+  const shot = (src, caption, empty) => `<figure>${src ? `<img src="${src}" alt="${esc(caption)}" width="${set.width}" height="${set.height}">`
+    : `<div class="empty-shot">${esc(empty)}</div>`}<figcaption>${esc(caption)}</figcaption></figure>`;
+  const size = screen.size?.text ? ` · ${Math.round((screen.size.text + screen.size.data) / 1024)} KB flash, ${Math.round((screen.size.data + screen.size.bss) / 1024)} KB RAM` : '';
+  box.innerHTML = `
+    <div class="bd-group">Screen</div>
+    <h4>${esc(set.title || 'Display')}</h4>
+    <div class="small">${esc(set.width)} × ${esc(set.height)} pixels${set.mono ? ', monochrome' : ''} · ${esc(set.controller || '')}
+      ${set.touch ? ` · touch ${esc(set.touch.kind)}` : ''}<br>${esc(set.board || screen.board || '')} · ${esc(set.mcu || '')} · part ${esc(screen.part || set.part || '')}</div>
+    <div class="shots">${shot(screen.picture, 'LVGL draws', 'Save in the designer, or press Draw')}
+      ${shot(screen.on_board, 'On the emulated board', 'Build & run to see it')}</div>
+    <div class="buttons">
+      <button data-act="render" ${screenBusy || missing.length ? 'disabled' : ''} title="Compile ui.c with LVGL on this computer and draw it (the designer's Save does this too)">${screenBusy === 'draw' ? 'Drawing…' : 'Draw with LVGL'}</button>
+      <button data-act="run" class="primary" ${screenBusy || missing.length || (set.firmware || []).length ? 'disabled' : ''} title="Build the firmware for the board's chip (LVGL, panel and touch drivers, ui.c), run the board in Renode and take the display's picture">${screenBusy === 'run' ? 'Building and running…' : 'Build & run on the board'}</button>
+      ${screen.fromEditor ? `<button data-act="back" title="Back to the board editor; with a firmware built, it becomes the board's firmware">${screen.firmware ? 'Use on the board' : 'Back to the board'}</button>` : ''}
+      <button data-act="close" title="Close the screen: the designer opens its folder as a plain workspace">Close</button>
+    </div>
+    ${missing.length ? `<div class="problem">To draw and build it the Lab needs ${esc(missing.join(', '))}.</div>` : ''}
+    ${(set.firmware || []).length ? `<div class="problem">No firmware for this board yet: ${esc(set.firmware.join('; '))}</div>` : ''}
+    ${screen.problem ? `<div class="problem">${esc(screen.problem)}</div>` : ''}
+    ${screen.firmware ? `<div class="small">Firmware: <code>${esc(screen.firmware)}</code>${esc(size)}</div>` : ''}
+    ${(screen.notes || []).length ? `<div class="small">${screen.notes.map(esc).join('<br>')}</div>` : ''}
+    ${(screen.messages || []).length ? `<details><summary class="small">${screen.messages.length} messages from Renode</summary><pre>${esc(screen.messages.join('\n'))}</pre></details>` : ''}
+    <div class="small">Folder <code>${esc(screen.folder)}</code>: the design (screen.astro-ui.json), ui.c / ui.h written at every save,
+      and room for your own .c files (ui_ready() runs once the screen is built).</div>`;
+  box.querySelector('[data-act="render"]').onclick = () => screenAction('render', 'draw');
+  box.querySelector('[data-act="run"]').onclick = () => screenAction('run', 'run');
+  box.querySelector('[data-act="close"]').onclick = closeScreen;
+  const back = box.querySelector('[data-act="back"]');
+  if (back) back.onclick = () => document.dispatchEvent(new CustomEvent('screen-done', { detail: { part: screen.part, firmware: screen.firmware || '' } }));
+}
+
+// the designer saved the screen (display-target.js): draw it again
+window.addEventListener('message', (e) => {
+  if (!screen || e.source !== $('ui-frame')?.contentWindow || e.data?.type !== 'embeddyn:display-saved') return;
+  screenAction('render', 'draw');
+});
+
 function init() {
   $('ui-start').onclick = () => run('start', {}, () => toast('UI designer started'));
   $('ui-stop').onclick = () => run('stop');
   $('ui-check').onclick = () => refresh(true);
   $('ui-side').onclick = () => { side = !side; render(); };
-  $('ui-reload').onclick = () => { if (status?.running) $('ui-frame').src = status.url; };
-  $('ui-window').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
+  $('ui-reload').onclick = () => { if (status?.running) $('ui-frame').src = themed(screenUrl(status.url)); };
+  $('ui-window').onclick = () => status?.url && window.open(themed(screenUrl(status.url)), '_blank', 'noopener');
   $('ui-folder').onclick = async () => {
     const folder = await pickPath({ mode: 'dir', start: status?.workspace || '', title: 'Folder to open in the designer' });
-    if (folder) run('open', { folder: folder.trim() }, () => { $('ui-frame').src = status.url; toast('Folder opened'); });
+    if (folder) { screen = null; run('open', { folder: folder.trim() }, () => { $('ui-frame').src = themed(status.url); toast('Folder opened'); }); }
   };
   document.addEventListener('workspace', (e) => { if (e.detail === 'uidesign') refresh(); });
   if ($('ws-uidesign').classList.contains('active')) refresh();

@@ -4,7 +4,7 @@
 
 The main board runs firmware/firmware.elf, read from a real board:
     python -m embeddyn.mechatronics.flashdump --help
-Without that file the project gets the repository's demo firmware.
+Without that file the board runs the repository's demo firmware (`firmware_fallback`).
 """
 from pathlib import Path
 
@@ -24,7 +24,9 @@ DESCRIPTION = (
 def build() -> dict:
     dump, device = HERE / "firmware" / "firmware.elf", devboards.board("lm3s2110_can_device")
     main = devboards.board("ek_lm3s2965")
-    raw, _ = lab_project(main, PROJECT, dump if dump.is_file() else main.firmware)
+    raw, _ = lab_project(main, PROJECT, dump)
+    options = raw["instances"]["lm3s2965"]["options"]
+    options["firmware_fallback"] = Path(main.firmware).relative_to(PROJECT).as_posix()
     small, _ = lab_project(device, PROJECT, device.firmware)
     for key in ("instances", "signals"):
         raw[key].update(small[key])

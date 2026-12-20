@@ -93,6 +93,22 @@ export function markDirty() {
   emit('graph-changed');
 }
 
+/** The Lab's theme. Every embedded tool gets it in its address (themed) and when it changes (setTheme), so the
+ *  tools never show another theme than the Lab: they take `theme` over their own saved or system choice. */
+export const labTheme = () => document.documentElement.dataset.theme || 'dark';
+export function themed(url) {
+  if (!url || url === 'about:blank') return url;
+  const [path, hash = ''] = url.split('#');
+  const clean = path.replace(/([?&])theme=[^&]*(&|$)/, (_, a, b) => (b ? a : '')).replace(/[?&]$/, '');
+  return `${clean}${clean.includes('?') ? '&' : '?'}theme=${labTheme()}${hash ? '#' + hash : ''}`;
+}
+export function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  for (const frame of document.querySelectorAll('iframe')) {
+    try { frame.contentWindow?.postMessage({ type: 'embeddyn:theme', theme }, '*'); } catch { /* not loaded */ }
+  }
+}
+
 export const findNode = (id) => state.graph?.nodes.find((n) => n.id === id);
 export const findPort = (nodeId, portName) => findNode(nodeId)?.ports.find((p) => p.name === portName);
 

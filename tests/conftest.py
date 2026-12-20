@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import os
 
+# A Lab started by a test must not launch the real workspace tools (node servers); the tests that check autostart
+# call it themselves with fakes.
+os.environ.setdefault("EMBEDDYN_AUTOSTART_SERVICES", "0")
+
 # Tests gate on RENODE_BIN; when it is unset, point it at the embeddyn Renode
 # fork built in externals/renode (stock Renode lacks the custom platform files
 # these tests need, so it deliberately does not count here).

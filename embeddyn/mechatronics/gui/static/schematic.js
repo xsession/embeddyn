@@ -1,9 +1,12 @@
 // Schematic editor (SVG): parts with pins, wires, pan/zoom, drag & drop from the library.
 // Large drawings: parts gather in groups (clusters.js) that collapse to one box; wires run square, and the wires
 // leaving one pin (or reaching one) share a trunk with junction dots.
+// Selection: a click selects one part, wire or group; Shift/Ctrl+click adds or removes; dragging on the empty sheet
+// draws a selection box (left to right: what is wholly inside, right to left: what it touches). The middle or right
+// button, or Alt+drag, pans. Ctrl+G makes a group of the selection, Ctrl+Shift+G takes a hand-made group apart.
 import { connect, deleteNode, deleteWire, addPart } from './ops.js';
 import { emit, findNode, formatValue, GLYPHS, markDirty, nodeColor, on, signalUnit, signalValue, state } from './store.js';
-import { BIG, FRAME_HEAD, FRAME_PAD, bbox, clusterMode, computeGroups, flow, isCollapsed, setCollapsed } from './clusters.js';
+import { BIG, FRAME_HEAD, FRAME_PAD, HAND, bbox, clusterMode, computeGroups, flow, handGroups, isCollapsed, setCollapsed } from './clusters.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const HEAD = 36, PITCH = 20, PAD = 10, GROUP_W = 250, LANE = 10;
@@ -17,7 +20,8 @@ let showValues = true;
 let clusters = { mode: 'off', groups: [], of: new Map() };
 let collapsedBox = new Map(); // group id -> the box drawn for it (a node-like object)
 let hiddenIn = new Map();     // node id -> the box of the collapsed group it is in
-let drawn = [];               // what is on the sheet (nodes, boxes, frames) for Fit: {x0, y0, x1, y1}
+let drawn = [];               // what is on the sheet (nodes, boxes, frames) for Fit: {x0, y0, x1, y1, kind, id}
+let drawnWires = [];          // the wires as drawn, for the selection box: {id, S, T}
 
 const el = (tag, attrs = {}, parent) => {
   const e = document.createElementNS(NS, tag);
@@ -25,6 +29,102 @@ const el = (tag, attrs = {}, parent) => {
   if (parent) parent.appendChild(e);
   return e;
 };
+
+// -- selection ---------------------------------------------------------------------------------------------------
+const KEYS = { node: 'nodes', wire: 'wires', group: 'groups' };
+function selected() {
+  const s = state.selection;
+  if (!s) return { nodes: [], wires: [], groups: [] };
+  if (s.type === 'many') return { nodes: [...s.nodes], wires: [...s.wires], groups: [...s.groups] };
+  return { nodes: s.type === 'node' ? [s.id] : [], wires: s.type === 'wire' ? [s.id] : [], groups: s.type === 'group' ? [s.id] : [] };
+}
+const isSelected = (type, id) => selected()[KEYS[type]].includes(id);
+const additive = (e) => e.shiftKey || e.ctrlKey || e.metaKey;
+
+/** One item as {type, id} (what the rest of the Lab reads), several as {type: 'many', nodes, wires, groups}. */
+export function setSelection(sel) {
+  const total = sel.nodes.length + sel.wires.length + sel.groups.length;
+  state.selection = total === 0 ? null
+    : total > 1 ? { type: 'many', nodes: sel.nodes, wires: sel.wires, groups: sel.groups }
+      : sel.nodes.length ? { type: 'node', id: sel.nodes[0] } : sel.wires.length ? { type: 'wire', id: sel.wires[0] } : { type: 'group', id: sel.groups[0] };
+  emit('selection');
+  render();
+}
+
+function toggleSelected(type, id) {
+  const sel = selected();
+  const list = sel[KEYS[type]];
+  const at = list.indexOf(id);
+  if (at >= 0) list.splice(at, 1); else list.push(id);
+  setSelection(sel);
+}
+
+/** Every part the selection holds: its parts, and the parts of its groups. */
+export function selectedNodeIds() {
+  const sel = selected();
+  const ids = new Set(sel.nodes);
+  for (const id of sel.groups) for (const member of clusters.groups.find((g) => g.id === id)?.members || []) ids.add(member);
+  return [...ids].filter((id) => findNode(id));
+}
+
+export function selectAll() {
+  if (!state.graph) return;
+  setSelection({ nodes: state.graph.nodes.filter((n) => !hiddenIn.has(n.id)).map((n) => n.id),
+                 wires: drawnWires.map((w) => w.id), groups: [...collapsedBox.keys()] });
+}
+
+// -- groups made by hand ---------------------------------------------------------------------------------------------
+/** A group of the selected parts (taken out of the groups they were in); selects it. */
+export function groupSelection(label) {
+  const ids = selectedNodeIds();
+  if (!ids.length || !state.graph) return null;
+  const view = state.graph.view = state.graph.view || {};
+  // a hand-made group grown by more parts keeps its name
+  const absorbed = selected().groups.filter((id) => id.startsWith(HAND)).map((id) => handGroups(state.graph).find((g) => HAND + g.id === id));
+  if (!(label || '').trim() && absorbed.length === 1 && absorbed[0]) label = absorbed[0].label;
+  const others = handGroups(state.graph).map((g) => ({ ...g, members: g.members.filter((id) => !ids.includes(id)) }))
+    .filter((g) => g.members.length);
+  const taken = new Set(others.map((g) => g.id));
+  let n = 1;
+  while (taken.has(`g${n}`)) n++;
+  const group = { id: `g${n}`, label: (label || '').trim() || `Group ${n}`, members: ids };
+  view.groups = [...others, group];
+  reflowIfArranged();
+  markDirty();
+  setSelection({ nodes: [], wires: [], groups: [HAND + group.id] });
+  return HAND + group.id;
+}
+
+/** Take a hand-made group apart; its parts stay selected. */
+export function ungroup(groupId) {
+  if (!state.graph || !groupId.startsWith(HAND)) return;
+  const group = handGroups(state.graph).find((g) => HAND + g.id === groupId);
+  if (!group) return;
+  state.graph.view.groups = handGroups(state.graph).filter((g) => g !== group);
+  if (state.graph.view.collapsed) delete state.graph.view.collapsed[groupId];
+  markDirty();
+  setSelection({ nodes: group.members.filter((id) => findNode(id)), wires: [], groups: [] });
+}
+
+export function renameGroup(groupId, label) {
+  const group = state.graph && handGroups(state.graph).find((g) => HAND + g.id === groupId);
+  if (!group || !label.trim()) return;
+  group.label = label.trim();
+  markDirty();
+  emit('selection');
+}
+
+/** Delete every selected part and wire (a group's parts with it). */
+export function deleteSelection() {
+  const wires = selected().wires, nodes = selectedNodeIds();
+  const bus = (id) => findNode(id)?.kind === 'bus';
+  for (const id of wires) if (state.graph.wires.some((w) => w.id === id && w.kind !== 'bus')) deleteWire(id);
+  for (const id of nodes.filter((id) => !bus(id))) deleteNode(id);
+  for (const id of wires) if (state.graph.wires.some((w) => w.id === id)) deleteWire(id);      // bus wires: a regraph
+  for (const id of nodes.filter(bus)) deleteNode(id);
+  state.selection = null;
+  emit('selection');
+}
 
 const LABEL_CHAR = 6.1;                       // average advance of a .pin-label character
 export function nodeSize(node) {
@@ -186,6 +286,7 @@ export function render() {
   valueTags = [];
   busTags = [];
   drawn = [];
+  drawnWires = [];
   root = el('g', {}, svg);
   frameLayer = el('g', {}, root);
   wireLayer = el('g', {}, root);
@@ -243,16 +344,15 @@ function visibleWires(graph) {
   return [...result.values()];
 }
 
-function note(node) {
+function note(node, kind = 'node', id = node.id) {
   const { width, height } = nodeSize(node);
-  drawn.push({ x0: node.x, y0: node.y, x1: node.x + width, y1: node.y + height });
+  drawn.push({ x0: node.x, y0: node.y, x1: node.x + width, y1: node.y + height, kind, id });
 }
 
 function drawNode(node, connected) {
   const { width, height } = nodeSize(node);
   note(node);
-  const selected = state.selection?.type === 'node' && state.selection.id === node.id;
-  const g = el('g', { class: 'sch-node' + (selected ? ' selected' : ''), transform: `translate(${node.x},${node.y})` }, nodeLayer);
+  const g = el('g', { class: 'sch-node' + (isSelected('node', node.id) ? ' selected' : ''), transform: `translate(${node.x},${node.y})` }, nodeLayer);
   g.dataset.node = node.id;
   el('rect', { class: 'body', x: 0, y: 0, width, height, rx: 4 }, g);
   el('rect', { class: 'head', x: 0.7, y: 0.7, width: width - 1.4, height: HEAD - 6, rx: 3, fill: nodeColor(node) }, g);
@@ -285,10 +385,9 @@ function drawNode(node, connected) {
 
 function drawGroupBox(box, connected) {
   const { width, height } = nodeSize(box);
-  note(box);
   const group = box.group;
-  const selected = state.selection?.type === 'group' && state.selection.id === group.id;
-  const g = el('g', { class: 'sch-node sch-group' + (selected ? ' selected' : ''), transform: `translate(${box.x},${box.y})` }, nodeLayer);
+  note(box, 'group', group.id);
+  const g = el('g', { class: 'sch-node sch-group' + (isSelected('group', group.id) ? ' selected' : ''), transform: `translate(${box.x},${box.y})` }, nodeLayer);
   el('rect', { class: 'stack', x: 5, y: 5, width, height, rx: 5 }, g);           // a stack: there is more inside
   el('rect', { class: 'body', x: 0, y: 0, width, height, rx: 5 }, g);
   el('rect', { class: 'head', x: 0.7, y: 0.7, width: width - 1.4, height: HEAD - 6, rx: 4 }, g);
@@ -316,9 +415,8 @@ function drawFrame(group) {
   if (!Number.isFinite(b.x0)) return;
   const x = b.x0 - FRAME_PAD, y = b.y0 - FRAME_PAD - FRAME_HEAD;
   const width = b.x1 - b.x0 + 2 * FRAME_PAD, height = b.y1 - b.y0 + 2 * FRAME_PAD + FRAME_HEAD;
-  drawn.push({ x0: x, y0: y, x1: x + width, y1: y + height });
-  const selected = state.selection?.type === 'group' && state.selection.id === group.id;
-  const g = el('g', { class: 'sch-frame' + (selected ? ' selected' : ''), transform: `translate(${x},${y})` }, frameLayer);
+  drawn.push({ x0: x, y0: y, x1: x + width, y1: y + height, kind: 'frame', id: group.id });
+  const g = el('g', { class: 'sch-frame' + (isSelected('group', group.id) ? ' selected' : '') + (group.hand ? ' hand' : ''), transform: `translate(${x},${y})` }, frameLayer);
   el('rect', { class: 'frame', x: 0, y: 0, width, height, rx: 8 }, g);
   const text = `▾ ${group.label}${group.block ? ' · ' + group.block : ''} · ${group.members.length} parts`;
   const tab = el('g', { class: 'tab' }, g);
@@ -410,7 +508,8 @@ function drawWires(list) {
   for (const tree of trees.values()) {
     const ys = [tree.y];
     for (const w of tree.wires) {
-      const selected = state.selection?.type === 'wire' && state.selection.id === w.wire.id;
+      const selected = isSelected('wire', w.wire.id);
+      drawnWires.push({ id: w.wire.id, S: w.S, T: w.T });
       let d;
       if (square) {
         const r = route(w.S, w.T, tree.x, w.a.node, w.b.node, tree.side, tree.k);
@@ -443,7 +542,9 @@ function drawWire(w, d, selected) {
       : `${wire.signal} (${wire.kind})${mismatch ? `\nunits differ: ${pa.unit} → ${pb.unit}` : ''}`)
     + (w.merged > 1 ? `\n${w.merged} wires drawn as one (a group is closed)` : '');
   hit.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
     e.stopPropagation();
+    if (additive(e)) return toggleSelected('wire', wire.id);
     state.selection = { type: 'wire', id: wire.id };
     emit('selection');
     render();
@@ -500,14 +601,29 @@ setInterval(async () => {
 function startNodeDrag(e, node) {
   if (e.button !== 0 || e.target.classList.contains('pin')) return;
   e.stopPropagation();
-  state.selection = { type: 'node', id: node.id };
-  emit('selection');
-  const start = toWorld(e), ox = node.x, oy = node.y;
+  if (additive(e)) return toggleSelected('node', node.id);
+  const many = state.selection?.type === 'many' && selectedNodeIds().includes(node.id);
+  if (!many) { state.selection = { type: 'node', id: node.id }; emit('selection'); }
+  moveNodes(e, many ? selectedNodeIds() : [node.id]);
+}
+
+// Drag parts by the mouse: one part snaps to the 10 grid, several keep their places to each other.
+function moveNodes(e, ids) {
+  const nodes = ids.map(findNode).filter(Boolean);
+  if (!nodes.length) return render();
+  const start = toWorld(e);
+  const origin = nodes.map((n) => [n.x, n.y]);
   let moved = false;
   const move = (ev) => {
     const p = toWorld(ev);
-    const nx = Math.round((ox + p.x - start.x) / 10) * 10, ny = Math.round((oy + p.y - start.y) / 10) * 10;
-    if (nx !== node.x || ny !== node.y) { node.x = nx; node.y = ny; moved = true; render(); }
+    let dx = p.x - start.x, dy = p.y - start.y;
+    if (nodes.length === 1) { dx = Math.round((origin[0][0] + dx) / 10) * 10 - origin[0][0]; dy = Math.round((origin[0][1] + dy) / 10) * 10 - origin[0][1]; }
+    else { dx = Math.round(dx / 10) * 10; dy = Math.round(dy / 10) * 10; }
+    if (dx !== nodes[0].x - origin[0][0] || dy !== nodes[0].y - origin[0][1]) {
+      nodes.forEach((n, i) => { n.x = origin[i][0] + dx; n.y = origin[i][1] + dy; });
+      moved = true;
+      render();
+    }
   };
   const up = () => {
     window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
@@ -528,26 +644,11 @@ function startGroupDrag(e, group) {
     return toggleGroup(group.id);
   }
   lastGroupClick = { id: group.id, at: now };
-  state.selection = { type: 'group', id: group.id };
-  emit('selection');
-  const start = toWorld(e);
-  const nodes = group.members.map(findNode).filter(Boolean);
-  const origin = nodes.map((n) => [n.x, n.y]);
-  let moved = false;
-  const move = (ev) => {
-    const p = toWorld(ev);
-    const dx = Math.round((p.x - start.x) / 10) * 10, dy = Math.round((p.y - start.y) / 10) * 10;
-    if (dx !== nodes[0].x - origin[0][0] || dy !== nodes[0].y - origin[0][1]) {
-      nodes.forEach((n, i) => { n.x = origin[i][0] + dx; n.y = origin[i][1] + dy; });
-      moved = true;
-      render();
-    }
-  };
-  const up = () => {
-    window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
-    if (moved) markDirty(); else render();
-  };
-  window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  if (additive(e)) return toggleSelected('group', group.id);
+  const many = state.selection?.type === 'many' && isSelected('group', group.id);
+  if (!many) { state.selection = { type: 'group', id: group.id }; emit('selection'); }
+  const ids = many ? selectedNodeIds() : group.members;
+  moveNodes(e, ids.length > 1 ? ids : [...ids, ...ids]);   // a group of one still moves by whole grid steps
 }
 
 function startWireDrag(e, node, port) {
@@ -571,9 +672,12 @@ function startWireDrag(e, node, port) {
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
 }
 
+svg.addEventListener('contextmenu', (e) => e.preventDefault());
 svg.addEventListener('mousedown', (e) => {
   if (e.target !== svg && (e.target.closest('.sch-node') || e.target.closest('.sch-frame .tab'))) return;
   svg.focus();
+  if (e.button === 0 && !e.altKey) return startBand(e);
+  e.preventDefault();
   const sx = e.clientX, sy = e.clientY, vx = view.x, vy = view.y;
   let moved = false;
   const move = (ev) => {
@@ -586,6 +690,53 @@ svg.addEventListener('mousedown', (e) => {
   };
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
 });
+
+// The selection box. Left to right: what lies wholly inside; right to left (dashed): whatever it touches.
+function startBand(e) {
+  const a = toWorld(e);
+  const rect = el('rect', { class: 'sch-band' }, dragLayer);
+  let moved = false, b = a;
+  const keep = additive(e) ? selected() : { nodes: [], wires: [], groups: [] };
+  const move = (ev) => {
+    b = toWorld(ev);
+    if (!moved && Math.hypot(b.x - a.x, b.y - a.y) * view.scale < 4) return;
+    moved = true;
+    rect.setAttribute('x', Math.min(a.x, b.x)); rect.setAttribute('y', Math.min(a.y, b.y));
+    rect.setAttribute('width', Math.abs(b.x - a.x)); rect.setAttribute('height', Math.abs(b.y - a.y));
+    rect.classList.toggle('touch', b.x < a.x);
+  };
+  const up = () => {
+    window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+    rect.remove();
+    if (!moved) { if (state.selection && !additive(e)) { state.selection = null; emit('selection'); render(); } return; }
+    const box = { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
+    const touch = b.x < a.x;
+    const inside = (p) => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
+    const hit = (d) => touch ? d.x0 <= box.x1 && d.x1 >= box.x0 && d.y0 <= box.y1 && d.y1 >= box.y0
+      : d.x0 >= box.x0 && d.x1 <= box.x1 && d.y0 >= box.y0 && d.y1 <= box.y1;
+    const add = (list, id) => { if (!list.includes(id)) list.push(id); };
+    for (const d of drawn) {
+      if (!hit(d)) continue;
+      if (d.kind === 'node') add(keep.nodes, d.id);
+      else if (d.kind === 'group') add(keep.groups, d.id);
+      else if (d.kind === 'frame' && !touch) add(keep.groups, d.id);          // a whole open group inside the box
+    }
+    for (const w of drawnWires) {
+      const ends = [inside(w.S), inside(w.T)];
+      if (touch ? ends[0] || ends[1] || crosses(w.S, w.T, box) : ends[0] && ends[1]) add(keep.wires, w.id);
+    }
+    setSelection(keep);
+  };
+  window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+}
+
+// Does the square route between two pins (out of S, across, into T) cross the box?
+function crosses(S, T, box) {
+  const mx = (S.x + T.x) / 2;
+  const segments = [[S, { x: mx, y: S.y }], [{ x: mx, y: S.y }, { x: mx, y: T.y }], [{ x: mx, y: T.y }, T]];
+  return segments.some(([p, q]) => Math.min(p.x, q.x) <= box.x1 && Math.max(p.x, q.x) >= box.x0
+    && Math.min(p.y, q.y) <= box.y1 && Math.max(p.y, q.y) >= box.y0);
+}
 
 svg.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -600,7 +751,14 @@ svg.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 svg.addEventListener('keydown', (e) => {
-  if ((e.key === 'Delete' || e.key === 'Backspace') && state.selection && state.selection.type !== 'group') {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); selectAll(); }
+  else if (ctrl && (e.key === 'g' || e.key === 'G')) {
+    e.preventDefault();
+    if (e.shiftKey) for (const id of selected().groups) ungroup(id); else groupSelection();
+  } else if (e.key === 'Escape' && state.selection) { state.selection = null; emit('selection'); render(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selection?.type === 'many') { e.preventDefault(); deleteSelection(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selection && state.selection.type !== 'group') {
     e.preventDefault();
     if (state.selection.type === 'node') deleteNode(state.selection.id); else deleteWire(state.selection.id);
     emit('selection');
@@ -645,5 +803,7 @@ $('sch-wires')?.addEventListener('change', (e) => state.graph && setWireStyle(e.
 $('sch-collapse')?.addEventListener('click', () => state.graph && setAllGroups(true));
 $('sch-expand')?.addEventListener('click', () => state.graph && setAllGroups(false));
 $('sch-arrange')?.addEventListener('click', () => arrange());
+$('sch-group')?.addEventListener('click', () => state.graph && groupSelection());
+$('sch-ungroup')?.addEventListener('click', () => { for (const id of selected().groups) ungroup(id); });
 
 on('graph-changed', render);

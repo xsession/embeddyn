@@ -51,13 +51,20 @@ def test_setup_writes_the_debug_environment(project):
     debug = (project / "debug.sh").read_text()
     assert "devboards debug lp_mspm0c1104" in debug and '--port "${GDB_PORT:-3333}"' in debug
     tasks = json.loads((vscode / "tasks.json").read_text())
-    assert [t["label"] for t in tasks["tasks"]] == ["mine", "build", "renode: gdb server", "renode: stop"]
+    assert [t["label"] for t in tasks["tasks"]] == ["mine", "build", "renode: gdb server", "renode: build and run",
+                                                   "renode: stop"]
     assert tasks["inputs"][0]["args"] == "renode: gdb server"
+    # continuous emulation: F5 builds every time, the emulator starts only when it is not running yet
+    by_label = {t["label"]: t for t in tasks["tasks"]}
+    assert by_label["renode: build and run"]["dependsOn"] == ["build", "renode: gdb server"]
+    assert by_label["renode: build and run"]["dependsOrder"] == "sequence"
+    assert "dependsOn" not in by_label["renode: gdb server"] and by_label["renode: gdb server"]["isBackground"]
     (launch,) = json.loads((vscode / "launch.json").read_text())["configurations"]
     assert launch["type"] == "cortex-debug" and launch["servertype"] == "external"
     assert launch["request"] == "launch" and launch["overrideLaunchCommands"][0] == "monitor reset init"
     assert launch["executable"] == "${workspaceFolder}/build/app.elf" and launch["gdbPath"] == "${workspaceFolder}/gdb.sh"
-    assert launch["preLaunchTask"] == "renode: gdb server" and launch["postDebugTask"] == "renode: stop"
+    # Renode keeps running after the session; the next launch's reset loads the rebuilt ELF
+    assert launch["preLaunchTask"] == "renode: build and run" and "postDebugTask" not in launch
     assert set((project / ".gitignore").read_text().split()) >= {"build/", "env.sh", "renode/lab.resc"}
     (project / "env.sh").write_text("export ARM_GCC_PATH=/mine\n")
     again = emusetup.setup("lp_mspm0c1104", project, "build/app.elf")

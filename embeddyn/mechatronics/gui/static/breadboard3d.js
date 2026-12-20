@@ -6,6 +6,7 @@
 import { RY, T, apply, chain, dot, loadShapes, mul, orbit, paint, patternFor, primBodies, rgb, shapes, sub } from './render3d.js';
 import * as P3 from './parts3d.js';
 import * as live from './livebench.js';
+import { state } from './store.js';
 
 const MM = 0.001, BOARD_H = 8.5, DESK = -BOARD_H;      // the board's top is y = 0
 const PITCH = 2.54;
@@ -162,13 +163,30 @@ function wireBodies(wire, geo, out, layout, selected) {
 
 /** Where everything behind and beside the board stands; a place that was dragged to is kept in `at`. */
 function standing(board, geo) {
-  const places = {}, behind = board.parts.filter((p) => p.module && !host.isMcu(p)), mcus = board.parts.filter((p) => p.module && host.isMcu(p));
+  const places = {}, behind = board.parts.filter((p) => p.module && !p.bench && !host.isMcu(p)), mcus = board.parts.filter((p) => p.module && host.isMcu(p));
+  benchPlaces(board, geo, places);
   const widths = behind.map((p) => (p.type === 'battery' ? (/3AA/i.test(p.spice?.model || '') ? 54 : 26) : 68)), total = widths.reduce((a, w) => a + w, 0);
   let x = -Math.max(0, Math.min(total / 2, geo.length / 2));
   behind.forEach((p, k) => { places[p.id] = p.at || [x + widths[k] / 2, -geo.width / 2 - 34]; x += widths[k]; });
   board.parts.filter((p) => p.type === 'motor').forEach((p, k) => { places[p.id] = p.at || [geo.length / 2 + 32, -20 + k * 34]; });
   mcus.forEach((p) => { places[p.id] = mcus[0].at || [-geo.length / 2 - 50, 0]; });
   return { places, mcus, jacks: {} };
+}
+
+/** The schematic's other parts (gui/bench.py): MCU boards to the left of the board, the rest in rows in front of it. */
+function benchPlaces(board, geo, places) {
+  const parts = board.parts.filter((p) => p.bench), boards = parts.filter((p) => p.type === 'board'), rest = parts.filter((p) => p.type !== 'board');
+  let z = -geo.width / 2;
+  const left = -geo.length / 2 - (board.parts.some((p) => p.module && host.isMcu(p)) ? 130 : 40);    // beyond the Uno of a circuit's MCU inputs
+  for (const p of boards) { const [w, d] = P3.benchSize(p); places[p.id] = p.at || [left - w / 2, z + d / 2]; z += d + 16; }
+  const row = Math.max(geo.length, 240), stands = board.parts.some((p) => p.module && !p.bench && !host.isMcu(p));
+  let x = -row / 2, y = -geo.width / 2 - (stands ? 90 : 30), deep = 0;     // behind the board (and what stands there)
+  for (const p of rest) {
+    const [w, d] = P3.benchSize(p);
+    if (x + w > row / 2 && x > -row / 2) { x = -row / 2; y -= deep + 22; deep = 0; }
+    places[p.id] = p.at || [x + w / 2, y - d / 2];
+    x += w + 14; deep = Math.max(deep, d);
+  }
 }
 
 function moduleLines(part) {
@@ -464,7 +482,7 @@ export function home() {                                    // all of it: the bo
   if (!host.bb.board) return;
   const geo = geometry(), { places } = standing(host.bb.board, geo), { meter, scope } = live.instruments();
   const box = [-geo.length / 2, geo.length / 2, -geo.width / 2, geo.width / 2], add = ([x, z], w, d) => { box[0] = Math.min(box[0], x - w); box[1] = Math.max(box[1], x + w); box[2] = Math.min(box[2], z - d); box[3] = Math.max(box[3], z + d); };
-  for (const [id, at] of Object.entries(places)) { const part = host.bb.board.parts.find((p) => p.id === id); add(at, part?.type === 'battery' ? 16 : 34, 22); }
+  for (const [id, at] of Object.entries(places)) { const part = host.bb.board.parts.find((p) => p.id === id); add(at, ...(part?.bench ? P3.benchSize(part).map((v) => v / 2) : [part?.type === 'battery' ? 16 : 34, 22])); }
   for (const p of host.bb.board.props || []) { const size = shapes()?.[p.component]?.size_mm || [40, 10, 40]; add([p.x, p.z], size[0] / 2, size[2] / 2); }
   if (meter) add(meterAt(geo, meter), METER.w / 2, METER.d / 2);
   if (scope) add(scopeAt(geo, scope), SCOPE.w / 2, SCOPE.h / 2 + 20);
@@ -510,9 +528,12 @@ export function setOn(value) {
   $('breadboard').style.display = on ? 'none' : 'block';
   for (const id of ['bb-3d-add', 'bb-3d-names', 'bb-3d-dark']) $(id).style.display = on ? '' : 'none';
   $('bb-3d').classList.toggle('active', on);
+  $('bb-mech').style.display = on && (state.graph?.nodes || []).some((n) => n.kind === 'scene') ? '' : 'none';
   if (on) { fillPartList(); if (!setOn.once) { setOn.once = true; home(); } canvas.focus(); draw(); }
 }
 export const isOn = () => on;
+/** 2-D or 3-D by the view tabs: the bench in 3-D is the "3-D view" tab, so the tabs show where one is. */
+export function show(value) { if (value) document.getElementById('scene-bench').click(); else document.querySelector('#view-tabs [data-view="breadboard"]').click(); }
 export const setMode = (value) => { mode = value; draw(); };
 export const getMode = () => mode;
 /** For tests and bug reports: where a hole, a terminal, a part or a probe (its resting or plugged-in tip) is in the picture, in pixels of the canvas. */
@@ -537,7 +558,7 @@ export function attach(helpers) {
   window.addEventListener('mousemove', (e) => { if (on && (act || e.target === canvas)) onMove(e); });
   window.addEventListener('mouseup', onUp);
   canvas.addEventListener('dblclick', (e) => { if (!aim(e)?.body) home(); });
-  $('bb-3d').onclick = () => setOn(!on);
+  $('bb-3d').onclick = () => show(!on);
   $('bb-3d-add').onchange = (e) => { if (e.target.value) addProp(e.target.value); e.target.value = ''; };
   $('bb-3d-names').onclick = (e) => { names = !names; e.target.classList.toggle('active', names); draw(); };
   $('bb-3d-dark').onclick = (e) => {                  // the light sensors on the board see it too

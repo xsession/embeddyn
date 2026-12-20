@@ -1,0 +1,14 @@
+id: rc_servo_l476
+name: RC-servo controller (STM32L476)
+text: The RC-servo firmware of examples/mechatronics/firmware/rc-servo-l476 (make -C that folder) on the servo example's
+  platform. Feed the command and feedback voltages; the servo pulse comes out of PA0.
+platform: ../renode/stm32l476-servo.repl
+machine: l476
+firmware: ../firmware/rc-servo-l476.elf
+quantum: 2.0e-06
+signals:
+- {name: command, what: analog_in, pin: adc1 1, unit: V}
+- {name: feedback, what: analog_in, pin: adc1 2, unit: V}
+- {name: pulse, what: pulse_width, pin: PA0, timeout: 0.05}
+- {name: fault, what: digital_out, pin: PA5}
+- {name: setpoint, what: variable_out, symbol: tm+16, format: float32, unit: deg}

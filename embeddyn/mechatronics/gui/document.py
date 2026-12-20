@@ -122,6 +122,10 @@ def instance_ports(spec: dict[str, Any], root: Path, signals: dict[str, Any],
                 cls = load_plant_class(str(spec["model"]), root)
                 names_in = [*getattr(cls, "inputs", ()), *[n for n in inputs if n not in getattr(cls, "inputs", ())]]
                 names_out = [*getattr(cls, "outputs", ()), *[n for n in outputs if n not in getattr(cls, "outputs", ())]]
+                if hasattr(cls, "port_names"):           # a model whose pins depend on its parameters (MotorEncoder)
+                    own_in, own_out = cls.port_names(dict(options.get("parameters") or {}))
+                    names_in = [*own_in, *[n for n in inputs if n not in own_in]]
+                    names_out = [*own_out, *[n for n in outputs if n not in own_out]]
                 units = PORT_UNITS.get(cls.__name__, {})
             except Exception:            # noqa: BLE001 - an unloadable model still shows its mappings
                 pass
@@ -321,6 +325,18 @@ def graph_from_raw(raw: dict[str, Any], root: Path, path: Path | None = None) ->
         backend = str((spec.get("options") or {}).get("backend", ""))
         part = {"python": "python", "renode": "renode_mcu", "replay": "replay_csv", "fmu": "fmu",
                 "webots": "webots_world", "ngspice-shared": "ngspice_circuit"}.get(backend, backend or "simulator")
+        options = spec.get("options") or {}
+        if options.get("emulation"):                 # the emulation assigner's (parts.emulation_parts)
+            part = f"emulation_{options['emulation']}"
+        elif options.get("actuator"):                # the actuator designer's (parts.actuator_parts)
+            part = f"actuatormod_{options['actuator']}"
+        elif options.get("control"):                 # the Control workspace's controller or plant (control.parts)
+            part = str(options["control"])
+        elif options.get("motor"):                   # a motor (parts.motor_parts)
+            part = f"motor_{options['motor']}"
+        elif str(spec.get("model", "")).endswith(":MotorEncoder"):    # an encoder (parts.encoder_parts)
+            preset = (options.get("parameters") or {}).get("preset")
+            part = f"encoder_{preset}" if preset else "encoder"
         icon = {"firmware": "mcu", "electrical": "circuit", "mechanical": "gear",
                 "environment": "table", "thermal": "thermo"}.get(str(spec.get("domain")), "box")
         nodes.append({"id": name, "kind": "instance", "part": part, "label": name, "icon": icon,

@@ -19,7 +19,14 @@ Binding manifest (``options.bindings``)::
 
 Output properties: ``gpio_duty``, ``gpio_pulse_width``, ``gpio_state``, ``sysbus``,
 ``register_ratio``.
-Input properties: ``adc``, ``gpio``, ``sysbus``.  See docs/reference/renode.md.
+Input properties: ``adc``, ``gpio``, ``sysbus``, ``quadrature``.  See docs/reference/renode.md.
+
+``quadrature`` drives an encoder's pins from its count (the signal, an integer): ``pins`` is a list of
+``[object, pin]``, A and B (and Z) for ``mode: quadrature``, U, V and W for ``mode: hall``; ``index_every`` counts
+between index pulses. The count's change since the last step becomes that many state changes of the pins, spread
+evenly through the step (the step's ``RunFor`` is split), so the firmware sees every edge at its own time, however
+fast the shaft turns. At most ``max_edges`` (default 256, and one a microsecond) go into one step; the rest carry
+into the next (``encoder_backlog`` in the step's diagnostics).
 ``adc`` and ``gpio`` inputs are sent only when their value changes (the
 peripheral keeps it); ``sysbus`` writes go out every step, because firmware
 may overwrite RAM. An output binding with ``interval: <seconds>`` (not
@@ -135,7 +142,18 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 OUTPUT_PROPERTIES = {"gpio_duty", "gpio_pulse_width", "gpio_state", "sysbus", "register_ratio"}
-INPUT_PROPERTIES = {"adc", "gpio", "sysbus"}
+INPUT_PROPERTIES = {"adc", "gpio", "sysbus", "quadrature"}
+QUADRATURE = ((True, False), (True, True), (False, True), (False, False))          # count mod 4 -> (A, B): A leads B
+HALL = ((True, False, True), (True, False, False), (True, True, False), (False, True, False), (False, True, True),
+        (False, False, True))                                                     # count mod 6 -> (U, V, W)
+
+
+def encoder_levels(mode: str, count: int, index_every: int = 0) -> tuple[bool, ...]:
+    """The pin levels of an encoder at a count (the same as encoders.py's model)."""
+    if mode == "hall":
+        return HALL[count % 6]
+    levels = QUADRATURE[count % 4]
+    return (*levels, count % index_every == 0) if index_every else levels
 DEFAULT_RENODE_ARGS = ("--disable-gui", "--console", "--plain")
 # Monitor messages that mean the startup script failed and the server will never open.
 STARTUP_ERROR_MARKERS = ("Errors during compilation", "There was an error executing command", "Could not find file", "Error E")
@@ -404,6 +422,11 @@ def load_renode_bindings(path: Path | str | None, default_machine: str | None,
             errors.append(f"{signal}: {prop} requires 'object' (GPIO peripheral) and 'pin'")
         elif prop == "adc" and ("channel" not in options or not peripheral):
             errors.append(f"{signal}: adc requires 'object' (ADC peripheral) and 'channel'")
+        elif prop == "quadrature" and (options.get("mode", "quadrature") not in ("quadrature", "hall")
+                                       or not isinstance(options.get("pins"), list)
+                                       or len(options["pins"]) != (3 if options.get("mode") == "hall" else 3 if options.get("index_every") else 2)):
+            errors.append(f"{signal}: quadrature requires 'pins': [[object, pin], ...]: A and B (and Z with 'index_every') "
+                          "for mode quadrature, U, V and W for mode hall")
         elif prop in {"sysbus", "register_ratio"} and "address" not in options:
             errors.append(f"{signal}: {prop} requires 'address'")
         elif prop == "register_ratio" and "denominator_address" not in options:
@@ -474,6 +497,7 @@ class RenodeAdapter(SimulatorAdapter):
         self._pulses: dict[str, _PulseTracker] = {}
         self._window = (0, 0)
         self._sent: dict[tuple[str, str, int], Any] = {}         # adc/gpio inputs as last sent
+        self._encoders: dict[str, list[int | None]] = {}          # quadrature bindings: [count sent, count wanted]
         self._held: dict[str, tuple[int, float]] = {}            # interval outputs: (read at us, value)
         if api not in {"auto", "legacy", "message"}:
             raise ValueError("api must be auto, legacy or message")
@@ -681,13 +705,16 @@ class RenodeAdapter(SimulatorAdapter):
         for tracker in self._duty.values():
             tracker.high_us, tracker.last_us = 0, start_us
         self._window = (start_us, target_us)
+        backlog = 0
         levels = {}
         for feed in self.microphones:
             machine = feed.machine or self.machine or ""
             levels[feed.signal] = feed.supply((target_us - self._origin_us) / 1_000_000,
                                               lambda address, value: self.client.bus_write(machine, address, value),
                                               lambda address, data: self.client.bus_write_bytes(machine, address, data))
-        if interval:
+        if interval and self._encoders:
+            backlog = self._run_with_edges(interval)
+        elif interval:
             self.client.run_for(interval)
         self._now_us = target_us
         outputs = self._read_outputs(start_us, target_us)
@@ -697,6 +724,8 @@ class RenodeAdapter(SimulatorAdapter):
                                              lambda address, count: self.client.bus_read_bytes(machine, address, count))
         outputs.update({signal: level for signal, level in levels.items() if signal not in outputs})
         diagnostics: dict[str, Any] = {"renode_time_us": target_us, "run_for_us": interval}
+        if backlog:
+            diagnostics["encoder_backlog"] = backlog
         if self.uarts:
             diagnostics["events"] = self._drain_uarts((target_us - self._origin_us) / 1_000_000)
         if self.network is not None:
@@ -908,11 +937,61 @@ class RenodeAdapter(SimulatorAdapter):
                 if self._sent.get(key) != level:
                     self.client.gpio_set(binding.machine, binding.peripheral, pin, level)
                     self._sent[key] = level
+            elif binding.property == "quadrature":
+                state = self._encoders.setdefault(binding.signal, [None, 0])
+                state[1] = round(raw)
+                if state[0] is None:                  # the first value: the pins as they are there, no edges
+                    state[0] = state[1]
+                    self._set_encoder_pins(binding, state[0])
             elif binding.property == "sysbus":
                 value = _float32_bits(raw) if binding.opt("float32", False) else round(raw)
                 width = 4 if binding.opt("float32", False) else int(binding.opt("width", 4))
                 self.client.bus_write(binding.machine, _int(binding.opt("address")), value,
                                       width=width, context=binding.peripheral)
+
+    def _encoder_binding(self, signal: str) -> RenodeBinding:
+        return next(b for b in self.bindings if b.property == "quadrature" and b.signal == signal)
+
+    def _set_encoder_pins(self, binding: RenodeBinding, count: int, only_changed: bool = False) -> None:
+        assert self.client is not None
+        levels = encoder_levels(str(binding.opt("mode", "quadrature")), count, int(binding.opt("index_every", 0) or 0))
+        for (obj, pin), level in zip(binding.opt("pins"), levels):
+            if binding.opt("invert", False):
+                level = not level
+            key = (f"{binding.machine}:{obj}", "gpio", int(pin))
+            if only_changed and self._sent.get(key) == level:
+                continue
+            self.client.gpio_set(binding.machine, str(obj), int(pin), level)
+            self._sent[key] = level
+
+    def _run_with_edges(self, interval: int) -> int:
+        """Run ``interval`` µs with the encoders' pending counts as pin changes spread through it; returns the
+        counts left for the next step."""
+        assert self.client is not None
+        events: list[tuple[int, str, int]] = []
+        left = 0
+        for signal, state in self._encoders.items():
+            sent, wanted = state
+            if sent is None or sent == wanted:
+                continue
+            binding = self._encoder_binding(signal)
+            limit = max(1, min(int(binding.opt("max_edges", 256)), interval - 1 if interval > 1 else 1))
+            steps = wanted - sent
+            n = min(abs(steps), limit)
+            left += abs(steps) - n
+            direction = 1 if steps > 0 else -1
+            for i in range(1, n + 1):
+                events.append((round(interval * i / (n + 1)), signal, sent + direction * i))
+            state[0] = sent + direction * n
+        done = 0
+        for at, signal, count in sorted(events):
+            if at > done:
+                self.client.run_for(at - done)
+                done = at
+            self._set_encoder_pins(self._encoder_binding(signal), count, only_changed=True)
+        if interval > done:
+            self.client.run_for(interval - done)
+        return left
 
     def _apply_spi_inputs(self, inputs: Mapping[str, Any]) -> None:
         for spec, device in zip(self.spi, self._spi_devices):

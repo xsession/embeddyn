@@ -1,0 +1,18 @@
+# A control design of embeddyn's Control workspace.
+id: dc_motor_speed_lqi
+name: DC motor speed, LQI with a Kalman estimator
+text: The classic DC motor speed example (J 0.01, b 0.1, K 0.01, R 1, L 0.5) sampled at 100 Hz. The controller measures
+  only the speed; a steady-state Kalman filter estimates the current. The integral removes the error a load leaves.
+plant:
+  kind: template
+  template: dc_motor_speed
+  parameters: {J: 0.01, b: 0.1, K: 0.01, R: 1.0, L: 0.5}
+sample_time: 0.01
+method: zoh
+controller:
+  kind: lqi
+  q: [1.0, 0.0]
+  qi: 100.0
+  r: 0.01
+  estimator: {process: 1.0, measurement: 0.01}
+test: {duration: 3.0, reference: 1.0, reference_at: 0.0, disturbance: 2.0, disturbance_at: 1.5, noise: 0.0, limits: [-24, 24]}

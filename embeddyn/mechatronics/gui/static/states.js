@@ -1,7 +1,7 @@
 // embeddyn Lab: the States workspace. The editor of CHSM (externals/chsm), served by the Lab itself under /chsm/
 // (gui/server.py, statechart/live.py), in a frame of the same origin.
 import { placeNode, uniqueNodeId } from './ops.js';
-import { api, state, toast } from './store.js';
+import { api, labTheme, state, toast } from './store.js';
 import { showWorkspace } from './studio.js';
 
 const $ = (id) => document.getElementById(id), frame = $('states-frame');
@@ -16,7 +16,7 @@ async function open(path = '') {
   for (const id of ['st-part', 'st-live', 'st-window']) $(id).disabled = !there;
   if (!there) { $('st-empty').firstElementChild.textContent = (await answer.json()).error; return; }
   frame.dataset.open = '1';
-  frame.src = `/chsm/?theme=dark${path ? `&open=${encodeURIComponent(path)}` : ''}`;
+  frame.src = `/chsm/?theme=${labTheme()}${path ? `&open=${encodeURIComponent(path)}` : ''}`;
 }
 
 /** Shows a drawing in the workspace. */
@@ -56,7 +56,7 @@ async function follow() {
 function init() {
   $('st-part').onclick = addToSchematic;
   $('st-live').onclick = follow;
-  $('st-window').onclick = () => window.open(`/chsm/${editor()?.path ? `?open=${encodeURIComponent(editor().path)}` : ''}`, '_blank', 'noopener');
+  $('st-window').onclick = () => window.open(`/chsm/?theme=${labTheme()}${editor()?.path ? `&open=${encodeURIComponent(editor().path)}` : ''}`, '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === 'states') open().catch((error) => toast(error.message, true)); });
   if ($('ws-states').classList.contains('active')) open();
 }

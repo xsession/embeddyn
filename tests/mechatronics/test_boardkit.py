@@ -154,7 +154,7 @@ def test_a_serial_flash_and_the_wide_oled(tree, tmp_path):
 def test_every_kind_is_described_for_the_editor():
     for kind in kinds.KINDS.values():
         row = kind.as_dict()
-        assert row["id"] == kind.id and row["title"] and row["group"] in ("Indicators", "Controls", "Displays", "Actuators", "Sensors", "Sound", "Other")
+        assert row["id"] == kind.id and row["title"] and row["group"] in ("Indicators", "Controls", "Displays", "Touch", "Actuators", "Sensors", "Sound", "Other")
     assert len(sensors.table()) > 80 and sensors.find("BMP280") == "BMP280"
 
 

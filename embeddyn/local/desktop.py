@@ -16,10 +16,10 @@ def main() -> int:
     if not token:
         raise SystemExit("Launch the desktop backend through Electron.")
 
-    from embeddyn.mechatronics.gui.server import serve
+    from embeddyn.mechatronics.gui.server import autostart_enabled, serve
 
     server = serve(None, "127.0.0.1", 0, token=token)
-    if os.environ.get("EMBEDDYN_AUTOSTART_SERVICES", "1").lower() not in {"0", "false", "no"}:
+    if autostart_enabled():
         server.lab_state.autostart_workspace_services(server.server_address[1])
 
     def watch_parent() -> None:

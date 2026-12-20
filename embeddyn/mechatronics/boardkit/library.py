@@ -71,7 +71,8 @@ def load(folder: Path, write: bool = True) -> spec.Built:
     """Build a board folder (again when its file or the program it names changed) and write its Renode files."""
     folder = Path(folder).resolve()
     path = folder / spec.FILE
-    stamp = (path.stat().st_mtime_ns, path.stat().st_size, os.environ.get("RENODE_BIN"))
+    from . import displays
+    stamp = (path.stat().st_mtime_ns, path.stat().st_size, os.environ.get("RENODE_BIN"), displays.stamp())
     with _lock:
         known = _cache.get(folder)
         if known and known[0] == stamp:

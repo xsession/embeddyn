@@ -26,6 +26,8 @@ EXAMPLES = Path(__file__).resolve().parents[3] / "examples" / "mechatronics"
 
 # Units of the python plants' ports (plants don't declare them).
 PORT_UNITS: dict[str, dict[str, str]] = {
+    "MotorEncoder": {"angle": "rad", "speed": "rad/s", "position": "rad", "speed_estimate": "rad/s", "count": "1", "a": "1", "b": "1",
+                     "z": "1", "u": "1", "v": "1", "w": "1", "sin": "V", "cos": "V", "word": "1", "turns": "1", "error": "rad"},
     "RCServo": {"pulse_width": "s", "load_torque": "N*m", "supply": "V", "angle": "rad", "angle_deg": "deg",
                 "speed": "rad/s", "target_angle": "rad", "current": "A", "motor_voltage": "V", "power": "W",
                 "feedback_voltage": "V", "output_torque": "N*m"},
@@ -46,6 +48,10 @@ PORT_UNITS: dict[str, dict[str, str]] = {
     "SpiMaster": {"ax": "g", "ay": "g", "az": "g"}, "Lis3dh": {"ax": "g", "ay": "g", "az": "g"},
     "EthIo": {"value": "bar"}, "EthPlc": {"value": "bar"},
 }
+
+from ..motors import PORT_UNITS as _MOTOR_UNITS  # noqa: E402
+
+PORT_UNITS.update(_MOTOR_UNITS)
 
 # Comms boards: (class, part id, name, category, icon, description, {event port: default topic}). Event
 # outputs publish on, event inputs subscribe to the topic, so boards dropped together share a bus at once.
@@ -280,7 +286,169 @@ def part_library() -> list[dict[str, Any]]:
         parts += library_parts()
     except Exception:                                  # noqa: BLE001 - the library must load without them
         pass
+    parts += display_module_parts()
+    parts += actuator_parts()
+    parts += emulation_parts()
+    parts += encoder_parts()
+    parts += motor_parts()
+    try:
+        from .control import parts as control_parts
+        parts += control_parts()                     # the Control workspace's designs: a controller and its plant
+    except Exception:                                  # noqa: BLE001 - numpy is optional for the library
+        pass
     return parts
+
+
+def encoder_parts() -> list[dict[str, Any]]:
+    """The encoders (encoders.py): a generic one of any kind, and the usual motor encoders as presets."""
+    from .. import encoders
+    out = []
+    generic = _plant_part("embeddyn.mechatronics.plants:MotorEncoder", "encoder", "Encoder (any kind)", "Sensors", "mechanical", "gear",
+                          "A shaft encoder of any kind: incremental A/B/Z, hall U/V/W, absolute word, sin/cos or resolver; the measured "
+                          "position, the speed estimate (difference, edge period, filter or PLL) and the pins' levels.")
+    generic["nodeBase"] = "encoder"
+    out.append(generic)
+    for key, preset in encoders.PRESETS.items():
+        spec = encoders.normal({"preset": key})
+        part = _plant_part("embeddyn.mechatronics.plants:MotorEncoder", f"encoder_{key}", preset["name"], "Sensors", "mechanical", "gear",
+                           f"{preset['note'][0].upper()}{preset['note'][1:]}. {encoders.counts_per_unit(spec):.6g} counts a "
+                           f"{'metre' if spec['kind'] == 'incremental' and spec['linear'] else 'turn'} of the input.")
+        part["template"]["options"]["parameters"] = {"preset": key, "speed_method": "period" if spec["kind"] in ("incremental", "hall") else "pll"}
+        part["parameters"] = {**part["parameters"], **part["template"]["options"]["parameters"]}
+        if spec["kind"] == "incremental" and spec["linear"]:
+            for port in part["ports"]:
+                port["unit"] = {"rad": "m", "rad/s": "m/s"}.get(port["unit"], port["unit"])
+        from ..plants import MotorEncoder
+        ins, outs = MotorEncoder.port_names(part["template"]["options"]["parameters"])
+        part["ports"] = [port for port in part["ports"] if port["name"] in (*ins, *outs)]
+        part["template"]["options"]["max_step"] = 1e-4
+        part["nodeBase"] = "encoder"
+        out.append(part)
+    return out
+
+
+MOTOR_PART = "motor_"
+
+
+def motor_parts() -> list[dict[str, Any]]:
+    """The motors (motors.py): one of each kind with its own parameters, and the presets of common sizes. The pins are
+    the drive's (port_names): a duty, an inverter's three duties, dq voltages or currents, a V/f frequency, a sine."""
+    from .. import motors
+    out = []
+
+    def make(kind: str, part_id: str, name: str, text: str, parameters: dict[str, Any], key: str) -> dict[str, Any]:
+        cls = motors.KINDS[kind]["class"]
+        part = _plant_part(motors.model_reference(kind), part_id, name, "Motors", "mechanical", "gear", text)
+        part["parameters"] = {**part["parameters"], **parameters}
+        part["template"]["options"]["parameters"] = dict(parameters)
+        part["template"]["options"]["max_step"] = motors.MAX_STEP[kind]
+        part["template"]["options"]["motor"] = key
+        if hasattr(cls, "port_names"):
+            ins, outs = cls.port_names(part["parameters"])
+            part["ports"] = [port for port in part["ports"] if port["name"] in (*ins, *outs)]
+        part["nodeBase"] = "motor"
+        return part
+
+    for kind, info in motors.KINDS.items():
+        doc = (info["class"].__doc__ or "").strip().split("\n\n")[0].replace("\n", " ")
+        out.append(make(kind, f"{MOTOR_PART}{kind}", info["title"], " ".join(doc.split()), {}, kind))
+    for key, (kind, name, note, parameters) in motors.PRESETS.items():
+        out.append(make(kind, f"{MOTOR_PART}{key}", name, f"{motors.KINDS[kind]['title']}: {note}.", parameters, key))
+    return out
+
+
+DISPLAY_PART = "displaymod_"
+ACTUATOR_PART = "actuatormod_"
+EMULATION_PART = "emulation_"
+
+
+def emulation_parts() -> list[dict[str, Any]]:
+    """The emulation assigner's emulations (``+ Emulation…``) as schematic parts: Renode with the platform and firmware,
+    one pin a signal. The bindings are made when one is placed (instantiate_part), named after the instance."""
+    try:
+        from ..boardkit import emulations
+        found = [(row, emulations.read(Path(row["file"]))) for row in emulations.listing() if not row.get("error")]
+    except Exception:                                  # noqa: BLE001 - the library must load without them
+        return []
+    out = []
+    for row, doc in found:
+        what = ", ".join(f"{s['name']} ({emulations.WHATS[s['what']]['title'].split(' (')[0]})" for s in doc["signals"][:6])
+        out.append({"id": EMULATION_PART + doc["id"], "name": doc["name"], "category": "Controllers", "kind": "instance",
+                    "domain": "firmware", "icon": "mcu", "emulation": doc["id"],
+                    "description": f"Your Renode emulation of {doc['platform']}" + (f" running {Path(doc['firmware']).name}" if doc["firmware"] else "")
+                                   + (f": {what}" if what else "") + ". Edit it with + Emulation….",
+                    "template": {"domain": "firmware", "options": {"backend": "renode", "launch": True, "emulation": doc["id"]}}})
+    return out
+
+
+def actuator_parts() -> list[dict[str, Any]]:
+    """The actuator designer's actuators (``+ Actuator…``) as schematic parts: the ActuatorModel plant (plants.py) with
+    the actuator's values. On a board (``actuator:<id>``) the firmware drives it instead."""
+    try:
+        from ..boardkit import actuators
+        actuators.register()
+        found = [(row, actuators.read(Path(row["file"]))) for row in actuators.listing() if not row.get("error")]
+    except Exception:                                  # noqa: BLE001 - the library must load without them
+        return []
+    out = []
+    for row, doc in found:
+        units = actuators.units(doc)
+        mode = doc["motion"]["mode"]
+        if mode in actuators.MOTOR_MODES:              # a motor: its motors.py model with the values from its datasheet
+            from .. import motors
+            try:
+                reference, parameters = actuators.motor_model(doc)
+            except (ValueError, actuators.ActuatorError):
+                continue
+            kind = {"erm": "vibration", "lra": "vibration"}.get(mode, mode)
+            cls = motors.KINDS[kind]["class"]
+            part = _plant_part(reference, ACTUATOR_PART + doc["id"], doc["name"], "Actuators", "mechanical", "gear",
+                               f"Your actuator ({motors.KINDS[kind]['title']}, from its datasheet values): its pins are its "
+                               "drive's (change the drive in the inspector). On a board it is the part kind actuator:" + doc["id"] + ".")
+            part["parameters"] = {**part["parameters"], **parameters}
+            part["template"]["options"]["parameters"] = dict(parameters)
+            part["template"]["options"]["max_step"] = motors.MAX_STEP[kind]
+            part["template"]["options"]["actuator"] = doc["id"]
+            part["actuator"] = doc["id"]
+            ins, outs = cls.port_names(part["parameters"])
+            part["ports"] = [port for port in part["ports"] if port["name"] in (*ins, *outs)]
+            out.append(part)
+            continue
+        command = {"dc": "duty -1..1", "servo": f"target ({units['position']})", "stepper": f"target ({units['position']})",
+                   "solenoid": "on above 0.5"}[mode]
+        part = _plant_part("embeddyn.mechatronics.plants:ActuatorModel", ACTUATOR_PART + doc["id"], doc["name"], "Actuators",
+                           "mechanical", {"servo": "servo", "stepper": "motor", "solenoid": "box"}.get(mode, "motor"),
+                           f"Your actuator ({mode}, {doc['motion']['type']}): command = {command}; load in {units['effort']}. "
+                           "On a board it is the part kind actuator:" + doc["id"] + ".")
+        part["template"]["options"]["parameters"] = actuators.plant_parameters(doc)
+        part["template"]["options"]["actuator"] = doc["id"]          # the part again when the project is read (document.py)
+        part["parameters"] = dict(part["template"]["options"]["parameters"])
+        part["actuator"] = doc["id"]
+        pin_units = {"command": "1" if mode in ("dc", "solenoid") else units["position"], "load": units["effort"], "supply": "V",
+                     "position": units["position"], "speed": units["speed"], "current": "A", "effort": units["effort"], "power": "W",
+                     "at_limit": "1", "si_position": units["si_position"]}
+        for port in part["ports"]:
+            port["unit"] = pin_units.get(port["name"], port["unit"])
+        out.append(part)
+    return out
+
+
+def display_module_parts() -> list[dict[str, Any]]:
+    """The display editor's modules (``+ Display…``) as schematic parts: a screen that shows the frames on its input.
+    The controller and the pins live on a board, so the part's "Put on a board…" (inspector) adds the module to one and
+    wires the board's frames to it."""
+    try:
+        from ..boardkit import displays
+        displays.register()
+        rows = displays.listing()
+    except Exception:                                  # noqa: BLE001 - the library must load without them
+        return []
+    return [{"id": DISPLAY_PART + row["id"], "name": row["name"], "category": "Displays", "kind": "instrument", "icon": "lcd",
+             "description": "Your display module: shows the frames of the board it is on. Put it on a board (inspector) "
+                            "to choose the microcontroller and wire its pins.",
+             "module": row["id"], "settings": {"rotate": 0, "module": row["id"]},
+             "ports": [{"name": "A", "direction": "in", "unit": "", "kind": "event"}]}     # frames come as bus events
+            for row in rows if not row.get("error")]
 
 
 def _relative(value: str, root: Path) -> str:
@@ -337,6 +505,18 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
                     new_signals[name] = {"domain": spec["domain"], "unit": port["unit"], "initial": 0.0}
             if part_id == "rc_servo":           # the pot reads mid-rail at 0 deg
                 new_signals[f"{node_id}.feedback_voltage"]["initial"] = 1.65
+        if part.get("emulation"):                # the emulation assigner's: its bindings and consoles, named after the node
+            from ..boardkit import emulations
+            path = emulations.path_of(part["emulation"])
+            if path is None:
+                raise KeyError(part_id)
+            doc = emulations.read(path)
+            options.update(emulations.options(doc, node_id))
+            units = emulations.units(doc)
+            for item in doc["signals"]:
+                inward = emulations.WHATS[item["what"]]["direction"] == "input"
+                new_signals[f"{node_id}.{item['name']}"] = {"domain": "environment" if inward else "firmware",
+                                                            "unit": units.get(item["name"], ""), "initial": 0.0}
         if part_id == "state_machine":
             options["events"] = {"trace": f"{node_id}.trace"}
             new_signals[f"{node_id}.trace"] = {"domain": spec["domain"], "kind": "event"}

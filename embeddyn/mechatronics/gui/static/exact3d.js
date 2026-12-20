@@ -19,7 +19,7 @@ function bytes(text) {
 
 /** A mesh of the scene for the renderer: {raw, data (9 floats a vertex: point, 0 0 0, normal), index, box}, or
  *  with a picture's coordinates {tri: {data (8 floats: point, uv, normal), index}} in the given frame. */
-function meshOf(j, frame = null) {
+export function meshOf(j, frame = null) {
   const p = new Float32Array(bytes(j.p)), n = new Int8Array(bytes(j.n));
   const index = j.wide ? new Uint32Array(bytes(j.i)) : Uint32Array.from(new Uint16Array(bytes(j.i)));
   const count = p.length / 3;

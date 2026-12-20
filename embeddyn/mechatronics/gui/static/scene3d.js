@@ -1,7 +1,9 @@
 // A small dependency-free 3-D view (flat-shaded painter's renderer) for the mechanism.
 // Bodies come from "scene" parts on the schematic; their pose follows wired signals.
-import { data, signalUnit, signalValue, state } from './store.js';
+import { data, on, signalUnit, signalValue, state } from './store.js';
 import { decodeFrame, drawGlass, glassTexture, loadShapes, patternFor, primBodies, shapes } from './render3d.js';
+import { matrixPart } from './ledfx.js';
+import { mechPart } from './ledmech.js';
 
 const canvas = document.getElementById('scene');
 const HOME = { yaw: -0.7, pitch: 0.5, dist: 0.35, target: [0, 0.03, 0] };
@@ -70,7 +72,9 @@ function valueOf(node, portName) {
 const glass = new Map();        // node id -> {key, texture, chain}
 function picture(node, part) {
   const signal = node.ports.find((p) => p.name === 'frame')?.signal, session = state.session;
-  const idle = { texture: part.panel ? patternFor(part.id, part.panel) : null, chain: null };
+  // A chain the LEDs workspace lights (leds.js) shows its colours until the firmware sends a frame of its own.
+  const preview = part.chain && state.ledPreview?.[node.id];
+  const idle = { texture: part.panel ? patternFor(part.id, part.panel) : null, chain: preview || null };
   if (!signal || !session) return idle;
   const now = data.now();
   let last = null;
@@ -163,7 +167,7 @@ function bodies(node) {
     case 'part': {                 // a catalog part to scale: the value turns its moving piece or lights its LEDs
       const table = shapes();
       if (!table) { loadShapes().then(draw).catch(() => undefined); break; }
-      const part = table[s.component];
+      const part = mechPart(matrixPart(table[s.component], s), s);   // a matrix wired, sized and built by its settings (ledfx.js, ledmech.js)
       if (!part) break;
       const wired = node.ports.find((p) => p.name === 'value')?.signal;
       const slides = part.shape.some((p) => p.m && p.a === 'slide'), moves = part.shape.some((p) => p.m);
@@ -198,6 +202,8 @@ function eye() {
   const { yaw, pitch, dist, target } = camera;
   return [target[0] + dist * Math.cos(pitch) * Math.sin(yaw), target[1] + dist * Math.sin(pitch), target[2] + dist * Math.cos(pitch) * Math.cos(yaw)];
 }
+
+on('leds', () => draw());
 
 export function draw() {
   if (!canvas.offsetParent) return;          // hidden tab

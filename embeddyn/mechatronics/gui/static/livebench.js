@@ -134,7 +134,7 @@ export const current = (part, pin = null) => { const p = bench.parts[part.id]; r
 
 /** Currents of the jumpers: the strips conduct perfectly, all jumpers alike, so a net is a small network of equal resistors. */
 function share() {
-  const { board, conn } = host.bb, strips = new Map(), list = board.wires.filter((w) => host.bus(w.a) && host.bus(w.b));
+  const { board, conn } = host.bb, strips = new Map(), list = board.wires.filter((w) => !w.bench && host.bus(w.a) && host.bus(w.b));
   const strip = (hole) => { const key = host.bus(hole); if (!strips.has(key)) strips.set(key, { links: [], into: 0, v: 0 }); return strips.get(key); };
   for (const w of list) { const a = strip(w.a), b = strip(w.b); if (a !== b) { a.links.push(b); b.links.push(a); } }
   for (const part of board.parts) for (const pin of part.pins || []) {

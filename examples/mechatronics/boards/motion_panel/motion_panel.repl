@@ -54,7 +54,7 @@ counter_screenFrame: Video.DisplayFrame @ sysbus 0xF0400000
 // what the Lab turns and reads on the parts
 boardIO: Miscellaneous.BoardIO @ sysbus 0xF0E00000
     outputs: "sysbus.valve.Angle; sysbus.motor.Speed"
-    inputs: "adc sysbus.adc1 1; turn sysbus.speed; set sysbus.i2c1.air.Temperature; adc sysbus.adc1 4"
+    inputs: "turn sysbus.speed; set sysbus.i2c1.air.Temperature"
 
 // RESET: write 1 to press it
 resetButton: Miscellaneous.ResetButton @ sysbus 0xF0A00000

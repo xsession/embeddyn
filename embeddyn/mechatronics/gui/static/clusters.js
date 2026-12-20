@@ -6,7 +6,9 @@
 //   name  — the shared start of the part names (table_height_master, table_height_drive → table_height)
 //   auto  — block for a system file, else (more than BIG parts) name, else bus;  off — no groups.
 // Bus nodes, terminals and gadgets join the group all their wired neighbours are in.
-// The view state lives in graph.view (saved as metadata.gui.view): cluster, collapsed {group: bool}, wires.
+// Groups made by hand (select parts, Group) are kept in graph.view.groups [{id, label, members}]: they take their parts
+// out of any automatic group and are drawn in every mode, "off" included. Their ids on the sheet are "hand:<id>".
+// The view state lives in graph.view (saved as metadata.gui.view): cluster, collapsed {group: bool}, wires, groups.
 
 export const MODES = ['auto', 'block', 'bus', 'name', 'off'];
 export const BIG = 40;               // parts from which groups start collapsed and the drawing is arranged by group
@@ -86,14 +88,20 @@ export function computeGroups(graph) {
     found = mode === 'block' ? byBlock(graph) : mode === 'bus' ? byBus(graph) : byName(graph);
   }
   if (mode !== 'off') attachRest(graph, found);
+  const hand = handGroups(graph);
+  const ids = new Set(graph.nodes.map((n) => n.id));
+  for (const group of hand) for (const id of group.members) if (ids.has(id)) found.set(id, HAND + group.id);
   const groups = new Map();
   for (const node of graph.nodes) {               // in drawing order, so groups come in file order
     const key = found.get(node.id);
     if (key === undefined) continue;
-    if (!groups.has(key)) groups.set(key, { id: key, label: key, members: [] });
+    if (!groups.has(key)) {
+      const made = key.startsWith(HAND) ? hand.find((g) => HAND + g.id === key) : null;
+      groups.set(key, made ? { id: key, label: made.label || made.id, members: [], hand: true } : { id: key, label: key, members: [] });
+    }
     groups.get(key).members.push(node.id);
   }
-  const list = [...groups.values()].filter((g) => g.members.length >= 2);
+  const list = [...groups.values()].filter((g) => g.members.length >= (g.hand ? 1 : 2));
   const of = new Map();
   for (const group of list) for (const id of group.members) of.set(id, group.id);
   const elements = graph.system?.tree?.children || [];
@@ -106,7 +114,12 @@ export function computeGroups(graph) {
 
 export function isCollapsed(graph, group) {
   const saved = graph.view?.collapsed?.[group.id];
-  return saved === undefined ? graph.nodes.length > BIG : !!saved;
+  return saved === undefined ? !group.hand && graph.nodes.length > BIG : !!saved;
+}
+
+export const HAND = 'hand:';
+export function handGroups(graph) {
+  return (graph.view?.groups || []).filter((g) => g && g.id && Array.isArray(g.members));
 }
 
 export function setCollapsed(graph, groupId, collapsed) {

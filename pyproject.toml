@@ -49,6 +49,7 @@ embeddyn = [
     "mechatronics/boardkit/*.json",
     "mechatronics/peripherals/*",
     "mechatronics/importer/*.yaml",
+    "mechatronics/lvglkit/c/*", "mechatronics/lvglkit/c/libc/*",
 ]
 
 [project.optional-dependencies]

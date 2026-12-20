@@ -60,7 +60,7 @@ a pinned OSS CAD Suite inside. Only commands listed in `OPENHDL_ALLOWED_TOOLS` m
 !!! tip "On a drive that is short of file records"
     `pnpm install` creates many thousands of files. If the checkout lives on a drive that runs out of file records
     (an NTFS volume, for one), build a copy on a local or memory file system and point `OPENHDL_DESIGNER_HOME`
-    at it.
+    at it, or link it as `~/.local/share/embeddyn/openhdl-designer`: every Lab then finds it, however it was started.
 
 ## How embeddyn uses it
 
@@ -79,7 +79,7 @@ a pinned OSS CAD Suite inside. Only commands listed in `OPENHDL_ALLOWED_TOOLS` m
 
 | Variable | Default |
 |---|---|
-| `OPENHDL_DESIGNER_HOME` | `externals/openhdl-designer` of this checkout |
+| `OPENHDL_DESIGNER_HOME` | a built copy at `~/.local/share/embeddyn/openhdl-designer` (a folder or a link to one), else `externals/openhdl-designer` of this checkout |
 | `OPENHDL_NODE` | `node` from the path |
 | `OPENHDL_DATA` | `~/.local/share/embeddyn/openhdl` when run by the Lab (`./data` standalone) |
 | `OSS_CAD_SUITE_ROOT` | none: the tools on the path |

@@ -29,6 +29,20 @@ function text(s) {
 
 const STATIC = {
   text,
+  module(s) {                  // a display module's own board (boardkit/displays.py): x, y its middle, pins from there
+    const g = el('g', { transform: turned(s) }, title(s)), pitch = s.pitch || 2.54, row = new Set((s.pins || []).map((p) => p[1])).size === 1;
+    g.append(el('rect', { x: s.x - s.w / 2, y: s.y - s.h / 2, width: s.w, height: s.h, rx: 0.8, fill: s.color || '#1d3f8f', stroke: '#00000080', 'stroke-width': 0.25 }));
+    const size = Math.min(1.1, pitch * 0.42);
+    for (const [dx, dy, name] of s.pins || []) {
+      const x = s.x + dx, y = s.y + dy, above = dy > 0;
+      g.append(el('circle', { cx: x, cy: y, r: pitch * 0.3, fill: s.style === 'socket' ? '#050506' : '#1c130a', stroke: '#d3a543', 'stroke-width': pitch * 0.13 }));
+      const label = el('text', row ? { x, y: y + (above ? -pitch * 0.55 : pitch * 0.55), 'font-size': size, fill: '#f2f2ee', 'text-anchor': above ? 'start' : 'end', 'dominant-baseline': 'middle',
+        transform: `rotate(-90 ${x} ${y + (above ? -pitch * 0.55 : pitch * 0.55)})` } : { x: x + (dx > 0 ? -pitch * 0.6 : pitch * 0.6), y, 'font-size': size, fill: '#f2f2ee', 'text-anchor': dx > 0 ? 'end' : 'start', 'dominant-baseline': 'middle' });
+      label.textContent = name;
+      g.append(label);
+    }
+    return g;
+  },
   rect: (s) => el('rect', { x: s.x, y: s.y, width: s.w, height: s.h, rx: s.r, fill: s.fill, stroke: s.stroke, 'stroke-width': 0.15 }),
   polygon: (s) => el('polygon', { points: s.points, fill: s.fill }),
   hole: (s) => el('circle', { cx: s.x, cy: s.y, r: s.r, fill: 'var(--bg, #15181b)', stroke: '#b8963c', 'stroke-width': 0.35 }),
@@ -320,7 +334,39 @@ export function boardCard(node, setControl, header) {
     } else if (s.type === 'knob' || s.type === 'sensor') { handle(s); moving.push(s); }
     else if (['rgbled', 'servo', 'motor', 'stepper', 'relay', 'speaker'].includes(s.type)) moving.push(s);
   }
+  for (const screen of screens) if (screen.touch) finger(screen);
   body.append(svg);
+
+  // a touch panel on a screen: a click or a drag on the glass is a finger on it (a BoardIO touch slot, boardkit/kinds.py)
+  function finger(screen) {
+    const source = () => sourceOf(signalOf(screen.touch));
+    let down = false, pending = null;
+    const at = (e) => {
+      const p = svg.createSVGPoint();
+      p.x = e.clientX; p.y = e.clientY;
+      const q = p.matrixTransform(screen.shown.getScreenCTM().inverse());
+      const x = Number(screen.shown.getAttribute('x')), y = Number(screen.shown.getAttribute('y'));
+      const u = (q.x - x) / Number(screen.shown.getAttribute('width')), v = (q.y - y) / Number(screen.shown.getAttribute('height'));
+      return [Math.min(4095, Math.max(0, Math.round(u * 4095))), Math.min(4095, Math.max(0, Math.round(v * 4095)))];
+    };
+    const send = (value) => { const s = source(); if (s) setControl(s, value); };
+    const move = (e) => {
+      if (!down) return;
+      pending = at(e);
+      requestAnimationFrame(() => { if (pending && down) { send(pending[0] * 4096 + pending[1]); pending = null; } });
+    };
+    screen.g.style.cursor = 'crosshair';
+    screen.g.querySelector('title')?.append(' — click or drag on the glass to touch it');
+    screen.g.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); root.focus({ preventScroll: true });
+      screen.g.setPointerCapture(e.pointerId);
+      down = true;
+      const [u, v] = at(e);
+      send(u * 4096 + v);
+    });
+    screen.g.addEventListener('pointermove', move);
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) screen.g.addEventListener(name, () => { if (down) { down = false; send(-1); } });
+  }
 
   let space = null;                                        // the 3-D view while it is shown
   const inSpace = async (on) => {

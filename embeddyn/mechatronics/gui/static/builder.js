@@ -50,6 +50,23 @@ function renderList() {
   keep.innerHTML = `<option value="">in my own folder</option>${b.libraries.map((l) => `<option value="${esc(l.id)}" ${l.id === chosen ? 'selected' : ''}>in ${esc(l.name)}</option>`).join('')}`;
 }
 
+/** A starting spec from a schematic node: its ports, its numeric options as parameters, each output 0 (or the input). */
+function fromNode(node) {
+  const ports = node.ports || [], strip = (name) => String(name).split('.').pop().replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, 'p$1');
+  const seen = new Set(), pin = (p) => { let n = strip(p.name) || 'x', k = 2; while (seen.has(n)) n = `${strip(p.name)}_${k++}`; seen.add(n); return { name: n, unit: p.unit || '' }; };
+  const inputs = ports.filter((p) => p.direction !== 'out' && !String(p.name).includes(':')).map(pin);
+  const outputs = ports.filter((p) => p.direction === 'out' && !String(p.name).includes(':')).map(pin);
+  const settings = { ...(node.spec?.options || {}), ...(node.settings || {}) };
+  const parameters = Object.entries(settings).filter(([k, v]) => typeof v === 'number' && /^[A-Za-z_]\w*$/.test(k) && !seen.has(k)).map(([name, value]) => ({ name, value, unit: '' }));
+  const equations = Object.fromEntries(outputs.map((o) => [o.name, inputs.length === 1 && outputs.length === 1 ? inputs[0].name : '0']));
+  const domain = b.domains.includes(node.domain) ? node.domain : b.domains.includes(node.spec?.domain) ? node.spec.domain : b.domains[0];
+  const base = String(node.id).toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'part';
+  return { id: uniqueId(/^\d/.test(base) ? 'p_' + base : base), name: node.label || node.id, category: 'My parts', domain, icon: node.icon || 'chip',
+    description: `From the schematic part ${node.id}${node.part ? ` (${node.part})` : ''}`,
+    inputs: inputs.length ? inputs : [{ name: 'u', unit: '' }], outputs: outputs.length ? outputs : [{ name: 'y', unit: '' }],
+    parameters, states: [], equations: outputs.length ? equations : { y: inputs[0]?.name || 'u' } };
+}
+
 function uniqueId(base) {
   const taken = new Set(b.parts.map((p) => p.id));
   let id = base, n = 2;
@@ -299,6 +316,20 @@ function init() {
     if (e.detail !== 'builder') return;
     if (!b.loaded) load().catch((error) => toast(`Builder: ${error.message}`, true));
     requestAnimationFrame(drawResult);
+  });
+  // a part from the schematic (inspector "Component builder…"): a part saved here opens as itself; any other becomes a
+  // new part with its pins, numeric options as parameters and outputs to shape
+  document.addEventListener('builder:node', async (e) => {
+    const node = e.detail;
+    try {
+      if (!b.loaded) await load();
+      if (b.dirty && !confirm('Discard the unsaved changes of this part?')) return;
+      const own = String(node.part || '').startsWith('user_') && b.parts.find((s) => `user_${s.id}` === node.part);
+      if (own) { edit(clone(own), false); renderList(); toast(`${own.name}: edit, test and save`); return; }
+      edit(fromNode(node));
+      renderList();
+      toast(`${node.label || node.id}: a new part from its pins. Write its equations, test and save`);
+    } catch (error) { toast(error.message, true); }
   });
   document.addEventListener('builder:catalog', async (e) => {
     try {

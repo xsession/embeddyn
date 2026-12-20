@@ -55,7 +55,7 @@ function bindWindowMenu() {
 }
 
 // -- library ------------------------------------------------------------------------
-const CATEGORY_ORDER = ['Dev boards', 'My parts', 'Controllers', 'Electrical', 'Mechanical', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
+const CATEGORY_ORDER = ['Dev boards', 'My parts', 'Displays', 'Controllers', 'Electrical', 'Mechanical', 'Motors', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
   'Sources', 'Instruments', '3-D bodies'];
 
 function renderLibrary() {
@@ -375,7 +375,7 @@ function bind() {
   $('part-search').addEventListener('input', renderLibrary);
   $('btn-component').onclick = () => {
     if (!state.graph) return;
-    if (!['view-schematic', 'view-split'].includes($('views').className)) {
+    if (!['view-schematic', 'view-split'].some((c) => $('views').classList.contains(c))) {
       document.querySelector('#view-tabs [data-view="schematic"]').click();
     }
     editComponent();
@@ -385,7 +385,7 @@ function bind() {
     const name = (await askText({ title: 'New project', label: 'Project name', value: 'my-system', ok: 'Create' }))?.trim();
     if (!name) return;
     try {
-      setGraph(await api('new', { name, root: state.graph?.root }));
+      setGraph(await api('new', { name, root: state.settings?.projects_dir || state.graph?.root }));
       log(`new project ${name} (Save writes it as a .yaml file)`, 'ok');
     } catch (error) { toast(error.message, true); log(error.message, 'err'); }
   };
@@ -429,14 +429,23 @@ function bind() {
     emit('frame');
   });
   $('btn-replay').onclick = replay;
-  $('btn-fit').onclick = () => (bb.active ? fitBreadboard() : $('views').className === 'view-scan' ? fitScan() : fit());
+  $('btn-fit').onclick = () => ($('views').classList.contains('view-split') ? fit() : bb.active ? fitBreadboard() : $('views').className === 'view-scan' ? fitScan() : fit());
   $('modal-close').onclick = () => $('modal').classList.add('hidden');
   $('modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') $('modal').classList.add('hidden'); });
+  // One 3-D view: the bench (the breadboard's 3-D, built from the schematic) or, for a project with scene parts, its mechanism.
+  let mechanism = true;
+  const hasMechanism = () => (state.graph?.nodes || []).some((n) => n.kind === 'scene');
+  // the 3-D tab, or Split when it is the one showing (its right half is the same 3-D view)
+  const view3d = () => document.querySelector('#view-tabs [data-view="split"].active') || document.querySelector('#view-tabs [data-view="scene"]');
+  $('bb-mech').onclick = () => { mechanism = true; view3d().click(); };
+  $('scene-bench').onclick = () => { mechanism = false; view3d().click(); };
+  on('graph-loaded', () => { mechanism = true; const tab = view3d(); if (tab.classList.contains('active')) tab.click(); });
   document.querySelectorAll('#view-tabs button[data-view]').forEach((b) => (b.onclick = () => {
     document.querySelectorAll('#view-tabs button[data-view]').forEach((x) => x.classList.toggle('active', x === b));
-    $('views').className = 'view-' + b.dataset.view;
-    setBreadboard(b.dataset.view === 'breadboard');
-    setScan(b.dataset.view === 'scan');
+    const view = b.dataset.view, bench3d = ['scene', 'split'].includes(view) && !(mechanism && hasMechanism());
+    $('views').className = view === 'split' ? 'view-split' + (bench3d ? ' split-bench' : '') : 'view-' + (bench3d ? 'breadboard' : view);
+    setBreadboard(view === 'breadboard' || bench3d, bench3d);
+    setScan(view === 'scan');
     if (!['scene', 'breadboard', 'scan'].includes(b.dataset.view)) requestAnimationFrame(fit);
   }));
   document.querySelectorAll('#dock-tabs button').forEach((b) => (b.onclick = () => showDock(b.dataset.dock)));

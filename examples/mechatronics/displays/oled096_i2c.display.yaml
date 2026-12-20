@@ -1,0 +1,14 @@
+id: oled096_i2c
+name: 0.96 in OLED 128 × 64, I2C
+text: The four-pin SSD1306 module.
+controller:
+  kind: oled
+  options: {address: "0x3C", width: 128, height: 64, color: white}
+module: {size: [27.3, 27.8], thickness: 1.2, color: "#1d3f8f"}
+glass: {at: [2.8, 9.0], size: [21.7, 10.9], bezel: 1.6}
+connector: {at: [9.84, 2.0], pitch: 2.54, direction: right, style: pins}
+pins:
+  - {name: GND, to: ground}
+  - {name: VCC, to: power}
+  - {name: SCL, to: screen.bus}
+  - {name: SDA, to: screen.bus}

@@ -1,10 +1,11 @@
 // The 3-D view of a board: the pieces of boardkit/solid.py with the board's own picture (its photo, or the drawing of
 // boardpanel.js) on the board and on the tops of its parts. LEDs light, displays show their frames, buttons go down and
 // motors turn with the values the board card hands over.
-import { I, cameraFor, orbit, paint, primBodies, rgb } from './render3d.js';
+import { I, S, T, RY, chain, cameraFor, orbit, paint, primBodies, rgb } from './render3d.js';
+import { meshOf } from './exact3d.js';
 import { drawBoard } from './boardpanel.js';
 
-const FLAT = new Set(['text', 'rect', 'polygon', 'hole', 'pad', 'chip', 'boxheader', 'header', 'plug', 'body', 'sensor', 'key', 'lamp']);
+const FLAT = new Set(['module', 'text', 'rect', 'polygon', 'hole', 'pad', 'chip', 'boxheader', 'header', 'plug', 'body', 'sensor', 'key', 'lamp']);
 const RAD = Math.PI / 180, MM = 0.001;
 
 const picture = (url) => new Promise((resolve) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => resolve(null); image.src = url; });
@@ -68,6 +69,19 @@ function exactBoard(canvas, panel, solid, camera) {
   };
 }
 
+/** A display module's own model file (displaymods.py): its meshes, fetched once an address. */
+const models = new Map();
+function modelOf(url) {
+  if (!models.has(url)) {
+    models.set(url, fetch(url).then((r) => r.json()).then((scene) => {
+      if (scene.error) throw new Error(scene.error);
+      return scene.meshes.map((part) => ({ ...part, decoded: meshOf(part.mesh) }));
+    }));
+    if (models.size > 24) models.delete(models.keys().next().value);
+  }
+  return models.get(url);
+}
+
 /** A view on a canvas: {draw(values), hit(event), dispose}. values: what shape n of the picture shows now,
  *  {lit: 0..1, color, angle (degrees), down, on, image}. */
 export function boardView(canvas, panel, solid, { photo = true, camera = null } = {}) {
@@ -79,12 +93,21 @@ export function boardView(canvas, panel, solid, { photo = true, camera = null } 
   const fixed = [], live = [];
   let values = {}, shown = null, last = null, gone = false;
   for (const prim of solid.shape) {
+    if (prim.t === 'model') {                             // a module's model: its foot on the place of the piece
+      const m = chain(S(MM, MM, MM), T(prim.p[0], prim.p[1] - prim.s[1] / 2, prim.p[2]), RY((prim.r?.[1] || 0) * RAD));
+      modelOf(prim.url).then((parts) => {
+        // under: the painter (no WebGL) draws it before the glass and parts that lie on it
+        for (const part of parts) fixed.push({ mesh: part.decoded, m, color: rgb(part.color), mat: part.metal ? 'metal' : undefined, bevel: 0, under: true, ...(part.alpha < 0.99 ? { alpha: part.alpha } : {}) });
+        redraw();
+      }).catch(() => { fixed.push(...primBodies([{ ...prim, t: 'box', c: '#3a3f46' }], base)); redraw(); });
+      continue;
+    }
     if (prim.live !== undefined) { live.push(prim); continue; }
-    fixed.push(...primBodies([prim], base).map((body) => ({ ...body, under: !!prim.board })));
+    fixed.push(...primBodies([prim], base).map((body) => ({ ...body, under: !!(prim.board || prim.under) })));
   }
   artwork(panel, photo).then((art) => {
     const [w, h] = solid.board;
-    fixed.push({ quad: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, z]) => [x * MM, 1.62 * MM, z * MM]), texture: art.canvas, under: true, lit: true });
+    if (!solid.bare) fixed.push({ quad: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, z]) => [x * MM, 1.62 * MM, z * MM]), texture: art.canvas, under: true, lit: true });
     for (const prim of solid.shape) if (prim.skin && Math.abs(prim.p[0]) <= w / 2 && Math.abs(prim.p[2]) <= h / 2) fixed.push({ quad: top(prim), texture: cut(art, prim, solid.board), cells: Math.max(prim.s[0], prim.s[2]) > 25 ? 3 : 1, lit: true });
     redraw();
   });

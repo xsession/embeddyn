@@ -24,6 +24,7 @@ import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -94,12 +95,56 @@ def _name(value: Any, fallback: str) -> str:
     return re.sub(r"[^\w.:+\-\[\]]+", "_", str(value or "")).strip("_") or fallback
 
 
-def netlist(graph: dict[str, Any]) -> dict[str, Any]:
+def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     """The Lab schematic as RouteCore's neutral netlist: a component per part, a pin per port, a wire per wire.
 
     Inputs sit on the west side and outputs on the east, as on the schematic; positions are kept. Buses and their
     pins are left out: a bus is a medium of the simulation, its cable is drawn in RouteCore.
+
+    A board with ``connectors`` in its board.yaml (partsbom.py) gets a plug per connector: the mating housing chosen in
+    the Harness workspace (``extra.metadata.harness.connectors["node/J1"]``: mate, contact, wire, length_mm), else
+    the first the catalogue lists. The ports a connector carries move onto the plug's pins, so the wires run from the
+    plug, with the chosen wire part and cut length. ``parts`` gives the catalogue's records by MPN (for the plug's
+    maker and contact). Components and wires carry links back to the Lab (``links``).
     """
+    from .. import partsbom
+    parts = parts or {}
+    project = graph.get("path") or ""
+    plugs: dict[tuple[str, str], tuple[str, str]] = {}      # (node, port) -> (plug component, pin)
+    plug_components: list[dict[str, Any]] = []
+    wire_parts: dict[str, dict[str, Any]] = {}              # plug component -> {part, length_mm, gauge_awg}
+    for connector in partsbom.board_connectors(graph):
+        pick = connector["pick"]
+        header = parts.get(connector["mpn"]) or {}
+        mate = str(pick.get("mate") or (header.get("mates") or [""])[0] or "")
+        mate_part = parts.get(mate) or {}
+        contact = str(pick.get("contact") or (mate_part.get("contacts") or [""])[0] or "")
+        plug_id = _name(f"P_{connector['node']}_{connector['id']}", "P")
+        pins = []
+        for pin in connector["pins"]:
+            pins.append({"id": _name(pin["pin"], "1"), "label": pin["pin"], "function": pin["signal"], "side": "east",
+                         "class": "passive"})
+            if pin["port"]:
+                plugs[(connector["node"], pin["port"])] = (plug_id, _name(pin["pin"], "1"))
+        links = [partsbom.link("Schematic", ws="design", node=connector["node"], project=project),
+                 partsbom.link("Board connector", ws="harness", node=connector["node"], connector=connector["id"]),
+                 *([partsbom.link("Board editor", board=connector["board"])] if connector.get("board") else [])]
+        plug_components.append({"id": plug_id, "designator": f"P{connector['id'].lstrip('J') or ''}_{connector['node']}"[:24],
+                                "kind": "connector", "title": f"{mate or 'plug'} → {connector['id']}",
+                                "subtitle": f"{connector['node']} {connector['id']} {connector['label']}".strip(),
+                                "manufacturer": mate_part.get("manufacturer") or connector["manufacturer"] if mate else "",
+                                "mpn": mate, "description": mate_part.get("description") or f"mates {connector['mpn']}",
+                                **({"contact": contact} if contact else {}), "links": links,
+                                "source": {"app": "embeddyn", "node": connector["node"], "connector": connector["id"],
+                                           "header": connector["mpn"]},
+                                "pins": pins})
+        wire = parts.get(str(pick.get("wire") or "")) or {}
+        if pick.get("wire") or pick.get("length_mm"):
+            wire_parts[plug_id] = {"part": {k: v for k, v in {"mpn": wire.get("mpn") or pick.get("wire"),
+                                                            "manufacturer": wire.get("manufacturer"),
+                                                            "description": wire.get("description")}.items() if v},
+                                   "length_mm": float(pick.get("length_mm") or 0),
+                                   "gauge_awg": (wire.get("specs") or {}).get("awg")}
     kinds = {"instance": "device", "terminal": "terminal-point", "source": "passive", "instrument": "passive",
              "component": "custom"}
     components: list[dict[str, Any]] = []
@@ -110,6 +155,9 @@ def netlist(graph: dict[str, Any]) -> dict[str, Any]:
         pins = []
         for port in node.get("ports") or []:
             pin = _name(port.get("name"), f"p{len(pins) + 1}")
+            if (node["id"], str(port.get("name"))) in plugs:          # carried by a board connector: on its plug
+                known[(node["id"], str(port.get("name")))] = "@" + "|".join(plugs[(node["id"], str(port.get("name")))])
+                continue
             if (node["id"], str(port.get("name"))) in known or any(p["id"] == pin for p in pins):
                 continue
             output = port.get("direction") == "out"
@@ -120,12 +168,18 @@ def netlist(graph: dict[str, Any]) -> dict[str, Any]:
         if not pins:
             continue
         spec = node.get("spec") or {}
+        node_links = [{"label": "Schematic", "app": "embeddyn", "ws": "design", "node": str(node["id"]), "project": project}]
         subtitle = str(spec.get("domain") or node.get("part") or node.get("kind") or "")
         components.append({"id": _name(node["id"], f"N{len(components) + 1}"), "designator": str(node["id"])[:24],
                            "kind": kinds.get(str(node.get("kind")), "device"),
                            "title": str(node.get("label") or node["id"]), "subtitle": subtitle,
                            "x": round(float(node.get("x", 0.0)) * 1.6, 1), "y": round(float(node.get("y", 0.0)) * 1.6, 1),
-                           "pins": pins})
+                           "links": node_links, "bom": False, "pins": pins})
+    for index, plug in enumerate(plug_components):
+        owner = next((c for c in components if c["id"] == _name(plug["source"]["node"], "")), None)
+        plug["x"] = (owner["x"] + 300) if owner else 120 + index * 40
+        plug["y"] = (owner["y"] + index * 160) if owner else 100 + index * 160
+        components.append(plug)
     wires: list[dict[str, Any]] = []
     for wire in graph.get("wires") or []:
         ends = []
@@ -134,10 +188,18 @@ def netlist(graph: dict[str, Any]) -> dict[str, Any]:
             pin = known.get((str(end.get("node")), str(end.get("port"))))
             if pin is None:
                 break
-            ends.append({"component": _name(end.get("node"), ""), "pin": pin})
+            if pin.startswith("@"):                                   # a port on a board connector's plug
+                component, pin = pin[1:].split("|", 1)
+                ends.append({"component": component, "pin": pin})
+            else:
+                ends.append({"component": _name(end.get("node"), ""), "pin": pin})
         if len(ends) == 2:
-            wires.append({"id": f"W{len(wires) + 1}", "from": ends[0], "to": ends[1],
-                          "label": str(wire.get("signal") or wire.get("source", {}).get("port") or "")})
+            item: dict[str, Any] = {"id": f"W{len(wires) + 1}", "from": ends[0], "to": ends[1],
+                                    "label": str(wire.get("signal") or wire.get("source", {}).get("port") or "")}
+            chosen = wire_parts.get(ends[0]["component"]) or wire_parts.get(ends[1]["component"])
+            if chosen:
+                item.update({k: v for k, v in chosen.items() if v})
+            wires.append(item)
     return {"name": str(graph.get("name") or "untitled"), "source": "embeddyn Lab",
             "description": str(graph.get("description") or "From the embeddyn Lab schematic."),
             "components": components, "wires": wires}
@@ -222,10 +284,10 @@ class HarnessStudio:
             self.stop()
             raise TimeoutError(f"RouteCore did not answer within {timeout:.0f} s")
 
-    def _call(self, path: str, body: dict[str, Any] | None = None, timeout: float = 30.0) -> Any:
+    def _call(self, path: str, body: dict[str, Any] | None = None, timeout: float = 30.0, method: str | None = None) -> Any:
         if not self.running():
             raise RuntimeError("RouteCore is not running: press Start in the Harness workspace")
-        request = urllib.request.Request(f"{self.url}api/{path}", method="POST" if body is not None else "GET",
+        request = urllib.request.Request(f"{self.url}api/{path}", method=method or ("POST" if body is not None else "GET"),
                                          data=json.dumps(body).encode() if body is not None else None,
                                          headers={"content-type": "application/json"})
         try:
@@ -238,6 +300,121 @@ class HarnessStudio:
                 message = str(error)
             raise RuntimeError(f"RouteCore: {message}") from error
 
+    def _text(self, path: str, timeout: float = 30.0) -> str:
+        if not self.running():
+            raise RuntimeError("RouteCore is not running: press Start in the Harness workspace")
+        with urllib.request.urlopen(f"{self.url}api/{path}", timeout=timeout) as response:
+            return response.read().decode("utf-8")
+
+    def ensure(self) -> None:
+        """Start the studio when it is not running (the parts store and the BOM live in it)."""
+        if not self.running():
+            self.start()
+
+    def _with_href(self, value: Any) -> Any:
+        """Give every Lab link (app "embeddyn") an address of the Lab: ``/?link=<the link>#open=<project>``, so it
+        works from a RouteCore window of its own, or a CSV, too. In the frame the Lab opens the link in place."""
+        origin = self.embedders[0] if self.embedders else ""
+        if isinstance(value, list):
+            return [self._with_href(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        out = {key: self._with_href(item) for key, item in value.items()}
+        if origin and out.get("app") == "embeddyn" and "label" in out and "href" not in out:
+            target = {k: v for k, v in out.items() if k not in {"label", "href"}}
+            out["href"] = (f"{origin}/?{urllib.parse.urlencode({'link': json.dumps(target, separators=(',', ':'))})}"
+                           + (f"#open={urllib.parse.quote(str(out['project']))}" if out.get("project") else ""))
+        return out
+
+    @staticmethod
+    def _quote(value: str) -> str:
+        return urllib.parse.quote(str(value), safe="")
+
+    # -- parts store and BOM (RouteCore's /api/parts and /api/bom) ----------------------------------------------------
+
+    def parts(self, query: dict[str, Any]) -> list[dict[str, Any]]:
+        self.ensure()
+        keep = {k: str(v) for k, v in query.items() if k in {"q", "kind", "family", "mates", "pins", "source", "limit"} and v not in (None, "")}
+        return self._call("parts" + (f"?{urllib.parse.urlencode(keep)}" if keep else ""))
+
+    def part(self, id_or_mpn: str) -> dict[str, Any] | None:
+        self.ensure()
+        try:
+            return self._call(f"parts/{self._quote(id_or_mpn)}")
+        except RuntimeError:
+            return None
+
+    def _catalogue_for(self, graph: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        """The store's records of every MPN the project's board connectors and their picks name."""
+        from .. import partsbom
+        wanted: set[str] = set()
+        for connector in partsbom.board_connectors(graph):
+            wanted.add(connector["mpn"])
+            wanted.update(str(connector["pick"].get(k) or "") for k in ("mate", "contact", "wire"))
+        found = {}
+        for mpn in sorted(m for m in wanted if m):
+            part = self.part(mpn)
+            if part:
+                found[mpn] = part
+                for mate in part.get("mateParts") or []:
+                    found.setdefault(mate["mpn"], self.part(mate["mpn"]) or mate)
+        return found
+
+    def plan(self, graph: dict[str, Any]) -> dict[str, Any]:
+        """The board connectors of a project with what can plug into each: the mating housings, their crimp contacts,
+        and the wires and cables whose gauge the contact takes. The Harness workspace's Connectors panel shows it."""
+        from .. import partsbom
+        self.ensure()
+        catalogue = self._catalogue_for(graph)
+        wires = self.parts({"kind": "wire,cable", "limit": 500})
+        rows = []
+        for connector in partsbom.board_connectors(graph):
+            header = catalogue.get(connector["mpn"])
+            mates = [catalogue.get(m["mpn"]) or m for m in (header or {}).get("mateParts") or []]
+            mate = catalogue.get(str(connector["pick"].get("mate") or "")) or (mates[0] if mates else None)
+            contacts = (mate or {}).get("contactParts") or []
+            awg = [(c.get("specs") or {}) for c in contacts]
+            lo = min((a.get("awgMin") or 99 for a in awg), default=None)      # AWG numbers: bigger is thinner
+            hi = max((a.get("awgMax") or 0 for a in awg), default=None)
+            fit = [w for w in wires if lo is None or not awg or hi <= (w.get("specs") or {}).get("awg", 0) <= lo]
+            rows.append({**connector, "header": header, "mates": mates, "contacts": contacts, "wires": fit,
+                         "known": header is not None})
+        return {"connectors": rows, "running": self.running(), "url": self.url}
+
+    def bom(self, graph: dict[str, Any], harness: bool = True) -> dict[str, Any]:
+        """Send the project's BOM lines (origin ``embeddyn``) to the store, add the harness's lines when the project
+        open in RouteCore is this project's harness, and return the whole BOM of the assembly."""
+        from .. import partsbom
+        self.ensure()
+        collected = partsbom.collect(graph)
+        assembly = collected["assembly"]
+        self._call(f"bom/{self._quote(assembly)}", {"origin": "embeddyn", "title": collected["title"],
+                                                     "links": self._with_href(collected["links"]),
+                                                     "lines": self._with_href(collected["lines"])}, method="PUT")
+        synced = False
+        if harness:
+            try:
+                open_name = str(self._call("project/workspace").get("meta", {}).get("name") or "")
+            except RuntimeError:
+                open_name = ""
+            if open_name and open_name == assembly:
+                self._call(f"bom/{self._quote(assembly)}/harness", {"title": collected["title"]})
+                synced = True
+        result = self._call(f"bom/{self._quote(assembly)}")
+        return {**result, "harness": synced, "csv": f"bom/{self._quote(assembly)}.csv"}
+
+    def get_bom(self, assembly: str, q: str = "") -> dict[str, Any]:
+        self.ensure()
+        return self._call(f"bom/{self._quote(assembly)}" + (f"?{urllib.parse.urlencode({'q': q})}" if q else ""))
+
+    def bom_csv(self, assembly: str) -> str:
+        self.ensure()
+        return self._text(f"bom/{self._quote(assembly)}.csv")
+
+    def assemblies(self) -> list[dict[str, Any]]:
+        self.ensure()
+        return self._call("bom")
+
     def export(self, graph: dict[str, Any], replace: bool = False) -> dict[str, Any]:
         """Make a RouteCore project of the Lab schematic and open it in the studio (started when it is not running).
 
@@ -248,9 +425,14 @@ class HarnessStudio:
         if path is None or not (path / IMPORTER).is_file():
             raise FileNotFoundError("this RouteCore has no netlist importer (scripts/import-netlist.mjs): update "
                                     "externals/route_core")
-        description = netlist(graph)
-        if not description["components"]:
+        from .. import partsbom
+        if not netlist(graph)["components"]:
             raise ValueError("the schematic has no parts with pins to make a harness of")
+        catalogue: dict[str, dict[str, Any]] = {}
+        if partsbom.board_connectors(graph):            # the catalogue's records of the board connectors and picks
+            self.ensure()
+            catalogue = self._catalogue_for(graph)
+        description = self._with_href(netlist(graph, catalogue))
         folder = data_dir() / "projects"
         folder.mkdir(parents=True, exist_ok=True)
         target = folder / f"{_name(description['name'], 'untitled').lower()}.routecore"
@@ -269,8 +451,13 @@ class HarnessStudio:
             self._call("projects/open", {"path": str(target)})
         else:
             self.start(project=target)
+        try:                                            # the BOM of the assembly follows the new harness
+            self.bom(graph)
+        except (RuntimeError, OSError, ValueError) as error:
+            self.log.append(f"BOM: {error}")
         return {**self.status(), "file": str(target), "netlist": str(source), "components": report["components"],
-                "wires": report["wires"], "warnings": report.get("warnings") or []}
+                "wires": report["wires"], "warnings": report.get("warnings") or [],
+                "plugs": sum(1 for c in description["components"] if c.get("source"))}
 
     def _pump(self, process: subprocess.Popen) -> None:
         for line in process.stdout or []:

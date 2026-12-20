@@ -172,7 +172,7 @@ class LabRuntime:
                 self.server.server_close()
                 self.server = None
                 self.thread = None
-            from embeddyn.mechatronics.gui.server import serve
+            from embeddyn.mechatronics.gui.server import autostart_enabled, serve
 
             server = serve(None, self.host, self.port)
             thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
@@ -181,6 +181,8 @@ class LabRuntime:
             except Exception:
                 server.server_close()
                 raise
+            if autostart_enabled():
+                server.lab_state.autostart_workspace_services(server.server_address[1])
             self.server = server
             self.thread = thread
             return {**self._status_unlocked(), "already_running": False}

@@ -1,7 +1,7 @@
 // embeddyn Lab: the HDL workspace. OpenHDL Designer (externals/openhdl-designer: IP-XACT style components and designs,
 // registers, HDL generation, pin planner, simulation with waves, FPGA build flow) runs as a child process of the Lab
 // (gui/hdl.py) and shows here in a frame.
-import { api, toast } from './store.js';
+import { api, labTheme, themed, toast } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -11,7 +11,7 @@ let listed = false;
 let side = false;           // the setup panel shown while the designer runs
 let chosen = '';            // the saved project the frame opens (the Project list)
 
-const address = (s) => `${s.url}?theme=dark&workspace=${encodeURIComponent($('hdl-view').value)}`
+const address = (s) => `${s.url}?theme=${labTheme()}&workspace=${encodeURIComponent($('hdl-view').value)}`
   + (chosen ? `&project=${encodeURIComponent(chosen)}` : '');
 
 function render() {
@@ -124,7 +124,7 @@ function init() {
     render();
   };
   $('hdl-emulate').onclick = emulate;
-  $('hdl-open').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
+  $('hdl-open').onclick = () => status?.url && window.open(themed(status.url), '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === 'hdl') refresh(); });
   if ($('ws-hdl').classList.contains('active')) refresh();
 }

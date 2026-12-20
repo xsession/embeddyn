@@ -2,7 +2,7 @@
 // openFPGALoader Control Center (externals/openFPGALoader/gui) each run as a child process of the Lab
 // (gui/programmers.py) and show here in a frame. The component catalog opens them with a part chosen:
 // document.dispatchEvent(new CustomEvent('programmer:open', { detail: { tool: 'probe', choice: { target: 'stm32f4x.cfg' } } })).
-import { api, toast } from './store.js';
+import { api, themed, toast } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -18,7 +18,7 @@ function workspace(key) {
     const frame = $(`${key}-frame`);
     if (url && shown !== url) {
       shown = url;
-      frame.src = url;
+      frame.src = themed(url);
     }
     if (!url && shown) {
       shown = '';
@@ -90,8 +90,8 @@ function workspace(key) {
   $(`${key}-stop`).onclick = () => run('stop');
   $(`${key}-check`).onclick = () => refresh(true);
   $(`${key}-side`).onclick = () => { side = !side; render(); };
-  $(`${key}-reload`).onclick = () => { if (shown) $(`${key}-frame`).src = shown; };
-  $(`${key}-open`).onclick = () => shown && window.open(shown, '_blank', 'noopener');
+  $(`${key}-reload`).onclick = () => { if (shown) $(`${key}-frame`).src = themed(shown); };
+  $(`${key}-open`).onclick = () => shown && window.open(themed(shown), '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === key) refresh(); });
   if ($(`ws-${key}`).classList.contains('active')) refresh();
   return { open: (choice) => run('start', { choice }) };

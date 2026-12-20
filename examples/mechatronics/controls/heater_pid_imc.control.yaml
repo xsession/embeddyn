@@ -1,0 +1,14 @@
+# A control design of embeddyn's Control workspace.
+id: heater_pid_imc
+name: Heater, PID tuned by IMC
+text: A slow heater (gain 2 °C per % of power, time constant 60 s, dead time 8 s) with a PID tuned by the moderate IMC rule.
+  The heater cannot cool, so the command stays between 0 and 100 %.
+plant:
+  kind: template
+  template: fopdt
+  parameters: {K: 2.0, tau: 60.0, theta: 8.0}
+  unit: °C
+sample_time: 1.0
+method: zoh
+controller: {kind: pid, tune: moderate, kp: 1.0, ki: 0.02, kd: 0.0, N: 10.0, b: 1.0}
+test: {duration: 400.0, reference: 40.0, reference_at: 0.0, disturbance: -10.0, disturbance_at: 250.0, noise: 0.05, limits: [0, 100]}

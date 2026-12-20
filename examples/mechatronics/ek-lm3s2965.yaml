@@ -1,3 +1,4 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
 name: ek-lm3s2965-kit
 step_seconds: 0.01
 duration_seconds: 3600.0
@@ -10,7 +11,7 @@ instances:
       machine: lm3s2965
       port: auto
       script: renode/devboards/ek_lm3s2965.resc
-      firmware: firmware/devboards/bin/ek_lm3s2965.elf
+      firmware: ek-lm3s2965/firmware/firmware.elf
       board: ek_lm3s2965
       variables:
         quantum: '0.00001'
@@ -87,7 +88,7 @@ instances:
       - name: speaker
         signal: lm3s2965.speaker
         source: sysbus.pwm 1
-        high_pass: 200.0
+        high_pass: 200
         label: speaker (PWM1, PG3)
       can:
         bus: extcan
@@ -95,6 +96,7 @@ instances:
         publish: can
         subscribe: can
         name: lm3s2965
+      firmware_fallback: firmware/devboards/bin/ek_lm3s2965.elf
   lm3s2110:
     domain: firmware
     options:
@@ -150,39 +152,39 @@ signals:
   lm3s2965.speaker:
     domain: firmware
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2965.status:
     domain: firmware
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2965.select:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2965.up:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2965.down:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2965.left:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2965.right:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2965.reset:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2965.debug_out:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   can:
     domain: environment
     kind: event
@@ -195,22 +197,24 @@ signals:
   lm3s2110.status:
     domain: firmware
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2110.up:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2110.down:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2110.reset:
     domain: environment
     unit: ''
-    initial: 0.0
+    initial: 0
   lm3s2110.console:
     domain: firmware
     kind: event
+scheduler:
+  parallel: true
 metadata:
   description: The Luminary Micro / TI EK-LM3S2965 Rev C evaluation board with the firmware read from the real one
     through J-Link (the quickstart maze game), and the kit's small CAN device board at the other end of the cable.
@@ -221,12 +225,21 @@ metadata:
       lm3s2965:
       - 0.0
       - 0.0
-      lm3s2965_status:
-      - 450.0
+      lm3s2110:
       - 0.0
+      - 900.0
       lm3s2965_board:
       - 710.0
       - 160.0
+      lm3s2110_board:
+      - 690.0
+      - 900.0
+      lm3s2965_speaker:
+      - 450.0
+      - 140.0
+      lm3s2965_status:
+      - 450.0
+      - 0.0
       lm3s2965_select:
       - -240.0
       - 0.0
@@ -248,23 +261,14 @@ metadata:
       lm3s2965_debug_out:
       - -240.0
       - 420.0
-      lm3s2965_speaker:
-      - 450.0
-      - 140.0
       lm3s2965_oled:
       - 710.0
       - 0.0
       lm3s2965_console:
       - 450.0
       - 70.0
-      lm3s2110:
-      - 0.0
-      - 900.0
       lm3s2110_status:
       - 430.0
-      - 900.0
-      lm3s2110_board:
-      - 690.0
       - 900.0
       lm3s2110_up:
       - -240.0
@@ -278,6 +282,12 @@ metadata:
       lm3s2110_console:
       - 430.0
       - 970.0
+      bus_lm3s2965_oled:
+      - 1540.0
+      - 40.0
+      bus_can:
+      - 1540.0
+      - 162.0
     nodes:
     - id: lm3s2965_board
       kind: instrument
@@ -286,17 +296,6 @@ metadata:
       icon: board
       settings:
         board: ek_lm3s2965
-      channels:
-        debug_out: lm3s2965.debug_out
-        up: lm3s2965.up
-        left: lm3s2965.left
-        right: lm3s2965.right
-        down: lm3s2965.down
-        reset: lm3s2965.reset
-        select: lm3s2965.select
-        status: lm3s2965.status
-        oled: lm3s2965.oled
-        speaker: lm3s2965.speaker
       ports:
       - name: debug_out
         direction: in
@@ -328,6 +327,17 @@ metadata:
       - name: speaker
         direction: in
         unit: ''
+      channels:
+        debug_out: lm3s2965.debug_out
+        up: lm3s2965.up
+        left: lm3s2965.left
+        right: lm3s2965.right
+        down: lm3s2965.down
+        reset: lm3s2965.reset
+        select: lm3s2965.select
+        status: lm3s2965.status
+        oled: lm3s2965.oled
+        speaker: lm3s2965.speaker
     - id: lm3s2110_board
       kind: instrument
       part: board_panel
@@ -335,11 +345,6 @@ metadata:
       icon: board
       settings:
         board: lm3s2110_can_device
-      channels:
-        status: lm3s2110.status
-        reset: lm3s2110.reset
-        up: lm3s2110.up
-        down: lm3s2110.down
       ports:
       - name: status
         direction: in
@@ -353,6 +358,11 @@ metadata:
       - name: down
         direction: in
         unit: ''
+      channels:
+        status: lm3s2110.status
+        reset: lm3s2110.reset
+        up: lm3s2110.up
+        down: lm3s2110.down
     - id: lm3s2965_speaker
       kind: instrument
       part: speaker
@@ -361,12 +371,12 @@ metadata:
       settings:
         volume: 0.5
         muted: false
-      channels:
-        A: lm3s2965.speaker
       ports:
       - name: A
         direction: in
         unit: ''
+      channels:
+        A: lm3s2965.speaker
     - id: lm3s2965_status
       kind: instrument
       part: led
@@ -375,21 +385,21 @@ metadata:
       settings:
         threshold: 0.05
         color: '#34c759'
-      channels:
-        A: lm3s2965.status
       ports:
       - name: A
         direction: in
         unit: ''
+      channels:
+        A: lm3s2965.status
     - id: lm3s2965_select
       kind: source
       part: switch
       label: 'EK-LM3S2965: select, SW2 (PG4)'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -404,9 +414,9 @@ metadata:
       label: 'EK-LM3S2965: up, SW3 (PF4)'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -421,9 +431,9 @@ metadata:
       label: 'EK-LM3S2965: down, SW4 (PF5)'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -438,9 +448,9 @@ metadata:
       label: 'EK-LM3S2965: left, SW5 (PF6)'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -455,9 +465,9 @@ metadata:
       label: 'EK-LM3S2965: right, SW6 (PF7)'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -472,9 +482,9 @@ metadata:
       label: 'EK-LM3S2965: reset, SW1'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -489,9 +499,9 @@ metadata:
       label: 'EK-LM3S2965: board on the JTAG/SWD header (debug out)'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: false
         unit: ''
       ports:
@@ -507,12 +517,12 @@ metadata:
       icon: lcd
       settings:
         rotate: 0
-      channels:
-        A: lm3s2965.oled
       ports:
       - name: A
         direction: in
         unit: ''
+      channels:
+        A: lm3s2965.oled
     - id: lm3s2965_console
       kind: instrument
       part: serial_monitor
@@ -520,12 +530,12 @@ metadata:
       icon: terminal
       settings:
         line_end: CRLF
-      channels:
-        A: lm3s2965.console
       ports:
       - name: A
         direction: in
         unit: ''
+      channels:
+        A: lm3s2965.console
     - id: lm3s2110_status
       kind: instrument
       part: led
@@ -534,21 +544,21 @@ metadata:
       settings:
         threshold: 0.5
         color: '#34c759'
-      channels:
-        A: lm3s2110.status
       ports:
       - name: A
         direction: in
         unit: ''
+      channels:
+        A: lm3s2110.status
     - id: lm3s2110_up
       kind: source
       part: switch
       label: 'LM3S2110 CAN device board: volume up, SW100 (PF0)'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -563,9 +573,9 @@ metadata:
       label: 'LM3S2110 CAN device board: volume down, SW101 (PF1)'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -580,9 +590,9 @@ metadata:
       label: 'LM3S2110 CAN device board: reset, SW102'
       icon: switch
       settings:
-        'off': 0.0
-        'on': 1.0
-        value: 0.0
+        'off': 0
+        'on': 1
+        value: 0
         momentary: true
         unit: ''
       ports:
@@ -598,11 +608,9 @@ metadata:
       icon: terminal
       settings:
         line_end: CRLF
-      channels:
-        A: lm3s2110.console
       ports:
       - name: A
         direction: in
         unit: ''
-scheduler:
-  parallel: true
+      channels:
+        A: lm3s2110.console

@@ -64,6 +64,7 @@ export function designRows(open) {
 
 // the folder a project is saved in when it belongs to a library
 export function designFolder() {
+  if (lab.settings?.projects_dir) return lab.settings.projects_dir;      // Settings → Projects
   const library = (lab.libraries || []).find((l) => l.default && !l.problem);
   return library ? `${library.path}/designs` : '';
 }

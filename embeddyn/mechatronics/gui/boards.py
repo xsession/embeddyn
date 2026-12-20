@@ -29,6 +29,8 @@ def _folder() -> Path:
 
 
 def status() -> dict[str, Any]:
+    from ..boardkit import displays
+    displays.register()
     return {"boards": library.listing(), "folder": str(library.boards_dir()), "libraries": library_list(), "kinds": [k.as_dict() for k in KINDS.values()],
             "sensors": {name: {"address": row["address"], "buses": row["buses"], "values": list(row["values"])} for name, row in table().items()},
             "platforms": chips.library(), "renode": chips.platforms_root() is not None}

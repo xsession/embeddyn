@@ -1,7 +1,7 @@
 // embeddyn Lab: the Pins workspace. The pin configurator (externals/pin_configurator: pin assignment, devicetree and
 // prj.conf generation, clocks, peripherals, CANopen, FPGA bring-up) runs as a child process of the Lab (gui/pins.py)
 // and shows here in a frame; the side panel says which of its board packages fit the project's dev boards.
-import { api, state as lab, toast } from './store.js';
+import { api, state as lab, themed, toast } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -23,7 +23,7 @@ function render() {
   const frame = $('pins-frame');
   if (s.running && frame.dataset.src !== s.url) {
     frame.dataset.src = s.url;
-    frame.src = s.url;
+    frame.src = themed(s.url);
   }
   if (!s.running && frame.dataset.src) {
     frame.dataset.src = '';
@@ -143,7 +143,7 @@ function init() {
   $('pins-stop').onclick = stop;
   $('pins-check').onclick = () => refresh(true);
   $('pins-reload').onclick = () => { const f = $('pins-frame'); if (f.dataset.src) f.src = f.dataset.src; };
-  $('pins-open').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
+  $('pins-open').onclick = () => status?.url && window.open(themed(status.url), '_blank', 'noopener');
   $('emu-run').onclick = emuSetup;
   $('emu-open').onclick = emuOpenLab;
   for (const type of ['mousedown', 'focus']) $('emu-board').addEventListener(type, emuFill);   // parts may load after Pins opened

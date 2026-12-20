@@ -303,7 +303,43 @@ export function curve(a, b, lift, side = 0) {
 
 // -- what stands beside the board -----------------------------------------------------------------------------------------------
 /** A module on the desk: {bodies pushed, jacks: {pin: [x, y, z]}}. now: {volts, amps, text} for the display. y is the desk. */
+/** A schematic part on the bench (gui/bench.py), in mm: its width and depth by kind and the number of pins. */
+export function benchSize(part) {
+  const n = part.pins?.length || 0, base = { board: [64, 46], plant: [52, 44], device: [34, 26] }[part.type] || [40, 30];
+  return [Math.max(base[0], n * 5.08 + 10), base[1]];
+}
+
+/** A schematic part on the bench: an MCU board, a breakout, a plant or an instrument box, with a pin header in front. */
+function benchBodies(part, x, z, y, out, tag) {
+  const f = frame(out, x, y, z, 0, tag), jacks = {}, [w, d] = benchSize(part), n = part.pins.length;
+  const colour = { board: '#1d5fa8', device: '#1f6b3b', plant: '#4a4f57', instrument: '#d9dbd6', source: '#d9dbd6', bus: '#6b3fa0' }[part.type] || '#555a60';
+  let top;
+  if (part.type === 'board' || part.type === 'device' || part.type === 'bus') {
+    for (const a of [-1, 1]) for (const b of [-1, 1]) f.round(3, 8, [a * (w / 2 - 3), 0, b * (d / 2 - 3)], '#c9ccd0', { mat: 'metal' });
+    f.box([w, 1.6, d], [0, 8, 0], colour, { bevel: 0.0004 });
+    const chip = part.type === 'board' ? 14 : 7;
+    f.box([chip, 1.6, chip], [-w / 2 + chip / 2 + 6, 9.6, -2], '#15161a', { mat: 'gloss' });
+    if (part.type === 'board') { f.box([9, 3.2, 7], [w / 2 - 7, 9.6, -d / 2 + 4.5], '#c9ccd0', { mat: 'metal' }); f.box([4, 1.2, 3], [w / 2 - 18, 9.6, -d / 2 + 4], '#e8e4d6'); }
+    f.face(print([part.ref, part.model || ''], 34, 9, { back: colour, color: '#f2f2ee', size: 3, bold: true }), [chip / 2 + 4, 9.65, -d / 2 + 6], [w / 2 - chip / 2 - 8, 0, 0], [0, 0, 4.5]);
+    top = 9.6;
+  } else {
+    f.box([w, 24, d], [0, 0, 0], colour, { bevel: 0.0014 });
+    if (part.type === 'plant') { f.rod(16, 24, [0, 34, 0], '#7a7f86', { mat: 'metal' }); f.rod(3, 10, [17, 34, 0], '#c9ccd0', { mat: 'metal' }); }
+    else f.box([w * 0.55, 9, 0.6], [-w * 0.15, 11, d / 2], '#0c1410', { mat: 'gloss' });
+    f.face(print([part.ref], 40, 5, { back: colour, color: part.type === 'plant' ? '#f2f2ee' : '#23262a', size: 3.2, bold: true }), [0, 24.05, 0], [w * 0.4, 0, 0], [0, 0, 2.5]);
+    top = 24;
+  }
+  part.pins.forEach((pin, i) => {                    // a pin header along the front edge, one pin for each wired signal
+    const px = (i - (n - 1) / 2) * 5.08, pz = d / 2 - 2.5;
+    f.box([2.54, 2.5, 2.54], [px, top, pz], '#141517');
+    f.box([0.64, 6, 0.64], [px, top, pz], '#d0b060', { mat: 'metal', terminal: `m:${part.id}:${pin.name}` });
+    jacks[pin.name] = [x + px, y + top + 6, z + pz];
+  });
+  return { jacks, top: y + top + (part.type === 'plant' ? 44 : 14) };
+}
+
 export function moduleBodies(part, x, z, y, now, out, tag) {
+  if (part.bench) return benchBodies(part, x, z, y, out, tag);
   const f = frame(out, x, y, z, 0, tag), jacks = {};
   const at = (name, p) => { jacks[name] = [x + p[0], y + p[1], z + p[2]]; };
   if (part.type === 'battery') {

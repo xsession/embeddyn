@@ -34,6 +34,20 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         resolved = project.resolve(options.get(key))
         return str(resolved) if resolved else None
 
+    # `firmware_fallback`: the image to run while `firmware` is not there, e.g. a repository demo in place of an
+    # image read from a real board that is kept out of git
+    firmware = path("firmware")
+    if options.get("firmware_fallback") and not (firmware and Path(firmware).exists()):
+        firmware = path("firmware_fallback")
+
+    if options.get("emulation") and options.get("launch"):
+        # the emulation assigner's (boardkit/emulations.py): its script made again from the file, so an edit to the
+        # platform or its monitor lines counts, and a project opened elsewhere finds one
+        from .boardkit import emulations
+        found = emulations.path_of(str(options["emulation"]))
+        if found is not None:
+            options["script"] = str(emulations.script_path(emulations.read(found)))
+
     variables = dict(options.get("variables", {}))
     if options.get("fpga") and options.get("launch"):
         # an FPGA beside the MCU: compile its model (cached) and hand the library to the board's script
@@ -53,7 +67,7 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         "inline_bindings": list(options.get("inline_bindings", [])),
         "launch": bool(options.get("launch", False)),
         "script": path("script") or (str(project.resolve(cfg.model)) if cfg.model else None),
-        "firmware": path("firmware"),
+        "firmware": firmware,
         "variables": variables,
         "executable": cfg.executable or options.get("executable"),
         "renode_args": options.get("renode_args"),

@@ -5,8 +5,10 @@ maps, registers), HDL and register bank generation, a pin planner, simulation wi
 flow (Yosys, nextpnr), and debug sessions on an emulator or on the physical FPGA. Its built server serves both its API and its page, so the Lab starts it as a child process on
 a free localhost port and shows it in a frame, like the pin configurator. The process stops with the Lab.
 
-Where it comes from: ``$OPENHDL_DESIGNER_HOME``, else the ``externals/openhdl-designer`` submodule of this checkout.
-It has to be built once (``corepack pnpm install && corepack pnpm build`` in that folder). Node: ``$OPENHDL_NODE``,
+Where it comes from: ``$OPENHDL_DESIGNER_HOME``, else a built copy at ``~/.local/share/embeddyn/openhdl-designer``
+(a folder or a link to one: a build outside the checkout, where its thousands of files do no harm), else the
+``externals/openhdl-designer`` submodule of this checkout. It has to be built once (``corepack pnpm install &&
+corepack pnpm build`` in that folder). Node: ``$OPENHDL_NODE``,
 else ``node`` on the path. Projects: ``$OPENHDL_DATA``, else ``~/.local/share/embeddyn/openhdl``. Tools:
 ``$OSS_CAD_SUITE_ROOT`` when set, else what is on the path.
 """
@@ -33,14 +35,18 @@ BUILD = "corepack pnpm install && corepack pnpm build"
 
 
 def home() -> Path | None:
-    """The OpenHDL Designer source tree (built or not)."""
+    """The OpenHDL Designer source tree: the first built one of $OPENHDL_DESIGNER_HOME, a built copy in the data
+    folder (``~/.local/share/embeddyn/openhdl-designer``, a folder or a link to one) and the submodule; else the first
+    one found, built or not, so the Lab can say what it lacks."""
     configured = os.environ.get("OPENHDL_DESIGNER_HOME")
     candidates = [Path(configured).expanduser()] if configured else []
+    candidates.append(Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "embeddyn" / "openhdl-designer")
     candidates.append(Path(__file__).resolve().parents[3] / "externals" / "openhdl-designer")
-    for path in candidates:
-        if (path / "apps" / "server" / "package.json").is_file() and (path / "pnpm-workspace.yaml").is_file():
-            return path.resolve()
-    return None
+    found = [path.resolve() for path in candidates
+             if (path / "apps" / "server" / "package.json").is_file() and (path / "pnpm-workspace.yaml").is_file()]
+    if configured and found and found[0] == Path(configured).expanduser().resolve():
+        return found[0]                                  # asked for by name: that one, built or not
+    return next((path for path in found if (path / SERVER).is_file() and (path / PAGE).is_file()), found[0] if found else None)
 
 
 def node() -> str | None:

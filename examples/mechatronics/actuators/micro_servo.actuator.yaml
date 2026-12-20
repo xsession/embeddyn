@@ -1,0 +1,21 @@
+id: micro_servo
+name: Micro servo (SG90 class)
+text: Typical values of a 9 g hobby servo at 5 V; change them to your own part's datasheet.
+drive:
+  kind: servo
+  options: {}
+motion:
+  type: rotary
+  mode: servo
+  voltage: 5.0
+  no_load_speed: 83.0
+  stall_effort: 0.18
+  stall_current: 0.65
+  inertia: 2.0e-05
+  friction: 0.0002
+  limits: [-90.0, 90.0]
+body: {size: [22.5, 12.0, 22.7], color: '#1f5fbf', shaft: 4.8}
+pins:
+- {name: GND, to: [ground], color: brown}
+- {name: V+, to: [power], color: red}
+- {name: PWM, to: [drive.pin], color: orange}

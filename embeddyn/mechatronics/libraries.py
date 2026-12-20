@@ -385,7 +385,7 @@ def _copy_part(source: Path, library: Library, overwrite: bool) -> Path:
     return target
 
 
-_FILES = ("firmware", "script", "bindings", "netlist", "circuit", "world", "plant", "model_path", "map", "elf")
+_FILES = ("firmware", "firmware_fallback", "script", "bindings", "netlist", "circuit", "world", "plant", "model_path", "map", "elf")
 
 
 def _copy_design(source: Path, library: Library, overwrite: bool) -> Path:

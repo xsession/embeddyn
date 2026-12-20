@@ -32,6 +32,7 @@ import yaml
 from ..devboards import DevBoard, extras_text, script_text
 from .. import libraries
 from . import chips
+from . import displays
 from .kinds import KINDS, PartError, PartView, Wiring
 
 FILE = "board.yaml"
@@ -75,14 +76,14 @@ def dump(raw: dict[str, Any]) -> str:
     """The board file's text, with one line per part."""
     order = ("id", "name", "mcu", "platform", "console", "size", "color", "photo", "firmware", "notes")
     head = {key: raw[key] for key in order if raw.get(key) not in (None, "", [])}
-    rest = {key: value for key, value in raw.items() if key not in order and key not in ("parts", "drawing") and value not in (None, "", [])}
+    rest = {key: value for key, value in raw.items() if key not in order and key not in ("parts", "drawing", "connectors") and value not in (None, "", [])}
 
     def flow(value: Any) -> str:
         return yaml.safe_dump(value, default_flow_style=True, sort_keys=False, width=10_000, allow_unicode=True).strip()
     lines = ["# A board for embeddyn's Lab; the Lab's \"+ Board\" edits it too. Places and sizes are in millimetres from the",
              "# top left corner of the board.", ""]
     lines += [f"{key}: {flow(value).removesuffix('...').strip()}" for key, value in {**head, **rest}.items()]
-    for key in ("parts", "drawing"):
+    for key in ("parts", "drawing", "connectors"):          # connectors: what a harness plugs into (partsbom.py)
         if raw.get(key):
             lines += ["", f"{key}:", *(f"  - {flow(item)}" for item in raw[key])]
     return "\n".join(lines) + "\n"
@@ -91,6 +92,7 @@ def dump(raw: dict[str, Any]) -> str:
 def arrange(raw: dict[str, Any]) -> dict[str, Any]:
     """Give every part a place: the ones without are set in rows on the board, or beside it when the board's own
     parts have theirs (a servo hangs on a cable)."""
+    displays.register()                                  # the display modules, as part kinds
     raw = copy.deepcopy(raw)
     parts = [p for p in raw.get("parts") or [] if isinstance(p, dict) and p.get("kind") in KINDS]
     missing = [p for p in parts if not p.get("at")]
@@ -101,7 +103,7 @@ def arrange(raw: dict[str, Any]) -> dict[str, Any]:
     size_of = lambda p: tuple(p.get("size") or KINDS[p["kind"]].size)          # noqa: E731
     free = [p for p in missing if not (KINDS[p["kind"]].offboard or placed)]
     beside = [p for p in missing if p not in free]
-    order = {"Displays": 0, "Other": 1, "Sensors": 2, "Sound": 3, "Actuators": 4, "Indicators": 5, "Controls": 6}
+    order = {"Displays": 0, "Touch": 0, "Other": 1, "Sensors": 2, "Sound": 3, "Actuators": 4, "Indicators": 5, "Controls": 6}
     free.sort(key=lambda p: order.get(KINDS[p["kind"]].group, 1))
     width = float((raw.get("size") or [80.0, 0])[0])
     width = max([width if raw.get("size") else 80.0, *(size_of(p)[0] + 10 for p in free)])
@@ -155,6 +157,7 @@ def _models(wiring: Wiring) -> tuple[str, dict[str, str]]:
 
 def plain(raw: dict[str, Any]) -> dict[str, Any]:
     """A picture of a board whose chip is not known yet: every part where it sits, as a box."""
+    displays.register()                                  # the display modules, as part kinds
     shapes = list(raw.get("drawing") or [])
     for part in raw.get("parts") or []:
         kind = KINDS.get(part.get("kind"))
@@ -173,6 +176,7 @@ def plain(raw: dict[str, Any]) -> dict[str, Any]:
 
 def build(raw: dict[str, Any], folder: Path) -> Built:
     """The dev board a description stands for. ``folder`` is where its scripts go (and its photo and firmware are)."""
+    displays.register()                                  # the display modules, as part kinds
     raw = arrange(raw)
     findings: list[dict[str, str]] = []
 
@@ -264,6 +268,7 @@ def build(raw: dict[str, Any], folder: Path) -> Built:
     if image is not None and not image.is_file():
         note("warning", f"firmware {raw['firmware']}: no such file; choose one on the board in the Lab")
         image = None
+    shapes = _touch_on_screens(shapes, note)
     width, height = (float(v) for v in raw["size"])
     extent = [(s["x"] + s["w"] / 2, s["y"] + s["h"] / 2) for s in shapes]
     picture = {"name": name, "width": round(max([width, *(x + 2 for x, _ in extent)]), 2),
@@ -293,6 +298,20 @@ def build(raw: dict[str, Any], folder: Path) -> Built:
         can=_can(chip, raw, note), knobs=knobs, taps=tuple(good.taps), models=models, embedded=tuple(sorted(good.peripherals)),
         folder=folder, picture=picture, image=image, sources=tuple(sources))
     return Built(board, findings)
+
+
+def _touch_on_screens(shapes: list[dict[str, Any]], note: Any) -> list[dict[str, Any]]:
+    """A touch panel's mark goes onto the display it lies on: the Lab's clicks on that screen become touches."""
+    screens = [s for s in shapes if s.get("type") == "display"]
+    for touch in [s for s in shapes if s.get("type") == "touch"]:
+        wanted = touch.get("screen") or ""
+        under = [s for s in screens if s.get("part") == wanted] if wanted else screens if len(screens) == 1 else []
+        if under:
+            under[0]["touch"] = touch["signal"]
+        else:
+            note("warning", f"{touch['part']}: which display does it lie on? (its screen option)" if not wanted
+                 else f"{touch['part']}: there is no display {wanted!r}", touch["part"])
+    return [s for s in shapes if s.get("type") != "touch"]
 
 
 def _can(chip: chips.Chip, raw: dict[str, Any], note: Any) -> str:

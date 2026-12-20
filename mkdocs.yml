@@ -101,6 +101,7 @@ nav:
   - Getting started:
       - getting-started/index.md
       - Installation: getting-started/installation.md
+      - Standalone program: getting-started/standalone.md
       - Your first simulation: getting-started/first-simulation.md
       - Core concepts: getting-started/concepts.md
   - Tutorials:

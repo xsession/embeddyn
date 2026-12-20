@@ -13,6 +13,10 @@ class MyPlant:
     def output(self, t, x, u) -> dict[str, float]: ...
 ```
 
+Optional: ``integrate(t, x, h, u) -> x`` replaces the RK4 substep (a model with a stiff part steps it exactly, e.g. a
+coil's current), and a ``step_limit`` attribute (s) caps the substep below ``max_step`` (a model resolving a drive's
+cycles).
+
 Configured as:
 
 ```yaml
@@ -146,10 +150,17 @@ class PythonModelAdapter(SimulatorAdapter):
         if advance is not None:                  # discrete-event plants: timers between the step's ends
             advance(self.time, float(time_seconds), u)
         span = float(time_seconds) - self.time
-        substeps = max(1, math.ceil(span / self.max_step - 1e-9)) if span > 0 else 0
+        limit = min(self.max_step, float(getattr(self.plant, "step_limit", None) or self.max_step))
+        substeps = max(1, math.ceil(span / limit - 1e-9)) if span > 0 else 0
         h = span / substeps if substeps else 0.0
         x, t, f = self.state, self.time, self.plant.derivatives
+        integrate = getattr(self.plant, "integrate", None)
+        integrate = integrate if callable(integrate) else None   # a method; a plant's option of that name is not
         for _ in range(substeps):
+            if integrate is not None:            # the model's own step (a stiff part solved exactly)
+                x = [float(v) for v in integrate(t, x, h, u)]
+                t += h
+                continue
             k1 = f(t, x, u)
             k2 = f(t + h / 2, [a + h / 2 * b for a, b in zip(x, k1)], u)
             k3 = f(t + h / 2, [a + h / 2 * b for a, b in zip(x, k2)], u)

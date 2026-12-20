@@ -199,7 +199,7 @@ def test_function_generator_waveforms():
 
 
 def test_workspace_services_autostart_in_the_background(monkeypatch):
-    from embeddyn.mechatronics.gui import harness, hdl, pins, uidesign
+    from embeddyn.mechatronics.gui import harness, hdl, pins, programmers, uidesign
 
     started = []
 
@@ -220,15 +220,16 @@ def test_workspace_services_autostart_in_the_background(monkeypatch):
     monkeypatch.setattr(hdl, "HdlDesigner", fake("hdl"))
     monkeypatch.setattr(harness, "HarnessStudio", fake("harness"))
     monkeypatch.setattr(uidesign, "UiDesigner", fake("uidesign"))
+    monkeypatch.setattr(programmers, "TOOLS", {"probe": fake("probe"), "loader": fake("loader")})
     server = serve(None, "127.0.0.1", 0)
     try:
         port = server.server_address[1]
         server.lab_state.autostart_workspace_services(port)
         server.lab_state.autostart_workspace_services(port)              # one round only
         deadline = time.monotonic() + 5
-        while (len(started) < 4 or len(server.lab_state.service_log) < 4) and time.monotonic() < deadline:
+        while (len(started) < 6 or len(server.lab_state.service_log) < 6) and time.monotonic() < deadline:
             time.sleep(0.01)
-        assert set(started) == {"pins", "hdl", "harness", "uidesign"}
+        assert set(started) == {"pins", "hdl", "harness", "uidesign", "probe", "loader"}
         origins = [f"http://127.0.0.1:{port}", f"http://localhost:{port}"]
         assert server.lab_state.harness.embedders == origins
         assert server.lab_state.uidesign.embedders == origins

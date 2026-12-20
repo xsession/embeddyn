@@ -24,3 +24,9 @@ parts:
   - {id: beep, kind: speaker, label: Buzzer, pin: PA15, at: [110, 60], size: [11, 11]}
   - {id: valve, kind: servo, label: Valve, pin: PB6}
   - {id: motor, kind: dc_motor, label: Conveyor, pins: {in1: PB1, in2: PB2, enable: PB0}, supply: 12, rpm: 300}
+
+# the board's connectors (part numbers of RouteCore's catalogue; a pin carries one of the board's signals or a net)
+connectors:
+  - {id: J1, label: Valve servo, mpn: B3B-XH-A, manufacturer: JST, pins: {1: valve, 2: 5V, 3: GND}}
+  - {id: J2, label: Conveyor motor, mpn: 43650-0200, manufacturer: Molex, pins: {1: motor, 2: GND}}
+  - {id: J3, label: Remote start/stop, mpn: B4B-PH-K-S, manufacturer: JST, pins: {1: start, 2: stop, 3: GND, 4: 3V3}}

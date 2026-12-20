@@ -1,0 +1,29 @@
+id: tft28_ctp
+name: 2.8 in TFT 240 × 320, capacitive touch
+text: The common 2.8 inch SPI module with an FT6206 touch panel on I2C and the backlight on a pin of its own.
+controller:
+  kind: tft_ili9341
+peripherals:
+  - id: touch
+    kind: touch_ft6206
+    options: {width: 240, height: 320}
+  - id: light
+    kind: led
+    options: {color: white}
+module: {size: [50.0, 86.0], thickness: 1.6, color: "#a3262a"}
+glass: {at: [3.4, 6.0], size: [43.2, 57.6], bezel: 1.2}
+connector: {at: [3.9, 82.0], pitch: 2.54, direction: right, style: pins}
+pins:
+  - {name: VCC, to: power}
+  - {name: GND, to: ground}
+  - {name: CS, to: screen.cs}
+  - {name: RESET, to: nc}
+  - {name: DC, to: screen.dc}
+  - {name: SDI(MOSI), to: screen.bus}
+  - {name: SCK, to: screen.bus}
+  - {name: LED, to: light.pin}
+  - {name: SDO(MISO), to: screen.bus}
+  - {name: CTP_SCL, to: touch.bus}
+  - {name: CTP_SDA, to: touch.bus}
+  - {name: CTP_RST, to: touch.rst}
+  - {name: CTP_INT, to: touch.int}

@@ -388,10 +388,13 @@ def gui_command(
                                         help="Access token every request must carry (generated with --allow-remote)."),
     token_file: Optional[Path] = typer.Option(None, "--token-file", envvar="EMBEDDYN_LAB_TOKEN_FILE", dir_okay=False,
                                               help="Read the token from this file; a generated one is kept there."),
+    services: bool = typer.Option(True, "--services/--no-services",
+                                  help="Start the workspace tools (pin configurator, HDL, harness, UI designer, OpenOCD Studio, "
+                                       "openFPGALoader) with the Lab. Also EMBEDDYN_AUTOSTART_SERVICES=0."),
 ) -> None:
     """Embeddyn Lab: schematic editor, virtual instruments and 3-D view in the browser."""
     import secrets
-    from .gui.server import serve
+    from .gui.server import autostart_enabled, serve
     loopback = host in {"127.0.0.1", "localhost", "::1"}
     if not loopback and not allow_remote:
         raise typer.BadParameter(f"--host {host} exposes the Lab (it runs simulators and tools): add --allow-remote",
@@ -411,6 +414,8 @@ def gui_command(
     if project_file:
         url += f"#open={project_file.resolve()}"
     typer.echo(f"embeddyn Lab on {url}  (Ctrl+C to stop)")
+    if services and autostart_enabled():
+        server.lab_state.autostart_workspace_services(server.server_address[1])
     if open_browser:
         import webbrowser
         webbrowser.open(url)

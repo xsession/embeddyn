@@ -81,6 +81,8 @@
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
   <button data-ws="states" title="States: state machines as a drawing and a linear statechart; checks, simulation, code, live from a run or a board (CHSM)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="8" height="6" rx="1.6"/><rect x="13" y="14.5" width="8" height="6" rx="1.6"/><path d="M7 9.5v8h6M11 6.5h6v8"/><path d="m11.2 15.7 1.8 1.8-1.8 1.8M15.2 12.7l1.8 1.8 1.8-1.8"/></svg></button>
   <button data-ws="uidesign" title="UI: visual designer for operator panels and display screens (Universal UI Designer)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 8h18M7 12h6M7 15h3M16 11v5"/><path d="M9 21h6"/></svg></button>
+  <button data-ws="leds" title="LEDs: effects, palettes, segments, presets and playlists on addressable LED chains (WS2812, SK6812, APA102), live on the project's chains"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17c3-1 4-6 7-6s4 5 6 5 4-4 7-5"/><circle cx="5" cy="7" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="7" r="1.6"/><path d="M5 3v1M12 1.5v1M19 3v1"/></svg></button>
+  <button data-ws="control" title="Control: design a controller for a plant: PID (with IMC tuning), LQR, LQI, pole placement and a Kalman estimator; step response, margins and poles; C code and schematic parts"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3"/><circle cx="7" cy="12" r="2"/><path d="M9 12h3"/><rect x="12" y="9" width="5" height="6" rx="1"/><path d="M17 12h5M19.5 12v6H7v-4"/></svg></button>
   <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
   <button data-ws="settings" title="Settings (Alt+0)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -92,6 +94,9 @@
     <input id="part-search" type="search" placeholder="Search parts…">
     <button id="btn-component" title="Create a custom schematic symbol">＋ Component…</button>
     <button id="btn-board" title="Bring in a development or production board: from KiCad, CubeMX, Renode, a photo or from scratch">＋ Board…</button>
+    <button id="btn-display" title="Describe a display module by hand: its controller chip, touch panel and other parts, connector pins and 3-D model">＋ Display…</button>
+    <button id="btn-actuator" title="Design an actuator from its datasheet values (servo, gearmotor, stepper, linear actuator, solenoid, or a BLDC, synchronous, induction, vibration or ultrasonic motor): a schematic part with its physics, and a board part the firmware drives">＋ Actuator…</button>
+    <button id="btn-emulation" title="Assign a Renode emulation: a chip or board Renode knows (or a .repl / .resc of your own), the firmware it runs, and which pins, analog inputs, variables and consoles are the component's signals: a schematic part">＋ Emulation…</button>
     <div id="part-list"></div>
     <div class="hint">Drag a part onto the schematic. Wire an output pin (right) to an input pin (left).
       Instruments and 3-D bodies only observe signals.</div>
@@ -102,7 +107,7 @@
       <button data-view="schematic" class="active">Schematic</button>
       <button data-view="breadboard" title="Circuits as breadboard prototypes">Breadboard</button>
       <button data-view="scan" title="Read a printed schematic (PDF, PNG, JPEG) into a netlist and import it as a board">Scan</button>
-      <button data-view="scene">3-D view</button>
+      <button data-view="scene" title="The project in 3-D: its boards, breadboard and instruments on the bench; the mechanism, when the project has one">3-D view</button>
       <button data-view="split">Split</button>
       <span class="spacer"></span>
       <span class="sch-tools" title="Large drawings: gather parts in groups that close to one box">
@@ -113,6 +118,8 @@
         <button id="sch-collapse" title="Close every group to one box">Close all</button>
         <button id="sch-expand" title="Open every group">Open all</button>
         <button id="sch-arrange" title="Lay the drawing out again: each group from sources to sinks, groups in rows">Arrange</button>
+        <button id="sch-group" title="Make a group of the selected parts (Ctrl+G). Select with a box on the empty sheet or Shift/Ctrl+click">Group</button>
+        <button id="sch-ungroup" title="Take the selected hand-made groups apart (Ctrl+Shift+G)">Ungroup</button>
         <select id="sch-wires" title="How wires are drawn">
           <option value="square">Wires: square</option><option value="curved">Wires: curved</option>
         </select>
@@ -132,6 +139,7 @@
           <button id="bb-save" title="Save the layout next to the netlist">Save layout</button>
           <button id="bb-export" title="Write the board back as a SPICE netlist">Export .cir</button>
           <button id="bb-3d" title="Build and watch the board in 3-D: drag parts, drag from a hole to draw a jumper; on the empty desk drag to turn, shift-drag to pan, wheel to zoom; F looks at the selected part, H goes home, Space runs">3-D</button>
+          <button id="bb-mech" style="display:none" title="Show the project's mechanism (its scene parts) in 3-D">Mechanism</button>
           <button id="bb-run" title="Simulate the board as it stands; go on building while it runs">▶ Run</button>
           <button id="bb-pause" style="display:none" title="Pause (Space in 3-D)">❚❚</button>
           <select id="bb-rate" style="display:none" title="How fast the circuit's time runs"></select>
@@ -213,7 +221,7 @@
           </div>
         </div>
       </div>
-      <div id="scene-wrap"><canvas id="scene"></canvas>
+      <div id="scene-wrap"><canvas id="scene"></canvas><button id="scene-bench" class="scene-switch" title="Show the bench in 3-D: boards, breadboard and instruments">Bench</button>
         <div class="scene-help">drag: orbit · shift/right-drag: pan · wheel: zoom · double-click: reset</div></div>
     </div>
   </section>
@@ -755,7 +763,7 @@
     <span id="harness-project" class="small" title="The project open in RouteCore"></span>
     <button id="harness-export" disabled title="Make a RouteCore project of the Lab schematic: a component for every part, a pin for every port, a wire for every wire. It opens here; lengths, bundles, routes and parts are then worked out in RouteCore.">⇢ Harness from the schematic</button>
     <span class="spacer"></span>
-    <button id="harness-side" title="Show or hide the setup panel (source, Node, projects folder, process output)">Setup</button>
+    <button id="harness-side" title="Show or hide the side panel: setup, board connectors and the bill of materials">Panel</button>
     <button id="harness-check" title="Look for RouteCore and Node again">Check again</button>
     <button id="harness-start" class="primary" disabled title="Start RouteCore (a child process of the Lab, localhost only)">▶ Start</button>
     <button id="harness-stop" disabled title="Stop RouteCore">■ Stop</button>
@@ -763,9 +771,26 @@
     <button id="harness-open" disabled title="Open it in a browser window of its own">⧉ Window</button>
   </div>
   <div class="pins-body hdl-body harness-body">
-    <aside class="pins-side">
-      <div class="bd-group">Setup</div><div id="harness-setup" class="pins-setup"></div>
-      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="harness-log"></pre></details>
+    <aside class="pins-side harness-side">
+      <div id="harness-tabs" class="harness-tabs">
+        <button data-tab="setup" class="active" title="Where RouteCore and Node are, and the process output">Setup</button>
+        <button data-tab="connectors" title="The board connectors of the open project: pick the real plug, crimp contact, wire and length for each">Connectors</button>
+        <button data-tab="bom" title="Bill of materials: the project's boards, chips and connectors with the harness's plugs, contacts and wire, from RouteCore's parts store">BOM</button>
+      </div>
+      <div id="harness-setup-pane">
+        <div class="bd-group">Setup</div><div id="harness-setup" class="pins-setup"></div>
+        <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="harness-log"></pre></details>
+      </div>
+      <div id="harness-connectors" class="hidden">
+        <div class="bd-group">Board connectors <button id="harness-connectors-reload" class="link" title="Read the board connectors and the catalogue again">⟳</button></div>
+        <div id="harness-connectors-body" class="pins-setup"></div>
+      </div>
+      <div id="harness-bom" class="hidden">
+        <div class="bd-group">Bill of materials <button id="harness-bom-reload" class="link" title="Send the project's parts to RouteCore again and read the BOM">⟳</button>
+          <button id="harness-bom-csv" class="link" title="Download the BOM as CSV (one row per part)">CSV ⤓</button></div>
+        <div class="pins-setup"><input id="harness-bom-search" type="search" placeholder="Search part number, maker, description, reference"></div>
+        <div id="harness-bom-body" class="pins-setup"></div>
+      </div>
     </aside>
     <section class="pins-main">
       <iframe id="harness-frame" title="RouteCore" src="about:blank"></iframe>
@@ -843,6 +868,7 @@
   </div>
   <div class="pins-body hdl-body ui-body">
     <aside class="pins-side">
+      <div id="ui-screen" class="ui-screen hidden" aria-label="The display's screen"></div>
       <div class="bd-group">Setup</div><div id="ui-setup" class="pins-setup"></div>
       <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="ui-log"></pre></details>
     </aside>
@@ -855,6 +881,114 @@
         Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.</div></div>
     </section>
   </div>
+</div>
+<div class="workspace" id="ws-leds" aria-label="LED chains">
+  <div class="ws-toolbar">
+    <b>LEDs</b>
+    <label class="small">Chain <select id="led-chain" title="The chain to light: a catalog part on the schematic (the 3-D view shows the same colours), any chain part of the catalog, or a strip, ring or matrix of your own"></select></label>
+    <span id="led-custom" class="small led-custom hidden">
+      <select id="led-kind" title="Shape"><option value="strip">Strip</option><option value="ring">Ring</option><option value="matrix">Matrix</option></select>
+      <input id="led-count" type="number" min="1" max="1024" title="LEDs">
+    </span>
+    <label class="small">Show <select id="led-mode" title="Effects made here, or the frames the emulated firmware sent to the chain in the latest run">
+      <option value="effect">Effects</option><option value="run">The run's frames</option></select></label>
+    <span class="spacer"></span>
+    <button id="led-power" class="led-power" title="Light on or off">⏻</button>
+    <label class="small" title="Master brightness: all segments">☀ <input id="led-bri" type="range" min="0" max="255"></label>
+    <button id="led-export" title="Write the show (or a playlist) as an Arduino sketch or a C header of frames">Export…</button>
+  </div>
+  <div class="pins-body led-body">
+    <aside class="pins-side led-side">
+      <div id="led-matrix" class="hidden">
+        <div class="bd-group">Matrix <span id="led-mx-where" class="led-tools small"></span></div>
+        <div class="led-row"><span>Panel size</span><input id="led-mx-cols" type="number" min="1" max="128" title="Columns of one panel (LEDs across)"><span class="led-x">×</span><input id="led-mx-rows" type="number" min="1" max="128" title="Rows of one panel (LEDs down)"></div>
+        <div class="led-row" title="How many panels make the matrix: across and down. The data goes out of one panel into the next"><span>Panels</span><input id="led-mx-px" type="number" min="1" max="32" title="Panels across"><span class="led-x">×</span><input id="led-mx-py" type="number" min="1" max="32" title="Panels down"></div>
+        <div class="led-row"><span>LEDs</span><b id="led-mx-count"></b></div>
+        <div id="led-mx-order">
+          <div class="led-sub">Panel order</div>
+          <label class="led-row" title="The panel the data line comes into first"><span>First panel</span><select id="led-mx-pin"></select></label>
+          <label class="led-row" title="Whether the chain of panels runs along the rows or down the columns of panels"><span>Panels run</span><select id="led-mx-pruns"><option value="rows">along the rows</option><option value="columns">down the columns</option></select></label>
+          <label class="led-row" title="Every other line of panels runs back"><span>Zigzag</span><input id="led-mx-pzig" type="checkbox"></label>
+          <div class="led-sub">Wiring inside <button id="led-mx-same" class="led-tools" title="Wire this panel as all the others">Like the others</button></div>
+          <label class="led-row" title="The wiring below is the one of all panels, or of one panel that is mounted otherwise (turned or flipped). A click on a panel in the preview picks it too"><span>Of</span><select id="led-mx-panel"></select></label>
+        </div>
+        <label class="led-row" title="The corner where the data line comes in: LED 0, seen from the LED side"><span>Data in</span><select id="led-mx-in"></select></label>
+        <label class="led-row" title="Whether the chain runs along the rows or down the columns"><span>Runs</span><select id="led-mx-runs"><option value="rows">along the rows</option><option value="columns">down the columns</option></select></label>
+        <label class="led-row" title="Zigzag (serpentine): every other line runs back, as flexible panels are wired. Off: progressive, every line starts on the same side"><span>Zigzag</span><input id="led-mx-zig" type="checkbox"></label>
+        <label class="led-row" title="The corner where the data line goes out, after the last LED (to the next panel or chain). Only the corners this data-in corner can reach are offered"><span>Data out</span><select id="led-mx-out"></select></label>
+      </div>
+      <div id="led-mech" class="hidden">
+        <div class="bd-group">Build <span class="led-tools"><button id="led-mech-scad" title="One module as an OpenSCAD file: the grid with its notches and joint posts, the diffuser and the panel as a reference">Module .scad</button></span></div>
+        <label class="led-row" title="What the preview shows: the LEDs and the data line, the light on the diffuser, or the parts (LEDs, capacitors, grid walls with their notches, joint posts)"><span>Look</span><select id="led-look"><option value="leds">LEDs and wiring</option><option value="diffused">through the diffuser</option><option value="build">parts and joints</option></select></label>
+        <div class="led-row"><span>Pitch mm</span><input id="led-mc-pitch" type="number" min="2" max="100" step="0.1" title="Distance between LED centres"><span>LED</span><select id="led-mc-led" title="LED package"><option>5050</option><option>3535</option><option>2020</option></select></div>
+        <div class="led-sub">Capacitor at each LED</div>
+        <div class="led-row"><span>Size</span><select id="led-mc-caps" title="The decoupling capacitor next to each LED (none: the panel has none)"><option value="none">none</option><option>0402</option><option>0603</option><option>0805</option><option>1206</option></select><select id="led-mc-side" title="Which side of the panel the capacitors are on"><option value="front">LED side</option><option value="back">back</option></select></div>
+        <div class="led-row" title="Where the capacitor's centre is from the LED's centre (x to the right, y down), and whether its long side runs up and down"><span>At x, y</span><input id="led-mc-cx" type="number" step="0.1"><input id="led-mc-cy" type="number" step="0.1"><label title="Long side up and down"><input id="led-mc-turn" type="checkbox">↕</label></div>
+        <div class="led-sub">Diffuser</div>
+        <label class="led-row" title="A sheet in front of the LEDs"><span>Diffuser</span><input id="led-mc-diff" type="checkbox"></label>
+        <div class="led-row" title="Distance from the panel to the sheet, and the sheet's thickness"><span>Gap, sheet</span><input id="led-mc-gap" type="number" min="0" max="200" step="0.5"><input id="led-mc-sheet" type="number" min="0.1" max="20" step="0.1"></div>
+        <label class="led-row"><span>Material</span><select id="led-mc-mat"><option value="opal">opal acrylic</option><option value="frosted">frosted</option><option value="paper">paper / fabric</option><option value="clear">clear</option></select></label>
+        <div class="led-row" title="Walls between the LEDs, as high as the gap: every LED lights its own square. The walls get notches where they pass over a capacitor"><span>Grid walls</span><input id="led-mc-grid" type="checkbox"><input id="led-mc-wall" type="number" min="0.2" step="0.1" title="Wall thickness"><input id="led-mc-clear" type="number" min="0" max="3" step="0.05" title="Clearance around parts"></div>
+        <div class="led-sub">Joints between modules</div>
+        <label class="led-row" title="Posts where the grid walls cross. Screws: into a back frame. Tabs and magnets: on the module edges, into the next module (tab on the right and bottom, slot on the left and top; N and S magnets)"><span>Joints</span><select id="led-mc-joints"><option value="none">none</option><option value="screws">screw posts</option><option value="tabs">tab and slot</option><option value="magnets">magnets</option></select></label>
+        <div class="led-row" title="A post every this many LEDs; the post's diameter; the screw hole or magnet diameter"><span>Every, Ø, hole</span><input id="led-mc-every" type="number" min="1" max="64"><input id="led-mc-boss" type="number" min="0.5" step="0.1"><input id="led-mc-hole" type="number" min="0" step="0.1"></div>
+        <div id="led-mc-optics" class="led-note"></div>
+        <ul id="led-mc-checks"></ul>
+        <div id="led-mc-where" class="led-note"></div>
+      </div>
+      <div class="bd-group">Segments <span class="led-tools"><button id="led-seg-add" title="Split the selected segment in two">Split</button><button id="led-seg-del" title="Remove the selected segment; its LEDs go to its neighbour">Remove</button></span></div>
+      <div id="led-segs"></div>
+      <div class="bd-group">Effect</div>
+      <input id="led-find" type="search" class="led-find" placeholder="Find an effect">
+      <div id="led-effects" class="led-effects"></div>
+      <div class="bd-group">Palette</div>
+      <div class="led-row"><select id="led-pal" title="Effect default: the palette the effect was made for; Colour …: made from the three colours below"></select></div>
+      <div id="led-swatch" class="led-swatch"></div>
+      <div id="led-params"></div>
+      <div class="bd-group">Colours</div>
+      <div class="led-row led-colors"><input id="led-c1" type="color" title="Colour 1"><input id="led-c2" type="color" title="Colour 2 (the background of most effects)"><input id="led-c3" type="color" title="Colour 3"></div>
+      <div id="led-quick" class="led-quick"></div>
+      <div class="led-row"><label title="Run the effect from the last LED of the segment"><input id="led-rev" type="checkbox"> reverse</label>
+        <label title="Show the effect on the first half and mirror it on the second"><input id="led-mir" type="checkbox"> mirror</label></div>
+      <div class="bd-group">Power</div>
+      <label class="led-row" title="Lower the brightness when the estimated current of the chain would pass this (0: no limit)"><span>Limit mA</span><input id="led-limit" type="number" min="0" step="50"></label>
+      <label class="led-row" title="Current of one colour channel at full brightness (WS2812B: about 20 mA)"><span>mA per channel</span><input id="led-ch-ma" type="number" min="1" max="100"></label>
+      <div class="bd-group">Presets</div>
+      <div class="led-row"><input id="led-preset-name" placeholder="Name"><button id="led-preset-save" title="Save the show of this chain under the name (the same name replaces it)">Save</button></div>
+      <div id="led-presets"></div>
+      <div class="bd-group">Playlists</div>
+      <div class="led-row"><input id="led-list-name" placeholder="Name"><button id="led-list-new" title="Make a playlist and edit it">New</button></div>
+      <div id="led-lists"></div>
+    </aside>
+    <section class="pins-main led-main">
+      <canvas id="led-canvas" aria-label="Preview of the chain"></canvas>
+      <div id="led-info" class="led-info"></div>
+    </section>
+  </div>
+</div>
+<div class="workspace" id="ws-control" aria-label="Control design">
+  <div class="ws-toolbar">
+    <b>Control</b>
+    <label class="small">Design <select id="ct-design" title="Your control designs and the examples (controls/*.control.yaml)"></select></label>
+    <button id="ct-new" title="A new design: a DC motor with a PID controller to start from">New</button>
+    <span class="spacer"></span>
+    <span id="ct-state" class="small muted"></span>
+    <button id="ct-code" title="The controller as code: Rust (no_std), TypeScript or C; one call a sample, with its limits and anti-windup">Code…</button>
+    <button id="ct-delete" title="Delete this design (yours only)">Delete</button>
+    <button id="ct-save" title="Save the design: it is then two parts of the schematic, its controller and its plant">Save</button>
+    <button id="ct-schematic" class="primary" title="Save it and put the controller and its plant on the schematic, wired in a loop, with a slider for the reference">Add to the schematic</button>
+  </div>
+  <div class="pins-body ct-body">
+    <aside class="pins-side ct-side" id="ct-side"></aside>
+    <main class="ct-main">
+      <section class="ct-plot" id="ct-step-box"><header>Step response <span class="ct-legend" id="ct-step-legend"></span></header><canvas id="ct-step"></canvas></section>
+      <section class="ct-plot" id="ct-u-box"><header>Command <span class="ct-legend" id="ct-u-legend"></span></header><canvas id="ct-u"></canvas></section>
+      <section class="ct-plot" id="ct-bode-box"><header>Open loop, broken at the plant input <span class="ct-legend" id="ct-bode-legend"></span></header><canvas id="ct-bode"></canvas></section>
+      <section class="ct-plot" id="ct-poles-box"><header>Poles (z plane) <span class="ct-legend" id="ct-poles-legend"></span></header><canvas id="ct-poles"></canvas></section>
+      <section class="ct-report" id="ct-report"></section>
+    </main>
+  </div>
+  <div id="ct-tip" class="ct-tip hidden"></div>
 </div>
 <div class="workspace" id="ws-hdl" aria-label="HDL designer">
   <div class="ws-toolbar">
@@ -903,6 +1037,7 @@
 </div>
 <div class="workspace ws-studio" id="ws-settings" aria-label="Settings">
     <section id="settings" class="panel-view active split-view">
+      <div class="ws-card ls-card" id="labSettings"><h2>Lab settings</h2><p class="note">Loading…</p></div>
       <div class="ws-card">
         <h2>Studio data</h2>
         <div id="healthDetails"></div>
@@ -946,6 +1081,10 @@
 <script type="module" src="/studio.js"></script>
 <script type="module" src="/builder.js"></script>
 <script type="module" src="/boardbuilder.js"></script>
+<script type="module" src="/displaybuilder.js"></script>
+<script type="module" src="/labsettings.js"></script>
+<script type="module" src="/actuatorbuilder.js"></script>
+<script type="module" src="/emulationbuilder.js"></script>
 <script type="module" src="/pins.js"></script>
 <script type="module" src="/hdl.js"></script>
 <script type="module" src="/harness.js"></script>
@@ -953,5 +1092,8 @@
 <script type="module" src="/mechanical.js"></script>
 <script type="module" src="/states.js"></script>
 <script type="module" src="/uidesign.js"></script>
+<script type="module" src="/leds.js"></script>
+<script type="module" src="/control.js"></script>
+<script type="module" src="/panels.js"></script>
 </body>
 </html>

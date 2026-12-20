@@ -1,6 +1,6 @@
 # Deployment
 
-embeddyn deploys one application, the **embeddyn Lab** (the browser GUI with all its workspaces and its API), in six
+embeddyn deploys one application, the **embeddyn Lab** (the browser GUI with all its workspaces and its API), in seven
 ways:
 
 | Way | For | Start |
@@ -8,6 +8,7 @@ ways:
 | [Run from a checkout](#run-from-a-checkout) | developers, trying it out | `./run.sh` / `.\run.bat` |
 | [Install for your user](#installer-scripts) | daily use from a checkout | `./install-linux.sh` / `.\install-windows.bat` |
 | [Desktop app](#desktop-app-electron) | the Lab in its own window, no Python needed | `./starter-electron.sh`, or an installer from a release |
+| [Standalone program](getting-started/standalone.md) | the Lab and the CLI as one program, no Python needed | `python tools/deploy.py build --package` |
 | [VS Code extension](#vs-code-extension) | the Lab in an editor tab, filesystem project opening | `bash build-vscode-extension.sh`, or the `.vsix` from a release |
 | [Server](#server) | a shared machine, a lab PC, remote use | `installers/server/`, the [container](#container) |
 | [Release](#releases) | publishing all of the above | push a `v*` tag |

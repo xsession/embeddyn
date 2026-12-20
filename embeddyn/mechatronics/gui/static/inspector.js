@@ -4,7 +4,7 @@ import { FAULT_PRESETS } from './analyzer.js';
 import { inspectorPanel } from './breadboard.js';
 import { editComponent } from './components.js';
 import { api, data, emit, findNode, formatValue, markDirty, nodeColor, on, signalUnit, state, toast } from './store.js';
-import { groupInfo, revealNode, toggleGroup } from './schematic.js';
+import { deleteSelection, groupInfo, groupSelection, renameGroup, revealNode, selectedNodeIds, toggleGroup, ungroup } from './schematic.js';
 
 const body = document.getElementById('inspector-body');
 
@@ -54,7 +54,36 @@ export function render() {
     const info = groupInfo(sel.id);
     if (info) return groupPanel(info);
   }
+  if (sel?.type === 'many') return manyPanel(sel);
   projectPanel();
+}
+
+// Several parts, wires and groups (a selection box, Shift/Ctrl+click): make a group of them, or delete them.
+function manyPanel(sel) {
+  const parts = selectedNodeIds();
+  const name = h('input', { type: 'text', placeholder: 'Group name', value: '' });
+  const make = () => groupSelection(name.value);
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') make(); });
+  const counts = [parts.length && `${parts.length} part${parts.length === 1 ? '' : 's'}`,
+    sel.wires.length && `${sel.wires.length} wire${sel.wires.length === 1 ? '' : 's'}`,
+    sel.groups.length && `${sel.groups.length} group${sel.groups.length === 1 ? '' : 's'}`].filter(Boolean).join(', ');
+  const hand = sel.groups.filter((id) => groupInfo(id)?.group.hand);
+  body.append(
+    h('h3', {}, 'Selection'),
+    h('div', { class: 'note' }, counts || 'nothing'),
+    parts.length ? field('group name', name) : null,
+    h('div', { class: 'btn-row' },
+      parts.length ? h('button', { class: 'primary', onclick: make, title: 'Ctrl+G' }, 'Make a group') : null,
+      hand.length ? h('button', { onclick: () => hand.forEach(ungroup), title: 'Ctrl+Shift+G' }, `Ungroup ${hand.length === 1 ? '' : hand.length}`.trim()) : null,
+      h('button', { class: 'danger', onclick: () => deleteSelection(), title: 'Delete' }, 'Delete selected')),
+  );
+  if (parts.length) {
+    body.append(h('h4', {}, 'Parts'), h('ul', { class: 'sys-parts' }, parts.map((id) => h('li', {},
+      h('a', { href: '#', title: 'Select only this part', onclick: (e) => { e.preventDefault(); revealNode(id); state.selection = { type: 'node', id }; emit('selection'); emit('graph-changed-soft'); } }, id)))));
+  }
+  body.append(h('div', { class: 'note', style: 'margin-top:8px' },
+    'Drag on the empty sheet to select (left to right: wholly inside; right to left: touching). Shift or Ctrl+click adds or removes. ',
+    'Ctrl+A all, Ctrl+G group, Ctrl+Shift+G ungroup, Delete, Esc. Pan with the middle or right button, or Alt+drag.'));
 }
 
 function projectPanel() {
@@ -88,10 +117,12 @@ function groupPanel(info) {
   const pick = (name) => { revealNode(name); state.selection = { type: 'node', id: name }; emit('selection'); emit('graph-changed-soft'); };
   body.append(
     h('h3', {}, `Group ${group.label}`),
-    h('div', { class: 'note' }, `${group.members.length} parts${group.block ? ', built from block ' + group.block : ''}; `,
+    group.hand ? field('name', input(group.label, (v) => renameGroup(group.id, v || ''))) : null,
+    h('div', { class: 'note' }, `${group.hand ? 'Made by hand: ' : ''}${group.members.length} parts${group.block ? ', built from block ' + group.block : ''}; `,
       `${info.inner} wires inside, ${info.ports.length} signals in or out.`),
     h('div', { class: 'btn-row' },
-      h('button', { onclick: () => toggleGroup(group.id, !info.collapsed) }, info.collapsed ? 'Open the group' : 'Close the group')),
+      h('button', { onclick: () => toggleGroup(group.id, !info.collapsed) }, info.collapsed ? 'Open the group' : 'Close the group'),
+      group.hand ? h('button', { onclick: () => ungroup(group.id), title: 'Ctrl+Shift+G: the parts stay, the group goes' }, 'Ungroup') : null),
     h('h4', {}, 'Parts'),
     h('div', { class: 'note' }, info.lines.join(' · ')),
     h('ul', { class: 'sys-parts' }, group.members.map((name) => h('li', {},
@@ -131,8 +162,35 @@ function systemTree(system) {
   ];
 }
 
+/** The part in the Component builder (Alt+7): a part saved there opens as itself, any other as a new part with its pins. */
+function openInBuilder(node) {
+  document.querySelector('#workspace-bar [data-ws="builder"], [data-ws="builder"]')?.click();
+  document.dispatchEvent(new CustomEvent('builder:node', { detail: node }));
+}
+const builderButton = (node) => h('button', { title: 'Open this part in the Component builder: its pins, parameters and equations', onclick: () => openInBuilder(node) }, 'Component builder…');
+
 function partOfModel(model) {
   return state.parts.find((p) => p.kind === 'instance' && p.template?.model === model);
+}
+
+// A board's connectors (board.yaml) and where they lead: the harness that plugs in (Harness workspace, RouteCore),
+// the board editor, the BOM. harness.js opens the links.
+function boardLinks(node, board) {
+  const open = (link) => document.dispatchEvent(new CustomEvent('harness:open', { detail: { app: 'embeddyn', ...link } }));
+  const list = h('div', { class: 'note' }, 'Reading its connectors…');
+  const row = h('div', { class: 'btn-row' },
+    h('button', { title: 'The board connectors of this project: pick plug, contact, wire and length (Harness workspace)', onclick: () => open({ ws: 'harness', node: node.id }) }, 'Harness connectors'),
+    h('button', { title: 'Bill of materials of the project, with the harness (Harness workspace)', onclick: () => { open({ ws: 'harness', node: node.id }); document.querySelector('#harness-tabs [data-tab="bom"]')?.click(); } }, 'BOM'));
+  body.append(h('h4', {}, 'Connectors'), list, row);
+  api(`harness/connectors?board=${encodeURIComponent(board)}`).then((connectors) => {
+    if (!Array.isArray(connectors) || !connectors.length) {
+      list.textContent = 'No connectors listed for this board (board.yaml: connectors).';
+      return;
+    }
+    list.replaceChildren(h('table', { class: 'kv' }, ...connectors.map((c) => h('tr', {},
+      h('td', {}, c.id), h('td', {}, h('code', {}, c.mpn || '—'), ' ', c.label || ''),
+      h('td', {}, h('button', { class: 'link', title: `The plug on ${c.id} in the harness`, onclick: () => open({ ws: 'harness', node: node.id, connector: c.id }) }, 'harness ⇢'))))));
+  }).catch(() => { list.textContent = ''; });
 }
 
 function instancePanel(node) {
@@ -141,6 +199,10 @@ function instancePanel(node) {
   const options = spec.options;
   body.append(
     h('h3', {}, h('span', { class: 'tag', style: `background:${nodeColor(node)}` }, node.domain), ' ', node.id),
+    node.part?.startsWith('actuatormod_') ? h('div', { class: 'btn-row' },              // an actuator of the designer (parts.py)
+      h('button', { title: 'Open it in the actuator designer: its values, its test run, its wires', onclick: () => document.dispatchEvent(new CustomEvent('actuator-editor', { detail: { id: node.part.slice('actuatormod_'.length) } })) }, 'Edit the actuator')) : '',
+    spec.options?.emulation ? h('div', { class: 'btn-row' },                         // an emulation of the assigner (parts.py)
+      h('button', { title: 'Open it in the emulation assigner: its platform, firmware and signals', onclick: () => document.dispatchEvent(new CustomEvent('emulation-editor', { detail: { id: spec.options.emulation } })) }, 'Edit the emulation')) : '',
     field('label', input(node.label, (v) => { node.label = v || node.id; markDirty(); })),
     field('domain', (() => {
       const s = h('select', {}, ['firmware', 'electrical', 'mechanical', 'thermal', 'environment'].map((d) => h('option', { selected: d === spec.domain }, d)));
@@ -164,13 +226,17 @@ function instancePanel(node) {
       for (const [name, def] of Object.entries(part.parameters)) {
         const current = params[name];
         const el = h('input', { value: current === undefined ? '' : (Array.isArray(current) ? current.join(', ') : current), placeholder: Array.isArray(def) ? def.join(', ') : String(def) });
-        el.onchange = () => {
+        el.onchange = async () => {
           const raw = el.value.trim();
           if (raw === '') delete params[name];
           else if (Array.isArray(def)) params[name] = raw.split(',').map(Number);
           else if (typeof def === 'number') params[name] = raw.startsWith('@') ? raw : Number(raw);
           else params[name] = raw;
           state.dirty = true;
+          // a model whose pins follow its parameters (a motor's drive, an encoder's kind): ask for them again
+          const before = node.ports.map((port) => port.name).join();
+          try { await refreshPorts(node); } catch (error) { toast(error.message, true); return; }
+          if (node.ports.map((port) => port.name).join() !== before) render();
         };
         table.append(h('tr', {}, h('td', {}, name), h('td', {}, el)));
       }
@@ -189,6 +255,7 @@ function instancePanel(node) {
     body.append(h('h4', {}, 'Firmware'), box, row);
     if (part?.category === 'Dev boards') body.append(h('div', { class: 'note' }, part.description));
   }
+  if (options.board) boardLinks(node, options.board);
   body.append(h('h4', {}, 'Options (YAML)'));
   const area = h('textarea', { rows: 9 });
   api('yaml/dump', { value: options }).then((r) => (area.value = r.text));
@@ -207,7 +274,7 @@ function instancePanel(node) {
     table.append(h('tr', {}, h('td', {}, (port.direction === 'in' ? '→ ' : '← ') + port.name),
       h('td', { title: port.label || '' }, port.signal ? `${port.signal}${port.unit ? ' [' + port.unit + ']' : ''}` : h('i', {}, port.direction === 'in' ? 'unconnected (default)' : 'not mapped'))));
   }
-  body.append(table, h('div', { class: 'btn-row' }, h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete part')));
+  body.append(table, h('div', { class: 'btn-row' }, builderButton(node), h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete part')));
 }
 
 function terminalPanel(node) {
@@ -298,7 +365,7 @@ function componentPanel(node) {
     body.append(field(port.name, h('span', {}, `${port.direction === 'in' ? 'Input' : 'Output'}${port.unit ? ' · ' + port.unit : ''}`)));
   }
   body.append(h('div', { class: 'btn-row' },
-    h('button', { onclick: () => editComponent(node) }, 'Edit component…'),
+    h('button', { onclick: () => editComponent(node), title: 'Its name and pins on the schematic' }, 'Edit symbol…'), builderButton(node),
     h('button', { class: 'danger', onclick: () => deleteNode(node.id) }, 'Delete')));
 }
 
@@ -311,6 +378,14 @@ function gadgetPanel(node) {
     field('label', input(node.label, (v) => { node.label = v || node.id; markDirty(); })),
     h('h4', {}, node.kind === 'source' ? 'Output' : 'Channels'),
   );
+  if (node.part?.startsWith('displaymod_')) {        // a display module (parts.py): it is emulated on a board
+    const module = node.settings.module || node.part.slice('displaymod_'.length);
+    body.append(h('div', { class: 'btn-row' },
+      h('button', { class: 'primary', title: 'Choose its board (one of yours, a board Renode knows or a new one) and wire its pins there; the board comes onto the schematic with this screen showing its frames',
+        onclick: async () => { const { openBoardEditor } = await import('./boardbuilder.js'); openBoardEditor('', { add: `display:${module}`, screen: node.id }); } }, 'Put on a board…'),
+      h('button', { title: 'Open the module in the display editor', onclick: () => document.dispatchEvent(new CustomEvent('display-editor', { detail: { id: module } })) }, 'Edit the module')));
+    if (!node.ports[0]?.signal) body.append(h('div', { class: 'note' }, 'Not on a board yet: it shows nothing until a board drives it.'));
+  }
   for (const port of node.ports) {
     if (node.kind === 'source') {
       body.append(field(port.name, h('code', {}, port.signal)));
@@ -334,6 +409,7 @@ function gadgetPanel(node) {
     if (value !== null && typeof value === 'object') continue;
     let el;
     if (key === 'timebase' || key === 'mode' || key === 'layout' || key === 'window') continue;   // set on the instrument card
+    if (key === 'module' && node.part?.startsWith('displaymod_')) continue;                          // which module it is
     if (typeof value === 'boolean') {
       el = h('input', { type: 'checkbox', checked: value });
       el.onchange = () => { node.settings[key] = el.checked; markDirty(); };
@@ -354,7 +430,7 @@ function gadgetPanel(node) {
     body.append(field(key, el));
   }
   if (node.kind === 'scene') body.append(h('div', { class: 'note' }, 'x, z: position on the floor [m]; yaw [deg]. Angles in deg or rad follow the signal unit unless "unit" is set.'));
-  body.append(h('div', { class: 'btn-row' }, h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete')));
+  body.append(h('div', { class: 'btn-row' }, builderButton(node), h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete')));
 }
 
 function wirePanel(wire) {

@@ -66,6 +66,7 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **Mechanical** | SolidCraft (`externals/solidcraft`): parametric 3-D CAD with assemblies and a Multiphysics workspace; designs, their mass and studies, exports for the other engines. See [Mechanical workspace](#mechanical-workspace) |
 | **States** | CHSM (`externals/chsm`): state machines as a drawing and a linear statechart, with checks, simulation, code and a live view of the run. See [States workspace](#states-workspace) |
 | **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
+| **LEDs** | a controller for addressable LED chains (WS2812, SK6812, APA102, SK9822): effects, palettes, segments, presets and playlists, live on the project's chains, the firmware's frames, export as an Arduino sketch. See [LEDs workspace](#leds-workspace) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
 | **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
@@ -166,7 +167,7 @@ panel says what is missing.
 
 | Variable | Default |
 | --- | --- |
-| `OPENHDL_DESIGNER_HOME` | `externals/openhdl-designer` of this checkout |
+| `OPENHDL_DESIGNER_HOME` | a built copy at `~/.local/share/embeddyn/openhdl-designer` (a folder or a link to one), else `externals/openhdl-designer` of this checkout |
 | `OPENHDL_NODE` | `node` from the path |
 | `OPENHDL_DATA` | `~/.local/share/embeddyn/openhdl` (its projects and work folders) |
 | `OSS_CAD_SUITE_ROOT` | none: simulation and the build flow then use the tools on the path |
@@ -205,6 +206,79 @@ The project is `<project name>.routecore` in RouteCore's `projects` folder, next
 (`<project name>.netlist.json`). An existing project is kept unless you confirm: the harness work done in it
 (routes, lengths, parts) would be lost. From there the work is RouteCore's: choose connectors and cables, route,
 bundle, and export.
+
+### Real connectors, cables and the BOM
+
+RouteCore is also the place for real parts. Its **parts store** (the `part` table of its application database, beside
+the libraries) holds a catalogue of real mating families, written for RouteCore from the manufacturers' numbering
+schemes: JST PH, XH, SH (Qwiic / STEMMA QT), GH and VH; Molex PicoBlade, KK 254, Micro-Fit 3.0 (one and two rows) and
+Mini-Fit Jr.; TE Deutsch DT (with wedgelocks); Phoenix Contact MSTB 2,5 5.08 pluggable terminal blocks; Würth WR-PHD
+2.54 pin headers; plus their crimp contacts, Phoenix ferrules, UL1007/UL1015 hook-up wire (Alpha Wire 3050/3051),
+Belden 9841 and 3105A twisted pairs and 3M 3365 flat cable. A connector records its family, pins, rows, pitch,
+gender, board or cable mount, rating, the parts it **mates** with, the **crimp contact** it takes and the wire gauges
+that contact takes, and links its datasheet. Numbers built from a scheme are marked so (`checked: scheme`): check them
+in the datasheet before ordering. The catalogue's connectors and cables are also in RouteCore's Library tab, ready to
+place, and a placed component with a part number shows its mates, contacts, datasheet and where it is used.
+
+**Board connectors.** A board says what is on its edge in its `board.yaml`:
+
+```yaml
+connectors:
+  - {id: J1, label: Valve servo, mpn: B3B-XH-A, manufacturer: JST, pins: {1: valve, 2: 5V, 3: GND}}
+  - {id: J3, label: Remote start/stop, mpn: B4B-PH-K-S, manufacturer: JST, pins: {1: start, 2: stop, 3: GND, 4: 3V3}}
+```
+
+`mpn` is the header on the board; a pin carries one of the board's signals (a part id or a microcontroller pin, as
+in `parts`) or a net such as GND. `examples/mechatronics/boards/motion_panel` has three. The board's inspector on the
+schematic lists them, each with a **harness ⇢** link.
+
+**Side panel.** **Panel** shows it beside RouteCore, with three tabs:
+
+| Tab | What it does |
+|---|---|
+| Setup | where RouteCore and Node are, and the process output |
+| Connectors | every board connector of the open project: the header from the catalogue (family, pitch, pins, datasheet), then **Plug** (the housings that mate with it), **Contact** (the plug's crimp contacts), **Wire** (the wires and cables whose gauge that contact takes) and **Length** per wire. The choices are saved in the project (`metadata.harness.connectors["<node>/<J>"]`) |
+| BOM | the bill of materials of the open project, searchable, with **CSV ⤓** |
+
+**⇢ Harness from the schematic** then gives each board connector a **plug**: a connector component `P_<node>_<J>`
+with the chosen (else the first mating) housing as its part number and the contact, and the ports the connector
+carries move from the board onto the plug's pins, so the wires run from the plug and carry the chosen wire part and
+cut length.
+
+**BOM.** One BOM per Lab project (the assembly, named like the project) in RouteCore's store, from two origins that are
+replaced each on its own:
+
+| Origin | Lines |
+|---|---|
+| `embeddyn` (sent by the Lab) | a dev board of the list as bought; your own board as its PCB, its microcontroller or FPGA (maker from the part number), each part on it (its chip: `chip`, the controller the part kind names such as SSD1306, or `mpn`/`manufacturer` written on the part) and each connector; a display module; any node whose settings or spec carry `bom: {mpn, manufacturer, description, package, quantity}`. Simulation-only nodes are left out |
+| `harness` (made by RouteCore from the open harness of that project) | each component with a part number (not the Lab's own nodes), the crimp contacts of its wired pins, its accessories (DT wedgelocks), and the wire by length per wire part, in metres |
+
+Rows are grouped per part (quantities added, references listed): item, quantity, unit, references, kind, maker, MPN,
+name, description, package, supplier, supplier PN, datasheet, origin. The CSV has the same columns.
+
+**Links, both ways.** Every BOM line and every component the Lab puts into a harness carries links back:
+
+| Link | Opens |
+|---|---|
+| Schematic | the Design workspace with that node selected |
+| Board editor | the board in the "+ Board" editor (own boards) |
+| Harness / harness ⇢ | the Connectors tab at that connector, and its plug selected in RouteCore |
+| Display editor, UI designer | the display module, and the UI workspace (Universal UI Designer) |
+| 3-D | the Mechanical workspace (SolidCraft) |
+| Pins, HDL | the pin configurator (microcontroller boards), the HDL workspace (FPGA boards) |
+| Harness (RouteCore) | the component or wire selected in the RouteCore frame |
+
+In RouteCore a component's or wire's **Links** buttons send the link to the Lab (`postMessage` to the frame's
+parent, `routecore:link`); the Lab selects in RouteCore with `postMessage({type: "embeddyn:select", select:
+"component:P_b1_J1"})` or the studio's address `?select=component:P_b1_J1`.
+
+API (the Lab passes on to RouteCore, which starts when needed): `GET /api/harness/connectors?board=ID` (a board's
+connectors, without RouteCore), `GET /api/harness/parts?q&kind&family&mates&pins`, `GET /api/harness/part?id=MPN`,
+`POST /api/harness/plan` with `{graph}` (connectors with mates, contacts and fitting wires),
+`POST /api/harness/bom` with `{graph}` (send the project's lines, add the harness's, answer the whole BOM),
+`GET /api/harness/bom[?assembly=NAME&q=]`, `GET /api/harness/bom.csv?assembly=NAME`. RouteCore's own:
+`/api/parts`, `/api/parts/{id or MPN}`, `/api/bom`, `/api/bom/{assembly}` (GET, PUT `{origin, lines}`, DELETE),
+`/api/bom/{assembly}.csv`, `POST /api/bom/{assembly}/harness`; described in its `docs/AUTOMATION.md`.
 
 RouteCore needs Node 22.5 or newer (it uses Node's built-in SQLite) and no packages. Its compiled files are in
 the repository; to rebuild them, in its folder:
@@ -341,6 +415,427 @@ system's folder dialog on this computer and only fills the field.
 
 The API: `GET /api/uidesign`, `POST /api/uidesign/start`, `stop` and `open` with `{folder}`. A designer older than
 the one that knows `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the workspace then offers **⧉ Window**.
+
+### Display modules on the schematic
+
+A display module made in **＋ Display…** is a part of its own in the schematic's library, under **Displays**: drop it
+and it shows a screen card. Its controller and pins belong to a microcontroller, so the screen comes alive on a board.
+Select it and press **Put on a board…** (the display editor has the same button, beside Save and on every module):
+choose one of your boards, a board Renode knows or a new one; the board editor opens with the module added. Wire its
+pins there and press **Save and add to the schematic**: the board is placed, and the screen you dropped is wired to
+the board's frames, in place of the display card a board brings along.
+
+### Settings
+
+The Settings workspace (Alt+0) starts with **Lab settings**, kept in `lab-settings.yaml` in the Lab's data folder.
+Empty means the default, which the page shows; ↺ goes back to it.
+
+- **Saving locations:** where projects are started and saved, and the folders of own boards, display modules,
+  actuators, Renode emulations, control designs, Builder parts, LED layouts, datasheets, the board-download and FPGA caches, and the Harness (RouteCore)
+  data.
+- **New projects:** the time step and run length **New** gives a project.
+- **Running:** real time, speed and mock hardware as the toolbar starts, and whether the workspace services start
+  with the Lab.
+- **Tools:** Renode, OpenOCD, GDB, Arm GCC, Node.js, ngspice and Webots.
+
+Most settings are the environment variables embeddyn already reads (`EMBEDDYN_BOARDS_DIR`, `RENODE_BIN` …; hover a
+name to see which). **Save settings** sets them for the running Lab, so the next board, run or tool goes by them; a
+tool or service already running keeps what it had. A variable set before the Lab started wins over the file, and the
+page shows it as set by the environment.
+
+### Renode emulations of your own
+
+**＋ Emulation…** (above the parts list) makes a schematic component out of a Renode emulation. You choose:
+
+- **What Renode runs:** a chip or board of Renode's tree (type to search, e.g. `cpus/st/stm32l476`), a `.repl` of your
+  own (it may `using` Renode's), or a `.resc` script of your own. Plus the machine's name, the quantum and monitor lines
+  run after the platform is loaded.
+- **The firmware:** an `.elf`, `.hex` or `.bin` (a `.bin` with its load address).
+- **The signals**, each a pin of the part:
+
+| What | Where | Direction |
+|---|---|---|
+| digital output | a pin: `PA5`, `P0.13`, or `gpioPortA 5` | out |
+| PWM duty (0..1) | a pin | out |
+| pulse width (s; RC servo, ESC) | a pin, with a timeout | out |
+| digital input (button, switch) | a pin; *inverted* for active low | in |
+| analog input (V) | `adc1 5`, or a pin whose channel is known | in |
+| variable or register, read / written | a variable of the ELF (`speed`, a field as `tm+16`) or an address; its format (`float32`, `int16` …) and scale | out / in |
+| encoder A/B(/Z) pins, hall U/V/W pins | the pins by commas (`PA0, PA1`, a third for the index with *index every*); the signal is the encoder part's count | in |
+| console | a UART: what the firmware prints comes out as events | out |
+
+The right column lists the platform's peripherals and the firmware's global variables: click one to assign it.
+Every signal is checked against the platform file and the ELF as you type: a pin the chip lacks, a variable the
+firmware does not have, a field past the end of its struct, a `.bin` without its address. **Try in Renode** loads the
+platform and firmware in Renode alone, runs half a second and shows the variables' values and the console.
+
+It is saved as `<id>.emulation.yaml` in your `emulations/` folder (or a private library's;
+`$EMBEDDYN_EMULATIONS_DIR`, or Settings → Saving locations). **Add to the schematic** puts it among
+the *Controllers* as `emulation_<id>`: Renode launched with a script made from it, in step with the rest of the project.
+Its inspector has **Edit the emulation**; saving an edit updates the instances already on the schematic. The example
+`examples/mechatronics/emulations/rc_servo_l476.emulation.yaml` assigns the RC-servo firmware's ADC inputs, servo pulse,
+fault LED and setpoint.
+
+### Actuators of your own
+
+**＋ Actuator…** (above the parts list) designs an actuator from its datasheet values: a servo, a DC gearmotor, a
+stepper, a linear actuator, a push-pull solenoid, or one of the [motors](#motors): a BLDC, a synchronous motor (PMSM),
+an induction motor, a vibration motor (ERM or LRA) or an ultrasonic motor. Start from the closest of those and change
+the values:
+
+| Value | Rotary | Linear |
+|---|---|---|
+| no-load speed | rpm | mm/s |
+| stall torque / force | N·m | N |
+| stall current | A | A |
+| inertia / moving mass (what moves, at the output) | kg·m² | kg |
+| friction (viscous) | N·m·s/rad | N·s/m |
+| limits (end stops: a servo's travel, a solenoid's stroke) | ° | mm |
+
+The model is the usual permanent-magnet motor without its inductance (`plants.ActuatorModel`): the stall values at the
+voltage give the winding resistance and torque constant, the no-load speed the back-EMF. *Model* picks what drives
+it: a duty (DC motor), a target position (servo, stepper: whole steps at most at the no-load speed, slipping when the
+load passes the holding torque) or on/off (solenoid, with a return spring). The page runs it as you type: full on, a
+step to ¾ of its travel or pulled in and let go, with its position, speed and current over time and its top speed,
+peak current and settling time.
+
+The motor models are the motors' (`motors.py`), with their parameters worked out from the datasheet values:
+
+| Model | Datasheet values | What is worked out |
+|---|---|---|
+| BLDC | voltage, no-load speed, stall current, pole pairs, phase inductance | back-EMF constant from the no-load speed, phase resistance from the stall current (two phases conduct) |
+| PMSM | DC bus voltage, no-load speed, current limit (peak), pole pairs, phase resistance and inductance | magnet flux from the no-load speed at V/√3 a phase; the FOC loop's current limit |
+| Induction | line voltage, rated frequency, pole pairs, rated speed, torque and current | the equivalent circuit, solved so that the model runs at the rated speed under the rated torque drawing the rated current |
+| ERM | voltage, no-load speed, stall current, eccentric mass and radius, the body it shakes | a small DC motor; the shake m r ω² |
+| LRA | drive (V rms), resonance, Q, coil resistance, moving mass, acceleration (g) in a test body | the coil constant that gives that acceleration at resonance |
+| Ultrasonic | drive (V rms), working frequency, Q, no-load speed, maximum and holding torque | the resonance that puts the working frequency half a bandwidth above the speed's peak, the speed and torque there |
+
+On the schematic a motor actuator is its motor part with those values, its pins its drive's (change the drive in the
+inspector).
+
+It is saved as `<id>.actuator.yaml` in your `actuators/` folder (or a private library's), and used two ways:
+
+- **On the schematic** (**Add to the schematic**, or *Actuators* in the parts list): the model with its values. Inputs
+  `command`, `load` and `supply`; outputs `position`, `speed`, `current`, `effort`, `power`, `at_limit` and
+  `si_position` (rad or m, for the 3-D bodies).
+- **On a board** (**Put on a board…**, or the part kind `actuator:<id>` in the board editor): *Driven by* is the part
+  kind Renode emulates (an RC servo, a DC motor on an H-bridge, a stepper, a relay …). Its options that follow from the
+  values are filled in, such as a servo's range or a motor's supply and rpm. The actuator's wires name the drive's pins.
+  A linear actuator is its motor there, with its speed in rpm.
+
+### Screens of displays (LVGL)
+
+A display on a board (a display module, or a plain controller part such as an ILI9341, ST7789, SSD1306 or SH1106)
+gets its screen designed here and run on the emulated board. In the board editor, select the display and press
+**Design the screen (LVGL)…**:
+
+1. The Lab makes the screen's folder: `screens/<part>` next to a saved board's `board.yaml`, else
+   `<data folder>/screens/<board>/<part>`. It holds `embeddyn-display.json` (size, controller, touch and the wiring
+   taken from the board), the design `screen.astro-ui.json`, and `ui.c` / `ui.h`.
+2. The UI workspace opens the designer on it in display mode: the canvas is the glass at its real size in pixels,
+   and the palette has an **LVGL** group (slider, bar, arc, switch, spinner, LED, roller, dropdown) next to labels,
+   buttons, check boxes and text fields. **Save** writes the design and generates `ui.c` / `ui.h`: `build_ui(parent)`
+   in LVGL 9 calls, with a handle `ui_<name>` for every widget.
+3. The column beside the designer shows **LVGL draws**: the screen compiled with LVGL on this computer and drawn at
+   the panel's size, again after every save. **Build & run on the board** builds the firmware for the board's chip
+   (LVGL, the panel and touch drivers, `ui.c` and any other `.c` file of the folder), runs the board in Renode and
+   shows **On the emulated board**: what its display model shows, pixel for pixel the same picture.
+4. **Use on the board** returns to the board editor with that firmware as the board's firmware; **Try in Renode**
+   runs it and **Save** keeps it with the board, where the board's card in a project shows the screen live and
+   takes touches.
+
+Your own code goes in other `.c` files of the folder: the designer never touches them, and `ui_ready()`, if one of
+them defines it, runs once the screen is built (attach events to the `ui_*` widgets there).
+
+The firmware covers STM32F4 chips with SPI panels (ILI9341, ST7789), I²C OLEDs (SSD1306, SH1106) and the FT6206 /
+CST816 touch controllers for now; for other chips and panels the screen can still be designed and drawn, and the
+column says what is missing. Drawing needs the LVGL sources and `cc`; building needs `arm-none-eabi-gcc` (or
+`ARM_GCC`; without a C library of its own, embeddyn's small one is used) and Renode. LVGL is compiled once per
+setting and kept in `<data folder>/cache/lvgl`.
+
+| Variable | Default |
+|---|---|
+| `EMBEDDYN_LVGL` (or `LVGL_HOME`) | `<data folder>/lvgl`: an LVGL 9 source tree (not shipped with embeddyn) |
+| `ARM_GCC` | `arm-none-eabi-gcc` from the path |
+
+The API: `POST /api/lvgl/design` with `{board, part, files, folder}`, `POST /api/lvgl/screen`, `render` and `run`
+with `{folder}`.
+
+## LEDs workspace
+
+A controller for addressable LED chains, the kind of light show a WS2812 strip, ring or matrix runs on a hobby or
+product board. It lights the chains of the project: the NeoPixel and DotStar parts of the
+[Arduino bench](#arduino-bench) catalog (`CHAINS` in `arduino_parts.py`), the same ones the 3-D view and the bench draw.
+
+| Part of the toolbar | What it does |
+|---|---|
+| **Chain** | a chain part on the schematic (an *Arduino part* whose `component` is a chain), any chain part of the catalog, or a strip, ring or matrix of any size (a matrix's wiring: see *Matrix* below). The LEDs sit where they sit on the part: LED *n* is the primitive with `"px": n` of its 3-D shape, so a ring is a circle and the 8 × 8 matrix a grid |
+| **Show** | *Effects* (made here) or *The run's frames*: what the emulated firmware sent to the chain in the latest run |
+| ⏻ and ☀ | light on or off, master brightness |
+| **Export…** | the show, or a playlist, as firmware (below) |
+
+**Matrix** (shown for a matrix) says how the chain runs through it, seen from the LED side:
+
+| Field | What it sets |
+|---|---|
+| Size | columns × rows; *LEDs* shows how many that makes |
+| Data in | the corner where the data line comes in: LED 0 |
+| Runs | along the rows or down the columns |
+| Zigzag | on: every other line runs back (serpentine, as flexible panels are wired); off: progressive, every line starts on the same side |
+| Data out | the corner where the data line goes out after the last LED, to the next panel. Only corners this *Data in* can reach are offered; choosing one sets *Runs* and *Zigzag* to match |
+
+**Panels**: a large matrix made of several panels in one chain, the data out of one panel wired to the data in of the
+next. Set the panel size and how many panels across × down. The *Panel order* fields then say how the chain goes from
+panel to panel, just as for LEDs in one panel: the *First panel* (corner of the panel grid), *Panels run* along the rows
+or down the columns of panels, *Zigzag* (every other line of panels runs back). All panels are wired alike. A panel
+mounted otherwise (turned or flipped) gets a wiring of its own: pick it in *Wiring inside ▸ Of* (or click it in the
+preview), then set its *Data in*, *Runs*, *Zigzag* or *Data out*. **Like the others** undoes that.
+
+The preview draws the data line through the LEDs, with **DATA IN** and **DATA OUT** at its ends. Panels have an outline
+and their number in the chain (`*`: a wiring of its own). The dashed lines are the wires from one panel's data out to
+the next panel's data in, so a long jump shows up at once. On a matrix part of the schematic the wiring is saved in the
+part's settings, and the inspector shows them too: `cols`, `rows` (of one panel), `data_in`, `runs`, `zigzag`,
+`panels_x`, `panels_y`, `panel_in`, `panel_runs`, `panel_zigzag` and `panel_wiring`. `panel_wiring` names the panels
+wired otherwise by their column and row in the panel grid, counted from 0: `1,0=bottom-right columns zigzag;
+0,1=top-left`. The 3-D view then draws the part at that size, with each LED of the chain where the wiring puts it, so the
+firmware's frames light the right places. Without these settings a part keeps the wiring of its 3-D shape: the
+catalog's 8 × 8 matrix runs along the rows from the top left, progressive. For a catalog part that is not on the
+schematic, and for a matrix of your own (Chain ▸ *Strip, ring or matrix of my own*, Matrix), the wiring is only tried in
+the workspace. The Renode model of the chain (`Parts.WS2812`, `count`) must have as many LEDs as the matrix.
+
+```yaml
+# one 16 x 16 panel, data in at the bottom right, up the columns in zigzag
+settings: {component: neopixel-matrix-8x8, cols: 16, rows: 16, data_in: bottom-right, runs: columns, zigzag: true}
+```
+
+```yaml
+# four 8 x 8 panels in a square, chained in zigzag; the panel at top right is mounted turned round
+settings: {component: neopixel-matrix-8x8, panels_x: 2, panels_y: 2, panel_zigzag: true, panel_wiring: "1,0=bottom-right"}
+```
+
+The 3-D view draws one board per panel. With panels the Renode chain needs all their LEDs: `count` is panel LEDs ×
+panels. Exported sketches play the frames in chain order across all panels.
+
+### Build: capacitors, diffuser and joints
+
+A matrix also gets a **Build** group: the mechanics of one module, the same for every panel of a set. On a schematic
+part they are saved in its settings (the first change writes them all); on a catalog part or a matrix of my own they
+are tried in the workspace only.
+
+| Field | Settings | What it is |
+|-------|----------|------------|
+| Look | – | what the preview shows: *LEDs and wiring*, *through the diffuser* (the light on the sheet, from the frames), or *parts and joints* (LEDs, capacitors, walls with their notches in orange, joint posts, module edges) |
+| Pitch, LED | `pitch`, `led_package` | distance between LED centres (a catalog part's own by default) and the LED package: 5050, 3535, 2020 |
+| Capacitor at each LED | `caps`, `cap_side`, `cap_x`, `cap_y`, `cap_turn` | size (0402 … 1206, or none), LED side or back, where its centre is from the LED's centre (x right, y down; default just below the LED), long side up and down |
+| Diffuser | `diffuser`, `diffuser_gap`, `diffuser_sheet`, `diffuser_material` | a sheet at a distance from the panel, its thickness, and the material: opal acrylic, frosted, paper / fabric, clear |
+| Grid walls | `grid`, `grid_wall`, `clearance` | walls between the LEDs as high as the gap, so every LED lights its own square; wall thickness; clearance around parts |
+| Joints | `joints`, `joint_every`, `boss`, `hole` | posts where the walls cross, every *n* LEDs: **screw posts** (inner crossings, a hole into a back frame), **tab and slot** or **magnets** (on the module edges, half a post on each module: tab on the right and bottom edges, slot on the left and top; N magnets right and bottom, S left and top, so identical modules attract); post and hole / magnet diameter |
+
+The capacitors count in the checks under the fields:
+
+* a wall that passes over a capacitor gets a notch (capacitor + clearance wide and high), and the check says how much wall is left above it;
+* a capacitor that overlaps the LED, or reaches into the next cell, is reported; one taller than the LED shades its cell;
+* the joint posts must clear the LEDs and capacitors of the four cells around them; the check gives the largest post that fits;
+* the diffuser must be higher than the parts under it, and the LED plus clearance must fit between the walls.
+
+The light on the diffuser is worked out from the LEDs' 120° beam and the free height, plus the sheet's own scattering.
+With a grid, the light that hits a white wall comes back evenly over the cell. Under the fields: how much light comes
+through, how even a cell is (min / max with every LED alike), and without a grid, how much of an LED's light falls on its
+neighbours. In the 3-D view the panel gets its capacitors, walls and joint posts. With a diffuser the frames light the
+sheet: one cell per LED with a grid, the full pitch without.
+
+**Module .scad** saves one module as an OpenSCAD file: `grid()` to print, with its notches, posts, holes, tabs, slots and
+magnet pockets; `diffuser()` to cut; and `board()` with the LEDs and capacitors, as a see-through reference. All modules
+of a set are this one part: modules side by side keep the pitch across the seam, and their half walls make one wall.
+
+The side panel edits the selected **segment**: a run of LEDs with its own effect, palette, speed, intensity, opacity and
+three colours. **Split** cuts it in two, **Remove** gives its LEDs to its neighbour; *reverse* runs the effect from the
+segment's last LED, *mirror* shows it on the first half and mirrored on the second. Later segments cover earlier ones by
+their opacity.
+
+* **Effects** (24): solid, blink, breathe, colour wipe, scanner, hue cycle, palette flow, marquee, twinkle, glitter,
+  flames, comet, bouncing dots, confetti, gradient, swell, drift (noise), heartbeat, beacon, and five that use where the
+  LEDs are (marked ◫): plasma, rain, radar sweep, ripples, colour wheel. They run along a strip too. Flames burn up each
+  column of a matrix. *Speed* 128 is an effect's natural pace. *Intensity* sets size, density or trail length, depending
+  on the effect.
+* **Palettes** (15): *Effect default*, three made from the segment's colours, and eleven gradients.
+* **Power**: the current the chain draws at 5 V is estimated from the colours: *mA per channel* at full brightness, about
+  20 mA for a WS2812B, and 1 mA idle per LED. A *Limit* in mA lowers the brightness of the whole chain to stay under it,
+  as a power-supply limiter does. The status line shows the current and says when the limit acts.
+* **Presets** store the show of the chain under a name. **Playlists** play presets one after another, each for some
+  seconds, once or repeated. Both are kept in `leds/leds.json` of the Lab's data folder (`EMBEDDYN_LOCAL_DATA_DIR`;
+  `EMBEDDYN_LEDS_DIR` names another folder), shared by all projects.
+
+While a chain of the schematic is shown with effects, the 3-D view lights that part with the same colours until a run
+sends frames of its own. Open the 3-D view in a window of its own (**Windows ▾**) to see both at once.
+
+*The run's frames* reads the `frame` pin of the chain part: wire it to the frame signal of the board's WS2812 / APA102
+binding, the same signal that colours the part in the 3-D view. The workspace shows the latest frame of the run on the
+chain's layout, with the current it draws. The binding is a `frame` display (`controller: frame`): the chain model is
+the `source` of a `Video.DisplayFrame` in the board's platform, which serves its colours as a picture of *n* × 1 dots.
+
+`examples/mechatronics/neopixel-ring-uno.yaml` has all of it. An Arduino Uno in Renode runs a sketch exported from this
+workspace (`firmware/neopixel-ring-uno/`: colour wheel, comet and flames, 2 s each, Adafruit NeoPixel on D6).
+`Parts.WS2812` decodes the bit stream on PD6, and `renode/neopixel-ring-uno.repl` adds the `DisplayFrame`. The ring in
+the 3-D view and *The run's frames* show what the firmware sends:
+
+```yaml
+displays:
+  - {name: ring, signal: mcu.ring, controller: frame, base: 0xF0000000, period: 0.04}
+```
+
+**Export…** renders the show (or a playlist) at the chosen frame rate and writes it as firmware that plays it:
+
+* an Arduino sketch with Adafruit NeoPixel (WS2812) or Adafruit DotStar (APA102, SK9822, which need a clock pin);
+* an Arduino sketch with FastLED;
+* a C header with the frame table only.
+
+The colours are stored in flash (`PROGMEM`), R G B per LED in chain order, with brightness and the current limit
+applied, so the board shows what the preview showed. An export holds at most 1,200 frames and 256 KiB. On an emulated
+Arduino Uno the exported sketch drives Renode's `Parts.WS2812` with byte for byte the frames of the preview, which the
+tests check.
+
+The effects run in the browser (`gui/static/ledfx.js`, no DOM; `leds.js` is the workspace). The API is
+`GET /api/leds` (presets and playlists), `POST /api/leds/save` with `{presets, playlists}` (checked: unique names,
+playlists name existing presets, 0 to 3,600 s per entry), and `POST /api/leds/export` with
+`{frames, leds, fps, library, chip, pin, clock_pin, name}` (frames as hex), which returns `{file, text}`.
+
+## Control workspace
+
+Designs a sampled controller for a plant and shows what the loop does. The ideas follow Swedish Embedded's control
+library and its DC motor instrument (PID from IMC rules, LQI on a model with an integral state, a predictor-form Kalman
+filter, a firmware loop that reads a reference and writes a command); the code is embeddyn's own (`controlkit.py`, plain
+numpy).
+
+**Plant.** A template (DC motor speed or angle from voltage, mass, spring and damper, first order, first order plus dead
+time, second order, double integrator), a transfer function (numerator and denominator in powers of s), a state space
+(A, B, C, D; one input, one output), one of the [motors](#motors), or one of your rotary actuators: a DC motor made from
+its stall torque, stall current and voltage, with the supply voltage as the command's limit. The motor templates:
+the PMSM's speed from its q voltage with id held at 0 (and its q current loop's plant), a DC motor's or an ERM's speed
+exactly, the LRA's travel from its voltage, and the ultrasonic motor's speed from its frequency about a working point
+above the speed's peak (where it pulls out). A BLDC (six-step, volts in) and an induction motor (V/f, hertz in) are
+*identified* from their full models at an operating point that you set below the motor (a duty, or a frequency, and a
+load torque): the model runs there steadily, its command is stepped a little, and a second-order model with a zero is
+fitted to the speed's mean response, so the commutation and the slip are in it. The report gives the speed there and
+the fit's error (a warning above 5 %); far from that point the loop differs. It is made discrete at the sample time Ts by zero-order hold
+or Tustin. A dead time becomes whole samples of delay.
+
+**Controller.**
+
+| Kind | What you set | How it is made |
+|------|--------------|----------------|
+| PID | Kp, Ki, Kd, the derivative filter N, the setpoint weight b; or IMC tuning (aggressive, moderate, conservative) | `u = Kp(b·r − y) + Ki∫(r − y) − Kd·dy/dt`, the derivative on the measurement, filtered with Td/N. IMC fits a first order plus dead time model to the plant's step (28 % / 63 % points) and uses the Rivera–Morari–Skogestad rules |
+| LQR | a weight Q for each state, R for the command | discrete Riccati equation (doubling algorithm); a static reference gain makes y = r |
+| LQI | Q, a weight for the integral of the error, R | LQR on the model with an integral state: no error left by a constant load |
+| Pole placement | the closed loop's poles in the s plane (mapped to z = e^(s·Ts)) | Ackermann's formula |
+
+LQR, LQI and pole placement measure only the output: a steady-state Kalman filter (process and measurement noise
+variances) estimates the other states. Every controller is one discrete state space from [reference, measurement] to the
+command; the states that integrate hold while the command is at a limit (anti-windup).
+
+**What it shows.** The closed loop's step response and command over time, with a reference step, a load step on the
+plant's input, measurement noise and the command's limits. The plant runs continuously between samples. It also shows
+the open loop, broken at the plant input, as gain and phase over frequency with the phase and gain margins, and the
+plant's and the closed loop's poles in the z plane. The tooltips give each pole's ωn and ζ. The report lists rise and
+settling time, overshoot, the error left, the largest command, how long it was at a limit, the gains, the discrete
+matrices and the checks: an unstable loop, a plant that is not controllable or observable, and a sample time that is
+too slow for the plant.
+
+**Encoder.** The controller can read the output through an encoder (`encoders.py`) instead of exactly:
+
+| Kind | What it gives | Presets |
+|------|---------------|---------|
+| incremental | quadrature A/B (and index Z) counted x1, x2 or x4; a linear scale in metres | 500 and 2048 lines, a gearmotor's 11-pulse hall encoder behind 1:30, a 20 µm linear scale |
+| hall | the three BLDC hall sensors, 6 states an electrical turn | 4 pole pairs |
+| absolute | a single-turn word of 12 to 23 bits, a turn counter, a read latency | 12-bit I2C, 14-bit SPI, 23 + 16-bit BiSS/SSI |
+| sin/cos | analog sin and cos interpolated by an ADC, with offsets, gain mismatch and phase error | 512 periods |
+| resolver | the envelopes through an R/D converter | 1 pole pair |
+
+Any kind can sit behind a gearbox and have eccentricity and noise. A speed loop reads the speed estimate (the encoder
+then measures the output's integral), a position loop the measured position. The speed comes from the position once a
+sample by one of four methods:
+
+- the difference (M method);
+- the time between the last two edges (T method, edges at their exact times, like a capture timer);
+- the difference through a low-pass filter;
+- a tracking observer (PLL).
+
+The step plot draws what the encoder reports next to the true output. The report gives counts a turn, resolution and
+the rms of the reading's error. The checks warn of a speed too coarse at full speed, of edges that alias on the
+co-simulation step, and of a reading that lags more than half a sample. The margins and poles include the encoder: its
+speed estimate (the difference, its filter or the PLL, as states of the plant; the edge period counted as the
+difference) and an absolute encoder's read delay (whole samples). Only the steps of its counts are left to the step
+test. **Add to the schematic** puts the encoder part between the plant and the controller.
+
+**Encoders on the schematic.** The *Sensors* have the encoder of any kind and the presets above, as `MotorEncoder`
+parts:
+
+- inputs: the true `angle` (rad, m for a scale), or `speed` with `integrate` = 1;
+- outputs: the measured `position`, the `speed_estimate` (sampled every `period`), the `count`, and the pins of its
+  kind (A, B, Z; U, V, W; sin, cos; the absolute `word` and `turns`).
+
+Wire a motor's or actuator's angle (`angle`, `si_position`, a drivetrain's) to `angle`. The pins' outputs are the levels
+at the co-simulation step ends: past one edge a step they alias while the count stays right. For emulated firmware, wire
+the `count` to an *encoder A/B(/Z) pins* or *hall U/V/W pins* signal of the [Renode
+emulation](#renode-emulations-of-your-own): the adapter then toggles the pins at every edge inside the step (see
+`docs/reference/renode.md`, *Quadrature encoders*), so a firmware decoding them in interrupts counts every one. Or give
+it the count as a firmware variable. Renode's STM32 timers in this build do not count in encoder mode.
+
+**Saving and using it.** Save writes `controls/<id>.control.yaml` into your folder (Settings → Saving locations → Control
+designs, `$EMBEDDYN_CONTROLS_DIR`), a library's `controls/` folder, or none for the examples in
+`examples/mechatronics/controls`. A saved design is two schematic parts:
+
+- `control_<id>`: the controller, a `DiscreteController` that samples every Ts and holds its command in between, with
+  reference and measured in, command and error out;
+- `controlplant_<id>`: the plant as a `StateSpacePlant`, with input and load in and output out. Its dead time is left
+  out.
+
+**Add to the schematic** places both with a slider for the reference and wires the loop. Saving again updates the
+parts already on the schematic. **Code…** gives the controller in Rust (a module using only `core`, so it works in
+`no_std` firmware: `Controller::new()`, then `step(reference, measurement)` every sample, f32), TypeScript (an ES module
+class, doubles) or C (a C99 header, floats). All three have no allocation, the limits and the anti-windup, and compute
+what the schematic part does. With an encoder, the same file has the encoder's side below it: its position from a
+counter (`from_count`, or `from_timer16` undoing a 16-bit timer's wrap), the hall levels (`from_hall`), the absolute word
+(`from_word`), sin and cos (`from_sincos`, or `from_sincos_counted` with the squared signals' counter at any speed), the
+edge captures for the period method (`edge(time, direction)`), and the speed estimate the step test used, once a sample
+(`sample(now)`). The tests run it in the three languages against the encoder model.
+
+## Motors
+
+The *Motors* group of the parts holds one motor of each kind with its own parameters, and presets of common sizes
+(made-up typical motors, not a maker's data). `motors.py` has the models; parameters in SI (Ω, H, V·s/rad = N·m/A,
+kg·m²), phase currents and voltages as peaks. Every rotary motor gives the shaft's `angle` (rad, for an encoder part),
+`speed` (rad/s), `rpm` and `torque`, and takes a `load` torque. `friction` is viscous, `coulomb` dry friction (it holds
+the shaft below that torque), `drag` a fan's or propeller's.
+
+| Kind | Model | What drives it (`drive`) | Presets |
+|---|---|---|---|
+| Brushed DC | armature L, R, back-EMF; gearbox and efficiency; brush drop | `duty` −1..1 of the `supply` (an H-bridge) | 130 size 3 V, 385 size 12 V, 25 mm gearmotor 34:1, 16 mm coreless |
+| Synchronous (PMSM) | dq frame: Ld, Lq, magnet flux; reluctance torque with Ld ≠ Lq | `inverter`: three duties `a`, `b`, `c` (firmware's FOC or sine PWM); `dq`: `vd`, `vq`; `foc`: `id_ref`, `iq_ref` with a current loop and the voltage limit (`saturated`) | 400 W servo 310 V, 14-pole gimbal, 48 V 2 kW IPM |
+| BLDC | three phases, trapezoidal back-EMF, star point; a floating phase's current dies through the diodes | `six_step`: `duty` and its own halls commutate; `inverter`: duties `a`, `b`, `c` and enables `en_a/b/c`, firmware reads `hall_u/v/w` | 2205 2300 kV drone motor, 42 mm 24 V, 12 V fan |
+| Asynchronous (induction) | stator and rotor fluxes in the stator frame, cage rotor | `grid`: on line at the rated voltage and frequency when `on`; `vf`: the `frequency` (Hz) with V/f and boost; `inverter`: duties `a`, `b`, `c` | 0.75 kW 4-pole 400 V, 0.18 kW 2-pole 230 V, 5.5 kW on a V/f inverter |
+| Vibration | ERM: a DC motor turning an eccentric mass, force m r ω²; LRA: a mass on a spring at its resonance, moved by a coil | ERM: `duty`; LRA: a `voltage`, or with `sine` an `amplitude` and `frequency` | 10 mm coin ERM, cylinder ERM, 175 Hz coin LRA, 150 Hz X-axis LRA |
+| Ultrasonic | travelling-wave piezo: the stator's two modes, softening with the amplitude (the pull-out below the speed's peak, with hysteresis); a straight speed-torque line; held unpowered | `averaged`: `frequency` (higher is slower), `voltage`, `direction`; `cycles`: the two phases resolved cycle by cycle, `frequency`, `voltage`, `phase` (+90° forward, −90° back, 0 standing), a `sine` or `square` `waveform`; `voltages`: the phases' instant voltages `phase_a`, `phase_b` from firmware's bridges | 60 mm 40 kHz, 30 mm 45 kHz |
+
+The vibration motors give the body's acceleration now (`vibration`, g) and its amplitude (`acceleration`). Their coils'
+time constants L/R are a few microseconds, below the co-simulation step: the model steps the current exactly (the
+exponential towards (v − back-EMF)/R, split around the mechanics), so the inductance costs no small step; the brushed
+DC motor does the same. The ultrasonic motor's `averaged` drive settles its wave's envelope to the same softened
+resonance curve that `cycles` resolves (they agree within 3 %); `cycles` and `voltages` take steps of 1/25 of a period,
+which the part sets itself, so they run about a hundred times slower. Its `current` is the piezo's capacitive current
+(rms). The BLDC
+commutation table, which `six_step` uses and firmware driving the `inverter` should: hall sector 0 = (U, V, W) 101 drives
+A+ B−, then 100 A+ C−, 110 B+ C−, 010 B+ A−, 011 C+ A−, 001 C+ B−.
+
+The pins a motor part shows follow its `drive` (and an LRA's). Its co-simulation step is set from its fastest
+electrical time (5 to 20 µs). In the Control workspace, *Plant → From a motor* takes any preset as the plant. The tests
+(`tests/mechatronics/test_motors.py`) check each kind against its ratings, the inverter drive against the dq model, the
+templates and the identified plants against the motors, the exact coil steps, the ultrasonic drives against each
+other, the designer's motors from datasheet values, the python adapter's and the exported FMU's use of a model's own
+step, and a fan with an encoder through the orchestrator.
+
+A python plant may bring its own step: `integrate(t, x, h, u) -> x` replaces the RK4 substep, and `step_limit`
+(seconds) caps the substep below the part's `max_step`. The python adapter and exported FMUs both use them.
 
 ## States workspace
 
@@ -885,6 +1380,32 @@ It opens in the Lab the same way, and running it there gives the same metrics as
 * every path field, including those scripts build, has a Browse button;
 * no script asks for a path through `prompt()`;
 * the `/api/fs` listing filters and sorts as expected, and refuses other sites.
+
+`tests/mechatronics/test_partsbom.py` covers real connectors and the BOM (the Harness workspace):
+
+* board connectors from `board.yaml`, their pins mapped to the board's schematic ports;
+* the project's BOM lines: PCB, microcontroller with its maker, part chips, connectors, links back; simulation nodes left out;
+* plugs in the harness netlist: the chosen housing and contact, the ports moved onto the plug, wire part and length;
+* with the real RouteCore: catalogue search and mates through the Lab, the Connectors plan (mates, contacts, wires
+  the contact takes), the harness with plugs, the merged BOM (contacts per wired pin, wire in metres) and its CSV.
+
+RouteCore's own `tests/parts-bom.test.mjs` checks the catalogue (every connector mates with a part that exists, every
+crimp housing has its contact), the store's search, BOM origins and CSV, and the harness BOM over HTTP.
+
+`tests/mechatronics/test_leds.py` covers the LEDs workspace:
+
+* every effect on a strip, a ring and a matrix, repeatable and moving;
+* the layouts of all chain parts of the catalog;
+* matrix wiring: cells, the data-out corner, the corners a data-in corner can reach, parts rebuilt from settings, and the settings saved with the project;
+* panels chained into a large matrix: panel order, a panel wired otherwise, `panel_wiring` text, a part of 3 × 2 panels;
+* module mechanics: capacitor notches, overlap and shadow checks, joint posts that must clear LEDs and capacitors, mated joints across seams, diffuser light (spot, evenness, crosstalk, grid), the 3-D parts and the `.scad` export;
+* segments, mirror, reverse, brightness, the current limit and playlists;
+* presets and playlists saved and checked;
+* sketches and headers for each library and chip;
+* the HTTP API and the workspace in the page;
+* the `neopixel-ring-uno` example: its sketch is an export of the workspace;
+* with `RENODE_BIN` and arduino-cli: an exported sketch on an emulated Uno shows the preview's frames;
+* with `RENODE_BIN`: a run of the example sends frames of its sketch to the ring.
 
 `tests/mechatronics/test_breadboard.py` covers the breadboard view:
 

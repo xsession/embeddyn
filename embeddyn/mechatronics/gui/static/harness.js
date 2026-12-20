@@ -1,13 +1,26 @@
 // embeddyn Lab: the Harness workspace. RouteCore (externals/route_core: a wiring-harness editor) runs as a child
 // process of the Lab (gui/harness.py) and shows here in a frame. "Harness from the schematic" turns the open Lab
 // project into a RouteCore project.
-import { api, state, toast } from './store.js';
+//
+// RouteCore also keeps the parts store and the BOM (its /api/parts and /api/bom, through the Lab's /api/harness/...):
+// the side panel's Connectors tab picks the real plug, crimp contact, wire and length for each board connector
+// (saved in the project: metadata.harness.connectors), and its BOM tab shows the project's parts with the harness's.
+// Links: a BOM row or a RouteCore component links back to the Lab (openLabLink), and the Lab links into RouteCore
+// (selectInHarness) - both ways without copies of the data.
+import { api, emit, markDirty, on, state, themed, toast } from './store.js';
+import { showWorkspace } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
 let status = null;
 let busy = false;
-let side = false;           // the setup panel shown while RouteCore runs
+let side = false;           // the side panel shown while RouteCore runs
+let tab = 'setup';          // setup | connectors | bom
+let plan = null;            // the open project's board connectors (harness.py plan)
+let bom = null;             // the open project's BOM (harness.py bom)
+let bomQuery = '';
+let focus = '';             // a connector a link asked for: "node/J1"
+let pendingSelect = '';     // a RouteCore entity to select once the frame has loaded: "component:P1"
 
 function render() {
   const s = status;
@@ -26,7 +39,7 @@ function render() {
   const frame = $('harness-frame');
   if (s.running && frame.dataset.src !== s.url) {
     frame.dataset.src = s.url;
-    frame.src = s.url;
+    frame.src = themed(withSelect(s.url));
   }
   if (!s.running && frame.dataset.src) {
     frame.dataset.src = '';
@@ -34,6 +47,12 @@ function render() {
   }
   $('harness-empty').classList.toggle('hidden', s.running);
   document.querySelector('.harness-body').classList.toggle('wide', s.running && !side);
+  document.querySelector('.harness-body').classList.toggle('wider', tab !== 'setup');
+  $('harness-side').classList.toggle('active', side || !s.running);
+  for (const button of document.querySelectorAll('#harness-tabs [data-tab]')) button.classList.toggle('active', button.dataset.tab === tab);
+  $('harness-setup-pane').classList.toggle('hidden', tab !== 'setup');
+  $('harness-connectors').classList.toggle('hidden', tab !== 'connectors');
+  $('harness-bom').classList.toggle('hidden', tab !== 'bom');
   $('harness-setup').innerHTML = `
     <table class="kv">
       <tr><td>Source</td><td><code>${esc(s.path || 'not found')}</code></td></tr>
@@ -47,7 +66,11 @@ function render() {
     ${s.available && s.missing.length ? `<p class="note">RouteCore needs Node 22.5 or newer and its compiled files. To
       rebuild them, in its folder: <code>${esc(s.build)}</code>, then <b>Check again</b>.</p>` : ''}`;
   $('harness-log').textContent = (s.log || []).join('\n');
+  if (tab === 'connectors') renderConnectors();
+  if (tab === 'bom') renderBom();
 }
+
+const withSelect = (url) => (pendingSelect ? `${url}${url.includes('?') ? '&' : '?'}select=${encodeURIComponent(pendingSelect)}` : url);
 
 async function refresh(full = false) {
   try {
@@ -90,8 +113,11 @@ async function fromSchematic() {
       const frame = $('harness-frame');
       frame.dataset.src = '';                        // show the new project even when the address is the same
       toast(`Harness project: ${result.components} components, ${result.wires} wires`
+        + (result.plugs ? `, ${result.plugs} plug${result.plugs === 1 ? '' : 's'} on board connectors` : '')
         + (result.warnings.length ? ` (${result.warnings.length} skipped, see the Lab console)` : ''));
       for (const line of result.warnings) console.warn(`harness: ${line}`);
+      bom = null;
+      if (tab === 'bom') loadBom();
     }
   } catch (error) {
     toast(error.message, true);
@@ -101,16 +127,250 @@ async function fromSchematic() {
   render();
 }
 
+// -- Connectors: the plug, contact, wire and length for each board connector --------------------------------------
+
+const picks = () => {
+  const meta = ((state.graph.extra ||= {}).metadata ||= {});
+  return ((meta.harness ||= {}).connectors ||= {});
+};
+
+async function loadPlan() {
+  if (!state.graph) return;
+  $('harness-connectors-body').innerHTML = '<p class="note">Reading the board connectors and RouteCore\'s catalogue…</p>';
+  try {
+    plan = await api('harness/plan', { graph: state.graph });
+    status = await api('harness');
+  } catch (error) {
+    plan = null;
+    $('harness-connectors-body').innerHTML = `<p class="note danger-text">${esc(error.message)}</p>`;
+    return;
+  }
+  render();
+}
+
+function partLabel(p) {
+  return p ? `${p.mpn}${p.manufacturer ? ` (${p.manufacturer})` : ''}` : '';
+}
+
+function renderConnectors() {
+  const root = $('harness-connectors-body');
+  if (!state.graph) { root.innerHTML = '<p class="note">Open a project first.</p>'; return; }
+  if (!plan) { if (!root.textContent.trim()) loadPlan(); return; }
+  if (!plan.connectors.length) {
+    root.innerHTML = `<p class="note">No board in this project lists connectors. Add them to your board's <code>board.yaml</code>
+      (<code>connectors: - {id: J1, label: CAN, mpn: B4B-PH-K-S, manufacturer: JST, pins: {1: 3V3, 2: CANH, 3: CANL, 4: GND}}</code>,
+      with a header of the catalogue as <code>mpn</code>); then the harness gets a real plug for each.</p>`;
+    return;
+  }
+  root.innerHTML = plan.connectors.map((c) => {
+    const pick = c.pick || {};
+    const mate = c.mates.find((m) => m.mpn === pick.mate) || c.mates[0];
+    const option = (list, chosen, blank) => `${blank ? `<option value="">${esc(blank)}</option>` : ''}${list.map((p) =>
+      `<option value="${esc(p.mpn)}"${p.mpn === chosen ? ' selected' : ''}>${esc(partLabel(p))} – ${esc(p.description || p.name || '')}</option>`).join('')}`;
+    const header = c.header;
+    return `<div class="harness-conn${focus === c.key ? ' focus' : ''}" data-key="${esc(c.key)}">
+      <div class="harness-conn-head"><b>${esc(c.node)} · ${esc(c.id)}</b> <span class="small">${esc(c.label)}</span>
+        <span class="spacer"></span>
+        <button class="link" data-act="plug" title="Show its plug in the harness (RouteCore)">harness ⇢</button>
+        <button class="link" data-act="node" title="Show the board on the schematic">schematic ⇢</button>
+        <button class="link" data-act="board" title="Open the board in the board editor">board ⇢</button></div>
+      <table class="kv">
+        <tr><td>On the board</td><td>${header ? `<code title="${esc(header.description)}">${esc(partLabel(header))}</code>
+          ${header.datasheet ? `<a href="${esc(header.datasheet)}" target="_blank" rel="noopener noreferrer">datasheet</a>` : ''}
+          <span class="small">${esc(header.specs?.family || '')}${header.specs?.pitchMm ? `, ${header.specs.pitchMm} mm` : ''}, ${esc(String(header.specs?.pins || ''))} pins</span>`
+          : `<code>${esc(c.mpn || '—')}</code> <span class="danger-text">not in the catalogue</span>`}</td></tr>
+        <tr><td>Plug</td><td><select data-field="mate">${option(c.mates, mate?.mpn, c.mates.length ? '' : 'nothing mates in the catalogue')}</select></td></tr>
+        <tr><td>Contact</td><td><select data-field="contact">${option(c.contacts, pick.contact || c.contacts[0]?.mpn, c.contacts.length ? '' : 'none (screw or no crimp)')}</select></td></tr>
+        <tr><td>Wire</td><td><select data-field="wire">${option(c.wires, pick.wire, 'not chosen')}</select></td></tr>
+        <tr><td>Length</td><td><input data-field="length_mm" type="number" min="0" step="10" value="${esc(pick.length_mm ?? '')}" placeholder="mm, per wire"> mm</td></tr>
+        <tr><td>Pins</td><td class="small">${c.pins.map((p) => `${esc(p.pin)}: ${esc(p.signal)}${p.port ? '' : ' (net)'}`).join(' · ')}</td></tr>
+      </table></div>`;
+  }).join('') + `<p class="note">Choices are saved in the project (save it). <b>Harness from the schematic</b> puts the plugs
+    with these parts into the harness; the BOM tab adds them up.</p>`;
+  if (focus) root.querySelector('.harness-conn.focus')?.scrollIntoView({ block: 'nearest' });
+}
+
+function onConnectorsInput(event) {
+  const box = event.target.closest('.harness-conn');
+  const field = event.target.dataset.field;
+  if (!box || !field) return;
+  const key = box.dataset.key;
+  const all = picks();
+  const pick = { ...(all[key] || {}) };
+  const value = event.target.value;
+  if (field === 'length_mm') pick.length_mm = value === '' ? undefined : Number(value);
+  else pick[field] = value || undefined;
+  if (field === 'mate') delete pick.contact;           // another plug takes its own contacts
+  all[key] = Object.fromEntries(Object.entries(pick).filter(([, v]) => v !== undefined && v !== ''));
+  for (const c of plan?.connectors || []) if (c.key === key) c.pick = all[key];
+  markDirty();
+  if (field === 'mate') { plan = null; loadPlan(); }
+}
+
+function onConnectorsClick(event) {
+  const act = event.target.closest('[data-act]')?.dataset.act;
+  const key = event.target.closest('.harness-conn')?.dataset.key;
+  const c = plan?.connectors.find((x) => x.key === key);
+  if (!act || !c) return;
+  if (act === 'plug') selectInHarness(`component:P_${c.node}_${c.id}`.replace(/[^\w.:+\-[\]]+/g, '_'));
+  if (act === 'node') openLabLink({ app: 'embeddyn', ws: 'design', node: c.node });
+  if (act === 'board') openLabLink({ app: 'embeddyn', board: c.board });
+}
+
+// -- BOM: the project's parts and the harness's, from RouteCore's store --------------------------------------------
+
+async function loadBom() {
+  if (!state.graph) return;
+  $('harness-bom-body').innerHTML = '<p class="note">Sending the project\'s parts to RouteCore and reading the BOM…</p>';
+  try {
+    bom = await api('harness/bom', { graph: state.graph });
+    status = await api('harness');
+  } catch (error) {
+    bom = null;
+    $('harness-bom-body').innerHTML = `<p class="note danger-text">${esc(error.message)}</p>`;
+    return;
+  }
+  render();
+}
+
+function renderBom() {
+  const root = $('harness-bom-body');
+  if (!state.graph) { root.innerHTML = '<p class="note">Open a project first.</p>'; return; }
+  if (!bom) { if (!root.textContent.trim()) loadBom(); return; }
+  const words = bomQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = bom.rows.filter((r) => !words.length || words.every((w) => [r.refs.join(' '), r.part?.mpn, r.part?.name, r.part?.manufacturer,
+    r.part?.description, r.part?.package, r.part?.kind, r.origins.join(' ')].join(' ').toLowerCase().includes(w)));
+  const links = (r) => r.links.slice(0, 6).map((l, i) => `<button class="link" data-row="${r.item}" data-link="${i}" title="${esc(linkTitle(l))}">${esc(l.label)}</button>`).join(' ');
+  root.innerHTML = `
+    <div class="small">${esc(bom.assembly)} · ${bom.rows.length} parts, ${bom.lines.length} lines
+      ${bom.harness ? '· with the harness' : `· <span title="Make the harness from the schematic, or open this project's harness in RouteCore">no harness lines yet</span>`}</div>
+    <table class="harness-bom-table"><thead><tr><th>#</th><th>Qty</th><th>Part</th><th>Description</th><th>Refs</th><th>Links</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr class="kind-${esc(r.part?.kind)}"><td>${r.item}</td><td>${esc(r.quantity)} ${r.unit === 'each' ? '' : esc(r.unit)}</td>
+      <td><b>${esc(r.part?.mpn || '—')}</b><br><span class="small">${esc(r.part?.manufacturer || '')} ${esc(r.part?.kind || '')}</span>
+        ${r.part?.datasheet ? `<br><a href="${esc(r.part.datasheet)}" target="_blank" rel="noopener noreferrer" class="small">datasheet</a>` : ''}</td>
+      <td>${esc(r.part?.description || r.part?.name || '')}${r.part?.package ? `<br><span class="small">${esc(r.part.package)}</span>` : ''}</td>
+      <td class="small">${esc(r.refs.join(', '))}</td><td>${links(r)}</td></tr>`).join('')}
+    </tbody></table>`;
+}
+
+function linkTitle(link) {
+  if (link.app === 'routecore') return `RouteCore: select ${link.select?.kind || ''} ${link.select?.id || ''}`;
+  return Object.entries(link).filter(([k]) => !['label', 'app'].includes(k)).map(([k, v]) => `${k}: ${v}`).join(', ');
+}
+
+function onBomClick(event) {
+  const button = event.target.closest('[data-link]');
+  if (!button || !bom) return;
+  const row = bom.rows.find((r) => String(r.item) === button.dataset.row);
+  const link = row?.links[Number(button.dataset.link)];
+  if (link) openLabLink(link);
+}
+
+function exportCsv() {
+  if (!bom) return toast('Read the BOM first', true);
+  window.location.href = `/api/harness/bom.csv?assembly=${encodeURIComponent(bom.assembly)}`;
+}
+
+// -- links in both directions ---------------------------------------------------------------------------------------
+
+/** Select an entity of the open RouteCore project ("component:P1", "wire:W3") and show the Harness workspace. */
+export function selectInHarness(what) {
+  showWorkspace('harness');
+  const frame = $('harness-frame');
+  if (status?.running && frame.dataset.src) {
+    frame.contentWindow?.postMessage({ type: 'embeddyn:select', select: what }, '*');
+  } else {
+    pendingSelect = what;                            // the frame loads with ?select= once RouteCore runs
+    if (status && !status.running && !(status.missing || []).length) run('start');
+  }
+}
+
+/** Open a link of a BOM row, a RouteCore component or a harness pick where it belongs in the Lab. */
+export async function openLabLink(link) {
+  if (!link) return;
+  if (link.app === 'routecore') {
+    selectInHarness(`${link.select?.kind || 'component'}:${link.select?.id || ''}`);
+    return;
+  }
+  if (link.project && state.graph?.path && link.project !== state.graph.path) {
+    toast(`That link is in another project: ${link.project}`, true);
+    return;
+  }
+  if (link.board && !link.ws) {
+    const { openBoardEditor } = await import('./boardbuilder.js');
+    return openBoardEditor(link.board);
+  }
+  if (link.display && !link.ws) {
+    document.dispatchEvent(new CustomEvent('display-editor', { detail: { id: link.display } }));
+    return;
+  }
+  if (link.ws === 'harness') {
+    focus = link.node && link.connector ? `${link.node}/${link.connector}` : '';
+    tab = 'connectors';
+    side = true;
+    showWorkspace('harness');
+    if (focus) selectInHarness(`component:P_${link.node}_${link.connector}`.replace(/[^\w.:+\-[\]]+/g, '_'));
+    render();
+    return;
+  }
+  if (link.ws === 'design' && link.node) {
+    showWorkspace('design');
+    if (state.graph?.nodes?.some((n) => n.id === link.node)) {
+      const { revealNode } = await import('./schematic.js');
+      revealNode(link.node);
+      state.selection = { type: 'node', id: link.node };
+      emit('selection');
+      emit('graph-changed-soft');
+    } else toast(`${link.node} is not in the open project`, true);
+    return;
+  }
+  if (link.ws) {
+    showWorkspace(link.ws);
+    if (link.ws === 'pins' && link.mcu) toast(`Pins: choose ${link.mcu} in the pin configurator`);
+  }
+}
+
+// RouteCore posts its components' links here (they come from the Lab: metadata.links)
+window.addEventListener('message', (event) => {
+  const data = event.data;
+  if (data?.type !== 'routecore:link' || !status?.url) return;
+  if (event.origin !== new URL(status.url).origin || event.source !== $('harness-frame').contentWindow) return;
+  openLabLink(data.link);
+});
+
 function init() {
   $('harness-start').onclick = () => run('start', 'RouteCore started');
   $('harness-stop').onclick = () => run('stop');
   $('harness-check').onclick = () => refresh(true);
   $('harness-side').onclick = () => { side = !side; render(); };
-  $('harness-reload').onclick = () => { if (status?.running) $('harness-frame').src = status.url; };
-  $('harness-open').onclick = () => status?.url && window.open(status.url, '_blank', 'noopener');
+  $('harness-reload').onclick = () => { if (status?.running) $('harness-frame').src = themed(status.url); };
+  $('harness-open').onclick = () => status?.url && window.open(themed(status.url), '_blank', 'noopener');
   $('harness-export').onclick = fromSchematic;
+  for (const button of document.querySelectorAll('#harness-tabs [data-tab]')) {
+    button.onclick = () => { tab = button.dataset.tab; side = true; render(); };
+  }
+  $('harness-connectors-reload').onclick = () => { plan = null; loadPlan(); };
+  $('harness-connectors-body').addEventListener('change', onConnectorsInput);
+  $('harness-connectors-body').addEventListener('click', onConnectorsClick);
+  $('harness-bom-reload').onclick = () => { bom = null; loadBom(); };
+  $('harness-bom-csv').onclick = exportCsv;
+  $('harness-bom-search').oninput = (e) => { bomQuery = e.target.value; renderBom(); };
+  $('harness-bom-body').addEventListener('click', onBomClick);
+  $('harness-frame').addEventListener('load', () => { pendingSelect = ''; });
   document.addEventListener('workspace', (e) => { if (e.detail === 'harness') refresh(); });
+  on('graph-loaded', () => { plan = null; bom = null; focus = ''; if (tab !== 'setup') { $('harness-connectors-body').textContent = ''; $('harness-bom-body').textContent = ''; } render(); });
+  document.addEventListener('harness:open', (e) => openLabLink(e.detail));
   if ($('ws-harness').classList.contains('active')) refresh();
+  // a Lab link opened from outside (RouteCore in a window of its own, a CSV): /?link={...}#open=<project>
+  const outside = new URLSearchParams(location.search).get('link');
+  if (outside) {
+    let done = false;
+    on('graph-loaded', () => {
+      if (done) return;
+      done = true;
+      try { openLabLink({ app: 'embeddyn', ...JSON.parse(outside) }); } catch (error) { toast(`link: ${error.message}`, true); }
+    });
+  }
 }
 
 init();

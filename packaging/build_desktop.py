@@ -34,17 +34,12 @@ def stage_pin_configurator(stage: Path) -> Path | None:
     return target
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--clean", action="store_true")
-    parser.add_argument("--onedir", action="store_true", help="Build an executable directory for packaging with Electron")
-    parser.add_argument("--name", default="embeddyn-local-studio")
-    args = parser.parse_args()
-    entry = ROOT / "packaging" / "studio_entrypoint.py"
-    separator = ";" if os.name == "nt" else ":"
-    stage = ROOT / "build" / "desktop-stage"
-    stage.mkdir(parents=True, exist_ok=True)
+def bundle_data(stage: Path) -> list[tuple[Path, str]]:
+    """(source, path in the bundle) of every resource folder the frozen Lab needs, laid out like the checkout.
 
+    Shared by this script (the Electron backend) and the standalone build (tools/deploy.py, packaging/standalone).
+    """
+    stage.mkdir(parents=True, exist_ok=True)
     data = [(ROOT / "examples" / "mechatronics", "examples/mechatronics")]
     pins = stage_pin_configurator(stage)
     if pins:
@@ -55,6 +50,25 @@ def main() -> int:
     for source, _ in data:
         if not source.is_dir():
             raise FileNotFoundError(f"Required resource directory is missing: {source}")
+    return data
+
+
+# what PyInstaller must collect beyond the imports it sees (the Lab imports many modules lazily, by name)
+COLLECT_DATA = ["embeddyn"]                              # the Lab's static pages, catalogs, templates, board files
+COLLECT_SUBMODULES = ["embeddyn.mechatronics", "embeddyn.local", "embeddyn.rf", "uvicorn", "fastapi", "pydantic"]
+# desktop toolkits a development environment may have; the Lab's GUI is the browser page
+EXCLUDES = ["PyQt5", "PyQt6", "PySide6", "tkinter"]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--clean", action="store_true")
+    parser.add_argument("--onedir", action="store_true", help="Build an executable directory for packaging with Electron")
+    parser.add_argument("--name", default="embeddyn-local-studio")
+    args = parser.parse_args()
+    entry = ROOT / "packaging" / "studio_entrypoint.py"
+    separator = ";" if os.name == "nt" else ":"
+    data = bundle_data(ROOT / "build" / "desktop-stage")
 
     command = [
         sys.executable, "-m", "PyInstaller",
@@ -62,17 +76,13 @@ def main() -> int:
         "--paths", str(ROOT),
         "--specpath", str(ROOT / "build"),
         "--name", args.name,
-        "--collect-data", "embeddyn",                   # the Lab's static pages, catalogs, templates, board files
-        "--collect-submodules", "embeddyn.mechatronics",
-        "--collect-submodules", "embeddyn.local",
-        "--collect-submodules", "embeddyn.rf",
-        "--collect-submodules", "uvicorn",
-        "--collect-submodules", "fastapi",
-        "--collect-submodules", "pydantic",
-        # desktop toolkits a development environment may have; the Lab's GUI is the browser page
-        "--exclude-module", "PyQt5", "--exclude-module", "PyQt6", "--exclude-module", "PySide6",
-        "--exclude-module", "tkinter",
     ]
+    for package in COLLECT_DATA:
+        command += ["--collect-data", package]
+    for package in COLLECT_SUBMODULES:
+        command += ["--collect-submodules", package]
+    for module in EXCLUDES:
+        command += ["--exclude-module", module]
     if args.clean:
         command.append("--clean")
     for source, target in data:

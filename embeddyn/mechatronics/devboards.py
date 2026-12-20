@@ -696,7 +696,7 @@ def instantiate(b: DevBoard, node: str, spec: dict[str, Any]) -> tuple[dict[str,
         live = list(dict.fromkeys([shape["signal"] for shape in b.panel["shapes"] if shape.get("signal")]
                                   + [name for shape in b.panel["shapes"]
                                      for name in [*(shape.get("signals") or {}).values(), *(shape.get("values") or {}),
-                                                  shape.get("push")] if name]
+                                                  shape.get("push"), shape.get("touch")] if name]
                                   + [speaker.name for speaker in b.speakers]))
         companions.append({"id": f"{node}_board", "kind": "instrument", "part": "board_panel",
                            "label": b.name if b.name.endswith("board") else f"{b.name} board", "icon": "board", "settings": {"board": b.id},

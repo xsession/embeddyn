@@ -68,6 +68,7 @@ outputs).
 | `adc`      | `object`, `channel` (`min`, `max`) | `IADC.SetADCValue`, rounded and clamped |
 | `gpio`     | `object`, `pin` (`threshold`, `invert`) | drive an input pin |
 | `sysbus`   | `address` (`width`, `float32`) | write a register or firmware variable (encoder counter, calibration value) |
+| `quadrature` | `pins` (`mode`, `index_every`, `invert`, `max_edges`) | an encoder's pins from its count: every edge at its own time |
 
 ### PWM resolution
 
@@ -168,6 +169,24 @@ counting. embeddyn feeds an encoder by writing the count into the timer's
 coupling (counts per radian). The count is exact at every sync point, and
 there is no edge-rate limit as with GPIO toggling. The firmware reads CNT as
 it would on hardware. See `bindings/renode-arm-joint.yaml`.
+
+When the firmware decodes the pins itself (EXTI interrupts on A and B, or polling), the `quadrature` input drives them.
+Its signal is the count (an encoder part's `count`); `pins` is a list of `[object, pin]`: A and B, and Z with
+`index_every` (counts from one index pulse to the next) for `mode: quadrature`, U, V and W for `mode: hall`. The count's
+change since the last step becomes that many state changes, spread evenly through the step: the step's `RunFor` is split
+at each change, so every edge arrives at its own virtual time and none is lost however fast the shaft turns. The first
+value only sets the levels. At most `max_edges` (default 256, one a microsecond) go into a step; the rest carry over,
+and the step's diagnostics give the `encoder_backlog`. The levels are those of the encoder model (`encoders.py`):
+count mod 4 gives (A, B) = (1, 0), (1, 1), (0, 1), (0, 0), A leading when counting up; count mod 6 gives the hall
+states 101, 100, 110, 010, 011, 001.
+
+```yaml
+- {signal: enc.count, direction: input, property: quadrature, object: sysbus,
+   pins: [[sysbus.gpioPortA, 0], [sysbus.gpioPortA, 1]]}
+```
+
+`tests/mechatronics/test_encoders.py` runs a made-up firmware counting A/B in its EXTI interrupts against a 500-line
+encoder at up to ±60 rad/s (19 edges a 1 ms step): its count ends equal to the encoder's, with no skipped state.
 
 ## Sensors on SPI and I²C (Renode ≥ 1.17)
 

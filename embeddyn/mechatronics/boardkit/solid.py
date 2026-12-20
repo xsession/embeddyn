@@ -24,8 +24,8 @@ Prim = dict[str, Any]
 class _Maker:
     """Pieces at places of the picture."""
 
-    def __init__(self, width: float, height: float) -> None:
-        self.width, self.height, self.prims = width, height, []
+    def __init__(self, width: float, height: float, bare: bool = False) -> None:
+        self.width, self.height, self.prims, self.bare = width, height, [], bare
 
     def add(self, kind: str, s: dict[str, Any], size: tuple[float, float, float], at: tuple[float, float] = (0, 0), base: float = 0.0,
             color: str = BLACK, **extra: Any) -> None:
@@ -34,7 +34,8 @@ class _Maker:
         x = s["x"] + at[0] * math.cos(turn) - at[1] * math.sin(turn)
         y = s["y"] + at[0] * math.sin(turn) + at[1] * math.cos(turn)
         on_board = 0 <= s["x"] <= self.width and 0 <= s["y"] <= self.height
-        prim = {"t": kind, "s": [round(v, 3) for v in size], "p": [round(x - self.width / 2, 3), round((THICK if on_board else 0) + base + size[1] / 2, 3), round(y - self.height / 2, 3)], "c": color, **extra}
+        base += float(s.get("lift") or 0.0)                 # on a module: over the module's board
+        prim = {"t": kind, "s": [round(v, 3) for v in size], "p": [round(x - self.width / 2, 3), round((THICK if on_board and not self.bare else 0) + base + size[1] / 2, 3), round(y - self.height / 2, 3)], "c": color, **extra}
         if turn:
             tilt = prim.get("r") or [0, 0, 0]
             prim["r"] = [tilt[0], -float(s["turn"]) if not tilt[0] else 0, tilt[2]]
@@ -148,10 +149,29 @@ def _slide(m: _Maker, s: dict[str, Any], live: int) -> None:
 
 def _display(m: _Maker, s: dict[str, Any], live: int) -> None:
     w, h = _size(s, 20, 12)
+    if s.get("top") is not None:                           # in a module's own model: only the glass, at the model's height
+        m.box(s, w, 0.2, h, "#05060a", base=float(s["top"]) - 0.1, live=live, screen=True)
+        return
     middle, base = (s, 2.0) if s.get("bezel") else (_corner({**s, "w": w, "h": h}), 1.0)
     if s.get("bezel"):
         m.box(middle, w + 1.6, 2.0, h + 1.6, "#1a1c1f")
     m.box(middle, w, 0.4 if s.get("bezel") else 1.4, h, "#05060a", base=base if s.get("bezel") else 0.0, live=live, screen=True)
+
+
+def _module(m: _Maker, s: dict[str, Any], live: int) -> None:
+    """A display module's board with its connector, or the module's own model (board3d.js loads it from s.model)."""
+    w, h, z = s["w"], s["h"], float(s.get("z") or 1.6)
+    if s.get("model"):
+        m.add("model", s, (w, z, h), url=s["model"])
+        return
+    m.box(s, w, z, h, s.get("color") or "#1d3f8f", under=True)   # painted before what sits on it; no printed skin
+    pitch, below = float(s.get("pitch") or PITCH), float(s.get("lift") or 0.0) >= 2.5
+    for dx, dy, _ in s.get("pins") or ():
+        m.cyl(s, pitch * 0.62, 0.06, GOLD, at=(dx, dy), base=z)
+        if s.get("style") == "pins" and below:             # a header under the module, down to the board
+            m.box(s, pitch, 2.5, pitch, BLACK, at=(dx, dy), base=-2.5)
+        elif s.get("style") == "socket":
+            m.box(s, pitch, 2.0, pitch, BLACK, at=(dx, dy), base=z)
 
 
 def _knob(m: _Maker, s: dict[str, Any], live: int) -> None:
@@ -226,7 +246,7 @@ def _lamp(m: _Maker, s: dict[str, Any], live: int) -> None:
 
 
 SOLIDS = {"rect": _rect, "chip": _chip, "header": _header, "plug": _plug, "boxheader": _boxheader, "led": _led, "rgbled": _rgbled, "button": _button, "slide": _slide,
-          "display": _display, "knob": _knob, "servo": _servo, "motor": _motor, "stepper": _stepper, "relay": _relay, "speaker": _speaker,
+          "display": _display, "module": _module, "knob": _knob, "servo": _servo, "motor": _motor, "stepper": _stepper, "relay": _relay, "speaker": _speaker,
           "microphone": _microphone, "sensor": _sensor, "body": _body, "key": _key, "lamp": _lamp}
 
 
@@ -248,7 +268,7 @@ def _slab(panel: dict[str, Any], width: float, height: float) -> list[Prim]:
 def model(panel: dict[str, Any]) -> dict[str, Any]:
     """{name, board: [w, h], size: [x, y, z] in mm, shape: [pieces]} of a board's picture."""
     width, height = (float(v) for v in panel.get("board") or (panel["width"], panel["height"]))
-    maker = _Maker(width, height)
+    maker = _Maker(width, height, bool(panel.get("bare")))
     for position, shape in enumerate(panel["shapes"]):
         make = SOLIDS.get(shape["type"])
         if make:
@@ -262,9 +282,10 @@ def model(panel: dict[str, Any]) -> dict[str, Any]:
             prim["o"] = [round(s["x"] + dx * math.cos(turn) - dy * math.sin(turn) - width / 2, 3), round(s["y"] + dx * math.sin(turn) + dy * math.cos(turn) - height / 2, 3)]
         elif prim.get("dial"):
             prim["o"] = [prim["p"][0], prim["p"][2]]
-    prims = _slab(panel, width, height) + maker.prims
+    prims = ([] if panel.get("bare") else _slab(panel, width, height)) + maker.prims      # bare: a module alone, its own board
     tall = max(p["p"][1] + p["s"][1] / 2 for p in prims)
-    return {"name": panel.get("name", ""), "board": [width, height], "size": [width, round(tall, 2), height], "shape": prims}
+    return {"name": panel.get("name", ""), "board": [width, height], "size": [width, round(tall, 2), height], "shape": prims,
+            **({"bare": True} if panel.get("bare") else {})}
 
 
 # --- glTF -------------------------------------------------------------------------------------------------------------
@@ -324,7 +345,7 @@ def glb(solid: dict[str, Any], photo: Path | None = None) -> bytes:
     for prim in solid["shape"]:
         points, normals, faces, _ = groups.setdefault(prim["c"], ([], [], [], []))
         first = len(points)
-        mesh = meshes[prim["t"]]
+        mesh = meshes.get(prim["t"], meshes["box"])           # a module's own model goes out as its box
         points += [corner(prim, v) for v in mesh[0]]
         normals += [_turned(n, prim.get("r") or [0, 0, 0]) for n in mesh[1]]
         faces += [tuple(first + k for k in face) for face in mesh[2]]

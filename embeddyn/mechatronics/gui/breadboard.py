@@ -482,6 +482,8 @@ def board_nets(board: dict[str, Any]) -> dict[tuple[str, str], str]:
     union = _Union()
     columns = int((board.get("board") or {}).get("columns", 63))
     for wire in board.get("wires") or []:
+        if wire.get("bench"):                       # a schematic signal shown on the bench (bench.py), not copper
+            continue
         a, b = str(wire.get("a", "")), str(wire.get("b", ""))
         if valid_hole(a, columns) and valid_hole(b, columns):
             union.join(hole_bus(a), hole_bus(b))
@@ -917,7 +919,7 @@ def export_netlist(board: dict[str, Any], original: str | None = None) -> str:
     names = name_nets(board, groups)
     cards: dict[str, str] = {}
     for part in board.get("parts") or []:
-        if not part.get("pins"):
+        if not part.get("pins") or part.get("bench"):       # the project's other parts on the bench (bench.py)
             continue
         nodes = []
         for pin in part["pins"]:

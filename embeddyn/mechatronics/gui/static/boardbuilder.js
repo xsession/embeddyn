@@ -8,7 +8,7 @@ import { documentRows } from './boarddocs.js';
 import { librariesCard, libraryChoice } from './libraries.js';
 
 const $ = (id) => document.getElementById(id);
-const GROUPS = ['Indicators', 'Controls', 'Displays', 'Actuators', 'Sensors', 'Sound', 'Other'];
+const GROUPS = ['Indicators', 'Controls', 'Displays', 'Touch', 'Actuators', 'Sensors', 'Sound', 'Other'];
 const SEVERITY = { error: 0, warning: 1, info: 2 };
 const b = { info: null, board: null, files: {}, folder: '', loadedId: '', findings: [], imported: [], chip: null, panel: null, selected: '', dirty: false,
   order: 0, shown: 0, photo: true, drag: null, scale: 1 };
@@ -63,8 +63,12 @@ function leave(then) {
 
 function close() { $('board-editor').classList.add('hidden'); }
 
-export async function openBoardEditor(id = '') {
+// `add`: a part kind put on the board as soon as one is open (the display editor's "Put on a board…")
+// `screen`: the schematic node of that display module, which then shows the frames of the placed board
+export async function openBoardEditor(id = '', { add = '', screen = '' } = {}) {
   build();
+  b.pending = add;
+  b.screen = add ? screen : '';
   $('board-editor').classList.remove('hidden');
   $('board-editor').tabIndex = -1;
   $('board-editor').focus();
@@ -79,6 +83,9 @@ function start() {
   b.board = null;
   for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = true;
   $('be-title').textContent = 'Bring a board into the Lab';
+  const pending = b.pending && kindOf(b.pending);
+  const note = pending ? h('p', { class: 'be-finding ok be-wide' }, `Choose the board for ${pending.title}: one of yours below, a board Renode knows, or a new one. `
+    + 'It is added to the board, and the board goes to the schematic.') : null;
   const path = h('input', { id: 'be-path', 'data-browse': 'any', placeholder: '/path/to/project, board.kicad_pcb, project.ioc or .zip', onkeydown: (e) => { if (e.key === 'Enter') fromPath(); } });
   const fromPath = () => { if (path.value.trim()) bring({ path: path.value.trim() }, `Reading ${path.value.trim()}…`); };
   const boards = b.info.platforms.filter((p) => p.kind === 'board');
@@ -109,7 +116,7 @@ function start() {
     }, 200);
   } });
   const mine = b.info.boards, named = Object.fromEntries((b.info.libraries || []).map((l) => [l.id, l.name]));
-  $('be-body').replaceChildren(h('div', { class: 'be-start' },
+  $('be-body').replaceChildren(h('div', { class: 'be-start' }, note,
     card('A dev board, by its name', 'Fetches its description, manual, schematic and the datasheets of its chips from the makers\' sites, and builds the board from them: parts, pins, photo, places and 3-D model.', byName, results),
     card('From the design files', 'A KiCad layout gives the outline, every part where it sits and its pins. A CubeMX project (.ioc) gives the pins and their labels. Best is the whole project folder or a .zip of it: then both are used.',
       h('div', { class: 'be-row' }, path, h('button', { class: 'primary', onclick: fromPath }, 'Import')),
@@ -177,6 +184,14 @@ async function edit(found, dirty) {
   renderTools();
   renderDocuments();
   await refresh();
+  if (b.pending && kindOf(b.pending)) {                  // handed over by the display editor: on the board, ready to wire
+    const kind = b.pending;
+    b.pending = '';
+    addKind(kind);
+    b.added = b.selected;                               // the part the schematic's screen shows
+    renderList();
+    toast(`${kindOf(kind).title} is on the board: wire its pins on the right, then "Save and add to the schematic"`);
+  }
 }
 
 function changed(quick = false) {
@@ -225,7 +240,7 @@ function renderBoard() {
   $('be-board').replaceChildren(h('h3', {}, 'Board'),
     field('Name', h('input', { value: board.name || '', onchange: (e) => { const own = slug(board.name || 'my_board') === board.id || board.id === 'my_board'; board.name = e.target.value.trim(); if (own) board.id = slug(board.name); changed(); renderBoard(); } })),
     field('Id', text('id'), 'Letters, digits and _: the name of its signals and of its folder'),
-    libraryChoice(b.info.libraries, b.library, (id) => { b.library = id; b.dirty = true; }, field),
+    libraryChoice(b.info.libraries, b.library, (id) => { b.library = id; b.dirty = true; }, field) || '',
     field('Microcontroller', text('mcu', { list: 'be-chips', onchange: (e) => { board.mcu = e.target.value.trim(); board.platform = ''; board.console = ''; changed(); renderBoard(); } })),
     field('Renode model', platforms, 'What emulates the microcontroller'),
     field('Console', consoles, 'The serial port shown in the board\'s serial monitor'),
@@ -256,8 +271,13 @@ async function addPhoto(file) {
 }
 
 function renderTools() {
-  const add = h('select', { id: 'be-add', onchange: () => { if (add.value) addKind(add.value); add.value = ''; } }, h('option', { value: '' }, '＋ Add a part…'),
-    ...GROUPS.map((group) => h('optgroup', { label: group }, ...b.info.kinds.filter((k) => k.group === group).map((k) => h('option', { value: k.id }, k.title)))));
+  const add = h('select', { id: 'be-add', onchange: () => {
+    if (add.value === '+display') document.dispatchEvent(new CustomEvent('display-editor'));
+    else if (add.value) addKind(add.value);
+    add.value = '';
+  } }, h('option', { value: '' }, '＋ Add a part…'),
+    ...GROUPS.map((group) => h('optgroup', { label: group }, ...b.info.kinds.filter((k) => k.group === group).map((k) => h('option', { value: k.id }, k.title)),
+      group === 'Displays' ? h('option', { value: '+display' }, '＋ New display module (controller, touch, pins, 3-D)…') : null)));
   $('be-tools').replaceChildren(add,
     h('label', {}, h('input', { type: 'checkbox', checked: b.photo, onchange: (e) => { b.photo = e.target.checked; renderCanvas(); } }), ' photo'),
     h('label', { title: 'Drag to turn it, wheel to zoom, shift-drag to move' }, h('input', { type: 'checkbox', id: 'be-space', checked: !!b.space, onchange: (e) => { b.space = e.target.checked; renderCanvas(); } }), ' 3-D'),
@@ -276,7 +296,7 @@ function showText() {
 }
 
 function addKind(id) {
-  const kind = kindOf(id), base = { led: 'led', button: 'button', rgb_led: 'rgb' }[id] || id.replace(/^(tft|oled|lcd)_.*/, '$1');
+  const kind = kindOf(id), base = { led: 'led', button: 'button', rgb_led: 'rgb' }[id] || id.replace(/^(tft|oled|lcd)_.*/, '$1').replace(/^display:.*/, 'display').replace(/^actuator:.*/, 'actuator');
   let n = 1;
   while (partOf(`${base}${n}`)) n++;
   const part = { id: `${base}${n}`, kind: id, label: `${kind.title.split(/[,(]/)[0].trim()} ${n}` };
@@ -377,9 +397,44 @@ function renderPart() {
     field('Place (mm)', h('span', { class: 'be-row' }, number('at', 0, [0, 0]), number('at', 1, [0, 0]))),
     field('Size (mm)', h('span', { class: 'be-row' }, number('size', 0, kind.size), number('size', 1, kind.size))),
     field('Turned (°)', h('input', { type: 'number', step: 90, value: part.turn || 0, onchange: (e) => set('turn', Number(e.target.value) || undefined) })),
+    screenKind(part) ? h('div', { class: 'be-row' }, h('button', { class: 'primary', 'data-screen': part.id, title: 'Design what this display shows in the UI designer, at its real size, as an LVGL screen; then draw it with LVGL and run it on this board in Renode', onclick: () => designScreen(part) }, 'Design the screen (LVGL)…')) : '',            // nothing for a part without a screen
     h('div', { class: 'be-row' }, h('button', { onclick: () => { const copy = JSON.parse(JSON.stringify(part)); let n = 2; const stem = part.id.replace(/\d+$/, ''); while (partOf(`${stem}${n}`)) n++; copy.id = `${stem}${n}`; copy.label = copy.id; copy.at = [part.at[0] + 8, part.at[1]]; delete copy.pin; delete copy.pins; b.board.parts.push(copy); b.selected = copy.id; changed(); renderPart(); } }, 'Copy'),
       h('button', { onclick: () => remove(part) }, 'Remove')));
 }
+
+// -- the screen of a display: designed in the UI workspace (uidesign.js, lvglscreens.py) ----------------------------------
+const screenKind = (part) => (kindOf(part.kind)?.group === 'Displays') && (/^display:/.test(part.kind) || /^(tft_|oled)/.test(part.kind));
+
+async function designScreen(part) {
+  const button = document.querySelector(`[data-screen="${part.id}"]`);
+  if (button) { button.disabled = true; button.textContent = 'Opening the designer…'; }
+  try {
+    const made = await api('lvgl/design', { board: tidy(), files: b.files, folder: b.folder, part: part.id });
+    b.screen = { part: part.id, folder: made.folder };
+    $('board-editor').classList.add('hidden');            // kept as it is: "Back to the board" shows it again
+    const { openDisplay } = await import('./uidesign.js');
+    await openDisplay(made.folder, { fromEditor: true });
+    if (made.setup?.firmware?.length) toast(`The screen can be designed and drawn, but not built for this board yet: ${made.setup.firmware.join('; ')}`, true);
+  } catch (error) { toast(error.message, true); }
+  if (button) { button.disabled = false; button.textContent = 'Design the screen (LVGL)…'; }
+}
+
+// back from the designer: the firmware built for the screen becomes the board's firmware
+document.addEventListener('screen-done', (e) => {
+  if (!b.board || !b.screen) return;
+  const { firmware } = e.detail || {};
+  if (firmware) {
+    const name = `${b.screen.part}-screen.elf`;
+    b.files = { ...b.files, [name]: firmware };
+    b.board.firmware = name;
+    changed();
+    toast(`${name} is the board's firmware now: Try in Renode runs it, Save keeps it with the board`);
+  }
+  $('board-editor').classList.remove('hidden');
+  $('board-editor').focus();
+  renderBoard();
+  renderPart();
+});
 
 // -- the picture ------------------------------------------------------------------------------------------------------
 function renderDocuments() {
@@ -508,8 +563,32 @@ async function place(partId) {
   const { addPart } = await import('./ops.js');
   const nodes = lab.graph.nodes;
   close();
-  await addPart(partId, nodes.length ? Math.min(...nodes.map((n) => n.x)) + 80 : 320, nodes.length ? Math.max(...nodes.map((n) => n.y)) + 160 : 80);
+  const node = await addPart(partId, nodes.length ? Math.min(...nodes.map((n) => n.x)) + 80 : 320, nodes.length ? Math.max(...nodes.map((n) => n.y)) + 160 : 80);
+  await showOn(node);
   emit('selection');
 }
 
+// The display module that was on the schematic before its board (inspector, "Put on a board…") shows the board's
+// frames in place of the display card the board brings along.
+async function showOn(board) {
+  const screen = b.screen && lab.graph.nodes.find((n) => n.id === b.screen), part = b.added && partOf(b.added);
+  b.screen = '';
+  if (!screen || !part || !board) return;
+  const prefix = `${board.id}.${part.id}`;               // the module's screen, e.g. board1.display1_screen
+  const card = lab.graph.nodes.find((n) => n.id !== screen.id && n.part === 'display' && (n.ports[0]?.signal || '').startsWith(prefix));
+  if (!card) return;
+  const signal = card.ports[0].signal;
+  const { deleteNode, regraph } = await import('./ops.js');
+  deleteNode(card.id);
+  Object.assign(screen.ports[0], { signal, kind: 'event' });   // frames are events: wired through the board's bus node
+  screen.settings = { ...screen.settings, rotate: card.settings?.rotate ?? screen.settings?.rotate ?? 0 };
+  await regraph();
+  toast(`${screen.id} shows ${part.label || part.id} of ${board.id}`);
+}
+
 document.addEventListener('click', (e) => { if (e.target.closest('#btn-board')) openBoardEditor(); });
+// a display module saved or deleted (displaybuilder.js): its part kind comes or goes
+document.addEventListener('displays-changed', async () => {
+  if (!b.info || $('board-editor')?.classList.contains('hidden')) return;
+  try { b.info = { ...b.info, kinds: (await api('boards')).kinds }; if (b.board) { renderTools(); renderPart(); } } catch { /* the next opening reads them */ }
+});

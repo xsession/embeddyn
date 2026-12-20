@@ -106,7 +106,7 @@ async function connectEvent(src, dst) {
 export async function addPart(partId, x, y) {
   if (partId === 'bus') return addBus(x, y);
   const part = state.partsById[partId];
-  const base = partId.startsWith('devboard_') ? part?.template?.options?.machine : PART_BASE[partId];
+  const base = partId.startsWith('devboard_') ? part?.template?.options?.machine : part?.module || part?.actuator || part?.emulation || part?.nodeBase || PART_BASE[partId];   // module: a display module (parts.py)
   const id = uniqueNodeId(base || partId.replace(/^scene_/, ''));
   const result = await api('instantiate', { part: partId, id, root: state.graph.root, signals: state.graph.signals });
   return placeNode(result, x, y, part?.name || partId, part);

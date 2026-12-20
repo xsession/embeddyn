@@ -106,10 +106,17 @@ class {name}(Fmi3Slave):
             self._plant = self._make_plant()
         u = self._inputs()
         x = [getattr(self, "x%d" % i) for i in range(len(STATES))]
-        steps = max(1, math.ceil(step_size / MAX_STEP - 1e-9)) if step_size > 0 else 0
+        limit = min(MAX_STEP, float(getattr(self._plant, "step_limit", None) or MAX_STEP))
+        steps = max(1, math.ceil(step_size / limit - 1e-9)) if step_size > 0 else 0
         h = step_size / steps if steps else 0.0
         t, f = current_time, self._plant.derivatives
+        integrate = getattr(self._plant, "integrate", None)
+        integrate = integrate if callable(integrate) else None   # a method; a plant's option of that name is not
         for _ in range(steps):
+            if integrate is not None:
+                x = [float(v) for v in integrate(t, x, h, u)]
+                t += h
+                continue
             k1 = f(t, x, u)
             k2 = f(t + h / 2, [a + h / 2 * b for a, b in zip(x, k1)], u)
             k3 = f(t + h / 2, [a + h / 2 * b for a, b in zip(x, k2)], u)
