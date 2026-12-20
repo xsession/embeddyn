@@ -1,0 +1,107 @@
+# Lecture 2 — Python plants. A belt-driven linear axis written as a python plant of our own (plants/belt_axis.py),
+# moved 0.2 m by a PI position loop, then pushed back by a 15 N outside force.
+#
+#   embeddyn mechatronics run examples/lectures/02-python-plants/belt-axis.yaml -o axis.csv
+#   embeddyn lab examples/lectures/02-python-plants/belt-axis.yaml
+name: lecture-02-belt-axis
+step_seconds: 0.001           # the macro step
+duration_seconds: 1.0
+parameters:
+  ctl.kp: {value: 2.0}          # duty per metre of position error
+  ctl.ki: {value: 0.5}          # duty per metre·second
+  axis.mass: {value: 0.8, unit: kg}
+instances:
+  setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 0.2, delay: 0.05}       # 0 → 0.2 m at 50 ms
+      outputs: {value: setpoint.value}
+  push:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 15.0, delay: 0.6}       # a 15 N push against the motion at 0.6 s
+      outputs: {value: push.value}
+  controller:
+    domain: firmware
+    model: embeddyn.mechatronics.plants:PIController
+    options:
+      backend: python
+      parameters: {kp: "@ctl.kp", ki: "@ctl.ki", minimum: -1.0, maximum: 1.0}
+      inputs: {target: setpoint.value, measured: controller.measured}
+      outputs: {command: controller.duty, error: controller.error}
+  axis:
+    domain: mechanical
+    model: plants/belt_axis.py:BeltAxis       # a file relative to this project, and the class in it
+    options:
+      backend: python
+      max_step: 0.001                         # one substep a macro step: the plant's integrate() solves the coil exactly
+      parameters: {voltage: 24.0, resistance: 1.2, inductance: 5.0e-4, kt: 0.05, pulley_radius: 0.01,
+                   rotor_inertia: 1.0e-5, mass: "@axis.mass", friction: 2.0, coulomb: 1.5}
+      inputs: {duty: controller.duty, force: push.value}
+      outputs: {position: axis.position, velocity: axis.velocity, current: axis.current, power: axis.power}
+signals:
+  setpoint.value: {domain: environment, unit: m, initial: 0.0}
+  push.value: {domain: environment, unit: N, initial: 0.0}
+  controller.measured: {domain: firmware, unit: m, initial: 0.0}
+  controller.duty: {domain: firmware, initial: 0.0, min: -1.0, max: 1.0}
+  controller.error: {domain: firmware, unit: m, initial: 0.0}
+  axis.position: {domain: mechanical, unit: m, initial: 0.0}
+  axis.velocity: {domain: mechanical, unit: m/s, initial: 0.0}
+  axis.current: {domain: mechanical, unit: A, initial: 0.0}
+  axis.power: {domain: mechanical, unit: W, initial: 0.0}
+couplings:
+  # the position reaches the controller one macro step late, as a sampled encoder reading does
+  - {source: axis.position, target: controller.measured, delay_steps: 1}
+metrics:
+  move: {type: step_response, signal: axis.position, target: 0.2, start: 0.05, end: 0.6, settling_band: 0.02}
+  push: {type: stats, signal: axis.position, start: 0.6, end: 1.0}          # how far the 15 N push moves it back
+  speed: {type: stats, signal: axis.velocity}
+  current: {type: stats, signal: axis.current}
+  energy: {type: integral, signal: axis.power}
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: move.final_value, min: 0.198, max: 0.202}
+        - {metric: move.overshoot, max: 5.0}             # %
+        - {metric: move.settling_time, max: 0.35}        # s, into ±2 % of 0.2 m
+        - {metric: current.peak, max: 20.0}            # A: the stall current V/R
+    - name: heavy-carriage                             # 2 kg on the carriage instead of 0.8
+      parameters: {axis.mass: 2.0}
+      expect:
+        - {metric: move.overshoot, max: 15.0}            # the same gains: more overshoot, but no worse than this
+metadata:
+  description: >
+    Lecture 2: a python plant of our own. A belt-driven linear axis (plants/belt_axis.py: a DC motor's coil, a pulley,
+    a carriage) under a PI position loop. The plant steps its stiff coil exactly in integrate(), so one substep a
+    millisecond is enough. Watch position, duty and current on the scope.
+  gui:
+    layout:
+      setpoint: [60, 60]
+      push: [60, 260]
+      controller: [360, 60]
+      axis: [660, 60]
+      scope: [1000, 40]
+      dmm: [1000, 260]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 1.0, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: setpoint.value, B: axis.position, C: controller.duty, D: axis.current}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: carriage speed
+        icon: dmm
+        settings: {mode: value, window: 0.1}
+        ports: [{name: A, direction: in, unit: m/s}]
+        channels: {A: axis.velocity}

@@ -1,0 +1,125 @@
+# Lecture 4 homework — starter. The DC motor of the lecture with another design from the Control workspace: LQR with a
+# Kalman estimator (Q = [1, 0], R = 1, at 1 ms). Its step in the Control workspace is perfect; here, against the motor's
+# dry friction and the load, it is not. Design a controller that passes every scenario below and put it in:
+#
+#   embeddyn mechatronics verify examples/lectures/04-control/homework/dc-speed-homework.yaml --check scenarios
+#
+# See README.md in this folder for the whole task.
+name: lecture-04-homework
+step_seconds: 0.0001          # the macro step: 0.1 ms; the controller samples every 1 ms by itself
+duration_seconds: 0.6
+parameters:
+  motor.voltage: {value: 12.0, unit: V}
+  load.torque: {value: 0.02, unit: N*m}
+instances:
+  setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 400.0, delay: 0.05}     # 0 → 400 rad/s at 50 ms
+      outputs: {value: setpoint.value}
+  load:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: "@load.torque", delay: 0.3}   # 20 mN·m at 0.3 s
+      outputs: {value: load.value}
+  controller:
+    domain: firmware
+    model: embeddyn.mechatronics.plants:DiscreteController
+    options:
+      backend: python
+      # Control workspace: plant dc_385_12v, Ts 1 ms, zoh, LQR with Q = [1, 0] (speed, current), R = 1, Kalman estimator
+      # (process 1, measurement 0.01): K = [0.203, 0.733], a static reference gain 0.222. No integrator.
+      # States: the estimated speed and current; x[k+1] = A x + B [r; y], u = C x + D [r; y].
+      parameters: {n: 2, a: [-0.860952533, 0.23911898, -0.0930404411, -0.326678086],
+                   b: [0.931180551, 0.929745633, 0.10145377, -0.00826713866],
+                   c: [-0.203304888, -0.733244848], d: [0.221756072, 0.0], period: 0.001,
+                   minimum: -12.0, maximum: 12.0, integrators: []}
+      inputs: {reference: setpoint.value, measured: controller.measured}
+      outputs: {command: controller.volts, error: controller.error}
+  motor:
+    domain: mechanical
+    model: embeddyn.mechatronics.motors:DCMotor
+    options:
+      backend: python
+      max_step: 2.0e-5
+      # the dc_385_12v preset: 6000 rpm, 0.3 A no-load, 6 A stall; its dry friction is not in the design's model
+      parameters: {voltage: "@motor.voltage", resistance: 2.0, inductance: 6.0e-4, ke: 0.01815, inertia: 1.5e-6,
+                   friction: 2.0e-6, coulomb: 0.005}
+      inputs: {duty: motor.duty, load: load.value}
+      outputs: {speed: motor.speed, current: motor.current, voltage: motor.volts, power: motor.power}
+signals:
+  setpoint.value: {domain: environment, unit: rad/s, initial: 0.0}
+  load.value: {domain: environment, unit: N*m, initial: 0.0}
+  controller.measured: {domain: firmware, unit: rad/s, initial: 0.0}
+  controller.volts: {domain: firmware, unit: V, initial: 0.0}
+  controller.error: {domain: firmware, unit: rad/s, initial: 0.0}
+  motor.duty: {domain: mechanical, initial: 0.0, min: -1.0, max: 1.0}
+  motor.speed: {domain: mechanical, unit: rad/s, initial: 0.0}
+  motor.current: {domain: mechanical, unit: A, initial: 0.0}
+  motor.volts: {domain: mechanical, unit: V, initial: 0.0}
+  motor.power: {domain: mechanical, unit: W, initial: 0.0}
+couplings:
+  # the design's command is in volts; the motor's H-bridge takes a duty of its supply
+  - {source: controller.volts, target: motor.duty, gain: "1/@motor.voltage"}
+  # the speed reaches the controller one macro step (0.1 ms) late
+  - {source: motor.speed, target: controller.measured, delay_steps: 1}
+metrics:
+  speed: {type: step_response, signal: motor.speed, target: 400.0, start: 0.05, end: 0.3, settling_band: 0.02}
+  loaded: {type: stats, signal: motor.speed, start: 0.3, end: 0.6}          # the dip under load and the recovery
+  held: {type: stats, signal: motor.speed, start: 0.5, end: 0.6}            # the error the load leaves
+  volts: {type: stats, signal: controller.volts}
+  current: {type: stats, signal: motor.current}
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: speed.overshoot, max: 5.0}            # %
+        - {metric: speed.settling_time, max: 0.05}       # s, into ±2 % of 400 rad/s
+        - {metric: held.mean, min: 398.0, max: 402.0}    # rad/s, with the 20 mN·m load on
+        - {metric: loaded.min, min: 370.0}               # rad/s: the dip when the load arrives
+        - {metric: current.peak, max: 6.5}               # A
+    - name: low-battery                                  # 10.5 V instead of 12 V: the same design
+      parameters: {motor.voltage: 10.5}
+      expect:
+        - {metric: speed.overshoot, max: 5.0}
+        - {metric: speed.settling_time, max: 0.06}
+        - {metric: held.mean, min: 398.0, max: 402.0}
+    - name: heavy-load                                   # 30 mN·m
+      parameters: {load.torque: 0.03}
+      expect:
+        - {metric: held.mean, min: 398.0, max: 402.0}
+metadata:
+  description: >
+    Lecture 4 homework: the DC motor's speed loop with an LQR design that leaves an error under load. Design a
+    controller in the Control workspace that holds 400 rad/s under load and on a low battery, and put its matrices
+    into the controller part.
+  gui:
+    layout:
+      setpoint: [60, 60]
+      load: [60, 260]
+      controller: [360, 60]
+      motor: [660, 60]
+      scope: [1000, 40]
+      dmm: [1000, 260]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 0.6, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: setpoint.value, B: motor.speed, C: controller.volts, D: motor.current}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: speed error
+        icon: dmm
+        settings: {mode: mean, window: 0.05}
+        ports: [{name: A, direction: in, unit: rad/s}]
+        channels: {A: controller.error}

@@ -1,0 +1,99 @@
+# Lecture 3 homework — a solution (for the instructor). The motor's drive is `vf` (an inverter with V/f control) and its
+# input the frequency, from a ramp the coupling stops at 50 Hz. The ramp's speed is a trade: the rotor follows the
+# rotating field at a few percent of slip, so a faster ramp needs more torque to accelerate the inertia (J·dω/dt) and
+# so more current; a slower one comes too late. 50 Hz in 1.25 s (ramp.rate 0.8) keeps the full conveyor at 5.7 A and
+# at 1350 rpm by 1.30 s; 1/s (1 s) draws 7.5 A there, 0.7/s (1.43 s) arrives at 1.45 s. The task is in ../README.md.
+#
+#   embeddyn mechatronics verify examples/lectures/03-motors/homework/solution/soft-start-solution.yaml --check scenarios
+name: lecture-03-homework-solution
+step_seconds: 0.0002
+duration_seconds: 2.0
+parameters:
+  conveyor.inertia: {value: 0.05, unit: kg*m^2}   # motor and conveyor, seen at the motor shaft
+  conveyor.load: {value: 4.0, unit: N*m}
+  ramp.rate: {value: 0.8, unit: 1/s}              # 0 → 50 Hz in 1 / ramp.rate seconds: 1.25 s
+instances:
+  ramp:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      # ramp: amplitude · frequency · (t − delay) = 50 Hz · ramp.rate · (t − 0.05 s); the coupling stops it at 50 Hz
+      parameters: {waveform: ramp, amplitude: 50.0, frequency: "@ramp.rate", delay: 0.05}
+      outputs: {value: ramp.value}
+  load:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: "@conveyor.load", delay: 1.6}   # the conveyor is loaded at 1.6 s
+      outputs: {value: load.value}
+  motor:
+    domain: mechanical
+    model: embeddyn.mechatronics.motors:InductionMotor
+    options:
+      backend: python
+      max_step: 2.0e-5
+      # preset induction_0_75kw_4p_400v (1400 rpm at 50 Hz) with the conveyor's inertia; vf: the frequency in (Hz),
+      # the voltage from the boost (10 V) up to 400 V at 50 Hz
+      parameters: {drive: vf, voltage: 400.0, frequency: 50.0, pole_pairs: 2, rs: 10.5, rr: 6.5, lls: 0.035,
+                   llr: 0.035, lm: 0.56, inertia: "@conveyor.inertia", friction: 0.002, coulomb: 0.05, boost: 10.0}
+      inputs: {frequency: motor.frequency, load: load.value}
+      outputs: {rpm: motor.rpm, current: motor.current, ia: motor.ia, torque: motor.torque, slip: motor.slip}
+signals:
+  ramp.value: {domain: environment, unit: Hz, initial: 0.0}
+  motor.frequency: {domain: firmware, unit: Hz, initial: 0.0}
+  load.value: {domain: environment, unit: N*m, initial: 0.0}
+  motor.rpm: {domain: mechanical, unit: rpm, initial: 0.0}
+  motor.current: {domain: mechanical, unit: A, initial: 0.0}
+  motor.ia: {domain: mechanical, unit: A, initial: 0.0}
+  motor.torque: {domain: mechanical, unit: N*m, initial: 0.0}
+  motor.slip: {domain: mechanical, initial: 0.0}
+couplings:
+  - {source: ramp.value, target: motor.frequency, transform: {type: clamp, max: 50.0}}   # the ramp ends at 50 Hz
+metrics:
+  phase: {type: stats, signal: motor.ia}                                     # phase A's current (peak values)
+  up: {type: threshold, signal: motor.rpm, threshold: 1350.0, direction: rising}
+  loaded: {type: stats, signal: motor.rpm, start: 1.8, end: 2.0}
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: phase.peak, max: 6.0}               # A: the fuse
+        - {metric: up.time, max: 1.5}                  # s: at 1350 rpm before the load comes
+        - {metric: loaded.min, min: 1380.0}            # rpm with the 4 N·m load
+    - name: full-conveyor                              # a heavier conveyor: 0.07 kg·m², 5 N·m
+      parameters: {conveyor.inertia: 0.07, conveyor.load: 5.0}
+      expect:
+        - {metric: phase.peak, max: 6.0}
+        - {metric: up.time, max: 1.5}
+        - {metric: loaded.min, min: 1350.0}
+metadata:
+  description: >
+    Lecture 3 homework, solved: the 0.75 kW induction motor starts the conveyor on a V/f inverter, its frequency
+    ramped 0 → 50 Hz in 1.25 s: under 6 A and at speed within 1.5 s.
+  gui:
+    layout:
+      ramp: [60, 60]
+      load: [60, 260]
+      motor: [360, 60]
+      scope: [700, 40]
+      dmm: [700, 300]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 2.0, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: motor.rpm, B: motor.ia, C: motor.torque, D: motor.slip}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: motor current
+        icon: dmm
+        settings: {mode: rms, window: 0.1}
+        ports: [{name: A, direction: in, unit: A}]
+        channels: {A: motor.current}

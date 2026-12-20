@@ -1,0 +1,17 @@
+# Lecture 12 homework — the new product's spreads. Run it with your gains in ../fan-homework.yaml:
+#   embeddyn mechatronics tolerance examples/lectures/12-verification/homework/specs/tolerance-homework.yaml --workers 4 -o tol.json
+project: ../fan-homework.yaml
+seed: 1
+parameters:
+  motor.r: {distribution: uniform, minimum: 1.7, maximum: 2.62}           # the winding from -20 to 100 °C
+  motor.ke: {nominal: 0.01815, tolerance: 0.05, distribution: normal}     # magnet strength ±5 %
+  motor.j: {distribution: uniform, minimum: 1.5e-6, maximum: 2.25e-6}     # the old blade to the bigger one
+  motor.supply: {distribution: uniform, minimum: 10.8, maximum: 12.6}     # a 3-cell pack, empty to full
+  load.torque: {distribution: uniform, minimum: 0.015, maximum: 0.025}    # airflow: filter clean to clogged
+outputs: [speed.overshoot, speed.settling_time, current.peak, dip.min]
+limits:
+  - {metric: speed.overshoot, max: 2.0}
+  - {metric: speed.settling_time, max: 0.08}
+  - {metric: current.peak, max: 5.5}
+  - {metric: dip.min, min: 340.0}
+monte_carlo: {samples: 200, sampling: lhs}

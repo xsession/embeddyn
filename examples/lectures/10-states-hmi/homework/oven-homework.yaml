@@ -1,0 +1,123 @@
+# Lecture 10 homework — starter. The oven of the lecture, with a new requirement: someone who pressed BAKE and
+# changes their mind presses TOAST, and the oven must toast (1 s) instead of finishing the bake. The drawing
+# oven-homework.html (a copy of the lecture's oven.html) ignores TOAST while it bakes. Add what is missing to the
+# drawing, in the Lab's States workspace, until every scenario below passes:
+#
+#   embeddyn mechatronics verify examples/lectures/10-states-hmi/homework/oven-homework.yaml --check scenarios
+#
+# See README.md in this folder for the whole task.
+name: lecture-10-homework
+step_seconds: 0.005
+duration_seconds: 6.0
+parameters:
+  element.amps: {value: 10.0, unit: A}       # the heating element: 10 A through 2 ohm = 200 W while the heater is on
+instances:
+  user:                                      # BAKE, TOAST while it bakes, BAKE again, the door
+    domain: environment
+    model: buttons.csv
+    options:
+      backend: replay
+      columns: {toast: user.toast, bake: user.bake, door: user.door, door_closed: user.door_closed}
+  logic:                                     # the drawing itself: states, transitions and the C of its actions
+    domain: firmware
+    model: oven-homework.html
+    options:
+      backend: python
+      max_step: 1.0
+      parameters: {tick: TICK, period: 0.01}   # the signal TICK every 10 ms
+      inputs: {TOAST: user.toast, BAKE: user.bake, DOOR_OPEN: user.door, DOOR_CLOSE: user.door_closed}
+      outputs: {state: logic.state, heater: logic.heater, lamp: logic.lamp, left: logic.left, beeps: logic.beeps,
+                in_toasting: logic.in_toasting, in_baking: logic.in_baking, in_door_open: logic.in_door_open}
+      events: {trace: logic.trace}             # "@oven off TOAST toasting" for every event
+  air:                                       # the oven's air: C dT/dt = P - (T - 25 °C) / R_th
+    domain: thermal
+    model: embeddyn.mechatronics.plants:ThermalRC
+    options:
+      backend: python
+      parameters: {thermal_resistance: 1.0, thermal_capacitance: 2.0, resistance_20c: 2.0, alpha: 0.0,
+                   initial_temperature: 25.0}
+      inputs: {current: air.element_current}
+      outputs: {temperature: air.temperature, copper_loss: air.heating_power}
+signals:
+  user.toast: {domain: environment, initial: 0.0}
+  user.bake: {domain: environment, initial: 0.0}
+  user.door: {domain: environment, initial: 0.0}
+  user.door_closed: {domain: environment, initial: 1.0}
+  logic.state: {domain: firmware, initial: 0.0}
+  logic.heater: {domain: firmware, initial: 0.0}
+  logic.lamp: {domain: firmware, initial: 0.0}
+  logic.left: {domain: firmware, initial: 0.0}                  # ticks of 10 ms until it is done
+  logic.beeps: {domain: firmware, initial: 0.0}
+  logic.in_toasting: {domain: firmware, initial: 0.0}
+  logic.in_baking: {domain: firmware, initial: 0.0}
+  logic.in_door_open: {domain: firmware, initial: 0.0}
+  logic.trace: {domain: firmware, kind: event}
+  air.element_current: {domain: thermal, unit: A, initial: 0.0}
+  air.temperature: {domain: thermal, unit: degC, initial: 25.0}
+  air.heating_power: {domain: thermal, unit: W, initial: 0.0}
+couplings:
+  - {source: logic.heater, target: air.element_current, gain: "@element.amps"}   # the relay closes the element
+metrics:
+  heater: {type: integral, signal: logic.heater}                               # seconds of heating
+  beeps: {type: stats, signal: logic.beeps}
+  switched: {type: stats, signal: logic.in_toasting, start: 1.6, end: 2.4}     # after TOAST at 1.5 s
+  after_toast: {type: stats, signal: logic.heater, start: 2.6, end: 3.4}       # 1 s of toast is over
+  door_open: {type: stats, signal: logic.heater, start: 4.55, end: 4.95}   # the second bake
+  temperature: {type: stats, signal: air.temperature}
+verification:
+  scenarios:
+    - name: change-of-mind
+      expect:
+        - {metric: switched.min, min: 1.0}                  # TOAST while baking switches to toasting
+        - {metric: after_toast.max, max: 0.0}               # and toasts for 1 s, not the rest of the bake
+        - {metric: heater.integral, min: 2.9, max: 3.1}     # s: 1 of bake + 1 of toast + 1 of the second bake
+        - {metric: beeps.max, min: 1.0, max: 1.0}           # the toast ends with a beep; the door stops the bake
+        - {metric: door_open.max, max: 0.0}                 # still never heats with the door open
+metadata:
+  description: >
+    Lecture 10 homework: pressing TOAST while the oven bakes must switch it to toasting. Add the missing transition
+    to the drawing oven-homework.html (States workspace) until every scenario passes.
+  lecture: {needs: []}
+  gui:
+    layout:
+      user: [60, 60]
+      logic: [360, 60]
+      air: [660, 60]
+      heater_led: [960, 40]
+      lamp_led: [960, 140]
+      thermometer: [960, 240]
+      scope: [1260, 40]
+    nodes:
+      - id: heater_led
+        kind: instrument
+        part: led
+        label: heater
+        icon: led
+        settings: {threshold: 0.5, color: '#ff3b30'}
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: logic.heater}
+      - id: lamp_led
+        kind: instrument
+        part: led
+        label: oven lamp
+        icon: led
+        settings: {threshold: 0.5, color: '#ffcc00'}
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: logic.lamp}
+      - id: thermometer
+        kind: instrument
+        part: gauge
+        label: oven air
+        icon: gauge
+        settings: {minimum: 0.0, maximum: 250.0}
+        ports: [{name: A, direction: in, unit: degC}]
+        channels: {A: air.temperature}
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 6, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: logic.state, B: logic.heater, C: user.door, D: air.temperature}

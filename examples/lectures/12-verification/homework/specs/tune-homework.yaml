@@ -1,0 +1,14 @@
+# Lecture 12 homework — the lecture's tuning spec, pointed at the homework's fan. As it is, it tunes at the nominal
+# values and finds the gains that fail two corners. Change it (or the project it tunes) so that it does not.
+#   embeddyn mechatronics tune examples/lectures/12-verification/homework/specs/tune-homework.yaml -o tune.json
+project: ../fan-homework.yaml
+parameters:
+  ctl.kp: {initial: 0.002, min: 0.0005, max: 0.02, scale: log}
+  ctl.ki: {initial: 0.05, min: 0.01, max: 2.0, scale: log}
+objective:
+  - {metric: speed.itae, weight: 1.0}        # settle fast
+  - {metric: current.rms, weight: 0.01}      # without heating the winding for it
+constraints:
+  - {metric: speed.overshoot, max: 2.0}      # %
+  - {metric: current.peak, max: 6.0}         # A
+max_evaluations: 40

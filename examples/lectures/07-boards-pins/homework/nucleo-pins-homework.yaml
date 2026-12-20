@@ -1,0 +1,100 @@
+# Lecture 7 homework — starter. The NUCLEO-L476RG of the lecture, but its two bindings were written by hand from a
+# quick look at the board: "LD2 is the Arduino header's D13" and "B1 gives 1 when pressed". Both are wrong. Find the
+# real pins and polarity, fix the two inline_bindings, and make every scenario pass:
+#
+#   embeddyn mechatronics verify examples/lectures/07-boards-pins/homework/nucleo-pins-homework.yaml --check scenarios
+#
+# Needs Renode (RENODE_BIN). See README.md in this folder for the whole task.
+name: lecture-07-homework
+step_seconds: 0.01            # pins and buttons are slow: a 10 ms exchange is plenty
+duration_seconds: 2.5
+parameters:
+  finger.amplitude: {value: 1.0}     # 1 = the finger presses B1, 0 = it never does
+instances:
+  nucleo:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: nucleo
+      port: auto
+      script: ../../../mechatronics/renode/devboards/nucleo_l476rg.resc     # @platforms/boards/st/nucleo_l476rg.repl
+      firmware: ../../../mechatronics/firmware/devboards/bin/nucleo_l476rg.elf
+      board: nucleo_l476rg
+      variables: {quantum: "0.00001"}
+      inline_bindings:
+        # LD2, the green user LED: on the Arduino header's D13
+        - {signal: nucleo.ld2, object: sysbus.gpioPortA, property: gpio_state, pin: 13, invert: false,
+           direction: output, label: LD2 (D13)}
+        # B1, the blue user button on PC13: 1 when pressed
+        - {signal: nucleo.b1, object: sysbus.gpioPortC, property: gpio, pin: 13, invert: false, direction: input,
+           label: B1 user (PC13)}
+      uarts:
+        - {name: console, peripheral: sysbus.usart2, signal: nucleo.console}
+  finger:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: pulse, amplitude: "@finger.amplitude", frequency: 0.5, duty: 0.4, delay: 1.0}   # held 1.0 .. 1.8 s
+      outputs: {value: nucleo.b1}
+signals:
+  nucleo.ld2: {domain: firmware, unit: '', initial: 0.0}
+  nucleo.b1: {domain: environment, unit: '', initial: 0.0}        # 1 = held
+  nucleo.console: {domain: firmware, kind: event}
+metrics:
+  blinks: {type: threshold, signal: nucleo.ld2, threshold: 0.5, end: 1.0}        # before the button
+  idle: {type: stats, signal: nucleo.ld2, end: 1.0}
+  held: {type: stats, signal: nucleo.ld2, start: 1.05, end: 1.8}                  # while B1 is held
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: blinks.crossings, min: 2}             # LD2 blinks before the button is pressed
+        - {metric: idle.mean, min: 0.2, max: 0.8}        # ... on about half the time
+        - {metric: held.min, min: 0.5}                   # and stays on while B1 is held
+    - name: never-pressed                                # nobody touches B1: LD2 only blinks
+      parameters: {finger.amplitude: 0.0}
+      expect:
+        - {metric: blinks.crossings, min: 5}
+        - {metric: held.mean, min: 0.2, max: 0.8}
+metadata:
+  description: >
+    Lecture 7 homework: the NUCLEO-L476RG with two hand-written bindings, a wrong pin and a wrong polarity. Find
+    LD2's and B1's real pins in the board's documents or the Lab, fix the bindings, and make every scenario pass.
+  lecture:
+    needs: [renode]
+    mock: false                         # --mock replaces the board with a stand-in that has no pins at all
+    skip_unless: EMBEDDYN_LECTURE_RENODE
+  gui:
+    layout:
+      finger: [60, 80]
+      nucleo: [360, 60]
+      nucleo_ld2: [700, 60]
+      console: [700, 200]
+      logic: [1000, 60]
+    nodes:
+      - id: nucleo_ld2
+        kind: instrument
+        part: led
+        label: 'NUCLEO-L476RG: LD2'
+        icon: led
+        settings: {threshold: 0.5, color: '#34c759'}
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: nucleo.ld2}
+      - id: console
+        kind: instrument
+        part: serial_monitor
+        label: 'NUCLEO-L476RG: console (usart2)'
+        icon: terminal
+        settings: {line_end: CRLF}
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: nucleo.console}
+      - id: logic
+        kind: instrument
+        part: logic_analyser
+        label: pins
+        icon: logic
+        settings: {threshold: 0.5, timebase: 2.5}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}]
+        channels: {A: nucleo.b1, B: nucleo.ld2}

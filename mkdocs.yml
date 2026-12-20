@@ -120,6 +120,20 @@ nav:
       - 11 · Building and running in the Lab: tutorials/lab.md
       - 12 · Adding a new MCU to the Lab: tutorials/add_new_mcu.md
       - 13 · From pinout to debugger (MSPM0C1104): tutorials/mspm0c1104-pinout-debug.md
+  - Lectures:
+      - lectures/index.md
+      - "1 · Co-simulation and the Lab": lectures/01-cosimulation/index.md
+      - "2 · Python plants": lectures/02-python-plants/index.md
+      - "3 · Motors and actuators": lectures/03-motors/index.md
+      - "4 · Control design": lectures/04-control/index.md
+      - "5 · Firmware in the loop": lectures/05-firmware-in-the-loop/index.md
+      - "6 · Sensors, encoders and buses": lectures/06-sensors-buses/index.md
+      - "7 · Boards, parts and pins": lectures/07-boards-pins/index.md
+      - "8 · Electronics with ngspice": lectures/08-electronics/index.md
+      - "9 · Mechanics: MuJoCo and SolidCraft": lectures/09-mechanics/index.md
+      - "10 · State machines, HMI and displays": lectures/10-states-hmi/index.md
+      - "11 · FPGA and HDL co-emulation": lectures/11-fpga/index.md
+      - "12 · Verification, tuning and deployment": lectures/12-verification/index.md
   - Theory of operation:
       - theory/index.md
       - System model: theory/system-model.md

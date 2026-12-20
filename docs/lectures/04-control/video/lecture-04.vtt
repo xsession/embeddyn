@@ -1,0 +1,172 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.715
+Welcome to the fourth lecture of the series on mechatronics co-simulation with embeddyn.
+
+00:00:05.715 --> 00:00:17.404
+In this lecture you design a controller in the Control workspace, check its margins, identify a motor that has no exact model, put the design into a project, and export it as code.
+
+00:00:18.304 --> 00:00:22.790
+Control design in embeddyn follows the path a design takes in practice.
+
+00:00:22.790 --> 00:00:29.045
+You start from a model of the plant and make it discrete at the sample time your firmware will use.
+
+00:00:29.045 --> 00:00:34.478
+You design a controller for it and check its step response, its margins and its poles.
+
+00:00:34.478 --> 00:00:42.060
+Then you put it into a project, where it meets the full motor model, and finally you export it as code for the firmware.
+
+00:00:42.960 --> 00:00:45.732
+The Control workspace is a page of the Lab.
+
+00:00:45.732 --> 00:00:55.273
+You choose the plant and the controller, and it shows the step response with the command, the loop's gain and phase with the margins, and the poles.
+
+00:00:55.273 --> 00:00:59.399
+All of it is computed by the control kit module, in plain numpy.
+
+00:00:59.399 --> 00:01:04.428
+A design is saved as a small YAML file and becomes two parts on the schematic.
+
+00:01:05.328 --> 00:01:11.718
+The plant can be a template, your own transfer function or state space, or a motor preset.
+
+00:01:11.718 --> 00:01:19.103
+The preset of the 385 motor gives the exact DC motor template, with twelve volts as the command's limit.
+
+00:01:19.103 --> 00:01:25.990
+At a one millisecond sample time the workspace warns that the coil's pole is too fast to be seen.
+
+00:01:25.990 --> 00:01:30.535
+That is fine for a speed loop: the coil settles within a sample.
+
+00:01:31.435 --> 00:01:39.394
+The PID works on the error's integral and on the measurement's filtered derivative, so a set point step does not kick it.
+
+00:01:39.394 --> 00:01:52.549
+The IMC rules fit a first order model with dead time to the plant's step, here a gain of fifty four, a time constant of nine milliseconds and a third of a millisecond of dead time, and give the gains.
+
+00:01:52.549 --> 00:01:58.272
+Moderate settles in twenty five milliseconds with a phase margin of eighty one degrees.
+
+00:01:59.172 --> 00:02:02.859
+State feedback uses every state, so it needs them all.
+
+00:02:02.859 --> 00:02:07.570
+Only the speed is measured, so a Kalman filter estimates the current.
+
+00:02:07.570 --> 00:02:16.993
+L Q R chooses the gains that balance the states' errors against the command, with weights you set, and a static gain scales the reference.
+
+00:02:16.993 --> 00:02:22.387
+L Q I adds the error's integral as a state, so a constant load leaves no error.
+
+00:02:22.387 --> 00:02:26.347
+Pole placement puts the closed loop's poles where you say.
+
+00:02:27.247 --> 00:02:30.825
+The margins tell you how far the loop is from oscillating.
+
+00:02:30.825 --> 00:02:36.686
+The workspace breaks the loop at the plant's input and draws its gain and phase over frequency.
+
+00:02:36.686 --> 00:02:41.992
+The phase margin is the extra lag the loop could take, the gain margin the extra gain.
+
+00:02:41.992 --> 00:02:52.233
+Raising the L Q I's integral weight a hundred times makes it faster on paper, but the phase margin falls to thirty three degrees and the step overshoots nine percent.
+
+00:02:53.133 --> 00:02:58.906
+A brushless motor's commutation and an induction motor's slip have no exact linear model.
+
+00:02:58.906 --> 00:03:10.907
+So the workspace identifies them: it runs the full model steadily at the operating point you set, steps the command a little, and fits a second order model to the speed's mean response.
+
+00:03:10.907 --> 00:03:14.280
+The brushless motor fits to two tenths of a percent.
+
+00:03:14.280 --> 00:03:19.663
+The induction motor on V over f is lightly damped, with a damping ratio of a tenth.
+
+00:03:20.563 --> 00:03:28.463
+Whatever kind you choose, the controller ends up as one discrete state space from the reference and the measurement to the command.
+
+00:03:28.463 --> 00:03:35.819
+The states that integrate the error are marked, and they hold while the command is at its limit, which is the anti windup.
+
+00:03:35.819 --> 00:03:43.779
+The same matrices run in the workspace's step test, in the schematic part, and in the exported code, so all three do the same thing.
+
+00:03:44.679 --> 00:03:48.326
+In a project the design is a discrete controller part.
+
+00:03:48.326 --> 00:03:55.215
+Its parameters are the matrices, row by row, the sample period, the limits and the integrating states.
+
+00:03:55.215 --> 00:04:03.927
+It samples every period by itself, through the adapter's advance hook, and holds its command in between, whatever the macro step.
+
+00:04:03.927 --> 00:04:10.141
+The command is in volts, so a coupling divides it by the supply to give the H bridge's duty.
+
+00:04:11.041 --> 00:04:18.837
+This is the lecture's example in the Lab: the fan motor of lecture one, now with the designed PID sampled at one millisecond.
+
+00:04:18.837 --> 00:04:26.445
+The scope shows the set point, the speed, the command in volts and the current; the multimeter shows the mean speed error.
+
+00:04:26.445 --> 00:04:30.936
+A load of twenty millinewton metres arrives at three tenths of a second.
+
+00:04:31.836 --> 00:04:35.891
+The co-simulation agrees with the design to about a millisecond.
+
+00:04:35.891 --> 00:04:42.545
+It adds what the design's model leaves out: the motor's dry friction, the load and the measurement delay.
+
+00:04:42.545 --> 00:04:49.579
+Under the load the speed dips to three hundred and sixty six radians per second and comes back to four hundred.
+
+00:04:49.579 --> 00:04:57.309
+Compare lecture one's hand tuned loop, which took a fifth of a second to settle and dipped to three hundred and fifty two.
+
+00:04:58.209 --> 00:05:01.389
+The Code button gives the controller as source.
+
+00:05:01.389 --> 00:05:06.328
+Rust uses only the core library, so it fits no standard library firmware.
+
+00:05:06.328 --> 00:05:10.793
+TypeScript is a class with doubles, and C is a header with floats.
+
+00:05:10.793 --> 00:05:19.249
+None allocates memory, all three have the limits and the anti windup, and each computes exactly what the schematic part does.
+
+00:05:19.249 --> 00:05:23.782
+Call step once every sample with the reference and the measurement.
+
+00:05:24.682 --> 00:05:29.758
+Your homework starts from an L Q R design that looks perfect in the workspace.
+
+00:05:29.758 --> 00:05:36.591
+In the co-simulation the motor's friction and the load leave the speed thirty one radians per second low.
+
+00:05:36.591 --> 00:05:46.938
+Design a controller that holds four hundred under load, on a low battery and with a heavier load, and dips less than the lecture's P I D when the load arrives.
+
+00:05:46.938 --> 00:05:52.013
+Put its matrices into the project, and explain why the first design could not.
+
+00:05:52.913 --> 00:06:03.774
+To sum up: you design on a discrete plant, choose PID with IMC tuning or a state feedback with an estimator, and check the step, the margins and the poles.
+
+00:06:03.774 --> 00:06:08.468
+Motors without an exact model are identified at an operating point.
+
+00:06:08.468 --> 00:06:15.125
+Every controller is one state space, the same in the workspace, in the project and in the code.
+
+00:06:15.125 --> 00:06:19.119
+In the next lecture the controller runs as real firmware.

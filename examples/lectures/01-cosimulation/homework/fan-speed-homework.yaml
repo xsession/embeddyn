@@ -1,0 +1,107 @@
+# Lecture 1 homework — starter. The fan of the lecture, but its speed comes from a slow tachometer: the controller
+# sees it 6 macro steps (3 ms) late. Tune ctl.kp and ctl.ki until every scenario below passes:
+#
+#   embeddyn mechatronics verify examples/lectures/01-cosimulation/homework/fan-speed-homework.yaml --check scenarios
+#
+# See README.md in this folder for the whole task.
+name: lecture-01-homework
+step_seconds: 0.0005          # the macro step: every block exchanges signals this often
+duration_seconds: 0.8
+parameters:                   # named values; instance options and couplings refer to them as @name
+  ctl.kp: {value: 0.002}
+  ctl.ki: {value: 0.05}
+  motor.voltage: {value: 12.0, unit: V}
+instances:
+  setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 400.0, delay: 0.05}     # 0 → 400 rad/s at 50 ms
+      outputs: {value: setpoint.value}
+  load:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 0.02, delay: 0.5}       # a 20 mN·m load at 0.5 s
+      outputs: {value: load.value}
+  controller:
+    domain: firmware
+    model: embeddyn.mechatronics.plants:PIController
+    options:
+      backend: python
+      parameters: {kp: "@ctl.kp", ki: "@ctl.ki", minimum: 0.0, maximum: 1.0}
+      inputs: {target: setpoint.value, measured: controller.measured}
+      outputs: {command: controller.duty, error: controller.error}
+  motor:
+    domain: mechanical
+    model: embeddyn.mechatronics.motors:DCMotor
+    options:
+      backend: python
+      # the dc_385_12v preset of motors.py: 6000 rpm, 0.3 A no-load, 6 A stall
+      parameters: {voltage: "@motor.voltage", resistance: 2.0, inductance: 6.0e-4, ke: 0.01815, inertia: 1.5e-6,
+                   friction: 2.0e-6, coulomb: 0.005}
+      inputs: {duty: controller.duty, load: load.value}
+      outputs: {speed: motor.speed, rpm: motor.rpm, current: motor.current, power: motor.power}
+signals:
+  setpoint.value: {domain: environment, unit: rad/s, initial: 0.0}
+  load.value: {domain: environment, unit: N*m, initial: 0.0}
+  controller.measured: {domain: firmware, unit: rad/s, initial: 0.0}
+  controller.duty: {domain: firmware, initial: 0.0, min: 0.0, max: 1.0}
+  controller.error: {domain: firmware, unit: rad/s, initial: 0.0}
+  motor.speed: {domain: mechanical, unit: rad/s, initial: 0.0}
+  motor.rpm: {domain: mechanical, unit: rpm, initial: 0.0}
+  motor.current: {domain: mechanical, unit: A, initial: 0.0}
+  motor.power: {domain: mechanical, unit: W, initial: 0.0}
+couplings:
+  # the tachometer: the controller reads the speed 6 macro steps (3 ms) late
+  - {source: motor.speed, target: controller.measured, delay_steps: 6}
+metrics:
+  speed: {type: step_response, signal: motor.speed, target: 400.0, start: 0.05, end: 0.5, settling_band: 0.02}
+  dip: {type: stats, signal: motor.speed, start: 0.5, end: 0.8}           # how far the load pulls the speed down
+  current: {type: stats, signal: motor.current}
+  energy: {type: integral, signal: motor.power}
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: speed.overshoot, max: 5.0}            # %
+        - {metric: speed.settling_time, max: 0.1}        # s, into ±2 % of 400 rad/s
+        - {metric: dip.min, min: 348.0}                  # rad/s while the load is on
+        - {metric: current.peak, max: 6.0}               # A: the driver's limit
+    - name: low-battery                                  # 10.5 V instead of 12 V
+      parameters: {motor.voltage: 10.5}
+      expect:
+        - {metric: speed.settling_time, max: 0.12}
+        - {metric: dip.min, min: 345.0}
+metadata:
+  description: >
+    Lecture 1 homework: the fan with a slow tachometer. Tune the PI gains so the speed settles fast, without
+    overshoot or too much current, and holds under load and on a low battery.
+  gui:
+    layout:
+      setpoint: [60, 60]
+      load: [60, 260]
+      controller: [360, 60]
+      motor: [660, 60]
+      scope: [1000, 40]
+      dmm: [1000, 260]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 0.8, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: setpoint.value, B: motor.speed, C: controller.duty, D: motor.current}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: motor current
+        icon: dmm
+        settings: {mode: value, window: 0.1}
+        ports: [{name: A, direction: in, unit: A}]
+        channels: {A: motor.current}

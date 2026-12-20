@@ -1,0 +1,135 @@
+# Lecture 12 homework — a solution (for the instructor). Two corners pull the gains in opposite directions: the cold
+# winding's current peak (set by kp: the first duty is kp × 400 rad/s, and the current V/R of it) and the heavy blade's
+# overshoot (set by ki against the inertia). Tuned with specs/tune-homework.yaml pointed at a copy of the project at the
+# hot, heavy corner (motor.r 2.62, motor.j 2.25e-6), where overshoot is worst, with the cold corner's current limit
+# carried over by Ohm's law (5.5 A × 1.7 / 2.62 ≈ 3.5 A): Nelder–Mead gave kp 0.00187, ki 0.129, rounded here.
+# Yield over specs/tolerance-homework.yaml (200 samples): 10.5 % with the lecture's gains, 92.5 % with these; what
+# still fails is the speed under load (dip.min < 340 rad/s): a warm winding (above 2.29 ohm) with a nearly clogged
+# filter (load above 0.022 N*m).
+#
+# The task is in ../README.md. Check it:
+#
+#   embeddyn mechatronics verify examples/lectures/12-verification/homework/solution/fan-solution.yaml --check scenarios
+name: lecture-12-homework-solution
+step_seconds: 0.0005          # the macro step
+duration_seconds: 0.8
+parameters:
+  ctl.kp: {value: 0.0019}                       # was 0.0023: tuned at the hot, heavy corner (see the header)
+  ctl.ki: {value: 0.13}                         # was 0.3
+  motor.supply: {value: 12.0, unit: V}
+  motor.r: {value: 2.0, unit: ohm}              # winding resistance at 20 °C
+  motor.l: {value: 6.0e-4, unit: H}
+  motor.ke: {value: 0.01815, unit: V*s/rad}     # = Kt in N*m/A
+  motor.j: {value: 1.5e-6, unit: kg*m^2}        # rotor and fan blade
+  motor.b: {value: 2.0e-6, unit: N*m*s/rad}     # viscous friction
+  load.torque: {value: 0.02, unit: N*m}
+instances:
+  setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 400.0, delay: 0.05}     # 0 → 400 rad/s at 50 ms
+      outputs: {value: setpoint.value}
+  load:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: "@load.torque", delay: 0.5}   # the load arrives at 0.5 s
+      outputs: {value: load.value}
+  controller:
+    domain: firmware
+    model: embeddyn.mechatronics.plants:PIController
+    options:
+      backend: python
+      parameters: {kp: "@ctl.kp", ki: "@ctl.ki", minimum: 0.0, maximum: 1.0}
+      inputs: {target: setpoint.value, measured: controller.measured}
+      outputs: {command: controller.duty, error: controller.error}
+  motor:
+    domain: mechanical
+    model: embeddyn.mechatronics.motors:DCMotor
+    options:
+      backend: python
+      # no dry friction here (coulomb: 0), so every loss is a product the energy check can write down
+      parameters: {voltage: "@motor.supply", resistance: "@motor.r", inductance: "@motor.l", ke: "@motor.ke",
+                   inertia: "@motor.j", friction: "@motor.b", coulomb: 0.0}
+      inputs: {duty: controller.duty, load: load.value}
+      outputs: {speed: motor.speed, current: motor.current, voltage: motor.voltage, power: motor.power}
+signals:
+  setpoint.value: {domain: environment, unit: rad/s, initial: 0.0}
+  load.value: {domain: environment, unit: N*m, initial: 0.0}
+  controller.measured: {domain: firmware, unit: rad/s, initial: 0.0}
+  controller.duty: {domain: firmware, initial: 0.0, min: 0.0, max: 1.0}
+  controller.error: {domain: firmware, unit: rad/s, initial: 0.0}
+  motor.speed: {domain: mechanical, unit: rad/s, initial: 0.0}
+  motor.current: {domain: mechanical, unit: A, initial: 0.0}
+  motor.voltage: {domain: mechanical, unit: V, initial: 0.0}
+  motor.power: {domain: mechanical, unit: W, initial: 0.0}
+couplings:
+  - {source: motor.speed, target: controller.measured, delay_steps: 1}
+metrics:
+  speed: {type: step_response, signal: motor.speed, target: 400.0, start: 0.05, end: 0.5, settling_band: 0.02}
+  dip: {type: stats, signal: motor.speed, start: 0.5, end: 0.8}
+  current: {type: stats, signal: motor.current}
+  energy: {type: integral, signal: motor.power}
+verification:
+  # the corners of the new spec: every one must pass with the same two gains
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: speed.overshoot, max: 2.0}            # %
+        - {metric: speed.settling_time, max: 0.08}       # s, into ±2 % of 400 rad/s
+        - {metric: current.peak, max: 5.5}               # A: the new, smaller driver
+    - name: low-battery                                  # 10.8 V: a 3-cell pack near empty
+      parameters: {motor.supply: 10.8}
+      expect: [{metric: speed.settling_time, max: 0.08}, {metric: dip.min, min: 340.0}]
+    - name: hot-winding                                  # copper at 100 °C: R up by 31 %
+      parameters: {motor.r: 2.62}
+      expect: [{metric: speed.settling_time, max: 0.08}, {metric: dip.min, min: 340.0}]
+    - name: cold-winding                                 # copper at -20 °C: R down by 15 %
+      parameters: {motor.r: 1.7}
+      expect: [{metric: speed.overshoot, max: 2.0}, {metric: current.peak, max: 5.5}]
+    - name: heavy-blade                                  # the bigger blade: 1.5 × the inertia
+      parameters: {motor.j: 2.25e-6}
+      expect: [{metric: speed.overshoot, max: 2.0}, {metric: speed.settling_time, max: 0.08}]
+metadata:
+  description: >
+    Lecture 12 homework: the fan goes into a product with a bigger blade, a smaller driver and a wider temperature
+    range. Find PI gains with tune that pass all five corners, and check the yield over the spreads with tolerance.
+  lecture: {number: 12}
+  gui:
+    layout:
+      setpoint: [60, 60]
+      load: [60, 260]
+      controller: [360, 60]
+      motor: [660, 60]
+      scope: [1000, 40]
+      dmm: [1000, 260]
+      power: [1000, 420]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 0.8, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: setpoint.value, B: motor.speed, C: controller.duty, D: motor.current}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: motor current
+        icon: dmm
+        settings: {mode: value, window: 0.1}
+        ports: [{name: A, direction: in, unit: A}]
+        channels: {A: motor.current}
+      - id: power
+        kind: instrument
+        part: multimeter
+        label: input power
+        icon: dmm
+        settings: {mode: mean, window: 0.1}
+        ports: [{name: A, direction: in, unit: W}]
+        channels: {A: motor.power}

@@ -1,0 +1,18 @@
+# Lecture 12 — how many fans meet the spec when every part varies (Monte Carlo), and which part is to blame (Sobol).
+#   embeddyn mechatronics tolerance examples/lectures/12-verification/specs/tolerance-fan.yaml --workers 4 -o tol.json
+project: ../fan-verified.yaml
+seed: 1
+parameters:
+  motor.r: {nominal: 2.0, tolerance: 0.10, distribution: normal}          # ±10 % = 3σ, from the data sheet
+  motor.ke: {nominal: 0.01815, tolerance: 0.05, distribution: normal}     # magnet strength ±5 %
+  motor.j: {distribution: uniform, minimum: 1.2e-6, maximum: 1.8e-6}      # blades from two moulds
+  motor.supply: {distribution: normal, mean: 12.0, sigma: 0.3}            # the adapter's output
+  load.torque: {distribution: uniform, minimum: 0.015, maximum: 0.025}    # airflow: filter clean to clogged
+outputs: [speed.overshoot, speed.settling_time, current.peak, dip.min, energy.integral]
+limits:
+  - {metric: speed.overshoot, max: 5.0}
+  - {metric: speed.settling_time, max: 0.12}
+  - {metric: current.peak, max: 6.0}
+  - {metric: dip.min, min: 340.0}
+monte_carlo: {samples: 200, sampling: lhs}
+sensitivity: {base_samples: 64, bootstrap: 200}

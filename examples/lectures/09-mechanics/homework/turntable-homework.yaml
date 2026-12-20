@@ -1,0 +1,133 @@
+# Lecture 9 homework — starter. The rotary table of the lecture, but someone fitted a 40:1 gearbox: the table never
+# reaches 10 rad/s. Choose gear.ratio until every scenario below passes:
+#
+#   embeddyn mechatronics verify examples/lectures/09-mechanics/homework/turntable-homework.yaml --check scenarios
+#
+# (add --mock without MuJoCo). See README.md in this folder for the whole task.
+name: lecture-09-homework
+step_seconds: 0.0005          # a whole number of MuJoCo timesteps (0.5 ms in turntable.xml)
+duration_seconds: 1.0
+parameters:
+  motor.k: {value: 0.08, unit: N*m/A}        # torque constant Kt = back-EMF constant Ke
+  gear.ratio: {value: 40.0}                  # motor turns per table turn: the 40:1 gearbox
+  load.torque: {value: 1.5, unit: N*m}       # a cutting force on the fixture from 0.6 s
+instances:
+  setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 10.0, delay: 0.05}       # 0 → 10 rad/s at 50 ms
+      outputs: {value: firmware.target_velocity}
+  controller:                                # speed PI (the mock firmware of lecture 8)
+    domain: firmware
+    options: {backend: mock}
+  driver:                                    # averaged H-bridge and winding: L di/dt = d·V − R·i − e
+    domain: electrical
+    options: {backend: mock}
+  table:
+    domain: mechanical
+    model: ../turntable.xml
+    options:
+      backend: mujoco
+      inputs: {"ctrl:table_motor": mechanical.motor_torque, "qfrc:spin": table.load_force}
+      outputs: {"qpos:spin": mechanical.position, "qvel:spin": mechanical.velocity,
+                "xpos:fixture[0]": table.fixture_x, "sensor:fixture_acc[0]": table.fixture_acc_x}
+  load:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: "@load.torque", delay: 0.6}
+      outputs: {value: mechanical.load_torque}
+signals:
+  firmware.target_velocity: {domain: firmware, unit: rad/s, initial: 0.0}
+  firmware.measured_velocity: {domain: firmware, unit: rad/s, initial: 0.0}
+  firmware.pwm_duty: {domain: firmware, initial: 0.0, min: -1.0, max: 1.0}
+  firmware.control_error: {domain: firmware, unit: rad/s, initial: 0.0}
+  controller.kp: {domain: firmware, initial: 0.3}
+  controller.ki: {domain: firmware, initial: 3.0}
+  controller.anti_windup: {domain: firmware, initial: 1.0}
+  electrical.pwm_duty: {domain: electrical, initial: 0.0, min: -1.0, max: 1.0}
+  electrical.supply_voltage: {domain: electrical, unit: V, initial: 24.0}
+  electrical.motor_resistance: {domain: electrical, unit: ohm, initial: 2.0}
+  electrical.motor_inductance: {domain: electrical, unit: H, initial: 0.003}
+  electrical.back_emf: {domain: electrical, unit: V, initial: 0.0}
+  electrical.motor_voltage: {domain: electrical, unit: V, initial: 0.0}
+  electrical.motor_current: {domain: electrical, unit: A, initial: 0.0}
+  electrical.input_power: {domain: electrical, unit: W, initial: 0.0}
+  motor.torque: {domain: environment, unit: N*m, initial: 0.0}          # at the motor shaft
+  motor.speed: {domain: environment, unit: rad/s, initial: 0.0}
+  mechanical.motor_torque: {domain: mechanical, unit: N*m, initial: 0.0}  # at the table, after the gear
+  mechanical.load_torque: {domain: mechanical, unit: N*m, initial: 0.0}
+  table.load_force: {domain: mechanical, unit: N*m, initial: 0.0}
+  # what the 1-DOF stand-in (--mock) uses in place of the MJCF: the table's inertia about its axis and the
+  # joint's damping, read from turntable.xml (0.5·4·0.25² + 2·0.2² + the fixture's own 0.0012 kg·m²)
+  mechanical.inertia: {domain: mechanical, unit: kg*m^2, initial: 0.2062}
+  mechanical.damping: {domain: mechanical, unit: N*m*s/rad, initial: 0.05}
+  mechanical.position: {domain: mechanical, unit: rad, initial: 0.0}
+  mechanical.velocity: {domain: mechanical, unit: rad/s, initial: 0.0}
+  mechanical.acceleration: {domain: mechanical, unit: rad/s^2, initial: 0.0}
+  table.fixture_x: {domain: mechanical, unit: m, initial: 0.2}
+  table.fixture_acc_x: {domain: mechanical, unit: m/s^2, initial: 0.0}
+couplings:
+  - {source: firmware.pwm_duty, target: electrical.pwm_duty}
+  - {source: mechanical.velocity, target: firmware.measured_velocity, delay_steps: 1}
+  # the gearbox: torque × ratio on the way out, speed × ratio on the way back
+  - {source: electrical.motor_current, target: motor.torque, gain: "@motor.k"}
+  - {source: motor.torque, target: mechanical.motor_torque, gain: "@gear.ratio"}
+  - {source: mechanical.velocity, target: motor.speed, gain: "@gear.ratio"}
+  - {source: motor.speed, target: electrical.back_emf, gain: "@motor.k"}
+  # MuJoCo takes the load as a generalised force on the joint (it pushes back, so the sign flips)
+  - {source: mechanical.load_torque, target: table.load_force, gain: -1.0}
+metrics:
+  speed: {type: step_response, signal: mechanical.velocity, target: 10.0, start: 0.05, end: 0.6, settling_band: 0.02}
+  loaded: {type: stats, signal: mechanical.velocity, start: 0.6, end: 1.0}         # speed while the load pulls
+  current: {type: stats, signal: electrical.motor_current}
+  load_current: {type: stats, signal: electrical.motor_current, start: 0.8, end: 1.0}
+  energy: {type: integral, signal: electrical.input_power}
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: speed.settling_time, max: 0.4}          # s, into ±2 % of 10 rad/s
+        - {metric: speed.overshoot, max: 5.0}              # %
+        - {metric: loaded.min, min: 9.0}                   # rad/s under the 1.5 N·m load
+        - {metric: load_current.mean, max: 2.5}            # A: the motor's rated continuous current
+    - name: heavy-cut                                      # a 2.5 N·m cutting force
+      parameters: {load.torque: 2.5}
+      expect:
+        - {metric: loaded.min, min: 9.0}
+        - {metric: load_current.mean, max: 2.5}
+metadata:
+  description: >
+    Lecture 9 homework: the rotary table with a 40:1 gearbox. Choose the gear ratio so the table reaches 10 rad/s
+    fast, holds it under a 1.5 and a 2.5 N·m cutting force, and the motor stays within its rated current.
+  lecture: {needs: [mujoco]}
+  gui:
+    layout:
+      setpoint: [60, 60]
+      controller: [360, 60]
+      driver: [660, 60]
+      table: [960, 60]
+      load: [960, 300]
+      scope: [1300, 40]
+      dmm: [1300, 280]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 1.0, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: firmware.target_velocity, B: mechanical.velocity, C: electrical.motor_current, D: mechanical.motor_torque}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: motor current
+        icon: dmm
+        settings: {mode: rms, window: 0.1}
+        ports: [{name: A, direction: in, unit: A}]
+        channels: {A: electrical.motor_current}

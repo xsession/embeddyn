@@ -1,0 +1,30 @@
+<!-- Lecture 9: a rotary table for embeddyn co-simulation. A 0.25 m, 4 kg steel plate turns about a vertical
+     axis and carries a 2 kg fixture 0.2 m off the axis. Gravity pulls straight down the axis, so it puts no torque
+     on the joint: the joint sees only inertia, bearing damping and what the project applies. The gearbox and the
+     motor live in the project (couplings), so the actuator is a plain <motor> with gear 1: ctrl = table torque. -->
+<mujoco model="turntable">
+  <option timestep="0.0005" integrator="implicitfast" gravity="0 0 -9.81"/>
+  <worldbody>
+    <light pos="0 -1 2" dir="0 1 -2"/>
+    <geom name="floor" type="plane" size="1 1 0.01" pos="0 0 -0.1"/>
+    <body name="base" pos="0 0 0">
+      <geom type="cylinder" size="0.05 0.05" pos="0 0 -0.05" rgba="0.3 0.3 0.35 1"/>
+      <body name="table" pos="0 0 0.01">
+        <joint name="spin" type="hinge" axis="0 0 1" damping="0.05"/>
+        <geom name="plate" type="cylinder" size="0.25 0.01" mass="4.0" rgba="0.6 0.6 0.65 1"/>
+        <body name="fixture" pos="0.2 0 0.04">
+          <geom name="fixture_geom" type="box" size="0.03 0.03 0.03" mass="2.0" rgba="0.9 0.6 0.1 1"/>
+          <site name="fixture_site"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="table_motor" joint="spin" gear="1"/>
+  </actuator>
+  <sensor>
+    <jointpos name="angle" joint="spin"/>
+    <jointvel name="speed" joint="spin"/>
+    <accelerometer name="fixture_acc" site="fixture_site"/>
+  </sensor>
+</mujoco>

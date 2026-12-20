@@ -1,0 +1,95 @@
+# Lecture 7 — boards, parts and pins. A NUCLEO-L476RG dev board as the Lab's "Dev boards" list adds it: the board
+# file of the Renode tree, the demo firmware, and its LED, user button and ST-LINK console bound to signals. A
+# function generator holds the user button down from 1.0 s to 1.8 s, as a finger would.
+#
+#   embeddyn mechatronics run examples/lectures/07-boards-pins/nucleo-blink.yaml -o nucleo.csv
+#   embeddyn lab examples/lectures/07-boards-pins/nucleo-blink.yaml
+#
+# The demo (examples/mechatronics/firmware/devboards/common/demo.c) blinks LD2 and counts the blinks on USART2; while
+# B1 is held, LD2 stays on and the console says "button pressed".
+name: lecture-07-nucleo-blink
+step_seconds: 0.01            # pins and buttons are slow: a 10 ms exchange is plenty
+duration_seconds: 2.5
+instances:
+  nucleo:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: nucleo
+      port: auto
+      script: ../../mechatronics/renode/devboards/nucleo_l476rg.resc     # @platforms/boards/st/nucleo_l476rg.repl
+      firmware: ../../mechatronics/firmware/devboards/bin/nucleo_l476rg.elf
+      board: nucleo_l476rg
+      variables: {quantum: "0.00001"}
+      inline_bindings:
+        # LD2, the green user LED: PA5, lit when the pin is high
+        - {signal: nucleo.ld2, object: sysbus.gpioPortA, property: gpio_state, pin: 5, invert: false,
+           direction: output, label: LD2 (PA5)}
+        # B1, the blue user button: PC13, pulled up, low while pressed (active low)
+        - {signal: nucleo.b1, object: sysbus.gpioPortC, property: gpio, pin: 13, invert: true, direction: input,
+           label: B1 user (PC13)}
+      uarts:
+        - {name: console, peripheral: sysbus.usart2, signal: nucleo.console}
+  finger:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: pulse, amplitude: 1.0, frequency: 0.5, duty: 0.4, delay: 1.0}   # held 1.0 .. 1.8 s
+      outputs: {value: nucleo.b1}
+signals:
+  nucleo.ld2: {domain: firmware, unit: '', initial: 0.0}
+  nucleo.b1: {domain: environment, unit: '', initial: 0.0}        # 1 = held
+  nucleo.console: {domain: firmware, kind: event}
+metrics:
+  blinks: {type: threshold, signal: nucleo.ld2, threshold: 0.5, end: 1.0}        # before the button
+  idle: {type: stats, signal: nucleo.ld2, end: 1.0}
+  held: {type: stats, signal: nucleo.ld2, start: 1.05, end: 1.8}                  # while B1 is held
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: blinks.crossings, min: 2}             # LD2 blinks before the button is pressed
+        - {metric: idle.mean, min: 0.2, max: 0.8}        # ... on about half the time
+        - {metric: held.min, min: 0.5}                   # and stays on while B1 is held
+metadata:
+  description: >
+    Lecture 7: a NUCLEO-L476RG dev board in Renode running the demo firmware. LD2 (PA5) and B1 (PC13, active low)
+    are bound to signals, the console is USART2; a function generator presses B1 from 1.0 to 1.8 s.
+  lecture:
+    needs: [renode]
+    mock: false                         # --mock replaces the board with a stand-in that has no pins at all
+    skip_unless: EMBEDDYN_LECTURE_RENODE
+  gui:
+    layout:
+      finger: [60, 80]
+      nucleo: [360, 60]
+      nucleo_ld2: [700, 60]
+      console: [700, 200]
+      logic: [1000, 60]
+    nodes:
+      - id: nucleo_ld2
+        kind: instrument
+        part: led
+        label: 'NUCLEO-L476RG: LD2 (PA5)'
+        icon: led
+        settings: {threshold: 0.5, color: '#34c759'}
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: nucleo.ld2}
+      - id: console
+        kind: instrument
+        part: serial_monitor
+        label: 'NUCLEO-L476RG: console (usart2)'
+        icon: terminal
+        settings: {line_end: CRLF}
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: nucleo.console}
+      - id: logic
+        kind: instrument
+        part: logic_analyser
+        label: pins
+        icon: logic
+        settings: {threshold: 0.5, timebase: 2.5}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}]
+        channels: {A: nucleo.b1, B: nucleo.ld2}

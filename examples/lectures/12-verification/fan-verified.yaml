@@ -1,0 +1,147 @@
+# Lecture 12 — verification, tuning and deployment. The fan of lecture 1, now with every physical value a project
+# parameter, so the checks can name them: an energy balance, a step-size convergence check, a golden waveform and
+# a scenario matrix over the corners of the parts' tolerances and a sensor fault. The gains come from `tune` (specs/tune-fan.yaml), the
+# yield over the spreads from `tolerance` (specs/tolerance-fan.yaml).
+#
+#   embeddyn mechatronics verify examples/lectures/12-verification/fan-verified.yaml -o verify.json
+#   embeddyn mechatronics tune examples/lectures/12-verification/specs/tune-fan.yaml -o tune.json
+#   embeddyn mechatronics tolerance examples/lectures/12-verification/specs/tolerance-fan.yaml -o tol.json
+name: lecture-12-fan-verified
+step_seconds: 0.0005          # the macro step
+duration_seconds: 0.8
+parameters:
+  ctl.kp: {value: 0.0023}                       # from `tune` (specs/tune-fan.yaml), rounded; lecture 1 had 0.002
+  ctl.ki: {value: 0.3}                          # lecture 1 had 0.05
+  motor.supply: {value: 12.0, unit: V}
+  motor.r: {value: 2.0, unit: ohm}              # winding resistance at 20 °C
+  motor.l: {value: 6.0e-4, unit: H}
+  motor.ke: {value: 0.01815, unit: V*s/rad}     # = Kt in N*m/A
+  motor.j: {value: 1.5e-6, unit: kg*m^2}        # rotor and fan blade
+  motor.b: {value: 2.0e-6, unit: N*m*s/rad}     # viscous friction
+  load.torque: {value: 0.02, unit: N*m}
+instances:
+  setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 400.0, delay: 0.05}     # 0 → 400 rad/s at 50 ms
+      outputs: {value: setpoint.value}
+  load:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: "@load.torque", delay: 0.5}   # the load arrives at 0.5 s
+      outputs: {value: load.value}
+  controller:
+    domain: firmware
+    model: embeddyn.mechatronics.plants:PIController
+    options:
+      backend: python
+      parameters: {kp: "@ctl.kp", ki: "@ctl.ki", minimum: 0.0, maximum: 1.0}
+      inputs: {target: setpoint.value, measured: controller.measured}
+      outputs: {command: controller.duty, error: controller.error}
+  motor:
+    domain: mechanical
+    model: embeddyn.mechatronics.motors:DCMotor
+    options:
+      backend: python
+      # no dry friction here (coulomb: 0), so every loss is a product the energy check can write down
+      parameters: {voltage: "@motor.supply", resistance: "@motor.r", inductance: "@motor.l", ke: "@motor.ke",
+                   inertia: "@motor.j", friction: "@motor.b", coulomb: 0.0}
+      inputs: {duty: controller.duty, load: load.value}
+      outputs: {speed: motor.speed, current: motor.current, voltage: motor.voltage, power: motor.power}
+signals:
+  setpoint.value: {domain: environment, unit: rad/s, initial: 0.0}
+  load.value: {domain: environment, unit: N*m, initial: 0.0}
+  controller.measured: {domain: firmware, unit: rad/s, initial: 0.0}
+  controller.duty: {domain: firmware, initial: 0.0, min: 0.0, max: 1.0}
+  controller.error: {domain: firmware, unit: rad/s, initial: 0.0}
+  motor.speed: {domain: mechanical, unit: rad/s, initial: 0.0}
+  motor.current: {domain: mechanical, unit: A, initial: 0.0}
+  motor.voltage: {domain: mechanical, unit: V, initial: 0.0}
+  motor.power: {domain: mechanical, unit: W, initial: 0.0}
+couplings:
+  - {source: motor.speed, target: controller.measured, delay_steps: 1}
+metrics:
+  speed: {type: step_response, signal: motor.speed, target: 400.0, start: 0.05, end: 0.5, settling_band: 0.02}
+  dip: {type: stats, signal: motor.speed, start: 0.5, end: 0.8}
+  current: {type: stats, signal: motor.current}
+  energy: {type: integral, signal: motor.power}
+verification:
+  energy:
+    # what the supply puts in = copper loss + friction loss + work on the load + what the coil and rotor store
+    tolerance: 0.005
+    sources: [{name: electrical_input, product: [motor.voltage, motor.current]}]
+    sinks:
+      - {name: copper, product: [motor.current, motor.current, motor.r]}
+      - {name: friction, product: [motor.b, motor.speed, motor.speed]}
+      - {name: load, product: [load.value, motor.speed]}
+    storage:
+      - {name: coil, product: [0.5, motor.l, motor.current, motor.current]}
+      - {name: rotor, product: [0.5, motor.j, motor.speed, motor.speed]}
+  convergence:                                    # rerun at 0.25 and 0.125 ms
+    signals: [motor.speed, motor.current]
+    tolerance: 0.02                               # the current, with its PWM-step edges, changes by about 1 %
+  golden:
+    file: golden/fan-verified.csv
+    every: 0.01
+    signals: {motor.speed: 0.01, motor.current: 0.001}
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: speed.overshoot, max: 5.0}
+        - {metric: speed.settling_time, max: 0.12}
+        - {metric: dip.min, min: 340.0}
+        - {metric: current.peak, max: 6.0}
+    - name: low-battery                         # 10.8 V: a 3-cell pack near empty
+      parameters: {motor.supply: 10.8}
+      expect: [{metric: speed.settling_time, max: 0.12}, {metric: dip.min, min: 340.0}]
+    - name: hot-winding                         # copper at 100 °C: R up by 31 %
+      parameters: {motor.r: 2.62}
+      expect: [{metric: speed.settling_time, max: 0.12}, {metric: current.peak, max: 6.0}]
+    - name: tacho-reads-low                     # a fault: from 0.6 s the tachometer reads 10 % low
+      faults: [{signal: controller.measured, type: gain, gain: 0.9, start: 0.6}]
+      expect: [{metric: dip.max, max: 450.0}]   # the fan stays below its 450 rad/s limit
+metadata:
+  description: >
+    Lecture 12: the fan of lecture 1 as a verified model. Every physical value is a parameter; verify checks the
+    energy balance, the step-size convergence, a golden waveform, three tolerance corners and a sensor fault. Tune the gains with
+    specs/tune-fan.yaml and find the yield with specs/tolerance-fan.yaml.
+  lecture: {number: 12}
+  gui:
+    layout:
+      setpoint: [60, 60]
+      load: [60, 260]
+      controller: [360, 60]
+      motor: [660, 60]
+      scope: [1000, 40]
+      dmm: [1000, 260]
+      power: [1000, 420]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 0.8, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: setpoint.value, B: motor.speed, C: controller.duty, D: motor.current}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: motor current
+        icon: dmm
+        settings: {mode: value, window: 0.1}
+        ports: [{name: A, direction: in, unit: A}]
+        channels: {A: motor.current}
+      - id: power
+        kind: instrument
+        part: multimeter
+        label: input power
+        icon: dmm
+        settings: {mode: mean, window: 0.1}
+        ports: [{name: A, direction: in, unit: W}]
+        channels: {A: motor.power}

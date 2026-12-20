@@ -1,0 +1,93 @@
+# Lecture 3 homework — starter. The 0.75 kW induction motor of the lecture now drives a conveyor: twenty times the
+# inertia, and its 4 N·m load from 1.6 s. Started direct on line it draws far more current than the 6 A the supply's
+# fuse allows. Give it a soft start (an inverter with V/f) until every scenario below passes:
+#
+#   embeddyn mechatronics verify examples/lectures/03-motors/homework/soft-start-homework.yaml --check scenarios
+#
+# See README.md in this folder for the whole task.
+name: lecture-03-homework
+step_seconds: 0.0002
+duration_seconds: 2.0
+parameters:
+  conveyor.inertia: {value: 0.05, unit: kg*m^2}   # motor and conveyor, seen at the motor shaft
+  conveyor.load: {value: 4.0, unit: N*m}
+instances:
+  start:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 1.0, delay: 0.05}       # the contactor closes at 50 ms
+      outputs: {value: start.value}
+  load:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: "@conveyor.load", delay: 1.6}   # the conveyor is loaded at 1.6 s
+      outputs: {value: load.value}
+  motor:
+    domain: mechanical
+    model: embeddyn.mechatronics.motors:InductionMotor
+    options:
+      backend: python
+      max_step: 2.0e-5
+      # preset induction_0_75kw_4p_400v (1400 rpm at 50 Hz) with the conveyor's inertia; grid: on line when `on` > 0.5
+      parameters: {drive: grid, voltage: 400.0, frequency: 50.0, pole_pairs: 2, rs: 10.5, rr: 6.5, lls: 0.035,
+                   llr: 0.035, lm: 0.56, inertia: "@conveyor.inertia", friction: 0.002, coulomb: 0.05, boost: 10.0}
+      inputs: {"on": start.value, load: load.value}
+      outputs: {rpm: motor.rpm, current: motor.current, ia: motor.ia, torque: motor.torque, slip: motor.slip}
+signals:
+  start.value: {domain: environment, initial: 0.0}
+  load.value: {domain: environment, unit: N*m, initial: 0.0}
+  motor.rpm: {domain: mechanical, unit: rpm, initial: 0.0}
+  motor.current: {domain: mechanical, unit: A, initial: 0.0}
+  motor.ia: {domain: mechanical, unit: A, initial: 0.0}
+  motor.torque: {domain: mechanical, unit: N*m, initial: 0.0}
+  motor.slip: {domain: mechanical, initial: 0.0}
+metrics:
+  phase: {type: stats, signal: motor.ia}                                     # phase A's current (peak values)
+  up: {type: threshold, signal: motor.rpm, threshold: 1350.0, direction: rising}
+  loaded: {type: stats, signal: motor.rpm, start: 1.8, end: 2.0}
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: phase.peak, max: 6.0}               # A: the fuse
+        - {metric: up.time, max: 1.5}                  # s: at 1350 rpm before the load comes
+        - {metric: loaded.min, min: 1380.0}            # rpm with the 4 N·m load
+    - name: full-conveyor                              # a heavier conveyor: 0.07 kg·m², 5 N·m
+      parameters: {conveyor.inertia: 0.07, conveyor.load: 5.0}
+      expect:
+        - {metric: phase.peak, max: 6.0}
+        - {metric: up.time, max: 1.5}
+        - {metric: loaded.min, min: 1350.0}
+metadata:
+  description: >
+    Lecture 3 homework: a 0.75 kW induction motor starts a conveyor. On line it draws too much current; change its
+    drive to V/f and give it a frequency ramp that starts it within 1.5 s under 6 A.
+  gui:
+    layout:
+      start: [60, 60]
+      load: [60, 260]
+      motor: [360, 60]
+      scope: [700, 40]
+      dmm: [700, 300]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 2.0, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: motor.rpm, B: motor.ia, C: motor.torque, D: motor.slip}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: motor current
+        icon: dmm
+        settings: {mode: rms, window: 0.1}
+        ports: [{name: A, direction: in, unit: A}]
+        channels: {A: motor.current}

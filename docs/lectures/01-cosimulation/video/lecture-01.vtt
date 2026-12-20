@@ -1,0 +1,166 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.079
+Welcome to the first lecture of the series on mechatronics co-simulation with embeddyn.
+
+00:00:06.079 --> 00:00:15.303
+In this lecture you learn what co-simulation is, how an embeddyn project file describes it, and how to run and watch one in the Lab.
+
+00:00:16.203 --> 00:00:21.244
+A mechatronic product is firmware, electronics and mechanics working together.
+
+00:00:21.244 --> 00:00:31.455
+Each part has a tool that is best at it: an emulator runs the real firmware, a circuit simulator solves the electronics, a physics engine moves the mechanism.
+
+00:00:31.455 --> 00:00:41.149
+But the questions that matter, like stability with a late sensor, or the current when a load arrives, only have answers when all of them run together.
+
+00:00:41.149 --> 00:00:42.570
+That is co-simulation.
+
+00:00:43.470 --> 00:00:45.984
+embeddyn splits a system into blocks.
+
+00:00:45.984 --> 00:00:53.525
+Each block belongs to a domain, firmware, electrical, mechanical or environment, and runs in its own simulator.
+
+00:00:53.525 --> 00:00:58.959
+The master algorithm exchanges signals between the blocks once every macro step.
+
+00:00:58.959 --> 00:01:05.345
+Between two exchanges, each block integrates its own equations, with whatever method suits it.
+
+00:01:06.245 --> 00:01:09.102
+Everything is in one YAML project file.
+
+00:01:09.102 --> 00:01:13.571
+It names the macro step and the duration, then the instances.
+
+00:01:13.571 --> 00:01:17.161
+An instance has a domain, a model, and a backend.
+
+00:01:17.161 --> 00:01:21.703
+Its inputs and outputs map the model's ports to named signals.
+
+00:01:21.703 --> 00:01:29.322
+The parameters can be numbers, or references to the project's parameters block, written with an at sign.
+
+00:01:30.222 --> 00:01:33.106
+Signals carry a unit and an initial value.
+
+00:01:33.106 --> 00:01:39.767
+A coupling connects a source signal to a target signal, and can scale, offset, clamp or delay it.
+
+00:01:39.767 --> 00:01:41.896
+The delay is the important one.
+
+00:01:41.896 --> 00:01:46.085
+A real controller never sees the present value of its sensor.
+
+00:01:46.085 --> 00:01:53.089
+Here the speed arrives one macro step late, and in the homework you will see what a longer delay does.
+
+00:01:53.989 --> 00:01:56.158
+How big should the macro step be?
+
+00:01:56.158 --> 00:02:02.795
+It must resolve the fastest interaction between blocks, such as the control period or a sensor delay.
+
+00:02:02.795 --> 00:02:07.067
+It does not have to resolve the stiffest equation inside a block.
+
+00:02:07.067 --> 00:02:13.244
+A block can take smaller sub-steps, and the motor models even step their coil current exactly.
+
+00:02:13.244 --> 00:02:18.436
+The convergence check halves the step and tells you whether the result changes.
+
+00:02:19.336 --> 00:02:21.598
+Two commands get you started.
+
+00:02:21.598 --> 00:02:26.355
+Validate checks the file: units, signal names and references.
+
+00:02:26.355 --> 00:02:34.311
+Run executes it, writes a run directory with the samples and the metrics, and with minus o a CSV file.
+
+00:02:34.311 --> 00:02:44.995
+With the mock flag, projects that need Renode, ngspice or a physics engine use built-in stand-ins, so every example runs on any computer.
+
+00:02:45.895 --> 00:02:50.072
+The Lab is the same project file as a schematic in the browser.
+
+00:02:50.072 --> 00:02:52.459
+Blocks are parts, signals are wires.
+
+00:02:52.459 --> 00:03:01.209
+Green wires become instance inputs, blue ones couplings, and dashed orange ones are probes, which observe without changing anything.
+
+00:03:01.209 --> 00:03:06.447
+Instruments such as the scope and the multimeter sit in the dock at the bottom.
+
+00:03:07.347 --> 00:03:10.922
+The instruments behave like their bench counterparts.
+
+00:03:10.922 --> 00:03:15.645
+The scope rolls or triggers, the multimeter shows value, mean and RMS.
+
+00:03:15.645 --> 00:03:19.491
+Sliders and switches change inputs while the run goes on.
+
+00:03:19.491 --> 00:03:27.317
+After a run, the replay cursor walks back through time, and the metrics tab shows the numbers the project asked for.
+
+00:03:28.217 --> 00:03:30.654
+Metrics turn a run into numbers.
+
+00:03:30.654 --> 00:03:36.594
+A step response gives rise time, settling time, overshoot and the final value.
+
+00:03:36.594 --> 00:03:40.250
+Stats give peak, RMS, mean, minimum and maximum.
+
+00:03:40.250 --> 00:03:42.763
+Integral turns power into energy.
+
+00:03:42.763 --> 00:03:47.637
+Each metric can look at a window of the run, with start and end.
+
+00:03:48.537 --> 00:03:50.619
+The lecture's example is a fan.
+
+00:03:50.619 --> 00:03:58.815
+A step set point asks for four hundred radians per second, a PI controller drives the duty, and a 385 size DC motor turns.
+
+00:03:58.815 --> 00:04:01.166
+After half a second a load arrives.
+
+00:04:01.166 --> 00:04:11.108
+With these gentle gains the speed settles in about a fifth of a second without overshoot, and drops to about three hundred and fifty under the load.
+
+00:04:12.008 --> 00:04:19.508
+A scenario is a named run with its own parameters or signal values, and a list of expectations on the metrics.
+
+00:04:19.508 --> 00:04:26.530
+Verify runs them all and exits with status one when one fails, so it fits a continuous integration job.
+
+00:04:26.530 --> 00:04:29.871
+Every homework in this series is graded this way.
+
+00:04:30.771 --> 00:04:37.600
+Your homework is the same fan with a slow tachometer: the controller sees the speed three milliseconds late.
+
+00:04:37.600 --> 00:04:47.211
+Tune the two gains until every scenario passes, and explain why no gain brings the dip under load much above three hundred and fifty radians per second.
+
+00:04:48.111 --> 00:04:53.720
+To sum up: a project is instances, signals and couplings, exchanged every macro step.
+
+00:04:53.720 --> 00:04:56.096
+Delays are explicit and they matter.
+
+00:04:56.096 --> 00:05:01.572
+You validate, run and verify from the command line, and build and watch in the Lab.
+
+00:05:01.572 --> 00:05:05.598
+In the next lecture you write your own block, a Python plant.

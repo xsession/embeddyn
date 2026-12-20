@@ -1,0 +1,14 @@
+# Lecture 12 — tune the fan's PI gains by repeated co-simulation.
+#   embeddyn mechatronics tune examples/lectures/12-verification/specs/tune-fan.yaml -o tune.json
+#   embeddyn mechatronics tune examples/lectures/12-verification/specs/tune-fan.yaml --method cmaes -o tune-cma.json
+project: ../fan-verified.yaml
+parameters:
+  ctl.kp: {initial: 0.002, min: 0.0005, max: 0.02, scale: log}     # lecture 1's gains as the start
+  ctl.ki: {initial: 0.05, min: 0.01, max: 2.0, scale: log}
+objective:
+  - {metric: speed.itae, weight: 1.0}        # settle fast
+  - {metric: current.rms, weight: 0.01}      # without heating the winding for it
+constraints:
+  - {metric: speed.overshoot, max: 2.0}      # %
+  - {metric: current.peak, max: 6.0}         # A: the driver's limit
+max_evaluations: 40

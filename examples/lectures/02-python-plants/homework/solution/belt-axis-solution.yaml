@@ -1,0 +1,111 @@
+# Lecture 2 homework — a solution (for the instructor). The project is the starter's; the work is in the plant,
+# solution/plants/belt_axis_stop.py: the buffer as a spring and damper that only push, the at_stop output, and a
+# step_limit of a twentieth of the buffer's period (94 µs), since one RK4 step a millisecond cannot resolve a 1.9 ms
+# oscillation. The task is in ../README.md. Check it:
+#
+#   embeddyn mechatronics verify examples/lectures/02-python-plants/homework/solution/belt-axis-solution.yaml --check scenarios
+name: lecture-02-homework-solution
+step_seconds: 0.001           # the macro step
+duration_seconds: 0.8
+parameters:
+  ctl.kp: {value: 2.0}          # duty per metre of position error
+  ctl.ki: {value: 0.5}          # duty per metre·second
+  axis.mass: {value: 0.8, unit: kg}
+  home.target: {value: 0.3, unit: m}     # past the end of travel: homing drives into the buffer
+instances:
+  setpoint:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: "@home.target", delay: 0.05}   # homing: 0 → 0.3 m at 50 ms
+      outputs: {value: setpoint.value}
+  push:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, amplitude: 0.0, delay: 0.6}        # no outside force while homing
+      outputs: {value: push.value}
+  controller:
+    domain: firmware
+    model: embeddyn.mechatronics.plants:PIController
+    options:
+      backend: python
+      parameters: {kp: "@ctl.kp", ki: "@ctl.ki", minimum: -1.0, maximum: 1.0}
+      inputs: {target: setpoint.value, measured: controller.measured}
+      outputs: {command: controller.duty, error: controller.error}
+  axis:
+    domain: mechanical
+    model: plants/belt_axis_stop.py:BeltAxis  # the finished plant, in solution/plants/
+    options:
+      backend: python
+      max_step: 0.001                         # one substep a macro step, unless the plant's step_limit asks for less
+      parameters: {voltage: 24.0, resistance: 1.2, inductance: 5.0e-4, kt: 0.05, pulley_radius: 0.01,
+                   rotor_inertia: 1.0e-5, mass: "@axis.mass", friction: 2.0, coulomb: 1.5,
+                   stroke: 0.25, stop_stiffness: 1.0e+7, stop_damping: 4000.0}
+      inputs: {duty: controller.duty, force: push.value}
+      outputs: {position: axis.position, velocity: axis.velocity, current: axis.current, power: axis.power,
+                at_stop: axis.at_stop}
+signals:
+  setpoint.value: {domain: environment, unit: m, initial: 0.0}
+  push.value: {domain: environment, unit: N, initial: 0.0}
+  controller.measured: {domain: firmware, unit: m, initial: 0.0}
+  controller.duty: {domain: firmware, initial: 0.0, min: -1.0, max: 1.0}
+  controller.error: {domain: firmware, unit: m, initial: 0.0}
+  axis.position: {domain: mechanical, unit: m, initial: 0.0}
+  axis.velocity: {domain: mechanical, unit: m/s, initial: 0.0}
+  axis.current: {domain: mechanical, unit: A, initial: 0.0}
+  axis.power: {domain: mechanical, unit: W, initial: 0.0}
+  axis.at_stop: {domain: mechanical, initial: 0.0}
+couplings:
+  # the position reaches the controller one macro step late, as a sampled encoder reading does
+  - {source: axis.position, target: controller.measured, delay_steps: 1}
+metrics:
+  travel: {type: stats, signal: axis.position}                            # how far it got
+  bounce: {type: stats, signal: axis.position, start: 0.4, end: 0.8}       # where it stays once it has hit the buffer
+  contact: {type: threshold, signal: axis.at_stop, threshold: 0.5, direction: rising}
+  current: {type: stats, signal: axis.current}
+verification:
+  scenarios:
+    - name: homing
+      expect:
+        - {metric: travel.max, max: 0.2505}            # m: the buffer gives at most 0.5 mm
+        - {metric: bounce.min, min: 0.2497}            # m: it rests on the buffer, not bouncing off it
+        - {metric: contact.time, max: 0.4}             # s: the plant reports the contact (at_stop)
+    - name: fast-homing                                # twice the gain: it hits the buffer faster
+      parameters: {ctl.kp: 4.0}
+      expect:
+        - {metric: travel.max, max: 0.2505}
+        - {metric: bounce.min, min: 0.2497}
+        - {metric: contact.time, max: 0.3}
+metadata:
+  description: >
+    Lecture 2 homework: the belt axis homes into a rubber buffer at the end of its travel. Finish the plant: the
+    buffer's force, the at_stop output and the substep the stiff buffer needs.
+  gui:
+    layout:
+      setpoint: [60, 60]
+      push: [60, 260]
+      controller: [360, 60]
+      axis: [660, 60]
+      scope: [1000, 40]
+      dmm: [1000, 260]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 1.0, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: setpoint.value, B: axis.position, C: controller.duty, D: axis.current}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: carriage speed
+        icon: dmm
+        settings: {mode: value, window: 0.1}
+        ports: [{name: A, direction: in, unit: m/s}]
+        channels: {A: axis.velocity}

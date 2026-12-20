@@ -1,0 +1,163 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.385
+Welcome to the third lecture of the series on mechatronics co-simulation with embeddyn.
+
+00:00:05.385 --> 00:00:15.721
+In this lecture you meet the motors embeddyn has built in, the drives that feed them, their presets, and the designer that makes an actuator from its datasheet values.
+
+00:00:16.621 --> 00:00:23.131
+The motors module has six kinds of motor, each a Python plant like the one you wrote in lecture two.
+
+00:00:23.131 --> 00:00:36.737
+Each takes the drive it is built for: a duty for a brushed motor, inverter duties or ideal voltages for a synchronous motor, a six step duty for a brushless one, the grid or a frequency for an induction motor.
+
+00:00:36.737 --> 00:00:43.052
+Every rotary motor gives its angle, speed and torque, and takes a load torque against the motion.
+
+00:00:43.952 --> 00:00:46.220
+The brushed motor is the simplest.
+
+00:00:46.220 --> 00:00:54.093
+The duty sets the voltage across the coil, the back E M F opposes it, and the same constant turns current into torque.
+
+00:00:54.093 --> 00:01:01.164
+A gearbox with its ratio and efficiency is part of the model, so speed and torque are those at the output.
+
+00:01:01.164 --> 00:01:04.967
+Dry friction holds the shaft until the torque exceeds it.
+
+00:01:04.967 --> 00:01:08.770
+The coil's current is stepped exactly, as in lecture two.
+
+00:01:09.670 --> 00:01:16.176
+The synchronous motor is modelled in the rotor's frame, where the currents are constant at constant torque.
+
+00:01:16.176 --> 00:01:23.594
+The q current makes the torque, the d current does not, unless the two inductances differ, as in an interior magnet motor.
+
+00:01:23.594 --> 00:01:33.930
+Three drives: the inverter, where your firmware does the field oriented control, ideal d q voltages, or a complete current controlled drive that takes current references.
+
+00:01:34.830 --> 00:01:39.699
+The brushless DC motor has three phases with a trapezoid shaped back E M F.
+
+00:01:39.699 --> 00:01:43.788
+Two phases conduct at a time, in six steps per electrical turn.
+
+00:01:43.788 --> 00:01:50.799
+With the six step drive the motor commutates itself from its hall sensors, like a sensored speed controller.
+
+00:01:50.799 --> 00:01:58.783
+With the inverter drive your firmware reads the halls and switches the bridges, and it must follow the table on this slide.
+
+00:01:59.683 --> 00:02:08.656
+The induction motor is modelled by its stator and rotor fluxes, so the slip, the starting current and the torque all come out of the equations.
+
+00:02:08.656 --> 00:02:12.735
+On the grid it starts direct on line when its on input goes high.
+
+00:02:12.735 --> 00:02:18.759
+With the V over f drive an inverter feeds it a frequency, with the voltage rising in proportion.
+
+00:02:18.759 --> 00:02:21.395
+Or your firmware drives the bridge itself.
+
+00:02:22.295 --> 00:02:24.233
+Vibration motors shake a body.
+
+00:02:24.233 --> 00:02:28.949
+The eccentric rotating mass is a tiny DC motor with an off-centre weight.
+
+00:02:28.949 --> 00:02:34.570
+The linear resonant actuator is a mass on a spring that a coil drives at its resonance.
+
+00:02:34.570 --> 00:02:45.165
+The ultrasonic motor is driven by a frequency just above its resonance: higher is slower, and below the peak the travelling wave collapses and the speed falls away.
+
+00:02:45.165 --> 00:02:48.007
+These numbers come from runs of the presets.
+
+00:02:48.907 --> 00:02:52.699
+Each kind has presets of common sizes, nineteen in all.
+
+00:02:52.699 --> 00:02:56.283
+They are typical motors, not one maker's data sheet.
+
+00:02:56.283 --> 00:03:09.795
+The Lab sets each motor's substep from its fastest electrical time: twenty microseconds for most, ten for the synchronous motor, and five for the brushless one, whose commutation must be resolved.
+
+00:03:09.795 --> 00:03:15.310
+The macro step stays what the exchanges need; each motor takes its own substeps.
+
+00:03:16.210 --> 00:03:19.301
+The lecture's example is a bench of four motors.
+
+00:03:19.301 --> 00:03:26.386
+One switch starts all of them at twenty milliseconds, and one load step at a third of a second loads them all.
+
+00:03:26.386 --> 00:03:30.122
+Couplings scale that step to a load that suits each motor.
+
+00:03:30.122 --> 00:03:39.396
+The first scope shows the four speeds, the second their phase currents, and the multimeter the speed an encoder reads from the DC motor's shaft.
+
+00:03:40.296 --> 00:03:45.665
+The brushed motor runs close to its six thousand rpm and slows a fifth under load.
+
+00:03:45.665 --> 00:03:50.576
+The brushless motor starts with a large current, because nothing limits it.
+
+00:03:50.576 --> 00:03:59.022
+The synchronous motor on fixed d q voltages loses a fifth of its speed under load, which is why real drives control its currents.
+
+00:03:59.022 --> 00:04:06.028
+The induction motor started on line reaches speed in forty milliseconds, drawing eleven and a half amperes.
+
+00:04:06.028 --> 00:04:08.516
+Remember that number for the homework.
+
+00:04:09.416 --> 00:04:21.025
+An encoder part reads a motor's angle and gives what firmware would see: the count, the levels of its pins, the measured position and a speed estimate taken once every sample period.
+
+00:04:21.025 --> 00:04:25.681
+There are incremental, hall, absolute, sine cosine and resolver encoders.
+
+00:04:25.681 --> 00:04:35.058
+On the bench, a five hundred line encoder on the DC motor estimates its speed from the edge period and agrees with the true speed to the hundredth.
+
+00:04:35.958 --> 00:04:38.608
+Often you have a data sheet, not a model.
+
+00:04:38.608 --> 00:04:51.275
+The plus actuator button opens a designer that starts from the closest template and takes the values a data sheet gives: no load speed, stall torque and current, or an induction motor's nameplate.
+
+00:04:51.275 --> 00:04:55.153
+It works out the model's parameters and runs it as you type.
+
+00:04:55.153 --> 00:05:02.198
+The actuator is saved in your own folder and can go on the schematic, or on a board whose firmware drives it.
+
+00:05:03.098 --> 00:05:05.045
+Your homework is a soft start.
+
+00:05:05.045 --> 00:05:10.561
+The induction motor of the bench now drives a conveyor with twenty times the inertia.
+
+00:05:10.561 --> 00:05:15.298
+Started on line it draws over twelve amperes, twice what the fuse allows.
+
+00:05:15.298 --> 00:05:26.006
+Change its drive to V over f, feed it a frequency ramp, and find a ramp that keeps the current low and still reaches speed in time, for an empty and a full conveyor.
+
+00:05:26.906 --> 00:05:33.872
+To sum up: embeddyn has six kinds of motor, each with the drives it is made for, and presets of common sizes.
+
+00:05:33.872 --> 00:05:37.451
+The drive is a parameter, and the part's pins follow it.
+
+00:05:37.451 --> 00:05:44.034
+Encoders read a shaft the way firmware does, and the actuator designer makes a motor from a data sheet.
+
+00:05:44.034 --> 00:05:48.061
+In the next lecture you design the controllers that drive them.

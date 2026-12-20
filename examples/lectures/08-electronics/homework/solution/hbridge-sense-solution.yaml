@@ -1,0 +1,126 @@
+# Lecture 8 homework — a solution (for the instructor). The three limits fix the chain: the shunt may drop 25 mV at
+# the ~11.4 A start (R <= 2.1 mOhm), the ADC must see 2.0..3.0 V there (0.18..0.26 V/A), and the firmware's scale
+# is the inverse of shunt times gain. 2 mOhm x 100 = 0.2 V/A, so 5 A/V.
+#
+# The task is in ../README.md. Check it:
+#
+#   embeddyn mechatronics verify examples/lectures/08-electronics/homework/solution/hbridge-sense-solution.yaml --check scenarios
+name: lecture-08-homework-solution
+step_seconds: 0.0005
+duration_seconds: 0.15
+parameters:
+  motor.k: {value: 0.08, unit: N*m/A}          # torque constant Kt = back-EMF constant Ke (V*s/rad)
+  load.step: {value: 0.2, unit: N*m}           # the load that arrives at 50 ms
+  sense.shunt: {value: 0.002, unit: ohm}       # was 0.01: drops 23 mV at the 11.4 A start, 0.26 W
+  sense.amp_gain: {value: 100.0}               # was 50: 0.2 V/A puts the 11.4 A peak at 2.3 V of 3.3 V
+  fw.amps_per_volt: {value: 5.0}               # was 2.0: 1 / (0.002 ohm * 100)
+instances:
+  controller:                                  # the speed PI of the earlier lectures, as the built-in mock firmware
+    domain: firmware
+    options: {backend: mock}
+  bridge:                                      # the H-bridge and the motor's winding, in libngspice
+    domain: electrical
+    model: ../../../../mechatronics/circuits/motor-hbridge.cir
+    options: {backend: ngspice-shared, bindings: ../../../../mechatronics/bindings/ngspice-hbridge.yaml, max_step: 1.0e-6}
+  rotor:                                       # rotor inertia, damping and load
+    domain: mechanical
+    options: {backend: mock}
+  load:
+    domain: environment
+    model: embeddyn.mechatronics.gui.sources:FunctionGenerator
+    options:
+      backend: python
+      parameters: {waveform: step, offset: 0.03, amplitude: "@load.step", delay: 0.05}   # 0.03 N·m, + load.step at 50 ms
+      outputs: {value: mechanical.load_torque}
+signals:
+  firmware.target_velocity: {domain: firmware, unit: rad/s, initial: 8.0}
+  firmware.measured_velocity: {domain: firmware, unit: rad/s, initial: 0.0}
+  firmware.pwm_duty: {domain: firmware, initial: 0.0, min: -1.0, max: 1.0}
+  firmware.control_error: {domain: firmware, unit: rad/s, initial: 0.0}
+  controller.kp: {domain: firmware, initial: 0.8}                         # the mock firmware's PI gains
+  controller.ki: {domain: firmware, initial: 60}
+  controller.anti_windup: {domain: firmware, initial: 1.0}               # hold the integral while the duty saturates
+  electrical.pwm_duty: {domain: electrical, initial: 0.0, min: -1.0, max: 1.0}
+  electrical.supply_voltage: {domain: electrical, unit: V, initial: 24.0}
+  electrical.motor_resistance: {domain: electrical, unit: ohm, initial: 2.0}
+  electrical.motor_inductance: {domain: electrical, unit: H, initial: 0.003}
+  electrical.back_emf: {domain: electrical, unit: V, initial: 0.0}
+  electrical.motor_voltage: {domain: electrical, unit: V, initial: 0.0}
+  electrical.motor_current: {domain: electrical, unit: A, initial: 0.0}
+  electrical.input_power: {domain: electrical, unit: W, initial: 0.0}
+  sense.shunt_voltage: {domain: environment, unit: V, initial: 0.0}
+  sense.amp_out: {domain: environment, unit: V, initial: 0.0}
+  sense.adc: {domain: environment, unit: V, initial: 0.0}
+  sense.current: {domain: environment, unit: A, initial: 0.0}            # what the firmware reads
+  mechanical.motor_torque: {domain: mechanical, unit: N*m, initial: 0.0}
+  mechanical.load_torque: {domain: mechanical, unit: N*m, initial: 0.03}
+  mechanical.damping: {domain: mechanical, unit: N*m*s/rad, initial: 0.02}
+  mechanical.inertia: {domain: mechanical, unit: kg*m^2, initial: 0.002}
+  mechanical.position: {domain: mechanical, unit: rad, initial: 0.0}
+  mechanical.velocity: {domain: mechanical, unit: rad/s, initial: 0.0}
+  mechanical.acceleration: {domain: mechanical, unit: rad/s^2, initial: 0.0}
+couplings:
+  - {source: firmware.pwm_duty, target: electrical.pwm_duty}
+  - {source: mechanical.velocity, target: electrical.back_emf, gain: "@motor.k", delay_steps: 1}
+  - {source: electrical.motor_current, target: mechanical.motor_torque, gain: "@motor.k"}
+  - {source: mechanical.velocity, target: firmware.measured_velocity, delay_steps: 1}
+  # the current-sense chain: shunt (V = I·R), amplifier into a 0..3.3 V rail, 12-bit ADC, firmware scaling
+  - {source: electrical.motor_current, target: sense.shunt_voltage, gain: "@sense.shunt"}
+  - {source: sense.shunt_voltage, target: sense.amp_out, transform: {type: affine, gain: "@sense.amp_gain", min: 0.0, max: 3.3}}
+  - {source: sense.amp_out, target: sense.adc, transform: {type: quantize, quantum: 0.000805664}}   # 3.3 V / 4096
+  - {source: sense.adc, target: sense.current, gain: "@fw.amps_per_volt"}
+metrics:
+  speed: {type: step_response, signal: mechanical.velocity, target: firmware.target_velocity, settling_band: 0.02}
+  current: {type: stats, signal: electrical.motor_current}
+  loaded: {type: stats, signal: electrical.motor_current, start: 0.13, end: 0.15}    # under the load
+  bridge_voltage: {type: stats, signal: electrical.motor_voltage, start: 0.13, end: 0.15}
+  shunt: {type: stats, signal: sense.shunt_voltage}
+  adc: {type: stats, signal: sense.adc}
+  sensed: {type: stats, signal: sense.current}
+  # a step response toward another signal: its iae is how far the reading strays from the true current (A·s)
+  reading: {type: step_response, signal: sense.current, target: electrical.motor_current, start: 0.05, end: 0.15}
+  energy: {type: integral, signal: electrical.input_power}
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: speed.final_value, min: 7.8, max: 8.2}               # rad/s under load
+        - {metric: shunt.max, max: 0.025}                               # V: at most 25 mV across the shunt
+        - {metric: adc.max, min: 2.0, max: 3.0}                         # V: use the ADC's range, never clip
+        - {metric: reading.iae, max: 0.005}                             # A·s over 0.1 s: a mean error under 50 mA
+    - name: heavy-load                                                  # 0.53 N·m: about 8.6 A to hold the speed
+      parameters: {load.step: 0.5}
+      expect:
+        - {metric: speed.final_value, min: 7.8, max: 8.2}
+        - {metric: adc.max, max: 3.0}
+        - {metric: reading.iae, max: 0.005}
+metadata:
+  description: >
+    Lecture 8 homework, a solution: a 2 mOhm shunt, a gain-100 amplifier (0.2 V/A) and 5 A/V in the firmware.
+  lecture: {needs: [ngspice]}
+  gui:
+    layout:
+      controller: [360, 60]
+      bridge: [660, 60]
+      rotor: [960, 60]
+      load: [960, 280]
+      scope: [1260, 40]
+      dmm: [1260, 280]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 0.15, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: mechanical.velocity, B: firmware.pwm_duty, C: electrical.motor_current, D: sense.current}
+      - id: dmm
+        kind: instrument
+        part: multimeter
+        label: ADC input
+        icon: dmm
+        settings: {mode: value, window: 0.01}
+        ports: [{name: A, direction: in, unit: V}]
+        channels: {A: sense.adc}

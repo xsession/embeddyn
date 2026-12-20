@@ -1,0 +1,118 @@
+# Lecture 11 homework — starter. Version 1.1 of the FPGA design adds a brightness register for the LEDs, and its
+# author moved the registers around. The firmware in the MCU's flash was not changed (and cannot be rebuilt here):
+# it still walks a light over the LEDs, but now they stay dark. Fix the design (hdl/spi_bridge.v in this folder)
+# until every scenario below passes:
+#
+#   embeddyn mechatronics verify examples/lectures/11-fpga/homework/fpga-spi-homework.yaml --check scenarios
+#
+# See README.md in this folder for the whole task. Needs Renode, Verilator and Yosys, as the lecture's example.
+name: lecture-11-homework
+step_seconds: 0.002           # the macro step: the Lab reads the FPGA's pins this often
+duration_seconds: 1.2
+instances:
+  brd:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: f28069
+      port: auto
+      board: launchxl_f28069m_fpga
+      # the board's Renode script and the firmware built for it, as the dev board part uses them
+      script: ../../../mechatronics/renode/devboards/launchxl_f28069m_fpga.resc
+      firmware: ../../../mechatronics/firmware/devboards/bin/launchxl_f28069m_fpga.elf
+      fpga:
+        design: design.json      # this folder's design: hdl/spi_bridge.v, version 1.1
+      variables:
+        quantum: '0.00001'
+      # the FPGA's other pins through the bridge's bus window (0xF0900000): output lane k at +4 k, input lane k at
+      # +0x100 + 4 k. Lane 0 is MISO, lanes 1-8 the LEDs, lane 9 irq; input lanes 0-2 are SCLK, MOSI, CS, 3-6 btn.
+      inline_bindings:
+        - {signal: brd.fpga_led0, object: sysbus, property: sysbus, address: 0xF0900004, width: 4, direction: output, label: FPGA led0}
+        - {signal: brd.fpga_led1, object: sysbus, property: sysbus, address: 0xF0900008, width: 4, direction: output, label: FPGA led1}
+        - {signal: brd.fpga_led2, object: sysbus, property: sysbus, address: 0xF090000C, width: 4, direction: output, label: FPGA led2}
+        - {signal: brd.fpga_led3, object: sysbus, property: sysbus, address: 0xF0900010, width: 4, direction: output, label: FPGA led3}
+        - {signal: brd.fpga_led4, object: sysbus, property: sysbus, address: 0xF0900014, width: 4, direction: output, label: FPGA led4}
+        - {signal: brd.fpga_led5, object: sysbus, property: sysbus, address: 0xF0900018, width: 4, direction: output, label: FPGA led5}
+        - {signal: brd.fpga_led6, object: sysbus, property: sysbus, address: 0xF090001C, width: 4, direction: output, label: FPGA led6}
+        - {signal: brd.fpga_led7, object: sysbus, property: sysbus, address: 0xF0900020, width: 4, direction: output, label: FPGA led7}
+        - {signal: brd.fpga_irq, object: sysbus, property: sysbus, address: 0xF0900024, width: 4, direction: output, label: FPGA irq}
+        - {signal: brd.fpga_btn0, object: sysbus, property: sysbus, address: 0xF090010C, width: 4, direction: input, label: FPGA btn0}
+        - {signal: brd.ld2, object: sysbus.gpio, property: gpio_state, pin: 34, invert: true, direction: output, label: LD2 (GPIO34)}
+        - {signal: brd.ld3, object: sysbus.gpio, property: gpio_state, pin: 39, invert: true, direction: output, label: 'LD3 (GPIO39): FPGA irq'}
+      uarts:
+        - {name: console, peripheral: sysbus.scia, signal: brd.console}
+signals:
+  brd.fpga_led0: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_led1: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_led2: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_led3: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_led4: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_led5: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_led6: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_led7: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_irq: {domain: firmware, unit: '', initial: 0.0}
+  brd.fpga_btn0: {domain: environment, unit: '', initial: 0.0}
+  brd.ld2: {domain: firmware, unit: '', initial: 0.0}
+  brd.ld3: {domain: firmware, unit: '', initial: 0.0}
+  brd.console: {domain: firmware, kind: event}
+metrics:
+  led0: {type: threshold, signal: brd.fpga_led0, threshold: 0.5}       # when the first SPI write lights LED 0
+  led1: {type: threshold, signal: brd.fpga_led1, threshold: 0.5}       # ... and the next one LED 1
+  led2: {type: threshold, signal: brd.fpga_led2, threshold: 0.5}
+  lit: {type: stats, signal: brd.fpga_led0}
+  irq: {type: stats, signal: brd.fpga_irq}
+  irq_clear: {type: threshold, signal: brd.fpga_irq, threshold: 0.5, direction: falling}   # the firmware read BTN
+verification:
+  scenarios:
+    - name: nominal                                     # the light walks: LED 0, 1, 2 in turn
+      expect:
+        - {metric: led0.time, max: 0.4}                  # s: the boot, the ID check and the first write
+        - {metric: led1.time, max: 0.65}
+        - {metric: led2.time, max: 0.9}
+        - {metric: irq.max, max: 0.5}                    # no button, no interrupt
+    - name: button-held-at-power-on                     # btn0 is already pressed when the FPGA leaves reset
+      signals: {brd.fpga_btn0: 1.0}
+      expect:
+        - {metric: irq.max, min: 0.5}                    # the design sees the change and raises irq ...
+        - {metric: irq_clear.time, max: 0.5}             # ... and the firmware's read of BTN clears it
+        - {metric: led2.time, max: 0.9}
+metadata:
+  description: >
+    Lecture 11 homework: an FPGA design update broke the LEDs. Version 1.1 of the SPI register bank, beside the
+    unchanged F28069 firmware: find out why the walking light no longer reaches the LED pins and fix the design.
+  lecture: {number: 11, needs: [renode, verilator, yosys], mock: false, skip_unless: EMBEDDYN_LECTURE_FPGA}
+  gui:
+    layout:
+      brd: [60, 60]
+      btn0: [-200, 60]
+      leds: [700, 40]
+      console: [700, 320]
+    nodes:
+      - id: btn0
+        kind: source
+        part: switch
+        label: FPGA btn0
+        icon: switch
+        settings: {'off': 0.0, 'on': 1.0, value: 0.0, momentary: false, unit: ''}
+        ports: [{name: value, direction: out, unit: ''}]
+        channels: {value: brd.fpga_btn0}
+      - id: leds
+        kind: instrument
+        part: logic_analyser
+        label: FPGA pins
+        icon: logic
+        settings: {threshold: 0.5, timebase: 1.2}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}, {name: E, direction: in, unit: ''}, {name: F, direction: in, unit: ''},
+                {name: G, direction: in, unit: ''}, {name: H, direction: in, unit: ''}]
+        channels: {A: brd.fpga_led0, B: brd.fpga_led1, C: brd.fpga_led2, D: brd.fpga_led3, E: brd.fpga_led4,
+                   F: brd.fpga_irq, G: brd.ld2, H: brd.ld3}
+      - id: console
+        kind: instrument
+        part: serial_monitor
+        label: 'F28069M: console (SCI-A)'
+        icon: terminal
+        settings: {line_end: CRLF}
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: brd.console}

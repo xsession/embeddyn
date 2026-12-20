@@ -1,0 +1,125 @@
+# Lecture 6 — sensors, encoders and buses. The DC-motor speed loop of examples/mechatronics/dc-motor-renode.yaml,
+# but the firmware no longer reads the true speed: a 500-line incremental encoder on the shaft
+# (embeddyn.mechatronics.plants:MotorEncoder, encoders.py) counts the angle, and its speed estimate, once a
+# millisecond, is what reaches ADC1 channel 0 (100 counts per rad/s).
+#
+#   make -C examples/mechatronics/firmware/motor-speed-control     # builds motor-speed-control.elf
+#   embeddyn mechatronics run examples/lectures/06-sensors-buses/encoder-speed.yaml -o enc.csv
+#   embeddyn mechatronics run examples/lectures/06-sensors-buses/encoder-speed.yaml --mock -o enc-mock.csv
+#
+# --mock replaces every firmware, electrical and mechanical instance with embeddyn's built-in stand-ins. This project
+# uses those stand-ins as its motor on purpose (backend: mock, as dc-motor-renode.yaml does), and its encoder is an
+# environment-domain instance, which --mock keeps. So under --mock only the firmware changes: a PI with the same
+# gains, reading firmware.measured_velocity and writing firmware.pwm_duty, as the real firmware does.
+name: lecture-06-encoder-speed
+step_seconds: 0.001          # one macro step = one PWM period = one control period of the firmware
+duration_seconds: 1.5
+parameters:
+  motor.k: {value: 0.08, unit: N*m/A}   # torque constant = back-EMF constant
+instances:
+  firmware:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      script: ../../mechatronics/renode/stm32-motor.resc
+      firmware: ../../mechatronics/firmware/motor-speed-control.elf   # PI at 1 kHz: ADC1 ch0 in, TIM1 CH1 PWM out
+      machine: stm32
+      port: auto
+      bindings: ../../mechatronics/bindings/renode.yaml
+  electrical:
+    domain: electrical
+    options: {backend: mock}            # the built-in motor circuit: duty × 24 V, R = 2 Ω, L = 3 mH, back-EMF
+  mechanical:
+    domain: mechanical
+    options: {backend: mock}            # the built-in shaft: J = 0.02 kg·m², damping 0.08, 0.03 N·m load
+  encoder:
+    domain: environment                 # a sensor model; environment instances keep running under --mock
+    model: embeddyn.mechatronics.plants:MotorEncoder
+    options:
+      backend: python
+      parameters: {preset: incremental_500, speed_method: pll, bandwidth: 200.0, period: 0.001}
+      inputs: {angle: mechanical.position}
+      outputs: {position: encoder.position, speed_estimate: encoder.speed, count: encoder.count, a: encoder.a,
+                b: encoder.b, z: encoder.z}
+signals:
+  firmware.target_velocity: {domain: firmware, unit: rad/s, initial: 8.0}   # the firmware's own set-point (800 counts)
+  firmware.measured_velocity: {domain: firmware, unit: rad/s, initial: 0.0}
+  firmware.pwm_duty: {domain: firmware, initial: 0.0, min: -1.0, max: 1.0}
+  firmware.control_error: {domain: firmware, unit: rad/s, initial: 0.0}
+  electrical.pwm_duty: {domain: electrical, initial: 0.0, min: -1.0, max: 1.0}
+  electrical.supply_voltage: {domain: electrical, unit: V, initial: 24.0}
+  electrical.motor_resistance: {domain: electrical, unit: ohm, initial: 2.0}
+  electrical.motor_inductance: {domain: electrical, unit: H, initial: 0.003}
+  electrical.back_emf: {domain: electrical, unit: V, initial: 0.0}
+  electrical.motor_voltage: {domain: electrical, unit: V, initial: 0.0}
+  electrical.motor_current: {domain: electrical, unit: A, initial: 0.0}
+  electrical.input_power: {domain: electrical, unit: W, initial: 0.0}
+  mechanical.motor_torque: {domain: mechanical, unit: N*m, initial: 0.0}
+  mechanical.load_torque: {domain: mechanical, unit: N*m, initial: 0.03}
+  mechanical.damping: {domain: mechanical, unit: N*m*s/rad, initial: 0.08}
+  mechanical.inertia: {domain: mechanical, unit: kg*m^2, initial: 0.02}
+  mechanical.position: {domain: mechanical, unit: rad, initial: 0.0}
+  mechanical.velocity: {domain: mechanical, unit: rad/s, initial: 0.0}
+  mechanical.acceleration: {domain: mechanical, unit: rad/s^2, initial: 0.0}
+  encoder.position: {domain: environment, unit: rad, initial: 0.0}
+  encoder.speed: {domain: environment, unit: rad/s, initial: 0.0}
+  encoder.count: {domain: environment, initial: 0.0}
+  encoder.a: {domain: environment, initial: 0.0}
+  encoder.b: {domain: environment, initial: 0.0}
+  encoder.z: {domain: environment, initial: 0.0}
+couplings:
+  - {source: firmware.pwm_duty, target: electrical.pwm_duty}
+  - {source: mechanical.velocity, target: electrical.back_emf, gain: "@motor.k", delay_steps: 1}
+  - {source: electrical.motor_current, target: mechanical.motor_torque, gain: "@motor.k"}
+  # the firmware reads the encoder's estimate, not the true speed
+  - {source: encoder.speed, target: firmware.measured_velocity, delay_steps: 1}
+metrics:
+  speed: {type: step_response, signal: mechanical.velocity, target: 8.0, settling_band: 0.02}
+  measured: {type: stats, signal: firmware.measured_velocity, start: 1.0, end: 1.5}   # what the firmware sees at rest
+  true_speed: {type: stats, signal: mechanical.velocity, start: 1.0, end: 1.5}
+  duty: {type: stats, signal: firmware.pwm_duty, start: 1.0, end: 1.5}
+  current: {type: stats, signal: electrical.motor_current}
+verification:
+  scenarios:
+    - name: nominal
+      expect:
+        - {metric: speed.settling_time, max: 1.0}             # s, into ±2 % of 8 rad/s
+        - {metric: true_speed.mean, min: 7.9, max: 8.1}       # rad/s, from 1.0 to 1.5 s
+        - {metric: measured.min, min: 7.75}                   # the estimate the firmware gets ...
+        - {metric: measured.max, max: 8.25}                   # ... stays within ±0.25 rad/s
+        - {metric: duty.min, min: 0.65}                       # and the duty stays steady: no chatter
+        - {metric: duty.max, max: 0.8}
+metadata:
+  description: >
+    Lecture 6: a DC motor's speed loop where real firmware in Renode reads the speed through a 500-line incremental
+    encoder model and a PLL speed estimate. Run it with --mock and only the firmware changes, to a PI with the same
+    gains. Build the firmware with make -C examples/mechatronics/firmware/motor-speed-control and set RENODE_BIN.
+  lecture:
+    needs: [renode]                     # graded with --mock: the motor and the encoder stay, the PI stands in
+  gui:
+    layout:
+      firmware: [360, 60]
+      electrical: [660, 60]
+      mechanical: [660, 260]
+      encoder: [360, 300]
+      scope: [1000, 40]
+      logic: [1000, 300]
+    nodes:
+      - id: scope
+        kind: instrument
+        part: oscilloscope
+        label: scope
+        icon: scope
+        settings: {timebase: 1.5, mode: roll, layout: stack}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''},
+                {name: D, direction: in, unit: ''}]
+        channels: {A: mechanical.velocity, B: firmware.measured_velocity, C: firmware.pwm_duty, D: electrical.motor_current}
+      - id: logic
+        kind: instrument
+        part: logic_analyser
+        label: encoder A/B/Z
+        icon: logic
+        settings: {threshold: 0.5, timebase: 0.02}
+        ports: [{name: A, direction: in, unit: ''}, {name: B, direction: in, unit: ''}, {name: C, direction: in, unit: ''}]
+        channels: {A: encoder.a, B: encoder.b, C: encoder.z}
