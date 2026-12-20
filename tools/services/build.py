@@ -82,13 +82,16 @@ def tool(name: str) -> str:
 def bash() -> str:
     """Git Bash on Windows (a plain "bash" is WSL's, in System32, which comes first in the search), else bash."""
     if WINDOWS_HOST:
+        roots = []
         git = shutil.which("git")
-        if git:
-            root = Path(git).resolve().parents[1]
+        if git:                                    # …\Git\cmd\git.exe, …\Git\bin\git.exe or …\Git\mingw64\bin\git.exe
+            roots += list(Path(git).resolve().parents)[:3]
+        roots += [Path(os.environ.get(v, "")) / "Git" for v in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA")]
+        for root in roots:
             for candidate in (root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"):
                 if candidate.is_file():
                     return str(candidate)
-        raise SystemExit("Git Bash is needed: install Git for Windows")
+        raise SystemExit(f"Git Bash is needed: install Git for Windows (looked in {', '.join(map(str, roots))})")
     return "bash"
 
 
