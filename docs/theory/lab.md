@@ -37,6 +37,7 @@ flowchart LR
 | net | green | `options.inputs` of a Python/FMU/MuJoCo instance |
 | coupling | blue | a `couplings:` entry (gain, offset, clamp, deadband, quantise, delay) |
 | probe | orange, dashed | nothing in the simulation; an instrument or 3-D body observes a signal |
+| bus | brown, thick | an event connection through a bus node (`events` / `subscribe` topics) |
 
 ## 3-D view
 
@@ -46,4 +47,4 @@ A small flat-shaded canvas renderer draws bodies (servo, arm, wheel…) whose po
 
 ## Security
 
-The API opens and writes project files and launches simulators, so the server binds to `127.0.0.1` by default, refuses cross-origin POSTs and only writes `.yaml` files. Do not expose it on a network.
+The API opens and writes project files and launches simulators, so the server binds to `127.0.0.1` by default and refuses cross-origin POSTs. Another `--host` needs `--allow-remote` and an access token that every request carries ([reference](../reference/lab.md#architecture)). Besides projects it writes the layouts and the designers' files, each in its own folder ([Files](../reference/lab.md#files)).

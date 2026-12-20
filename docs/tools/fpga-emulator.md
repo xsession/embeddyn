@@ -30,7 +30,7 @@ design and the device coverage. This page says what is there and how embeddyn us
 | Gowin GW1N/GW2A | yes | `gowin/apicula.py` on Project Apicula | logic, long wires, LUT RAM, BSRAM, MULT9X9/18X18, rPLL; registered DSP, other PLL outputs, OSC and IOLOGIC are open |
 | Intel Arria 10 SoC | no | Verilog synthesised by Yosys to open atom models (`intel/twentynm_cells.v`, `tools/intel_netlist.py`) | ALM logic, registers, M20K and MLAB memories, the DSP block; the netlist is checked against its RTL. The HPS side (dual Cortex-A9) is a Renode platform; see below. PLLs and Quartus netlists are open |
 
-The pilot has 49 cases (`cases/`). Each one names its input, its clocks and the expected pin values.
+The pilot has 51 cases (`cases/`). Each one names its input, its clocks and the expected pin values.
 
 ## Arria 10 SoC: FPGA beside the hard processor system
 
@@ -98,8 +98,9 @@ python3 -m unittest tests.test_families tests.test_images        # unit tests
 ## How embeddyn uses it
 
 - **HDL workspace, Debug → Emulator.** [OpenHDL Designer](openhdl-designer.md) runs the built bitstream decoded
-  to a model (iCE40 through IceStorm, ECP5 through the Trellis reader). Without a reader for the family, it runs
-  the synthesised netlist.
+  to a model (iCE40 through IceStorm, ECP5 through the Trellis reader, Artix-7 and Spartan-7 through
+  `xilinx/xray.py`). Without a reader for the family, it runs the synthesised netlist on the family's cell models
+  (Spartan-6, 7-series, Gowin), else the HDL.
 - **FPGA beside an MCU.** The [FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide puts a Spartan-6 and an F28069 in
   one Renode machine.
 - **A processor in the FPGA.** [A processor inside the FPGA](../guides/soft-mcu-in-fpga.md) runs C firmware on a RISC-V core;

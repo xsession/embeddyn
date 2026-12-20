@@ -5,7 +5,9 @@ Apache-2.0
 
 SolidCraft is a parametric 3-D CAD program: sketches with constraints, features on a timeline, assemblies with
 joints and motion studies, sheet metal, drawings, rendering and STEP/mesh exchange. embeddyn carries a fork that
-adds the **Multiphysics** workspace for airflow, heat and dust in the design being drawn, described on its own page:
+adds the **Multiphysics** workspace for airflow, heat and dust in the design being drawn, and also sound,
+vibration modes, light, X-ray scintillators, X-ray tube anodes and beam steering, contact corrosion and ionic wind;
+it is described on its own page:
 [SolidCraft Multiphysics workspace](solidcraft-multiphysics.md).
 
 ## What it is used for in embeddyn

@@ -52,6 +52,16 @@ Embeddyn combines all implemented Phase 1-6 capabilities into one engineering pl
 - the exact 3-D board from a `.kicad_pcb` or Gerber files, with KiCad's 3-D models where installed, and its LEDs, buttons and displays live
 - sound: a speaker that plays a pin or a board's speaker, a microphone that feeds an ADC pin
 - one file and folder picker behind every path field of every workspace, and Browse buttons in the integrated tools
+- control design (the Control workspace): PID with IMC tuning, LQR, LQI, pole placement and a Kalman estimator on a
+  template, transfer function, state space, motor or actuator; margins, step and load tests; code in Rust, TypeScript or C
+- motors: brushed DC, synchronous (PMSM), BLDC, induction, vibration (ERM, LRA) and ultrasonic models with presets;
+  encoders (incremental, hall, absolute, sin/cos) into Renode and into the loop analysis, with decoder code
+- designers: actuators from datasheet values (servos to induction motors), display modules, Renode emulations as
+  parts; LVGL screens for a board's display, drawn and run in Renode
+- workspaces: LEDs (effects on addressable chains), States (CHSM state machines live from the run), Harness with real
+  connectors and the BOM, Mechanical (SolidCraft), UI (screens), Debug probe (OpenOCD Studio), FPGA loader
+- large schematics: groups by block, bus or name, square wiring with trunks, system files built from blocks
+- Lab settings in one page; a standalone Linux/Windows program and installer
 
 ## Distributed execution and HIL
 - worker registry, heartbeat, and capability matching

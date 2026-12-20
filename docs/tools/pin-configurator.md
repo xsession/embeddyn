@@ -13,16 +13,18 @@ embeddyn; embeddyn runs it inside the Lab and uses its board packages.
 |---|---|
 | **Pins** | interactive pin assignment on the package, conflict detection, pin functions per peripheral |
 | **Zephyr** | devicetree overlay and `prj.conf`; import of an existing overlay or Zephyr project; driver scaffolding |
-| **Other targets** | Arduino, PlatformIO, bare-metal and TI SysConfig (MSPM0) exports |
+| **Other targets** | Arduino, PlatformIO, bare-metal and TI SysConfig (MSPM0) exports; MPLAB-style bare-metal code (MCC-like `mcc_generated_files/`, an MPLAB X project and a make file) for dsPIC30F, dsPIC33F/E/C and PIC24 (XC16) and for PIC12F, PIC16F and PIC18F (XC8); bare-metal code with a CMake project and an avrdude target for Microchip AVR (avr-gcc) |
 | **Clocks and peripherals** | clock tree, peripheral settings, Kconfig modules |
-| **Board packages** | generated from MCU datasheets (PDF parsing) or vendor data; 28 packages ship in `boards/` (STM32F411/F427/F429/L476 in many packages, MSPM0C1104 and G3507, nRF52840, RP2040) |
+| **Board packages** | generated from MCU datasheets (PDF parsing) or vendor data; 28 packages ship in `boards/` (STM32F411/F427/F429/L476 in many packages, MSPM0C1104 and G3507, nRF52840, RP2040); the Microchip PIC parts and 162 AVR parts (ATmega, AT90CAN, ATtiny) come from the MPLAB X device packs, served by the Python backend |
 | **CANopen** | object dictionary, PDO mapping with payload budgets, EDS/DCF import and export, CANopenNode/Zephyr starter bundles |
-| **State machines** | a CHSM (hierarchical state machine) editor with a multi-language generator |
-| **Displays** | LVGL layout generation |
 | **FPGA bring-up** | programmer detection, configuration image inspection, [openFPGALoader](openfpgaloader.md) command plans, a smoke-test HDL bundle with constraints for the major vendors; SRAM first, flash only by explicit action |
 | **Test benches** | Renode and Robot Framework integration (`testbench/`) |
 
 It runs as a web application, an Electron desktop app or a VS Code extension.
+
+State machines and display screens are no longer edited here: they are designed in the Lab's
+[States](../reference/lab.md#states-workspace) and [UI](ui-designer.md) workspaces. A project file with an old
+`chsm_workspace` or `lvgl_layout` keeps it when saved.
 
 ## Running it
 
@@ -52,8 +54,14 @@ flowchart LR
   S --> EMU[emulation and debug]
 ```
 
-- The Lab's **Pins** workspace starts it on a free port, waits for `/api/boards` and shows it in a frame
-  (`embeddyn/mechatronics/gui/pins.py`). It stops with the Lab.
+- The Lab's **Pins** workspace shows it in a frame (`embeddyn/mechatronics/gui/pins.py`). The Lab starts it on a
+  free port when the Lab starts and waits for `/api/boards`; **Start** does it for a configurator that was stopped
+  or not autostarted. It stops with the Lab.
+- **Board packages from OpenOCD Studio.** OpenOCD Studio makes board packages from data sheets (and re-exports
+  the configurator's own). Once it has made one, the Lab passes that folder as `PIN_CONFIGURATOR_BOARDS_DIR`, so a
+  pin project the Studio wrote (`pin_config.zpinproj`) opens here with its board. The folder is
+  `OPENOCD_GUI_PIN_BOARDS`, else `pin-boards` beside the Studio's state file (`OPENOCD_GUI_STATE`, else
+  `openocd-studio/state.json` in the user's configuration folder).
 - The side panel lists the board packages that fit the dev boards of the open project, best first (the package
   letter of an STM32 part number picks the pin count: STM32L476**R**G → `stm32l476_lqfp64`).
 - Its path fields have **Browse** buttons: the folder that **Save to folder** writes bare-metal output into, and the
@@ -70,6 +78,8 @@ whole path, including generating a new board package from TI's pin data. The Lab
 |---|---|
 | `PIN_CONFIGURATOR_HOME` | `externals/pin_configurator` of this checkout |
 | `PIN_CONFIGURATOR_PYTHON` | the Lab's own Python (then it needs the `pins` extra) |
+| `PIN_CONFIGURATOR_BOARDS_DIR` | the configurator's `boards/`; set by the Lab to OpenOCD Studio's boards once it has made some |
+| `OPENOCD_GUI_PIN_BOARDS`, `OPENOCD_GUI_STATE` | where OpenOCD Studio keeps its boards and its state file |
 
 ## Adding a board package
 

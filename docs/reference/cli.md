@@ -220,7 +220,8 @@ embeddyn mechatronics replay RUN_DIRECTORY [OPTIONS]
 Embeddyn Lab: schematic editor, virtual instruments and 3-D view in the browser.
 
 ```text
-embeddyn mechatronics gui PROJECT_FILE [OPTIONS]
+embeddyn mechatronics gui [PROJECT_FILE] [OPTIONS]
+embeddyn lab [PROJECT_FILE] [OPTIONS]          # the same
 ```
 
 | Option | Default | Description |
@@ -228,6 +229,10 @@ embeddyn mechatronics gui PROJECT_FILE [OPTIONS]
 | `--host` | `127.0.0.1` | Interface to bind (keep it local: the API runs simulators). |
 | `--port` | `8710` |  |
 | `--open` | `False` | Open the Lab in the default browser. |
+| `--allow-remote` | `False` | Allow a non-loopback `--host` (a server or container); needs a token. |
+| `--token` | `$EMBEDDYN_LAB_TOKEN` | Access token every request must carry (generated with `--allow-remote` when none is given). |
+| `--token-file` | `$EMBEDDYN_LAB_TOKEN_FILE` | Read the token from this file; a generated one is kept there. |
+| `--services/--no-services` | `--services` | Start the workspace tools (pin configurator, HDL, harness, UI designer, OpenOCD Studio, openFPGALoader) with the Lab. Also `EMBEDDYN_AUTOSTART_SERVICES=0`. |
 
 ## fmu-export
 
@@ -339,13 +344,13 @@ firmware) into a Renode board, the built firmware, a mechatronic project per fir
 Boards of your own in the Lab ([guide](../guides/your-own-board.md)).
 
 ```
-embeddyn mechatronics board import SOURCE [--mcu NAME] [--platform P] [--id ID] [--photo FILE] [--firmware ELF] [-o DIR] [--overwrite]
+embeddyn mechatronics board import SOURCE [--mcu NAME] [--platform P] [--id ID] [--photo FILE] [--firmware ELF] [-o DIR | -L LIBRARY] [--overwrite]
 embeddyn mechatronics board find TEXT [--limit N]
-embeddyn mechatronics board fetch NAME [--size WxH] [--variant V] [--all] [--no-documents] [-o DIR] [--overwrite]
+embeddyn mechatronics board fetch NAME [--size WxH] [--variant V] [--all] [--documents/--no-documents] [-o DIR | -L LIBRARY] [--overwrite]
 embeddyn mechatronics board datasheets BOARD [--all] [--dry-run]
 embeddyn mechatronics board model BOARD [-o FILE.glb]
 embeddyn mechatronics board exact FILES... [--pos FILE] [-o FILE.glb] [--png FILE] [--mask COLOUR] [--finish ENIG|HASL|OSP] [--texture PX]
-embeddyn mechatronics board new MCU [--name NAME] [-o DIR]
+embeddyn mechatronics board new MCU [--name NAME] [-o DIR | -L LIBRARY]
 embeddyn mechatronics board check BOARD [--firmware ELF] [--seconds S] [--json]
 embeddyn mechatronics board list [--chips TEXT | --parts]
 ```
@@ -366,7 +371,7 @@ Private libraries of a company's boards, parts and designs, kept outside embeddy
 ```
 embeddyn mechatronics library new FOLDER [--name NAME] [--git/--no-git] [--default]
 embeddyn mechatronics library add SOURCE [--folder DIR] [--default]
-embeddyn mechatronics library list
+embeddyn mechatronics library list [--json]
 embeddyn mechatronics library use [LIBRARY]
 embeddyn mechatronics library remove LIBRARY
 embeddyn mechatronics library update [LIBRARY]

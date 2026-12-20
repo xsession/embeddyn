@@ -58,7 +58,8 @@ Hermes skill, the `astroUIDesigner.*` command IDs and the `ASTRO_UI_DESIGNER_*` 
 ## How embeddyn uses it
 
 - The Lab's **UI** workspace runs the designer's host as a child process on a free port and shows it in a frame
-  (`embeddyn/mechatronics/gui/uidesign.py`). It starts the host with `ASTRO_UI_DESIGNER_HOST`,
+  (`embeddyn/mechatronics/gui/uidesign.py`). The host starts with the Lab; **Start** does it for a host that was
+  stopped or not autostarted. The Lab starts the host with `ASTRO_UI_DESIGNER_HOST`,
   `ASTRO_UI_DESIGNER_PORT` and `ASTRO_UI_DESIGNER_TOKEN` set, makes the launch token and opens the frame with it,
   and names its own origin in `ASTRO_UI_DESIGNER_EMBED_ORIGINS`, so only the Lab's page may frame the designer.
 - **Open folder…** makes a folder the designer's workspace: the sources of an operator panel, or the LVGL screens
@@ -66,6 +67,13 @@ Hermes skill, the `astroUIDesigner.*` command IDs and the `ASTRO_UI_DESIGNER_*` 
 - Inside the designer, **Sync → Open Workspace** has a **Browse…** button beside the path: the operating system's
   folder dialog on this computer (`POST /api/workspace/pick-folder`), which only fills the field; nothing is opened
   until you confirm.
+- **Screens of displays.** In the board editor, **Design the screen (LVGL)…** on a display part makes a screen
+  folder (`embeddyn-display.json`, the design `screen.astro-ui.json`, `ui.c` / `ui.h`) and opens the designer on it
+  in display mode: the canvas is the glass at its size in pixels, with an LVGL palette group. **Save** generates
+  `ui.c` / `ui.h` in LVGL 9 calls. Beside the designer the Lab draws the screen with LVGL on this computer, builds
+  the firmware for the board's chip and runs it in Renode (`embeddyn/mechatronics/gui/lvglscreens.py`;
+  `POST /api/lvgl/design`, `POST /api/lvgl/screen`). See [Screens of displays
+  (LVGL)](../reference/lab.md#screens-of-displays-lvgl).
 - A designer too old to know `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the workspace then offers
   **⧉ Window**.
 

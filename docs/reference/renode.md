@@ -4,8 +4,14 @@ The firmware domain can run **real, unmodified firmware** in Renode while the
 electrical and mechanical domains run in SPICE, Webots or the built-in models.
 Embeddyn drives Renode through Renode's **External Control API**: a binary TCP
 protocol served from inside Renode
-(`src/Renode/Network/ExternalControl` in the
-[`custom-cores` branch of xsession/renode](https://github.com/xsession/renode/tree/custom-cores)).
+(`src/Renode/Network/ExternalControl`). The `externals/renode` submodule is the xsession fork pinned to its
+`merge-renode-1.17.1` branch (`.gitmodules`): the custom cores merged with Renode 1.17.1. The older
+[`custom-cores` branch](https://github.com/xsession/renode/tree/custom-cores) still works with the ≤ 1.16
+protocol.
+
+`tools/renode/build-embeddyn.sh` builds the submodule into `externals/renode/output/embeddyn-renode/`, and embeddyn
+finds that build by itself (`devboards.renode_executable()`): `RENODE_BIN` (or `RENODE`) first, then that build,
+then `renode` on `PATH`. See [Build Renode with custom cores](../guides/build-renode.md).
 
 ```
  co-simulation step k (t_k-1 -> t_k)
@@ -247,6 +253,23 @@ I²C every 100 ms and derates the duty limit between 70 and 110 °C. Tests:
 homing from a parked 0.6 rad, a 20 % wrong encoder scale tripping the drive,
 and a 90 °C winding limiting the duty to 0.5 (`test_arm_firmware.py`).
 
+**Sensor chips.** Beyond the two above, the fork has Renode models of the I²C and SPI sensor chips that CHSM's sensor machine drives,
+each checked against a CHSM driver running on an emulated STM32L476; see [Sensor chips and CHSM device
+modules](sensor-chips.md) for the list, the bench and the `sensor new | try | add` commands.
+
+## JTAG chains and serial flash
+
+`python -m embeddyn.mechatronics.jtag` (`embeddyn/mechatronics/jtag.py`) starts a Renode JTAG chain
+(`Parts.Jtag`) of the FPGAs, CPLDs and configuration PROMs openFPGALoader knows, with their SPI flash
+(`Parts.SerialNorFlash`), behind a Xilinx Virtual Cable port. A real openFPGALoader then detects and programs them
+as it would a board; the chips check part numbers and checksums, but the design inside the file does not run. See
+[openFPGALoader: Without hardware](../tools/openfpgaloader.md#without-hardware-emulated-chips).
+
+```bash
+python -m embeddyn.mechatronics.jtag xc7a100tfgg484+MT25QL256ABA     # one FPGA with its flash, port 3721
+openFPGALoader -c xvc-client --ip 127.0.0.1 --port 3721 --detect
+```
+
 ## UART consoles
 
 ```yaml
@@ -298,7 +321,7 @@ simulators:
 
 Other options: `host`, `timeout`, `startup_timeout` (default 120 s, Renode
 starts slowly), `executable` (or `simulators.firmware.executable`; default
-`$RENODE_BIN`, then `renode` on `PATH`), `renode_args` (default
+`$RENODE_BIN`, then the build in `externals/renode/output/embeddyn-renode/`, then `renode` on `PATH`), `renode_args` (default
 `--disable-gui --console --plain`), `server_name`, and `variables` (Monitor
 variables set before the script, e.g. `{quantum: "0.0001"}`).
 
@@ -430,6 +453,10 @@ with `tools/renode/build-custom-cores.sh`, plus the reference firmware:
   `variables: {quantum: "0.0001"}` in the simulator options.
 
 ## Building the custom-cores branch
+
+The pinned submodule (`merge-renode-1.17.1`) is built with `tools/renode/build-embeddyn.sh`, which needs none of
+the workarounds below; see [Build Renode with custom cores](../guides/build-renode.md). This section is about the
+older `custom-cores` branch. `RENODE_BIN` still overrides whichever build is found.
 
 `tools/renode/build-custom-cores.sh <workdir>` clones the branch, installs a
 user-local .NET 8 SDK, applies the patches in `externals/patches/` and builds.

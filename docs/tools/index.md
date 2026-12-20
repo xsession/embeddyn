@@ -16,6 +16,8 @@ flowchart TB
     UI[UI]
     ST[States]
     EMU[Emulation]
+    PRB[Debug probe]
+    LDR[FPGA loader]
   end
   PINS --- PC[pin_configurator]
   HDL --- OH[openhdl-designer]
@@ -28,6 +30,8 @@ flowchart TB
   SC -- runs --> CFD[cfd-solve companion]
   UI --- AUI[astro_ui_designer]
   EMU --- OCD[openocd]
+  PRB --- OCD
+  LDR --- OFL
   OCD --- CD[cortex-debug and debug views]
   EMU --- RN[renode]
   ST --- CH[chsm]
@@ -37,14 +41,14 @@ flowchart TB
 |---|---|---|---|---|
 | [Pin configurator](pin-configurator.md) | `externals/pin_configurator` | Pins | pin assignment, Zephyr overlays, SysConfig, clock trees, CANopen, FPGA bring-up | Python (Flask) |
 | [OpenHDL Designer](openhdl-designer.md) | `externals/openhdl-designer` | HDL | FPGA design: components, registers, HDL generation, simulation, build, debug on emulator or hardware | Node 20+ |
-| [openFPGALoader](openfpgaloader.md) | `externals/openFPGALoader` | (used by HDL and Pins) | programming FPGAs over JTAG/SPI/DFU, flash, chain detection | C++ |
+| [openFPGALoader](openfpgaloader.md) | `externals/openFPGALoader` | FPGA loader (also used by HDL and Pins) | programming FPGAs over JTAG/SPI/DFU, flash, chain detection; the Control Center GUI | C++, TypeScript GUI |
 | [FPGA emulator](fpga-emulator.md) | `externals/renode/tools/fpga_emulator` (inside Renode) | HDL (Debug → Emulator) | FPGA configuration images decoded back to logic and run in Renode: iCE40, ECP5, 7-series, Zynq PL, Spartan-6, Virtex-II/4, Gowin; Arria 10 SoC (designs synthesised to atoms, beside the emulated HPS) | Python, Verilator |
 | [RouteCore](routecore.md) | `externals/route_core` | Harness | wiring harnesses: connectors, cables, routing, design rules, manufacturing exports | Node 22.5+ |
 | [SolidCraft](solidcraft.md) | `externals/solidcraft` | Mechanical | parametric 3-D CAD; exports to MuJoCo, Webots, FEM | Rust |
-| [SolidCraft Multiphysics](solidcraft-multiphysics.md) | (same) | Mechanical | airflow, heat, natural convection, dust in the design | Rust + `cfd-solve` |
+| [SolidCraft Multiphysics](solidcraft-multiphysics.md) | (same) | Mechanical | airflow, heat, natural convection, dust, acoustics, vibration modes, optics, X-ray scintillators, ionic wind and more in the design | Rust + `cfd-solve` |
 | [Universal UI Designer](ui-designer.md) | `externals/astro_ui_designer` | UI | operator panels and display screens (web, Qt, Python, LVGL) | Node 22+ |
 | [CHSM](chsm.md) | `externals/chsm` | States | hierarchical state machines: drawing and linear view, checks, simulation, code in ten languages, live view, cortex-debug | Python |
-| [OpenOCD](openocd.md) | `externals/openocd` (with its own submodules) | Emulation, debug launches | hardware debug and programming, TI C2000/MSPM0, Microchip PICkit/ICD, dsPIC30F | C |
+| [OpenOCD](openocd.md) | `externals/openocd` (with its own submodules) | Debug probe; Emulation for debug launches | hardware debug and programming, TI C2000/MSPM0, Microchip PICkit/ICD, dsPIC30F, AVR8; OpenOCD Studio GUI | C, TypeScript GUI |
 
 Renode, the emulator itself, is the `externals/renode` submodule; see [Build Renode with custom
 cores](../guides/build-renode.md) and the [Renode adapter](../reference/renode.md).
@@ -72,13 +76,22 @@ new submodule revision is qualified and committed.
 
 Every tool is a separate program; the Lab never links it in.
 
-- **Web tools** (pin configurator, OpenHDL Designer, RouteCore, UI designer) are started by the Lab as child
-  processes on a free localhost port and shown in the workspace's frame; they stop with the Lab. Each has a
-  `…_HOME` variable naming its checkout and, for Node tools, a `…_NODE` variable naming the Node to use.
+- **Web tools** (pin configurator, OpenHDL Designer, RouteCore, UI designer, OpenOCD Studio, openFPGALoader
+  Control Center) are started by the Lab as child processes on a free localhost port and shown in the workspace's
+  frame; they stop with the Lab. Each has a `…_HOME` variable naming its checkout (`OPENOCD_GUI_HOME` and
+  `OPENFPGALOADER_GUI_HOME` for the two programmer GUIs) and, for Node tools, a `…_NODE` variable naming the Node to
+  use (`EMBEDDYN_NODE` for the two programmer GUIs, also a Lab setting).
+- **Autostart.** The Lab starts all these web tools itself when it starts, from the command line, the desktop app,
+  the VS Code extension and the local studio alike. A tool that is missing or not built is only noted, and the Lab
+  opens regardless. `EMBEDDYN_AUTOSTART_SERVICES=0`, `embeddyn mechatronics gui --no-services` or the Lab setting
+  *Running → Start workspace services with the Lab* turns this off. Each workspace's Start button remains for a tool
+  that was stopped or not started.
 - **SolidCraft** has its own native window; the Lab reads designs through `solidcraft-cli` and talks to an open
   window over its control channel.
-- **OpenOCD and openFPGALoader** are command-line programs, found through `OPENOCD_BIN` or the path, and run for a
-  session or an operation.
+- **OpenOCD and openFPGALoader** are also command-line programs, run for a session or an operation. `openocd`
+  comes from `OPENOCD_BIN`, the path, or the prebuilt binary in the submodule's `artifacts/`; its Tcl scripts from
+  `OPENOCD_SCRIPTS`, else the submodule's `tcl`. `openFPGALoader` comes from `OPENFPGALOADER_EXECUTABLE`, the GUI's
+  `runtime` folder, a build in the submodule, the OSS CAD Suite or the path.
 - Their data stays out of the checkout, under `~/.local/share/embeddyn/<tool>/`.
 
 ## Updating a tool

@@ -1,7 +1,7 @@
 # embeddyn Lab: the interactive GUI
 
 The Lab is a browser GUI for building and running mechatronic co-simulations,
-using the same project files as the CLI. Its parts come from four places:
+using the same project files as the CLI. It takes ideas from these tools:
 
 | Inspiration | What the Lab takes from it |
 |---|---|
@@ -43,9 +43,23 @@ the built-in mocks.
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The activity bar on the left switches **workspaces** (Alt+1 … Alt+9, Alt+0); the status bar shows the run, the tools
+The activity bar on the left switches **workspaces**. The first ten have keys: Alt+1 Design, Alt+2 Monitor, Alt+3
+RF / EMC, Alt+4 Firmware RE, Alt+5 Emulation, Alt+6 Catalog, Alt+7 Builder, Alt+8 Pins, Alt+9 Logs and Alt+0 Settings;
+the others (HDL, Debug probe, FPGA loader, Harness, Mechanical, States, UI, LEDs, Control) are a click. Every sidebar
+can be resized (drag its inner edge) and folded to a thin strip (the ‹ › button on that edge, or a double-click on
+it); the bottom dock folds to its tab row. Sizes and folds are kept per panel in the browser. The status bar shows the run, the tools
 the Emulation workspace finds, the component catalog and the Studio data folder. The theme is dark, flat and dense
 (12 px text, monospace for values, one amber accent for focus and selection), for long sessions at a workstation.
+
+Use **Windows** in the Lab toolbar to open **Schematic**, **3-D model**, or
+**Analysis** in a separate browser window. You can move and resize each window
+independently. The schematic window includes the parts library and inspector.
+The analysis window includes instruments, console, metrics, and the analyzer.
+
+The windows share the open project, live simulation, and time cursor. Use the
+main Lab window to start or stop a run. The Lab session stays open when you
+close a separate window. Closing the main window closes its separate windows.
+If the browser blocks a window, allow pop-ups for the Lab address.
 
 ## Workspaces
 
@@ -67,8 +81,9 @@ the Emulation workspace finds, the component catalog and the Studio data folder.
 | **States** | CHSM (`externals/chsm`): state machines as a drawing and a linear statechart, with checks, simulation, code and a live view of the run. See [States workspace](#states-workspace) |
 | **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
 | **LEDs** | a controller for addressable LED chains (WS2812, SK6812, APA102, SK9822): effects, palettes, segments, presets and playlists, live on the project's chains, the firmware's frames, export as an Arduino sketch. See [LEDs workspace](#leds-workspace) |
+| **Control** | design a controller for a plant (a template, a transfer function, a state space, a [motor](#motors) or one of your actuators): PID with IMC tuning, LQR, LQI, pole placement and a Kalman estimator; step response, margins and poles; code in Rust, TypeScript or C. See [Control workspace](#control-workspace) |
 | **Logs** | session logs filtered by session, level, source and text; CSV export |
-| **Settings** | Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
+| **Settings** | [Lab settings](#settings) (saving locations, new projects, running, tools), "Local only", the Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
 These were the Local Studio's pages (`embeddyn.local`). The Lab serves their API itself under `/api/studio/...`
 (`gui/studio.py`, same services and storage: `LocalStore`, `FirmwareAnalyzer`, `EmulationManager`, `TelemetryHub`,
@@ -93,16 +108,6 @@ Make a reusable part without writing a model by hand:
 
 Parts can be exported and imported as their `.json` spec.
 
-Use **Windows** in the Lab toolbar to open **Schematic**, **3-D model**, or
-**Analysis** in a separate browser window. You can move and resize each window
-independently. The schematic window includes the parts library and inspector.
-The analysis window includes instruments, console, metrics, and the analyzer.
-
-The windows share the open project, live simulation, and time cursor. Use the
-main Lab window to start or stop a run. The Lab session stays open when you
-close a separate window. Closing the main window closes its separate windows.
-If the browser blocks a window, allow pop-ups for the Lab address.
-
 ## Pins workspace
 
 !!! info "The tool itself"
@@ -114,6 +119,8 @@ Zephyr / Arduino / PlatformIO projects. The Lab runs it as a child process (`gui
 localhost port, runs its `run.py`, waits until `/api/boards` answers and shows it in the workspace's frame
 (**⧉ Window** opens it in a browser window of its own). It stops with **Stop** or with the Lab. Its page calls
 absolute `/api/...` paths, so it is framed rather than proxied.
+
+![The Pins workspace: the pin configurator in the Lab](../images/lab-pins.png)
 
 Below them, **Firmware project: emulation setup** runs the setup builder (`emusetup.py`, also
 `python -m embeddyn.mechatronics.devboards setup`) for a firmware folder: Renode debug scripts, VS Code tasks and the
@@ -151,6 +158,8 @@ physical FPGA (openFPGALoader, with a generated probe to read and force pins); o
 ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when that is checked out. The Lab runs its built server as a child process (`gui/hdl.py`): **Start** picks a free localhost port and
 shows the designer in the workspace; it stops with the Lab. **Open in** chooses the view it starts in, **Project**
 opens one of the designer's saved projects, **Setup** shows the setup panel again.
+
+![The HDL workspace: OpenHDL Designer with a design's block diagram](../images/lab-hdl.png)
 
 **⇢ Use in the Lab** makes the chosen project the FPGA of the FPGA dev boards (F28069M + Spartan-6) dropped from
 then on: the Lab fetches the project and its generated HDL from the designer and writes them, with a model
@@ -416,7 +425,7 @@ system's folder dialog on this computer and only fills the field.
 The API: `GET /api/uidesign`, `POST /api/uidesign/start`, `stop` and `open` with `{folder}`. A designer older than
 the one that knows `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the workspace then offers **⧉ Window**.
 
-### Display modules on the schematic
+## Display modules on the schematic
 
 A display module made in **＋ Display…** is a part of its own in the schematic's library, under **Displays**: drop it
 and it shows a screen card. Its controller and pins belong to a microcontroller, so the screen comes alive on a board.
@@ -425,10 +434,12 @@ choose one of your boards, a board Renode knows or a new one; the board editor o
 pins there and press **Save and add to the schematic**: the board is placed, and the screen you dropped is wired to
 the board's frames, in place of the display card a board brings along.
 
-### Settings
+## Settings
 
 The Settings workspace (Alt+0) starts with **Lab settings**, kept in `lab-settings.yaml` in the Lab's data folder.
 Empty means the default, which the page shows; ↺ goes back to it.
+
+![Lab settings: saving locations, new projects, running and tools](../images/lab-settings.png)
 
 - **Saving locations:** where projects are started and saved, and the folders of own boards, display modules,
   actuators, Renode emulations, control designs, Builder parts, LED layouts, datasheets, the board-download and FPGA caches, and the Harness (RouteCore)
@@ -443,7 +454,7 @@ name to see which). **Save settings** sets them for the running Lab, so the next
 tool or service already running keeps what it had. A variable set before the Lab started wins over the file, and the
 page shows it as set by the environment.
 
-### Renode emulations of your own
+## Renode emulations of your own
 
 **＋ Emulation…** (above the parts list) makes a schematic component out of a Renode emulation. You choose:
 
@@ -476,12 +487,14 @@ Its inspector has **Edit the emulation**; saving an edit updates the instances a
 `examples/mechatronics/emulations/rc_servo_l476.emulation.yaml` assigns the RC-servo firmware's ADC inputs, servo pulse,
 fault LED and setpoint.
 
-### Actuators of your own
+## Actuators of your own
 
 **＋ Actuator…** (above the parts list) designs an actuator from its datasheet values: a servo, a DC gearmotor, a
 stepper, a linear actuator, a push-pull solenoid, or one of the [motors](#motors): a BLDC, a synchronous motor (PMSM),
 an induction motor, a vibration motor (ERM or LRA) or an ultrasonic motor. Start from the closest of those and change
 the values:
+
+![The actuator designer with the induction motor template: speed, position and current as you type](../images/lab-actuator-designer.png)
 
 | Value | Rotary | Linear |
 |---|---|---|
@@ -523,7 +536,7 @@ It is saved as `<id>.actuator.yaml` in your `actuators/` folder (or a private li
   values are filled in, such as a servo's range or a motor's supply and rpm. The actuator's wires name the drive's pins.
   A linear actuator is its motor there, with its speed in rpm.
 
-### Screens of displays (LVGL)
+## Screens of displays (LVGL)
 
 A display on a board (a display module, or a plain controller part such as an ILI9341, ST7789, SSD1306 or SH1106)
 gets its screen designed here and run on the emulated board. In the board editor, select the display and press
@@ -566,6 +579,8 @@ with `{folder}`.
 A controller for addressable LED chains, the kind of light show a WS2812 strip, ring or matrix runs on a hobby or
 product board. It lights the chains of the project: the NeoPixel and DotStar parts of the
 [Arduino bench](#arduino-bench) catalog (`CHAINS` in `arduino_parts.py`), the same ones the 3-D view and the bench draw.
+
+![The LEDs workspace: an effect, its palette and the chain live](../images/lab-leds.png)
 
 | Part of the toolbar | What it does |
 |---|---|
@@ -706,6 +721,8 @@ Designs a sampled controller for a plant and shows what the loop does. The ideas
 library and its DC motor instrument (PID from IMC rules, LQI on a model with an integral state, a predictor-form Kalman
 filter, a firmware loop that reads a reference and writes a command); the code is embeddyn's own (`controlkit.py`, plain
 numpy).
+
+![The Control workspace: a BLDC motor identified at duty 0.5, an LQI design, step, margins and poles](../images/lab-control.png)
 
 **Plant.** A template (DC motor speed or angle from voltage, mass, spring and damper, first order, first order plus dead
 time, second order, double integrator), a transfer function (numerator and denominator in powers of s), a state space
@@ -979,19 +996,36 @@ wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boa
   * unit mismatches, with the conversion;
   * buses with publishers but no subscribers, or the other way round;
   * event pins on no bus.
-* **Pan / zoom / fit:** drag the background, use the mouse wheel, press **F** or click **Fit**.
+* **Pan / zoom / fit:** drag with the middle or right button (or Alt+drag), use the mouse wheel, press **F** or
+  click **Fit**.
+* **Select:** a click selects one part, wire or group; Shift/Ctrl+click adds or removes. Dragging on the empty sheet
+  draws a selection box: left to right takes what is wholly inside, right to left what it touches.
+* **Groups** (large drawings): the parts gather in groups that close to one box with their outside pins. *Groups*
+  picks how: **auto**, **by block** (the system block a part comes from), **by bus**, **by name**, or **off**.
+  **Close all** / **Open all**; **Arrange** lays the drawing out again (each group from sources to sinks, groups in
+  rows); **Group** (Ctrl+G) makes a group of the selection and **Ungroup** (Ctrl+Shift+G) takes a hand-made one apart.
+  A selected group shows its name, members and outside pins in the inspector. The view (groups, closed boxes, wire
+  style) is saved with the project under `metadata.gui.view`.
+* **Wires: square / curved:** square wires run in lanes; the wires leaving one pin (or reaching one) share a trunk
+  with junction dots.
 
 | Library category | Parts |
 |---|---|
-| Controllers | STM32L476 servo firmware (Renode), Renode MCU (generic), PI controller, servo pulse generator |
+| Dev boards | the bench's development boards as one-piece parts (see [Dev boards](../guides/dev-boards.md)) and your own boards |
+| My parts | parts made in the component builder |
+| Controllers | STM32L476 servo firmware (Renode), Renode MCU (generic), PI controller, servo pulse generator, your [control designs](#control-workspace), your [Renode emulations](#renode-emulations-of-your-own), the state machine part |
 | Electrical | DC motor armature, SPICE circuit (ngspice-shared) |
 | Mechanical | RC servo, geared drivetrain, MuJoCo model (pins from the MJCF), Webots world, FMU |
+| Motors | one motor of each kind and the presets of [Motors](#motors) |
+| Actuators | your [actuators](#actuators-of-your-own) (servo, gearmotor, stepper, solenoid, or a motor from its datasheet) |
+| Sensors | motor encoders (incremental, hall, absolute, sin/cos) |
+| Displays | your [display modules](#display-modules-on-the-schematic) |
 | Thermal | winding thermal RC |
 | Buses | bus / radio channel, CAN bus (arbitration), CAN restbus |
 | Wired boards | CANopen master, axis and sensor nodes; I2C master + TMP102; SPI master + LIS3DH; GPS → NMEA reader (UART); Modbus RTU master and slave (RS-485); Ethernet PLC and remote I/O (Modbus/TCP) |
 | Radio boards | CANopen → BLE gateway, BLE → Wi-Fi bridge, open and WPA2 access points, WPA2 station, deauther, BLE beacon / sensor / phone, NFC reader and NTAG213, EM4100 card, UHF Gen2 reader and tags, LoRaWAN node and gateway |
-| Sources | function generator (sine, square, triangle, sawtooth, step, ramp, pulse, DC), CSV replay, slider, switch |
-| Instruments | oscilloscope, multimeter, logic analyser, X-Y plotter, gauge, LED, watch table, serial monitor (Renode UART console with a send box) |
+| Sources | function generator (sine, square, triangle, sawtooth, step, ramp, pulse, DC), CSV replay, slider, switch, microphone |
+| Instruments | oscilloscope, multimeter, logic analyser, X-Y plotter, gauge, LED, watch table, serial monitor (Renode UART console with a send box), LCD display, speaker |
 | 3-D bodies | servo + arm, motor shaft, pendulum, wheeled cart, linear slide, lamp, bar, Arduino part (any part of the [Arduino bench](#arduino-bench), to scale) |
 
 The function generator runs inside the simulation as a python plant
@@ -1013,7 +1047,7 @@ and a saved project behaves the same from the CLI.
     overlaid, auto-scaled with min/max decimation;
   * multimeter: value, mean, RMS, min, max or peak-to-peak over a window;
   * logic analyser: eight channels with a threshold, plus frequency and duty of each channel;
-  * also an X-Y plotter, gauge, LED and watch table.
+  * also an X-Y plotter, gauge, LED, watch table, serial monitor, LCD display and speaker.
 * **After a run:** drag the time cursor, or press **⟲ replay**, to scrub or replay the
   recording. Every instrument and the 3-D view follow the cursor. **CSV** downloads the run.
   **Metrics** shows the project's `metrics:` results.
@@ -1148,8 +1182,14 @@ the breadboard's Arduino parts are not wired into the circuit; and a `shape_only
 
 ## Breadboard view
 
-The **Breadboard** tab draws every ngspice circuit of the project the way it would sit on a
-solderless breadboard, in the manner of Fritzing:
+The **Breadboard** tab draws the project's ngspice circuit the way it would sit on a solderless breadboard, in the
+manner of Fritzing. When the schematic holds more than circuits, it opens the **whole project on the bench**: the
+circuit on the breadboard, and every other part (boards, models, sources, instruments, buses) as a module beside it,
+one terminal for each wired pin, the schematic's wires as jumpers (`gui/bench.py`; the layout is kept as
+`<project>.bench.yaml`). Its toolbar has **3-D** (the bench as a model that runs), **▶ Run**, **Meter**, **Scope**,
+**Names** and **Dark**; the [breadboard guide](../guides/breadboard.md) walks through a live run.
+
+The parts are drawn as such:
 
 * resistors carry colour bands, from their value or from the `.param` / `{{signal}}` they
   refer to;
@@ -1277,6 +1317,15 @@ layout, sources, instruments and 3-D bodies are stored under `metadata.gui`, whi
 the CLI ignores. **Save as** into another folder rewrites relative model, script,
 firmware, bindings and log paths so they still resolve.
 
+A **system file** (a project with a `system:` key: blocks with `use`, `contains`, `repeat` and `connect`, see
+[System workbench](../SYSTEM_WORKBENCH.md)) is flattened when it opens: its blocks become parts with global names,
+grouped by block on the schematic, and the inspector shows its tree. **Save** refuses to overwrite a system file with
+the flat project (it would lose the blocks); use **Save as** for a flat copy.
+
+The Lab writes these files besides project files: `<project>.breadboard.yaml` and `<project>.bench.yaml` (layouts),
+`lab-settings.yaml`, `leds.json`, `*.actuator.yaml`, `*.emulation.yaml`, `*.control.yaml`, display modules, boards and
+LVGL screen folders, each in its folder of [Lab settings](#settings).
+
 Projects without `metadata.gui` open with an automatic layout in columns:
 sources | firmware | electrical | mechanical | observers. A coupling whose signal no
 part exposes gets a net-label terminal.
@@ -1337,16 +1386,26 @@ For contributors:
 | `gui/pcbview.py` | Scan view, board-photo and board-files modes: read a board from photos (markings typed in by hand, SMD decoder) or from its Gerber/drill/placement/IPC-356/PDF files |
 | `gui/scanview.py` | Scan view: schematic scan of uploaded or local files, pin and part positions for the overlay, import as a board |
 | `gui/breadboard.py` | SPICE netlist parser, part types and palette, automatic breadboard layout, connectivity check, netlist export, `.breadboard.yaml` sidecars |
-| `gui/static/` | `studio.js` (workspaces, activity and status bars, Studio pages), `builder.js` (component builder), `studio.css`; `app.js` (Design shell), `schematic.js` (SVG editor), `breadboard.js` (breadboard view), `scan.js` (scan view), `ops.js` (edit operations), `inspector.js`, `instruments.js`, `analyzer.js` (protocol analyzer) with `bytediff.js` (changes view), `scene3d.js` (flat-shaded canvas renderer) |
+| `gui/bench.py` | the whole project on the bench (breadboard modules, `.bench.yaml`) |
+| `gui/control.py` | the Control workspace's API; the designs as parts (`controlkit.py` does the maths, `encodercode.py` the encoder code) |
+| `gui/leds.py` | the LEDs workspace: effects, layouts, sketches |
+| `gui/labsettings.py` | Lab settings (`lab-settings.yaml`) |
+| `gui/actuatormods.py`, `gui/displaymods.py`, `gui/emulationmods.py` | the actuator, display-module and emulation designers' API (their files: `boardkit/actuators.py`, `displays.py`, `emulations.py`) |
+| `gui/lvglscreens.py` | screens of displays: the designer in display mode, LVGL code (`lvglkit/`) |
+| `gui/harness.py`, `gui/hdl.py`, `gui/pins.py`, `gui/mechanical.py`, `gui/uidesign.py` | the Harness, HDL, Pins, Mechanical and UI workspaces: their tools as child processes |
+| `gui/livecircuit.py`, `gui/sound.py`, `gui/wokwi.py`, `gui/boards.py`, `gui/tools.py` | the live breadboard circuit, the speaker and microphone, Wokwi import and export, own boards, `/api/v1/tools` |
+| `gui/static/` | `studio.js` (workspaces, activity and status bars, Studio pages), `builder.js` (component builder), `studio.css`; `app.js` (Design shell), `schematic.js` (SVG editor) with `clusters.js` (groups), `panels.js` (resizable panels), `breadboard.js` (breadboard view) with `livebench.js` and `breadboard3d.js`, `scan.js` (scan view), `ops.js` (edit operations), `store.js`, `inspector.js`, `instruments.js`, `analyzer.js` (protocol analyzer) with `bytediff.js` (changes view), `scene3d.js`, `render3d.js`, `gl3d.js`, `parts3d.js`, `board3d.js`, `exact3d.js` (3-D); the workspaces' `control.js`, `leds.js` (`ledfx.js`, `ledmech.js`), `states.js`, `harness.js`, `hdl.js`, `pins.js`, `programmers.js`, `labsettings.js`; the designers' `actuatorbuilder.js`, `displaybuilder.js`, `emulationbuilder.js`, `boardbuilder.js` and `boardpanel.js`, `components.js`, `libraries.js`, `boarddocs.js`, `sound.js` |
 
 Two core changes support the Lab:
 
 * `CoSimulationOrchestrator.iterate()` yields one row per macro step, and `run()` now uses it.
 * `MechatronicProject.from_mapping()` builds a project from a parsed document.
 
-**Security:** the API opens and writes project files and launches simulators, so the
-server binds to 127.0.0.1 by default. It also refuses cross-origin POSTs and DELETEs, only writes
-`.yaml` project files, and writes built parts only to the parts folder. Do not expose it on a network.
+**Security:** the API opens and writes project files and launches simulators, so the server binds to 127.0.0.1 by
+default and refuses cross-origin POSTs and DELETEs. It writes project files and the files listed under [Files](#files),
+each in its own folder. Another `--host` needs `--allow-remote` and an access token (`--token`, `EMBEDDYN_LAB_TOKEN`
+or `--token-file`; one is generated otherwise): every request then carries it as `Authorization: Bearer`, or the
+cookie that opening `/?token=...` once sets. See the [deployment guide](../DEPLOYMENT_LOCAL.md).
 
 ## Example: `rc-servo-lab.yaml`
 
@@ -1380,6 +1439,17 @@ It opens in the Lab the same way, and running it there gives the same metrics as
 * every path field, including those scripts build, has a Browse button;
 * no script asks for a path through `prompt()`;
 * the `/api/fs` listing filters and sorts as expected, and refuses other sites.
+
+The newer parts have tests of their own:
+
+* `test_controlkit.py`: the Control workspace's plants, controllers, discretization, margins, the encoder in the loop
+  and the generated code compiled and run in C, Rust and TypeScript;
+* `test_motors.py`: every motor kind against its ratings, the templates and identified plants against the models,
+  the coil and ultrasonic drives, the actuator designer's motors, the adapter and FMU step hooks;
+* `test_encoders.py`: encoder models, the Renode quadrature input, the decoder code against the model;
+* `test_actuators.py`, `test_displays.py`, `test_emulations.py`: the designers, their files, parts and boards;
+* `test_labsettings.py`, `test_lvglkit.py`, `test_bench.py`: Lab settings, LVGL screens, the whole-project bench;
+* `test_system.py`: system files, flattening and the Save refusal.
 
 `tests/mechatronics/test_partsbom.py` covers real connectors and the BOM (the Harness workspace):
 

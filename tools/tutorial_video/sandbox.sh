@@ -14,7 +14,10 @@ home="${TUTVID_HOME:?TUTVID_HOME: the folder to show as /home/demo}"
 mkdir -p "$home/embeddyn" "$home/tools"
 args=(--dev-bind / / --tmpfs /home --bind "$home" /home/demo --bind "$repo" /home/demo/embeddyn
       --setenv HOME /home/demo --setenv USER demo --setenv LOGNAME demo --setenv HOSTNAME lab
-      --setenv PS1 'demo@lab:\w$ ')
+      --setenv PS1 'demo@lab:\w$ '
+      # the user's own XDG folders would show in the Lab's settings and caches: the demo home's instead
+      --setenv XDG_CACHE_HOME /home/demo/.cache --setenv XDG_DATA_HOME /home/demo/.local/share
+      --setenv XDG_CONFIG_HOME /home/demo/.config --setenv XDG_STATE_HOME /home/demo/.local/state)
 for pair in ${TUTVID_TOOLS:-}; do
   mkdir -p "$home/tools/${pair%%=*}"
   args+=(--bind "${pair#*=}" "/home/demo/tools/${pair%%=*}")

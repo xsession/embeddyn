@@ -44,8 +44,9 @@ npm install && npm run build
 
 ## How embeddyn uses it
 
-- The Lab's **Harness** workspace starts its server on a free port and shows it in a frame
-  (`embeddyn/mechatronics/gui/harness.py`); only the Lab's own page may frame it.
+- The Lab's **Harness** workspace shows the studio in a frame (`embeddyn/mechatronics/gui/harness.py`). The Lab
+  starts its server on a free port when the Lab starts; **Start** does it for a server that was stopped or not
+  autostarted. The Lab sets `ROUTECORE_EMBED_ORIGINS` to its own address, so only the Lab's own page may frame it.
 - **⇢ Harness from the schematic** turns the open Lab project into a RouteCore project: each part with pins
   becomes a component at the same place, input ports become west-side signal inputs, output ports east-side
   outputs, and each wire a conductor labelled with its signal. Buses and 3-D bodies are left out (a bus is a
@@ -55,6 +56,16 @@ npm install && npm run build
 - The **New** and **Open** project dialogs have a **Browse…** panel: the folders of the computer the studio runs on,
   from the studio's own `GET /api/fs` (it answers only its own page), with **↑**, **⌂**, the roots and an
   *only .routecore* filter.
+- RouteCore's **parts store** holds real connector families (JST, Molex, TE Deutsch DT, Phoenix Contact, Würth),
+  their crimp contacts and the wires and cables that fit them. The Lab's side panel adds a **Connectors** tab: for
+  each board connector of the project (`connectors:` in its `board.yaml`) it picks the plug, contact and wire, saved
+  in `metadata.harness.connectors` of the project; **⇢ Harness from the schematic** then gives each connector a
+  plug.
+- One **BOM** per Lab project lives in the store: the Lab's lines (boards, chips, connectors, displays) and the
+  harness's lines (components, contacts, wire by length), merged per part, with a **CSV ⤓** export.
+  The Lab API is `/api/harness/parts`, `/api/harness/part`, `/api/harness/plan`, `/api/harness/bom` and
+  `/api/harness/bom.csv`; see [Real connectors, cables and the
+  BOM](../reference/lab.md#real-connectors-cables-and-the-bom).
 
 ![The Open dialog with its folder list](../images/tools/routecore-open-browse.png)
 
@@ -74,6 +85,7 @@ node externals/route_core/scripts/import-netlist.mjs netlist.json --output harne
 | `ROUTECORE_STUDIO_HOME` | `externals/route_core` of this checkout |
 | `ROUTECORE_NODE` | `node` from the path |
 | `ROUTECORE_HOME` | `~/.local/share/embeddyn/routecore` when run by the Lab (`~/.routecore` standalone) |
+| `ROUTECORE_EMBED_ORIGINS` | set by the Lab: the origins that may show the studio in a frame |
 
 The Lab API is in the [Lab reference](../reference/lab.md#harness-workspace).
 

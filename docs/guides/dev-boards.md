@@ -36,8 +36,13 @@ blink, and the sliders change what the sensors measure while it runs.
 | CH32V003F4P6 board | CH32V003F4P6 (RISC-V) | LED (PD0, assumed) | — | USART1 | — | yes |
 | LAUNCHXL-F28069M | TMS320F28069M | LD2, LD3 | — | SCI-A | — | yes |
 | F28069M + Spartan-6 (SPI) | TMS320F28069M + XC6SLX9 | LD2, LD3, the FPGA's outputs | the FPGA's inputs | SCI-A | an FPGA design as a compiled model on SPI-A: [guide](fpga-mcu-spi.md) | yes |
+| F28069M + Artix-7 (SPI) | TMS320F28069M + XC7A100T | LD2, LD3, the FPGA's outputs | the FPGA's inputs | SCI-A | the same design on a 7-series FPGA (netlist model, or the bitstream read back): [guide](fpga-mcu-spi.md) | yes |
+| F28069M + Spartan-7 (SPI) | TMS320F28069M + XC7S50 | LD2, LD3, the FPGA's outputs | the FPGA's inputs | SCI-A | as the Artix-7 pair | yes |
 | Artix-7 with a RISC-V processor in it | XC7A100T (PicoRV32 in the FPGA) | four, on the FPGA | — | the processor's serial port | no other MCU: [guide](soft-mcu-in-fpga.md) | in the design |
 | LilyGO T-Beam V1.1 | ESP32 | LED (GPIO4) | IO38 | UART0 | OLED 128×64 (SSD1306) | yes (flash image) |
+| Arduino Uno R3 | ATmega328P | L (D13) | — | USART0 (Serial) | — | no: your sketch's `.elf` (arduino-cli) |
+| Arduino Nano | ATmega328P | L (D13) | — | USART0 | — | no |
+| Arduino Mega 2560 | ATmega2560 | L (D13) | — | USART0 (Serial1-3 on USART1-3) | — | no |
 
 ## The board card
 

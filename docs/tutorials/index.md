@@ -37,4 +37,4 @@ flowchart LR
   T4 --> T12[12 New MCU]
 ```
 
-Tutorials 1–3 and 6–11 run on any machine with the Python package. 4 and 5 need Renode (see [installation](../getting-started/installation.md#external-simulators)); 5 also needs the 1.17 protocol for SPI.
+Tutorials 1–3 and 6–11 run on any machine with the Python package. 12 needs an Arm GCC (and Renode to run what it builds); 13 the MSPM0 SDK, Arm GCC with gdb, Renode and VS Code. 4 and 5 need Renode (see [installation](../getting-started/installation.md#external-simulators)); 5 also needs the 1.17 protocol for SPI.

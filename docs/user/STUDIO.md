@@ -1,6 +1,6 @@
 # Local Studio user guide
 
-Local Studio is Embeddyn's local browser application for component discovery, project/asset management, firmware inspection, emulation sessions, telemetry/observability, and RF/EMC analysis. The browser UI is served by the FastAPI application in `embeddyn.local.api`; persistent state is stored locally through `LocalStore`.
+Local Studio is Embeddyn's local browser application for component discovery, project/asset management, firmware inspection, emulation sessions, telemetry/observability, and RF/EMC analysis. Its pages are now workspaces of the [Lab](../reference/lab.md) (Monitor, RF / EMC, Firmware RE, Emulation, Catalog, Builder, Logs): opening the Studio's address starts the Lab and redirects there. The FastAPI application in `embeddyn.local.api` stays for scripts and the desktop app; persistent state is stored locally through `LocalStore`.
 
 ## Start Studio
 

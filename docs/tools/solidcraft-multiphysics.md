@@ -3,8 +3,11 @@
 The Multiphysics workspace is SolidCraft's place for **airflow, heat and the things the air carries** in the
 design you are drawing. It is the part of the mechanical toolchain that answers questions like *does this board
 stay under its limits in this enclosure with this fan?*, *what happens when the inlet is half blocked?*, or
-*where will dust settle over a year in a shed?*. This page explains what it is, how it works, what it solves,
-and how it fits into an embeddyn project.
+*where will dust settle over a year in a shed?*. Since companion 0.19 it also has studies of sound, vibration
+modes, light (LED lighting, light curtains, room light leaking in, dispersion, gratings), X-rays in a CT
+detector's scintillator, an X-ray tube's anode heat and beam steering, contact corrosion and ionic wind; see
+[Other studies of the model](#other-studies-of-the-model). This page explains what it is, how it works, what it
+solves, and how it fits into an embeddyn project.
 
 For the CAD program as a whole see [SolidCraft](solidcraft.md); for the Lab side (designs, exports, the window)
 see the [Mechanical workspace](../reference/lab.md#mechanical-workspace) and the guide
@@ -226,6 +229,14 @@ feature:
 | `cut_cells_v1` | 0.14 | cut cells |
 | heat on surface bodies, global flow goals, partial cells, scaled momentum solves | 0.15–0.18 | the study-of-the-model features above |
 | `dust_deposition_v1` | 0.19 | dust |
+| `acoustic_fdtd3d_v1` | 0.19 | sound in air around or inside the bodies |
+| `optics_raytrace3d_v1` | 0.19 | ray tracing among the bodies: LED lighting, light curtains |
+| `optics_room_light_v1` | 0.19 | room light leaking into a dark box |
+| `optics_dispersion_v1` | 0.19 | wavelength-dependent refraction (Abbe number), spectra |
+| `optics_colour_v1` | 0.19 | gratings (DVD, CD, ruled) |
+| `xray_scintillator_v1` | 0.19 | X-rays in a CT detector's scintillator pixels |
+| `structural_modal3d_v1` | 0.19 | resonances and frequency response of the bodies |
+| `ionic_wind_v1` | 0.19 | ionic wind in an airflow study |
 
 With the `gpu` feature the companion also has lattice-Boltzmann flow on a graphics card (local mesh, faces,
 turning bodies) and GPU versions of its 2-D acoustic and 3-D Maxwell solvers.
@@ -244,8 +255,30 @@ available through template studies, its JSON command line or as a Rust library:
 | Acoustics | 2-D k-space solver with PML, nonlinearity, absorption, sensors, time reversal |
 | Other | lattice Boltzmann D2Q9, ray optics, chemical kinetics, a small SPICE-like circuit solver, 1-D THM column |
 
-Treat these as building blocks: they are verified against reference cases in `VERIFICATION.md` of the companion,
-but they are not wired to CAD geometry.
+Treat these as building blocks: they are verified against reference cases in `VERIFICATION.md` of the companion.
+Acoustics, ray optics and vibration modes are now also reached from studies of the model (below); the rest are not
+wired to CAD geometry.
+
+### Other studies of the model
+
+Since companion 0.19 these studies use the loaded design or a setup of their own. Each has its own commands and
+results panel; SolidCraft's `docs/multiphysics-workspace.md` describes them in full.
+
+| Study | Command | What it gives |
+|---|---|---|
+| **Acoustics** | `multiphysics.acoustics.create` | linear sound on a cubic grid around or inside the bodies; sources, up to 32 microphones, levels, spectra with resonance peaks, WAV files, sound-level maps |
+| **Optics** | `multiphysics.optics.create` | rays from LEDs through mirrors, diffuse reflectors and clear bodies (Fresnel); receivers and light curtains with crosstalk, detector planes in irradiance or lux, far-field beam angles; room light leaking in, dispersion, gratings, spectrum meters, camera pictures; the absorbed light as heat for a flow study |
+| **X-ray scintillator** | `multiphysics.scintillator.create` | X-rays in the crystal pixels of a CT detector and the light they make at the photodiodes; room light on the detector |
+| **X-ray tube beam steering** | `multiphysics.xray_tube.create` | an electromagnet moving the focal spot on the anode, and the X-rays through the tube's opening |
+| **X-ray anode heat** | `multiphysics.xray_anode.create` | focal spot, track, anode and housing temperatures over a list of exposures; the power the tube takes for how long |
+| **Contact corrosion** | `multiphysics.corrosion.create` | film growth and metal loss of plated contacts over periods of air, humidity and gases; contact resistance, ISA-71.04 class |
+| **Vibration** | `multiphysics.vibration.create` | resonances of the bodies with supports, mode shapes, frequency response at measuring points |
+| **Ionic wind** | `multiphysics.model.ion_wind` | emitter wires and collectors in an airflow study: current, power, thrust, the field and the push on the air |
+
+**Several graphics cards and servers.** `companion/cfd-grid` runs studies on several graphics cards and machines:
+start its server on each machine, set `CFD_GRID_SERVERS` to their addresses and `SOLIDCRAFT_CFD_SOLVE` to the
+`cfd-grid` program. Each run goes to the largest free card that suits it, or to a share of a processor; a large
+airflow study is shared between the free cards of one machine.
 
 ## Running and keeping results
 

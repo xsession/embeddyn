@@ -18,6 +18,7 @@ that lets the same debugger front ends talk to Renode's emulated cores. The subm
 | **TI MSPM0** | MSPM0C1103 and MSPM0C1104 target configurations, XDS110/CMSIS-DAP boards, an experimental XDS100v2 path |
 | **Microchip programmers** | one Tcl command surface for PICkit 2 (`pk2cmd`), PICkit 3, PICkit 4 and ICD 4 (MPLAB IPECMD), plus CMSIS-DAP interface presets for PICkit 4 and ICD 4 |
 | **dsPIC30F debugging** | a native RI4 layer (`src/target/mchp_ri4_dspic30.c`) that loads Microchip's debug executive over a PICkit 4 or ICD 4 and serves GDB: ICSP programming with verify, halt, step, run, registers, data and program memory, software breakpoints |
+| **AVR8** | an `avr8` target (`target/microchip/avr8.cfg`) for `avr-gdb` debug and programming of megaAVR and tinyAVR parts over EDBG probes (debugWIRE, megaAVR JTAG, UPDI) and over a serial UPDI link (programming only); interface files in `tcl/interface/microchip/avr8-*.cfg`; a virtual EDBG probe and Renode tests in `contrib/avr8/`. Tested in software only, not on a real probe |
 | **STM32H5 flash** | the `stm32h5x` flash driver (in `src/flash/nor/stm32h7x.c`, with its loader `contrib/loaders/flash/stm32/stm32h5x.S`), `tcl/target/stm32h5x.cfg` and `tcl/board/st_nucleo_h5.cfg` for the H503, H52x/H53x and H56x/H57x; PRODUCT_STATE changes are refused |
 | **Renode target** | `tcl/target/mchp-renode.cfg`: the Microchip custom cores (PIC16, PIC18, dsPIC) of embeddyn's Renode build behind an OpenOCD target, backed by Renode's GDB server through a separate bridge process (the file's header names it; it is not part of this tree) |
 | **SVD files** | curated peripheral descriptions in `svd/` for dsPIC30F5011, dsPIC33EP128GM604, dsPIC33FJ128MC802, TMS320F28069, F280049, F28M35x and others |
@@ -43,7 +44,9 @@ The fork has submodules of its own, under `externals/openocd/externals/`. Fetch 
 | `peripheral-viewer` | the SVD peripheral viewer extracted from cortex-debug, usable with any debugger | register views from the `svd/` files |
 | `rtos-views` | RTOS thread and queue views | FreeRTOS, Zephyr and other RTOS-aware debugging |
 
-The VS Code extensions are separate projects with their own `package.json`; build or install them from their folders (the embeddyn extension built by `build-vscode-extension.sh` is a different one).
+The VS Code extensions are separate projects with their own `package.json`. OpenOCD Studio's **Open in VS Code**
+builds and installs all five (below); they can also be built from their folders. The embeddyn extension built by
+`build-vscode-extension.sh` is a different one.
 
 ## Building
 
@@ -126,6 +129,42 @@ The Overview lists the three steps: pick a probe and target, start OpenOCD, conn
 - **Run control.** The buttons wait for a connection. A session without a CPU (an FPGA or CPLD) shows its JTAG
   chain instead.
 
+### Projects page
+
+The **Project** page imports firmware projects and writes a VS Code debug setup into `<workspace>/.vscode/`:
+cortex-debug launch and attach configurations, flash tasks, OpenOCD configuration files and build tasks.
+
+| Importer | Reads | Generates |
+|---|---|---|
+| MPLAB X (`.X`) | `nbproject` configurations and makefiles, device, build artefacts | configurations for the dsPIC RI4 debug layer with `pic30-elf-gdb`; an XC16 build of the debug image |
+| Code Composer Studio | `.cproject`, `.ccsproject`, `.ccxml` (probe, device, transport, speed) | Cortex-M (MSPM0 and others) or C2000 configurations; a C2000 build with the TI compiler |
+| STM32 | CubeMX `.ioc` (pins, IPs, clocks), CubeIDE `.project` / `.cproject` | ST-LINK target file, launch and attach configurations, flash task; build through CMake or CubeIDE's makefile |
+
+- **embeddyn Renode sessions** (the *Renode* box, `--renode` on the command line): a `renode/<name>.resc`, a
+  cortex-debug attach configuration and a `Renode: <name>` task per supported device, so the project debugs without
+  a probe. The device-to-platform mapping comes from embeddyn's `embeddyn/agents/mcu_emu/profiles/`. Renode is
+  `EMBEDDYN_RENODE`, else `externals/renode/output/embeddyn-renode/renode` (`renode.exe` on Windows).
+- **Make pin configurator project** reads the pin setup of the imported projects (the `.ioc`, MCC pin manager code,
+  SysConfig files) and writes `pin_config.zpinproj` for the [pin configurator](pin-configurator.md), each pin marked
+  exact, approximate or unmatched. A part that the configurator lacks gets a board package made from its data sheet.
+- **Project buttons** (debug server, flash) say why OpenOCD did not start: an OpenOCD already running (with an
+  offer to replace it), its output and exit, or the image a CCS project has not built yet.
+
+### Open in VS Code
+
+**Open in VS Code** checks the five fork extensions (`debug-tracker-vscode`, `memview`, `rtos-views`,
+`peripheral-viewer`, `cortex-debug`, publisher `xsession`). When one is missing or older than its source, it builds
+and installs all five in dependency order, fetching their build dependencies when needed, then opens the folder.
+Only Node.js has to be installed. `OPENOCD_STUDIO_VSCODE_AUTO_INSTALL=0` turns the install off.
+
+### Which chip is on the probe
+
+**Scan and identify chips** (Session Setup) asks each USB probe which chip is behind it, with one short read-only
+OpenOCD run per probe: a `mem_ap` target, no reset, only ID registers (SWD DPIDR, CPUID, ROM table, and the vendor's
+device-ID register for STM32, Nordic, TI MSPM0 and TM4C; IDCODEs on a JTAG chain). When one target fits, the
+interface, target and serial are filled in; otherwise each probe gets **Use … + …** buttons. PIC and dsPIC probes
+are not asked, as reading their ID resets the chip.
+
 ### Files and folders
 
 Every field that takes a path (the OpenOCD executable and working folder, image and dump files, SVD files, MPLAB X /
@@ -139,7 +178,19 @@ files lists only those (**all files** shows the rest); relative paths start in t
 ### In the Lab, and by link
 
 The Lab's **Debug probe** workspace runs the studio in a frame
-([how](../reference/lab.md#debug-probe-and-fpga-loader-workspaces)). For that, and for use without the Lab:
+([how](../reference/lab.md#debug-probe-and-fpga-loader-workspaces)). The Lab starts the bridge
+(`dist-electron/server.mjs` of `OPENOCD_GUI_HOME`, else `externals/openocd/gui`) when the Lab starts; **Start** does
+it for a bridge that was stopped or not autostarted. It passes:
+
+| Variable | Value |
+|---|---|
+| `EMBEDDYN_ROOT` | the embeddyn checkout, for its Renode profiles and build, also when the studio runs from a built copy |
+| `PIN_CONFIGURATOR_HOME`, `PIN_CONFIGURATOR_PYTHON` | the pin configurator and the Python the Pins workspace uses, unless already set |
+| `OPENOCD_BIN` | `openocd` from `OPENOCD_BIN`, the path, else the prebuilt binary in the submodule's `artifacts/<platform>/…/bin` |
+| `OPENOCD_GUI_TCL_ROOT` | `OPENOCD_SCRIPTS`, else the submodule's `tcl` |
+| `OPENOCD_GUI_EMBED_ORIGINS` | the Lab's own address |
+
+For use without the Lab:
 
 - The bridge serves the built page itself: `node dist-electron/server.mjs` after `npm run build` gives the whole
   studio on `http://127.0.0.1:4500/` (`OPENOCD_GUI_PORT`), with `/api/health`. A page served that way talks to its
@@ -160,6 +211,8 @@ The Lab's **Debug probe** workspace runs the studio in a frame
 | F28M35x dual-core and the nowFlash flasher | `tools/debug-servers/ti/c2000/README.md` |
 | porting native debug for a non-ARM core (the F28M35x as the worked example) | `docs/usage/native_debug_porting_guide.md` |
 | Microchip programmers | `docs/programmers/microchip_pickit_icd.md`, `ti_xds100.md`, `avrdude.md` |
+| AVR8 target | `docs/targets/microchip_avr_support.md` |
+| OpenOCD Studio: importers, Renode sessions, VS Code, chip identification | `gui/README.md` |
 | dsPIC30F debugging | `docs/development/dspic30_debug.md`, `pickit4_ri4_lessons.md` |
 | VS Code | `docs/usage/vscode_cortex_debug_openocd_mcus.md` |
 | what is supported | `docs/reference/support_matrix.md` (483 board, 172 interface, 21 FPGA and 22 CPLD configurations) |

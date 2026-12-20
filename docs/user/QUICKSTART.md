@@ -23,7 +23,7 @@ Start Studio:
 embeddyn studio run
 ```
 
-By default Studio listens on `127.0.0.1:9010` and opens a browser. The UI gives access to projects, component search, firmware/assets, sessions/telemetry, and RF/EMC analysis when RF dependencies are installed.
+By default Studio listens on `127.0.0.1:9010` and opens a browser, which it sends on to the Lab (`127.0.0.1:8710`); `embeddyn lab` starts the Lab directly. Its workspaces give access to projects, component search, firmware/assets, sessions/telemetry, and RF/EMC analysis when RF dependencies are installed.
 
 A useful first exercise is:
 

@@ -46,6 +46,18 @@ A click on a transition calls the paused program, or sends the event to it while
 - Code: `embeddyn/mechatronics/statechart/`. Example: `examples/mechatronics/oven-states-l476.yaml`.
 - The editor's **Open** and **Save As** reach the examples, the private libraries, the folder the Lab was started in,
   the open project's folder and the home folder.
-- The **sensor machine** (`languages/c/modules/devices/sensor`, one state machine for 190 I2C and SPI sensor chips)
+- The **sensor machine** (`languages/c/modules/devices/sensor`, one state machine for 228 I2C and SPI sensor chips)
   is the driver half of embeddyn's [sensor chips](../reference/sensor-chips.md): each chip is checked against its
-  Renode model on an emulated STM32L476. Its README says how chips are listed (`list_chips.py`).
+  Renode model on an emulated STM32L476. Its README says how chips are listed (`list_chips.py`). The 38 drivers of
+  the last batch (ADCs, energy meters, fuel gauges, IMUs and others) were benched one by one; their integration in
+  the tree is not finished, so they have not yet been benched together.
+
+The C modules of the submodule (`languages/c/modules/`) that embeddyn firmware uses:
+
+| Module | Folder | What it is |
+|---|---|---|
+| CANopen (CiA 301) | `protocols/canopen` | a node made of state machines: NMT, SDO server and client (expedited, segmented, block), heartbeat, EMCY, SYNC, PDOs, TIME, store and restore parameters, LSS slave and master, a CiA 302 master; a node can start by itself (`start_by_itself_b`); `tools/co_od.py` writes the object dictionary from an EDS file |
+| I2C and SPI masters | `protocols/i2c_master`, `protocols/spi_master` | the bus machines the device modules run on |
+| Device modules | `devices/adc`, `dac`, `display`, `rtc`, `memory`, `temperature`, `humidity` and others | chip drivers as state machines: ADS1115, LTC2471, DAC8565, SSD1306, DS3232M, FRAM, LM73, TMP468, HTS221, SHT30 among them |
+
+Each module has a README and its drawings in `doc/`; the CANopen one lists every service, its objects and the EDS comments it reads.

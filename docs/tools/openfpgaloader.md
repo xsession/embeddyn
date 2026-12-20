@@ -17,6 +17,7 @@ the FPGA first), reads flash back, and detects what is on a JTAG chain.
 | A full documentation site: guide, hardware notes per vendor, compatibility lists, *how it works* (JTAG transport, flash programming, spiOverJtag) and a C4 model | `docs/` (`mkdocs serve`) |
 | Windows driver helpers as submodules: `externals/libwdi` (WinUSB driver installation) and `externals/xilinx-usb-driver` | `externals/` |
 | udev rules for Linux | `70-openfpgaloader.rules`, `99-openfpgaloader.rules` |
+| Xilinx Platform Cable USB, model DLC9LP: the cable is given the firmware pair that configures its internal CPLD (`xusb_emb.hex`, then `xusb_xlp.hex`), with a pause before bulk transfers; a helper script for Windows that finds the cable by its USB PID; notes on recovering a cable whose CPLD stays unconfigured | `src/cables/xilinxPlatformCableUSB.cpp`, `xpcu-dlc9lp.bat`, `docs/debug/xpcu/` |
 
 ## Building
 
@@ -56,7 +57,8 @@ flowchart LR
 - **Pin configurator, FPGA bring-up.** Live probe detection, SRAM configuration, flash programming and
   diagnostics, and generated programmer command plans and smoke-test bundles.
 
-The open flow builds bitstreams for iCE40 and ECP5. For a Spartan-6 (the FPGA of the
+The open flow builds bitstreams for iCE40 and ECP5, and through OpenHDL Designer with nextpnr-xilinx for Artix-7
+and Spartan-7. For a Spartan-6 (the FPGA of the
 [FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide) the image still comes from ISE; openFPGALoader loads it
 all the same (`-c` with the cable and `--fpga-part`).
 
@@ -114,8 +116,10 @@ the tool's tables.
 
 Programming is three steps on one page: programmer, bitstream, operation.
 
-- **Programmer.** The probes that are plugged in are listed on the page. Their maker's boards are one click
-  away, and the likely cable profile is chosen for you.
+- **Programmer.** **Find connected programmers** lists the USB probes, picks the likely cable profile of each and
+  asks each one which FPGA it sees with `--detect` (a read-only JTAG IDCODE scan). When one programmer answers, the
+  form gets its cable or board, its serial (else bus:device), the chain index, and `--fpga-part` when the boards
+  with that FPGA agree on one. The probe's card then offers only the boards that carry the detected FPGA.
 - **Bitstream.** The page shows the file's size and date, flags a missing file and offers recent files.
 - **Run.** The button names what it will do. While something is missing it stays off and shows the reason.
   Writes to flash or other non-volatile memory ask for confirmation. Ctrl+Enter runs it, and a line says how the
@@ -126,7 +130,11 @@ The USB scan also works with older openFPGALoader builds, which do not print the
 ## The Control Center in the Lab
 
 The Lab's **FPGA loader** workspace runs the Control Center in a frame
-([how](../reference/lab.md#debug-probe-and-fpga-loader-workspaces)). What it gained for that:
+([how](../reference/lab.md#debug-probe-and-fpga-loader-workspaces)). The Lab starts its backend
+(`dist/electron-backend/server.mjs` of `OPENFPGALOADER_GUI_HOME`, else `externals/openFPGALoader/gui`) when the
+Lab starts; **Start** does it for a backend that was stopped or not autostarted. The tool itself is
+`OPENFPGALOADER_EXECUTABLE`, else the GUI's `runtime` folder (`npm run sync:runtime`), a build in the submodule, the
+OSS CAD Suite (`OSS_CAD_SUITE_ROOT`) or the path. What the Control Center gained for the Lab:
 
 - `OFL_EMBED_ORIGINS` (space separated loopback origins) names who may frame the page; without it the page
   refuses frames as before.
@@ -142,6 +150,7 @@ The Lab's **FPGA loader** workspace runs the Control Center in a frame
 
 ## Its own documentation
 
-`externals/openFPGALoader/docs/`: quick start, install, CLI reference, troubleshooting; per-vendor notes under
-`hardware/`; FPGA, board and cable compatibility lists under `compatibility/`; and the internals under
-`how-it-works/`.
+`externals/openFPGALoader/docs/`: quick start, install, usage, CLI reference, the GUI and troubleshooting under
+`guide/`; per-vendor notes under `hardware/`; FPGA, board and cable compatibility lists under `compatibility/`; the
+internals under `how-it-works/`; and investigations of specific cables and boards under `debug/`, with the Xilinx
+Platform Cable USB (driver set-up on Windows, DLC9LP CPLD recovery) under `debug/xpcu/`.

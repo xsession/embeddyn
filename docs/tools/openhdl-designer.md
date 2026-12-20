@@ -19,7 +19,7 @@ and register maps, a hierarchical design, pin constraints, a simulation setup an
 | **Pins** | package view and assignment table (location, I/O standard, pull, drive, slew), clocks; reads and writes QSF, SDC, XDC, PCF, LPF, UCF and CST |
 | **HDL** | the generated SystemVerilog, Verilog or VHDL, register banks (APB4, AXI4-Lite, Wishbone, Avalon-MM), C headers, register pages, constraints, IP-XACT |
 | **Simulation** | generated testbench, Icarus Verilog or Verilator, wave window with cursors, markers, radix and edge stepping |
-| **Build** | Yosys synthesis, nextpnr place and route for iCE40 and ECP5, bitstream; resource use, Fmax, netlist viewer |
+| **Build** | Yosys synthesis, place and route with nextpnr for iCE40 and ECP5 and with nextpnr-xilinx for Artix-7 and Spartan-7, bitstream; resource use, Fmax, netlist viewer |
 | **Debug** | one design on two targets, switched in the toolbar: the **emulator** or the **physical FPGA** |
 
 Integrity checks run while you edit: bus compatibility, port maps, address and field overlaps, pin clashes.
@@ -28,7 +28,7 @@ Integrity checks run while you edit: bus compatibility, port maps, address and f
 
 | | Emulator | Hardware |
 |---|---|---|
-| What runs | the built bitstream decoded back to a model (iCE40 with Project IceStorm; ECP5 through the Trellis reader of `fpga_emulator`), else the synthesised netlist or the HDL | the device, loaded or flashed with [openFPGALoader](openfpgaloader.md) |
+| What runs | the built bitstream decoded back to a model (iCE40 with Project IceStorm; ECP5 through the Trellis reader of `fpga_emulator`, Artix-7 and Spartan-7 through its Project X-Ray reader), else the synthesised netlist on the family's cell models (Spartan-6, 7-series, Gowin), else the HDL | the device, loaded or flashed with [openFPGALoader](openfpgaloader.md) |
 | Pins | read and driven directly | through the generated debug probe |
 | Waves | recorded from launch | none |
 | Time | simulated, in steps | real |
@@ -40,6 +40,11 @@ microcontroller's firmware exists.
 
 Spartan-6 parts (xc6slx4 to xc6slx45) have their packages, pins and banks built in; for them the open flow stops
 at the netlist and the constraints are exported for ISE.
+
+Artix-7 and Spartan-7 parts (xc7a35t to xc7a200t, xc7s50) have theirs built in too, from the Project X-Ray
+database. **Compile** makes a `.bit` for them when the server finds nextpnr-xilinx and the X-Ray tools: `OPENXC7`
+names the unpacked openXC7 package and `XRAY_DB` the database. Every port needs a pad. `examples/artix7-spi-bridge`
+is such a design for an XC7A100T.
 
 ## Running it
 
@@ -64,8 +69,9 @@ a pinned OSS CAD Suite inside. Only commands listed in `OPENHDL_ALLOWED_TOOLS` m
 
 ## How embeddyn uses it
 
-- The Lab's **HDL** workspace starts the built server as a child process on a free port and shows it in a frame
-  (`embeddyn/mechatronics/gui/hdl.py`). **Open in** picks the first view, **Project** a saved project.
+- The Lab's **HDL** workspace shows the built server in a frame (`embeddyn/mechatronics/gui/hdl.py`). The Lab
+  starts it as a child process on a free port when the Lab starts; **Start** does it for a server that was stopped
+  or not autostarted. **Open in** picks the first view, **Project** a saved project.
 - **⇢ Use in the Lab** makes the chosen project the FPGA of the FPGA dev boards (LAUNCHXL-F28069M + Spartan-6):
   the Lab fetches the project and its generated HDL and writes them, with a model description, into `emulation/`
   of the project. Verilator compiles the model at the first run, and the emulated C2000 firmware talks to it over
@@ -74,8 +80,8 @@ a pinned OSS CAD Suite inside. Only commands listed in `OPENHDL_ALLOWED_TOOLS` m
 - **Write generated files** writes into the project's own folder under `OPENHDL_DATA`:
   `<project>/<Output directory>` (a setting of the Project workspace, `generated` when empty; it cannot point
   outside the project).
-- The ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when it is checked out
-  (`FPGA_EMULATOR_HOME`, and `OPENHDL_PYTHON` for Python 3.12 or newer).
+- The ECP5, Artix-7 and Spartan-7 image readers come from `externals/renode/tools/fpga_emulator` when it is
+  checked out (`FPGA_EMULATOR_HOME`, and `OPENHDL_PYTHON` for Python 3.12 or newer).
 
 | Variable | Default |
 |---|---|
@@ -83,6 +89,7 @@ a pinned OSS CAD Suite inside. Only commands listed in `OPENHDL_ALLOWED_TOOLS` m
 | `OPENHDL_NODE` | `node` from the path |
 | `OPENHDL_DATA` | `~/.local/share/embeddyn/openhdl` when run by the Lab (`./data` standalone) |
 | `OSS_CAD_SUITE_ROOT` | none: the tools on the path |
+| `OPENXC7`, `XRAY_DB` | none: no Artix-7 or Spartan-7 bitstream |
 
 The Lab API is in the [Lab reference](../reference/lab.md#hdl-workspace).
 
@@ -95,7 +102,8 @@ From its feature matrix, the ones that matter most for embeddyn work:
   uses `stty`, so it works on Linux and macOS, not on Windows.
 - The emulator is an event simulator, about a hundredth of real time for small designs, with no timing model.
 - VHDL is generated, but simulation and synthesis run the SystemVerilog output.
-- No place and route for Intel or Xilinx parts; no timing analysis beyond nextpnr's Fmax.
+- No place and route for Intel parts or for Xilinx parts other than Artix-7 and Spartan-7; no timing analysis
+  beyond nextpnr's Fmax.
 
 The complete list is `docs/FEATURE_MATRIX.md` in the submodule; the architecture is in `docs/ARCHITECTURE.md`
 and the tool suite in `docs/OSS_CAD_SUITE.md`. A VS Code extension (`pnpm --filter @openhdl/vscode package`)

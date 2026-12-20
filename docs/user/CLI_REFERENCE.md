@@ -19,6 +19,7 @@ embeddyn --help
 | `embeddyn run` | Start the classic Pipeline Manager + Embeddyn backend when full optional dependencies are installed. |
 | `embeddyn simulate` | Run the classic Renode simulation workflow when pyrenode dependencies are installed. |
 | `embeddyn library ...` | Manage the aggregated local component/media/graph library. |
+| `embeddyn lab [PROJECT]` | Start the Lab, the browser workbench (= `embeddyn mechatronics gui`); see [the Lab](../reference/lab.md). |
 | `embeddyn studio ...` | Run Local Studio and local firmware/catalog tools. |
 | `embeddyn mechatronics ...` | Compile/run/store/distribute/HIL/digital-twin workflows. |
 | `embeddyn rf ...` | Antenna/network/noise/openEMS workflows. |
@@ -49,7 +50,8 @@ python3 bootstrap.py --help
 
 ### `studio run`
 
-Start the local FastAPI UI/API.
+Start the local Studio API. Opening its address (`GET /`) starts the Lab and redirects there: the Studio's pages are
+the Lab's workspaces now; the API stays for scripts and the desktop app.
 
 Common options:
 
@@ -113,6 +115,27 @@ Use `--root` to select a non-default library location.
 
 `run` supports runtime parameter overrides and adapter isolation. Use `embeddyn mechatronics run --help` for the current output-root/checkpoint/storage options.
 
+### Analysis, the Lab and models
+
+| Command | Purpose |
+|---|---|
+| `metrics PROJECT CSV` | Compute the project's declared metrics from an exported run CSV. |
+| `tune PROJECT` | Tune parameters by repeated co-simulation (bounded Nelder–Mead or CMA-ES). |
+| `verify PROJECT` | Energy balance, step-size convergence, golden waveforms, scenario matrix; exits 1 when a check fails. |
+| `estimate PROJECT` | Estimate physical parameters from bench measurements (with 95 % confidence intervals). |
+| `tolerance PROJECT` | Monte Carlo yield and Sobol sensitivity over component tolerances. |
+| `gui [PROJECT]` | The Lab (also `embeddyn lab`). |
+| `fmu-export` / `fmu-check` | Export a python plant as an FMI 3.0 FMU; validate and run an FMU. |
+| `bindings-from-pinplan` | Renode GPIO/PWM/ADC bindings from a pin plan. |
+| `curtain-run` / `curtain-sweep` / `curtain-webots` | The light-curtain bench. |
+| `import` | A board from KiCad/CubeMX/a netlist into an emulated board. |
+| `board ...`, `library ...`, `cluster ...`, `sensor ...`, `target ...`, `stm32 ...` | Own boards, private libraries, server clusters, sensor chips, MCU targets, STM32 examples. |
+
+The full option lists are in the [CLI reference](../reference/cli.md). Module entry points:
+`python -m embeddyn.mechatronics.devboards` (list, scripts, check, debug, setup, user-env),
+`python -m embeddyn.mechatronics.uartnet` (run, deploy, monitor, script, stop, shard),
+`python -m embeddyn.mechatronics.fpga build`, `python -m embeddyn.local.dsp56300` (disasm, listing, asm, cgen).
+
 ### Run storage/replay
 
 | Command | Purpose |
@@ -120,14 +143,14 @@ Use `--root` to select a non-default library location.
 | `runs-list` | List stored runs. |
 | `runs-inspect RUN_ID` | Inspect run metadata/artifacts. |
 | `runs-export RUN_ID` | Export stored telemetry. |
-| `artifacts-verify RUN_ID` | Verify content-addressed run artifacts. |
-| `replay RUN_ID` | Replay/verify a stored run from recorded data. |
+| `artifacts-verify [--root DIR]` | Verify the content-addressed run artifacts of a store. |
+| `replay RUN_DIRECTORY` | Check that a recorded run directory replays consistently. |
 
 ### KiCad/integration helpers
 
 | Command | Purpose |
 |---|---|
-| `kicad-export` | Export project information for KiCad integration. |
+| `kicad-export` | Make a SPICE netlist from a KiCad schematic with kicad-cli. |
 | `kicad-plugin` | Print/generate the KiCad-side plugin helper as implemented. |
 | `kicad-inspect` | Inspect supported KiCad project inputs. |
 

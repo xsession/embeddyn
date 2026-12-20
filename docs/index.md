@@ -55,11 +55,13 @@ flowchart LR
 <div class="grid cards" markdown>
 
 - :material-rocket-launch: **[Getting started](getting-started/index.md)** — install, run the first example, learn the five concepts everything else builds on.
-- :material-school: **[Tutorials](tutorials/index.md)** — eleven step-by-step lessons from a DC motor loop to an STM32 arm joint with SPI and I²C sensors, tuning and tolerance analysis.
+- :material-school: **[Tutorials](tutorials/index.md)** — thirteen step-by-step lessons from a DC motor loop to an STM32 arm joint with SPI and I²C sensors, tuning, tolerance analysis, a new MCU and a pinout-to-debugger walk.
+- :material-presentation: **[Lecture series](lectures/index.md)** — twelve lectures with slides, a video, an example project and a homework each, from co-simulation basics to deployment.
 - :material-cog-outline: **[Theory of operation](theory/index.md)** — how the master algorithm, the adapters and the analysis methods work, with the equations.
 - :material-tools: **[How-to guides](guides/index.md)** — short recipes: a new plant, a new SPI sensor, firmware bindings, parallel runs.
 - :material-book-open-variant: **[Reference](reference/index.md)** — every project-file key, CLI command and adapter option.
 - :material-puzzle: **[Integrated tools](tools/index.md)** — the pin configurator, FPGA designer and loader, harness studio, SolidCraft CAD and Multiphysics, UI designer and OpenOCD that ship as submodules.
+- :material-monitor-dashboard: **[The Lab](reference/lab.md)** — the browser workbench: schematic, breadboard and 3-D views, instruments, and workspaces for pins, HDL, harness, CAD, state machines, UI screens, LEDs, control design, debug probes and FPGA loaders.
 - :material-view-dashboard: **[Platform](user/README.md)** — the wider embeddyn Studio: Zephyr builds, RF/EMC, HIL, digital twin.
 
 </div>
