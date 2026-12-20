@@ -323,6 +323,27 @@ def test_presets_and_playlists_are_saved_and_checked(leds_dir):
     assert len(leds.load()["presets"]) == 2                          # a refused save keeps the file
 
 
+def test_saves_that_overlap_all_land(leds_dir):
+    # The workspace saves on every click: adding two presets to a playlist sends two saves at once. With one shared
+    # leds.tmp the second rename found its file gone (FileNotFoundError in the Lab).
+    errors = []
+
+    def one(k):
+        try:
+            leds.save({"presets": [{"name": f"P{k}", "show": SHOW}], "playlists": []})
+        except Exception as error:                                   # noqa: BLE001 - collected for the assert
+            errors.append(error)
+
+    threads = [threading.Thread(target=one, args=(k,)) for k in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert leds.load()["presets"][0]["name"].startswith("P")
+    assert [p.name for p in leds_dir.iterdir()] == ["leds.json"]     # no temporary file left behind
+
+
 def test_export_writes_sketches_and_headers():
     frames = ["ff0000" "00ff00", "0000ff" "ffffff"]
     neo = leds.export({"frames": frames, "leds": 2, "fps": 20, "name": "Ring show!", "pin": 5})

@@ -17,6 +17,7 @@ Short, task-oriented recipes. They assume you have done the first [tutorials](..
 | [A processor inside the FPGA](soft-mcu-in-fpga.md) | put a RISC-V processor into an Artix-7, run C firmware on it and type to it over its serial port |
 | [Mechanical design and physical simulation](mechanical-multiphysics.md) | draw parts in SolidCraft, run flow and heat studies, export to MuJoCo, Webots and field solvers |
 | [Build a circuit on a breadboard](breadboard.md) | build and run a circuit in 3-D: parts, wires, meter, scope, and what happens when a part gets too much |
+| [Light shows on addressable LEDs](leds.md) | effects, segments, presets and playlists on a LED chain, matrix panels and their mechanics, export to Arduino and the firmware's frames in Renode |
 | [Bring your own board into the Lab](your-own-board.md) | draw or import a development or production board (KiCad, CubeMX, photo) with its LEDs, buttons, displays and actuators, and run its firmware |
 | [Import a board project](import-a-board.md) | turn a KiCad + STM32CubeMX/CubeIDE project into an emulated board with its own firmware, sensors driven by a motion plant, and a report |
 | [Export a KiCad schematic to SPICE](kicad.md) | simulate your board's analog circuit in the loop |

@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -87,14 +89,21 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
     return {"presets": clean_presets, "playlists": clean_lists}
 
 
+_SAVING = threading.Lock()
+
+
 def save(doc: dict[str, Any]) -> dict[str, Any]:
     """Saves all presets and playlists at once (what the workspace holds replaces the file)."""
     clean = check(doc)
     path = _file()
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(clean, indent=1) + "\n", encoding="utf-8")
-    temp.replace(path)
+    # One temporary file per save, and one save at a time: the workspace sends a save per click, so two can
+    # overlap, and a shared "leds.tmp" was renamed away by the first before the second could rename it.
+    with _SAVING:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=".leds-",
+                                         suffix=".tmp", delete=False) as temp:
+            temp.write(json.dumps(clean, indent=1) + "\n")
+        os.replace(temp.name, path)
     return {**clean, "folder": str(folder())}
 
 

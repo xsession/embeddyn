@@ -68,7 +68,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 | **Design** | the schematic editor, breadboard, scan and 3-D views, inspector, instruments and analyzer (everything below) |
 | **Monitor** | telemetry of an emulation session as a time plot, scope, bar plot, histogram, spectrum or logic view; live filter expression and filter pipeline; test injection |
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
-| **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary, findings, sections, symbols, strings, disassembly, hex |
+| **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary with facts and findings, sections, symbols, strings, disassembly, hex. See [Firmware RE workspace](#firmware-re-workspace) |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
 | **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 397 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
 | **Builder** | the component builder (below) |
@@ -107,6 +107,60 @@ Make a reusable part without writing a model by hand:
    (default **My parts**) and simulates with the python backend like the built-in plants.
 
 Parts can be exported and imported as their `.json` spec.
+
+## Firmware RE workspace
+
+![The Firmware RE workspace: an ELF's summary with its facts and findings](../images/lab-firmware.png)
+
+**Firmware RE** (Alt+4) opens a firmware image and tells what is in it, without uploading it anywhere: the file goes
+into the Studio data folder's content-addressed store (`assets/sha256/`), and the analysis runs in the Lab's own
+process (`embeddyn/local/firmware.py`). [Lecture 23](../lectures/23-firmware-re/index.md) walks through it with an
+example and a graded homework.
+
+1. **Upload firmware** → **Store locally**: the file is stored by its SHA-256 and becomes a *firmware asset*. The
+   same assets are offered to emulation sessions (Emulation workspace).
+2. Pick the **Firmware asset** and, for a raw image only, an **Architecture**: `cortex_m0`, `cortex_m3`, `cortex_m4`,
+   `cortex_m7` or `thumb` for any Cortex-M, `arm`, `arm64`, `riscv32`, `riscv64`, `x86`, `x86_64`, `x86_16`, `mips`, `ppc`, `avr` (vector table
+   only). An ELF names its own machine.
+3. **Analyze** stores the report next to the asset and shows it in six tabs.
+
+| Tab | What it shows |
+|---|---|
+| **Summary** | format, size, entropy (bits per byte; above 7.7 is flagged as compressed or encrypted), SHA-256; **Facts** (below); **Findings**; the container's full metadata as JSON (folded) |
+| **Sections** | an ELF's sections: name, type, address, file offset, size and entropy |
+| **Symbols** | an ELF's named symbols by address with size, binding and type (the linker's `$t`/`$d` markers and section entries are left out); a Thumb function's address is odd |
+| **Strings** | ASCII and UTF-16LE strings of 4 or more characters with their file offset (the first 500) |
+| **Disassembly** | every executable section of an ELF, or a raw image with an architecture, through Capstone (first 64 KiB of each section, 2,000 instructions) |
+| **Hex** | the first 512 bytes of the file |
+
+**Formats** are told from the content, not the file name: ELF (`\x7fELF`), UF2 (its block magics), Intel HEX
+(`:`-records), Motorola S-record, PE/COFF; anything else is a raw binary. The **Facts** per format:
+
+- **ELF**: machine, entry address (an odd entry is Thumb code; the code starts one byte lower), what the code was
+  disassembled as, class and byte order, sections with data, symbols and functions, and each `PT_LOAD` segment as
+  load address → run address with its size in the file and in memory (`.data` is loaded from flash and copied to
+  RAM at start-up, `.bss` takes memory but no file space). An ARM ELF is disassembled as Thumb when its entry or
+  most of its functions are odd, as every Cortex-M image is.
+- **Intel HEX**: records, data bytes and the address ranges the data covers (end exclusive), with any record
+  errors (checksums, lengths, extended address records).
+- **UF2**: blocks (valid of declared, invalid), the address range and the family IDs.
+- **Raw binary** with an ARM architecture: the vector table's word 0 (initial stack pointer) and word 1 (reset
+  vector), and whether they are plausible (stack pointer in 0x10000000–0x60000000, reset vector not 0 or erased).
+  Without an architecture the summary says to set one.
+
+**Findings** are heuristics over the bytes: `password=`, `api_key`, `private key`, PEM armour, an unencrypted
+`http://` URL, `telnet`, the word `debug`, and a high entropy. They point at something to look at, not a
+vulnerability; a debug build's symbol names alone set the debug marker.
+
+The same report without the Lab, as JSON:
+
+```bash
+embeddyn studio analyze firmware.elf [--architecture cortex_m4] [--output report.json]
+```
+
+The workspace needs the `studio` extra (`pyelftools` for ELF metadata, `capstone` for disassembly); without them
+the summary still shows the format, strings, findings and the Intel HEX, UF2 and raw facts. API:
+`POST /api/studio/assets` (upload), `POST /api/studio/firmware/analyze` with `{asset_id, architecture}`.
 
 ## Pins workspace
 
@@ -576,6 +630,8 @@ with `{folder}`.
 
 ## LEDs workspace
 
+A task-by-task walk-through with pictures is the guide [Light shows on addressable LEDs](../guides/leds.md).
+
 A controller for addressable LED chains, the kind of light show a WS2812 strip, ring or matrix runs on a hobby or
 product board. It lights the chains of the project: the NeoPixel and DotStar parts of the
 [Arduino bench](#arduino-bench) catalog (`CHAINS` in `arduino_parts.py`), the same ones the 3-D view and the bench draw.
@@ -641,7 +697,7 @@ are tried in the workspace only.
 |-------|----------|------------|
 | Look | – | what the preview shows: *LEDs and wiring*, *through the diffuser* (the light on the sheet, from the frames), or *parts and joints* (LEDs, capacitors, walls with their notches in orange, joint posts, module edges) |
 | Pitch, LED | `pitch`, `led_package` | distance between LED centres (a catalog part's own by default) and the LED package: 5050, 3535, 2020 |
-| Capacitor at each LED | `caps`, `cap_side`, `cap_x`, `cap_y`, `cap_turn` | size (0402 … 1206, or none), LED side or back, where its centre is from the LED's centre (x right, y down; default just below the LED), long side up and down |
+| Capacitor at each LED | `caps`, `cap_side`, `cap_x`, `cap_y`, `cap_turn` | size (0402, 0603, 0805, 1206, or none), LED side or back, where its centre is from the LED's centre (x right, y down; default just below the LED), long side up and down |
 | Diffuser | `diffuser`, `diffuser_gap`, `diffuser_sheet`, `diffuser_material` | a sheet at a distance from the panel, its thickness, and the material: opal acrylic, frosted, paper / fabric, clear |
 | Grid walls | `grid`, `grid_wall`, `clearance` | walls between the LEDs as high as the gap, so every LED lights its own square; wall thickness; clearance around parts |
 | Joints | `joints`, `joint_every`, `boss`, `hole` | posts where the walls cross, every *n* LEDs: **screw posts** (inner crossings, a hole into a back frame), **tab and slot** or **magnets** (on the module edges, half a post on each module: tab on the right and bottom edges, slot on the left and top; N magnets right and bottom, S left and top, so identical modules attract); post and hole / magnet diameter |
@@ -677,8 +733,9 @@ their opacity.
 * **Power**: the current the chain draws at 5 V is estimated from the colours: *mA per channel* at full brightness, about
   20 mA for a WS2812B, and 1 mA idle per LED. A *Limit* in mA lowers the brightness of the whole chain to stay under it,
   as a power-supply limiter does. The status line shows the current and says when the limit acts.
-* **Presets** store the show of the chain under a name. **Playlists** play presets one after another, each for some
-  seconds, once or repeated. Both are kept in `leds/leds.json` of the Lab's data folder (`EMBEDDYN_LOCAL_DATA_DIR`;
+* **Presets** store the show of the chain under a name (**Save**; the same name replaces it). **Playlists** play presets
+  one after another, each for some seconds, once or repeated: name one and press **New**, then **+▶** next to a preset
+  adds it to the playlist being edited, and ▶ plays it. Both are kept in `leds/leds.json` of the Lab's data folder (`EMBEDDYN_LOCAL_DATA_DIR`;
   `EMBEDDYN_LEDS_DIR` names another folder), shared by all projects.
 
 While a chain of the schematic is shown with effects, the 3-D view lights that part with the same colours until a run
