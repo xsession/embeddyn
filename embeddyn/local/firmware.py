@@ -39,6 +39,8 @@ except ImportError:  # pragma: no cover
 
 ASCII_RE = re.compile(rb"[\x20-\x7e]{4,}")
 UTF16LE_RE = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
+HEX_LINE = re.compile(rb"^:[0-9A-Fa-f]{10,}$")
+SREC_LINE = re.compile(rb"^S[0-9][0-9A-Fa-f]{6,}$")
 UF2_MAGIC_START0 = 0x0A324655
 UF2_MAGIC_START1 = 0x9E5D5157
 UF2_MAGIC_END = 0x0AB16F30
@@ -154,6 +156,11 @@ class FirmwareAnalyzer:
                             "section": str(symbol["st_shndx"]),
                         }
                     )
+            machine = architecture or infer_architecture(str(elf["e_machine"]))
+            functions = [symbol["address"] for symbol in symbols if symbol["type"] == "STT_FUNC" and symbol["address"]]
+            odd = sum(address & 1 for address in functions)
+            if machine == "arm" and (int(elf.header["e_entry"]) & 1 or (functions and odd * 2 > len(functions))):
+                machine = "thumb"           # Thumb code: an odd entry or odd functions (every Cortex-M image; as ARM it is noise)
             executable_sections = []
             for section in elf.iter_sections():
                 if int(section["sh_flags"]) & 0x4 and section["sh_size"]:
@@ -165,7 +172,7 @@ class FirmwareAnalyzer:
                             "disassembly": disassemble(
                                 code[:65536],
                                 int(section["sh_addr"]),
-                                architecture or infer_architecture(str(elf["e_machine"])),
+                                machine,
                                 little_endian=elf.little_endian,
                                 limit=2000,
                             ),
@@ -175,6 +182,7 @@ class FirmwareAnalyzer:
                 "available": True,
                 "entry": int(elf.header["e_entry"]),
                 "machine": str(elf.header["e_machine"]),
+                "disassembled_as": machine,
                 "class": elf.elfclass,
                 "little_endian": elf.little_endian,
                 "sections": sections,
@@ -192,9 +200,14 @@ def detect_format(data: bytes, suffix: str = "") -> str:
         magic_end = struct.unpack_from("<I", data, UF2_BLOCK_SIZE - 4)[0]
         if magic0 == UF2_MAGIC_START0 and magic1 == UF2_MAGIC_START1 and magic_end == UF2_MAGIC_END:
             return "UF2"
+    head = data.lstrip()[:4096].splitlines()[:8]          # by content: a stored upload has no file name suffix
+    if head and all(HEX_LINE.match(line.strip()) for line in head if line.strip()) and head[0].startswith(b":"):
+        return "Intel HEX"
+    if head and all(SREC_LINE.match(line.strip()) for line in head if line.strip()) and head[0].startswith(b"S"):
+        return "Motorola S-record"
     if data.lstrip().startswith(b":") and suffix.lower() in {".hex", ".ihex", ".ihx"}:
         return "Intel HEX"
-    if data.startswith(b"S0") or data.startswith(b"S1") or suffix.lower() in {".srec", ".s19"}:
+    if suffix.lower() in {".srec", ".s19"}:
         return "Motorola S-record"
     if data.startswith(b"MZ"):
         return "PE/COFF"

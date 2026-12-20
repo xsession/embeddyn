@@ -83,6 +83,31 @@ def _inline_images(html_text: str, folder: Path) -> str:
     return re.sub(r'(<img[^>]*?src=")([^"]+)"', swap, html_text)
 
 
+SITE = "https://xsession.github.io/embeddyn/"   # mkdocs.yml site_url
+
+
+def _site_links(html_text: str, folder: Path) -> str:
+    """Links to other docs pages (``../../guides/x.md#a``) point at the docs site: relative ones would become
+    file:// links to this computer's checkout in the PDF, and .md pages are served as folders on the site."""
+    docs = LECTURES.parent
+
+    def swap(match: re.Match) -> str:
+        href = match.group(2)
+        if re.match(r"^([a-z]+:|#|/)", href):
+            return match.group(0)
+        path, _, anchor = href.partition("#")
+        target = (folder / path).resolve()
+        try:
+            page = target.relative_to(docs.resolve()).as_posix()
+        except ValueError:
+            return match.group(0)
+        if page.endswith(".md"):
+            page = page[:-3]
+            page = "" if page == "index" else (page[:-5] if page.endswith("/index") else page + "/")
+        return f'{match.group(1)}{SITE}{page}{"#" + anchor if anchor else ""}"'
+    return re.sub(r'(<a[^>]*?href=")([^"]+)"', swap, html_text)
+
+
 STYLE = """
 :root{--bg:#131518;--panel:#1a1d21;--panel2:#22262b;--line:#2f343b;--text:#d5d9de;--muted:#858d97;--accent:#e3a12f;
 --accent2:#3fa7d6;--fw:#8e5bd6;--el:#e67e22;--me:#2f80d1;--env:#27ae60}
@@ -169,7 +194,7 @@ def build(folder: Path) -> Path:
         foot = f'<div class="foot"><span>Lecture {number} · {html.escape(title)}</span><span>{i + 1}</span></div>'
         pages.append(f'<section class="{classes}">{inner}{foot}</section>')
         notes.append(slide["notes"])
-    body = _inline_images("\n".join(pages), folder)
+    body = _site_links(_inline_images("\n".join(pages), folder), folder)
     page = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             f'<title>Lecture {number}: {html.escape(title)}</title><style>{STYLE}</style></head><body>'
             f'<div class="deck">{body}</div><div class="notes"></div><div class="bar"></div>'

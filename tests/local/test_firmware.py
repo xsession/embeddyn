@@ -73,3 +73,23 @@ def test_intel_hex_ranges_are_order_independent_and_reject_bad_lengths(tmp_path)
     assert report["ranges"] == [[0, 4], [0x1000, 0x1004]]
     assert report["data_bytes"] == 8
     assert any("length mismatch" in error for error in report["errors"])
+
+
+def test_cortex_m_elf_is_disassembled_as_thumb():
+    import pytest
+    pytest.importorskip("elftools")
+    pytest.importorskip("capstone")
+    elf = Path(__file__).resolve().parents[2] / "examples/mechatronics/firmware/devboards/bin/nucleo_l476rg.elf"
+    report = FirmwareAnalyzer().analyze(elf)["elf"]
+    assert report["entry"] & 1 and report["disassembled_as"] == "thumb"
+    text = next(section for section in report["executable_sections"] if section["name"] == ".text")
+    assert len(text["disassembly"]) > 100                     # as ARM it stopped after a few words
+    assert {"push", "bl", "ldr"} <= {item["mnemonic"] for item in text["disassembly"]}
+
+
+def test_intel_hex_and_srec_are_found_by_content_without_a_suffix(tmp_path):
+    from embeddyn.local.firmware import detect_format
+    ihex = b":10000000000000200D00000800000000000000002B\n:00000001FF\n"
+    assert detect_format(ihex, "") == "Intel HEX"
+    assert detect_format(b"S00600004844521B\nS9030000FC\n", "") == "Motorola S-record"
+    assert detect_format(b":not hex at all", "") == "Raw binary"

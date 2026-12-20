@@ -6,6 +6,8 @@ tools/tutorial_video/lab.sh gives one with HOME at /home/demo, and it starts the
     python tools/docs/capture_workspaces.py http://127.0.0.1:8790 [--out DIR] [--only control,leds]
     python tools/docs/capture_workspaces.py http://127.0.0.1:8790 --project examples/lectures/01-cosimulation/fan-speed.yaml \
         --shot docs/lectures/01-cosimulation/lab.png [--view split] [--no-run]
+    python tools/docs/capture_workspaces.py http://127.0.0.1:8790 --firmware examples/lectures/23-firmware-re/re-demo.elf \
+        --tab symbols --shot docs/lectures/23-firmware-re/symbols.png [--arch cortex_m4]
 
 --project opens a project of this checkout (by its path in the sandbox, /home/demo/embeddyn/...), runs it to its end
 and writes one picture.
@@ -88,6 +90,21 @@ def display_glass(driver):
     time.sleep(3)
 
 
+def firmware(driver, path: Path, architecture: str = "", tab: str = "summary") -> None:
+    """Firmware RE: store a firmware file (uploaded from this computer: only its name and bytes reach the Lab),
+    analyze it and show one report tab (summary, sections, symbols, strings, disassembly, hexdump)."""
+    workspace(driver, "firmware")
+    driver.find_element("id", "firmwareUpload").send_keys(str(Path(path).resolve()))
+    driver.execute_script("document.getElementById('uploadFirmware').click()")
+    wait(driver, "return document.getElementById('firmwareProgress').textContent.includes('Stored as')", what="the upload")
+    driver.execute_script("const a = document.getElementById('firmwareArch'); a.value = arguments[0];"
+                          "a.dispatchEvent(new Event('input', { bubbles: true }));"
+                          "document.getElementById('analyzeFirmware').click()", architecture)
+    wait(driver, "return document.getElementById('firmwareProgress').textContent.startsWith('Analysis')", what="the analysis")
+    driver.execute_script(f"document.querySelector('[data-report=\"{tab}\"]').click()")
+    time.sleep(1.2)
+
+
 def simple(ws: str, settle: float = 2.5):
     return lambda driver: workspace(driver, ws, settle)
 
@@ -110,6 +127,7 @@ SHOTS = {
     "pins": simple("pins", 8),
     "arduino-catalog": arduino_catalog,
     "display-glass": display_glass,
+    "firmware": lambda driver: firmware(driver, ROOT / "examples/lectures/23-firmware-re/re-demo.elf"),
 }
 
 
@@ -138,7 +156,23 @@ def main() -> int:
     parser.add_argument("--shot", type=Path, help="with --project: the picture to write")
     parser.add_argument("--view", default="schematic", choices=("schematic", "breadboard", "scene", "split"))
     parser.add_argument("--no-run", action="store_true")
+    parser.add_argument("--firmware", type=Path, help="with --shot: a file to analyze in the Firmware RE workspace")
+    parser.add_argument("--arch", default="", help="with --firmware: the architecture (for raw images)")
+    parser.add_argument("--tab", default="summary", help="with --firmware: the report tab to show")
     a = parser.parse_args()
+    if a.firmware:
+        driver = browser()
+        try:
+            driver.get(a.url)
+            wait(driver, "return !!document.querySelector('button[data-ws=\"firmware\"]')", what="the Lab")
+            time.sleep(2)
+            firmware(driver, a.firmware, a.arch, a.tab)
+            a.shot.parent.mkdir(parents=True, exist_ok=True)
+            driver.save_screenshot(str(a.shot))
+            print("wrote", a.shot)
+        finally:
+            driver.quit()
+        return 0
     if a.project:
         driver = browser()
         try:

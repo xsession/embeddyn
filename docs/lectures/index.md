@@ -28,15 +28,30 @@ with `--mock` (built-in stand-ins) where the tool is missing; 5, 7 and 11 need t
 | 11 | [FPGA and HDL co-emulation](11-fpga/index.md) | F28069M + Spartan-6 on SPI | fix the register map of design 1.1 | Renode, Verilator, Yosys |
 | 12 | [Verification, tuning and deployment](12-verification/index.md) | a verified fan: energy, golden, tune, tolerance | gains that pass every corner | nothing |
 
+## Part 2: the Lab's workspaces and tools
+
+One lecture per workspace, designer or integrated tool; each also fills in its topic's section in the
+[Lab reference](../reference/lab.md). The lectures still to come are listed in `tools/lectures/series-2-plan.md`.
+
+| # | Lecture | Example | Homework | Needs |
+|---|---|---|---|---|
+| 23 | [Firmware RE](23-firmware-re/index.md) | re-demo as ELF, HEX and BIN: facts, symbols, strings, disassembly, findings | 14 facts about an image without source (`check.py`) | `studio` extra |
+
 ## Grading a homework
 
-Every homework is graded by its scenarios:
+A homework of a project is graded by its scenarios:
 
 ```bash
 embeddyn mechatronics verify examples/lectures/NN-…/homework/<project>.yaml --check scenarios
 ```
 
-The exit status is 0 when every check passes. `tests/lectures/` runs each lecture's example, checks that each starter
+A homework about a tool that edits a file rather than runs a system (part 2) has a `check.py` instead:
+
+```bash
+python examples/lectures/NN-…/homework/check.py examples/lectures/NN-…/homework/answers.yaml
+```
+
+Either way the exit status is 0 when every check passes. `tests/lectures/` runs each lecture's example, checks that each starter
 fails and that each solution passes, so a change to embeddyn that breaks a lecture is caught.
 
 ## Building the slides and videos

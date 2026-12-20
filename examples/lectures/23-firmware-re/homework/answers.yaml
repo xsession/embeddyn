@@ -1,0 +1,20 @@
+# Lecture 23 homework: fill in every answer from the Firmware RE workspace, then
+#   python examples/lectures/23-firmware-re/homework/check.py examples/lectures/23-firmware-re/homework/answers.yaml
+# Numbers may be hex (0x…) or decimal.
+formats:            # the Format the Summary shows for each file
+  elf:
+  hex:
+  bin:
+machine:            # the ELF's machine (Container metadata)
+entry:              # the ELF's entry address
+hex_range: [~, ~]   # first and end (exclusive) address of the data in mystery.hex
+initial_stack_pointer:   # open mystery.bin with the architecture cortex_m4: the vector table's word 0
+reset_vector:            # ... and word 1
+reset_is_entry:          # true or false
+crc_function:            # crc16_update in the Symbols tab
+  address:
+  size:
+crc_polynomial:          # the constant crc16_update XORs into the CRC (Disassembly)
+version:                 # the firmware's version string (Strings)
+finding:                 # the warning in the Summary's Findings, word for word
+url:                     # the address that warning is about

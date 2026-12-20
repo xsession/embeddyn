@@ -261,6 +261,7 @@ class Studio:
             raise StudioError(404, "Firmware asset not found")
         architecture = data.get("architecture") or None
         report = self.analyzer.analyze(asset.stored_path, architecture)
+        report["name"] = asset.name                       # the store keeps the bytes under their hash
         analysis_id = self.store.save_analysis(asset.id, architecture, report)
         return {"id": analysis_id, "asset_id": asset.id, "report": report}
 

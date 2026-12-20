@@ -942,28 +942,64 @@ async function analyzeFirmware() {
   } catch (error) { $('#firmwareProgress').textContent = ''; toast(error.message, true); }
 }
 
+const hex = (value) => (value === null || value === undefined ? '' : '0x' + Number(value).toString(16).padStart(8, '0'));
+
+// The facts a reader looks for first, per container: where the code starts, what it runs on, what memory it fills.
+function firmwareFacts(report) {
+  const rows = [];
+  const elf = report.elf, ihex = report.intel_hex, uf2 = report.uf2, raw = report.raw;
+  if (elf?.available) {
+    rows.push(['Machine', elf.machine], ['Entry', hex(elf.entry) + (elf.entry & 1 ? '  (Thumb: code at ' + hex(elf.entry - 1) + ')' : '')],
+      ['Disassembled as', elf.disassembled_as || ''], ['Class, byte order', `ELF${elf.class}, ${elf.little_endian ? 'little' : 'big'} endian`],
+      ['Sections', `${elf.sections.filter((s) => s.size).length} with data`], ['Symbols', `${elf.symbols.length} (${elf.symbols.filter((s) => s.type === 'STT_FUNC').length} functions)`]);
+    elf.segments.filter((g) => g.type === 'PT_LOAD').forEach((g) => rows.push(['Load segment',
+      `${hex(g.physical_address)} → ${hex(g.virtual_address)}, ${formatBytes(g.file_size)} in the file, ${formatBytes(g.memory_size)} in memory`]));
+  } else if (elf) rows.push(['ELF', elf.reason || 'not decoded']);
+  if (ihex) {
+    rows.push(['Records', `${ihex.records}, ${formatBytes(ihex.data_bytes)} of data`]);
+    ihex.ranges.forEach(([start, end]) => rows.push(['Range', `${hex(start)} – ${hex(end)} (end exclusive, ${formatBytes(end - start)})`]));
+    ihex.errors.forEach((error) => rows.push(['Error', error]));
+  }
+  if (uf2) rows.push(['Blocks', `${uf2.block_count} of ${uf2.declared_block_count} (${uf2.invalid_blocks} invalid)`],
+    ['Addresses', `${hex(uf2.address_min)} – ${hex(uf2.address_max)}`], ['Families', uf2.families.map(hex).join(', ')]);
+  const vectors = raw?.vector_table;
+  if (vectors?.type === 'arm') rows.push(['Initial stack pointer', hex(vectors.initial_stack_pointer)],
+    ['Reset vector', hex(vectors.reset_vector) + (vectors.thumb ? '  (Thumb)' : '')], ['Vector table', vectors.plausible ? 'plausible' : 'not plausible: wrong architecture or not a vector table']);
+  else if (vectors?.type === 'avr') rows.push(['Reset instruction', vectors.reset_instruction]);
+  else if (raw) rows.push(['Raw image', report.architecture_hint ? `no vector table found for ${report.architecture_hint}` : 'set an Architecture (cortex_m4, avr …) and analyze again to read its vector table and code']);
+  return rows;
+}
+
 function renderFirmwareReport() {
   const report = state.firmwareReport; const output = $('#firmwareReport');
   if (!report) return;
+  output.classList.remove('empty-state');
   const tab = state.reportTab;
   if (tab === 'summary') {
+    const facts = firmwareFacts(report);
     output.innerHTML = `<div class="stats-grid">
       ${[['Format', report.format], ['Size', formatBytes(report.size)], ['Entropy', Number(report.entropy).toFixed(4)], ['SHA-256', report.sha256.slice(0, 16)+'…']].map(([label,value])=>`<div class="stat"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}
-    </div><h3>Findings</h3>${report.findings.length ? `<table>${report.findings.map(item=>`<tr><td>${escapeHtml(item.severity)}</td><td>${escapeHtml(item.message)}</td><td>0x${Number(item.offset).toString(16)}</td></tr>`).join('')}</table>` : '<p class="muted">No heuristic findings.</p>'}
-    <h3>Container metadata</h3><pre>${escapeHtml(JSON.stringify(report.elf || report.uf2 || report.intel_hex || report.raw, null, 2).slice(0, 40000))}</pre>`;
-  } else if (tab === 'sections') output.innerHTML = tableFromObjects(report.elf?.sections || [], ['name','type','address','size','entropy']);
-  else if (tab === 'symbols') output.innerHTML = tableFromObjects(report.elf?.symbols || [], ['name','address','size','bind','type']);
+    </div>${facts.length ? `<h3>Facts</h3><table class="kv">${facts.map(([key, value]) => `<tr><td>${escapeHtml(key)}</td><td><code>${escapeHtml(value)}</code></td></tr>`).join('')}</table>` : ''}
+    <h3>Findings</h3>${report.findings.length ? `<table>${report.findings.map(item=>`<tr><td>${escapeHtml(item.severity)}</td><td>${escapeHtml(item.message)}</td><td>${hex(item.offset)}</td></tr>`).join('')}</table>` : '<p class="muted">No heuristic findings.</p>'}
+    <details><summary>Container metadata (JSON)</summary><pre>${escapeHtml(JSON.stringify(report.elf || report.uf2 || report.intel_hex || report.raw, null, 2).slice(0, 40000))}</pre></details>`;
+  } else if (tab === 'sections') output.innerHTML = tableFromObjects(report.elf?.sections || [], ['name','type','address','offset','size','entropy']);
+  else if (tab === 'symbols') {             // named symbols by address; the linker's $t/$d/$a markers and section entries left out
+    const symbols = (report.elf?.symbols || []).filter((sym) => sym.name && !/^\$[atdx](\.|$)/.test(sym.name) && sym.type !== 'STT_SECTION')
+      .sort((a, b) => a.address - b.address || a.name.localeCompare(b.name));
+    output.innerHTML = tableFromObjects(symbols, ['name','address','size','bind','type']);
+  }
   else if (tab === 'strings') output.innerHTML = tableFromObjects(report.strings || [], ['offset','encoding','value']);
   else if (tab === 'disassembly') {
     const sections = report.elf?.executable_sections || [];
-    const rows = sections.flatMap(section => (section.disassembly || []).map(item => ({ section: section.name, ...item })));
+    const rows = sections.length ? sections.flatMap(section => (section.disassembly || []).map(item => ({ section: section.name, ...item })))
+      : (report.raw?.disassembly || []).map(item => ({ section: '(raw)', ...item }));
     output.innerHTML = tableFromObjects(rows, ['section','address','bytes','mnemonic','operands']);
   } else if (tab === 'hexdump') output.innerHTML = `<pre>${escapeHtml(report.hexdump_preview)}</pre>`;
 }
 
 function tableFromObjects(rows, columns) {
   if (!rows.length) return '<div class="empty-state">No data available. Install optional analysis dependencies when applicable.</div>';
-  return `<table><thead><tr>${columns.map(column=>`<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0,5000).map(row=>`<tr>${columns.map(column=>`<td>${escapeHtml(typeof row[column] === 'number' && column.includes('address') ? '0x'+row[column].toString(16) : row[column])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table><thead><tr>${columns.map(column=>`<th>${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0,5000).map(row=>`<tr>${columns.map(column=>`<td>${escapeHtml(typeof row[column] === 'number' && (column.includes('address') || column === 'offset') ? '0x'+row[column].toString(16) : column === 'entropy' ? Number(row[column]).toFixed(3) : row[column])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 function installEmulationEvents() {
