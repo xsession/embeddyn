@@ -89,12 +89,13 @@ not_in_nav: |
   /C4.md
   /project/hardware-inventory.md
 
-exclude_docs: |                       # chat logs (kept in the repository) and the video recorder's workspace
+exclude_docs: |                       # chat logs (kept in the repository), the video recorder's workspace, the lectures' slide sources
   /chats/
   /embeddyn-tutorial/data/
   /embeddyn-tutorial/dry/
   /embeddyn-tutorial/mspm0-motor/
   /embeddyn-tutorial/uartnet-demo/
+  /lectures/*/slides.md
 
 nav:
   - Home: index.md
