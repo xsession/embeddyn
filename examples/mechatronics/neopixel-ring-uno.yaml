@@ -1,0 +1,47 @@
+name: neopixel-ring-uno
+step_seconds: 0.01
+duration_seconds: 20.0
+metadata:
+  description: >
+    A 16-LED NeoPixel ring (WS2812B) on D6 of an Arduino Uno, running real AVR firmware in Renode. The sketch was
+    exported from the Lab's LEDs workspace (colour wheel, comet and flames, 2 s each, at 25 frames per second) and
+    plays them with Adafruit NeoPixel; Renode's Parts.WS2812 decodes the bit stream on PD6. The Lab reads the ring's
+    colours through a `frame` display binding: the ring in the 3-D view lights up with them, and the LEDs
+    workspace shows them under "The run's frames", with the current they draw. Needs a Renode build with the
+    Arduino support (RENODE_BIN). Make the show again in the LEDs workspace (Export…, Adafruit NeoPixel, pin 6)
+    into firmware/neopixel-ring-uno/neopixel-ring-uno.ino, then
+    arduino-cli compile -b arduino:avr:uno --output-dir <out> examples/mechatronics/firmware/neopixel-ring-uno
+    and copy <out>/neopixel-ring-uno.ino.hex to firmware/neopixel-ring-uno.hex.
+  gui:
+    nodes:
+      - id: ring
+        kind: scene
+        part: scene_part
+        label: NeoPixel Ring 16
+        icon: part
+        settings: {x: 0.0, z: 0.0, yaw: 0.0, component: neopixel-ring-16, scale: 1.0, unit: auto}
+        ports: [{name: value, direction: in, unit: ''}, {name: frame, direction: in, unit: ''}]
+        channels: {frame: mcu.ring}
+      - id: uno
+        kind: scene
+        part: scene_part
+        label: Arduino Uno R3
+        icon: part
+        settings: {x: 0.09, z: 0.0, yaw: 0.0, component: arduino-uno-r3, scale: 1.0, unit: auto}
+        ports: [{name: value, direction: in, unit: ''}, {name: frame, direction: in, unit: ''}]
+
+instances:
+  mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      script: renode/neopixel-ring-uno.resc
+      firmware: firmware/neopixel-ring-uno.hex
+      machine: uno
+      port: auto
+      displays:                             # the ring's colours, served by Video.DisplayFrame (neopixel-ring-uno.repl)
+        - {name: ring, signal: mcu.ring, controller: frame, base: 0xF0000000, period: 0.04}
+
+signals:
+  mcu.ring: {domain: firmware, kind: event}

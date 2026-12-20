@@ -1,0 +1,14 @@
+# Renode script for the NeoPixel ring demo (firmware domain, ATmega328P on the Arduino Uno).
+# Embeddyn runs Renode with:
+#   -e '$bin=@<firmware>; include @<this file>; emulation CreateExternalControlServer "embeddyn" <port>'
+# and advances virtual time with RunFor. The Lab reads the ring's colours through neoFrame (Video.DisplayFrame).
+
+mach create "uno"
+machine LoadPlatformDescription @platforms/boards/arduino/arduino_uno.repl
+machine LoadPlatformDescription $ORIGIN/neopixel-ring-uno.repl
+
+# The sketch exported from the LEDs workspace (firmware/neopixel-ring-uno), built for arduino:avr:uno
+$bin?=$ORIGIN/../firmware/neopixel-ring-uno.hex
+sysbus LoadHEX $bin
+
+logLevel 3

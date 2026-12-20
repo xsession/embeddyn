@@ -1,0 +1,10 @@
+// A 16-LED WS2812B ring (NeoPixel Ring 16) with its data in on D6 (PD6) of the Arduino Uno.
+neo: Parts.WS2812 @ portd 6
+    count: 16
+
+portd:
+    6 -> neo@0
+
+// Not hardware: the ring's colours for the Lab (a `frame` display binding reads them here).
+neoFrame: Video.DisplayFrame @ sysbus 0xF0000000
+    source: neo
