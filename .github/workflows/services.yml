@@ -23,11 +23,15 @@ on:
     paths:
       - '.github/workflows/services.yml'
       - 'tools/services/**'
+      - 'tools/gdb-mcu/**'
+      - 'tools/renode/**'
       - 'embeddyn/services.py'
   pull_request:
     paths:
       - '.github/workflows/services.yml'
       - 'tools/services/**'
+      - 'tools/gdb-mcu/**'
+      - 'tools/renode/**'
       - 'embeddyn/services.py'
 
 permissions:
@@ -176,9 +180,11 @@ jobs:
             mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-gmp mingw-w64-ucrt-x86_64-mpfr
             mingw-w64-ucrt-x86_64-expat mingw-w64-ucrt-x86_64-libftdi mingw-w64-ucrt-x86_64-libusb
             mingw-w64-ucrt-x86_64-hidapi mingw-w64-ucrt-x86_64-zlib
-      - name: MinGW for Renode's CPU cores
+            mingw-w64-ucrt-x86_64-readline perl
+      - name: Prepare Windows Renode packaging and CPU toolchain
         if: matrix.name == 'renode'
         run: |
+          git -C externals/renode apply ../../tools/renode/windows-portable.patch
           # the runner image's MinGW-w64 (gcc, mingw32-make); build-embeddyn.sh checks for them
           for d in /c/mingw64/bin /c/ProgramData/mingw64/mingw64/bin; do [ -x "$d/gcc.exe" ] && { cygpath -w "$d" >> "$GITHUB_PATH"; echo "MinGW: $d"; break; }; done
           [ -x /c/mingw64/bin/gcc.exe ] || [ -x /c/ProgramData/mingw64/mingw64/bin/gcc.exe ] || choco install -y --no-progress mingw
@@ -248,12 +254,12 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: service-*
+          pattern: service-*-${{ runner.os == 'Windows' && 'windows-x86_64' || 'linux-x86_64' }}
           path: services
           merge-multiple: true
       - name: Install and check
         run: |
-          python -m pip install -q -e .
+          python -m pip install -q -e '.[studio]'
           cd services && sha256sum embeddyn-service-* > SHA256SUMS && cd ..
           export EMBEDDYN_LOCAL_DATA_DIR="$RUNNER_TEMP/data" PYTHONPATH="$PWD"
           v="${VERSION:-$(python -c 'from embeddyn import services; print(services.version())')}"

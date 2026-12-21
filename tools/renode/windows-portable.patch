@@ -1,0 +1,36 @@
+diff --git a/tools/packaging/common_copy_files.sh b/tools/packaging/common_copy_files.sh
+index 5e406c5..bd9e058 100644
+--- a/tools/packaging/common_copy_files.sh
++++ b/tools/packaging/common_copy_files.sh
+@@ -36,12 +36,11 @@ cp -r $BASE/src/Plugins/CoSimulationPlugin/IntegrationLibrary $DIR/plugins
+ # Copy required headers into the package and adjust the include
+ cp -r $BASE/src/Infrastructure/src/Emulator/Cores/renode/include/{renode_imports,map}.h $DIR/plugins/IntegrationLibrary/src
+ sed_inplace s:../../../../Infrastructure/src/Emulator/Cores/renode/include/::g $DIR/plugins/IntegrationLibrary/src/renode_bus.h
+-cp -r $BASE/src/Plugins/SystemCPlugin/SystemCModule $DIR/plugins
+-# For now, SystemCPlugin uses socket-cpp library from CoSimulationPlugin IntegrationLibrary.
+-# ln -f argument is quietly ignored in windows-package environment, so instead of updating remove the link
+-# and create it again.
+-rm -rf $DIR/plugins/SystemCModule/lib/socket-cpp
+-ln -s ../../IntegrationLibrary/libs/socket-cpp $DIR/plugins/SystemCModule/lib/socket-cpp
++# The source link is relative to the checkout. Exclude it and install its
++# contents at the package path so the ZIP also works without symlink support.
++mkdir -p "$DIR/plugins/SystemCModule"
++tar -C "$BASE/src/Plugins/SystemCPlugin/SystemCModule" --exclude='./lib/socket-cpp' -cf - . | tar -C "$DIR/plugins/SystemCModule" -xf -
++cp -r "$DIR/plugins/IntegrationLibrary/libs/socket-cpp" "$DIR/plugins/SystemCModule/lib/socket-cpp"
+ 
+ cp $BASE/tests/requirements.txt $DIR/tests
+ cp $BASE/lib/resources/styles/robot.css $DIR/tests
+diff --git a/tools/packaging/make_windows_portable.sh b/tools/packaging/make_windows_portable.sh
+index 63021e8..567be58 100644
+--- a/tools/packaging/make_windows_portable.sh
++++ b/tools/packaging/make_windows_portable.sh
+@@ -28,7 +28,8 @@ rm $DIR/renode-test
+ copy_windows_tests_scripts ".." renode.exe
+ 
+ copy_publish_output $DIR
+-mv $DIR/Renode.exe $DIR/renode.exe
++mv "$DIR/Renode.exe" "$DIR/renode-portable.tmp"
++mv "$DIR/renode-portable.tmp" "$DIR/renode.exe"
+ 
+ ### create zip
+ mkdir -p ../../output/packages

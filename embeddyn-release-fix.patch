@@ -1,0 +1,132 @@
+From fa442a495e8a20a0eb687a79df91832068e5e517 Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Sun, 20 Dec 2026 22:20:05 +0000
+Subject: [PATCH] Fix release service builds and install checks on Windows and
+ Linux
+
+---
+ .github/workflows/services.yml      | 12 +++++++---
+ tools/gdb-mcu/build.sh              |  5 +++-
+ tools/renode/windows-portable.patch | 36 +++++++++++++++++++++++++++++
+ 3 files changed, 49 insertions(+), 4 deletions(-)
+ create mode 100644 tools/renode/windows-portable.patch
+
+diff --git a/.github/workflows/services.yml b/.github/workflows/services.yml
+index cabbe72..51e40e0 100644
+--- a/.github/workflows/services.yml
++++ b/.github/workflows/services.yml
+@@ -23,11 +23,15 @@ on:
+     paths:
+       - '.github/workflows/services.yml'
+       - 'tools/services/**'
++      - 'tools/gdb-mcu/**'
++      - 'tools/renode/**'
+       - 'embeddyn/services.py'
+   pull_request:
+     paths:
+       - '.github/workflows/services.yml'
+       - 'tools/services/**'
++      - 'tools/gdb-mcu/**'
++      - 'tools/renode/**'
+       - 'embeddyn/services.py'
+ 
+ permissions:
+@@ -176,9 +180,11 @@ jobs:
+             mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-gmp mingw-w64-ucrt-x86_64-mpfr
+             mingw-w64-ucrt-x86_64-expat mingw-w64-ucrt-x86_64-libftdi mingw-w64-ucrt-x86_64-libusb
+             mingw-w64-ucrt-x86_64-hidapi mingw-w64-ucrt-x86_64-zlib
+-      - name: MinGW for Renode's CPU cores
++            mingw-w64-ucrt-x86_64-readline perl
++      - name: Prepare Windows Renode packaging and CPU toolchain
+         if: matrix.name == 'renode'
+         run: |
++          git -C externals/renode apply ../../tools/renode/windows-portable.patch
+           # the runner image's MinGW-w64 (gcc, mingw32-make); build-embeddyn.sh checks for them
+           for d in /c/mingw64/bin /c/ProgramData/mingw64/mingw64/bin; do [ -x "$d/gcc.exe" ] && { cygpath -w "$d" >> "$GITHUB_PATH"; echo "MinGW: $d"; break; }; done
+           [ -x /c/mingw64/bin/gcc.exe ] || [ -x /c/ProgramData/mingw64/mingw64/bin/gcc.exe ] || choco install -y --no-progress mingw
+@@ -248,12 +254,12 @@ jobs:
+           python-version: '3.12'
+       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+         with:
+-          pattern: service-*
++          pattern: service-*-${{ runner.os == 'Windows' && 'windows-x86_64' || 'linux-x86_64' }}
+           path: services
+           merge-multiple: true
+       - name: Install and check
+         run: |
+-          python -m pip install -q -e .
++          python -m pip install -q -e '.[studio]'
+           cd services && sha256sum embeddyn-service-* > SHA256SUMS && cd ..
+           export EMBEDDYN_LOCAL_DATA_DIR="$RUNNER_TEMP/data" PYTHONPATH="$PWD"
+           v="${VERSION:-$(python -c 'from embeddyn import services; print(services.version())')}"
+diff --git a/tools/gdb-mcu/build.sh b/tools/gdb-mcu/build.sh
+index d803f75..a65bc8c 100755
+--- a/tools/gdb-mcu/build.sh
++++ b/tools/gdb-mcu/build.sh
+@@ -71,9 +71,12 @@ elif ! echo '#include <mpfr.h>' | cc -E - >/dev/null 2>&1; then
+ 	MPFR_OPT=(--with-mpfr="$WORK/mpfr")
+ fi
+ 
++READLINE_OPT=()
+ case "$(uname -s)" in
+ MINGW*|MSYS*)
+ 	# bfd's _bfd_real_fopen calls PathIsNetworkPathA (shlwapi); MinGW GCC 16 no longer links it by itself
++	# Use UCRT64 readline with the current MinGW signal-handler ABI.
++	READLINE_OPT=(--with-system-readline)
+ 	export LIBS="${LIBS:+$LIBS }-lshlwapi" ;;
+ esac
+ 
+@@ -89,7 +92,7 @@ for TARGET in $TARGETS; do
+ 	  make -j"$JOBS" MAKEINFO=true all-binutils
+ 	  make MAKEINFO=true install-binutils )
+ 	( cd "$GDB"
+-	  [ -f Makefile ] || "$SRC/configure" "${COMMON[@]}" "${MPFR_OPT[@]}" --disable-binutils \
++	  [ -f Makefile ] || "$SRC/configure" "${COMMON[@]}" "${MPFR_OPT[@]}" "${READLINE_OPT[@]}" --disable-binutils \
+ 		--without-python --without-guile --disable-source-highlight --without-debuginfod \
+ 		--without-babeltrace --with-expat MAKEINFO=true
+ 	  make -j"$JOBS" MAKEINFO=true all-gdb
+diff --git a/tools/renode/windows-portable.patch b/tools/renode/windows-portable.patch
+new file mode 100644
+index 0000000..11b7d4c
+--- /dev/null
++++ b/tools/renode/windows-portable.patch
+@@ -0,0 +1,36 @@
++diff --git a/tools/packaging/common_copy_files.sh b/tools/packaging/common_copy_files.sh
++index 5e406c5..bd9e058 100644
++--- a/tools/packaging/common_copy_files.sh
+++++ b/tools/packaging/common_copy_files.sh
++@@ -36,12 +36,11 @@ cp -r $BASE/src/Plugins/CoSimulationPlugin/IntegrationLibrary $DIR/plugins
++ # Copy required headers into the package and adjust the include
++ cp -r $BASE/src/Infrastructure/src/Emulator/Cores/renode/include/{renode_imports,map}.h $DIR/plugins/IntegrationLibrary/src
++ sed_inplace s:../../../../Infrastructure/src/Emulator/Cores/renode/include/::g $DIR/plugins/IntegrationLibrary/src/renode_bus.h
++-cp -r $BASE/src/Plugins/SystemCPlugin/SystemCModule $DIR/plugins
++-# For now, SystemCPlugin uses socket-cpp library from CoSimulationPlugin IntegrationLibrary.
++-# ln -f argument is quietly ignored in windows-package environment, so instead of updating remove the link
++-# and create it again.
++-rm -rf $DIR/plugins/SystemCModule/lib/socket-cpp
++-ln -s ../../IntegrationLibrary/libs/socket-cpp $DIR/plugins/SystemCModule/lib/socket-cpp
+++# The source link is relative to the checkout. Exclude it and install its
+++# contents at the package path so the ZIP also works without symlink support.
+++mkdir -p "$DIR/plugins/SystemCModule"
+++tar -C "$BASE/src/Plugins/SystemCPlugin/SystemCModule" --exclude='./lib/socket-cpp' -cf - . | tar -C "$DIR/plugins/SystemCModule" -xf -
+++cp -r "$DIR/plugins/IntegrationLibrary/libs/socket-cpp" "$DIR/plugins/SystemCModule/lib/socket-cpp"
++ 
++ cp $BASE/tests/requirements.txt $DIR/tests
++ cp $BASE/lib/resources/styles/robot.css $DIR/tests
++diff --git a/tools/packaging/make_windows_portable.sh b/tools/packaging/make_windows_portable.sh
++index 63021e8..567be58 100644
++--- a/tools/packaging/make_windows_portable.sh
+++++ b/tools/packaging/make_windows_portable.sh
++@@ -28,7 +28,8 @@ rm $DIR/renode-test
++ copy_windows_tests_scripts ".." renode.exe
++ 
++ copy_publish_output $DIR
++-mv $DIR/Renode.exe $DIR/renode.exe
+++mv "$DIR/Renode.exe" "$DIR/renode-portable.tmp"
+++mv "$DIR/renode-portable.tmp" "$DIR/renode.exe"
++ 
++ ### create zip
++ mkdir -p ../../output/packages
+-- 
+2.56.1
+

@@ -71,9 +71,12 @@ elif ! echo '#include <mpfr.h>' | cc -E - >/dev/null 2>&1; then
 	MPFR_OPT=(--with-mpfr="$WORK/mpfr")
 fi
 
+READLINE_OPT=()
 case "$(uname -s)" in
 MINGW*|MSYS*)
 	# bfd's _bfd_real_fopen calls PathIsNetworkPathA (shlwapi); MinGW GCC 16 no longer links it by itself
+	# Use UCRT64 readline with the current MinGW signal-handler ABI.
+	READLINE_OPT=(--with-system-readline)
 	export LIBS="${LIBS:+$LIBS }-lshlwapi" ;;
 esac
 
@@ -89,7 +92,7 @@ for TARGET in $TARGETS; do
 	  make -j"$JOBS" MAKEINFO=true all-binutils
 	  make MAKEINFO=true install-binutils )
 	( cd "$GDB"
-	  [ -f Makefile ] || "$SRC/configure" "${COMMON[@]}" "${MPFR_OPT[@]}" --disable-binutils \
+	  [ -f Makefile ] || "$SRC/configure" "${COMMON[@]}" "${MPFR_OPT[@]}" "${READLINE_OPT[@]}" --disable-binutils \
 		--without-python --without-guile --disable-source-highlight --without-debuginfod \
 		--without-babeltrace --with-expat MAKEINFO=true
 	  make -j"$JOBS" MAKEINFO=true all-gdb
