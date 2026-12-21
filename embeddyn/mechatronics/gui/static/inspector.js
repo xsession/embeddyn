@@ -162,12 +162,27 @@ function systemTree(system) {
   ];
 }
 
-/** The part in the Component builder (Alt+7): a part saved there opens as itself, any other as a new part with its pins. */
+// A placed board made in the board editor (its board.yaml in a board folder): the editor opens it as it is
+const editableBoard = (board) => Boolean(board && state.partsById[`devboard_${board}`]?.board_file);
+async function editBoard(board, node) {
+  const { openBoardEditor } = await import('./boardbuilder.js');
+  await openBoardEditor(board, { node });
+}
+const boardButton = (board, node) => h('button', { title: 'Open this board in the board editor as it is: add, wire or move its parts; saving updates it here', onclick: () => editBoard(board, node) }, 'Edit the board');
+
+/** The part in the editor it was made in: a board, emulation, actuator or display module opens in its own editor as
+ * it is; any other part in the Component builder (Alt+7), where a part saved there opens as itself and any other
+ * becomes a new part with its pins. */
 function openInBuilder(node) {
+  const options = node.spec?.options || {}, editor = (name, id) => document.dispatchEvent(new CustomEvent(name, { detail: { id } }));
+  if (editableBoard(options.board)) return editBoard(options.board, node.id);
+  if (options.emulation) return editor('emulation-editor', options.emulation);
+  if (node.part?.startsWith('actuatormod_')) return editor('actuator-editor', node.part.slice('actuatormod_'.length));
+  if (node.part?.startsWith('displaymod_')) return editor('display-editor', node.settings?.module || node.part.slice('displaymod_'.length));
   document.querySelector('#workspace-bar [data-ws="builder"], [data-ws="builder"]')?.click();
   document.dispatchEvent(new CustomEvent('builder:node', { detail: node }));
 }
-const builderButton = (node) => h('button', { title: 'Open this part in the Component builder: its pins, parameters and equations', onclick: () => openInBuilder(node) }, 'Component builder…');
+const builderButton = (node) => editableBoard(node.spec?.options?.board) ? '' : h('button', { title: 'Open this part in the Component builder: its pins, parameters and equations', onclick: () => openInBuilder(node) }, 'Component builder…');
 
 function partOfModel(model) {
   return state.parts.find((p) => p.kind === 'instance' && p.template?.model === model);
@@ -203,6 +218,7 @@ function instancePanel(node) {
       h('button', { title: 'Open it in the actuator designer: its values, its test run, its wires', onclick: () => document.dispatchEvent(new CustomEvent('actuator-editor', { detail: { id: node.part.slice('actuatormod_'.length) } })) }, 'Edit the actuator')) : '',
     spec.options?.emulation ? h('div', { class: 'btn-row' },                         // an emulation of the assigner (parts.py)
       h('button', { title: 'Open it in the emulation assigner: its platform, firmware and signals', onclick: () => document.dispatchEvent(new CustomEvent('emulation-editor', { detail: { id: spec.options.emulation } })) }, 'Edit the emulation')) : '',
+    editableBoard(options.board) ? h('div', { class: 'btn-row' }, boardButton(options.board, node.id)) : '',   // a board of the board editor
     field('label', input(node.label, (v) => { node.label = v || node.id; markDirty(); })),
     field('domain', (() => {
       const s = h('select', {}, ['firmware', 'electrical', 'mechanical', 'thermal', 'environment'].map((d) => h('option', { selected: d === spec.domain }, d)));
@@ -385,6 +401,10 @@ function gadgetPanel(node) {
         onclick: async () => { const { openBoardEditor } = await import('./boardbuilder.js'); openBoardEditor('', { add: `display:${module}`, screen: node.id }); } }, 'Put on a board…'),
       h('button', { title: 'Open the module in the display editor', onclick: () => document.dispatchEvent(new CustomEvent('display-editor', { detail: { id: module } })) }, 'Edit the module')));
     if (!node.ports[0]?.signal) body.append(h('div', { class: 'note' }, 'Not on a board yet: it shows nothing until a board drives it.'));
+  }
+  if (node.part === 'board_panel' && editableBoard(node.settings.board)) {     // the picture of a placed board
+    const owner = state.graph.nodes.find((n) => n.spec?.options?.board === node.settings.board && node.id.startsWith(`${n.id}_`));
+    body.append(h('div', { class: 'btn-row' }, boardButton(node.settings.board, owner?.id || '')));
   }
   for (const port of node.ports) {
     if (node.kind === 'source') {

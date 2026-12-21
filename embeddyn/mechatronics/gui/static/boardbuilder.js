@@ -65,10 +65,12 @@ function close() { $('board-editor').classList.add('hidden'); }
 
 // `add`: a part kind put on the board as soon as one is open (the display editor's "Put on a board…")
 // `screen`: the schematic node of that display module, which then shows the frames of the placed board
-export async function openBoardEditor(id = '', { add = '', screen = '' } = {}) {
+// `node`: the placed board this was opened from (inspector "Edit the board"): saving updates it instead of adding one
+export async function openBoardEditor(id = '', { add = '', screen = '', node = '' } = {}) {
   build();
   b.pending = add;
   b.screen = add ? screen : '';
+  b.node = id ? node : '';
   $('board-editor').classList.remove('hidden');
   $('board-editor').tabIndex = -1;
   $('board-editor').focus();
@@ -81,6 +83,7 @@ export async function openBoardEditor(id = '', { add = '', screen = '' } = {}) {
 // -- where a board comes from -----------------------------------------------------------------------------------------
 function start() {
   b.board = null;
+  b.node = '';
   for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = true;
   $('be-title').textContent = 'Bring a board into the Lab';
   const pending = b.pending && kindOf(b.pending);
@@ -176,6 +179,8 @@ async function edit(found, dirty) {
     dirty, photo: true, answers: null, documents: found.documents || (found.board.documents || []).map((d) => ({ ...d, href: d.url })), solid: null });
   b.board.parts ||= [];
   for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = false;
+  $('be-title').textContent = `Board: ${b.board.name || b.board.id}`;
+  $('be-insert').textContent = placedFrom() ? 'Save and update the schematic' : 'Save and add to the schematic';
   $('be-body').replaceChildren(h('div', { class: 'be-edit' },
     h('div', { class: 'be-side' }, h('div', { id: 'be-board' }), h('div', { id: 'be-list' }), h('div', { id: 'be-docs' })),
     h('div', { class: 'be-main' }, h('div', { id: 'be-tools' }), h('div', { id: 'be-canvas' }), h('div', { id: 'be-findings' })),
@@ -300,7 +305,12 @@ function addKind(id) {
   let n = 1;
   while (partOf(`${base}${n}`)) n++;
   const part = { id: `${base}${n}`, kind: id, label: `${kind.title.split(/[,(]/)[0].trim()} ${n}` };
-  if (!kind.offboard) { const [w, hh] = b.board.size || [80, 50]; part.at = [Math.round(w / 2), Math.round(hh / 2)]; part.placed = true; }
+  if (!kind.offboard) {                                  // the middle, or the next free place from it: not on top of another part
+    const [w, hh] = b.board.size || [80, 50], taken = (x, y) => b.board.parts.some((p) => p.at && Math.abs(p.at[0] - x) < 5 && Math.abs(p.at[1] - y) < 5);
+    let [x, y] = [Math.round(w / 2), Math.round(hh / 2)];
+    for (let k = 0; k < 200 && taken(x, y); k++) { x += 6; if (x > w - 3) { x = 4; y = y + 6 > hh - 3 ? 4 : y + 6; } }
+    part.at = [x, y]; part.placed = true;
+  }
   b.board.parts.push(part);
   b.selected = part.id;
   changed();
@@ -538,10 +548,17 @@ async function check() {
   b.result = null;
 }
 
+// the placed board the editor was opened from, while it is still on the schematic
+const placedFrom = () => (b.node && lab.graph?.nodes.find((n) => n.id === b.node)) || null;
+
 async function save(insert) {
   try {
-    const known = lab.partsById?.[`devboard_${b.board.id}`];
-    if (insert && !b.dirty && b.folder && known) return await place(known.id);      // nothing to save
+    const known = lab.partsById?.[`devboard_${b.board.id}`], from = placedFrom();
+    if (insert && !b.dirty && b.folder && known) {                                   // nothing to save
+      if (from) { close(); lab.selection = { type: 'node', id: from.id }; emit('selection'); return; }
+      return await place(known.id);
+    }
+    const before = b.loadedId;
     const body = { board: tidy(), files: b.files, folder: b.folder, library: b.library, replace: b.loadedId === b.board.id };
     let done;
     try { done = await api('board/save', body); } catch (error) {
@@ -551,11 +568,49 @@ async function save(insert) {
     lab.parts = done.parts;
     document.dispatchEvent(new CustomEvent('parts-changed'));
     Object.assign(b, { dirty: false, folder: done.folder, loadedId: b.board.id });
-    toast(`Saved in ${done.folder}`);
+    const updated = await refreshPlaced([...new Set([before, b.board.id].filter(Boolean))], done.id);
+    toast(`Saved in ${done.folder}${updated.length ? `; ${updated.join(', ')} on the schematic ${updated.length > 1 ? 'are' : 'is'} updated` : ''}`);
     if (!insert) return;
     if (!lab.graph) { toast('Saved. Open or create a project, then drag the board from "Dev boards".'); return close(); }
+    if (from && placedFrom()) { close(); lab.selection = { type: 'node', id: from.id }; emit('selection'); return; }
     await place(done.id);
   } catch (error) { toast(error.message, true); }
+}
+
+// What the board itself decides in a placed board's options; the rest (its firmware, port, variables…) the user set.
+const FROM_BOARD = new Set(['backend', 'launch', 'machine', 'script', 'board', 'inline_bindings', 'uarts', 'displays', 'speakers', 'microphones', 'can', 'fpga']);
+
+// The boards of the schematic made from this board take its saved parts: their pins, and the LEDs, buttons and
+// monitors beside them (a new part gets its companion, a removed one loses it). Their place, wires and firmware stay.
+async function refreshPlaced(ids, partId) {
+  const graph = lab.graph;
+  if (!graph) return [];
+  const nodes = graph.nodes.filter((n) => n.kind === 'instance' && ids.includes(n.spec?.options?.board));
+  if (!nodes.length) return [];
+  const { deleteNode, regraph } = await import('./ops.js');
+  const done = [];
+  for (const node of nodes) {
+    let made;
+    try { made = await api('instantiate', { part: partId, id: node.id, root: graph.root, signals: graph.signals }); } catch (error) { toast(`${node.id}: ${error.message}`, true); continue; }
+    const before = node.spec?.options || {}, options = { ...made.node.spec.options };
+    for (const [key, value] of Object.entries(before)) if (!FROM_BOARD.has(key) && !(key === 'firmware' && !value)) options[key] = value;
+    const wired = Object.fromEntries((node.ports || []).filter((p) => p.signal).map((p) => [p.name, p.signal]));
+    node.spec = { ...node.spec, ...made.node.spec, options };
+    node.ports = made.node.ports.map((p) => (wired[p.name] ? { ...p, signal: wired[p.name] } : p));
+    for (const [name, signal] of Object.entries(made.signals || {})) graph.signals[name] ||= signal;
+    const fresh = new Set(Object.keys(made.signals || {})), companions = made.companions || [], kept = new Set(companions.map((c) => c.id));
+    for (const { dx = 0, dy = 0, ...companion } of companions) {
+      const old = graph.nodes.find((n) => n.id === companion.id);
+      if (old) Object.assign(old, { ports: companion.ports, settings: { ...companion.settings, ...(old.settings || {}) }, ...(companion.channels ? { channels: companion.channels } : {}) });
+      else graph.nodes.push({ ...companion, x: node.x + dx, y: node.y + dy });
+    }
+    const gone = (n) => n.id.startsWith(`${node.id}_`) && !kept.has(n.id) && (n.ports || []).some((p) => p.signal)
+      && (n.ports || []).every((p) => !p.signal || (p.signal.startsWith(`${node.id}.`) && !fresh.has(p.signal)));
+    for (const old of graph.nodes.filter(gone)) deleteNode(old.id);
+    done.push(node.id);
+  }
+  await regraph();
+  return done;
 }
 
 async function place(partId) {
