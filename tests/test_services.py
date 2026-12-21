@@ -179,3 +179,16 @@ def test_the_installers_offer_the_catalog():
     workflow = (ROOT / ".github" / "workflows" / "services.yml").read_text(encoding="utf-8")
     built = set(__import__("re").findall(r"name: ([a-z-]+)[,}]", workflow)) | {"node", "arm-gcc", "fpga-tools", "ngspice"}
     assert {s.name for s in services.CATALOG} <= built                # every service has a job that builds it
+
+
+@pytest.mark.parametrize(("platform", "entries"), [
+    ("windows-x86_64", ["bin", "lib"]),
+    ("linux-x86_64", ["bin"]),
+])
+def test_fpga_suite_search_path(tmp_path, monkeypatch, platform, entries):
+    for directory in ("bin", "lib"):
+        (tmp_path / directory).mkdir()
+    monkeypatch.setattr(services, "platform_tag", lambda: platform)
+    values, folders = services.environment({"fpga-tools": {"folder": str(tmp_path)}})
+    assert values["OSS_CAD_SUITE_ROOT"] == str(tmp_path)
+    assert folders == [str(tmp_path / entry) for entry in entries]

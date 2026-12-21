@@ -50,6 +50,10 @@ class Service:
     needs: tuple[str, ...] = ()                               # other services it runs on
     recommended: bool = True                                  # ticked by default in the installers
     platforms: tuple[str, ...] = ("linux-x86_64", "windows-x86_64")
+    windows_path: tuple[str, ...] = ()
+
+    def path_entries(self, platform: str) -> tuple[str, ...]:
+        return self.path + self.windows_path if platform.startswith("windows") else self.path
 
 
 # paths in the catalog are written once for both platforms; expand() fills these in for one of them
@@ -90,7 +94,7 @@ CATALOG: tuple[Service, ...] = (
             {"SOLIDCRAFT_APP": "bin/solidcraft{exe}", "SOLIDCRAFT_CLI": "bin/solidcraft-cli{exe}",
              "SOLIDCRAFT_CFD_SOLVE": "bin/cfd-solve{exe}"}, recommended=False),
     Service("fpga-tools", "OSS CAD Suite", "Yosys, nextpnr and the FPGA build flow (about 1.5 GB unpacked)",
-            {"OSS_CAD_SUITE_ROOT": "."}, ("bin",), recommended=False),
+            {"OSS_CAD_SUITE_ROOT": "."}, ("bin",), recommended=False, windows_path=("lib",)),
 )
 BY_NAME = {s.name: s for s in CATALOG}
 
@@ -372,7 +376,7 @@ def environment(found: dict[str, dict] | None = None) -> tuple[dict[str, str], l
             path = (folder / expand(relative)).resolve() if relative != "." else folder.resolve()
             if path.exists():
                 values.setdefault(variable, str(path))
-        for relative in service.path:
+        for relative in service.path_entries(platform_tag()):
             path = folder / expand(relative)
             if path.is_dir():
                 folders.append(str(path.resolve()))

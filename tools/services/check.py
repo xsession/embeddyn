@@ -38,7 +38,7 @@ def main() -> int:
     if not found:
         print("no services installed", file=sys.stderr)
         return 1
-    values, folders = services.environment(found)
+    values, _ = services.environment(found)
     failed = []
     for service in services.CATALOG:
         if service.name not in found:
@@ -58,13 +58,19 @@ def main() -> int:
             print(f"{'ok  ' if ok else 'FAIL'} {service.name}: {variable} {' '.join(args)}: {output.strip().splitlines()[:1]}")
             if not ok:
                 failed.append(f"{service.name}: {variable}")
-        env = {**os.environ, "PATH": os.pathsep.join([*folders, os.environ.get("PATH", "")])}
+        # Prefer this tool's own DLLs over DLLs shipped by other toolchains.
+        _, folders = services.environment({service.name: found[service.name]})
+        env = {**os.environ, **values, "PATH": os.pathsep.join([*folders, os.environ.get("PATH", "")])}
         for program, args in ON_PATH.get(service.name, []):
             try:
-                executable = shutil.which(program, path=env["PATH"]) or program   # Windows looks in our PATH, not env's
+                executable = shutil.which(program, path=os.pathsep.join(folders))
+                if not executable:
+                    raise FileNotFoundError(f"{program} missing from {folders}")
                 result = subprocess.run([executable, *args], capture_output=True, text=True, timeout=120, env=env)
                 ok = result.returncode == 0
                 output = result.stdout + result.stderr
+                if not ok:
+                    output = f"{executable} exited {result.returncode} (0x{result.returncode & 0xffffffff:08X})\n{output}"
             except OSError as error:
                 ok, output = False, str(error)
             print(f"{'ok  ' if ok else 'FAIL'} {service.name}: {program}: {output.strip().splitlines()[:1]}")

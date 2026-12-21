@@ -1,0 +1,133 @@
+From 4789359758855be06d7685542377bc21ae593514 Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Mon, 21 Dec 2026 11:21:56 +0000
+Subject: [PATCH] Use the bundled Windows OSS CAD Suite DLLs for Yosys
+
+---
+ embeddyn/mechatronics/fpga/__init__.py |  4 +++-
+ embeddyn/services.py                   |  8 ++++++--
+ tests/test_services.py                 | 13 +++++++++++++
+ tools/services/check.py                | 12 +++++++++---
+ tools/services/pack.py                 |  2 +-
+ 5 files changed, 32 insertions(+), 7 deletions(-)
+
+diff --git a/embeddyn/mechatronics/fpga/__init__.py b/embeddyn/mechatronics/fpga/__init__.py
+index 163791a..cf3a573 100644
+--- a/embeddyn/mechatronics/fpga/__init__.py
++++ b/embeddyn/mechatronics/fpga/__init__.py
+@@ -286,7 +286,9 @@ def _environment() -> dict[str, str]:
+     env = dict(os.environ)
+     suite = os.environ.get("OSS_CAD_SUITE_ROOT")
+     if suite:
+-        env["PATH"] = str(Path(suite) / "bin") + os.pathsep + env.get("PATH", "")
++        from embeddyn.services import BY_NAME, platform_tag
++        entries = BY_NAME["fpga-tools"].path_entries(platform_tag())
++        env["PATH"] = os.pathsep.join([*(str(Path(suite) / entry) for entry in entries), env.get("PATH", "")])
+     return env
+ 
+ 
+diff --git a/embeddyn/services.py b/embeddyn/services.py
+index a87b9d2..8e5de6c 100644
+--- a/embeddyn/services.py
++++ b/embeddyn/services.py
+@@ -50,6 +50,10 @@ class Service:
+     needs: tuple[str, ...] = ()                               # other services it runs on
+     recommended: bool = True                                  # ticked by default in the installers
+     platforms: tuple[str, ...] = ("linux-x86_64", "windows-x86_64")
++    windows_path: tuple[str, ...] = ()
++
++    def path_entries(self, platform: str) -> tuple[str, ...]:
++        return self.path + self.windows_path if platform.startswith("windows") else self.path
+ 
+ 
+ # paths in the catalog are written once for both platforms; expand() fills these in for one of them
+@@ -90,7 +94,7 @@ CATALOG: tuple[Service, ...] = (
+             {"SOLIDCRAFT_APP": "bin/solidcraft{exe}", "SOLIDCRAFT_CLI": "bin/solidcraft-cli{exe}",
+              "SOLIDCRAFT_CFD_SOLVE": "bin/cfd-solve{exe}"}, recommended=False),
+     Service("fpga-tools", "OSS CAD Suite", "Yosys, nextpnr and the FPGA build flow (about 1.5 GB unpacked)",
+-            {"OSS_CAD_SUITE_ROOT": "."}, ("bin",), recommended=False),
++            {"OSS_CAD_SUITE_ROOT": "."}, ("bin",), recommended=False, windows_path=("lib",)),
+ )
+ BY_NAME = {s.name: s for s in CATALOG}
+ 
+@@ -372,7 +376,7 @@ def environment(found: dict[str, dict] | None = None) -> tuple[dict[str, str], l
+             path = (folder / expand(relative)).resolve() if relative != "." else folder.resolve()
+             if path.exists():
+                 values.setdefault(variable, str(path))
+-        for relative in service.path:
++        for relative in service.path_entries(platform_tag()):
+             path = folder / expand(relative)
+             if path.is_dir():
+                 folders.append(str(path.resolve()))
+diff --git a/tests/test_services.py b/tests/test_services.py
+index 200fd9a..c7dd1a8 100644
+--- a/tests/test_services.py
++++ b/tests/test_services.py
+@@ -179,3 +179,16 @@ def test_the_installers_offer_the_catalog():
+     workflow = (ROOT / ".github" / "workflows" / "services.yml").read_text(encoding="utf-8")
+     built = set(__import__("re").findall(r"name: ([a-z-]+)[,}]", workflow)) | {"node", "arm-gcc", "fpga-tools", "ngspice"}
+     assert {s.name for s in services.CATALOG} <= built                # every service has a job that builds it
++
++
++@pytest.mark.parametrize(("platform", "entries"), [
++    ("windows-x86_64", ["bin", "lib"]),
++    ("linux-x86_64", ["bin"]),
++])
++def test_fpga_suite_search_path(tmp_path, monkeypatch, platform, entries):
++    for directory in ("bin", "lib"):
++        (tmp_path / directory).mkdir()
++    monkeypatch.setattr(services, "platform_tag", lambda: platform)
++    values, folders = services.environment({"fpga-tools": {"folder": str(tmp_path)}})
++    assert values["OSS_CAD_SUITE_ROOT"] == str(tmp_path)
++    assert folders == [str(tmp_path / entry) for entry in entries]
+diff --git a/tools/services/check.py b/tools/services/check.py
+index 6dabe36..2a5c168 100644
+--- a/tools/services/check.py
++++ b/tools/services/check.py
+@@ -38,7 +38,7 @@ def main() -> int:
+     if not found:
+         print("no services installed", file=sys.stderr)
+         return 1
+-    values, folders = services.environment(found)
++    values, _ = services.environment(found)
+     failed = []
+     for service in services.CATALOG:
+         if service.name not in found:
+@@ -58,13 +58,19 @@ def main() -> int:
+             print(f"{'ok  ' if ok else 'FAIL'} {service.name}: {variable} {' '.join(args)}: {output.strip().splitlines()[:1]}")
+             if not ok:
+                 failed.append(f"{service.name}: {variable}")
+-        env = {**os.environ, "PATH": os.pathsep.join([*folders, os.environ.get("PATH", "")])}
++        # Prefer this tool's own DLLs over DLLs shipped by other toolchains.
++        _, folders = services.environment({service.name: found[service.name]})
++        env = {**os.environ, **values, "PATH": os.pathsep.join([*folders, os.environ.get("PATH", "")])}
+         for program, args in ON_PATH.get(service.name, []):
+             try:
+-                executable = shutil.which(program, path=env["PATH"]) or program   # Windows looks in our PATH, not env's
++                executable = shutil.which(program, path=os.pathsep.join(folders))
++                if not executable:
++                    raise FileNotFoundError(f"{program} missing from {folders}")
+                 result = subprocess.run([executable, *args], capture_output=True, text=True, timeout=120, env=env)
+                 ok = result.returncode == 0
+                 output = result.stdout + result.stderr
++                if not ok:
++                    output = f"{executable} exited {result.returncode} (0x{result.returncode & 0xffffffff:08X})\n{output}"
+             except OSError as error:
+                 ok, output = False, str(error)
+             print(f"{'ok  ' if ok else 'FAIL'} {service.name}: {program}: {output.strip().splitlines()[:1]}")
+diff --git a/tools/services/pack.py b/tools/services/pack.py
+index 65090b1..08a654d 100644
+--- a/tools/services/pack.py
++++ b/tools/services/pack.py
+@@ -47,7 +47,7 @@ def expected(name: str, platform: str) -> list[str]:
+     """The paths the catalog promises for this service on this platform."""
+     service = services.BY_NAME[name]
+     paths = [services.expand(relative, platform) for relative in service.env.values() if relative != "."]
+-    paths += [services.expand(p, platform) for p in service.path]
++    paths += [services.expand(p, platform) for p in service.path_entries(platform)]
+     paths += [services.expand(m, platform) for m in MARKERS.get(name, [])]
+     return [p for p in paths if p != "."]
+ 
+-- 
+2.56.1
+

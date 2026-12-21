@@ -286,7 +286,9 @@ def _environment() -> dict[str, str]:
     env = dict(os.environ)
     suite = os.environ.get("OSS_CAD_SUITE_ROOT")
     if suite:
-        env["PATH"] = str(Path(suite) / "bin") + os.pathsep + env.get("PATH", "")
+        from embeddyn.services import BY_NAME, platform_tag
+        entries = BY_NAME["fpga-tools"].path_entries(platform_tag())
+        env["PATH"] = os.pathsep.join([*(str(Path(suite) / entry) for entry in entries), env.get("PATH", "")])
     return env
 
 

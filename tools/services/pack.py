@@ -47,7 +47,7 @@ def expected(name: str, platform: str) -> list[str]:
     """The paths the catalog promises for this service on this platform."""
     service = services.BY_NAME[name]
     paths = [services.expand(relative, platform) for relative in service.env.values() if relative != "."]
-    paths += [services.expand(p, platform) for p in service.path]
+    paths += [services.expand(p, platform) for p in service.path_entries(platform)]
     paths += [services.expand(m, platform) for m in MARKERS.get(name, [])]
     return [p for p in paths if p != "."]
 
