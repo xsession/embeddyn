@@ -2,7 +2,7 @@
   "name": "embeddyn-vscode",
   "displayName": "Embeddyn Lab",
   "description": "Open and control embeddyn Lab projects inside VS Code.",
-  "version": "0.0.3",
+  "version": "0.0.5",
   "publisher": "embeddyn",
   "license": "Apache-2.0",
   "icon": "media/icon.png",
