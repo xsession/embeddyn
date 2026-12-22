@@ -41,6 +41,7 @@ is kept with its picture, documents and 3-D model and says that its firmware can
 Where the manual's layout figure is one flat picture, its names are read with the `tesseract` program and its lines are followed
 in the pixels. That is a little less exact than a figure with real text and lines: a part may be a few millimetres off, and is dragged
 to its place in the editor. Manuals and photos need a few more packages (`pip install 'embeddyn[boards]'`).
+The installers bring them; an installation made before 2026-12-22 gets them by running the installer again.
 
 ### Datasheets
 
@@ -81,6 +82,9 @@ package. It is just as live: LEDs glow through their lens, buttons go down, disp
 
 1. **Board** (left): name, microcontroller, size in millimetres. *Renode model* is what emulates the chip. When Renode
    does not have it, pick the closest relative.
+   A **photo** becomes the background: a rectangular board is straightened, a round one is cut at its edge and not turned.
+   When no board stands out in it, or the packages for photos are missing, the picture is used as it is: then take one
+   that is a straight view from above and cut at the board's edge.
 2. **Parts**: *＋ Add a part…*, then give it its pins. Drag it to its place; arrow keys move it by 1 mm, with Shift by
    0.1 mm. Parts without a place of their own (a servo, a motor) sit beside the board.
 3. The list below the picture says what is missing. A dashed red part is only drawn: it has no pin yet, or a wrong one.

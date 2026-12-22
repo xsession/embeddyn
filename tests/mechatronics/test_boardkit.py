@@ -277,6 +277,44 @@ def test_photo_is_straightened(tmp_path):
     assert abs(got - np.asarray(flat.convert("L"), int)).mean() < 3
 
 
+def test_a_round_board_is_cut_at_its_edge(tmp_path):
+    np, image = pytest.importorskip("numpy"), pytest.importorskip("PIL.Image")
+    pytest.importorskip("scipy")
+    from PIL import ImageDraw
+    desk = image.new("RGB", (900, 700), (205, 200, 195))
+    draw = ImageDraw.Draw(desk)
+    draw.ellipse((200, 100, 700, 600), fill=(25, 110, 60))
+    draw.rectangle((430, 130, 470, 170), fill=(240, 240, 240))           # a part at twelve o'clock stays there
+    desk.save(tmp_path / "round.png")
+    made = importers.straighten_photo(tmp_path / "round.png", tmp_path / "out.jpg", 50, 50)
+    assert made["size"] == [50, 50] and any("no four corners" in n for n in made["notes"])
+    got = np.asarray(image.open(tmp_path / "out.jpg").convert("L").resize((500, 500)), int)
+    want = np.asarray(desk.crop((200, 100, 700, 600)).convert("L"), int)
+    assert abs(got - want).mean() < 4
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_a_photo_that_cannot_be_straightened_is_used_as_it_is(tmp_path, monkeypatch, missing):
+    import base64, sys
+    from embeddyn.mechatronics.gui import boards
+    if missing:                                            # an installation without the photo packages
+        for name in [n for n in sys.modules if n.startswith("embeddyn.mechatronics.importer.pcb_photo")]:
+            monkeypatch.delitem(sys.modules, name)
+        monkeypatch.delattr("embeddyn.mechatronics.importer.pcb_photo", raising=False)
+        monkeypatch.setitem(sys.modules, "PIL", None)
+        content = b"any picture"
+    else:                                                  # nothing in it has the colour of a board
+        image = pytest.importorskip("PIL.Image")
+        pytest.importorskip("scipy")
+        image.new("RGB", (60, 40), (128, 128, 128)).save(tmp_path / "grey.png")
+        content = (tmp_path / "grey.png").read_bytes()
+    made = boards.photo({"name": "top.PNG", "data": base64.b64encode(content).decode(), "width": 50, "height": 50})
+    assert made["name"] == "photo.png" and Path(made["file"]).read_bytes() == content
+    assert ("embeddyn[boards]" in made["notes"][0]) == missing
+    with pytest.raises(ValueError, match="has to be"):
+        boards.photo({"name": "top.txt", "data": base64.b64encode(b"x").decode(), "straight": True})
+
+
 # --- the Lab's editor -------------------------------------------------------------------------------------------------
 
 def test_editor_previews_saves_and_opens_a_board(tree):

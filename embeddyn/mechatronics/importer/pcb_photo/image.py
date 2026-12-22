@@ -145,6 +145,19 @@ def quad_corners(region: np.ndarray) -> np.ndarray:
     return np.roll(quad, -start, axis=0)
 
 
+def _four_corners(region: np.ndarray, quad: np.ndarray) -> bool:
+    """Whether the quadrilateral holds the board. A round one sticks out of it on all sides (by 57 %)."""
+    x, y = quad[:, 0], quad[:, 1]
+    return bool(region.sum() < 1.2 * 0.5 * abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+
+
+def _frame(region: np.ndarray) -> np.ndarray:
+    """The corners (tl, tr, br, bl) of the upright rectangle round the region."""
+    ys, xs = np.nonzero(region)
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    return np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dtype=float)
+
+
 def homography(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
     """3x3 H with dst ~ H @ src (four or more point pairs)."""
     rows = []
@@ -180,13 +193,17 @@ def straighten(path: Path, side: str = "top", board_mm: tuple[float, float] | No
     work_scale = 1600 / max(rgb.shape[:2])
     small = load(path, 1600) if work_scale < 1 else rgb
     region, hue = board_region(small)
-    corners = quad_corners(region) / (work_scale if work_scale < 1 else 1.0)
+    corners = quad_corners(region)
+    square = not _four_corners(region, corners)
+    if square:
+        corners = _frame(region)
+    corners = corners / (work_scale if work_scale < 1 else 1.0)
     top_w = np.linalg.norm(corners[1] - corners[0])
     bot_w = np.linalg.norm(corners[2] - corners[3])
     left_h = np.linalg.norm(corners[3] - corners[0])
     right_h = np.linalg.norm(corners[2] - corners[1])
     w_px, h_px = max(top_w, bot_w), max(left_h, right_h)
-    notes = []
+    notes = ["the board has no four corners: cut at its edge, not turned or straightened"] if square else []
     if board_mm:
         width_mm, height_mm = board_mm
         if (w_px > h_px) != (width_mm > height_mm) and abs(width_mm - height_mm) > 1:

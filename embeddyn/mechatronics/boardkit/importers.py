@@ -903,7 +903,7 @@ def straighten_photo(photo: Path, output: Path, width: float = 0.0, height: floa
     try:
         from ..importer.pcb_photo import image
     except ImportError:
-        raise BoardError("straightening a photo needs numpy and Pillow: pip install 'embeddyn[boards]'") from None
+        raise BoardError("straightening a photo needs numpy, Pillow and SciPy: pip install 'embeddyn[boards]'") from None
     board = (width, height) if width and height else None
     made = image.straighten(Path(photo), "top", board, px_per_mm=12.0)
     rgb = made.rgb

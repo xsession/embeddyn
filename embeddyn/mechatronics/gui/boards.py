@@ -145,16 +145,26 @@ def datasheets(body: dict[str, Any]) -> dict[str, Any]:
 
 
 def photo(body: dict[str, Any]) -> dict[str, Any]:
-    """A photo of the board, straightened: {file, size, notes}."""
+    """A photo of the board, straightened when that is possible, else as it is: {name, file, size, notes}."""
     source = _upload(body) or _path(body.get("path") or "")
     if not source.is_file():
         raise ValueError("choose a photo of the board")
     output = Path(tempfile.mkdtemp(dir=_folder())) / "photo.jpg"
     if body.get("straight"):                               # it already is a straight top view
-        shutil.copyfile(source, output)
-        return {"file": str(output), "notes": []}
-    made = importers.straighten_photo(source, output, float(body.get("width") or 0), float(body.get("height") or 0))
-    return {"file": str(output), **made}
+        return _photo_as_is(source, output, [])
+    try:
+        made = importers.straighten_photo(source, output, float(body.get("width") or 0), float(body.get("height") or 0))
+    except ValueError as error:                            # its packages are missing, or no board stands out in it
+        return _photo_as_is(source, output, [f"the photo is used as it is, so it should be a straight view from above, cut at the board's edge ({error})"])
+    return {"name": output.name, "file": str(output), **made}
+
+
+def _photo_as_is(source: Path, output: Path, notes: list[str]) -> dict[str, Any]:
+    if source.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"):
+        raise ValueError(f"{source.name}: the photo has to be a .jpg, .png or .webp")
+    output = output.with_suffix(source.suffix.lower())
+    shutil.copyfile(source, output)
+    return {"name": output.name, "file": str(output), "notes": notes}
 
 
 def _described(body: dict[str, Any]) -> dict[str, Any]:

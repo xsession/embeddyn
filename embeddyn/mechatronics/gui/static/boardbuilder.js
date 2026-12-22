@@ -357,13 +357,18 @@ function outlineHandles(svg) {
 }
 
 async function addPhoto(file) {
-  toast('Straightening the photo…');
+  toast('Reading the photo…');
   try {
-    const [width, height] = b.board.size || [0, 0], sized = b.board.parts.some((p) => p.at) || b.board.outline;
+    const [width, height] = b.board.size || [0, 0];
+    // a size that was entered stays; only the one a new board starts with gives way to the photo's proportions
+    const sized = width && (b.board.parts.some((p) => p.at) || shapeOf(b.board) || width !== 80 || height !== 50);
     const made = await api('board/photo', { name: file.name, data: await base64(file), width: sized ? width : 0, height: sized ? height : 0 });
-    b.board.photo = 'photo.jpg';
-    b.files['photo.jpg'] = made.file;
-    if (made.size && !sized) b.board.size = made.size;
+    b.board.photo = made.name;
+    b.files[made.name] = made.file;
+    if (!sized) {
+      const bitmap = made.size ? null : await createImageBitmap(file);
+      b.board.size = made.size || [80, Math.round(800 * bitmap.height / bitmap.width) / 10];
+    }
     if (made.notes?.length) b.imported = [...b.imported, ...made.notes.map((message) => ({ level: 'info', part: '', message }))];
     changed();
     renderBoard();

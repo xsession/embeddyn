@@ -15,7 +15,8 @@
         ],
         "python_extras": [
           "studio",
-          "pins"
+          "pins",
+          "boards"
         ]
       },
       "full": {
@@ -28,6 +29,7 @@
           "classic",
           "studio",
           "pins",
+          "boards",
           "mechatronics-storage",
           "rf"
         ]
@@ -42,6 +44,7 @@
           "classic",
           "studio",
           "pins",
+          "boards",
           "mechatronics-storage",
           "test",
           "rf"

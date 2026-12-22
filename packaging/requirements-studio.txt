@@ -14,3 +14,6 @@ werkzeug>=3.0
 pdfplumber>=0.10
 requests>=2.31
 pyyaml>=6
+# board photos in the board editor and the scanner: the `boards` extra
+pillow>=10
+scipy>=1.10

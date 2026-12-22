@@ -100,7 +100,7 @@ if (-not (Test-Path $venvPython)) {
   if ($LASTEXITCODE -ne 0) { throw 'creating the virtual environment failed' }
 }
 & $venvPython -m pip install --upgrade pip | Out-Null
-Step 'Installing this checkout (studio + pins)'
+Step 'Installing this checkout (studio + pins + boards)'
 # The build reads git metadata (setuptools-scm, which drops GIT_* variables): trust this checkout for that step even
 # when its folder belongs to another user. Git also reads $XDG_CONFIG_HOME/git/config as global configuration.
 $buildConfig = Join-Path $env:TEMP ("embeddyn-build-" + [guid]::NewGuid())
@@ -108,7 +108,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $buildConfig 'git') | Out-N
 Set-Content -Path (Join-Path $buildConfig 'git\config') -Value "[safe]`n`tdirectory = $($PSScriptRoot -replace '\\', '/')" -Encoding ascii
 $previous = $env:XDG_CONFIG_HOME
 $env:XDG_CONFIG_HOME = $buildConfig
-& $venvPython -m pip install -e "$PSScriptRoot[studio,pins]"
+& $venvPython -m pip install -e "$PSScriptRoot[studio,pins,boards]"
 $env:XDG_CONFIG_HOME = $previous
 Remove-Item -Recurse -Force $buildConfig
 if ($LASTEXITCODE -ne 0) { throw 'pip install failed' }

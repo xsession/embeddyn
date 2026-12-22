@@ -124,7 +124,7 @@ if [ "$source" = "checkout" ]; then
   mkdir -p "$app_home" "$bin_dir"
   [ -x "$venv/bin/python" ] || "$python" -m venv "$venv"
   "$venv/bin/python" -m pip install --upgrade pip >/dev/null
-  step "Installing this checkout (studio + pins)"
+  step "Installing this checkout (studio + pins + boards)"
   # The build reads git metadata (setuptools-scm, which drops GIT_* variables): trust this checkout for that step even
   # when its folder belongs to another user, e.g. an external drive. Git also reads $XDG_CONFIG_HOME/git/config as
   # global configuration, next to ~/.gitconfig; the user's pip settings stay reachable through a link.
@@ -133,7 +133,7 @@ if [ "$source" = "checkout" ]; then
   printf '[safe]\n\tdirectory = %s\n' "$here" > "$build_config/git/config"
   user_config="${XDG_CONFIG_HOME:-$HOME/.config}"
   [ -d "$user_config/pip" ] && ln -s "$user_config/pip" "$build_config/pip"
-  XDG_CONFIG_HOME="$build_config" "$venv/bin/python" -m pip install -e "${here}[studio,pins]" || { rm -rf "$build_config"; exit 1; }
+  XDG_CONFIG_HOME="$build_config" "$venv/bin/python" -m pip install -e "${here}[studio,pins,boards]" || { rm -rf "$build_config"; exit 1; }
   rm -rf "$build_config"
   # the launchers load this user's tool paths (Renode, toolchains: `embeddyn ... devboards user-env`)
   load='e="${XDG_CONFIG_HOME:-$HOME/.config}/embeddyn/env.sh"; [ -f "$e" ] && . "$e"'
