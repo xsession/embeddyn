@@ -119,7 +119,9 @@ PACKAGES = sorted({path.name.split("_", 1)[1].split(".")[0] for path in BRIDGES.
 @pytest.fixture(scope="module")
 def packages(tmp_path_factory):
     bench = Bench(tmp_path_factory.mktemp("packages"), {f"p{k}": [(name, "MT25QL256ABA")] for k, name in enumerate(PACKAGES)})
-    bench.ask(*(f"sysbus.p{k}.p{k}_0 BridgeVersion {2 if name.startswith('xcvu') else 1 + k % 2}" for k, name in enumerate(PACKAGES)))
+    # the Spartan-6 keeps the version it starts with: its bridge files know only the first protocol
+    bench.ask(*(f"sysbus.p{k}.p{k}_0 BridgeVersion {2 if name.startswith('xcvu') else 1 + k % 2}" for k, name in enumerate(PACKAGES)
+                if not name.startswith("xc6s")))
     yield bench
     bench.close()
 
@@ -189,3 +191,39 @@ def test_the_flash_configures_the_fpga_and_a_wrong_file_is_refused(parts, tmp_pa
     done = parts.load("three", *at, "-f", str(design))
     assert done.returncode == 0, (done.stdout + done.stderr)[-1500:]
     assert parts.true("three.three_0 Configured") and parts.number("three.three_0 ConfigurationBytes") > 2_000_000
+
+
+def intel_hex_file(data: bytes) -> str:
+    def record(address: int, kind: int, content: bytes) -> str:
+        body = bytes([len(content), *address.to_bytes(2, "big"), kind]) + content
+        return f":{(body + bytes([-sum(body) & 0xFF])).hex().upper()}\n"
+    lines = []
+    for at in range(0, len(data), 16):
+        if at & 0xFFFF == 0:
+            lines.append(record(0, 4, (at >> 16).to_bytes(2, "big")))
+        lines.append(record(at & 0xFFFF, 0, data[at:at + 16]))
+    return "".join(lines) + record(0, 1, b"")
+
+
+@pytest.mark.parametrize("kind", ["bit", "mcs"])
+def test_a_bit_goes_into_the_fpga_and_a_mcs_through_a_bridge_into_the_flash(kind, tmp_path):
+    from embeddyn.mechatronics import jtag
+    image = (Path(__file__).resolve().parents[2] / "externals/renode/tools/fpga_emulator/FPGA-Emulation-Pilot/cases"
+             / "spartan-chaser/knightrider.bit")
+    if not image.is_file() or not (BRIDGES / "spiOverJtag_xc6slx9tqg144.bit.gz").is_file():
+        pytest.skip("needs the fpga_emulator submodule and the bridge files")
+    sync = bytes.fromhex("aa995566")
+    design = image.read_bytes()
+    design = design[design.index(sync):]
+    if kind == "bit":
+        held = jtag.program(image, "xc6slx9tqg144")
+        assert (held.route, held.bridge) == ("sram", "")
+    else:
+        file = tmp_path / "design.mcs"
+        file.write_text(intel_hex_file(b"\xff" * 16 + design))
+        with pytest.raises(jtag.ProgramError, match="name the flash chip"):
+            jtag.program(file, "xc6slx9tqg144")
+        held = jtag.program(file, "xc6slx9tqg144", "M25P40")
+        assert (held.route, held.bridge) == ("flash", "spiOverJtag_xc6slx9tqg144")
+    loaded = held.configuration[held.configuration.index(sync):]
+    assert len(loaded) > 300_000 and design.startswith(loaded.rstrip(b"\xff\x00")[:300_000])

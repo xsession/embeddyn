@@ -87,7 +87,8 @@ the first one nearest to TDI. The port is open on this computer only.
 A chip takes a file the way the real one does: it checks the part number and the checksums, sets DONE, starts from the
 flash after a reset, and says why it refused (`sysbus.jtag.jtag_0 Problem` in Renode's console). **The design inside the
 file does not run here.** Running a design needs its bitstream decoded, which the
-[FPGA emulator](fpga-emulator.md) does for the families it lists.
+[FPGA emulator](fpga-emulator.md) does for the families it lists. For a
+Spartan-6, [one command](../guides/fpga-mcu-spi.md#a-finished-spartan-6-image-on-a-board) programs a `.bit` or `.mcs` this way and runs what the chip then holds.
 
 | Maker | Detected | Programmed in the tests |
 |---|---|---|

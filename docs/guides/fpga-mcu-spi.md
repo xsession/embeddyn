@@ -204,14 +204,26 @@ not part of any of these models.
 
 ## A finished Spartan-6 image on a board
 
-For a board whose FPGA image exists but whose HDL is not at hand, `embeddyn.mechatronics.fpga.spartan6` decodes the
-image (a `.bit` file or the flat bytes of its flash, plain or compressed) back into the logic it configures and
-compiles that to a library. A `.ucf` file with a `NET name LOC="P100";` line for each used pad gives the pins their names:
+For a board whose FPGA image exists but whose HDL is not at hand, `embeddyn.mechatronics.fpga.spartan6` programs the
+image into an emulated chip, decodes what the chip then holds back into the logic it configures and compiles that to a
+library. A `.ucf` file with a `NET name LOC="P100";` line for each used pad gives the pins their names:
 
 ```bash
 export OSS_CAD_SUITE_ROOT=...  PRJCOMBINE_SPARTAN6=.../spartan6.txt
-python -m embeddyn.mechatronics.fpga.spartan6 image.bin board.ucf out/ --part xc6slx9-tqg144 --clock CLK=20000000
+python -m embeddyn.mechatronics.fpga.spartan6 top.bit board.ucf out/ --part xc6slx9-tqg144 --clock CLK=20000000
+python -m embeddyn.mechatronics.fpga.spartan6 top.mcs board.ucf out/ --part xc6slx9-tqg144 --clock CLK=20000000 --flash M25P40
 ```
+
+The real openFPGALoader does the programming, over an emulated JTAG cable, and the file type decides the route:
+
+| File | Route |
+|---|---|
+| `.bit` | straight into the FPGA's configuration memory; on a real board it is gone with the power |
+| `.mcs` | a bridge design is loaded into the FPGA first; through it the external flash (`--flash`) is erased, written and verified; after the reset the FPGA configures itself from the flash |
+| `.bin` | the plain bytes of a flash, read as they are |
+
+`--direct` reads a `.bit` or `.mcs` without programming anything. A `.mcs` as the `image` of an Artix-7 or Spartan-7
+design takes the same route; name its flash with `"flash"` in the design file.
 
 `out/fpga.so` runs in the `FpgaPins` peripheral, which has as many pins as the image and is wired by name. With a TI
 Concerto (F28M35x) as the microcontroller, in a Renode script:

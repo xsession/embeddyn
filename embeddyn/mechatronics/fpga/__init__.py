@@ -25,8 +25,9 @@ is used (examples/mechatronics/fpga/soft_mcu).
 part's family (Spartan-6: LUT6, CARRY4, FDRE, pad buffers) on the open cell models, so the logic is what the device
 would be built from. ``image`` is the configuration image of an Artix-7 or Spartan-7, decoded back into the logic
 it configures: ``"image": "top.bit", "constraints": "top.xdc"`` names one made by Vivado or the open tools (``hdl``
-may then be left out); without ``image`` the HDL is placed and routed with the open tools first. None has pad or
-routing delays. Spartan-6 has no ``image`` model here,
+may then be left out). A ``.mcs`` is for the flash beside the FPGA: it goes through a bridge design into an emulated
+``"flash": "MT25QL256ABA"``, and what the FPGA loads from there is decoded. Without ``image`` the HDL is placed and
+routed with the open tools first. None has pad or routing delays. Spartan-6 has no ``image`` model here,
 because its place and route needs the vendor tool; a finished image runs through :mod:`.spartan6`.
 
 Build needs Verilator, a C++ compiler and make on the path (``netlist`` also Yosys); the OSS CAD Suite has all but
@@ -89,6 +90,7 @@ class Design:
     path: Path | None = None
     image: Path | None = None       # a bitstream, for the image model
     constraints: Path | None = None     # its pads (.xdc)
+    flash: str = "MT25QL256ABA"         # the flash chip a .mcs image is written to
     uart: dict[str, Any] | None = None      # {"rx": port, "tx": port, "baud": rate}
 
     @property
@@ -179,7 +181,8 @@ def parse(data: dict[str, Any], folder: Path, path: Path | None = None) -> Desig
                  "mode": int(spi.get("mode", 0)), "hz": int(spi.get("hz", 1_000_000))} if spi else None,
             uart={"rx": str(uart["rx"]), "tx": str(uart["tx"]), "baud": int(uart.get("baud", 115200))} if uart else None,
             inputs=_pins(data.get("inputs"), SPI_LANES), outputs=_pins(data.get("outputs"), 1),
-            model=str(data.get("model", "rtl")), path=path, image=beside("image"), constraints=beside("constraints"))
+            model=str(data.get("model", "rtl")), path=path, image=beside("image"), constraints=beside("constraints"),
+            flash=str(data.get("flash", "MT25QL256ABA")))
     except (KeyError, TypeError, ValueError) as error:
         raise FpgaError(f"incomplete FPGA design description: {error!r}") from None
     if not design.spi and not design.uart:
@@ -363,6 +366,14 @@ def _image(design: Design, work: Path, log: Path, timeout: float) -> tuple[list[
         _run([sys.executable, str(home / "tools" / "xc7_flow.py"), *(str(s) for s in design.sources), "--part", part,
               "--top", design.top, "--xdc", str(design.constraints), "-o", str(work / "image")], work, log, max(timeout, 1800))
         image = work / "image" / f"{design.top}.bit"
+    if image.suffix.lower() == ".mcs":                # for the flash: through a bridge design, then the FPGA loads it itself
+        from .. import jtag
+        try:
+            held = jtag.program(image, part.split("-")[0], design.flash, timeout)
+        except jtag.ProgramError as error:
+            raise FpgaError(str(error)) from None
+        image = work / "configuration.bin"
+        image.write_bytes(held.configuration)
     code = ("import sys, json, pathlib; sys.path.insert(0, sys.argv[1]); from xilinx import xray; "
             "s, _, r = xray.build(*map(pathlib.Path, sys.argv[2:5]), sys.argv[5]); "
             "pathlib.Path(sys.argv[4], 'image.json').write_text(json.dumps({'sources': [str(p) for p in s], **r}))")
