@@ -71,7 +71,8 @@ objective:
   - {metric: energy.integral, weight: 0.01}
 constraints:
   - {metric: lift.overshoot, max: 2.0}
-  - {metric: lift.settling_time, max: 0.65}
+  - {metric: lift.settling_time, max: 0.13}
+  - {metric: current.peak, max: 12.0}        # the stall current, A
 ```
 
 ```bash
@@ -83,28 +84,31 @@ Each worker launches its own Renode on a private port with its own log.
 
 | | Firmware defaults | Tuned (Nelder–Mead) |
 |---|---|---|
-| kp / ki / kd | 6 / 3 / 0.15 | 26.7 / 3.33 / 0.53 |
-| settling time | 0.679 s | 0.630 s |
-| overshoot | 0.35 % | 0.013 % |
-| steady-state error | 3.3 mrad | 0.2 mrad |
+| kp / ki / kd | 6 / 3 / 0.15 | 9.35 / 1.0 / 0.163 |
+| settling time | 0.139 s | 0.121 s |
+| overshoot | 0.55 % | 0.01 % |
+| steady-state error | 5 mrad | 0.14 mrad |
+| peak current | 10.7 A | 11.9 A |
 
-Two lessons from this spec, recorded in its comments:
+Two lessons from this spec:
 
-* **Know the physical floor.** 0.63 s is the drive limit: the duty is saturated during the move, so no gains settle faster with this motor and gear. A 0.6 s constraint would have been infeasible.
-* **Don't constrain what tuning cannot change.** The peak current sits at 11.5–11.7 A (stall is 12 A) for any useful gains, because the duty saturates. A peak-current constraint would only add noise.
+* **Constrain what the hardware must not do.** Without the limit on `current.peak` the search is free to brake by reversing the bridge while the arm still turns: kp 26.7, ki 3.33, kd 0.53 settles in 0.126 s and draws 20 A, well over the 12 A the motor takes at standstill. With the limit, the best gains sit right on it.
+* **Check the model before you believe a limit.** This page once said that 0.63 s was as fast as the drive could go. In truth the MuJoCo model clamped the link in its motor housing, and the motor spent 600 J per run on friction that no real joint has. The [design rule check](../guides/design-rules.md) finds such a model (`mechanism.overlap`).
 
 ### Parallel runs and methods on real firmware
 
 | 4 workers | Nelder–Mead (30 counted) | CMA-ES (λ = 8) |
 |---|---|---|
 | runs | 52 | 49 |
-| within 0.1 % of final best after | 36 runs | 12 runs |
-| worker utilisation | 3.0 of 4 | 3.85 of 4 |
-| best objective | 13.7639 | 13.7675 |
+| runs that met every constraint | 25 | 6 |
+| worker utilisation | 2.8 of 4 | 3.7 of 4 |
+| best objective | 0.549 | 0.662 |
+
+Here the simpler method wins: few gains settle fast enough without drawing too much current, and six generations are too few for CMA-ES to learn where they are.
 
 ## Tips
 
 * Start with the method that fits: Nelder–Mead for ≤ 3 parameters, CMA-ES beyond, or when you have many workers.
 * Shorten `duration:` to the window your metrics need; it is the biggest speed-up.
-* Look at the `history` around the optimum: on flat optima (here kp ≳ 15 changes little) choose the most robust point, not the lowest number.
+* Look at the `history` around the optimum: on a flat optimum, or one that sits on a constraint as here, choose a robust point, not the lowest number.
 * Then check the tuned design under component spreads: [Tutorial 8](tolerance.md).

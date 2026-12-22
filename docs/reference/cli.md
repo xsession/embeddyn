@@ -157,6 +157,20 @@ Parse and validate a project file without starting any simulator.
 embeddyn mechatronics validate PROJECT_FILE [OPTIONS]
 ```
 
+## drc
+
+Check a project's connections and collisions against the design rules (its own, yours and the built-in ones).
+See [Check a design against rules](../guides/design-rules.md).
+
+```text
+embeddyn mechatronics drc PROJECT_FILE [OPTIONS]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--fail-on` | `error` | Exit with 1 from this severity on: error, warning, info or never |
+| `--json` |  | The whole result as JSON |
+
 ## runs-list
 
 List recorded runs from the metadata database.

@@ -23,7 +23,7 @@ components: {definitions: {...}, instances: {...}}
 
 ```yaml
 parameters:
-  firmware.kp: 26.7                                   # plain number
+  firmware.kp: 9.35                                   # plain number
   motor.resistance_20c: {value: 2.0, unit: ohm, provenance: [{source: datasheet}]}
 ```
 

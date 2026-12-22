@@ -155,6 +155,7 @@ nav:
       - Write a Python plant: guides/python-plant.md
       - Add an SPI sensor model: guides/spi-device.md
       - Bind firmware variables: guides/firmware-bindings.md
+      - Check a design against rules: guides/design-rules.md
       - Run many simulations in parallel: guides/parallel-runs.md
       - One system across servers and GPUs: guides/cluster.md
       - Build Renode with custom cores: guides/build-renode.md

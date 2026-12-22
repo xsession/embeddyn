@@ -12,6 +12,7 @@ import { editComponent } from './components.js';
 import { designFolder, designRows } from './libraries.js';
 import { askSure, askText, pickPath } from './browse.js';
 import { installSelects } from './selects.js';
+import { check as designCheck, gate as designGate } from './drc.js';
 
 installSelects();
 
@@ -21,7 +22,7 @@ let frameDirty = true;
 let replayTimer = null;
 const WINDOW_LABELS = { schematic: 'Schematic', scene: '3-D model', analysis: 'Analysis' };
 const popouts = new Map();
-const DOCK_PAGES = ['instruments', 'console', 'metrics', 'analyzer'];
+const DOCK_PAGES = ['instruments', 'console', 'drc', 'metrics', 'analyzer'];
 
 function openWindow(view) {
   const existing = popouts.get(view);
@@ -257,7 +258,7 @@ async function run() {
   if (!state.graph) return;
   emit('stop-replay');
   try {
-    if (!(await validate(true))) return;
+    if (!(await validate(true)) || !(await designGate())) return;
     const body = { graph: state.graph, mock: $('opt-mock').checked, realtime: $('opt-realtime').checked, speed: Number($('opt-speed').value) || 1 };
     const info = await api('run', body);
     data.reset(info.names || [], info.units || {});
@@ -415,7 +416,8 @@ function bind() {
   $('btn-save').onclick = () => save(false);
   $('btn-saveas').onclick = () => save(true);
   $('btn-yaml').onclick = showYaml;
-  $('btn-validate').onclick = () => validate();
+  $('btn-validate').onclick = () => { showDock('drc'); designCheck(); };
+  on('show-dock', showDock);
   $('btn-run').onclick = run;
   $('btn-pause').onclick = () => control(state.session?.status === 'paused' ? 'resume' : 'pause');
   $('btn-stop').onclick = () => control('stop');
@@ -459,6 +461,7 @@ function bind() {
     if ((!windowView || windowView === 'schematic') && (e.ctrlKey || e.metaKey) && e.key === 's') {
       e.preventDefault(); if (state.graph) save(false);
     }
+    if (!windowView && e.key === 'F8') { e.preventDefault(); $('btn-validate').click(); }
     if (!windowView && e.key === 'F5') { e.preventDefault(); if (!$('btn-run').disabled) run(); }
     if (e.key === 'Escape') $('modal').classList.add('hidden');
   });

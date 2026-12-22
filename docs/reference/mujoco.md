@@ -64,12 +64,17 @@ which drives a DC motor armature (python, 24 V, 2 Ω, kt = 0.08 N·m/A). The
 motor turns a MuJoCo 0.25 m link with a 0.2 kg payload under gravity through a
 20:1 gear. A Lab slider applies a disturbance torque at the joint.
 
-| Result (kp 6, ki 3) | Value |
+| Result (kp 1.8, ki 0.8) | Value |
 |---|---|
-| 0 → 1.2 rad | rise 0.52 s (duty-saturated, about 2 rad/s), settles in 0.65 s, 0.3 % overshoot |
-| Holding horizontal | joint torque 0.85 N·m = gravity (0.3·0.125 + 0.2·0.25)·9.81 |
+| 0 → 1.2 rad | rise 0.08 s (up to about 14 rad/s), settles in 0.11 s, 4.9 % overshoot: a PI controller has no damping of its own |
+| Holding horizontal | joint torque 0.86 N·m = gravity (0.3·0.125 + 0.2·0.25)·9.81 |
 | −1 N·m disturbance | rejected by the integrator; the motor supplies the extra 1 N·m |
-| Peak current | 11.5 A, under the 12 A stall current |
+| Peak current | 10.5 A, under the 12 A stall current |
+
+The link starts inside the motor housing it turns in, so the model takes the pair out of the contacts
+(`<contact><exclude body1="base" body2="link"/></contact>`). Without that the solver presses the two apart with about
+3 kN, and the friction all but locks the joint. MuJoCo does not say so; the [design rule check](../guides/design-rules.md)
+does (`mechanism.overlap`).
 
 ## With firmware in the loop
 
@@ -90,10 +95,11 @@ closes the same joint through real STM32L476 firmware
 arm). Give the signal the same `initial`, because the firmware reads the
 sensor before MuJoCo's first step.
 
-Result with the firmware's built-in gains: 0 → 1.2 rad settles in 0.68 s
-with 0.35 % overshoot and a 3 mrad error. With the tuned gains the project
+Result with the firmware's built-in gains: 0 → 1.2 rad settles in 0.139 s
+with 0.55 % overshoot and a 5 mrad error. With the tuned gains the project
 now uses (`firmware.kp/ki/kd`, see [TUNING.md](tuning.md#firmware-in-the-loop-the-arm-joint)),
-it settles in 0.63 s, the drive's limit, with 0.2 mrad error. The firmware's encoder angle stays within 2 mrad of MuJoCo, and the
+it settles in 0.121 s with 0.14 mrad error, and the current stays under the motor's 12 A stall current. The firmware's
+encoder angle is MuJoCo's of one step before, within 2 mrad, and the
 duty measured on the pins equals the firmware's duty one step later. 4 s of
 simulation take about 30 s (`tests/mechatronics/test_arm_firmware.py`).
 

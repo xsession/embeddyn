@@ -103,7 +103,7 @@ Results on this machine:
 |------|-------|-----------|------|
 | `tuning/pi-mock.yaml` (dc-motor, 1 s) | kp 0.12, ki 0.8: violates overshoot and settling | kp 2.0 (bound), ki 0.74: feasible | 40 runs, 10 s |
 | `tuning/servo-pi.yaml` (geared servo, 1 s) | kp 0.5, ki 4.0: overshoot 34 % | kp 0.56, ki 1.45: feasible | 30 runs, 50 s |
-| `tuning/arm-firmware.yaml` (STM32L476 firmware in Renode + MuJoCo arm, 3 s) | kp 6, ki 3, kd 0.15: settling 0.68 s violates 0.65 s | kp 26.7, ki 3.33, kd 0.53: feasible | 30 runs, 12 min |
+| `tuning/arm-firmware.yaml` (STM32L476 firmware in Renode + MuJoCo arm, 3 s) | kp 6, ki 3, kd 0.15: settling 0.139 s violates 0.13 s | kp 9.35, ki 1.0, kd 0.163: feasible | 30 runs (52 with 4 workers), 12 min |
 
 ### Firmware in the loop: the arm joint
 
@@ -111,56 +111,43 @@ Results on this machine:
 Each evaluation boots the firmware in Renode and runs it against the MuJoCo
 arm, with the gains written into `arm_cal` in RAM.
 
-| 0 → 1.2 rad step | Built-in gains (6 / 3 / 0.15) | Tuned (26.7 / 3.33 / 0.53) |
+| 0 → 1.2 rad step | Built-in gains (6 / 3 / 0.15) | Tuned (9.35 / 1.0 / 0.163) |
 |---|---|---|
-| Settling time (5 %) | 0.679 s | 0.630 s |
-| Overshoot | 0.35 % | 0.013 % |
-| Steady-state error | 3.3 mrad | 0.2 mrad |
-| ITAE | 0.0971 | 0.0908 |
-| Energy over 3 s | 443 J | 468 J |
+| Settling time (5 %) | 0.139 s | 0.121 s |
+| Overshoot | 0.55 % | 0.01 % |
+| Steady-state error | 5 mrad | 0.14 mrad |
+| ITAE | 0.0063 | 0.0032 |
+| Peak current | 10.7 A | 11.9 A |
+| Energy over 3 s | 18.4 J | 22.6 J |
 
 What the search showed:
 
-* **0.63 s is the drive's limit, not the controller's.** The duty saturates
-  for most of the step, so every gain set that keeps it saturated until the
-  end of the swing settles in 0.63 s. A 0.6 s constraint can't be met with
-  this motor and gear; the spec asks for 0.65 s.
-* Past kp ≈ 15 the objective is flat to 0.5 %. Higher gains mostly buy
-  precision at standstill (steady-state error) and cost energy.
-* Peak current is 11.5 A for any useful gains (duty saturation, stall
-  12 A), so it isn't a useful constraint here.
-* The project now uses the tuned gains. The firmware's built-in defaults are unchanged.
+* **The peak current is what limits the gains.** The stall current is 12 A (24 V / 2 Ω), but a drive that reverses while
+  the arm still turns adds the back-EMF to the supply: kp 26.7, ki 3.33, kd 0.53 settles in 0.126 s and draws 20 A. With
+  `current.peak` at most 12 A the best point sits on that limit.
+* The gains are worth less than they look: the built-in ones are 18 ms slower. What they buy is precision at standstill
+  (steady-state error).
+* The project uses the tuned gains. The firmware's built-in defaults are unchanged.
 
-**In parallel** (`--workers 4`, firmware with the SPI/I²C sensors, 2026-11-24):
-
-| | Value |
-|---|---|
-| Counted evaluations / runs | 30 / 52 (22 speculative), none failed |
-| Wall time | 6.8 min, against about 11.8 min for the 30 counted runs one after another (23.5 s each) |
-| Best | kp 33.3, ki 2.0, kd 0.46 (a counted point): settling 0.630 s, overshoot 0.007 %, objective within 0.01 % of the sequential result |
-
-The speed-up is about 1.7×, not 4×. Nelder–Mead has at most three candidates
-per iteration (reflection, expansion, contraction), so one worker always
-idles. A population method (CMA-ES) would keep every worker busy. The
-different best gains confirm how flat the optimum is past kp ≈ 15.
-
-**CMA-ES against Nelder–Mead** on the same problem, 4 workers each
-(`tuning/arm-firmware-cmaes.yaml`: population 8, σ 0.25, seed 1):
+**Nelder–Mead against CMA-ES** on the same problem, 4 workers each (`tuning/arm-firmware-cmaes.yaml`: population 8,
+σ 0.25, seed 1), measured 2026-12-22 with other work on the machine:
 
 | | Nelder–Mead | CMA-ES |
 |---|---|---|
 | Runs (counted / total) | 30 / 52 | 49 / 49 |
-| Within 0.1 % of the final best after run | 36 | 12 |
-| Worker utilisation (sum of run time ÷ wall time) | 3.0 of 4 | 3.85 of 4 |
-| Best objective | 13.7639 (kp 33.3, ki 2.0, kd 0.46) | 13.7675 (kp 26.1, ki 2.6, kd 0.33) |
-| Wall time | 6.8 min | 9.3 min |
+| Runs that met every constraint | 25 | 6 |
+| Best objective | 0.549 (kp 9.35, ki 1.01, kd 0.163) | 0.662 (kp 8.49, ki 5.04, kd 0.119) |
+| Found in run | 50 | 46 |
+| Worker utilisation (sum of run time ÷ wall time) | 2.8 of 4 | 3.7 of 4 |
+| Wall time | 11.6 min | 10.6 min |
 
-Read the wall times with care. Other load on the host (load average 11–14)
-stretched some CMA-ES runs from about 30 s to 76–147 s. Without that the six
-generations take about 6.5 min. CMA-ES finds the optimum region with a third
-of the runs and keeps all four workers busy. Nelder–Mead ends a little lower
-on this flat, smooth problem. Use CMA-ES when there are more parameters, a
-noisy or multi-modal objective, or many workers.
+Nelder–Mead has at most three candidates per iteration (reflection, expansion, contraction), so one worker always idles.
+CMA-ES keeps all four busy, but here most of its candidates break a constraint: the points that settle in 0.13 s without
+drawing more than 12 A are a small part of the box, and six generations are too few to learn that. Use CMA-ES when there
+are more parameters, a noisy or multi-modal objective, or many workers, and give it more runs.
+
+Results published here before 2026-12-22 (settling 0.63 s, "the drive's limit") came from a model whose motor housing
+clamped the link; see [MuJoCo](mujoco.md#example-one-robot-arm-joint).
 
 The servo case first came out infeasible: the mock controller's integrator
 wound up during saturation, so every gain pair that settled fast overshot.

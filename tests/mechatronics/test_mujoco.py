@@ -1,4 +1,5 @@
 """MuJoCo multibody backend (examples/mechatronics/mujoco-arm.yaml)."""
+import math
 from pathlib import Path
 
 import pytest
@@ -69,6 +70,22 @@ def test_runs_are_bit_identical_and_resume_from_checkpoint_exactly(tmp_path):
     # Every instance (python plants, MuJoCo) restores exactly: the tail is bit-identical.
     assert resumed[-1] == first[-1]
     assert resumed[1:] == first[-len(resumed) + 1:]
+
+
+def test_the_unpowered_arm_falls_freely():
+    """The motor housing once clamped the link that turns in it: the arm fell 0.018 rad in 0.2 s instead of 0.56."""
+    adapter = MujocoAdapter(str(MODEL), inputs={"ctrl:shoulder_motor": "u"}, outputs={"qpos:shoulder": "q"})
+    adapter.start({})
+    for step in range(200):
+        fallen = -adapter.step((step + 1) * 0.001, 0.001, {"u": 0.0}).outputs["q"]
+    # the same fall as a sum: gravity torque on link and payload, against their inertia, the rotor's and 0.02 N*m*s/rad
+    angle = speed = 0.0
+    model = adapter.model
+    inertia = 0.01 + sum(max(model.body(name).inertia) + model.body(name).mass[0] * arm ** 2 for name, arm in (('link', 0.125), ('tip', 0.25)))
+    for _ in range(20000):
+        speed += ((0.3 * 0.125 + 0.2 * 0.25) * 9.81 * math.cos(angle) - 0.02 * speed) / inertia * 1e-5
+        angle += speed * 1e-5
+    assert 0.5 < fallen == pytest.approx(angle, rel=0.01)
 
 
 def test_adapter_addresses_and_step_validation():

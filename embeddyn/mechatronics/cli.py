@@ -323,6 +323,37 @@ def validate_project(project_file: Path = typer.Argument(..., exists=True, dir_o
                            "scheduler": project.scheduler.algorithm if project.scheduler else None}, indent=2))
 
 
+@mechatronics_app.command("drc")
+def design_rule_check(
+    project_file: Path = typer.Argument(..., exists=True, dir_okay=False),
+    fail_on: str = typer.Option("error", "--fail-on", help="Exit with 1 from this severity on: error, warning, info or never"),
+    as_json: bool = typer.Option(False, "--json", help="The whole result as JSON"),
+) -> None:
+    """Check a project's connections and collisions against the design rules (its own, yours and the built-in ones)."""
+    from . import drc
+    from .gui.document import load_graph
+    if fail_on not in {"error", "warning", "info", "never"}:
+        raise typer.BadParameter("--fail-on is error, warning, info or never")
+    try:
+        result = drc.run(load_graph(project_file))
+    except ValueError as error:                            # settings that do not make sense
+        typer.echo(f"design rules: {error}", err=True)
+        raise typer.Exit(2) from None
+    if as_json:
+        typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        for item in result["findings"]:
+            typer.echo(f"{'waived' if 'waived' in item else item['severity']:8}{item['rule']:22}{item['text']}" + (f"  [{item['waived']}]" if "waived" in item else ""))
+        for note in result["notes"]:
+            typer.echo(f"{'note':8}{note}")
+        for key in result["unused"]:
+            typer.echo(f"{'note':8}waiver without a finding: {key}")
+        typer.echo(", ".join(f"{n} {name}" for name, n in result["counts"].items()))
+    reached = {"error": ("error",), "warning": ("error", "warning"), "info": ("error", "warning", "info"), "never": ()}[fail_on]
+    if any(result["counts"][level] for level in reached):
+        raise typer.Exit(1)
+
+
 @mechatronics_app.command("runs-list")
 def runs_list(
     database: Path = typer.Option(Path(".embeddyn/database/metadata.sqlite3"), "--database"),

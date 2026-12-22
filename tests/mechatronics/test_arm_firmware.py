@@ -33,8 +33,9 @@ def test_firmware_position_loop_through_encoder_and_h_bridge(tmp_path):
     metrics = compute_metrics(rows, parse_metric_specs(project.metrics))
     assert metrics["lift.final_value"] == pytest.approx(1.2, abs=0.02)
     assert metrics["lift.overshoot"] < 5.0 and metrics["lift.settling_time"] < 1.0
-    # The firmware's encoder-derived angle tracks the physics within counts quantisation (+ one step).
-    assert max(abs(r["mcu.angle"] - r["arm.angle"]) for r in rows) < 0.005
+    # The firmware's encoder-derived angle is the arm's of one step before (the arm turns at up to 14 rad/s: 14 mrad a step).
+    assert max(abs(now["mcu.angle"] - before["arm.angle"]) for before, now in zip(rows, rows[1:])) < 0.002
+    assert max(abs(r["arm.speed"]) for r in rows) > 10         # near the motor's no-load speed, 24 V / 0.08 / 20: nothing holds the joint
     # The bridge duty measured on the PWM pins is the duty the firmware commanded (one step later).
     lagged = [abs(rows[i - 1]["mcu.duty"] - rows[i]["bridge.duty"]) for i in range(20, len(rows))]
     assert statistics.median(lagged) < 0.01
@@ -106,7 +107,8 @@ def test_encoder_disagreeing_with_the_absolute_sensor_trips_the_drive(tmp_path):
             coupling, transform=dataclasses.replace(coupling.transform, gain=coupling.transform.gain * 1.2))
     rows = _run(tmp_path, 0.6, miscount)
     tripped = next(r for r in rows if int(r["mcu.fault"]) & 1)
-    assert 0.1 < tripped["time"] < 0.6
+    apart = next(r["time"] for r in rows if 0.2 * r["arm.angle"] > 0.05)       # 20 % too many counts, 0.05 rad allowed
+    assert 0.019 < tripped["time"] - apart < 0.026
     after = [r for r in rows if r["time"] > tripped["time"] + 0.002]
     assert after and all(r["mcu.duty"] == 0.0 and r["bridge.duty"] == 0.0 for r in after)
 
@@ -121,8 +123,8 @@ def test_hot_motor_is_derated_through_the_i2c_temperature_sensor(tmp_path):
     rows = _run(tmp_path, 0.3, hot)
     late = [r for r in rows if r["time"] > 0.15]
     assert late[-1]["mcu.motor_temperature"] == pytest.approx(late[-1]["motor.winding_temperature"], abs=1.0)
-    limit = late[-1]["mcu.duty_limit"]
-    assert 0.42 < limit < 0.5
+    assert late[-1]["mcu.duty_limit"] == pytest.approx((110 - late[-1]["mcu.motor_temperature"]) / 40, abs=0.005)
+    assert 0.45 < late[-1]["mcu.duty_limit"] < 0.55
     assert max(abs(r["mcu.duty"]) for r in late) <= max(r["mcu.duty_limit"] for r in late) + 1e-6
     assert max(abs(r["bridge.duty"]) for r in late) < 0.51 and int(late[-1]["mcu.fault"]) == 0
 

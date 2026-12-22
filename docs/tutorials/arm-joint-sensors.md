@@ -25,9 +25,9 @@ flowchart LR
 
 ```yaml
 parameters:
-  firmware.kp: 26.7
-  firmware.ki: 3.33
-  firmware.kd: 0.53
+  firmware.kp: 9.35
+  firmware.ki: 1.0
+  firmware.kd: 0.163
 ```
 
 The binding file writes these into the firmware's calibration struct in RAM every step (`sysbus` input, float32), so tuning tools can change the gains of an unmodified ELF. These values came out of [Tutorial 7](tuning.md).
@@ -73,12 +73,12 @@ embeddyn mechatronics run examples/mechatronics/mujoco-arm-firmware.yaml -o arm-
 
 Reading the four panels:
 
-* **Position.** The MuJoCo angle, the firmware's quadrature angle and its AS5047P angle lie on top of each other. The motion is a trapezoid because the drive saturates at full duty: 0.63 s for 1.2 rad is the drive's limit, not the controller's.
-* **Drive.** The duty saturates at ±1 during moves; the thermal duty limit stays at 1 because the winding stays below 70 °C.
-* **Current.** ±11.5 A during moves.
-* **Temperature.** The winding heats ~7 K per move. The firmware's I²C reading (every 100 ms) follows it in steps.
+* **Position.** The MuJoCo angle, the firmware's quadrature angle and its AS5047P angle lie on top of each other. 1.2 rad take 0.12 s, at up to 14 rad/s: close to the motor's no-load speed of 15 rad/s at the joint.
+* **Drive.** The duty saturates at ±1 for the first 0.08 s of a move, then reverses briefly to brake; the thermal duty limit stays at 1 because the winding stays far below 70 °C.
+* **Current.** 10–12 A for a few milliseconds at the start of a move and when it brakes, 0.2–0.5 A to hold the arm.
+* **Temperature.** The winding heats about 0.35 K per move. The firmware's I²C reading (every 100 ms) follows it in steps.
 
-`lift`: overshoot 0.02 %, settling 0.63 s, steady-state error 0.2 mrad.
+`lift`: overshoot 0.01 %, settling 0.121 s, steady-state error 0.14 mrad.
 
 ## Step 6 — make it fail on purpose
 

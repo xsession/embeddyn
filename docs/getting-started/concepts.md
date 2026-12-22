@@ -71,7 +71,7 @@ Everything advances in **macro steps** of `step_seconds`. Step *k* ends at exact
 
 ```yaml
 parameters:
-  firmware.kp: 26.7
+  firmware.kp: 9.35
   motor.resistance_20c: {value: 2.0, unit: ohm, provenance: [{source: datasheet, part: "XYZ-42"}]}
 ```
 

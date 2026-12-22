@@ -468,8 +468,20 @@ function drawNode(node, connected) {
   const outs = node.ports.filter((p) => p.direction === 'out');
   ins.forEach((port, i) => drawPin(g, node, port, 0, HEAD + PITCH / 2 + i * PITCH, -1, width, connected));
   outs.forEach((port, i) => drawPin(g, node, port, width, HEAD + PITCH / 2 + i * PITCH, 1, width, connected));
+  drawFinding(g, [node.id], width);
   g.addEventListener('mousedown', (e) => startNodeDrag(e, node));
   g.addEventListener('dblclick', () => emit('node-open', node.id));
+}
+
+/** A mark on the corner of a part (or a closed group) the design rule check found something on (drc.js). */
+function drawFinding(g, ids, width) {
+  const found = ids.map((id) => state.drc?.nodes[id]).filter(Boolean);
+  if (!found.length) return;
+  const count = found.reduce((n, f) => n + f.count, 0), mark = el('g', { class: `drc-mark ${found.some((f) => f.severity === 'error') ? 'error' : 'warning'}`, transform: `translate(${width},0)` }, g);
+  el('circle', { r: 8 }, mark);
+  el('text', { y: 3.5, 'text-anchor': 'middle' }, mark).textContent = count > 9 ? '9+' : String(count);
+  el('title', {}, mark).textContent = found.flatMap((f) => f.texts).slice(0, 12).join('\n');
+  mark.addEventListener('mousedown', (e) => { if (e.button) return; e.stopPropagation(); emit('drc-show', ids); });
 }
 
 function drawGroupBox(box, connected) {
@@ -498,6 +510,7 @@ function drawGroupBox(box, connected) {
   const outs = box.ports.filter((p) => p.direction === 'out');
   ins.forEach((port, i) => drawPin(g, box, port, 0, HEAD + PITCH / 2 + i * PITCH, -1, width, connected));
   outs.forEach((port, i) => drawPin(g, box, port, width, HEAD + PITCH / 2 + i * PITCH, 1, width, connected));
+  drawFinding(g, group.members.map((m) => m.id ?? m), width);
   g.addEventListener('mousedown', (e) => startGroupDrag(e, group));
 }
 
@@ -681,7 +694,7 @@ function drawWire(w, d, selected) {
   const a = w.a.node, b = w.b.node;
   const pa = a.ports.find((x) => x.name === w.a.port), pb = b.ports.find((x) => x.name === w.b.port);
   const mismatch = (wire.kind === 'net' || wire.kind === 'probe') && pa?.unit && pb?.unit && pa.unit !== pb.unit;
-  el('path', { d, class: `sch-wire ${wire.kind}${selected ? ' selected' : ''}${mismatch ? ' mismatch' : ''}` }, wireLayer);
+  el('path', { d, class: `sch-wire ${wire.kind}${selected ? ' selected' : ''}${mismatch ? ' mismatch' : ''}${state.drc?.wires[wire.id] ? ` drc-${state.drc.wires[wire.id]}` : ''}` }, wireLayer);
   const hit = el('path', { d, class: 'sch-wire-hit', 'data-wire': wire.id }, wireLayer);
   const tip = el('title', {}, hit);
   tip.textContent = (wire.kind === 'coupling' ? `${wire.signal} → ${wire.target_signal}`
@@ -987,4 +1000,5 @@ $('sch-wide')?.addEventListener('click', wide);
 $('sch-ungroup')?.addEventListener('click', () => { for (const id of selected().groups) ungroup(id); });
 
 on('graph-changed', render);
+on('drc-marks', () => { if (state.graph) render(); });
 on('groups-made', () => requestAnimationFrame(fit));

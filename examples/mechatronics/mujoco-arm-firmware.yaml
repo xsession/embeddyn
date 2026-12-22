@@ -13,9 +13,9 @@ duration_seconds: 4.0
 # step, so a tuning job changes them without rebuilding the firmware. Values
 # from tuning/arm-firmware.yaml; the firmware's built-in defaults are 6 / 3 / 0.15.
 parameters:
-  firmware.kp: 26.7         # duty per rad
-  firmware.ki: 3.33         # duty per rad*s
-  firmware.kd: 0.53         # duty per rad/s
+  firmware.kp: 9.35         # duty per rad
+  firmware.ki: 1.0          # duty per rad*s
+  firmware.kd: 0.163        # duty per rad/s
   motor.k: {value: 0.08, unit: N*m/A}   # torque constant Kt = back-EMF constant Ke (V*s/rad), declared once
   gear.ratio: 20.0
 instances:

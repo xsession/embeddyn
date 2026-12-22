@@ -32,7 +32,7 @@ instances:
     model: embeddyn.mechatronics.plants:PIController
     options:
       backend: python
-      parameters: {kp: 6.0, ki: 3.0, minimum: -1.0, maximum: 1.0}
+      parameters: {kp: 1.8, ki: 0.8, minimum: -1.0, maximum: 1.0}
       inputs: {target: target.angle, measured: arm.angle}
       outputs: {command: controller.duty, error: controller.error}
   motor:
@@ -61,7 +61,7 @@ instances:
                 "xpos:tip[2]": arm.tip_height, "sensor:tip_acc[2]": arm.tip_acc_z}
 ```
 
-Addresses name MJCF elements: `ctrl:<actuator>`, `qfrc:<joint>` in; `qpos`, `qvel`, `qfrc_act`, `sensor:<name>[i]`, `xpos:<body>[i]` out. The MJCF file holds a 0.25 m link with a payload, a hinge with a 20:1 `<motor>` gear and the rotor inertia in the joint's `armature`.
+Addresses name MJCF elements: `ctrl:<actuator>`, `qfrc:<joint>` in; `qpos`, `qvel`, `qfrc_act`, `sensor:<name>[i]`, `xpos:<body>[i]` out. The MJCF file holds a 0.25 m link with a payload, a hinge with a 20:1 `<motor>` gear and the rotor inertia in the joint's `armature`. The link turns inside the motor housing, so the pair is taken out of the contacts with `<contact><exclude body1="base" body2="link"/></contact>`; otherwise MuJoCo clamps the joint.
 
 The gear also couples the speed back to the motor's back-EMF. The ratio and the motor constant are project parameters (`gear.ratio: 20.0`, `motor.k: 0.08`), used by the coupling and by the motor plant (`ke: "@motor.k", kt: "@motor.k"`):
 
@@ -78,7 +78,7 @@ embeddyn mechatronics run examples/mechatronics/mujoco-arm.yaml -o arm.csv
 
 ![MuJoCo arm joint: angle and torques](../images/tutorial-mujoco-arm.png)
 
-The joint torque is larger when lifting against gravity than when lowering. The `lift` metric scores the second rising step (window 2–3 s) against the 1.2 rad target.
+The torque peaks accelerate and brake the arm; between the moves the motor only holds it against gravity, with 0.86 N·m when it is horizontal and 0.31 N·m at 1.2 rad. The arm overshoots by 4.9 %: a PI controller has no damping of its own. The `lift` metric scores the second rising step (window 2–3 s) against the 1.2 rad target.
 
 ## Step 4 — open it in the Lab
 

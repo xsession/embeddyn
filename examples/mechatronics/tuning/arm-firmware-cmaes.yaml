@@ -13,11 +13,8 @@ objective:
   - {metric: energy.integral, weight: 0.01}  # electrical energy over the run, J
 constraints:
   - {metric: lift.overshoot, max: 2.0}
-  - {metric: lift.settling_time, max: 0.65}
-# 0.63 s is the floor: the step is drive-limited (duty saturated), so no gains
-# settle faster with this motor and gear.
-# No peak-current constraint: the duty saturates during the step for any useful
-# gains, so the peak sits at 11.5-11.7 A (stall 12 A) whatever the tuning.
+  - {metric: lift.settling_time, max: 0.13}
+  - {metric: current.peak, max: 12.0}        # the stall current, A: hard braking against the back-EMF goes far over it
 max_evaluations: 49
 method: cmaes
 population: 8

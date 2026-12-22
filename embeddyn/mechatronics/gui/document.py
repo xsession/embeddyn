@@ -617,9 +617,20 @@ def wiring_issues(graph: dict[str, Any]) -> list[dict[str, Any]]:
     for node in nodes.values():
         if node["kind"] in {"bus", "terminal"}:
             continue
+        options = (node.get("spec") or {}).get("options") or {}
+        if options.get("backend") == "gpu-ensemble":        # its pins are guessed from its domain: ask what it writes
+            for signal in options.get("outputs") or {}:
+                writers.setdefault(str(signal), []).append(f"{node['id']}.{signal}")
+            continue
+        if options.get("backend") == "mujoco":              # what it measures beside its pins
+            curtain = options.get("light_curtain") or {}
+            for signal in [curtain.get("voltage"), curtain.get("detect"), *(curtain.get("blocked") or []), *(row.get("signal") for row in options.get("clearance") or [])]:
+                if signal:
+                    writers.setdefault(str(signal), []).append(f"{node['id']}.{signal}")
         for p in node.get("ports") or []:
             if p["direction"] == "out" and p.get("signal") and p.get("kind") != "event" and not str(p["name"]).startswith("uart:"):
                 writers.setdefault(str(p["signal"]), []).append(f"{node['id']}.{p['name']}")
+    constants = (graph.get("extra") or {}).get("parameters") or {}      # a parameter of the project is meant to stay
     targets = {w.get("target_signal") for w in graph.get("wires") or [] if w.get("kind") == "coupling"}
     for signal, who in writers.items():
         if len(who) > 1:
@@ -632,7 +643,7 @@ def wiring_issues(graph: dict[str, Any]) -> list[dict[str, Any]]:
             signal = p.get("signal")
             if p["direction"] != "in" or not signal or p.get("kind") == "event":
                 continue
-            if signal not in writers and signal not in targets:
+            if signal not in writers and signal not in targets and signal not in constants:
                 initial = (signals.get(signal) or {}).get("initial", 0.0) if isinstance(signals.get(signal), dict) else 0.0
                 issues.append({"kind": "undriven", "severity": "info", "signal": signal,
                                "text": f"{node['id']}.{p['name']} reads {signal}, which nothing writes: it stays at {initial}"})

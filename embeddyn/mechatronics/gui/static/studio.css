@@ -464,3 +464,21 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 
 /* the Monitor keeps its places while data comes in: no button moves away under the mouse */
 #plotLegend { min-height: 22px; box-sizing: border-box; } #plotStats { min-height: 52px; }
+
+/* the design rule check: the dock's page, marks on the drawing, the rule editor and the placement */
+.badge.warn { background: #8a6d14; }
+.drc-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 8px; position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 1; } .drc-bar .spacer, .drc-params .spacer { flex: 1; } #drc-find { width: 160px; }
+.drc-chip { opacity: .5; } .drc-chip.on { opacity: 1; } .drc-chip.error.on { border-color: var(--err); } .drc-chip.warning.on { border-color: var(--warn); } .drc-chip.info.on { border-color: var(--accent2); } .drc-stale { color: var(--warn); }
+.drc-table { width: 100%; border-collapse: collapse; } .drc-table td { padding: 3px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; white-space: nowrap; } .drc-table .drc-text { white-space: normal; width: 100%; overflow-wrap: anywhere; } .drc-table tr:hover { background: var(--panel2); } .drc-table tr.waived { opacity: .65; }
+.drc-do button { margin-left: 4px; } .drc-level { font: 11px var(--mono); } .drc-level.error { color: var(--err); } .drc-level.warning { color: var(--warn); } .drc-level.info { color: var(--accent2); }
+.drc-notes { padding: 6px 8px; color: var(--muted); } .drc-notes ul { margin: 4px 0; padding-left: 18px; }
+.drc-mark { cursor: pointer; } .drc-mark circle { fill: #b7791f; stroke: #fff; stroke-width: 1.2; } .drc-mark.error circle { fill: #c62828; } .drc-mark text { fill: #fff; font-size: 10px; font-weight: 700; pointer-events: none; }
+.sch-wire.drc-error { stroke: #d62828; stroke-width: 3.5; } .sch-wire.drc-warning { stroke: #b7791f; stroke-width: 3; }
+.drc-tabs { margin-bottom: 6px; } .drc-rules h4 { margin: 12px 0 4px; } .drc-rules code { color: var(--muted); font-size: 11px; } .drc-edit td:first-child { width: 92px; } .drc-edit tr.off b { color: var(--muted); } .drc-edit tr.found, .drc-own.found { outline: 1px solid var(--accent); }
+.drc-sev.error { color: var(--err); } .drc-sev.warning { color: var(--warn); } .drc-sev.info { color: var(--accent2); } .drc-sev.off { color: var(--muted); }
+.drc-params { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 4px; } .drc-param { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; } .drc-param input[type=number] { width: 74px; } .drc-param.wide { flex: 1 1 260px; } .drc-param.wide input { flex: 1; min-width: 120px; } .drc-param span { color: var(--muted); }
+.drc-own { border: 1px solid var(--line); margin: 6px 0; padding: 4px 8px 8px; } .drc-general { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; } .drc-general input { width: 340px; } .drc-refused { margin: 0; color: var(--err); max-width: 560px; overflow-wrap: anywhere; }
+.drc-views { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; } .drc-views figure { margin: 0; min-width: 0; } .drc-view { width: 100%; height: 300px; background: var(--sheet); touch-action: none; }
+.drc-view .case { fill: #9aa3ad; } .drc-view .room { fill: var(--sheet); } .drc-view .thing { cursor: move; } .drc-view .shape { opacity: .75; } .drc-view polygon { fill: #8cc7ab; stroke: #14532d; stroke-width: 1; vector-effect: non-scaling-stroke; } .drc-view .error polygon { fill: #ee9a9a; stroke: #8b1a1a; } .drc-view .warning polygon { fill: #efbb85; stroke: #8a4d10; } .drc-view .sel polygon { stroke-width: 2; } .drc-view text { fill: #111; font-weight: 700; paint-order: stroke; stroke: #fffffff0; stroke-width: .8px; pointer-events: none; }
+.drc-place .drc-params input { width: 74px; } .drc-bodies input { width: 66px; margin-right: 3px; } .drc-bodies th { text-align: left; font-weight: 400; color: var(--muted); } .drc-bodies tr.error b, .drc-found .error { color: var(--err); } .drc-bodies tr.warning b, .drc-found .warning { color: var(--warn); } .drc-found { margin: 6px 0; padding-left: 18px; } .drc-found .waived { color: var(--muted); } .drc-good { color: var(--ok); }
+@media (max-width: 900px) { .drc-views { grid-template-columns: 1fr; } }

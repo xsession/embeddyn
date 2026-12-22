@@ -1084,7 +1084,9 @@ wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boa
   Boards from the library join their usual topic as they are dropped: an I2C master and
   a TMP102 land on the `i2c` bus together, CANopen nodes on `can.tx` / `can` with the
   CAN bus model.
-* **Check** also reviews the wiring:
+* **Check** (F8) runs the design rule check: connections, boards and collisions, with rules you can change and add
+  ([guide](../guides/design-rules.md); `POST /api/drc`). Its findings are on the **DRC** page under the drawing and as marks
+  on it. Part of it is the review of the wiring, which also runs before every **Run**:
   * outputs that write the same signal (an error);
   * inputs that read a signal nothing writes (they stay at its initial value);
   * unit mismatches, with the conversion;

@@ -24,7 +24,7 @@ instances:
     model: embeddyn.mechatronics.plants:PIController
     options:
       backend: python
-      parameters: {kp: 6.0, ki: 3.0, minimum: -1.0, maximum: 1.0}
+      parameters: {kp: 1.8, ki: 0.8, minimum: -1.0, maximum: 1.0}
       inputs: {target: target.angle, measured: arm.angle}
       outputs: {command: controller.duty, error: controller.error}
   motor:

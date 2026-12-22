@@ -52,6 +52,8 @@ class BindingManifest:
         errors: list[str] = []
         seen: set[tuple[str, str, str]] = set()
         for binding in self.bindings:
+            if binding.signal in project.parameters and binding.endpoint.direction == "input":
+                continue                                    # a constant of the project, written into the firmware
             if binding.signal not in project.signals:
                 errors.append(f"unknown signal: {binding.signal}")
                 continue

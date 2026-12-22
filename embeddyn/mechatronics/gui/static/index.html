@@ -38,7 +38,7 @@
     <button id="btn-save" title="Save (Ctrl+S)">Save</button>
     <button id="btn-saveas" title="Save as another file">Save as…</button>
     <button id="btn-yaml" title="Show the project file">YAML</button>
-    <button id="btn-validate" title="Check the project">Check</button>
+    <button id="btn-validate" title="Design rule check: connections, boards and collisions (F8)">Check</button>
   </div>
   <div class="group run">
     <button id="btn-run" class="primary" title="Run (F5)">▶ Run</button>
@@ -249,6 +249,7 @@
     <nav class="tabs" id="dock-tabs">
       <button data-dock="instruments" class="active">Instruments</button>
       <button data-dock="console">Console <span id="console-badge" class="badge hidden">0</span></button>
+      <button data-dock="drc" title="Design rule check: connections and collisions">DRC <span id="drc-badge" class="badge hidden">0</span></button>
       <button data-dock="metrics">Metrics</button>
       <button data-dock="analyzer" title="Decoded CAN/CANopen, BLE and Wi-Fi traffic">Analyzer</button>
     </nav>
@@ -263,6 +264,7 @@
     <div id="instrument-empty" class="empty">Drop an <b>Oscilloscope</b>, <b>Multimeter</b>, <b>Logic analyser</b>, <b>Gauge</b>…
       from <i>Instruments</i> and wire signals to its channels. Sliders and switches from <i>Sources</i> appear here as live controls.</div></div>
   <div id="dock-console" class="dock-page hidden"><pre id="console"></pre></div>
+  <div id="dock-drc" class="dock-page hidden"></div>
   <div id="dock-metrics" class="dock-page hidden"><div id="metrics"></div></div>
   <div id="dock-analyzer" class="dock-page hidden">
     <div id="an-bar">
@@ -1100,6 +1102,7 @@
 <script type="module" src="/builder.js"></script>
 <script type="module" src="/boardbuilder.js"></script>
 <script type="module" src="/displaybuilder.js"></script>
+<script type="module" src="/drc.js"></script>
 <script type="module" src="/labsettings.js"></script>
 <script type="module" src="/actuatorbuilder.js"></script>
 <script type="module" src="/emulationbuilder.js"></script>

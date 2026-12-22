@@ -21,6 +21,10 @@
       </body>
     </body>
   </worldbody>
+  <contact>
+    <!-- The link turns inside the motor housing (the base): without this the housing would clamp it. -->
+    <exclude body1="base" body2="link"/>
+  </contact>
   <actuator>
     <motor name="shoulder_motor" joint="shoulder" gear="20"/>
   </actuator>

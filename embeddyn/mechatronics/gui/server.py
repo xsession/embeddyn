@@ -1241,6 +1241,34 @@ def make_handler(state: LabState):
                 (errors if issue["severity"] == "error" else warnings).append(issue["text"])
             return {"ok": not errors, "errors": errors, "warnings": warnings}
 
+        # the design rule check (embeddyn/mechatronics/drc) ------------------------------------------------------
+        def _post_drc(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Check the project. ``gate``: only when the settings ask for a check before a run."""
+            from .. import drc
+            if body.get("gate"):
+                before = drc.settings(body["graph"])["before_run"]
+                if before == "off":
+                    return {"before_run": "off", "ok": True}
+            return drc.run(body["graph"])
+
+        def _post_drc_settings(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The rules, the settings as they add up for this project, and what they would be without its own."""
+            from .. import drc
+            graph = body["graph"]
+            metadata = dict((graph.get("extra") or {}).get("metadata") or {})
+            own = drc.clean(metadata.get("drc"), "the project")
+            bare = {**graph, "extra": {**(graph.get("extra") or {}), "metadata": {**metadata, "drc": {"extends": own["extends"]} if own.get("extends") else {}}}}
+            return {**drc.describe(), "project": own, "settings": drc.settings(graph), "below": drc.settings(bare)}
+
+        def _post_drc_defaults(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Keep this project's rules as the user's defaults."""
+            from .. import drc
+            return {"path": str(drc.save_defaults(drc.settings_to_keep(body["graph"])))}
+
+        def _post_drc_placement(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ..drc import physical
+            return physical.views(body["graph"], arrange=bool(body.get("arrange")))
+
         def _post_save(self, body: dict[str, Any]) -> dict[str, Any]:
             graph = body["graph"]
             path = Path(str(body.get("path") or graph.get("path") or "")).expanduser()
