@@ -70,7 +70,7 @@ function formatBytes(value) {
 async function loadAssets() {
   state.assets = await api('/api/assets?limit=1000');
   const options = '<option value="">None</option>' + state.assets.map(asset => `<option value="${asset.id}">${escapeHtml(asset.name)} (${formatBytes(asset.size)})</option>`).join('');
-  ['#firmwareAsset', '#sessionFirmware', '#sessionPlatform', '#sessionScript', '#rfTouchstoneAsset', '#rfWaveformAsset'].forEach(selector => { const list = $(selector), kept = list.value; list.innerHTML = options; if ([...list.options].some((o) => o.value === kept)) list.value = kept; });      // what was chosen stays chosen
+  ['#firmwareAsset', '#logFirmware', '#sessionFirmware', '#sessionPlatform', '#sessionScript', '#rfTouchstoneAsset', '#rfWaveformAsset'].forEach(selector => { const list = $(selector), kept = list.value; list.innerHTML = options; if ([...list.options].some((o) => o.value === kept)) list.value = kept; });      // what was chosen stays chosen
 }
 
 function installMonitorEvents() {
@@ -112,6 +112,9 @@ async function refreshPlot() {
     state.lastPlot = response.plot;
     drawPlot(response.plot);
     renderPlotStats(response.points);
+    if (response.total > response.read) {
+      $('#plotStats').insertAdjacentHTML('beforeend', `<div class="stat" title="Name single channels or choose a shorter window to see all of them"><span>Shown</span><strong>newest ${response.read.toLocaleString()} of ${response.total.toLocaleString()}</strong></div>`);
+    }
   } catch (error) { toast(`Plot: ${error.message}`, true); }
 }
 
@@ -299,7 +302,10 @@ function installRFEvents() {
     renderRFDashboard();
     if (state.rfTouchstone) drawRFS11Chart(state.rfTouchstone);
   }));
-  ['#rfLimitMask','#rfImpedance','#rfValueUnit','#rfSampleRate'].forEach(selector => $(selector)?.addEventListener('input', () => {
+  $('#rfAnalyzeSpectrum').addEventListener('click', analyzeRFSpectrum);
+  $('#rfLimitLine').addEventListener('change', chooseRFLimit);
+  loadRFLimits();
+  ['#rfLimitMask','#rfCorrection','#rfLevelUnit','#rfImpedance','#rfValueUnit','#rfSampleRate'].forEach(selector => $(selector)?.addEventListener('input', () => {
     if (state.rfNoise) state.rfNoiseDirty = true;
     if (state.rfNoise) drawRFNoiseSpectrum(state.rfNoise);
     renderRFDashboard();
@@ -415,6 +421,30 @@ function parseRFLimitMask() {
   const value = JSON.parse(raw);
   if (!Array.isArray(value)) throw new Error('Limit mask must be a JSON list');
   return value;
+}
+
+async function loadRFLimits() {
+  try { state.rfLimits = await api('/api/rf/limits'); } catch (_) { state.rfLimits = []; }
+  $('#rfLimitLine').insertAdjacentHTML('beforeend', state.rfLimits.map((line) => `<option value="${escapeHtml(line.id)}">${escapeHtml(line.title)}</option>`).join(''));
+}
+
+/** A published line fills the mask field, so what is compared is always what is shown there. */
+function chooseRFLimit() {
+  const line = (state.rfLimits || []).find((item) => item.id === $('#rfLimitLine').value);
+  $('#rfLimitMask').value = line ? JSON.stringify(line.points) : '';
+  $('#rfLimitNote').textContent = line ? `${line.source}, ${line.detector}, ${line.setup}, read ${line.read_on}. ${line.unit === 'dBuV/m' ? 'For a measured field, not for a waveform.' : 'Compares only with a signal taken at that LISN.'}` : '';
+  $('#rfLimitMask').dispatchEvent(new Event('input'));
+}
+
+async function analyzeRFSpectrum() {
+  const assetId = Number($('#rfWaveformAsset').value);
+  if (!assetId) return toast('Select the CSV file of the analyzer as Waveform asset', true);
+  try {
+    state.rfNoise = await api('/api/rf/spectrum', { method: 'POST', body: JSON.stringify({ asset_id: assetId, level_unit: $('#rfLevelUnit').value,
+      correction_db: Number($('#rfCorrection').value) || 0, impedance_ohms: Number($('#rfImpedance').value) || 50, limit_mask: parseRFLimitMask() }) });
+    state.rfNoiseDirty = false;
+    renderRFNoise(state.rfNoise);
+  } catch (error) { toast(error.message, true); }
 }
 
 async function analyzeRFTouchstone() {
@@ -539,7 +569,10 @@ function rfNoiseAssessment(report = state.rfNoise) {
   }
   if (checked.length) {
     const margin = Math.min(...checked.map(item => Number(item.margin_db)).filter(Number.isFinite));
-    return { level: margin < 3 ? 'warning' : 'good', label: margin < 3 ? 'Low EMI headroom' : 'Mask clear', detail: Number.isFinite(margin) ? `Minimum peak margin +${margin.toFixed(1)} dB` : 'No peak exceeds the mask' };
+    // a bench look and the test house differ by several dB: less than 10 dB is no reason to relax
+    const tight = margin < 10;
+    return { level: tight ? 'warning' : 'good', label: margin < 3 ? 'Almost no EMI headroom' : tight ? 'Low EMI headroom' : 'Mask clear',
+      detail: Number.isFinite(margin) ? `Minimum peak margin +${margin.toFixed(1)} dB${tight ? '; aim for 10 dB before a formal test' : ''}` : 'No peak exceeds the mask' };
   }
   return { level: 'neutral', label: 'Spectrum mapped', detail: `${(report.peaks || []).length} dominant peaks · add a mask for margin` };
 }
@@ -576,7 +609,8 @@ function renderRFDashboard() {
     ? `${match.detail}. ${resonance.detail}.`
     : 'Import S1P/S2P from openEMS or a VNA to place resonance and inspect impedance.';
   const noiseText = state.rfNoise
-    ? `${noise.detail}. Fundamental ${formatFrequency(state.rfNoise.fundamental_hz)}; Nyquist ${formatFrequency(state.rfNoise.nyquist_hz)}.`
+    ? state.rfNoise.kind === 'spectrum' ? `${noise.detail}. Measured from ${formatFrequency(state.rfNoise.start_hz)} to ${formatFrequency(state.rfNoise.stop_hz)}.`
+      : `${noise.detail}. Fundamental ${formatFrequency(state.rfNoise.fundamental_hz)}; Nyquist ${formatFrequency(state.rfNoise.nyquist_hz)}.`
     : 'FFT a fast switching node, supply-current proxy or simulation telemetry channel.';
   const sourceInfo = rfSystemRiskSummary();
   $('#rfVisualGuidance').innerHTML = [
@@ -730,36 +764,43 @@ function renderRFTouchstone(report) {
 function renderRFPeakLadder(report) {
   const container = $('#rfPeakLadder');
   if (!container) return;
+  const field = report.unit === 'dBuV/m', level = (item) => Number(field ? item.dbuvm : item.dbuv_rms);
   const peaks = (report.peaks || []).slice(0, 10);
   if (!peaks.length) { container.className = 'rf-peak-ladder empty-state'; container.textContent = 'No dominant spectral peaks were detected.'; return; }
   container.className = 'rf-peak-ladder';
-  const max = Math.max(...peaks.map(item => Number(item.dbuv_rms)).filter(Number.isFinite));
-  const min = Math.min(...peaks.map(item => Number(item.dbuv_rms)).filter(Number.isFinite));
+  const max = Math.max(...peaks.map(level).filter(Number.isFinite));
+  const min = Math.min(...peaks.map(level).filter(Number.isFinite));
   const exceededFreqs = new Set((report.limit_exceedances || []).filter(item => item.exceeds).map(item => Number(item.frequency_hz).toPrecision(12)));
   container.innerHTML = peaks.map(item => {
-    const dbuv = Number(item.dbuv_rms);
+    const dbuv = level(item);
     const strength = Number.isFinite(dbuv) ? Math.max(1, Math.min(5, 1 + 4 * (dbuv - min) / Math.max(max - min, 1e-6))) : 1;
     const exceeded = exceededFreqs.has(Number(item.frequency_hz).toPrecision(12));
-    return `<div class="rf-peak-chip ${exceeded ? 'exceeds' : ''}" style="--peak-height:${strength.toFixed(1)}px"><strong>${item.harmonic ? `H${item.harmonic} · ` : ''}${escapeHtml(formatFrequency(item.frequency_hz))}</strong><small>${Number(item.dbuv_rms).toFixed(1)} dBµV · ${Number(item.dbm).toFixed(1)} dBm${exceeded ? ' · OVER MASK' : ''}</small></div>`;
+    return `<div class="rf-peak-chip ${exceeded ? 'exceeds' : ''}" style="--peak-height:${strength.toFixed(1)}px"><strong>${item.harmonic ? `H${item.harmonic} · ` : ''}${escapeHtml(formatFrequency(item.frequency_hz))}</strong><small>${dbuv.toFixed(1)} ${field ? 'dBµV/m' : `dBµV · ${Number(item.dbm).toFixed(1)} dBm`}${exceeded ? ' · OVER MASK' : ''}</small></div>`;
   }).join('');
 }
 
 function renderRFNoise(report) {
-  $('#rfNoiseStats').innerHTML = [
+  const measured = report.kind === 'spectrum', field = report.unit === 'dBuV/m';
+  $('#rfNoiseStats').innerHTML = (measured ? [
+    ['Range', `${formatFrequency(report.start_hz)} – ${formatFrequency(report.stop_hz)}`, `${report.points} points measured`],
+    ['Levels in', report.unit, 'of the file'],
+    ['Smallest margin', report.worst ? `${Number(report.worst.margin_db).toFixed(1)} dB` : '—', report.worst ? `at ${formatFrequency(report.worst.frequency_hz)}` : 'choose a limit line'],
+    ['Over the limit', report.worst ? report.points_over : '—', `${report.points_checked} points compared`],
+  ] : [
     ['Sample rate', formatFrequency(report.sample_rate_hz), 'waveform sampling'],
     ['Nyquist', formatFrequency(report.nyquist_hz), 'upper inferable frequency'],
     ['FFT bins', report.samples_fft, `${report.samples_input} input samples`],
     ['Bin width', formatFrequency(report.bin_width_hz), 'frequency resolution'],
     ['Fundamental', formatFrequency(report.fundamental_hz), 'lowest meaningful peak'],
     ['Timing jitter', Number(report.sample_interval_jitter_percent || 0).toFixed(3) + '%', Number(report.sample_interval_jitter_percent || 0) > 1 ? 'resampling recommended' : 'sampling grid quality'],
-  ].map(([label,value,note]) => `<div class="stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></div>`).join('');
+  ]).map(([label,value,note]) => `<div class="stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></div>`).join('');
   const peaks = report.peaks || [];
   const exceeded = (report.limit_exceedances || []).filter(item => item.exceeds);
   $('#rfNoiseReport').classList.remove('empty-state');
   $('#rfNoiseReport').innerHTML = `<h3>Spectral peaks</h3>${tableFromObjects(peaks.slice(0, 30).map(item => ({
-      frequency: formatFrequency(item.frequency_hz), dBuV: Number(item.dbuv_rms).toFixed(2), dBm: Number(item.dbm).toFixed(2), harmonic: item.harmonic || '—'
-    })), ['frequency','dBuV','dBm','harmonic'])}
-    ${exceeded.length ? `<h3 class="danger-text">Custom-mask exceedances</h3>${tableFromObjects(exceeded, ['frequency_hz','level','limit','margin_db','unit'])}` : ''}
+      frequency: formatFrequency(item.frequency_hz), dBuV: Number(field ? item.dbuvm : item.dbuv_rms).toFixed(2), 'dBuV/m': Number(item.dbuvm).toFixed(2), dBm: Number(item.dbm).toFixed(2), harmonic: item.harmonic || '—'
+    })), field ? ['frequency','dBuV/m'] : measured ? ['frequency','dBuV','dBm'] : ['frequency','dBuV','dBm','harmonic'])}
+    ${exceeded.length ? `<h3 class="danger-text">Over the limit line</h3>${tableFromObjects(exceeded, ['frequency_hz','level','limit','margin_db','unit'])}` : ''}
     <h3>Interpretation limits</h3><ul>${(report.warnings || []).map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
     <p class="warning-text">${escapeHtml(report.compliance?.reason || '')}</p>`;
   renderRFPeakLadder(report);
@@ -879,29 +920,30 @@ function drawRFSmithChart(report) {
   canvas.onpointerleave=()=>{$('#rfCursorReadout').textContent='Move over an RF plot to inspect the nearest point.';};
 }
 
-function rfLimitMaskAsDbuv() {
+function rfLimitMaskAsDbuv(field=false) {
   try {
     const impedance=Number($('#rfImpedance').value)||50;
-    return parseRFLimitMask().map(item=>{const unit=String(item.unit||'dBuV').toLowerCase();let value=Number(item.limit);if(unit==='dbv')value+=120;else if(unit==='dbm')value+=90+10*Math.log10(impedance);return {frequency_hz:Number(item.frequency_hz),limit_dbuv:value};}).filter(item=>Number.isFinite(item.frequency_hz)&&item.frequency_hz>0&&Number.isFinite(item.limit_dbuv)).sort((a,b)=>a.frequency_hz-b.frequency_hz);
+    return parseRFLimitMask().map(item=>{const unit=String(item.unit||'dBuV').toLowerCase();let value=Number(item.limit);if(unit==='dbv')value+=120;else if(unit==='dbm')value+=90+10*Math.log10(impedance);return {frequency_hz:Number(item.frequency_hz),limit_dbuv:value,field:unit==='dbuv/m'};}).filter(item=>item.field===field&&Number.isFinite(item.frequency_hz)&&item.frequency_hz>0&&Number.isFinite(item.limit_dbuv)).sort((a,b)=>a.frequency_hz-b.frequency_hz);
   } catch (_) { return []; }
 }
 
 function drawRFNoiseSpectrum(report) {
   const info=rfPrepareCanvas('#rfNoiseCanvas');if(!info)return;
   const {canvas,ctx,width,height}=info;
-  const points=(report.trace||[]).filter(row=>Number(row.frequency_hz)>0&&Number.isFinite(Number(row.dbuv_rms)));
+  const field=report.unit==='dBuV/m',level=p=>Number(field?p.dbuvm:p.dbuv_rms),unit=field?'dBµV/m':'dBµV';
+  const points=(report.trace||[]).filter(row=>Number(row.frequency_hz)>0&&Number.isFinite(level(row)));
   if(points.length<2)return rfNoData(info,'No RF spectrum data');
   const box={left:58,right:16,top:14,bottom:34};
   const minX=Math.max(Number(points[0].frequency_hz),1e-30),maxX=Number(points[points.length-1].frequency_hz);
-  const mask=rfLimitMaskAsDbuv();
-  const values=points.map(p=>Number(p.dbuv_rms)).concat(mask.map(p=>p.limit_dbuv));
+  const mask=rfLimitMaskAsDbuv(field);
+  const values=points.map(level).concat(mask.map(p=>p.limit_dbuv));
   let minY=Math.floor((Math.min(...values)-6)/10)*10,maxY=Math.ceil((Math.max(...values)+6)/10)*10;if(minY===maxY){minY-=10;maxY+=10;}
-  const lx0=Math.log10(minX),lx1=Math.log10(maxX),xPx=f=>box.left+(Math.log10(Math.max(f,minX))-lx0)/Math.max(lx1-lx0,1e-15)*(width-box.left-box.right),yPx=v=>box.top+(maxY-v)/(maxY-minY)*(height-box.top-box.bottom);
-  const xLabels=Array.from({length:5},(_,i)=>formatFrequency(10**(lx0+i*(lx1-lx0)/4)));const yLabels=Array.from({length:5},(_,i)=>(maxY-i*(maxY-minY)/4).toFixed(0)+' dBµV');rfDrawAxes(ctx,width,height,box,xLabels,yLabels);
-  ctx.strokeStyle='#66e0ff';ctx.lineWidth=1.25;ctx.beginPath();points.forEach((p,i)=>{const x=xPx(Number(p.frequency_hz)),y=yPx(Number(p.dbuv_rms));if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();
-  if(mask.length>=2){ctx.strokeStyle='#ff7184';ctx.lineWidth=1.6;ctx.setLineDash([6,4]);ctx.beginPath();mask.forEach((p,i)=>{const x=xPx(p.frequency_hz),y=yPx(p.limit_dbuv);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();ctx.setLineDash([]);}
-  const peaks=(report.peaks||[]).slice(0,12);const exceeded=new Set((report.limit_exceedances||[]).filter(item=>item.exceeds).map(item=>Number(item.frequency_hz).toPrecision(12)));peaks.forEach((p,i)=>{const x=xPx(Number(p.frequency_hz)),y=yPx(Number(p.dbuv_rms));ctx.fillStyle=exceeded.has(Number(p.frequency_hz).toPrecision(12))?'#ff7184':(i<3?'#ffca69':'#66e0ff');ctx.beginPath();ctx.arc(x,y,i<3?3.8:2.6,0,Math.PI*2);ctx.fill();});
-  rfInstallFrequencyCursor(canvas,{...box,minX,maxX,logX:true,points,formatter:p=>`${formatFrequency(p.frequency_hz)} · ${Number(p.dbuv_rms).toFixed(2)} dBµV · ${Number(p.dbm).toFixed(2)} dBm · ${formatEngineering(p.amplitude_rms, report.value_unit||'V')} RMS`});
+  const lx0=Math.log10(minX),lx1=Math.log10(maxX),xPx=f=>box.left+(Math.log10(Math.max(f,1e-30))-lx0)/Math.max(lx1-lx0,1e-15)*(width-box.left-box.right),yPx=v=>box.top+(maxY-v)/(maxY-minY)*(height-box.top-box.bottom);
+  const xLabels=Array.from({length:5},(_,i)=>formatFrequency(10**(lx0+i*(lx1-lx0)/4)));const yLabels=Array.from({length:5},(_,i)=>`${(maxY-i*(maxY-minY)/4).toFixed(0)} ${unit}`);rfDrawAxes(ctx,width,height,box,xLabels,yLabels);
+  ctx.strokeStyle='#66e0ff';ctx.lineWidth=1.25;ctx.beginPath();points.forEach((p,i)=>{const x=xPx(Number(p.frequency_hz)),y=yPx(level(p));if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();
+  if(mask.length>=2){ctx.save();ctx.beginPath();ctx.rect(box.left,box.top,width-box.left-box.right,height-box.top-box.bottom);ctx.clip();ctx.strokeStyle='#ff7184';ctx.lineWidth=1.6;ctx.setLineDash([6,4]);ctx.beginPath();mask.forEach((p,i)=>{const x=xPx(p.frequency_hz),y=yPx(p.limit_dbuv);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();ctx.setLineDash([]);ctx.restore();}
+  const peaks=(report.peaks||[]).slice(0,12);const exceeded=new Set((report.limit_exceedances||[]).filter(item=>item.exceeds).map(item=>Number(item.frequency_hz).toPrecision(12)));peaks.forEach((p,i)=>{const x=xPx(Number(p.frequency_hz)),y=yPx(level(p));ctx.fillStyle=exceeded.has(Number(p.frequency_hz).toPrecision(12))?'#ff7184':(i<3?'#ffca69':'#66e0ff');ctx.beginPath();ctx.arc(x,y,i<3?3.8:2.6,0,Math.PI*2);ctx.fill();});
+  rfInstallFrequencyCursor(canvas,{...box,minX,maxX,logX:true,points,formatter:p=>field?`${formatFrequency(p.frequency_hz)} · ${level(p).toFixed(2)} dBµV/m`:`${formatFrequency(p.frequency_hz)} · ${Number(p.dbuv_rms).toFixed(2)} dBµV · ${Number(p.dbm).toFixed(2)} dBm · ${formatEngineering(p.amplitude_rms, report.value_unit||'V')} RMS`});
 }
 
 function drawRFTrace(selector, rows, xKey, yKey, yLabel, logX) {
@@ -940,7 +982,7 @@ async function analyzeFirmware() {
   if (!assetId) return toast('Select a firmware asset', true);
   try {
     $('#firmwareProgress').textContent = 'Analyzing…';
-    const response = await api('/api/firmware/analyze', { method: 'POST', body: JSON.stringify({ asset_id: assetId, architecture: $('#firmwareArch').value || null }) });
+    const response = await api('/api/firmware/analyze', { method: 'POST', body: JSON.stringify({ asset_id: assetId, architecture: $('#firmwareArch').value || null, base_address: $('#firmwareBase').value.trim() || null }) });
     state.firmwareReport = response.report; state.reportTab = 'summary';
     $$('.report-tabs button').forEach(button => button.classList.toggle('active', button.dataset.report === 'summary'));
     renderFirmwareReport(); $('#firmwareProgress').textContent = `Analysis ${response.id}`;
@@ -975,12 +1017,31 @@ function firmwareFacts(report) {
   }
   if (uf2) rows.push(['Blocks', `${uf2.block_count} of ${uf2.declared_block_count} (${uf2.invalid_blocks} invalid)`],
     ['Addresses', `${hex(uf2.address_min)} – ${hex(uf2.address_max)}`], ['Families', uf2.families.map(hex).join(', ')]);
-  const vectors = raw?.vector_table;
+  const tables = report.image?.vector_tables || [];
+  tables.forEach((table, index) => rows.push([index ? 'Another vector table' : 'Vector table', `${hex(table.address)}: stack ${hex(table.stack)}, reset ${hex(table.reset)}`]));
+  if (raw) rows.push(['Load address', hex(raw.base_address) + { vectors: '  (the vectors point into the file there)', given: '', unknown: '  (not known: give one at the left)' }[raw.base_from]]);
+  if (tables.length) rows.push(['Code', `${report.image.functions.length} functions, ${report.image.executable_sections[0]?.instructions ?? 0} instructions found by following the vectors and pointers`]);
+  const vectors = tables.length ? null : raw?.vector_table;
   if (vectors?.type === 'arm') rows.push(['Initial stack pointer', hex(vectors.initial_stack_pointer)],
     ['Reset vector', hex(vectors.reset_vector) + (vectors.thumb ? '  (Thumb)' : '')], ['Vector table', vectors.plausible ? 'plausible' : 'not plausible: wrong architecture or not a vector table']);
   else if (vectors?.type === 'avr') rows.push(['Reset instruction', vectors.reset_instruction]);
-  else if (raw) rows.push(['Raw image', report.architecture_hint ? `no vector table found for ${report.architecture_hint}` : 'set an Architecture (cortex_m4, avr …) and analyze again to read its vector table and code']);
+  else if (raw && !tables.length) rows.push(['Raw image', report.architecture_hint ? `no vector table found for ${report.architecture_hint}` : 'set an Architecture (cortex_m4, avr …) and analyze again to read its vector table and code']);
   return rows;
+}
+
+const MAP_KINDS = { 'code/data': 'code or data', text: 'text', sparse: 'mostly empty', packed: 'compressed or encrypted', zero: 'zeros', erased: 'erased (FF)' };
+
+/** One bar per block of the image, its pieces coloured by what they hold, and the vector tables in it. */
+function memoryMapHtml(image) {
+  if (!image?.map?.regions?.length) return `<div class="empty-state">${escapeHtml(image?.error || 'This file holds no memory contents.')}</div>`;
+  const cls = (kind) => 'mm-' + kind.replace(/\W+/g, '-');
+  const legend = Object.entries(MAP_KINDS).filter(([kind]) => image.map.totals[kind])
+    .map(([kind, label]) => `<span><i class="${cls(kind)}"></i>${label} · ${formatBytes(image.map.totals[kind])}</span>`).join('');
+  const regions = image.map.regions.map((region) => `<div class="mm-region"><div><code>${hex(region.address)} – ${hex(region.address + region.size)}</code> <span class="muted">${formatBytes(region.size)}</span></div>
+    <div class="mm-bar">${region.runs.map((run) => `<i class="${cls(run.kind)}" style="flex-grow:${run.size}" title="${hex(run.address)} – ${hex(run.address + run.size)}: ${MAP_KINDS[run.kind]}, ${formatBytes(run.size)}"></i>`).join('')}</div></div>`).join('');
+  const tables = (image.vector_tables || []).map((table) => `<h3>Vector table at ${hex(table.address)}</h3>
+    <p class="muted">Initial stack pointer ${hex(table.stack)}</p>${tableFromObjects(table.vectors.filter((v) => v.handler).map((v) => ({ vector: v.name, address: v.handler - 1 })), ['vector', 'address'])}`).join('');
+  return `<div class="mm-legend">${legend}</div>${regions}<p class="muted">Judged in pieces of ${formatBytes(image.map.cell)}.</p>${tables}`;
 }
 
 function renderFirmwareReport() {
@@ -995,17 +1056,19 @@ function renderFirmwareReport() {
     </div>${facts.length ? `<h3>Facts</h3><table class="kv">${facts.map(([key, value]) => `<tr><td>${escapeHtml(key)}</td><td><code>${escapeHtml(value)}</code></td></tr>`).join('')}</table>` : ''}
     <h3>Findings</h3>${report.findings.length ? `<table>${report.findings.map(item=>`<tr><td>${escapeHtml(item.severity)}</td><td>${escapeHtml(item.message)}</td><td>${hex(item.offset)}</td></tr>`).join('')}</table>` : '<p class="muted">No heuristic findings.</p>'}
     <details><summary>Container metadata (JSON)</summary><pre>${escapeHtml(JSON.stringify(report.elf || report.coff || report.uf2 || report.intel_hex || report.raw, null, 2).slice(0, 40000))}</pre></details>`;
-  } else if (tab === 'sections') output.innerHTML = tableFromObjects((report.elf || report.coff)?.sections || [], ['name','type','address','offset','size','entropy']);
+  } else if (tab === 'map') output.innerHTML = memoryMapHtml(report.image);
+  else if (tab === 'sections') output.innerHTML = tableFromObjects((report.elf || report.coff)?.sections || [], ['name','type','address','offset','size','entropy']);
   else if (tab === 'symbols') {             // named symbols by address; the linker's $t/$d/$a markers and section entries left out
     const symbols = ((report.elf || report.coff)?.symbols || []).filter((sym) => sym.name && !/^\$[atdx](\.|$)/.test(sym.name) && sym.type !== 'STT_SECTION')
       .sort((a, b) => a.address - b.address || a.name.localeCompare(b.name));
-    output.innerHTML = tableFromObjects(symbols, ['name','address','size','bind','type']);
+    const found = (report.image?.functions || []).map((address) => ({ name: `sub_${address.toString(16)}`, address, type: 'found by following the code' }));
+    output.innerHTML = symbols.length ? tableFromObjects(symbols, ['name','address','size','bind','type']) : tableFromObjects(found, ['name','address','type']);
   }
   else if (tab === 'strings') output.innerHTML = tableFromObjects(report.strings || [], ['offset','encoding','value']);
   else if (tab === 'disassembly') {
     const sections = (report.elf || report.coff)?.executable_sections || [];
     const rows = sections.length ? sections.flatMap(section => (section.disassembly || []).map(item => ({ section: section.name, ...item })))
-      : (report.raw?.disassembly || []).map(item => ({ section: '(raw)', ...item }));
+      : (report.image?.executable_sections || []).flatMap(section => section.disassembly.map(item => ({ section: section.name, ...item })));
     output.innerHTML = tableFromObjects(rows, ['section','address','bytes','mnemonic','operands']);
   } else if (tab === 'hexdump') output.innerHTML = `<pre>${escapeHtml(report.hexdump_preview)}</pre>`;
 }
@@ -1017,6 +1080,7 @@ function tableFromObjects(rows, columns) {
 
 function installEmulationEvents() {
   $('#startSession').addEventListener('click', startSession);
+  installConsole();
   $('#sessionUpload').addEventListener('change', (event) => addSessionFiles(event.target));
 }
 
@@ -1027,7 +1091,8 @@ async function loadSessions() {
   $('#rfSession').innerHTML = sessionOptions;
   $('#logSession').innerHTML = '<option value="">All</option>' + sessionOptions.replace('<option value="">Select…</option>', '');
   $('#sessionRows').innerHTML = state.sessions.map(session => `
-    <tr><td><span class="pill ${session.status === 'running' ? 'ok' : ''}">${escapeHtml(session.status)}</span></td><td>${escapeHtml(session.target)}</td><td>${formatTime(session.started_at)}</td><td><code>${escapeHtml((session.command || []).join(' '))}</code></td><td>${session.status === 'running' || session.status === 'starting' ? `<button data-stop="${escapeHtml(session.id)}" class="danger">Stop</button>` : ''}</td></tr>`).join('');
+    <tr><td><span class="pill ${session.status === 'running' ? 'ok' : ''}">${escapeHtml(session.status)}</span></td><td>${escapeHtml(session.target)}</td><td>${formatTime(session.started_at)}</td><td><code>${escapeHtml((session.command || []).join(' '))}</code></td><td><button data-console="${escapeHtml(session.id)}">Console</button> ${session.status === 'running' || session.status === 'starting' ? `<button data-stop="${escapeHtml(session.id)}" class="danger">Stop</button>` : ''}</td></tr>`).join('');
+  $$('[data-console]').forEach(button => button.addEventListener('click', () => openConsole(button.dataset.console)));
   $$('[data-stop]').forEach(button => button.addEventListener('click', () => stopSession(button.dataset.stop)));
 }
 
@@ -1052,11 +1117,74 @@ async function startSession() {
     platform_asset_id: Number($('#sessionPlatform').value) || null,
     script_asset_id: Number($('#sessionScript').value) || null,
     extra_args: shellSplit($('#sessionArgs').value),
+    gdb_port: Number($('#sessionGdb').value) || null,
   };
+  const address = $('#sessionAddress').value.trim();
+  if (address && !/^(0x[0-9a-f]+|\d+)$/i.test(address)) return toast('The load address is a number such as 0x08000000', true);
+  if (address) payload.load_address = Number(address);
   try {
     const session = await api('/api/sessions', { method: 'POST', body: JSON.stringify(payload) });
-    await loadSessions(); $('#monitorSession').value = session.id; toast(`Session ${session.id.slice(0, 8)} started`);
+    await loadSessions(); $('#monitorSession').value = session.id; openConsole(session.id); toast(`Session ${session.id.slice(0, 8)} started`);
   } catch (error) { toast(error.message, true); }
+}
+
+/** The output of one session and a line to type into it. */
+function openConsole(sessionId) {
+  const session = state.sessions.find((item) => item.id === sessionId);
+  if (!session) return;
+  const renode = session.target === 'renode', running = session.status === 'running';
+  state.console = { id: sessionId, last: 0 };
+  $('#sessionConsole').hidden = false;
+  $('#consoleName').textContent = `${session.target} ${sessionId.slice(0, 8)}${running ? '' : `, ${session.status}`}`;
+  $('#consoleOutput').textContent = '';
+  $$('[data-monitor]').forEach((button) => { button.hidden = !renode; button.disabled = !running; });
+  $('#consoleInput').disabled = !running || session.target === 'openocd';
+  clearInterval(state.consoleTimer);
+  state.consoleTimer = setInterval(readConsole, 500);
+  readConsole();
+}
+
+function closeConsole() {
+  clearInterval(state.consoleTimer);
+  state.console = null;
+  $('#sessionConsole').hidden = true;
+}
+
+async function readConsole() {
+  const own = state.console;
+  if (!own || own.busy || document.hidden || !$('#consoleOutput').offsetParent) return;
+  own.busy = true;
+  try {
+    const rows = await api(`/api/logs?session_id=${encodeURIComponent(own.id)}&limit=2000&after_id=${own.last}`);
+    if (state.console !== own || !rows.length) return;
+    own.last = rows[0].id;
+    const output = $('#consoleOutput'), atEnd = output.scrollTop + output.clientHeight >= output.scrollHeight - 8;
+    output.insertAdjacentHTML('beforeend', rows.reverse().map((row) => `<span class="${escapeHtml(row.level)}">${escapeHtml(row.message)}\n</span>`).join(''));
+    while (output.childElementCount > 5000) output.firstElementChild.remove();
+    if (atEnd) output.scrollTop = output.scrollHeight;
+    if (rows.some((row) => row.source === 'emulation' && /exited|stopped/i.test(row.message))) await loadSessions();
+  } catch (error) { clearInterval(state.consoleTimer); toast(error.message, true); }
+  finally { own.busy = false; }
+}
+
+async function typeIntoSession(line) {
+  if (!state.console || !line.trim()) return;
+  try { await api(`/api/sessions/${state.console.id}/input`, { method: 'POST', body: JSON.stringify({ line }) }); setTimeout(readConsole, 120); }
+  catch (error) { toast(error.message, true); }
+}
+
+function installConsole() {
+  const typed = []; let at = 0;
+  $$('[data-monitor]').forEach((button) => button.addEventListener('click', () => typeIntoSession(button.dataset.monitor)));
+  $('#consoleClose').addEventListener('click', closeConsole);
+  $('#consoleInput').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { const line = event.target.value; if (line.trim()) typed.push(line); at = typed.length; event.target.value = ''; typeIntoSession(line); }
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      at = Math.max(0, Math.min(typed.length, at + (event.key === 'ArrowUp' ? -1 : 1)));
+      event.target.value = typed[at] || '';
+    }
+  });
 }
 
 async function stopSession(sessionId) {
@@ -1079,21 +1207,138 @@ function shellSplit(value) {
 function installLogEvents() {
   $('#refreshLogs').addEventListener('click', refreshLogs);
   $('#exportLogs').addEventListener('click', exportLogs);
+  $('#liveLogs').addEventListener('click', () => setLiveLogs(!state.liveLogs));
+  $('#firstError').addEventListener('click', showFirstError);
+  $('#explainCrash').addEventListener('click', () => explainCrash());
+  $('#pasteCrash').addEventListener('click', pasteCrash);
+  $('#logFirmware').addEventListener('change', locateLogs);
 }
 
-async function refreshLogs() {
+function logParams() {
   const params = new URLSearchParams();
   if ($('#logSession').value) params.set('session_id', $('#logSession').value);
   if ($('#logLevel').value) params.set('level', $('#logLevel').value);
   if ($('#logSource').value) params.set('source', $('#logSource').value);
   if ($('#logSearch').value) params.set('search', $('#logSearch').value);
+  return params;
+}
+
+async function refreshLogs() {
+  const params = logParams();
   params.set('limit', '20000');
-  try { state.logs = await api(`/api/logs?${params}`); renderLogs(); }
+  try { state.logs = await api(`/api/logs?${params}`); renderLogs(); locateLogs(); }
   catch (error) { toast(error.message, true); }
 }
 
+const LOG_LIMIT = 20000;
+
+/** New lines go on top; a reader who scrolled down keeps the lines they are looking at. */
+async function tailLogs() {
+  if (!state.liveLogs || state.tailing || document.body.dataset.workspace !== 'logs' || document.hidden) return;
+  state.tailing = true;
+  try {
+    const params = logParams();
+    params.set('after_id', String(state.logs.reduce((top, log) => Math.max(top, log.id), 0)));
+    params.set('limit', '5000');
+    const fresh = await api(`/api/logs?${params}`);
+    if (fresh.length) {
+      const output = $('#logOutput'), before = output.scrollHeight, at = output.scrollTop;
+      state.logs = [...fresh, ...state.logs].slice(0, LOG_LIMIT);
+      if (output.querySelector('.log-line')) output.insertAdjacentHTML('afterbegin', fresh.map(logLine).join('')); else renderLogs();
+      while (output.children.length > LOG_LIMIT) output.lastElementChild.remove();
+      if (at > 4) output.scrollTop = at + output.scrollHeight - before;
+      locateLogs();
+    }
+  } catch (error) { setLiveLogs(false); toast(`Live: ${error.message}`, true); }
+  finally { state.tailing = false; }
+}
+
+function setLiveLogs(on) {
+  state.liveLogs = on;
+  $('#liveLogs').classList.toggle('active', on);
+  $('#liveLogs').setAttribute('aria-pressed', String(on));
+  clearInterval(state.liveTimer);
+  if (on) { refreshLogs(); state.liveTimer = setInterval(tailLogs, 1000); }
+}
+
+const CODE_ADDRESS = /\b0x[0-9a-fA-F]{5,8}\b/g;
+
+function logLine(log) {
+  const message = escapeHtml(log.message).replace(CODE_ADDRESS, (text) => {
+    const place = state.places?.[Number(text)];
+    return place ? `${text}<em class="log-place">${escapeHtml(place)}</em>` : text;
+  });
+  return `<div class="log-line ${escapeHtml(log.level)}" data-id="${log.id}"><span>${formatTime(log.timestamp)}</span><span>${escapeHtml(log.level)}</span><span>${escapeHtml(log.source)}</span><span>${message}</span></div>`;
+}
+
 function renderLogs() {
-  $('#logOutput').innerHTML = state.logs.map(log => `<div class="log-line ${escapeHtml(log.level)}"><span>${formatTime(log.timestamp)}</span><span>${escapeHtml(log.level)}</span><span>${escapeHtml(log.source)}</span><span>${escapeHtml(log.message)}</span></div>`).join('') || '<div class="empty-state">No matching log records.</div>';
+  $('#logOutput').innerHTML = state.logs.map(logLine).join('') || '<div class="empty-state">No matching log records.</div>';
+}
+
+/** Function and source line for the addresses on screen, from the chosen firmware. */
+async function locateLogs() {
+  const firmware = Number($('#logFirmware').value) || null;
+  if (state.placesOf !== firmware) { state.places = {}; state.asked = new Set(); state.placesOf = firmware; if (!firmware) return renderLogs(); }
+  if (!firmware) return;
+  const wanted = [...new Set(state.logs.flatMap((log) => log.message.match(CODE_ADDRESS) || []).map(Number))].filter((a) => !state.asked.has(a)).slice(0, 5000);
+  if (!wanted.length) return;
+  wanted.forEach((a) => state.asked.add(a));
+  try {
+    const answer = await api('/api/logs/locate', { method: 'POST', body: JSON.stringify({ firmware_asset_id: firmware, addresses: wanted }) });
+    if (state.placesOf !== firmware) return;
+    if (!answer.symbols) return toast('This firmware file has no symbols: choose the .elf of the build', true);
+    Object.assign(state.places, answer.places);
+    if (Object.keys(answer.places).length) { const at = $('#logOutput').scrollTop; renderLogs(); $('#logOutput').scrollTop = at; }
+  } catch (error) { toast(error.message, true); }
+}
+
+function showFirstError() {
+  const first = state.logs.findLast((log) => log.level === 'ERROR');           // the list has the newest on top
+  if (!first) return toast('No error in this list');
+  const line = $(`#logOutput [data-id="${first.id}"]`);
+  $$('#logOutput .log-line.found').forEach((other) => other.classList.remove('found'));
+  line?.classList.add('found');
+  line?.scrollIntoView({ block: 'center' });
+}
+
+async function explainCrash(text = '') {
+  const session = $('#logSession').value;
+  if (!text && !session) return toast('Choose a session, or paste a report', true);
+  try {
+    const report = await api('/api/logs/explain', { method: 'POST',
+      body: JSON.stringify({ text, session_id: session || null, firmware_asset_id: Number($('#logFirmware').value) || null }) });
+    renderCrash(report);
+  } catch (error) { toast(error.message, true); }
+}
+
+function renderCrash(report) {
+  const box = $('#crashReport');
+  box.hidden = false;
+  const close = '<button class="link crash-close" title="Close">×</button>';
+  if (!report.found) {
+    box.innerHTML = `${close}<h2>No crash report found</h2><p class="muted">${report.searched === undefined ? 'The text names no fault registers and no program counter.' : `Looked at ${report.searched} lines of this session for a fault, a panic or a failed assertion.`}</p>`;
+  } else {
+    const places = report.places.map((p) => `<tr><td>${escapeHtml(p.title)}</td><td><code>${hex(p.address)}</code></td><td>${p.text ? `<b>${escapeHtml(p.text)}</b>` : '<span class="muted">choose the ELF file as Firmware to see the source line</span>'}${p.file ? `<br><span class="muted">${escapeHtml(p.file)}</span>` : ''}${p.doubt ? `<br><span class="danger-text">${escapeHtml(p.doubt)}</span>` : ''}</td></tr>`).join('');
+    box.innerHTML = `${close}<h2>${report.causes.length ? 'Why it crashed' : 'Crash report'}${report.thread ? ` <span class="muted">thread ${escapeHtml(report.thread)}</span>` : ''}</h2>
+      ${report.reason ? `<p>${escapeHtml(report.reason)}</p>` : ''}
+      ${report.causes.map((c) => `<p><b>${escapeHtml(c.text)}</b> <code>${escapeHtml(c.name)}</code><br><span class="muted">${escapeHtml(c.advice)}</span></p>`).join('')
+        || '<p class="muted">The report has no fault status (CFSR), so the kind of fault is not known.</p>'}
+      ${report.notes.map((note) => `<p>${escapeHtml(note)}</p>`).join('')}
+      ${places ? `<table class="kv">${places}</table>` : ''}
+      <details><summary>The report it was read from</summary><pre>${escapeHtml(report.text)}</pre></details>`;
+  }
+  box.querySelector('.crash-close').addEventListener('click', () => { box.hidden = true; });
+}
+
+function pasteCrash() {
+  const box = $('#crashReport');
+  box.hidden = false;
+  box.innerHTML = `<button class="link crash-close" title="Close">×</button><h2>Explain a crash report</h2>
+    <p class="muted">Paste what the firmware printed, or the report of the Debug probe's Crash page. It stays on this computer.</p>
+    <textarea rows="8" spellcheck="false" placeholder="CFSR=0x00008200 HFSR=0x40000000 BFAR=0x40013000&#10;PC=0x080007e4 LR=0x080003e5"></textarea><button class="primary">Explain</button>`;
+  box.querySelector('.crash-close').addEventListener('click', () => { box.hidden = true; });
+  box.querySelector('.primary').addEventListener('click', () => { const text = box.querySelector('textarea').value; if (text.trim()) explainCrash(text); });
+  box.querySelector('textarea').focus();
 }
 
 function exportLogs() {

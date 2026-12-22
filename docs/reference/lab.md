@@ -67,9 +67,9 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 |---|---|
 | **Design** | the schematic editor, breadboard, scan and 3-D views, inspector, instruments and analyzer (everything below) |
 | **Monitor** | telemetry of an emulation session as a time plot, scope, bar plot, histogram, spectrum or logic view; live filter expression and filter pipeline; test injection |
-| **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
-| **Firmware RE** | ELF (`.elf`, `.out`, `.axf`), TI COFF (`.out`), Intel HEX, UF2 and raw images: summary with facts and findings, sections, symbols, strings, disassembly, hex. See [Firmware RE workspace](#firmware-re-workspace) |
-| **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
+| **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder; [measured spectra and the FCC limit lines](#limit-lines-and-measured-spectra); noise-source hints from the open project |
+| **Firmware RE** | ELF (`.elf`, `.out`, `.axf`), TI COFF (`.out`), Intel HEX, UF2 and raw images: summary with facts and findings, memory map, sections, symbols, strings, disassembly, hex. See [Firmware RE workspace](#firmware-re-workspace) |
+| **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets; a [console](#session-console) to pause, reset and type commands |
 | **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 397 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
 | **Builder** | the component builder (below) |
 | **Pins** | the pin configurator (`externals/pin_configurator`): pin assignment, devicetree and `prj.conf`, clocks, peripherals, exports (below) |
@@ -82,7 +82,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 | **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
 | **LEDs** | a controller for addressable LED chains (WS2812, SK6812, APA102, SK9822): effects, palettes, segments, presets and playlists, live on the project's chains, the firmware's frames, export as an Arduino sketch. See [LEDs workspace](#leds-workspace) |
 | **Control** | design a controller for a plant (a template, a transfer function, a state space, a [motor](#motors) or one of your actuators): PID with IMC tuning, LQR, LQI, pole placement and a Kalman estimator; step response, margins and poles; code in Rust, TypeScript or C. See [Control workspace](#control-workspace) |
-| **Logs** | session logs filtered by session, level, source and text; CSV export |
+| **Logs** | session logs filtered by session, level, source and text; live reading, the first error, [why a Cortex-M crashed](#logs-workspace); CSV export |
 | **Settings** | [Lab settings](#settings) (saving locations, new projects, running, tools), "Local only", the Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
 These were the Local Studio's pages (`embeddyn.local`). The Lab serves their API itself under `/api/studio/...`
@@ -120,16 +120,17 @@ example and a graded homework.
 
 1. **Upload firmware** → **Store locally**: the file is stored by its SHA-256 and becomes a *firmware asset*. The
    same assets are offered to emulation sessions (Emulation workspace).
-2. Pick the **Firmware asset** and, for a raw image only, an **Architecture**: `cortex_m0`, `cortex_m3`, `cortex_m4`,
+2. Pick the **Firmware asset** and, for a raw image only, a **Load address** (left empty, it is guessed from the vector table) and an **Architecture**: `cortex_m0`, `cortex_m3`, `cortex_m4`,
    `cortex_m7` or `thumb` for any Cortex-M, `arm`, `arm64`, `riscv32`, `riscv64`, `x86`, `x86_64`, `x86_16`, `mips`, `ppc`, `avr` (vector table
    only). An ELF names its own machine.
-3. **Analyze** stores the report next to the asset and shows it in six tabs.
+3. **Analyze** stores the report next to the asset and shows it in seven tabs.
 
 | Tab | What it shows |
 |---|---|
 | **Summary** | format, size, entropy (bits per byte; above 7.7 is flagged as compressed or encrypted), SHA-256; **Facts** (below); **Findings**; the container's full metadata as JSON (folded) |
+| **Memory map** | the image by address, coloured by what each piece looks like: code, text, tables, erased, compressed or encrypted; a raw image's vector tables. It is a judgement by statistics, in pieces of 256 bytes or more |
 | **Sections** | an ELF's sections: name, type, address, file offset, size and entropy |
-| **Symbols** | an ELF's named symbols by address with size, binding and type (the linker's `$t`/`$d` markers and section entries are left out); a Thumb function's address is odd |
+| **Symbols** | an ELF's named symbols by address with size, binding and type (the linker's `$t`/`$d` markers and section entries are left out); a Thumb function's address is odd. For a raw Cortex-M image: the functions found by following calls from the vector table |
 | **Strings** | ASCII and UTF-16LE strings of 4 or more characters with their file offset (the first 500) |
 | **Disassembly** | every executable section of an ELF, or a raw image with an architecture, through Capstone (first 64 KiB of each section, 2,000 instructions) |
 | **Hex** | the first 512 bytes of the file |
@@ -164,7 +165,51 @@ embeddyn studio analyze firmware.elf [--architecture cortex_m4] [--output report
 
 The workspace needs the `studio` extra (`pyelftools` for ELF metadata, `capstone` for disassembly); without them
 the summary still shows the format, strings, findings and the Intel HEX, UF2 and raw facts. API:
-`POST /api/studio/assets` (upload), `POST /api/studio/firmware/analyze` with `{asset_id, architecture}`.
+`POST /api/studio/assets` (upload), `POST /api/studio/firmware/analyze` with `{asset_id, architecture, base_address}`.
+
+## Session console
+
+**Console** in a session's row (Emulation workspace) shows its output as it comes and takes commands. For Renode the
+buttons **Run**, **Pause**, **Reset**, **Where is it?** (the program counter) and **Peripherals** type the monitor
+command that their tooltip names; any other goes into the line below. A native program gets the line on its standard
+input. OpenOCD does not read its console: use the Debug probe workspace.
+
+- **Load address** is for raw `.bin` files, which carry none. When the image starts with a Cortex-M vector table, the
+  vector table offset is set as well, so it starts as on the chip.
+- **Reset** loads the firmware again, because Renode empties the memory at a machine reset.
+- **GDB port** lets a debugger connect: `target remote :3333`.
+
+API: `POST /api/studio/sessions/<id>/input` with `{line}`; `load_address` and `gdb_port` in `POST /api/studio/sessions`.
+
+## Logs workspace
+
+**Live** reads new lines every second. **First error** goes to the oldest error of the list, since the later ones are
+often only its result. With a **Firmware** chosen (an ELF with debug information), every code address in a line is
+followed by its function and source line.
+
+**Explain crash** looks for the last crash report in the chosen session: the text of Zephyr's fatal error handler, or
+any output that names `CFSR`, `HFSR`, `PC` and `LR`. It says what the fault bits mean, what lies at the address that
+was used (a peripheral whose clock is off is the usual case), and in which function and source line it stopped.
+**Paste a report…** does the same for text from elsewhere, for example from the **Crash** page of the
+[Debug probe workspace](#debug-probe-and-fpga-loader-workspaces), which reads the registers of a halted Cortex-M.
+
+It says so when it cannot know: a Cortex-M0, M0+ or M23 has no fault status registers, and registers saved on a stack
+that was not valid are marked as doubtful. An address outside the chosen firmware points at a wrong file.
+
+API: `POST /api/studio/logs/explain` with `{text}` or `{session_id}`, and `{firmware_asset_id}`.
+
+## Limit lines and measured spectra
+
+In the RF / EMC workspace, **Limit line** offers the limits of the United States' rules: 47 CFR 15.107 (conducted) and
+15.109 (radiated), class A and B, with detector and measuring set-up. The tables of CISPR 11, 25 and 32 are sold and
+not included: enter them from your own copy as **Custom limit mask JSON**.
+
+**Measured spectrum** reads the CSV of a spectrum analyzer or EMI receiver (frequency and level, after any preamble)
+and holds every point against the line. **Correction** adds the loss of LISN, attenuator and cable, or the antenna
+factor. A field strength limit (dBµV/m) is refused for a waveform or a trace in dBm, and the other way round.
+
+A margin under 10 dB is shown as a warning, as a bench and a test house differ by several dB. None of this replaces a
+measurement with the prescribed detector, bandwidth and site.
 
 ## Pins workspace
 
@@ -265,6 +310,9 @@ panel says what is missing.
 
 API: `GET /api/hdl[?refresh=1]` (status; `refresh` looks for Node and the build again), `POST /api/hdl/start`,
 `POST /api/hdl/stop`.
+
+**Lint** in the designer's message panel checks the generated sources with Verilator (widths, latches, unused and
+undriven signals) and VHDL with GHDL (syntax only); **on save** does it at every save.
 
 ## Harness workspace
 
@@ -438,6 +486,15 @@ API: `GET /api/probe[?refresh=1]` and `GET /api/loader[?refresh=1]` (status: bui
 version), `POST /api/probe/start` and `POST /api/loader/start` with an optional `{choice: {...}}` that comes back
 as `link` (the page with that chosen: `target`, `interface`, `board`, `page` for the studio; `part`, `board`,
 `cable`, `mode`, `tab` for the Control Center), `POST /api/probe/stop`, `POST /api/loader/stop`.
+
+The probe's **Crash** page tells why a Cortex-M stopped in a fault handler: it halts the core, reads the fault status
+registers and finds the registers the processor saved, on the right one of its two stacks. It only reads. Halting
+leaves motors and power stages in their last state, and a reset before reading clears the fault registers.
+
+The loader reads the image file before a load: part, design, date, IDCODE, whether it is encrypted or compressed, and
+the SHA-256, for Xilinx (`.bit`, `.bin`, `.mcs`), Lattice ECP5 and Gowin files. When step 1 found a chip and the image
+was built for another one, **Run** is blocked. **Why did it not start?** (Diagnostics) reads the status register of a
+Xilinx 7-series FPGA and says why DONE is low: wrong chip, damaged image, mode pins, empty flash, a held `INIT_B`.
 
 ## Mechanical workspace
 
@@ -1400,6 +1457,9 @@ the alternatives), body size, marking and how it decodes; typing the marking and
 decodes it, numbers its pins from the marking's direction and rewrites the netlist. The
 **SMD decoder** box decodes any marking (`472`, `A7` + `SOT-23`, `74HC595D`) or finds the
 package for a body size. See [Reverse engineer a board from photos](../guides/pcb-photo.md).
+
+Photos dropped here are checked at once, before the scan of several minutes: pixels, focus (how much detail the
+picture really holds) and glare. The log says what is wrong; the scan can be started all the same.
 
 **Board files (Gerber / PDF)** reads a board from its manufacturing files: the **Gerbers** (a folder,
 a `.zip` or the files), optionally the **drill** file, the **placement** (pick-and-place / CPL) file,

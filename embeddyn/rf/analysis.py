@@ -3,6 +3,7 @@ from __future__ import annotations
 import cmath
 import csv
 import math
+import re
 import statistics
 from dataclasses import dataclass
 from pathlib import Path
@@ -490,6 +491,102 @@ def analyze_waveform_noise(
     }
 
 
+_LEVEL_UNITS = {"dbm": "dBm", "dbuv": "dBuV", "dbv": "dBV", "dbmv": "dBmV", "dbuv/m": "dBuV/m"}
+
+
+def _level_unit(text: str) -> str | None:
+    plain = text.lower().replace("\u00b5", "u").replace("\u03bc", "u").replace(" ", "")
+    found = re.search(r"dbuv/m|dbmv|dbuv|dbm(?![a-z])|dbv", plain)
+    return found.group() if found else None
+
+
+def load_spectrum_csv(path: Path, *, level_unit: str | None = None, correction_db: float = 0.0,
+                      impedance_ohms: float = 50.0) -> dict[str, Any]:
+    """The trace of a spectrum analyzer or EMI receiver: {unit, rows}. Lines before the table are skipped.
+
+    ``correction_db`` is added to every level: LISN and attenuator loss, cable loss, or an antenna factor.
+    """
+    path = Path(path)
+    if path.stat().st_size > 64 * 1024 * 1024:
+        raise RFAnalysisError("Spectrum CSV exceeds the 64 MiB analysis limit")
+    lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    table: list[tuple[float, float]] = []
+    heading = ""
+    for line in lines:
+        # a semicolon separates where the comma is the decimal sign
+        cells = [c.strip().replace(",", ".") for c in line.split(";")] if ";" in line else [c.strip() for c in re.split(r"[,\t]| {2,}", line)]
+        cells = [c.strip('"') for c in cells if c.strip('" ')]
+        try:
+            frequency, level = float(cells[0]), float(cells[1])
+        except (IndexError, ValueError):
+            if len(table) >= 8:
+                break                                      # what follows is a second table or a footer
+            table = []
+            heading += line + "\n"
+            continue
+        if math.isfinite(frequency) and math.isfinite(level):
+            table.append((frequency, level))
+    if len(table) < 8:
+        raise RFAnalysisError("No spectrum found: the file needs a table of frequency and level with at least 8 rows")
+    last = next((row for row in reversed(heading.splitlines()) if row.strip()), "")
+    first_cell = re.split(r"[;,\t]| {2,}", last)[0]
+    scale = re.search(r"(?<![a-z])([kmg]?hz)", first_cell.lower())
+    unit = _level_unit(level_unit) if level_unit else _level_unit(last) or _level_unit(heading)
+    if not unit:
+        raise RFAnalysisError("The file does not name the unit of its levels: choose dBm, dBuV or dBuV/m")
+    factor = _FREQ_SCALE[scale.group(1)] if scale else 1.0
+    to_dbuv = {"dbm": 90 + 10 * math.log10(impedance_ohms), "dbv": 120.0, "dbmv": 60.0}.get(unit, 0.0)
+    rows = []
+    for frequency, level in sorted(table):
+        if frequency <= 0:
+            continue
+        level += correction_db + to_dbuv
+        if unit == "dbuv/m":
+            rows.append({"frequency_hz": frequency * factor, "dbuvm": level})
+        else:
+            volts = 10 ** ((level - 120) / 20)
+            rows.append({"frequency_hz": frequency * factor, "amplitude_rms": volts, "amplitude_peak": volts * math.sqrt(2),
+                         "dbv_rms": level - 120, "dbuv_rms": level, "dbm": level - 90 - 10 * math.log10(impedance_ohms)})
+    if len(rows) < 8:
+        raise RFAnalysisError("The spectrum has fewer than 8 frequencies above zero")
+    return {"unit": _LEVEL_UNITS[unit], "rows": rows, "frequency_unit": scale.group(1) if scale else None}
+
+
+def analyze_spectrum(spectrum: dict[str, Any], *, limit_mask: Sequence[dict[str, float | str]] | None = None,
+                     top_peaks: int = 20, correction_db: float = 0.0) -> dict[str, Any]:
+    """Peaks and margins of a measured spectrum. Every point of the trace is held against the limit, not only the peaks."""
+    rows = spectrum["rows"]
+    metric = "dbuvm" if "dbuvm" in rows[0] else "dbuv_rms"
+    checked = _apply_limit_mask(rows, limit_mask or [])
+    margin = {item["frequency_hz"]: item for item in checked}
+    peaks = [dict(row) for k, row in enumerate(rows)
+             if (k == 0 or row[metric] > rows[k - 1][metric]) and (k + 1 == len(rows) or row[metric] >= rows[k + 1][metric])]
+    # with a limit the peaks nearest to it matter, else the strongest
+    peaks.sort(key=lambda row: (margin[row["frequency_hz"]]["margin_db"] if row["frequency_hz"] in margin else math.inf, -row[metric]))
+    peaks = peaks[:top_peaks]
+    at_peaks = [margin[row["frequency_hz"]] for row in peaks if row["frequency_hz"] in margin]
+    worst = min(checked, key=lambda item: item["margin_db"], default=None)
+    if worst and worst not in at_peaks:
+        at_peaks.insert(0, worst)
+    for row in peaks:
+        row["harmonic"] = None
+    warnings = [f"{correction_db:+g} dB was added to every level." if correction_db else
+                "No correction was added: enter the loss of LISN, attenuator and cable, or the antenna factor, if the analyzer did not."]
+    if spectrum.get("frequency_unit") is None:
+        warnings.append("The file names no frequency unit: the values were read as Hz.")
+    if limit_mask:
+        low, high = min(float(p["frequency_hz"]) for p in limit_mask), max(float(p["frequency_hz"]) for p in limit_mask)
+        first, last = rows[0]["frequency_hz"], rows[-1]["frequency_hz"]
+        if first > low * 1.01 or last < high * 0.99:
+            warnings.append(f"The trace covers {first / 1e6:g} to {last / 1e6:g} MHz of the limit's {low / 1e6:g} to {high / 1e6:g} MHz.")
+        warnings.append("A peak-detector trace under a quasi-peak or average limit is on the safe side. One over it needs a measurement with that detector.")
+    return {"kind": "spectrum", "unit": spectrum["unit"], "points": len(rows), "start_hz": rows[0]["frequency_hz"], "stop_hz": rows[-1]["frequency_hz"],
+            "peaks": peaks, "limit_exceedances": at_peaks, "points_checked": len(checked), "points_over": sum(1 for item in checked if item["exceeds"]),
+            "worst": worst, "trace": rows, "warnings": warnings,
+            "compliance": {"is_compliance_measurement": False,
+                           "reason": "A bench measurement is a pre-compliance look. Bandwidth, detector, fixture and site decide the result of a formal test."}}
+
+
 def waveform_from_points(
     points: Iterable[dict[str, Any]],
     *,
@@ -639,24 +736,19 @@ def _fft(values: Sequence[complex]) -> list[complex]:
 
 
 def _interpolate_limit(frequency_hz: float, mask: Sequence[dict[str, float | str]], unit: str) -> float | None:
-    points = sorted(
-        (float(item["frequency_hz"]), float(item["limit"]))
-        for item in mask
-        if str(item.get("unit", unit)).lower() == unit.lower()
-    )
-    if not points or frequency_hz < points[0][0] or frequency_hz > points[-1][0]:
-        return None
+    """The line at a frequency, straight over log-frequency; where it steps, the lower value holds."""
+    # a stable sort: the two points of a step keep the order they were given in
+    points = sorted(((float(item["frequency_hz"]), float(item["limit"])) for item in mask
+                     if str(item.get("unit", unit)).lower() == unit.lower()), key=lambda point: point[0])
+    found = []
     for (f0, v0), (f1, v1) in zip(points, points[1:]):
         if f0 <= frequency_hz <= f1:
             if f1 == f0:
-                return v1
-            # EMI masks are normally plotted against log-frequency.
-            x = math.log10(max(frequency_hz, 1e-30))
-            x0 = math.log10(max(f0, 1e-30))
-            x1 = math.log10(max(f1, 1e-30))
-            ratio = (x - x0) / (x1 - x0) if x1 != x0 else 0.0
-            return v0 + ratio * (v1 - v0)
-    return points[-1][1] if frequency_hz == points[-1][0] else None
+                found += [v0, v1]
+                continue
+            x, x0, x1 = (math.log10(max(f, 1e-30)) for f in (frequency_hz, f0, f1))
+            found.append(v0 + (x - x0) / (x1 - x0) * (v1 - v0))
+    return min(found) if found else None
 
 
 def _apply_limit_mask(peaks: Sequence[dict[str, Any]], mask: Sequence[dict[str, float | str]]) -> list[dict[str, Any]]:
@@ -666,9 +758,12 @@ def _apply_limit_mask(peaks: Sequence[dict[str, Any]], mask: Sequence[dict[str, 
     if len(units) != 1:
         raise RFAnalysisError("All limit-mask points must use the same unit")
     unit = next(iter(units))
-    metric = {"dbuv": "dbuv_rms", "dbm": "dbm", "dbv": "dbv_rms"}.get(unit)
+    metric = {"dbuv": "dbuv_rms", "dbm": "dbm", "dbv": "dbv_rms", "dbuv/m": "dbuvm"}.get(unit)
     if not metric:
-        raise RFAnalysisError("Limit-mask unit must be dBuV, dBV or dBm")
+        raise RFAnalysisError("Limit-mask unit must be dBuV, dBV, dBm or dBuV/m")
+    if peaks and metric not in peaks[0]:
+        raise RFAnalysisError("This limit is a field strength (dBuV/m) and the data is not: it needs a trace measured with an antenna, "
+                              "with the antenna factor added" if unit == "dbuv/m" else f"The data is a field strength and the limit is in {unit}")
     results = []
     for peak in peaks:
         limit = _interpolate_limit(peak["frequency_hz"], mask, unit)

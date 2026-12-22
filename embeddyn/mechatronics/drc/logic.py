@@ -261,6 +261,28 @@ def _connectors(c: Context, use: dict[str, Any]) -> Found:
                                 node=row["node"], part=connector["id"])
 
 
+@rule("board.access", "Net without test access", BOARDS, "info",
+      "A supply, reset, debug, console or bus net that reaches no test point and no connector: a bring-up has to solder to it, a fixture cannot test it. "
+      "Checked on boards that carry a test_access list (a KiCad import writes one).",
+      Param("kinds", "supply, reset, debug, console, bus", "Kinds of nets", "leave out what you test in another way"),
+      Param("size_mm", 1.0, "Smallest test point (mm)", "your fixture's probes; 0: not checked"))
+def _access(c: Context, use: dict[str, Any]) -> Found:
+    looked = False
+    for row in boards(c):
+        name, id = row["board"].name, row["board"].id
+        listed = [n for n in row["raw"].get("test_access") or [] if isinstance(n, dict)]
+        looked = looked or bool(listed)
+        for net in listed:
+            if not net.get("by") and match(str(net.get("kind") or ""), use["kinds"]):
+                yield found(f"{name}: {net.get('net')} ({net.get('kind')}) has no test point and is on no connector", id, net.get("net"), "access", node=row["node"])
+        for point in row["raw"].get("test_points") or []:
+            if isinstance(point, dict) and 0 < float(point.get("size") or 0) < use["size_mm"]:
+                yield found(f"{name}: test point {point.get('id')} ({point.get('net')}) is {point['size']} mm wide, the smallest allowed is {use['size_mm']:g} mm",
+                            id, point.get("id"), "size", node=row["node"], severity="warning")
+    if not looked and boards(c):
+        c.note("Test access was not checked: no board has a test_access list (import the board's KiCad files to get one)")
+
+
 # -- electronic circuits ----------------------------------------------------------------------------------------------
 
 def circuits(c: Context) -> list[tuple[dict[str, Any], Any]]:

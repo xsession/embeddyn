@@ -228,6 +228,25 @@ def test_kicad_layout_gives_places_and_pins(tree):
     assert spec.build(draft.raw, tree).errors == []
 
 
+def test_kicad_test_points_stay_and_nets_without_access_are_named(tree):
+    path = tree / "thing.kicad_pcb"
+    more = footprint("TP1", "TestPoint", "TestPoint:TestPoint_Pad_D1.5mm", 140, 120, ("1", (6, "SWDIO"), "")) + \
+        footprint("U2", "BMP280", "Package_LGA:LGA-8", 125, 125, ("1", (6, "SWDIO"), ""), ("3", (7, "I2C1_SDA"), ""), ("4", (8, "I2C1_SCL"), ""))
+    u1 = footprint("U3", "24LC256", "Package_SO:SOIC-8", 128, 128, ("5", (7, "I2C1_SDA"), ""), ("6", (8, "I2C1_SCL"), ""))
+    path.write_text(PCB.replace("(gr_rect", more + u1 + "(gr_rect"), encoding="utf-8")
+    draft = importers.from_kicad(path)
+    assert [(p["id"], p["net"], p["at"], p["side"]) for p in draft.raw["test_points"]] == [("TP1", "SWDIO", [40.0, 20.0], "top")]
+    access = {row["net"]: row["by"] for row in draft.raw["test_access"]}
+    assert access["SWDIO"] == ["TP1"] and access["+3V3"] == ["J1.1"] and access["I2C1_SDA"] == [] and "LED_A" not in access
+    assert spec.read(spec.save(tree / "kept", draft.raw) if hasattr(spec, "save") else _written(tree, draft.raw))["test_points"] == draft.raw["test_points"]
+
+
+def _written(tree, raw):
+    file = tree / "board.yaml"
+    file.write_text(spec.dump(raw), encoding="utf-8")
+    return file
+
+
 def test_an_archive_may_not_write_outside_its_folder(tree):
     good, bad = tree / "good.zip", tree / "bad.zip"
     with zipfile.ZipFile(good, "w") as archive:

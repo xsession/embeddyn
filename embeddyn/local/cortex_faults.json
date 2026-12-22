@@ -1,0 +1,175 @@
+{
+ "source": "Armv7-M and Armv8-M Architecture Reference Manuals: CFSR, HFSR, stacked exception frame",
+ "bits": [
+  {
+   "register": "HFSR",
+   "bit": 1,
+   "name": "VECTTBL",
+   "text": "The processor could not read the vector table.",
+   "advice": "Check VTOR and the address the image is linked to: after a bootloader, the application's table must be set before interrupts are on."
+  },
+  {
+   "register": "CFSR",
+   "bit": 0,
+   "name": "IACCVIOL",
+   "text": "It tried to run code from an address where running is not allowed.",
+   "advice": "A function pointer or a return address was wrong. The stacked PC is that wrong address; look at LR for who jumped there."
+  },
+  {
+   "register": "CFSR",
+   "bit": 1,
+   "name": "DACCVIOL",
+   "text": "It read or wrote an address the memory protection (MPU) forbids.",
+   "advice": "Look at the address below: a thread's stack guard means the stack is too small, zero means a null pointer."
+  },
+  {
+   "register": "CFSR",
+   "bit": 3,
+   "name": "MUNSTKERR",
+   "text": "Returning from an exception, the saved registers could not be read back (MPU).",
+   "advice": "The stack pointer was damaged inside the handler, or the stack region is not readable."
+  },
+  {
+   "register": "CFSR",
+   "bit": 4,
+   "name": "MSTKERR",
+   "text": "Entering an exception, the registers could not be saved on the stack (MPU).",
+   "advice": "Almost always a stack overflow: enlarge the stack that was in use. The stacked registers are not valid."
+  },
+  {
+   "register": "CFSR",
+   "bit": 5,
+   "name": "MLSPERR",
+   "text": "Saving the floating-point registers failed (MPU).",
+   "advice": "The stack is too small for the floating-point frame (104 bytes instead of 32)."
+  },
+  {
+   "register": "CFSR",
+   "bit": 8,
+   "name": "IBUSERR",
+   "text": "The bus reported an error while fetching an instruction.",
+   "advice": "The code address does not exist or its memory is not ready: a wild jump, or external flash that is not set up."
+  },
+  {
+   "register": "CFSR",
+   "bit": 9,
+   "name": "PRECISERR",
+   "text": "The bus refused a read or write; the stacked PC is the instruction that did it.",
+   "advice": "Look at the address below."
+  },
+  {
+   "register": "CFSR",
+   "bit": 10,
+   "name": "IMPRECISERR",
+   "text": "The bus refused a write some instructions ago; the stacked PC is later than the real place.",
+   "advice": "Set SCnSCB->ACTLR DISDEFWBUF (0xE000E008 bit 1, Cortex-M3/M4) and run again: the fault then becomes precise."
+  },
+  {
+   "register": "CFSR",
+   "bit": 11,
+   "name": "UNSTKERR",
+   "text": "Returning from an exception, the saved registers could not be read back.",
+   "advice": "The stack pointer was damaged inside the handler."
+  },
+  {
+   "register": "CFSR",
+   "bit": 12,
+   "name": "STKERR",
+   "text": "Entering an exception, the registers could not be saved on the stack.",
+   "advice": "Almost always a stack overflow past the end of RAM. The stacked registers are not valid."
+  },
+  {
+   "register": "CFSR",
+   "bit": 13,
+   "name": "LSPERR",
+   "text": "Saving the floating-point registers failed.",
+   "advice": "The stack is too small for the floating-point frame (104 bytes instead of 32)."
+  },
+  {
+   "register": "CFSR",
+   "bit": 16,
+   "name": "UNDEFINSTR",
+   "text": "It met an instruction it does not know.",
+   "advice": "The PC runs through data or erased flash, the code was built for another core, or flash was overwritten."
+  },
+  {
+   "register": "CFSR",
+   "bit": 17,
+   "name": "INVSTATE",
+   "text": "It was sent to an address without the Thumb bit.",
+   "advice": "A function pointer was zero, damaged, or lacks bit 0. LR shows the caller."
+  },
+  {
+   "register": "CFSR",
+   "bit": 18,
+   "name": "INVPC",
+   "text": "The value used to return from an exception was wrong.",
+   "advice": "LR was overwritten in a handler, or the stack was damaged by a task switch."
+  },
+  {
+   "register": "CFSR",
+   "bit": 19,
+   "name": "NOCP",
+   "text": "It used the floating-point unit while it was switched off.",
+   "advice": "Enable it at start-up (CPACR 0xE000ED88 |= 0xF << 20) or build without hardware floating point."
+  },
+  {
+   "register": "CFSR",
+   "bit": 20,
+   "name": "STKOF",
+   "text": "The stack went below its limit register.",
+   "advice": "The stack that was in use is too small (Cortex-M33 and later check it in hardware)."
+  },
+  {
+   "register": "CFSR",
+   "bit": 24,
+   "name": "UNALIGNED",
+   "text": "It read or wrote a word at an address that is not a multiple of its size.",
+   "advice": "A cast from a byte buffer to a wider type, or LDM/LDRD/STRD on such an address. Use memcpy or a packed type."
+  },
+  {
+   "register": "CFSR",
+   "bit": 25,
+   "name": "DIVBYZERO",
+   "text": "It divided by zero.",
+   "advice": "Check the divisor in the line below."
+  }
+ ],
+ "addresses": [
+  {
+   "from": 0,
+   "to": 1023,
+   "text": "close to zero: a null pointer, plus the offset of the member or index that was used"
+  },
+  {
+   "from": 1073741824,
+   "to": 1610612735,
+   "text": "in the peripheral area: the peripheral's clock is off, or this chip has nothing there"
+  },
+  {
+   "from": 3758096384,
+   "to": 3759144959,
+   "text": "in the processor's own registers: not allowed at this privilege level or size"
+  },
+  {
+   "from": 2779096485,
+   "to": 2779096575,
+   "text": "a fill pattern (0xA5…): memory that was never written, such as an unused part of a FreeRTOS stack"
+  },
+  {
+   "from": 3735928559,
+   "to": 3735928831,
+   "text": "a marker value (0xDEADBEEF): freed or never written memory"
+  },
+  {
+   "from": 2863311530,
+   "to": 2863311871,
+   "text": "a fill pattern (0xAA…): memory that was never written, such as a Zephyr stack"
+  },
+  {
+   "from": 3435973836,
+   "to": 3435974143,
+   "text": "a fill pattern (0xCC…): memory that was never written"
+  }
+ ]
+}

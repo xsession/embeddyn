@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ from typing import Any, Awaitable, Callable, Sequence
 
 from ..proctree import terminate_tree
 from .firmware import detect_format
+from .loglevel import detect_level
 from .models import TelemetryPoint
 from .store import LocalStore
 from .telemetry import TelemetryHub, parse_telemetry_line
@@ -63,6 +65,16 @@ def _find_tool(env_name: str, candidates: Sequence[str]) -> str | None:
     return None
 
 
+def _starts_with_vectors(firmware: Path) -> bool:
+    """A Cortex-M image starts with the stack pointer, in RAM, and the reset handler, a Thumb address."""
+    with firmware.open("rb") as handle:
+        head = handle.read(8)
+    if len(head) < 8:
+        return False
+    stack, reset = struct.unpack("<II", head)
+    return (0x10000000 <= stack < 0x11000000 or 0x20000000 <= stack < 0x40000000) and not stack & 3 and bool(reset & 1)
+
+
 @dataclass
 class RunningSession:
     id: str
@@ -97,8 +109,12 @@ class EmulationManager:
         firmware_asset_id: int | None = None,
         extra_args: Sequence[str] = (),
         custom_command: Sequence[str] | None = None,
+        load_address: int | None = None,
+        gdb_port: int | None = None,
     ) -> str:
         command = self._build_command(
+            load_address=load_address,
+            gdb_port=gdb_port,
             target=target,
             firmware=firmware,
             platform=platform,
@@ -125,6 +141,7 @@ class EmulationManager:
         try:
             process = await asyncio.create_subprocess_exec(
                 *command,
+                stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 cwd=str(self.store.root),
@@ -144,7 +161,7 @@ class EmulationManager:
         running = RunningSession(id=session_id, process=process, command=command)
         running.tasks = [
             asyncio.create_task(self._pump_stream(running, process.stdout, "stdout", "INFO")),
-            asyncio.create_task(self._pump_stream(running, process.stderr, "stderr", "ERROR")),
+            asyncio.create_task(self._pump_stream(running, process.stderr, "stderr", "INFO")),
             asyncio.create_task(self._wait_for_exit(running)),
         ]
         async with self._lock:
@@ -161,6 +178,8 @@ class EmulationManager:
         script: Path | None,
         extra_args: Sequence[str],
         custom_command: Sequence[str] | None,
+        load_address: int | None = None,
+        gdb_port: int | None = None,
     ) -> list[str]:
         normalized = target.lower()
         if custom_command:
@@ -173,7 +192,10 @@ class EmulationManager:
                 raise FileNotFoundError("Renode was not found. Set RENODE_BIN or add it to PATH.")
             command = [self.toolchain.renode, "--disable-xwt", "--console"]
             if script:
-                command.extend(["--execute", f"include @{script.resolve()}"])
+                execute = [f"include @{script.resolve()}"]
+                if gdb_port:
+                    execute.append(f"machine StartGdbServer {gdb_port}")
+                command.extend(["--execute", "; ".join(execute)])
             elif platform:
                 execute = ["mach create", f"machine LoadPlatformDescription @{platform.resolve()}"]
                 if firmware:
@@ -182,11 +204,19 @@ class EmulationManager:
                     if kind == "TI COFF":
                         raise ValueError(f"{firmware.name} is a TI COFF file: Renode loads ELF, Intel HEX and raw binaries (build it as ELF/EABI, or convert it with TI's hex tool)")
                     if kind == "ELF" or (not kind and firmware.suffix.lower() == ".elf"):
-                        execute.append(f"sysbus LoadELF @{firmware.resolve()}")
+                        load = [f"sysbus LoadELF @{firmware.resolve()}"]
                     elif kind == "Intel HEX" or (not kind and firmware.suffix.lower() in {".hex", ".ihex", ".ihx"}):
-                        execute.append(f"sysbus LoadHEX @{firmware.resolve()}")
+                        load = [f"sysbus LoadHEX @{firmware.resolve()}"]
                     else:
-                        execute.append(f"sysbus LoadBinary @{firmware.resolve()} 0x0")
+                        base = load_address or 0
+                        load = [f"sysbus LoadBinary @{firmware.resolve()} 0x{base:x}"]
+                        if base and _starts_with_vectors(firmware):
+                            load.append(f"sysbus.cpu VectorTableOffset 0x{base:x}")
+                    execute += load
+                    # Renode runs this macro at every machine reset: memory is empty after one
+                    execute.append('macro reset "' + "; ".join(load) + '"')
+                if gdb_port:
+                    execute.append(f"machine StartGdbServer {gdb_port}")
                 execute.append("start")
                 command.extend(["--execute", "; ".join(execute)])
             else:
@@ -204,6 +234,23 @@ class EmulationManager:
                 raise ValueError("Native sessions require an executable firmware/tool path")
             return [str(firmware.resolve()), *map(str, extra_args)]
         raise ValueError(f"Unsupported emulation target: {target}")
+
+    async def send(self, session_id: str, line: str) -> None:
+        """Types one line into a running session: Renode's monitor, or the standard input of a native program."""
+        async with self._lock:
+            running = self._sessions.get(session_id)
+        if not running or running.process.returncode is not None:
+            raise ValueError("this session is not running")
+        session = self.store.get_session(session_id)
+        if session and session["target"].lower() == "openocd":
+            raise ValueError("OpenOCD does not read its console: use the Debug probe workspace, or telnet to port 4444")
+        if not line.strip() or len(line) > 2000 or any(ord(c) < 32 for c in line):
+            raise ValueError("a command is one line of at most 2000 characters")
+        try:
+            running.process.stdin.write(line.encode("utf-8") + b"\n")
+            await running.process.stdin.drain()
+        except (ConnectionError, RuntimeError) as error:
+            raise ValueError("this session no longer reads its console") from error
 
     async def stop(self, session_id: str, timeout: float = 5.0) -> bool:
         async with self._lock:
@@ -257,7 +304,7 @@ class EmulationManager:
             self.store.append_log(
                 session_id=running.id,
                 source=source,
-                level=default_level,
+                level=detect_level(line, default_level),
                 message=line,
             )
             point = parse_telemetry_line(line)

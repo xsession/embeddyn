@@ -119,8 +119,31 @@ def connectors(board: Any) -> list[dict[str, Any]]:
             pins = {str(i + 1): value for i, value in enumerate(pins)}
         out.append({"id": str(item.get("id") or f"J{position + 1}"), "label": str(item.get("label") or ""),
                     "mpn": str(item.get("mpn") or ""), "manufacturer": str(item.get("manufacturer") or ""),
-                    "pins": [(str(pin), str(value if value is not None else "")) for pin, value in pins.items()]})
+                    "pins": [(str(pin), str(value if value is not None else "")) for pin, value in pins.items()],
+                    "loads": {str(pin): value for pin, value in (item.get("loads") or {}).items() if isinstance(value, dict)}
+                    if isinstance(item.get("loads") or {}, dict) else {}})
     return out
+
+
+LOADS = ("current_a", "voltage_v", "fuse_a")
+
+
+def load(signal: str, board: Any = None, project: Any = None) -> dict[str, Any]:
+    """Current, voltage and fuse of a connector pin, each with where it comes from: the project (typed in the Harness
+    workspace), the board file (``loads: {1: {current_a: 2, fuse_a: 3}}``), or for a voltage the supply's name (5V, 3V3)."""
+    out: dict[str, Any] = {}
+    origins: dict[str, str] = {}
+    if match := re.fullmatch(r"\+?(\d+)(?:V(\d*)|\.(\d+)V)", signal.strip(), re.I):
+        out["voltage_v"], origins["voltage_v"] = float(f"{match[1]}.{match[2] or match[3] or 0}"), "name"
+    for origin, values in (("board", board), ("project", project)):
+        for field in LOADS:
+            try:
+                number = float((values or {}).get(field) or 0)
+            except (TypeError, ValueError):
+                continue
+            if 0 < number < 1e6:
+                out[field], origins[field] = number, origin
+    return {**out, **({"load_from": origins} if origins else {})}
 
 
 def is_fpga(board: Any) -> bool:
@@ -260,10 +283,11 @@ def board_connectors(graph: dict[str, Any]) -> list[dict[str, Any]]:
         ports = {str(p.get("name")): p for p in node.get("ports") or []}
         for connector in connectors(board):
             pins = []
+            key = f"{node['id']}/{connector['id']}"
+            picked = (picks.get(key) or {}).get("loads") or {}
             for pin, value in connector["pins"]:
                 port = next((name for name in (f"{node['id']}.{value}", value) if name in ports), "")
-                pins.append({"pin": pin, "signal": value, "port": port})
-            key = f"{node['id']}/{connector['id']}"
+                pins.append({"pin": pin, "signal": value, "port": port, **load(value, connector["loads"].get(pin), picked.get(pin))})
             out.append({"key": key, "node": node["id"], "board": board.id, "board_name": board.name, **connector,
                         "pins": pins, "pick": dict(picks.get(key) or {})})
     return out

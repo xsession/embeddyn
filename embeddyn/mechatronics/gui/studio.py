@@ -156,6 +156,8 @@ class Studio:
             ("POST", "rf", "patch", "openems-script"): lambda: self.rf_patch_script(json_body()),
             ("POST", "rf", "touchstone", "analyze"): lambda: self.rf_touchstone(json_body()),
             ("POST", "rf", "noise", "asset"): lambda: self.rf_noise_asset(json_body()),
+            ("GET", "rf", "limits"): self.rf_limits,
+            ("POST", "rf", "spectrum"): lambda: self.rf_spectrum(json_body()),
             ("POST", "rf", "noise", "session"): lambda: self.rf_noise_session(json_body()),
             ("GET", "toolchain"): self.emulation.toolchain.as_dict,
             ("GET", "sessions"): lambda: self.store.list_sessions(_integer(q.get("limit"), "limit", 100, 1, 1000)),
@@ -163,7 +165,10 @@ class Studio:
             ("GET", "logs"): lambda: self.store.query_logs(
                 session_id=q.get("session_id") or None, level=q.get("level") or None,
                 source=q.get("source") or None, search=q.get("search") or None,
-                limit=_integer(q.get("limit"), "limit", 5000, 1, 100000)),
+                limit=_integer(q.get("limit"), "limit", 5000, 1, 100000),
+                after_id=_integer(q["after_id"], "after_id", 0, 0, 2**62) if q.get("after_id") else None),
+            ("POST", "logs", "explain"): lambda: self.explain_crash(json_body()),
+            ("POST", "logs", "locate"): lambda: self.locate(json_body()),
         }
         route = routes.get((method, *parts))
         if route:
@@ -183,6 +188,8 @@ class Studio:
         if len(parts) == 3 and parts[0] == "sessions":
             if parts[2] == "stop" and method == "POST":
                 return {"stopped": self._run(self.emulation.stop(parts[1]))}
+            if parts[2] == "input" and method == "POST":
+                return self.send_input(parts[1], json_body())
             if parts[2] == "telemetry" and method == "POST":
                 return self.ingest_telemetry(parts[1], json_body())
             if parts[2] == "telemetry" and method == "GET":
@@ -260,7 +267,15 @@ class Studio:
         if not asset:
             raise StudioError(404, "Firmware asset not found")
         architecture = data.get("architecture") or None
-        report = self.analyzer.analyze(asset.stored_path, architecture)
+        base = data.get("base_address")
+        if isinstance(base, str):                         # typed in the page: 0x08004000 or decimal
+            try:
+                base = int(base, 0) if base.strip() else None
+            except ValueError as error:
+                raise StudioError(422, f"base_address: {base!r} is no number (0x08000000)") from error
+        if base is not None:
+            base = _integer(base, "base_address", 0, 0, 0xFFFFFFFF)
+        report = self.analyzer.analyze(asset.stored_path, architecture, base)
         report["name"] = asset.name                       # the store keeps the bytes under their hash
         analysis_id = self.store.save_analysis(asset.id, architecture, report)
         return {"id": analysis_id, "asset_id": asset.id, "report": report}
@@ -347,6 +362,23 @@ class Studio:
         report["source"] = asset.name
         return report
 
+    def rf_limits(self) -> list[dict[str, Any]]:
+        from embeddyn.rf.limits import describe
+        return describe()
+
+    def rf_spectrum(self, data: dict[str, Any]) -> dict[str, Any]:
+        """A measured trace (CSV of a spectrum analyzer) against a limit line."""
+        from embeddyn.rf import analyze_spectrum, load_spectrum_csv
+        asset = self.store.get_asset(_integer(data.get("asset_id"), "asset_id", -1, 0, 2**62))
+        if not asset:
+            raise StudioError(404, "Spectrum asset not found")
+        options = self._noise_options(data)
+        correction = _number(data.get("correction_db") or 0, "correction_db")
+        report = self._rf(lambda: analyze_spectrum(
+            load_spectrum_csv(asset.stored_path, level_unit=data.get("level_unit") or None, correction_db=correction, impedance_ohms=options["impedance_ohms"]),
+            limit_mask=options["limit_mask"], top_peaks=options["top_peaks"], correction_db=correction))
+        return {**report, "source": asset.name}
+
     def rf_noise_session(self, data: dict[str, Any]) -> dict[str, Any]:
         from embeddyn.rf import analyze_waveform_noise, waveform_from_points
         session_id, channel = str(data.get("session_id") or ""), str(data.get("channel") or "")
@@ -382,10 +414,19 @@ class Studio:
                 platform=self._asset_path(data.get("platform_asset_id")),
                 script=self._asset_path(data.get("script_asset_id")),
                 project_id=data.get("project_id"), firmware_asset_id=data.get("firmware_asset_id"),
-                extra_args=[str(a) for a in extra], custom_command=[str(a) for a in custom] if custom else None))
+                extra_args=[str(a) for a in extra], custom_command=[str(a) for a in custom] if custom else None,
+                load_address=_integer(data.get("load_address"), "load_address", None, 0, 2**64 - 1) if data.get("load_address") is not None else None,
+                gdb_port=_integer(data.get("gdb_port"), "gdb_port", None, 1024, 65535) if data.get("gdb_port") else None))
         except (ValueError, FileNotFoundError) as error:
             raise StudioError(400, str(error)) from error
         return self.store.get_session(session_id) or {"id": session_id}
+
+    def send_input(self, session_id: str, data: dict[str, Any]) -> dict[str, bool]:
+        try:
+            self._run(self.emulation.send(session_id, str(data.get("line") or "")))
+        except ValueError as error:
+            raise StudioError(409, str(error)) from error
+        return {"sent": True}
 
     def ingest_telemetry(self, session_id: str, data: dict[str, Any]) -> dict[str, int]:
         from embeddyn.local.models import TelemetryPoint
@@ -404,10 +445,12 @@ class Studio:
     def query_telemetry(self, session_id: str, query: dict[str, list[str]]) -> dict[str, Any]:
         from embeddyn.local.filtering import UnsafeFilterExpression, apply_filter, apply_pipeline, build_plot_data
         q = {k: v[-1] for k, v in query.items()}
-        points = self.store.query_telemetry(
-            session_id, channels=query.get("channel") or None,
-            since=_number(q.get("since"), "since", optional=True), until=_number(q.get("until"), "until", optional=True),
-            limit=_integer(q.get("limit"), "limit", 10000, 1, 200000))
+        wanted: dict[str, Any] = {
+            "channels": query.get("channel") or None,
+            "since": _number(q.get("since"), "since", optional=True), "until": _number(q.get("until"), "until", optional=True)}
+        limit = _integer(q.get("limit"), "limit", 10000, 1, 200000)
+        points = self.store.query_telemetry(session_id, limit=limit, **wanted)
+        total = len(points) if len(points) < limit else self.store.count_telemetry(session_id, **wanted)
         try:
             filtered = apply_filter(points, q.get("expression", ""))
             stages = json.loads(q.get("pipeline", "[]") or "[]")
@@ -415,9 +458,39 @@ class Studio:
                 raise ValueError("pipeline must be a JSON list")
             filtered = apply_pipeline(filtered, stages)
             return {"points": filtered, "plot": build_plot_data(filtered, q.get("plot", "time"),
-                                                                bins=_integer(q.get("bins"), "bins", 64, 2, 2048))}
+                                                                bins=_integer(q.get("bins"), "bins", 64, 2, 2048)),
+                    "read": len(points), "total": total}
         except (UnsafeFilterExpression, ValueError, json.JSONDecodeError) as error:
             raise StudioError(400, str(error)) from error
+
+    def explain_crash(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Why it crashed: from ``text``, else from the last crash report in the log of ``session_id``."""
+        from embeddyn.local import crash
+        text, firmware = str(data.get("text") or ""), data.get("firmware_asset_id")
+        session = self.store.get_session(str(data.get("session_id") or "")) if data.get("session_id") else None
+        if not text.strip():
+            if not session:
+                raise StudioError(422, "choose a session, or paste the crash report")
+            rows = self.store.query_logs(session_id=session["id"], limit=20000)[::-1]
+            lines = [row["message"] for row in rows]
+            starts = crash.crash_lines(lines)
+            if not starts:
+                return {"found": False, "searched": len(lines)}
+            text = "\n".join(lines[max(0, starts[-1] - 3):starts[-1] + 30])
+        report = crash.explain(text[:100_000], self._asset_path(firmware or (session or {}).get("firmware_asset_id")))
+        return {**report, "text": text[:4000]}
+
+    def locate(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Function and source line of code addresses, for the log lines on screen."""
+        from embeddyn.local import crash
+        addresses = data.get("addresses")
+        if not isinstance(addresses, list) or len(addresses) > 5000:
+            raise StudioError(422, "addresses is a list of at most 5000 numbers")
+        symbols = crash.symbolizer(self._asset_path(data.get("firmware_asset_id")))
+        if symbols is None:
+            return {"symbols": False, "places": {}}
+        found = {str(a): symbols.find(a & ~1) for a in addresses if isinstance(a, int) and 0 <= a < 2**64}
+        return {"symbols": True, "places": {a: place["text"] for a, place in found.items() if place}}
 
     @staticmethod
     def _asset_json(record: Any) -> dict[str, Any]:

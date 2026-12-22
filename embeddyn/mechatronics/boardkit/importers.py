@@ -366,13 +366,25 @@ _STEPPERS = re.compile(r"A4988|DRV8825|TMC2(1|2)\d\d|DRV8834|LV8729", re.I)
 _BRIDGES = re.compile(r"L298|L293|TB6612|DRV88[347]\d|DRV8871|MX1508|DRV8833|VNH\d|BTS7960", re.I)
 
 
+# what a bring-up or a test fixture has to reach, by the names of nets and of the microcontroller's pins
+_ACCESS = (
+    ("supply", re.compile(f"{SUPPLY.pattern}|{GROUND.pattern}", re.I)),
+    ("reset", re.compile(r"^N?_?(RST|RESET)|^NRST|^MCLR|^EN$|(^|_)N?RE?SE?T(_?N)?$", re.I)),
+    ("debug", re.compile(r"SWDIO|SWCLK|SWDCLK|\bSWO\b|(^|[_-])(TCK|TMS|TDI|TDO|TRST|UPDI|PGC|PGD|BOOT0?)($|[_-])", re.I)),
+    ("console", re.compile(r"(^|_)(U?S?ART\d*_?)?(TXD?|RXD?)\d*$", re.I)),
+    ("bus", re.compile(r"(^|[_\d])(SDA|SCL|MOSI|MISO|SCLK|SCK|SDI|SDO|CANH|CANL|CAN_[HL])\d*$", re.I)),
+)
+
+
 def classify(component: Component) -> str:
     """The kind of part a schematic component is; "" for what is not worth a place on the card."""
     ref = component.ref
     text = " ".join([component.value, component.footprint, component.part, component.lib, component.fields.get("Description", "")])
     shape = component.footprint.split(":")[-1]             # without its library, which may be called Button_Switch_SMD
     short = f"{component.value} {component.footprint}"
-    if re.match(r"^(R|C|L|FB|TP|F|JP|NT|RN|FID|SB)\d", ref) or re.search(r"Fiducial|TestPoint|LOGO|NetTie|Jumper", text, re.I):
+    if re.match(r"^TP\d", ref) or re.search(r"TestPoint|Test_?Point", text, re.I):
+        return "testpoint"
+    if re.match(r"^(R|C|L|FB|F|JP|NT|RN|FID|SB)\d", ref) or re.search(r"Fiducial|LOGO|NetTie|Jumper", text, re.I):
         return ""
     if re.search(r"MountingHole", text, re.I) or re.match(r"^(H|MH)\d", ref):
         return "hole"
@@ -493,6 +505,7 @@ class KicadBoard:
                            "fill": "#e9efe9", **({"turn": turn} if turn else {})} for x, y, turn, size, text in layout.texts[:80]
                           if -1 <= x <= layout.size[0] + 1 and -1 <= y <= layout.size[1] + 1]
         strip: dict[str, Any] | None = None
+        points: list[dict[str, Any]] = []
         counted: Counter[str] = Counter()
         for footprint in sorted(layout.footprints, key=lambda f: [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", f.ref)]):
             component = layout.netlist.components[footprint.ref]
@@ -500,6 +513,13 @@ class KicadBoard:
             if not kind:
                 continue
             place = self._place(footprint)
+            if kind == "testpoint":
+                net = next(iter(self.trace.nets.get(footprint.ref, {}).values()), None)
+                points.append({"id": footprint.ref, "net": net.short_name if net else component.value, "at": place["at"],
+                               "size": round(max(place["size"]), 2), "side": "bottom" if footprint.back else "top"})
+                if not footprint.back:
+                    raw["drawing"].append({"type": "pad", "x": place["at"][0], "y": place["at"][1]})
+                continue
             if kind == "hole":
                 if not footprint.back or footprint.pads:
                     raw["drawing"].append({"type": "hole", "x": place["at"][0], "y": place["at"][1],
@@ -537,6 +557,13 @@ class KicadBoard:
             self.draft.add(part)
             counted[KINDS[kind].title if kind in KINDS else kind] += 1
         self._reset_button()
+        if points:
+            raw["test_points"] = points
+        if access := self._test_access():
+            raw["test_access"] = access
+            closed = [row["net"] for row in access if not row["by"]]
+            self.draft.note("info", f"{len(points)} test points" + (f"; no test point or connector on {', '.join(closed[:12])}" if closed else
+                                                                    ": every supply, reset, debug and bus net can be reached"))
         if counted:
             self.draft.note("info", "found " + ", ".join(f"{n} × {title}" for title, n in counted.most_common()))
         else:
@@ -545,6 +572,22 @@ class KicadBoard:
             if part["kind"] == "pixels" and part["count"] > 1:
                 part["columns"] = part["count"]
         return self.draft
+
+    def _test_access(self) -> list[dict[str, Any]]:
+        """Nets a test fixture or a bring-up needs, with the test points and connector pins they come out on."""
+        rows = []
+        kinds = {ref: classify(component) for ref, component in self.layout.netlist.components.items()}
+        for net in self.layout.netlist.nets:
+            if len(net.nodes) < 2 or not net.short_name or net.short_name.startswith("unconnected"):
+                continue
+            names = [net.short_name, *(node.pin_name for node in net.nodes if node.ref == self.mcu_ref and node.pin_name)]
+            what = next((kind for kind, pattern in _ACCESS for name in names if pattern.search(re.sub(r"[~{}]", "", name))), "")
+            if what:
+                rows.append({"net": net.short_name, "kind": what, "by": sorted(
+                    {node.ref if kinds.get(node.ref) == "testpoint" else f"{node.ref}.{node.pin}" for node in net.nodes
+                     if kinds.get(node.ref) in ("testpoint", "connector")})[:6]})
+        order = [kind for kind, _ in _ACCESS]
+        return sorted(rows, key=lambda row: (order.index(row["kind"]), row["net"]))
 
     def _known(self) -> dict[str, list[Any]]:
         """Chips of the import library (importer/parts.yaml) with the buses and chip selects found for them."""

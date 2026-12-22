@@ -573,6 +573,34 @@ class LocalStore:
         until: float | None = None,
         limit: int = 10000,
     ) -> list[dict[str, Any]]:
+        """The newest ``limit`` points of the range, oldest first; ``count_telemetry`` tells how many there are."""
+        clauses, values = self._telemetry_range(session_id, channels, since, until)
+        values.append(min(max(limit, 1), 200000))
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM telemetry WHERE " + clauses + " ORDER BY ts DESC, id DESC LIMIT ?",
+                values,
+            ).fetchall()
+        return [
+            {
+                "timestamp": row["ts"],
+                "channel": row["channel"],
+                "value": row["value_num"] if row["value_num"] is not None else row["value_text"],
+                "kind": row["kind"],
+                "metadata": json.loads(row["metadata_json"]),
+            }
+            for row in reversed(rows)
+        ]
+
+    def count_telemetry(self, session_id: str, *, channels: Sequence[str] | None = None,
+                        since: float | None = None, until: float | None = None) -> int:
+        clauses, values = self._telemetry_range(session_id, channels, since, until)
+        with self.connect() as db:
+            return int(db.execute("SELECT COUNT(*) FROM telemetry WHERE " + clauses, values).fetchone()[0])
+
+    @staticmethod
+    def _telemetry_range(session_id: str, channels: Sequence[str] | None, since: float | None,
+                         until: float | None) -> tuple[str, list[Any]]:
         clauses = ["session_id = ?"]
         values: list[Any] = [session_id]
         if channels:
@@ -585,22 +613,7 @@ class LocalStore:
         if until is not None:
             clauses.append("ts <= ?")
             values.append(until)
-        values.append(min(max(limit, 1), 200000))
-        with self.connect() as db:
-            rows = db.execute(
-                "SELECT * FROM telemetry WHERE " + " AND ".join(clauses) + " ORDER BY ts LIMIT ?",
-                values,
-            ).fetchall()
-        return [
-            {
-                "timestamp": row["ts"],
-                "channel": row["channel"],
-                "value": row["value_num"] if row["value_num"] is not None else row["value_text"],
-                "kind": row["kind"],
-                "metadata": json.loads(row["metadata_json"]),
-            }
-            for row in rows
-        ]
+        return " AND ".join(clauses), values
 
     def append_log(
         self,
@@ -636,13 +649,18 @@ class LocalStore:
         source: str | None = None,
         search: str | None = None,
         limit: int = 5000,
+        after_id: int | None = None,
     ) -> list[dict[str, Any]]:
+        """The newest matching lines, newest first; ``after_id``: only what came after a line already read."""
         clauses: list[str] = []
         values: list[Any] = []
         for column, value in (("session_id", session_id), ("level", level), ("source", source)):
             if value:
                 clauses.append(f"{column} = ?")
                 values.append(value.upper() if column == "level" else value)
+        if after_id is not None:
+            clauses.append("id > ?")
+            values.append(after_id)
         if search:
             clauses.append("message LIKE ?")
             values.append(f"%{search}%")
@@ -650,7 +668,7 @@ class LocalStore:
         values.append(min(max(limit, 1), 100000))
         with self.connect() as db:
             rows = db.execute(
-                "SELECT * FROM logs" + where + " ORDER BY ts DESC LIMIT ?", values
+                "SELECT * FROM logs" + where + " ORDER BY ts DESC, id DESC LIMIT ?", values
             ).fetchall()
         return [
             {

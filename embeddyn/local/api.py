@@ -46,6 +46,7 @@ class ProjectPayload(BaseModel):
 class FirmwareAnalyzePayload(BaseModel):
     asset_id: int
     architecture: str | None = None
+    base_address: int | None = Field(default=None, ge=0, le=0xFFFFFFFF)
 
 
 class SessionStartPayload(BaseModel):
@@ -56,6 +57,12 @@ class SessionStartPayload(BaseModel):
     script_asset_id: int | None = None
     extra_args: list[str] = Field(default_factory=list)
     custom_command: list[str] | None = None
+    load_address: int | None = Field(default=None, ge=0, lt=2**64)
+    gdb_port: int | None = Field(default=None, ge=1024, le=65535)
+
+
+class SessionInputPayload(BaseModel):
+    line: str = Field(min_length=1, max_length=2000)
 
 
 class TelemetryPayload(BaseModel):
@@ -427,7 +434,7 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
         asset = store.get_asset(payload.asset_id)
         if not asset:
             raise HTTPException(status_code=404, detail="Firmware asset not found")
-        report = await asyncio.to_thread(analyzer.analyze, asset.stored_path, payload.architecture)
+        report = await asyncio.to_thread(analyzer.analyze, asset.stored_path, payload.architecture, payload.base_address)
         analysis_id = store.save_analysis(asset.id, payload.architecture, report)
         return {"id": analysis_id, "asset_id": asset.id, "report": report}
 
@@ -551,6 +558,8 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
                 firmware_asset_id=payload.firmware_asset_id,
                 extra_args=payload.extra_args,
                 custom_command=payload.custom_command,
+                load_address=payload.load_address,
+                gdb_port=payload.gdb_port,
             )
         except (ValueError, FileNotFoundError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
@@ -559,6 +568,14 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
     @app.post("/api/sessions/{session_id}/stop", dependencies=[Depends(require_token)])
     async def stop_session(session_id: str) -> dict[str, bool]:
         return {"stopped": await emulation.stop(session_id)}
+
+    @app.post("/api/sessions/{session_id}/input", dependencies=[Depends(require_token)])
+    async def session_input(session_id: str, payload: SessionInputPayload) -> dict[str, bool]:
+        try:
+            await emulation.send(session_id, payload.line)
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        return {"sent": True}
 
     @app.post("/api/sessions/{session_id}/telemetry", dependencies=[Depends(require_token)])
     async def ingest_telemetry(session_id: str, payload: TelemetryBatchPayload) -> dict[str, int]:
@@ -593,12 +610,14 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
             session_id, channels=channel or None, since=since, until=until, limit=limit
         )
         try:
+            total = len(points) if len(points) < limit else store.count_telemetry(session_id, channels=channel or None, since=since, until=until)
             filtered = apply_filter(points, expression)
             stages = json.loads(pipeline)
             if not isinstance(stages, list):
                 raise ValueError("pipeline must be a JSON list")
             filtered = apply_pipeline(filtered, stages)
-            return {"points": filtered, "plot": build_plot_data(filtered, plot, bins=bins)}
+            return {"points": filtered, "plot": build_plot_data(filtered, plot, bins=bins),
+                    "read": len(points), "total": total}
         except (UnsafeFilterExpression, ValueError, json.JSONDecodeError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -609,9 +628,10 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
         source: str | None = None,
         search: str | None = None,
         limit: int = Query(default=5000, ge=1, le=100000),
+        after_id: int | None = Query(default=None, ge=0),
     ) -> list[dict[str, Any]]:
         return store.query_logs(
-            session_id=session_id, level=level, source=source, search=search, limit=limit
+            session_id=session_id, level=level, source=source, search=search, limit=limit, after_id=after_id
         )
 
     @app.websocket("/ws/telemetry/{session_id}")

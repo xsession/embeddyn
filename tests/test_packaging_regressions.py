@@ -1,3 +1,4 @@
+import re
 from importlib.resources import files
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def test_studio_extra_and_desktop_resource_paths_are_valid():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert "studio" in project["optional-dependencies"]
     desktop = (ROOT / "packaging" / "build_desktop.py").read_text(encoding="utf-8")
-    assert '"--collect-data", "embeddyn"' in desktop                    # the Lab's pages, catalogs and templates
+    assert '"--collect-data", package' in desktop and re.search(r'^COLLECT_DATA.*"embeddyn"', desktop, re.M)      # the Lab's pages, catalogs and templates
     for page in ("index.html", "studio.js", "studio.css"):
         assert (ROOT / "embeddyn" / "mechatronics" / "gui" / "static" / page).is_file()
     assert "root / 'vsd' / 'local'" not in desktop

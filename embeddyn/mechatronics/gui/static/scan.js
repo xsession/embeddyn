@@ -2,6 +2,7 @@
 // overlay of what was read, the parts and nets found (click one to point at it on the page), markings typed in by
 // hand, an SMD marking decoder, and import as an emulated board.
 import { api, emit, log, state, toast } from './store.js';
+import { check as checkPhoto } from './photocheck.js';
 
 const $ = (id) => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
@@ -30,6 +31,19 @@ const FILE_KIND = [
 
 function fileKind(name) { return (FILE_KIND.find(([, re]) => re.test(name)) || [null])[0]; }
 
+/** Says before the scan, which takes minutes, that a photo will not do. */
+async function judgePhotos(files) {
+  let bad = 0;
+  for (const file of files) {
+    const found = await checkPhoto(file);
+    if (!found) continue;
+    for (const problem of found.problems) log(`photo ${file.name}: ${problem}`, 'warn');
+    if (found.problems.length) bad++;
+    else log(`photo ${file.name}: ${found.width} × ${found.height}, sharp enough`, 'ok');
+  }
+  if (bad) toast(`${bad} of ${files.length} photos may be hard to read: see the log for the reason. The scan works all the same.`, true);
+}
+
 async function addFiles(files) {
   const pattern = sc.mode === 'files' ? null : /\.(pdf|png|jpe?g|tiff?|bmp|gif|webp)$/i;
   const accepted = [...files].filter((f) => (pattern ? pattern.test(f.name) : fileKind(f.name)));
@@ -55,6 +69,7 @@ async function addFiles(files) {
     $('sc-top').value = names[0] || '';
     $('sc-bottom').value = names[1] || '';
     $('sc-closeups').value = names.slice(2).join(', ');
+    judgePhotos(accepted);
   } else {
     $('sc-path').value = '';
   }

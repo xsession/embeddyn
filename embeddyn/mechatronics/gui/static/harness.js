@@ -184,22 +184,33 @@ function renderConnectors() {
         <tr><td>Contact</td><td><select data-field="contact">${option(c.contacts, pick.contact || c.contacts[0]?.mpn, c.contacts.length ? '' : 'none (screw or no crimp)')}</select></td></tr>
         <tr><td>Wire</td><td><select data-field="wire">${option(c.wires, pick.wire, 'not chosen')}</select></td></tr>
         <tr><td>Length</td><td><input data-field="length_mm" type="number" min="0" step="10" value="${esc(pick.length_mm ?? '')}" placeholder="mm, per wire"> mm</td></tr>
-        <tr><td>Pins</td><td class="small">${c.pins.map((p) => `${esc(p.pin)}: ${esc(p.signal)}${p.port ? '' : ' (net)'}`).join(' · ')}</td></tr>
-      </table></div>`;
+      </table>
+      <table class="harness-loads"><thead><tr><th>Pin</th><th>Signal</th><th title="The highest lasting current in this wire">Current (A)</th><th>Voltage (V)</th><th title="The fuse or current limit that protects this wire">Fuse (A)</th></tr></thead>
+      <tbody>${c.pins.map((p) => `<tr><td>${esc(p.pin)}</td><td>${esc(p.signal)}${p.port ? '' : ' <span class="small">(net)</span>'}</td>${['current_a', 'voltage_v', 'fuse_a'].map((name) => {
+        const mine = pick.loads?.[p.pin]?.[name], other = mine === undefined ? p[name] : undefined;
+        const from = { board: 'from the board file', name: "from the supply's name" }[p.load_from?.[name]];
+        return `<td><input data-load="${name}" data-pin="${esc(p.pin)}" type="number" min="0" step="any" value="${esc(mine ?? '')}" placeholder="${other ? esc(String(other)) : 'no data'}"${other && from ? ` title="${esc(from)}"` : ''}></td>`;
+      }).join('')}</tr>`).join('')}</tbody></table></div>`;
   }).join('') + `<p class="note">Choices are saved in the project (save it). <b>Harness from the schematic</b> puts the plugs
-    with these parts into the harness; the BOM tab adds them up.</p>`;
+    with these parts into the harness; the BOM tab adds them up. RouteCore's rules check wire size, voltage drop, contacts and fuses
+    from the currents: a wire without one is listed as not checked.</p>`;
   if (focus) root.querySelector('.harness-conn.focus')?.scrollIntoView({ block: 'nearest' });
 }
 
 function onConnectorsInput(event) {
   const box = event.target.closest('.harness-conn');
-  const field = event.target.dataset.field;
-  if (!box || !field) return;
+  const { field, load, pin } = event.target.dataset;
+  if (!box || !(field || load)) return;
   const key = box.dataset.key;
   const all = picks();
   const pick = { ...(all[key] || {}) };
   const value = event.target.value;
-  if (field === 'length_mm') pick.length_mm = value === '' ? undefined : Number(value);
+  if (load) {
+    const loads = { ...(pick.loads || {}) }, mine = { ...(loads[pin] || {}) };
+    if (Number(value) > 0) mine[load] = Number(value); else delete mine[load];
+    if (Object.keys(mine).length) loads[pin] = mine; else delete loads[pin];
+    pick.loads = Object.keys(loads).length ? loads : undefined;
+  } else if (field === 'length_mm') pick.length_mm = value === '' ? undefined : Number(value);
   else pick[field] = value || undefined;
   if (field === 'mate') delete pick.contact;           // another plug takes its own contacts
   all[key] = Object.fromEntries(Object.entries(pick).filter(([, v]) => v !== undefined && v !== ''));

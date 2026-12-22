@@ -53,6 +53,7 @@ Positions are in millimetres from the inner lower front left corner, z up; a boa
 | `board.file`<br>Board description | warning | What the board file itself gets wrong: a pin the chip does not have, a missing model or file. |  |
 | `board.pin`<br>One pin, two parts | error | Two parts of a board are wired to the same microcontroller pin. | `shared` reset, rst, clk, clock, sck, mosi, miso, sda, scl, dc, data, latch, backlight |
 | `board.i2c`<br>I2C address | error | Two devices on one I2C bus answer to the same address, or an address is one of those I2C reserves (0x00-0x07, 0x78-0x7F). |  |
+| `board.access`<br>Net without test access | info | A supply, reset, debug, console or bus net that reaches no test point and no connector: a bring-up has to solder to it, a fixture cannot test it. Checked on boards that carry a test_access list (a KiCad import writes one). | `kinds` supply, reset, debug, console, bus<br>`size_mm` 1.0 |
 | `board.connector`<br>Connector pins | warning | A connector that carries signals or power but no ground, or names something the board does not have. | `ground` GND, 0V, VSS, COM, AGND, DGND, PGND<br>`power` 3V3, 5V, 12V, 24V, V\*, \*VCC, \*VDD, \*VIN, NC, SHIELD, PE |
 
 ### Collisions

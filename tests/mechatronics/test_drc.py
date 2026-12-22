@@ -107,6 +107,15 @@ def test_each_fault_of_a_board_is_found_by_its_rule_alone(lab, rule, change):
     assert rules(drc.run(lab(change))) == {rule}
 
 
+def test_nets_without_test_access_are_named(lab):
+    assert any("Test access was not checked" in note for note in drc.run(lab())["notes"])
+    board = lambda b, p: b.update(test_access=[{"net": "SWDIO", "kind": "debug", "by": []}, {"net": "GND", "kind": "supply", "by": ["TP1"]}],  # noqa: E731
+                                  test_points=[{"id": "TP1", "net": "GND", "at": [1, 1], "size": 0.6}])
+    found = only(lab(board), "board.access")
+    assert {(f["severity"], f["text"].split(": ")[1].split(" (")[0]) for f in found} == {("info", "SWDIO"), ("warning", "test point TP1")}
+    assert len(only(lab(board, drc_settings={"rules": {"board.access": {"kinds": "supply", "size_mm": 0.5}}}), "board.access")) == 0
+
+
 def test_the_measured_numbers_are_right(lab):
     found = only(lab(lambda b, p: p["start"].update(at=[78, 25])), "board.edge")[0]
     assert found["measured"] == pytest.approx(-2.5) and found["severity"] == "error" and found["node"] == "panel"

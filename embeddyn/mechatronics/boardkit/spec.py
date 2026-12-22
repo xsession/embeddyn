@@ -77,14 +77,14 @@ def dump(raw: dict[str, Any]) -> str:
     """The board file's text, with one line per part."""
     order = ("id", "name", "mcu", "platform", "console", "size", "shape", "corner", "color", "photo", "firmware", "notes")
     head = {key: raw[key] for key in order if raw.get(key) not in (None, "", [])}
-    rest = {key: value for key, value in raw.items() if key not in order and key not in ("parts", "drawing", "connectors") and value not in (None, "", [])}
+    rest = {key: value for key, value in raw.items() if key not in order and key not in ("parts", "drawing", "connectors", "test_points", "test_access") and value not in (None, "", [])}
 
     def flow(value: Any) -> str:
         return yaml.safe_dump(value, default_flow_style=True, sort_keys=False, width=10_000, allow_unicode=True).strip()
     lines = ["# A board for embeddyn's Lab; the Lab's \"+ Board\" edits it too. Places and sizes are in millimetres from the",
              "# top left corner of the board.", ""]
     lines += [f"{key}: {flow(value).removesuffix('...').strip()}" for key, value in {**head, **rest}.items()]
-    for key in ("parts", "drawing", "connectors"):          # connectors: what a harness plugs into (partsbom.py)
+    for key in ("parts", "drawing", "connectors", "test_points", "test_access"):   # connectors: see partsbom.py, test_*: drc/logic.py
         if raw.get(key):
             lines += ["", f"{key}:", *(f"  - {flow(item)}" for item in raw[key])]
     return "\n".join(lines) + "\n"

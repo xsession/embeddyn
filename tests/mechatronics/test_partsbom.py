@@ -108,8 +108,21 @@ def test_plugs_take_the_board_connectors_ports(board, tmp_path):
     wires = {(w["from"]["component"], w["to"]["component"], w["to"]["pin"]): w for w in description["wires"]}
     start = wires[("go", "P_b1_J1", "1")]
     assert start["part"] == {"mpn": "3050", "manufacturer": "Alpha Wire", "description": "24 AWG"} and start["length_mm"] == 400
+    assert "current_a" not in start                                            # nothing given: no number made up
     assert ("b1", "lamp", "A") in wires and "part" not in wires[("b1", "lamp", "A")]
     assert by_id["P_b1_J2"]["mpn"] == ""                                       # nothing in the catalogue given: no plug part
+
+
+def test_loads_reach_the_wires_with_their_origin(board, tmp_path):
+    assert partsbom.load("3V3") == {"voltage_v": 3.3, "load_from": {"voltage_v": "name"}}
+    assert partsbom.load("+12V")["voltage_v"] == 12 and partsbom.load("1.8V")["voltage_v"] == 1.8 and partsbom.load("CANH") == {}
+    both = partsbom.load("5V", {"current_a": 2, "fuse_a": 3}, {"current_a": "0.5", "voltage_v": -1})
+    assert both == {"voltage_v": 5.0, "current_a": 0.5, "fuse_a": 3.0,
+                    "load_from": {"voltage_v": "name", "current_a": "project", "fuse_a": "board"}}
+    graph = _graph(tmp_path, {"b1/J1": {"wire": "18", "loads": {"1": {"current_a": 1.5, "fuse_a": 2, "voltage_v": 24}}}})
+    wires = harness.netlist(graph, {"18": {"mpn": "18", "specs": {"crossSectionMm2": 0.75}}})["wires"]
+    start = next(w for w in wires if w["to"] == {"component": "P_b1_J1", "pin": "1"})
+    assert (start["current_a"], start["fuse_a"], start["voltage_v"], start["size_mm2"]) == (1.5, 2.0, 24.0, 0.75)
 
 
 @pytest.fixture

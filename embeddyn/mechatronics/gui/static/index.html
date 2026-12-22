@@ -552,10 +552,14 @@
                 <label>Value unit<input id="rfValueUnit" value="V"></label>
                 <label>Impedance (Ω)<input id="rfImpedance" type="number" value="50" min="0.001" step="1"></label>
                 <button id="rfAnalyzeWaveform" class="primary">FFT asset</button>
+                <label title="Of a measured spectrum; from the file when it names one">Level unit<select id="rfLevelUnit"><option value="">from the file</option><option value="dBuV">dBµV</option><option value="dBm">dBm</option><option value="dBuV/m">dBµV/m (field)</option></select></label>
+                <label title="Added to every measured level: loss of LISN, attenuator and cable, or the antenna factor">Correction (dB)<input id="rfCorrection" type="number" value="0" step="0.1"></label>
+                <button id="rfAnalyzeSpectrum" title="The asset is a trace saved by a spectrum analyzer or EMI receiver: frequency and level">Measured spectrum</button>
+                <label class="wide">Limit line<select id="rfLimitLine"><option value="">none, or the custom mask below</option></select><small id="rfLimitNote" class="muted"></small></label>
                 <label class="wide">Simulation session<select id="rfSession"></select></label>
                 <label class="wide">Telemetry channel<input id="rfChannel" placeholder="switch_node_voltage"></label>
                 <button id="rfAnalyzeSession">FFT session</button>
-                <label class="wide">Custom limit mask JSON<input id="rfLimitMask" placeholder='[{"frequency_hz":150000,"limit":66,"unit":"dBuV"}]'></label>
+                <label class="wide" title="For limits you took from your own copy of CISPR 11, 25 or 32">Custom limit mask JSON<input id="rfLimitMask" placeholder='[{"frequency_hz":150000,"limit":66,"unit":"dBuV"}]'></label>
               </div>
             </div>
           </details>
@@ -579,13 +583,15 @@
         <label>Upload firmware<input id="firmwareUpload" type="file" title=".elf, .out, .axf, .hex, .uf2, .bin and others: told by content, not by name"></label>
         <button id="uploadFirmware">Store locally</button>
         <label>Firmware asset<select id="firmwareAsset"></select></label>
-        <label>Architecture<input id="firmwareArch" placeholder="cortex_m4, arm, riscv32, x86_64 …"></label>
+        <label>Architecture<input id="firmwareArch" placeholder="cortex_m4, arm, riscv32, x86_64 …" title="ELF files name theirs, and a Cortex-M image is told by its vector table"></label>
+        <label>Load address (raw files)<input id="firmwareBase" placeholder="from the vectors, or 0x08000000" spellcheck="false"></label>
         <button id="analyzeFirmware" class="primary">Analyze</button>
         <div id="firmwareProgress" class="muted"></div>
       </div>
       <div class="ws-card report-card">
         <div class="report-tabs">
           <button data-report="summary" class="active">Summary</button>
+          <button data-report="map">Memory map</button>
           <button data-report="sections">Sections</button>
           <button data-report="symbols">Symbols</button>
           <button data-report="strings">Strings</button>
@@ -606,6 +612,8 @@
           <label>Firmware<select id="sessionFirmware"></select></label>
           <label>Platform .repl<select id="sessionPlatform"></select></label>
           <label>Script .resc/.cfg<select id="sessionScript"></select></label>
+          <label title="Renode: where a raw .bin file goes, e.g. 0x08000000. ELF and HEX files carry their addresses">Load address<input id="sessionAddress" placeholder="0x08000000, raw files" spellcheck="false"></label>
+          <label title="Renode: a debugger can connect here, e.g. gdb: target remote :3333">GDB port<input id="sessionGdb" type="number" min="1024" max="65535" placeholder="off"></label>
           <label class="wide">Extra arguments<input id="sessionArgs" placeholder="--plain --port 3333"></label>
           <label>Add files<input id="sessionUpload" type="file" multiple title="Firmware (.elf, .out, .hex, .bin), a platform (.repl) or a script (.resc, .cfg): stored on this computer and chosen in its list"></label>
           <button id="startSession" class="primary">Start</button>
@@ -614,6 +622,19 @@
       <div class="ws-card">
         <h2>Sessions</h2>
         <table><thead><tr><th>Status</th><th>Target</th><th>Started</th><th>Command</th><th></th></tr></thead><tbody id="sessionRows"></tbody></table>
+      </div>
+      <div class="ws-card" id="sessionConsole" hidden>
+        <h2>Console <span id="consoleName" class="muted"></span></h2>
+        <div class="ws-toolbar">
+          <button data-monitor="start" title="Renode: start">Run</button>
+          <button data-monitor="pause" title="Renode: pause">Pause</button>
+          <button data-monitor="machine Reset" title="Renode: machine Reset; the firmware is loaded again">Reset</button>
+          <button data-monitor="sysbus.cpu PC" title="Renode: sysbus.cpu PC">Where is it?</button>
+          <button data-monitor="peripherals" title="Renode: peripherals">Peripherals</button>
+          <button id="consoleClose">Close</button>
+        </div>
+        <pre id="consoleOutput" class="console-output" tabindex="0" aria-label="Output of the session"></pre>
+        <input id="consoleInput" class="console-input" spellcheck="false" autocomplete="off" aria-label="Command" placeholder="type a command and press Enter; the arrow keys bring earlier ones back">
       </div>
     </section>
 </div>
@@ -1047,10 +1068,16 @@
         <label>Session<select id="logSession"><option value="">All</option></select></label>
         <label>Level<select id="logLevel"><option value="">All</option><option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option></select></label>
         <label>Source<input id="logSource" placeholder="stdout, stderr, emulation"></label>
-        <label class="wide">Contains<input id="logSearch" placeholder="regex-like text search"></label>
+        <label class="wide">Contains<input id="logSearch" placeholder="text in the message"></label>
+        <label title="An ELF file with debug information: addresses in the lines get their function and source line">Firmware<select id="logFirmware"></select></label>
         <button id="refreshLogs" class="primary">Refresh</button>
+        <button id="liveLogs" aria-pressed="false" title="Read new lines every second">Live</button>
+        <button id="firstError" title="Go to the oldest error of this list: what follows is often only its result">First error</button>
+        <button id="explainCrash" title="Find the last crash report in this session and say what happened. Works with Cortex-M fault registers and Zephyr's fatal error output">Explain crash</button>
+        <button id="pasteCrash" title="Explain a crash report from somewhere else">Paste a report…</button>
         <button id="exportLogs">Export CSV</button>
       </div>
+      <div id="crashReport" class="ws-card crash-report" hidden></div>
       <div id="logOutput" class="log-output"></div>
     </section>
 </div>

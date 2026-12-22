@@ -103,7 +103,8 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
     pins are left out: a bus is a medium of the simulation, its cable is drawn in RouteCore.
 
     A board with ``connectors`` in its board.yaml (partsbom.py) gets a plug per connector: the mating housing chosen in
-    the Harness workspace (``extra.metadata.harness.connectors["node/J1"]``: mate, contact, wire, length_mm), else
+    the Harness workspace (``extra.metadata.harness.connectors["node/J1"]``: mate, contact, wire, length_mm,
+    loads: {pin: {current_a, voltage_v, fuse_a}}), else
     the first the catalogue lists. The ports a connector carries move onto the plug's pins, so the wires run from the
     plug, with the chosen wire part and cut length. ``parts`` gives the catalogue's records by MPN (for the plug's
     maker and contact). Components and wires carry links back to the Lab (``links``).
@@ -113,7 +114,8 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
     project = graph.get("path") or ""
     plugs: dict[tuple[str, str], tuple[str, str]] = {}      # (node, port) -> (plug component, pin)
     plug_components: list[dict[str, Any]] = []
-    wire_parts: dict[str, dict[str, Any]] = {}              # plug component -> {part, length_mm, gauge_awg}
+    wire_parts: dict[str, dict[str, Any]] = {}              # plug component -> {part, length_mm, gauge_awg, size_mm2}
+    loads: dict[tuple[str, str], dict[str, float]] = {}     # (plug component, pin) -> {current_a, voltage_v, fuse_a}
     for connector in partsbom.board_connectors(graph):
         pick = connector["pick"]
         header = parts.get(connector["mpn"]) or {}
@@ -123,6 +125,7 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
         plug_id = _name(f"P_{connector['node']}_{connector['id']}", "P")
         pins = []
         for pin in connector["pins"]:
+            loads[(plug_id, _name(pin["pin"], "1"))] = {k: pin[k] for k in partsbom.LOADS if pin.get(k)}
             pins.append({"id": _name(pin["pin"], "1"), "label": pin["pin"], "function": pin["signal"], "side": "east",
                          "class": "passive"})
             if pin["port"]:
@@ -145,7 +148,8 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
                                                             "manufacturer": wire.get("manufacturer"),
                                                             "description": wire.get("description")}.items() if v},
                                    "length_mm": float(pick.get("length_mm") or 0),
-                                   "gauge_awg": (wire.get("specs") or {}).get("awg")}
+                                   "gauge_awg": (wire.get("specs") or {}).get("awg"),
+                                   "size_mm2": (wire.get("specs") or {}).get("crossSectionMm2")}
     kinds = {"instance": "device", "terminal": "terminal-point", "source": "passive", "instrument": "passive",
              "component": "custom"}
     components: list[dict[str, Any]] = []
@@ -200,6 +204,11 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
             chosen = wire_parts.get(ends[0]["component"]) or wire_parts.get(ends[1]["component"])
             if chosen:
                 item.update({k: v for k, v in chosen.items() if v})
+            ratings = [loads.get((end["component"], end["pin"])) or {} for end in ends]
+            for field, worst in (("current_a", max), ("voltage_v", max), ("fuse_a", min)):     # two plugs that differ: the careful reading
+                values = [r[field] for r in ratings if r.get(field)]
+                if values:
+                    item[field] = worst(values)
             wires.append(item)
     return {"name": str(graph.get("name") or "untitled"), "source": "embeddyn Lab",
             "description": str(graph.get("description") or "From the embeddyn Lab schematic."),

@@ -31,6 +31,7 @@ try:
         CS_MODE_MCLASS,
         CS_MODE_RISCV32,
         CS_MODE_RISCV64,
+        CS_MODE_RISCVC,
         CS_MODE_THUMB,
     )
 except ImportError:  # pragma: no cover
@@ -49,7 +50,10 @@ UF2_MAX_PAYLOAD = 476
 
 
 class FirmwareAnalyzer:
-    def analyze(self, path: str | Path, architecture: str | None = None) -> dict[str, Any]:
+    def analyze(self, path: str | Path, architecture: str | None = None, base_address: int | None = None) -> dict[str, Any]:
+        """``base_address``: where a raw file is loaded; without it, taken from its Cortex-M vectors, else 0."""
+        from . import memory_image
+
         file_path = Path(path)
         data = file_path.read_bytes()
         report: dict[str, Any] = {
@@ -73,8 +77,19 @@ class FirmwareAnalyzer:
             report["uf2"] = analyze_uf2(data)
         elif report["format"] == "Intel HEX":
             report["intel_hex"] = analyze_intel_hex(data)
-        else:
+        elif report["format"] == "Raw binary":
+            guessed = memory_image.guess_base(data) if base_address is None else None
+            base = base_address if base_address is not None else guessed or 0
             report["raw"] = analyze_raw(data, architecture)
+            report["raw"].update(base_address=base, base_from="given" if base_address is not None else "vectors" if guessed is not None else "unknown")
+        try:
+            image = memory_image.load_image(data, report["format"], report.get("raw", {}).get("base_address", 0))
+            if report["format"] in ("ELF", "TI COFF"):              # these name their sections and entry themselves
+                report["image"] = {"size": image.size, "map": memory_image.block_map(image)}
+            else:
+                report["image"] = memory_image.analyze_image(image, architecture)
+        except (ValueError, struct.error, OverflowError) as error:
+            report["image"] = {"error": str(error)}
         report["findings"].extend(security_findings(data, report))
         return report
 
@@ -158,7 +173,7 @@ class FirmwareAnalyzer:
                             "section": str(symbol["st_shndx"]),
                         }
                     )
-            machine = architecture or infer_architecture(str(elf["e_machine"]))
+            machine = architecture or infer_architecture(str(elf["e_machine"]), elf.elfclass)
             functions = [symbol["address"] for symbol in symbols if symbol["type"] == "STT_FUNC" and symbol["address"]]
             odd = sum(address & 1 for address in functions)
             if machine == "arm" and (int(elf.header["e_entry"]) & 1 or (functions and odd * 2 > len(functions))):
@@ -406,7 +421,6 @@ def analyze_raw(data: bytes, architecture: str | None) -> dict[str, Any]:
     vectors = detect_vector_table(data, architecture)
     return {
         "vector_table": vectors,
-        "disassembly": disassemble(data[:65536], 0, architecture, limit=2000) if architecture else [],
     }
 
 
@@ -433,17 +447,17 @@ def detect_vector_table(data: bytes, architecture: str | None) -> dict[str, Any]
     return None
 
 
-def infer_architecture(machine: str) -> str | None:
-    normalized = machine.lower()
-    mapping = {
-        "arm": "arm",
-        "aarch64": "arm64",
-        "x86-64": "x86_64",
-        "intel 80386": "x86",
-        "risc-v": "riscv32",
-        "mips": "mips",
-        "powerpc": "ppc",
+def infer_architecture(machine: str, elf_class: int = 32) -> str | None:
+    """Capstone's name for an ELF ``e_machine`` (``EM_RISCV``) or the words of a tool (``Intel 80386``)."""
+    known = {
+        "EM_ARM": "arm", "EM_AARCH64": "arm64", "EM_386": "x86", "EM_X86_64": "x86_64", "EM_MIPS": "mips",
+        "EM_RISCV": f"riscv{elf_class}", "EM_PPC": "ppc", "EM_PPC64": "ppc64",
     }
+    if machine.upper().startswith("EM_"):
+        return known.get(machine.upper())
+    normalized = machine.lower()
+    mapping = {"aarch64": "arm64", "arm": "arm", "x86-64": "x86_64", "intel 80386": "x86", "risc-v": f"riscv{elf_class}",
+               "mips": "mips", "powerpc64": "ppc64", "powerpc": "ppc"}
     return next((value for key, value in mapping.items() if key in normalized), None)
 
 
@@ -473,19 +487,30 @@ def disassemble(
     elif normalized in {"x86_16"}:
         spec = (CS_ARCH_X86, CS_MODE_16)
     elif normalized in {"riscv32", "rv32"}:
-        spec = (CS_ARCH_RISCV, CS_MODE_RISCV32 | endian)
+        spec = (CS_ARCH_RISCV, CS_MODE_RISCV32 | CS_MODE_RISCVC | endian)
     elif normalized in {"riscv64", "rv64"}:
-        spec = (CS_ARCH_RISCV, CS_MODE_RISCV64 | endian)
+        spec = (CS_ARCH_RISCV, CS_MODE_RISCV64 | CS_MODE_RISCVC | endian)
     elif normalized.startswith("mips"):
         spec = (CS_ARCH_MIPS, CS_MODE_32 | endian)
+    elif normalized == "ppc64":
+        spec = (CS_ARCH_PPC, CS_MODE_64 | endian)
     elif normalized.startswith("ppc"):
         spec = (CS_ARCH_PPC, CS_MODE_32 | endian)
     if spec is None:
         return []
     engine = Cs(*spec)
     engine.detail = False
-    output = []
+    engine.skipdata = True          # constants between the code: go on behind them
+    output: list[dict[str, Any]] = []
     for instruction in engine.disasm(data, address):
+        if instruction.id == 0:     # no instruction: one line for a whole run of such bytes
+            if output and output[-1]["mnemonic"] == "(data)":
+                output[-1]["count"] += instruction.size
+                output[-1]["operands"] = f"{output[-1]['count']} bytes"
+            else:
+                output.append({"address": instruction.address, "bytes": instruction.bytes.hex(), "mnemonic": "(data)",
+                               "operands": f"{instruction.size} bytes", "count": instruction.size})
+            continue
         output.append(
             {
                 "address": instruction.address,
