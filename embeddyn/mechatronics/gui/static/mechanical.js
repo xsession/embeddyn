@@ -147,7 +147,7 @@ function init() {
     const path = await pickPath({ mode: 'file', ext: '.sc,.step,.stp', title: 'A design (.sc) or STEP file' });
     if (path) act('add', { path: path.trim() }, (r) => { toast(`${r.created} added`); select(r.created); });
   };
-  $('mech-open').onclick = () => act('open', { name: selected || null }, () => toast('SolidCraft is starting in its own window'));
+  $('mech-open').onclick = () => act('open', { name: selected || null }, (r) => toast(r.running ? 'SolidCraft is open in its own window' : 'The SolidCraft window was closed'));
   $('mech-close').onclick = async () => {
     if (await askSure('Close the SolidCraft window? Changes not saved there are lost.')) act('close', {}, () => { detail = null; refresh(); });
   };

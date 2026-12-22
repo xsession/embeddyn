@@ -27,6 +27,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -35,6 +36,7 @@ from typing import Any
 from .pins import _free_port
 
 BUILD = "cargo build --release -p solidcraft -p solidcraft-cli"
+PACKAGES = {"app": "solidcraft", "cli": "solidcraft-cli"}
 BUILD_SOLVER = "cd companion/cfd-solvers-rs && cargo build --release --locked --target-dir target"
 DESIGN_SUFFIXES = (".sc", ".solidcraft", ".step", ".stp")
 MESH_FORMATS = ("step", "stl", "obj", "3mf", "glb", "urdf")            # what `run --out` writes, by extension
@@ -90,6 +92,10 @@ def control_dir() -> Path:
     configured = os.environ.get("SOLIDCRAFT_CONTROL_DIR")
     if configured:
         return Path(configured).expanduser()
+    if sys.platform == "win32":                            # its data_dir(), crates/engine/src/recovery.rs
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "SolidCraft" / "control"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "SolidCraft" / "control"
     base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
     return base / "solidcraft" / "control"
 
@@ -151,7 +157,9 @@ class Mechanical:
                 "running": self.running(), "port": self.port if self.running() else None,
                 "design": self.design if self.running() else "", "data": str(data_dir()),
                 "designs": self.designs(), "formats": [*MESH_FORMATS, *COMMAND_FORMATS, "snapshot"],
-                "log": self.log[-40:], "build": BUILD, "build_solver": BUILD_SOLVER}
+                "log": self.log[-40:],
+                # only what is missing: an open window locks its program on Windows, and building that again fails
+                "build": "cargo build --release " + " ".join(f"-p {PACKAGES[name]}" for name in missing or PACKAGES), "build_solver": BUILD_SOLVER}
 
     def _path(self, name: str) -> Path:
         path = data_dir() / _safe_name(name)
@@ -166,7 +174,8 @@ class Mechanical:
             raise FileNotFoundError("solidcraft-cli not found: build SolidCraft (`" + BUILD + "`) or set SOLIDCRAFT_CLI")
         folder = data_dir()
         folder.mkdir(parents=True, exist_ok=True)
-        done = subprocess.run([program, *arguments], cwd=folder, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=timeout)
+        done = subprocess.run([program, *arguments], cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              stdin=subprocess.DEVNULL, timeout=timeout)
         if done.returncode != 0:
             raise RuntimeError("SolidCraft: " + (done.stderr or done.stdout).strip()[-600:])
         return done
@@ -297,13 +306,17 @@ class Mechanical:
             self.log = []
             self.design = design.name if design else ""
             self.process = subprocess.Popen(command, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                            stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                            start_new_session=True)
             threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
             deadline = time.time() + timeout
             token = control_dir() / f"{self.port}.token"
             while time.time() < deadline:
-                if self.process.poll() is not None:
-                    raise RuntimeError("SolidCraft exited: " + " | ".join(self.log[-6:]))
+                code = self.process.poll()
+                if code == 0:                         # its window was closed again, no failure
+                    return self.status()
+                if code is not None:
+                    raise RuntimeError(f"SolidCraft ended with an error (exit code {code}): " + " | ".join(self.log[-6:]))
                 if token.is_file():
                     return self.status()
                 time.sleep(0.3)

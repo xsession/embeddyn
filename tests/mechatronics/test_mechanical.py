@@ -43,7 +43,14 @@ def test_home_programs_and_data_follow_the_environment(tmp_path, monkeypatch):
     monkeypatch.delenv("EMBEDDYN_MECHANICAL_HOME")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     assert mechanical.data_dir() == tmp_path / "share" / "embeddyn" / "mechanical"
+    monkeypatch.delenv("SOLIDCRAFT_CONTROL_DIR", raising=False)
+    monkeypatch.setattr(mechanical.sys, "platform", "linux")
     assert mechanical.control_dir() == tmp_path / "share" / "solidcraft" / "control"
+    monkeypatch.setattr(mechanical.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    assert mechanical.control_dir() == tmp_path / "Local" / "SolidCraft" / "control"
+    monkeypatch.setattr(mechanical.sys, "platform", "darwin")
+    assert mechanical.control_dir().parts[-4:] == ("Library", "Application Support", "SolidCraft", "control")
 
 
 def test_status_names_what_is_not_built_and_lists_designs(tmp_path, monkeypatch):
@@ -69,6 +76,39 @@ def test_design_names_cannot_leave_the_folder(tmp_path, monkeypatch, name):
     studio = mechanical.Mechanical()
     with pytest.raises((ValueError, FileNotFoundError)):
         studio._path(name)
+
+
+def test_the_build_command_names_only_what_is_missing(tmp_path, monkeypatch):
+    tree = _tree(tmp_path / "sc")
+    for name in ("SOLIDCRAFT_APP", "SOLIDCRAFT_CLI", "SOLIDCRAFT_CFD_SOLVE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("SOLIDCRAFT_HOME", str(tree))
+    monkeypatch.setenv("PATH", str(tmp_path / "nothing"))
+    monkeypatch.setenv("EMBEDDYN_MECHANICAL_HOME", str(tmp_path / "designs"))
+    assert mechanical.Mechanical().status()["build"] == mechanical.BUILD
+    (tree / "target" / "release" / f"solidcraft-cli{mechanical.EXE}").unlink()
+    assert mechanical.Mechanical().status()["build"] == "cargo build --release -p solidcraft-cli"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in for SolidCraft is a shell script")
+@pytest.mark.parametrize("ending, running", [("sleep 30", True), ("exit 0", False), ("exit 3", None)])
+def test_a_closed_window_is_not_a_failed_start(tmp_path, monkeypatch, ending, running):
+    window = tmp_path / "solidcraft"
+    token = 'echo secret > "$SOLIDCRAFT_CONTROL_DIR/$2.token"' if running else ":"
+    window.write_text(f"#!/bin/sh\necho ready\n{token}\nsleep 0.5\n{ending}\n")
+    window.chmod(0o755)
+    monkeypatch.setenv("SOLIDCRAFT_APP", str(window))
+    monkeypatch.setenv("SOLIDCRAFT_CONTROL_DIR", str(tmp_path))
+    monkeypatch.setenv("EMBEDDYN_MECHANICAL_HOME", str(tmp_path / "designs"))
+    studio = mechanical.Mechanical()
+    try:
+        if running is None:
+            with pytest.raises(RuntimeError, match="exit code 3.*ready"):
+                studio.open(timeout=10)
+        else:
+            assert studio.open(timeout=10)["running"] is running
+    finally:
+        studio.stop()
 
 
 def test_requests_need_an_open_window():
