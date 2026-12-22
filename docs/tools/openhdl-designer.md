@@ -22,6 +22,15 @@ and register maps, a hierarchical design, pin constraints, a simulation setup an
 | **Build** | Yosys synthesis, place and route with nextpnr for iCE40 and ECP5 and with nextpnr-xilinx for Artix-7 and Spartan-7, bitstream; resource use, Fmax, netlist viewer |
 | **Debug** | one design on two targets, switched in the toolbar: the **emulator** or the **physical FPGA** |
 
+**State machines** (Design, tab *State machine*) look and work as in the Lab's States workspace: CHSM's drawing, and the
+same machine beside it as an outline. A state has `entry/`, `do/` and `exit/` statements, a transition
+`[condition]/ action`. In SystemVerilog, exit, action and entry run in the clock cycle in which the transition is taken.
+States inside of states are not supported here, and the VHDL output has no state machines yet.
+
+Every pane can be resized and closed: drag the bar beside it, or press the bar's arrow. The toolbar's pane buttons and
+`Ctrl+B` (navigator), `Ctrl+J` (messages) and `Ctrl+Alt+B` (properties) do the same, and **Editor only** closes all
+of them at once. The sizes are remembered; **View > Reset all pane sizes** forgets them.
+
 Integrity checks run while you edit: bus compatibility, port maps, address and field overlaps, pin clashes.
 
 ## Debug: emulator or hardware

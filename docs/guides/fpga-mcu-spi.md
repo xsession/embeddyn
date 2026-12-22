@@ -19,10 +19,12 @@ What "emulated" means here, so the results are read correctly:
 * The **FPGA** is the design's logic, compiled by Verilator. With the `netlist` model it is first synthesised by
   Yosys to Spartan-6 primitives (LUTs, flip-flops, carry chains) and those cells are simulated; with the `rtl`
   model the HDL is compiled as written. Both are cycle accurate on the design's clock.
-* There is **no bitstream**. The open tools cannot place and route a Spartan-6, so routing delays, timing
+* There is **no bitstream** for this design. The open tools cannot place and route a Spartan-6, so routing delays, timing
   closure and the configuration image are not covered; ISE still makes the image for the real part, from the
   same HDL and the exported UCF.
 * For an **Artix-7 or Spartan-7** there can be one: see [With an Artix-7 or Spartan-7](#with-an-artix-7-or-spartan-7).
+* A Spartan-6 image that **ISE already made** can be run too: see
+  [A finished Spartan-6 image on a board](#a-finished-spartan-6-image-on-a-board).
 
 ## What you need
 
@@ -199,6 +201,41 @@ In the HDL workspace the same works from **Pins** on: choose the family Artix-7 
 **Compile** makes the `.bit` when the designer is started with `OPENXC7` and `XRAY_DB` set. With `FPGA_EMULATOR_HOME`
 set as well, **Debug** runs that image. `examples/artix7-spi-bridge` of the designer is this design. Routing delays are
 not part of any of these models.
+
+## A finished Spartan-6 image on a board
+
+For a board whose FPGA image exists but whose HDL is not at hand, `embeddyn.mechatronics.fpga.spartan6` decodes the
+image (a `.bit` file or the flat bytes of its flash, plain or compressed) back into the logic it configures and
+compiles that to a library. A `.ucf` file with a `NET name LOC="P100";` line for each used pad gives the pins their names:
+
+```bash
+export OSS_CAD_SUITE_ROOT=...  PRJCOMBINE_SPARTAN6=.../spartan6.txt
+python -m embeddyn.mechatronics.fpga.spartan6 image.bin board.ucf out/ --part xc6slx9-tqg144 --clock CLK=20000000
+```
+
+`out/fpga.so` runs in the `FpgaPins` peripheral, which has as many pins as the image and is wired by name. With a TI
+Concerto (F28M35x) as the microcontroller, in a Renode script:
+
+```text
+include @embeddyn/mechatronics/fpga/runtime/FpgaPins.cs
+include @embeddyn/mechatronics/fpga/runtime/FpgaPinsConcerto.cs
+machine LoadPlatformDescriptionFromString "fpga: Miscellaneous.FpgaPins @ sysbus 0xF0900000 { pollHz: 500000 }"
+fpga Load @out/fpga.so
+fpga SpiPins "SCLK" "MOSI" "CSn" "MISO" 1       # SPI mode 1
+fpga FromSsi ssi0 75000000                       # frame size and clock come from the SSI's registers
+fpga FromGpio pins 0 "PWM1A"                     # FPGA input follows GPIO0
+fpga ToGpio pins 6 "TICK"                        # GPIO6 follows the FPGA's output
+fpga LogTransfers "transfers.txt"
+```
+
+A large image runs hundreds of times slower than its clock (about 120,000 clock cycles a second for 4,600 LUTs and
+5,600 flip-flops). `fpga Speed 0.02` runs the FPGA's clock at a fiftieth and `fpga Speed 0` stops it, for example while
+the processors boot; SPI transfers are always clocked in completely at the real ratio of the two clocks. What the
+FPGA times itself, such as a control tick, slows down by the same factor. With several processors on the machine, set
+`emulation SetGlobalQuantum` well below the period of the signals between them.
+
+Not covered: 18 Kbit block RAMs, DCMs, IODELAY and SERDES (the build stops and names the block), encrypted images,
+pad and routing delays, and the time a PLL takes to lock.
 
 ## Your own design
 

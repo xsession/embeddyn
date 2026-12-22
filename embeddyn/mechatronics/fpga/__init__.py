@@ -26,7 +26,8 @@ part's family (Spartan-6: LUT6, CARRY4, FDRE, pad buffers) on the open cell mode
 would be built from. ``image`` is the configuration image of an Artix-7 or Spartan-7, decoded back into the logic
 it configures: ``"image": "top.bit", "constraints": "top.xdc"`` names one made by Vivado or the open tools (``hdl``
 may then be left out); without ``image`` the HDL is placed and routed with the open tools first. None has pad or
-routing delays. Spartan-6 has no ``image`` model here: its place and route needs the vendor tool.
+routing delays. Spartan-6 has no ``image`` model here,
+because its place and route needs the vendor tool; a finished image runs through :mod:`.spartan6`.
 
 Build needs Verilator, a C++ compiler and make on the path (``netlist`` also Yosys); the OSS CAD Suite has all but
 the compiler. ``image`` needs the fpga_emulator checkout (the Renode submodule's, or ``FPGA_EMULATOR_HOME``), a
