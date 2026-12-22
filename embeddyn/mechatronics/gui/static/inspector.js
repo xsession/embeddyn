@@ -248,7 +248,7 @@ function instancePanel(node) {
       return s;
     })()),
     field('backend', (() => {
-      const s = h('select', {}, ['python', 'renode', 'ngspice-shared', 'ngspice', 'ltspice', 'webots', 'fmu', 'replay', 'mock', 'auto']
+      const s = h('select', {}, ['python', 'renode', 'renode-part', 'ngspice-shared', 'ngspice', 'ltspice', 'webots', 'fmu', 'replay', 'mock', 'auto']
         .map((b) => h('option', { selected: b === (options.backend || 'auto') }, b)));
       s.onchange = async () => { options.backend = s.value; await refreshPorts(node); render(); };
       return s;
@@ -280,6 +280,9 @@ function instancePanel(node) {
       }
       body.append(table, h('div', { class: 'note' }, 'Empty = plant default. "@name" uses a project parameter.'));
     }
+  }
+  if (options.backend === 'renode-part') {
+    body.append(h('div', { class: 'note' }, `Runs inside ${options.of}: one Renode emulates both.`));
   }
   if (options.backend === 'renode') {
     // the firmware slot: a path (absolute or relative to the project), or the board's demo again

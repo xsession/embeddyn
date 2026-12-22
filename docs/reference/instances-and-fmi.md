@@ -52,6 +52,34 @@ controllers or motors use mappable models: `PIController` and `DCMotorRL`
 Each Renode instance needs its own port. ngspice-shared allows one circuit
 per process, so run several circuits with `--isolate-adapters`.
 
+## Several chips in one Renode
+
+One Renode can run a whole board, for example a microcontroller and an FPGA. One instance launches it; every other chip
+is a part of it, with its own pins on the schematic:
+
+```yaml
+instances:
+  mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      script: card.resc
+      inline_bindings:
+        - {signal: board.spi, object: sysbus, property: sysbus, address: 0xF0900000, width: 4, direction: output}
+  fpga:
+    domain: firmware
+    options:
+      backend: renode-part
+      of: mcu
+      inline_bindings:
+        - {signal: board.spi, object: sysbus, property: sysbus, address: 0xF0900000, width: 4, direction: input, wired: true}
+        - {signal: fpga.led, object: sysbus, property: sysbus, address: 0xF0900100, width: 4, direction: output}
+```
+
+The bindings (and `uarts`) of the part are joined to the instance named by `of`. `wired: true` marks a pin whose
+connection is inside the emulation: it is only drawn, so the wire between the chips shows the live value.
+
 ## FMUs (`backend: fmu`)
 
 FMI **2.0 and 3.0 co-simulation** FMUs load directly through ctypes, with no

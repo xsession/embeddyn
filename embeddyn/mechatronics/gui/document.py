@@ -323,7 +323,7 @@ def graph_from_raw(raw: dict[str, Any], root: Path, path: Path | None = None) ->
     nodes: list[dict[str, Any]] = []
     for name, section, spec in _instances(raw):
         backend = str((spec.get("options") or {}).get("backend", ""))
-        part = {"python": "python", "renode": "renode_mcu", "replay": "replay_csv", "fmu": "fmu",
+        part = {"python": "python", "renode": "renode_mcu", "renode-part": "renode_part", "replay": "replay_csv", "fmu": "fmu",
                 "webots": "webots_world", "ngspice-shared": "ngspice_circuit"}.get(backend, backend or "simulator")
         options = spec.get("options") or {}
         if options.get("emulation"):                 # the emulation assigner's (parts.emulation_parts)

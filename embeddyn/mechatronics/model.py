@@ -120,6 +120,36 @@ CORE_DOMAINS = ("firmware", "electrical", "mechanical")
 _INSTANCE_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
 
 
+def _join_renode_parts(specs: dict[str, Any]) -> dict[str, Any]:
+    """``instances`` with every ``backend: renode-part`` joined to the Renode it belongs to.
+
+    A board's chips can be drawn as parts of their own although one Renode runs them all: one instance launches it, and
+    each other chip is ``options: {backend: renode-part, of: <that instance>, inline_bindings: [...]}``. Its bindings are
+    the launching instance's then. A binding with ``wired: true`` only draws a pin, for a wire that the emulation has
+    inside: the signal comes from the other chip."""
+    def options_of(spec: Any) -> dict[str, Any]:
+        return dict((spec if isinstance(spec, dict) else {}).get("options") or {})
+
+    parts = {name: options_of(spec) for name, spec in specs.items() if options_of(spec).get("backend") == "renode-part"}
+    joined = {name: spec for name, spec in specs.items() if name not in parts}
+    for name, part in parts.items():
+        owner = joined.get(str(part.get("of")))
+        options = options_of(owner)
+        if options.get("backend") != "renode":
+            raise ValueError(f"{name} is a part of {part.get('of')!r}, which is no Renode instance of the project (options.of)")
+        for key in ("inline_bindings", "uarts"):
+            if part.get(key):
+                options[key] = [*(options.get(key) or []), *part[key]]
+        joined[str(part["of"])] = {**owner, "options": options}
+    for name, spec in joined.items():
+        options = options_of(spec)
+        bindings = options.get("inline_bindings") or []
+        if any(isinstance(b, dict) and b.get("wired") for b in bindings):
+            options["inline_bindings"] = [b for b in bindings if not (isinstance(b, dict) and b.get("wired"))]
+            joined[name] = {**spec, "options": options}
+    return joined
+
+
 def _parse_simulator(name: str, domain: "Domain", spec: dict[str, Any]) -> SimulatorConfig:
     step = spec.get("step", spec.get("step_seconds"))
     return SimulatorConfig(
@@ -259,7 +289,7 @@ class MechatronicProject:
         for key, spec in (raw.get("simulators") or {}).items():
             domain = Domain(key)
             sims[domain] = simulator_instances[domain.value] = _parse_simulator(domain.value, domain, spec or {})
-        for name, spec in (raw.get("instances") or {}).items():
+        for name, spec in _join_renode_parts(raw.get("instances") or {}).items():
             spec = dict(spec or {})
             if not isinstance(name, str) or not _INSTANCE_NAME.match(name):
                 raise ValueError(f"invalid simulator instance name: {name!r}")
