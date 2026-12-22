@@ -86,6 +86,8 @@ a pinned OSS CAD Suite inside. Only commands listed in `OPENHDL_ALLOWED_TOOLS` m
   of the project. Verilator compiles the model at the first run, and the emulated C2000 firmware talks to it over
   SPI. The guide [An FPGA beside an MCU on SPI](../guides/fpga-mcu-spi.md) walks through it with the
   `examples/spartan6-spi-bridge` project.
+- **Open in the FPGA loader** (Build → Flow summary, after a build that made a programming file) shows the Lab's
+  FPGA loader with that file and, for Xilinx parts, the part chosen. It does not program anything.
 - **Write generated files** writes into the project's own folder under `OPENHDL_DATA`:
   `<project>/<Output directory>` (a setting of the Project workspace, `generated` when empty; it cannot point
   outside the project).

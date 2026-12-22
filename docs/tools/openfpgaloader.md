@@ -141,6 +141,9 @@ OSS CAD Suite (`OSS_CAD_SUITE_ROOT`) or the path. What the Control Center gained
   refuses frames as before.
 - A link can carry the form: `?part=xc7a35tcsg324`, `?board=arty`, `?cable=digilent_hs2`,
   `?mode=write-sram|write-flash|dump-flash|auto`, `?tab=hardware`.
+- `?file=/abs/design.bit` chooses the bitstream. The board and part of the previous job are cleared and the mode is set
+  to *Load into SRAM*, so a link never inherits *Read flash to file*, which would overwrite the file. Nothing is
+  programmed until you press the button. The [HDL workspace](openhdl-designer.md) uses it after a build.
 - **Browse** beside a path field opens the operating system's file dialog on the computer the backend runs on
   (`POST /api/browse`: PowerShell on Windows, `osascript` on macOS, `zenity` or else `kdialog` on Linux), starting
   at the path in the field. In **Read flash to file** mode the bitstream field is the output, and Browse opens a

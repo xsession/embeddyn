@@ -245,6 +245,15 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .pins-mcu code.best { border-color: var(--accent); color: var(--accent); }
 .pins-setup { padding: 0 8px 6px; font-size: 12px; } .pins-setup code { font: 11px var(--mono); word-break: break-all; }
 .pins-logbox pre { margin: 0; padding: 4px 8px; font: 10px/1.4 var(--mono); color: var(--muted); white-space: pre-wrap; max-height: 260px; overflow: auto; }
+.pins-node { margin: 0 6px 8px; padding: 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; }
+.pins-node.focus { border-color: var(--accent); } .pins-node label { display: flex; gap: 6px; align-items: center; margin: 3px 0; } .pins-node label select { flex: 1; min-width: 0; font: 11px var(--mono); }
+.pins-rows { width: 100%; border-collapse: collapse; font-size: 11px; } .pins-rows th { text-align: left; font-weight: 400; color: var(--muted); }
+.pins-rows td, .pins-rows th { padding: 2px 4px 2px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .pins-rows select { width: 100%; font-size: 11px; }
+.pins-rows .st-ok td:last-child { color: #4caf73; } .pins-rows :is(.st-moved, .st-taken, .st-function, .st-missing) td { color: var(--danger, #e5484d); }
+.pins-rows :is(.st-open, .st-unlisted) td:last-child { color: var(--muted); } .pins-node-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#ws-pins .pins-body { grid-template-columns: 320px minmax(0, 1fr); }
+.links-table { width: 100%; border-collapse: collapse; } .links-table td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; } .links-table td:last-child { white-space: nowrap; text-align: right; }
+.links-box h4 { margin: 12px 0 4px; } #sb-links { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 6px; } #sb-links:hover { text-decoration: underline; }
 .pins-main { position: relative; min-width: 0; background: #fff; }
 #pins-frame, #hdl-frame, #harness-frame, #probe-frame, #loader-frame, #ui-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
 #states-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }

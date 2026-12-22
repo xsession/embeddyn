@@ -697,7 +697,7 @@
   </div>
   <div class="pins-body">
     <aside class="pins-side">
-      <div class="bd-group">This project's boards</div><div id="pins-match"></div>
+      <div class="bd-group">This project's chips <button id="pins-compare" class="link" title="Compare the schematic with the pin plans again">⟳</button></div><div id="pins-match"></div>
       <div class="bd-group">Firmware project: emulation setup</div>
       <div class="pins-emu">
         <label>Board<select id="emu-board"></select></label>
@@ -1085,6 +1085,7 @@
   <span id="sb-ws" class="sb-item"></span>
   <span id="sb-sim" class="sb-item" title="Run state"></span>
   <span class="sb-spacer"></span>
+  <button id="sb-links" class="sb-item" title="Connections: the tools and what this project links to in each">⇄ Connections</button>
   <span id="sb-tools" class="sb-item"></span>
   <span id="sb-catalog" class="sb-item"></span>
   <span id="sb-data" class="sb-item sb-path"></span>
@@ -1105,6 +1106,7 @@
 <script type="module" src="/pins.js"></script>
 <script type="module" src="/hdl.js"></script>
 <script type="module" src="/harness.js"></script>
+<script type="module" src="/links.js"></script>
 <script type="module" src="/programmers.js"></script>
 <script type="module" src="/mechanical.js"></script>
 <script type="module" src="/states.js"></script>

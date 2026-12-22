@@ -283,7 +283,7 @@ class FpgaLoaderCenter(Tool):
     submodule = Path("externals") / "openFPGALoader"
     server = Path("dist") / "electron-backend" / "server.mjs"
     page = Path("dist") / "public" / "index.html"
-    presets = ("part", "board", "cable", "mode", "tab")
+    presets = ("file", "part", "board", "cable", "mode", "tab")
 
     def _candidates(self) -> list[str]:
         repo = ROOT / self.submodule

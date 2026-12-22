@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -191,6 +192,17 @@ class PinConfigurator:
             data = json.loads(response.read())
         items = data if isinstance(data, list) else data.get("boards", [])
         return [item if isinstance(item, dict) else {"name": str(item)} for item in items]
+
+    def pinout(self, package: str) -> list[dict[str, Any]]:
+        """The pins of one board package with every function each can carry (its ``/api/board/<id>``)."""
+        import json
+        if not self.running():
+            raise RuntimeError("the pin configurator is not running: press Start in the Pins workspace")
+        try:
+            with urllib.request.urlopen(f"{self.url}api/board/{urllib.parse.quote(package, safe='')}", timeout=20) as response:
+                return list(json.loads(response.read()).get("pins") or [])
+        except urllib.error.HTTPError as error:
+            raise LookupError(f"the pin configurator has no package {package!r}") from error
 
 
 def board_matches(mcus: list[str], packages: list[str]) -> dict[str, list[str]]:

@@ -919,6 +919,66 @@ def make_handler(state: LabState):
             packages = [b.get("id") or b.get("name", "") for b in self._pins().boards()]
             return {"packages": packages, "matches": board_matches(mcus, packages)}
 
+        def _pin_link(self, body: dict[str, Any], package: str = "") -> tuple[dict[str, Any], list[str], str, list[dict[str, Any]], Path]:
+            """One firmware instance against the configurator: (instance, fitting packages, chosen one, its pins, plan file)."""
+            from . import pinlink
+            from .pins import board_matches
+            graph = body["graph"]
+            entry = next((n for n in pinlink.nodes(graph, Path(graph.get("root") or ".")) if n["node"] == body.get("node")), None)
+            if entry is None:
+                raise LookupError(f"{body.get('node')} is no firmware instance of this project")
+            ids = [str(b.get("id") or b.get("name", "")) for b in self._pins().boards()]
+            fitting = board_matches([entry["mcu"]], ids)[entry["mcu"]] if entry["mcu"] else []
+            if entry["board"] in ids:                       # the configurator knows this very board
+                fitting = [entry["board"], *(p for p in fitting if p != entry["board"])]
+            file = pinlink.plan_path(graph, entry["node"], entry["plan"])
+            try:
+                planned = str((pinlink.load_plan(file) or {}).get("board_id") or "")
+            except ValueError:
+                planned = ""
+            chosen = package or planned or entry["package"] or (fitting[0] if fitting else "")
+            return entry, fitting, chosen, self._pins().pinout(chosen) if chosen else [], file
+
+        def _post_pins_link(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The project's firmware instances, each compared with its pin plan (pinlink.py). Works without the
+            configurator too: then only the instances and what they ask for."""
+            from . import pinlink
+            graph = body["graph"]
+            running, found = self._pins().running(), []
+            for entry in pinlink.nodes(graph, Path(graph.get("root") or ".")):
+                item = {key: entry[key] for key in ("node", "label", "mcu", "board", "fixed")}
+                item.update(signals=len(entry["wishes"]), packages=[], package=entry["package"], rows=[], problem="")
+                file = pinlink.plan_path(graph, entry["node"], entry["plan"])
+                item.update(plan=str(file), planned=file.is_file())
+                if running and entry["wishes"]:
+                    try:
+                        _, item["packages"], item["package"], pins, _ = self._pin_link({"graph": graph, "node": entry["node"]})
+                        if pins:
+                            item["rows"] = pinlink.compare(entry, pins, pinlink.load_plan(file))
+                    except (ValueError, LookupError, OSError) as error:
+                        item["problem"] = str(error.args[0] if error.args else error)
+                found.append(item)
+            return {"running": running, "nodes": found}
+
+        def _post_pins_plan(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Write the schematic's signals into the instance's plan; what the plan already says stays as it is."""
+            from . import pinlink
+            entry, _, package, pins, file = self._pin_link(body, str(body.get("package") or ""))
+            if not package:
+                raise ValueError(f"the pin configurator has no package for {entry['mcu'] or entry['label']}: make one from its data sheet")
+            plan, added = pinlink.merge(entry, package, pins, pinlink.load_plan(file), body.get("picks") or {})
+            pinlink.save_plan(file, plan)
+            base = Path(body["graph"]["path"]).expanduser().resolve().parent if body["graph"].get("path") else None
+            kept = os.path.relpath(file, base).replace(os.sep, "/") if base else str(file)
+            return {"path": str(file), "saved": {"package": package, "plan": kept}, "added": added,
+                    "rows": pinlink.compare(entry, pins, plan)}
+
+        def _post_pins_moved(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The binding of a signal as the plan has it, for the schematic to take over."""
+            from . import pinlink
+            entry, _, _, pins, file = self._pin_link(body)
+            return pinlink.moved_binding(entry, pins, pinlink.load_plan(file) or {}, str(body.get("signal") or ""))
+
         # board editor (boardkit): import, draw, try in Renode, save as a dev board part
         def _post_board_import(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import boards

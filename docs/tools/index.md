@@ -94,6 +94,36 @@ Every tool is a separate program; the Lab never links it in.
   `runtime` folder, a build in the submodule, the OSS CAD Suite or the path.
 - Their data stays out of the checkout, under `~/.local/share/embeddyn/<tool>/`.
 
+## Links between the tools
+
+**⇄ Connections** in the Lab's status bar lists what the open project has in each tool and how it stands, and starts,
+stops or opens every tool.
+
+| From | To | What goes over |
+|---|---|---|
+| schematic | Pins | a chip's signals and pins, as a [pin plan](../reference/lab.md#the-schematics-pins-and-the-pin-plan) |
+| Pins | schematic | a pin moved in the plan (**use in schematic**) |
+| HDL (Build → Flow summary) | FPGA loader | the programming file, and the part (Xilinx) or board: **Open in the FPGA loader** |
+| schematic | Harness | connectors, wires and the parts list ([Harness](../reference/lab.md#harness-workspace)) |
+| RouteCore | schematic, Pins, HDL, Mechanical, UI | a component's **Links** |
+
+A framed tool sends a link as a message to the Lab:
+
+```js
+window.parent.postMessage({ type: 'embeddyn:link', link: { ws: 'loader', file: '/abs/design.bit', part: 'xc7a35tcsg324' } }, '*');
+```
+
+| `ws` | Fields |
+|---|---|
+| `design` | `node` |
+| `pins` | `node`, `pin` |
+| `hdl` | `project` (its file under `OPENHDL_DATA`) |
+| `loader` | `file`, `part`, `board` |
+| `harness` | `node`, `connector` |
+
+The Lab takes it only from the window and the address of a tool it started itself. A link opens and selects: it
+does not program a device, write a file or change the project.
+
 ## Updating a tool
 
 A submodule points at one commit. To take a newer one:

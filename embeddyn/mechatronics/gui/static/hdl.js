@@ -126,6 +126,15 @@ function init() {
   $('hdl-emulate').onclick = emulate;
   $('hdl-open').onclick = () => status?.url && window.open(themed(status.url), '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === 'hdl') refresh(); });
+  document.addEventListener('hdl:open', async (e) => {          // a link to one of the designer's projects
+    chosen = e.detail.project;
+    if (!status) await refresh();
+    if (status?.running) $('hdl-frame').src = address(status);
+    else if (status && !status.missing.length) await run('start');
+    await projects();
+    $('hdl-project').value = chosen;
+    render();
+  });
   if ($('ws-hdl').classList.contains('active')) refresh();
 }
 

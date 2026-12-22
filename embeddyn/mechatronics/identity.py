@@ -125,11 +125,18 @@ def rank(part: str, items: Iterable[str]) -> list[str]:
     """
     info = parse(part)
     stems = _stems(info)
-    hits = []
+    hits, exact = [], set()
     for item in items:
-        whole = key(item)
-        first = key(str(item).split("_")[0])
-        if any(whole.startswith(stem) for stem in stems if stem) or (len(first) >= 5 and info.key.startswith(first)):
+        name = re.sub(r"^(?:lp|launchxl)_(?=\w)", "", str(item).lower())     # lp_mspm0c1104: TI's board of that chip
+        whole = key(name)
+        first = key(name.split("_")[0])
+        rest = info.key[len(first):]
+        # ATmega32 is no ATmega328P: the number must end where the item's does
+        starts = len(first) >= 5 and info.key.startswith(first) and not (first[-1].isdigit() and rest[:1].isdigit())
+        if any(whole.startswith(stem) for stem in stems if stem) or starts:
             hits.append(item)
+            if first == info.key:
+                exact.add(item)
     want = str(info.pins) if info.pins else ""
-    return sorted(hits, key=lambda item: (0 if want and re.search(rf"(?<!\d){want}(?!\d)", str(item)) else 1, item))
+    return sorted(hits, key=lambda item: (0 if want and re.search(rf"(?<!\d){want}(?!\d)", str(item)) else 1,
+                                          item not in exact, item))

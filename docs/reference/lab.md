@@ -194,6 +194,27 @@ package letter of an STM32 part number picks the pin count (STM32L476**R**G: `st
 its name for the configurator's board list. It also shows where the configurator was found, the Python that runs it,
 missing modules and the process output.
 
+### The schematic's pins and the pin plan
+
+**This project's chips** in the side panel has a card for every firmware node with pin signals. It lists each signal
+with its pin in the schematic and its pin in the *plan*, a normal configurator project
+(`pins/<project>-<node>.zpinproj` beside the project file; for a project not saved yet
+`~/.local/share/embeddyn/pins`). A signal and a pin belong together by the pin's custom name.
+
+| The last column | Meaning |
+|---|---|
+| agrees | the same pin on both sides |
+| not planned | the plan does not have the signal yet: **Add to the plan** |
+| pick a pin | the schematic only names a function (a timer channel, a UART) that several pins have; the choice writes it into the plan |
+| use in schematic | the plan has the signal on another pin; the button changes the firmware binding and its port. A finished board (`board:`) has fixed wiring, so there it only says so |
+| taken, function, missing | another signal is on that pin; the pin has another function; the package has no such pin |
+| unlisted | the package data has nothing about that kind of function, so it cannot be checked |
+
+**Make a pin plan** writes the pins that are clear and opens the plan in the configurator with the right package. A
+plan is only added to: a pin that already has a name or a function there is never changed. Saving in the configurator
+updates the comparison. If the configurator holds unsaved pins, it asks before it opens another plan. A chip
+without a board package gets no comparison.
+
 | Setting | Default |
 |---|---|
 | `PIN_CONFIGURATOR_HOME` | `externals/pin_configurator` of this checkout (`git submodule update --init externals/pin_configurator`) |
@@ -201,6 +222,9 @@ missing modules and the process output.
 
 API: `GET /api/pins[?refresh=1]` (status; `refresh` checks the modules again), `POST /api/pins/start`,
 `POST /api/pins/stop`, `POST /api/pins/match {"parts": [...]}`.
+`POST /api/pins/link {"graph"}` (every chip with its packages and the comparison), `POST /api/pins/plan {"graph",
+"node", "package", "picks"}` (write the plan), `POST /api/pins/moved {"graph", "node", "signal"}` (the binding for a
+moved pin; the page applies it).
 
 ## HDL workspace
 

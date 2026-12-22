@@ -1,7 +1,9 @@
 // embeddyn Lab: the Pins workspace. The pin configurator (externals/pin_configurator: pin assignment, devicetree and
 // prj.conf generation, clocks, peripherals, CANopen, FPGA bring-up) runs as a child process of the Lab (gui/pins.py)
-// and shows here in a frame; the side panel says which of its board packages fit the project's dev boards.
-import { api, state as lab, themed, toast } from './store.js';
+// and shows here in a frame; the side panel compares the pins the schematic uses with the plan of each chip.
+import { refreshPorts } from './ops.js';
+import { api, markDirty, on, state as lab, themed, toast } from './store.js';
+import { showWorkspace } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -23,6 +25,7 @@ function render() {
   const frame = $('pins-frame');
   if (s.running && frame.dataset.src !== s.url) {
     frame.dataset.src = s.url;
+    frame.dataset.ready = '';
     frame.src = themed(s.url);
   }
   if (!s.running && frame.dataset.src) {
@@ -51,7 +54,7 @@ async function refresh(full = false) {
     toast(`Pins: ${error.message}`, true);
   }
   render();
-  suggest();
+  compare();
 }
 
 async function start() {
@@ -67,7 +70,7 @@ async function start() {
   }
   busy = false;
   render();
-  suggest();
+  compare();
 }
 
 async function stop() {
@@ -76,31 +79,144 @@ async function stop() {
   try { status = await api('pins/stop', {}); } catch (error) { toast(error.message, true); }
   busy = false;
   render();
-  suggest();
+  compare();
 }
 
-// the board packages that fit the dev boards of the open project
-async function suggest() {
-  const parts = [...new Set((lab.graph?.nodes || []).map((n) => n.part).filter((p) => String(p || '').startsWith('devboard_')))];
-  const host = $('pins-match');
-  if (!parts.length) {
-    host.innerHTML = '<div class="bd-empty">No dev board in the open project. Add one in Design to see the board packages that fit it.</div>';
+// --- the schematic's pins and the pin plans (gui/pinlink.py) ----------------------------------------------------
+let linked = { running: false, nodes: [] };
+let waiting = null;         // a plan to open once the configurator's page is there
+
+/** What a row's state is called, and why. */
+export const STATES = {
+  ok: ['agrees', 'The plan has this signal on the pin the schematic uses'],
+  open: ['not planned', 'The plan does not have this signal yet'],
+  choose: ['pick a pin', 'Several pins can carry this function: pick the one your board uses'],
+  moved: ['moved', 'The plan has this signal on another pin than the schematic'],
+  function: ['other function', 'The right pin, but the plan selects another function on it'],
+  taken: ['pin in use', 'The plan uses this pin for something else'],
+  missing: ['no such pin', 'This package has no such pin or function: is it the right package?'],
+  unlisted: ['no data', 'The configurator lists nothing of this peripheral for this package, so it cannot say'],
+};
+
+export async function linkedNodes() {
+  if (!lab.graph) return { running: false, nodes: [] };
+  linked = await api('pins/link', { graph: lab.graph });
+  return linked;
+}
+
+/** The pins of one chip: the Pins workspace with its card in view, its plan open when it has one. */
+export async function showNode(node, pin = '') {
+  showWorkspace('pins');
+  await compare();
+  const item = linked.nodes.find((n) => n.node === node);
+  const card = document.querySelector(`#pins-match [data-node="${CSS.escape(node)}"]`);
+  if (!item || !card) return toast(`${node} has no pins in the open project`, true);
+  card.scrollIntoView({ block: 'nearest' });
+  card.classList.add('focus');
+  setTimeout(() => card.classList.remove('focus'), 1600);
+  if (item.planned) await openPlan({ project: item.plan, pin });
+}
+
+async function openPlan(what) {
+  if (!status?.running) await start();
+  if (!status?.running) return;
+  const frame = $('pins-frame');
+  if (frame.dataset.ready === status.url) frame.contentWindow.postMessage({ type: 'embeddyn:open-plan', ...what }, new URL(status.url).origin);
+  else waiting = what;
+}
+
+function keepPlan(node, saved) {
+  const meta = ((lab.graph.extra ||= {}).metadata ||= {}), all = (meta.pins ||= {});
+  if (JSON.stringify(all[node]) === JSON.stringify(saved)) return;
+  all[node] = saved;
+  markDirty();
+}
+
+async function writePlan(item, more = {}) {
+  try {
+    const made = await api('pins/plan', { graph: lab.graph, node: item.node, package: item.package, ...more });
+    keepPlan(item.node, made.saved);
+    toast(made.added.length ? `${made.added.join(', ')} added to the plan` : 'The plan already has what can be added');
+    await openPlan({ project: made.path });
+  } catch (error) { toast(error.message, true); }
+  await compare();
+}
+
+async function takeOver(item, row) {
+  try {
+    const now = await api('pins/moved', { graph: lab.graph, node: item.node, signal: row.signal });
+    const node = lab.graph.nodes.find((n) => n.id === item.node);
+    const entry = node.spec.options.inline_bindings.find((b) => b.signal === row.signal);
+    const end = entry.endpoint || entry.target || entry.source || entry;
+    end.object = now.object;
+    end.pin = now.pin;
+    markDirty();
+    await refreshPorts(node);
+    toast(`${row.name} is on ${row.plan} in the schematic too. The firmware must use that pin as well.`);
+  } catch (error) { toast(error.message, true); }
+  await compare();
+}
+
+async function compare() {
+  if (!lab.graph) { $('pins-match').innerHTML = '<div class="bd-empty">Open a project to see its chips.</div>'; return; }
+  try { await linkedNodes(); } catch (error) { $('pins-match').innerHTML = `<div class="bd-empty">${esc(error.message)}</div>`; return; }
+  const host = $('pins-match'), chips = linked.nodes.filter((n) => n.signals);
+  if (!chips.length) {
+    host.innerHTML = '<div class="bd-empty">No chip with pin signals in the open project. Add a dev board in Design, or a firmware instance with GPIO bindings.</div>';
     return;
   }
-  try {
-    const result = await api('pins/match', { parts });
-    const running = status?.running;
-    host.innerHTML = Object.entries(result.matches).map(([mcu, packages]) => `<div class="pins-mcu"><b>${esc(mcu)}</b>
-      ${!running ? '<span class="small">start the configurator to list its board packages</span>' : packages.length ? packages.map((p, i) => `<code class="${i ? '' : 'best'}" title="Select this board in the configurator">${esc(p)}</code>`).join(' ')
-        : '<span class="small">no board package yet: the configurator can generate one from the datasheet</span>'}</div>`).join('');
-    host.querySelectorAll('code').forEach((code) => code.onclick = () => {
-      navigator.clipboard?.writeText(code.textContent);
-      toast(`${code.textContent}: copied, select it in the configurator's board list`);
-    });
-  } catch (error) {
-    host.innerHTML = `<div class="bd-empty">${esc(error.message)}</div>`;
-  }
+  host.innerHTML = chips.map((n) => {
+    const count = (s) => n.rows.filter((r) => r.state === s).length;
+    const options = [...new Set([n.package, ...n.packages].filter(Boolean))];
+    return `<div class="pins-node" data-node="${esc(n.node)}">
+      <div class="pins-node-head"><b>${esc(n.label)}</b> <span class="small">${esc(n.mcu)}</span></div>
+      ${!linked.running ? `<div class="small">${n.signals} pin signals. Start the configurator to compare them with its data.</div>` : `
+      <label class="small">Package ${options.length ? `<select data-act="package">${options.map((p) => `<option${p === n.package ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>`
+        : '<span>none for this chip: make one from its data sheet (Package manager)</span>'}</label>
+      ${n.problem ? `<div class="small danger-text">${esc(n.problem)}</div>` : ''}
+      ${n.rows.length ? `<table class="pins-rows"><thead><tr><th>Signal</th><th>Schematic</th><th>Plan</th><th></th></tr></thead><tbody>${n.rows.map((r, i) => `
+        <tr data-row="${i}" class="st-${r.state}" title="${esc(r.signal)}: ${esc(STATES[r.state][1])}${r.other ? ` (${esc(r.other)})` : ''}${r.wanted && r.state === 'function' ? ` (${esc(r.function)} instead of ${esc(r.wanted)})` : ''}">
+          <td>${esc(r.name)}</td><td>${r.schematic.length === 1 ? esc(r.schematic[0]) : r.schematic.length ? `${r.schematic.length} fit` : '–'}</td>
+          <td>${esc(r.plan || '–')}</td><td>${r.state === 'choose' ? `<select data-act="pick"><option value="">pick a pin</option>${r.choices.map((c) => `<option>${esc(c)}</option>`).join('')}</select>`
+            : r.movable ? '<button class="link" data-act="take" title="Bind the signal to the plan\'s pin on the schematic">use in schematic</button>' : esc(STATES[r.state][0])}</td></tr>`).join('')}</tbody></table>
+        <div class="pins-node-buttons">
+          ${n.planned ? '<button data-act="open" title="Open this chip\'s plan in the configurator">Open the plan</button>' : ''}
+          ${!n.planned || count('open') ? `<button data-act="write" class="${n.planned ? '' : 'primary'}" title="${esc(n.plan)}">${n.planned ? `Add ${count('open')} to the plan` : 'Make a pin plan'}</button>` : ''}
+          <button data-act="node" title="Show it on the schematic">Schematic</button></div>` : ''}`}
+    </div>`;
+  }).join('');
 }
+
+function onChips(event) {
+  const box = event.target.closest('.pins-node'), item = linked.nodes.find((n) => n.node === box?.dataset.node);
+  if (!item) return;
+  const act = event.target.dataset.act, row = item.rows[event.target.closest('[data-row]')?.dataset.row];
+  if (event.type === 'change') {
+    if (act === 'pick' && event.target.value) writePlan(item, { picks: { [row.name]: event.target.value } });
+    if (act === 'package') {
+      if (item.planned) { toast('The plan is for the other package: remove or rename its file first', true); compare(); return; }
+      keepPlan(item.node, { package: event.target.value, plan: '' });
+      compare();
+    }
+    return;
+  }
+  if (act === 'open') openPlan({ project: item.plan });
+  else if (act === 'write') writePlan(item);
+  else if (act === 'take') takeOver(item, row);
+  else if (act === 'node') document.dispatchEvent(new CustomEvent('harness:open', { detail: { app: 'embeddyn', ws: 'design', node: item.node } }));
+  else if (!act && row?.number && item.planned) openPlan({ project: item.plan, pin: row.number });
+}
+
+// the configurator says when it is there, and when it has opened or saved a plan
+window.addEventListener('message', (event) => {
+  const frame = $('pins-frame');
+  if (!/^pinconfig:/.test(event.data?.type || '') || event.source !== frame.contentWindow || !status?.url || event.origin !== new URL(status.url).origin) return;
+  if (event.data.type === 'pinconfig:ready') {
+    frame.dataset.ready = status.url;
+    if (waiting) { const what = waiting; waiting = null; openPlan(what); }
+  }
+  if (event.data.type === 'pinconfig:saved') compare();
+});
 
 // --- emulation setup of a firmware project (embeddyn/mechatronics/emusetup.py) ---------------------------------
 const EMU_KEY = 'embeddyn-emu-setup';
@@ -142,8 +258,11 @@ function init() {
   $('pins-start').onclick = start;
   $('pins-stop').onclick = stop;
   $('pins-check').onclick = () => refresh(true);
-  $('pins-reload').onclick = () => { const f = $('pins-frame'); if (f.dataset.src) f.src = f.dataset.src; };
+  $('pins-reload').onclick = () => { const f = $('pins-frame'); if (f.dataset.src) { f.dataset.ready = ''; f.src = themed(f.dataset.src); } };
   $('pins-open').onclick = () => status?.url && window.open(themed(status.url), '_blank', 'noopener');
+  $('pins-compare').onclick = compare;
+  for (const type of ['click', 'change']) $('pins-match').addEventListener(type, onChips);
+  on('graph-loaded', () => { if ($('ws-pins').classList.contains('active')) compare(); });
   $('emu-run').onclick = emuSetup;
   $('emu-open').onclick = emuOpenLab;
   for (const type of ['mousedown', 'focus']) $('emu-board').addEventListener(type, emuFill);   // parts may load after Pins opened

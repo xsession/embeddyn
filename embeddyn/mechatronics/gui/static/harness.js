@@ -293,7 +293,7 @@ export async function openLabLink(link) {
     selectInHarness(`${link.select?.kind || 'component'}:${link.select?.id || ''}`);
     return;
   }
-  if (link.project && state.graph?.path && link.project !== state.graph.path) {
+  if (link.project && link.ws !== 'hdl' && state.graph?.path && link.project !== state.graph.path) {
     toast(`That link is in another project: ${link.project}`, true);
     return;
   }
@@ -323,6 +323,21 @@ export async function openLabLink(link) {
       emit('selection');
       emit('graph-changed-soft');
     } else toast(`${link.node} is not in the open project`, true);
+    return;
+  }
+  if (link.ws === 'pins' && link.node) {
+    const { showNode } = await import('./pins.js');
+    return showNode(link.node, link.pin);
+  }
+  if (link.ws === 'loader' && (link.file || link.part || link.board)) {        // chosen there, not programmed
+    showWorkspace('loader');
+    const { file, part, board } = link;
+    document.dispatchEvent(new CustomEvent('programmer:open', { detail: { tool: 'loader', choice: { tab: 'program', ...(file && { file }), ...(part && { part }), ...(board && { board }) } } }));
+    return;
+  }
+  if (link.ws === 'hdl' && link.project) {
+    showWorkspace('hdl');
+    document.dispatchEvent(new CustomEvent('hdl:open', { detail: link }));
     return;
   }
   if (link.ws) {
