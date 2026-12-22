@@ -22,6 +22,10 @@ embeddyn; embeddyn runs it inside the Lab and uses its board packages.
 
 It runs as a web application, an Electron desktop app or a VS Code extension.
 
+It opens on the pins. The bar on the left has all workspaces (**Collapse** leaves only the symbols), and each one has
+an address of its own (`#clock`, `#board-editor`). In the Lab it uses the Lab's theme; elsewhere the button at the top
+right switches between dark and light.
+
 State machines and display screens are no longer edited here: they are designed in the Lab's
 [States](../reference/lab.md#states-workspace) and [UI](ui-designer.md) workspaces. A project file with an old
 `chsm_workspace` or `lvgl_layout` keeps it when saved.
