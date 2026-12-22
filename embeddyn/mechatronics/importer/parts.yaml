@@ -72,6 +72,36 @@ parts:
     kind: mcu
     family: stm32g0
     platform: platforms/cpus/st/stm32g071.repl
+  - id: ti-mspm0c1103
+    match: ['^MSPM0C1103']
+    kind: mcu
+    family: mspm0
+    platform: platforms/cpus/ti/mspm0c1103.repl
+  - id: ti-mspm0c1104
+    match: ['^MSPM0C1104']
+    kind: mcu
+    family: mspm0
+    platform: platforms/cpus/ti/mspm0c1104.repl
+  - id: ti-mspm0g3507
+    match: ['^MSPM0G350[567]']
+    kind: mcu
+    family: mspm0
+    platform: platforms/cpus/ti/mspm0g3507.repl
+  - id: ti-mspm0g3519
+    match: ['^MSPM0G351[89]']
+    kind: mcu
+    family: mspm0
+    platform: platforms/cpus/ti/mspm0g3519.repl
+  - id: ti-mspm0l1306
+    match: ['^MSPM0L130[3456]']
+    kind: mcu
+    family: mspm0
+    platform: platforms/cpus/ti/mspm0l1306.repl
+  - id: ti-mspm0l2228
+    match: ['^MSPM0L222[78]']
+    kind: mcu
+    family: mspm0
+    platform: platforms/cpus/ti/mspm0l2228.repl
 
   # --- sensors ------------------------------------------------------------------------------------------------
   - id: bosch-bmi088
@@ -146,6 +176,48 @@ parts:
   - id: led
     symbol: ['^LED$', '^LED_Small$', '^LED_Small_ALT$', '^LED_ALT$']
     kind: led
+    anode: A
+    cathode: K
+  - id: vishay-vlms
+    match: ['^VLMS[0-9]']
+    title: Vishay VLMS red LED
+    kind: led
+    color: red
+    anode: A
+    cathode: K
+  - id: vishay-vlmg
+    match: ['^VLMG[0-9]']
+    title: Vishay VLMG green LED
+    kind: led
+    color: green
+    anode: A
+    cathode: K
+  - id: vishay-vlmb
+    match: ['^VLMB[0-9]']
+    title: Vishay VLMB blue LED
+    kind: led
+    color: blue
+    anode: A
+    cathode: K
+  - id: vishay-vlmy
+    match: ['^VLMY[0-9]']
+    title: Vishay VLMY yellow LED
+    kind: led
+    color: yellow
+    anode: A
+    cathode: K
+  - id: vishay-vlmo
+    match: ['^VLMO[0-9]']
+    title: Vishay VLMO orange LED
+    kind: led
+    color: orange
+    anode: A
+    cathode: K
+  - id: vishay-vlmw
+    match: ['^VLMW[0-9]']
+    title: Vishay VLMW white LED
+    kind: led
+    color: white
     anode: A
     cathode: K
   - id: mps-mp2359

@@ -16,10 +16,13 @@ revisions and manufacturing exports. A project is one SQLite file, `<name>.route
 | **Components** | dynamic components with four-sided pin banks sized to fit, stable pin identities, rotation and mirroring; a Component Creator and a Cable Creator for the local libraries |
 | **Wires** | pin-to-pin conductors; direct, orthogonal, dogleg, trunk and manual routing with clearance and rounded bends; solid, stripe, tracer, shield and layered appearances |
 | **Views** | plan layout, schematic, a generated assembly model, and a 3-D view for product fit |
+| **Drawings** | several sheets with contact and coil cross-references, terminal strips, PLC cards, structured tags, wire numbers, lists and a drawing set to print |
+| **3D bench** | boards, housings and mounting plates in space with the cables between them: length, bends and plug direction; ribbon, FFC, round and single-core cables |
+| **Parts** | a library of real connectors, contacts, wires and cables; new ones are read from their data sheet and confirmed by hand |
 | **Checks** | design rules over derived nets, with a severity policy and waivers; findings in the Problems tab and in the exports |
 | **Revisions** | immutable named revisions, non-destructive history checkout, checkpoints |
 | **Imports** | wiring schedules (CSV), KiCad netlists, WireViz files and a neutral JSON netlist, checked before they commit as one change |
-| **Exports** | twenty-one formats, among them wire list, termination schedule, net table, BOM, a manufacturing workbook (XLSX) and WireViz |
+| **Exports** | thirty-five formats, among them wire list, termination schedule, net table, BOM, a manufacturing workbook (XLSX) and WireViz |
 | **Automation** | a command line and an MCP server for scripts and agents |
 
 The server binds to loopback only, has no telemetry, accounts or cloud API, and no runtime package dependencies.
@@ -88,6 +91,19 @@ node externals/route_core/scripts/import-netlist.mjs netlist.json --output harne
 | `ROUTECORE_EMBED_ORIGINS` | set by the Lab: the origins that may show the studio in a frame |
 
 The Lab API is in the [Lab reference](../reference/lab.md#harness-workspace).
+
+## One board, many times
+
+`importer/cable_array.py` makes the cabling of many copies of one board from its netlist and a short description
+(connector, how many, boxes, wire, role and voltage of each net):
+
+```bash
+python -m embeddyn.mechatronics.importer.cable_array board.net cabling.yaml --out cabling/
+```
+
+It writes one cable and the whole system as RouteCore projects, every wire with its labels, the box, socket and node ID
+of each board, an order list, and a report that checks ratings, voltage drop and signal rise times. The description's
+fields are in the head of the file.
 
 ## Command line and MCP
 

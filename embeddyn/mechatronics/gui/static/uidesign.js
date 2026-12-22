@@ -12,6 +12,13 @@ let side = false;           // the setup panel shown while the designer runs
 let screen = null;         // the screen of a display open in the designer (lvglscreens.py): {folder, setup, picture, ...}
 let screenBusy = '';
 
+/** The designer trades its launch address for a cookie, and a browser sends that in a frame only when the names agree:
+ *  `localhost` and `127.0.0.1` are two sites. So the frame uses the name the Lab was opened with. */
+function sameSite(s) {
+  if (s?.url && ['localhost', '127.0.0.1'].includes(location.hostname)) s.url = s.url.replace(/^http:\/\/(?:127\.0\.0\.1|localhost)(?=[:/])/, `http://${location.hostname}`);
+  return s;
+}
+
 function render() {
   const s = status;
   if (!s) return;
@@ -59,7 +66,7 @@ function render() {
 
 async function refresh(full = false) {
   try {
-    status = await api(`uidesign${full ? '?refresh=1' : ''}`);
+    status = sameSite(await api(`uidesign${full ? '?refresh=1' : ''}`));
   } catch (error) {
     toast(`UI designer: ${error.message}`, true);
   }
@@ -71,7 +78,7 @@ async function run(action, body, done) {
   render();
   if (action === 'start') $('ui-state').textContent = 'starting…';
   try {
-    status = await api(`uidesign/${action}`, body || {});
+    status = sameSite(await api(`uidesign/${action}`, body || {}));
     if (done) done();
   } catch (error) {
     toast(error.message, true);
@@ -90,7 +97,7 @@ export async function openDisplay(folder, { fromEditor = false } = {}) {
   showWorkspace('uidesign');
   try {
     screen = { ...(await api('lvgl/screen', { folder })), fromEditor, problem: '', notes: [] };
-    status = await api('uidesign');
+    status = sameSite(await api('uidesign'));
   } catch (error) { toast(error.message, true); return; }
   const frame = $('ui-frame');
   if (status?.running && status.frameable) {

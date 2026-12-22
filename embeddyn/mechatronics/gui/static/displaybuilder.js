@@ -2,6 +2,7 @@
 // on the module (a touch panel, the backlight, buttons), its connector pin by pin, and its 3-D look: drawn from its sizes
 // or a model file of its own (.wrl, .stl, .obj, .glb). Saved as <id>.display.yaml (boardkit/displays.py); boards then
 // have it as the part kind display:<id>, which the board editor (boardbuilder.js) offers among the displays.
+import { askSure } from './browse.js';
 import { api, state as lab, toast } from './store.js';
 import { drawBoard } from './boardpanel.js';
 import { boardView } from './board3d.js';
@@ -35,14 +36,14 @@ const base64 = async (file) => {
   return btoa(text);
 };
 
+const GLASS = { tft_st7789: [240, 240], lcd_nokia: [84, 48] };      // controllers whose title does not say it
+
 /** Pixels of the glass: the controller's width/height options, else the size in its title (240 × 320). */
 function pixels(doc = d.doc) {
   const kind = kindOf(doc.controller.kind), options = doc.controller.options || {};
   const of = (name) => Number(options[name] ?? kind?.options.find((o) => o.name === name)?.default) || 0;
-  let [w, hh] = [of('width'), of('height')];
-  const said = /(\d+)\s*[×x]\s*(\d+)/.exec(kind?.title || '');
-  if ((!w || !hh) && said) [w, hh] = [Number(said[1]), Number(said[2])];
-  return [w || 128, hh || 64];
+  const said = /(\d+)\s*[×x]\s*(\d+)/.exec(kind?.title || '')?.slice(1).map(Number) || GLASS[doc.controller.kind] || [];
+  return [of('width') || said[0] || 128, of('height') || said[1] || 64];
 }
 
 // -- the window ------------------------------------------------------------------------------------------------------
@@ -65,8 +66,8 @@ function build() {
   });
 }
 
-function leave(then) {
-  if (d.dirty && !confirm('Discard the changes to this display?')) return;
+async function leave(then) {
+  if (d.dirty && !await askSure('Discard the changes to this display?')) return;
   d.dirty = false;
   then();
 }
@@ -102,7 +103,7 @@ function start() {
     h('small', { title: row.file }, row.error || [kindOf(row.controller)?.title || row.controller, ...(row.peripherals || []).map((k) => kindOf(k)?.title || k)].join(' + ')),
     row.library ? h('small', { class: 'be-library' }, row.library) : null,
     row.mine ? h('button', { title: 'Delete this display module', onclick: async () => {
-      if (!confirm(`Delete the display module "${row.name}"?\n${row.file}\nBoards that use it will no longer load it.`)) return;
+      if (!await askSure(`Delete the display module "${row.name}"?\n${row.file}\nBoards that use it will no longer load it.`)) return;
       try { d.info = { ...d.info, ...(await api('displaymod/delete', { id: row.id })) }; changedOutside(); start(); } catch (error) { toast(error.message, true); }
     } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project: open it and save a copy')));
   $('de-body').replaceChildren(h('div', { class: 'be-start' },

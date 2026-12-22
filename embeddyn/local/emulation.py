@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -12,9 +13,13 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Sequence
 
 from ..proctree import terminate_tree
+from .firmware import detect_format
 from .models import TelemetryPoint
 from .store import LocalStore
 from .telemetry import TelemetryHub, parse_telemetry_line
+
+
+TERMINAL_CODES = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])|[\x00-\x08\x0b-\x1f]")      # colours and cursor moves of a console
 
 
 @dataclass(slots=True)
@@ -172,9 +177,13 @@ class EmulationManager:
             elif platform:
                 execute = ["mach create", f"machine LoadPlatformDescription @{platform.resolve()}"]
                 if firmware:
-                    if firmware.suffix.lower() == ".elf":
+                    # by content: a stored upload has no file name suffix, and TI's ELF files are called .out
+                    kind = detect_format(firmware.read_bytes(), firmware.suffix) if firmware.is_file() else ""
+                    if kind == "TI COFF":
+                        raise ValueError(f"{firmware.name} is a TI COFF file: Renode loads ELF, Intel HEX and raw binaries (build it as ELF/EABI, or convert it with TI's hex tool)")
+                    if kind == "ELF" or (not kind and firmware.suffix.lower() == ".elf"):
                         execute.append(f"sysbus LoadELF @{firmware.resolve()}")
-                    elif firmware.suffix.lower() in {".hex", ".ihex", ".ihx"}:
+                    elif kind == "Intel HEX" or (not kind and firmware.suffix.lower() in {".hex", ".ihex", ".ihx"}):
                         execute.append(f"sysbus LoadHEX @{firmware.resolve()}")
                     else:
                         execute.append(f"sysbus LoadBinary @{firmware.resolve()} 0x0")
@@ -244,6 +253,7 @@ class EmulationManager:
             if not line_bytes:
                 break
             line = line_bytes.decode("utf-8", errors="replace").rstrip("\r\n")
+            line = TERMINAL_CODES.sub("", line)
             self.store.append_log(
                 session_id=running.id,
                 source=source,

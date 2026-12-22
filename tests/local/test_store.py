@@ -90,9 +90,9 @@ def test_programming_targets_are_bundled_and_current(tmp_path):
     from pathlib import Path
 
     store = LocalStore(tmp_path)
-    assert store.import_bundled_catalogs() == 2098
+    assert store.import_bundled_catalogs() == 2100
     kinds = store.component_stats()["by_kind"]
-    assert (kinds["fpga"], kinds["memory"], kinds["mcu"]) == (320, 279, 602)
+    assert (kinds["fpga"], kinds["memory"], kinds["mcu"]) == (320, 279, 604)
     flash = store.search_components("W25Q128", kind="memory")[0]
     assert flash.vendor == "Winbond" and flash.bus == "spi" and flash.metadata["size"] == "16 MiB"
     assert flash.metadata["source"] == "programmer-targets"

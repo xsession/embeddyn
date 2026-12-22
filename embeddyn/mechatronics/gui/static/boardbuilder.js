@@ -1,9 +1,11 @@
 // embeddyn Lab: the board editor ("+ Board…"). Brings a real board into the Lab: from its KiCad layout, its CubeMX
 // project, a board Renode knows, or a photo and a few clicks. Each part gets its pins, the board is tried in Renode and
 // saved as a dev board (boardkit, gui/boards.py).
+import { askSure } from './browse.js';
 import { api, emit, state as lab, toast } from './store.js';
 import { drawBoard } from './boardpanel.js';
 import { boardView } from './board3d.js';
+import { Tracks, routeAround } from './autoroute.js';
 import { documentRows } from './boarddocs.js';
 import { librariesCard, libraryChoice } from './libraries.js';
 
@@ -55,8 +57,8 @@ function build() {
   });
 }
 
-function leave(then) {
-  if (b.dirty && !confirm('Discard the changes to this board?')) return;
+async function leave(then) {
+  if (b.dirty && !await askSure('Discard the changes to this board?')) return;
   b.dirty = false;
   then();
 }
@@ -132,7 +134,7 @@ function start() {
       ...mine.map((row) => h('div', { class: 'be-row' }, h('button', { onclick: () => openSaved(row.id) }, row.name), h('small', {}, row.error || row.mcu || ''),
         row.library ? h('small', { class: 'be-library', title: row.folder }, named[row.library] || row.library) : null,
         row.mine ? h('button', { title: 'Delete this board', onclick: async () => {
-          if (!confirm(`Delete the board "${row.name}" and its folder?\n${row.folder}`)) return;
+          if (!await askSure(`Delete the board "${row.name}" and its folder?\n${row.folder}`)) return;
           try { const done = await api('board/delete', { id: row.folder.split(/[\\/]/).pop(), library: row.library }); lab.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); openBoardEditor(); } catch (error) { toast(error.message, true); }
         } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project')))) : null,
     librariesCard(b.info, () => openBoardEditor())));
@@ -176,7 +178,7 @@ async function openSaved(id) {
 // -- editing ----------------------------------------------------------------------------------------------------------
 async function edit(found, dirty) {
   Object.assign(b, { board: found.board, files: found.files || {}, folder: found.folder || '', loadedId: '', library: found.folder && found.mine ? found.library : (b.info.libraries || []).find((l) => l.default)?.id || '', imported: found.findings || [], findings: [], selected: '',
-    dirty, photo: true, answers: null, documents: found.documents || (found.board.documents || []).map((d) => ({ ...d, href: d.url })), solid: null });
+    undoPlace: null, dirty, photo: true, answers: null, documents: found.documents || (found.board.documents || []).map((d) => ({ ...d, href: d.url })), solid: null });
   b.board.parts ||= [];
   for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = false;
   $('be-title').textContent = `Board: ${b.board.name || b.board.id}`;
@@ -226,7 +228,7 @@ async function refresh() {
     const field = $('be-part').querySelector(`[data-place=at${k}]`), part = partOf(b.selected);
     if (field && part?.at && field !== document.activeElement) field.value = part.at[k];
   }
-  if (!$('be-board').contains(document.activeElement)) renderBoard();
+  if (!$('be-board').contains(document.activeElement) || document.activeElement.id === 'be-shape') renderBoard();
 }
 
 const field = (label, input, hint = '') => h('label', { class: 'be-field', title: hint }, h('span', {}, label), input);
@@ -234,7 +236,10 @@ const field = (label, input, hint = '') => h('label', { class: 'be-field', title
 function renderBoard() {
   const board = b.board;
   const text = (key, attrs = {}) => h('input', { value: board[key] ?? '', 'data-key': key, onchange: (e) => { board[key] = e.target.value.trim(); changed(); }, ...attrs });
-  const size = (k) => h('input', { type: 'number', min: 5, step: 0.1, value: (board.size || [80, 50])[k], onchange: (e) => { board.size = [...(board.size || [80, 50])]; board.size[k] = Number(e.target.value) || 10; board.outline = undefined; changed(); } });
+  const size = (k) => h('input', { type: 'number', min: 5, step: 0.1, value: (board.size || [80, 50])[k], onchange: (e) => { board.size = [...(board.size || [80, 50])]; const old = board.size[k]; board.size[k] = Number(e.target.value) || 10;
+    // an outline of its own keeps its form
+    if (board.outline) board.outline = board.outline.map((p) => p.map((v, n) => (n === k ? round2(v * board.size[k] / old) : v)));
+    changed(); } });
   const platforms = h('select', { id: 'be-platform', onchange: (e) => { board.platform = e.target.value; board.console = ''; changed(); } },
     h('option', { value: '' }, board.mcu ? 'the one closest to the name' : 'choose…'),
     ...['chip', 'board'].map((kind) => h('optgroup', { label: kind === 'chip' ? 'Chips' : 'Boards' }, ...b.info.platforms.filter((p) => p.kind === kind)
@@ -250,6 +255,12 @@ function renderBoard() {
     field('Renode model', platforms, 'What emulates the microcontroller'),
     field('Console', consoles, 'The serial port shown in the board\'s serial monitor'),
     field('Size (mm)', h('span', { class: 'be-row' }, size(0), '×', size(1))),
+    field('Shape', h('select', { id: 'be-shape', onchange: (e) => setShape(e.target.value) },
+      ...[['', 'Rectangle'], ['rounded', 'Rounded corners'], ['round', 'Round'], ['custom', 'Own outline…']].map(([value, title]) => h('option', { value, selected: value === shapeOf(board) }, title))),
+    'The edge of the board. Round follows the size: the same width and height make a circle'),
+    board.shape === 'rounded' ? field('Corner (mm)', h('input', { id: 'be-corner', type: 'number', min: 0, step: 0.5, value: board.corner ?? 3, onchange: (e) => { board.corner = Number(e.target.value) || 0; changed(); } })) : '',
+    shapeOf(board) === 'custom' ? field('Outline', h('textarea', { id: 'be-outline', rows: 4, spellcheck: false, value: board.outline.map((p) => p.join(', ')).join('\n'), onchange: (e) => setOutline(e.target.value) }),
+      'One point per line: x, y in mm from the top left corner. On the board: drag a point, click a small one to add a corner there, double-click to remove') : '',
     field('Colour', h('input', { type: 'color', value: board.color || '#12513c', onchange: (e) => { board.color = e.target.value; changed(); } })),
     field('Photo', board.photo ? h('span', { class: 'be-row' }, h('small', {}, board.photo), h('button', { onclick: () => { board.photo = undefined; changed(); renderBoard(); } }, 'Remove')) : photo,
       'A photo from above, straightened, becomes the background. Enter the board\'s size first.'),
@@ -259,6 +270,90 @@ function renderBoard() {
       if (path.includes('/') || path.includes('\\')) b.files[board.firmware] = path;
       changed();
     } }), 'What it runs when nothing else is chosen. Saved with the board.'));
+}
+
+// -- the edge of the board ---------------------------------------------------------------------------------------------
+const round2 = (v) => Math.round(v * 100) / 100;
+const shapeOf = (board) => board.shape || (board.outline?.length > 2 ? 'custom' : '');
+
+function setShape(shape) {
+  const board = b.board, [w, hh] = board.size || [80, 50], now = b.panel?.outline;
+  board.outline = undefined;
+  board.shape = undefined;
+  if (shape !== 'rounded') board.corner = undefined;
+  if (shape === 'custom') {                              // from what it is now; a circle's many points are thinned out
+    const step = Math.max(1, Math.ceil((now?.length || 0) / 24));
+    board.outline = now?.length > 2 ? now.filter((_, n) => n % step === 0).map((p) => p.map(round2)) : [[0, 0], [w, 0], [w, hh], [0, hh]];
+  } else if (shape) board.shape = shape;
+  changed();
+  renderBoard();
+}
+
+function setOutline(text) {
+  const points = text.split(/\n|;/).map((line) => line.trim()).filter(Boolean).map((line) => line.split(/[\s,]+/).map(Number));
+  if (points.length < 3 || points.some((p) => p.length !== 2 || !p.every(Number.isFinite))) { toast('Give three points or more, one "x, y" per line', true); renderBoard(); return; }
+  const left = Math.min(...points.map((p) => p[0])), top = Math.min(...points.map((p) => p[1]));
+  if (left < 0 || top < 0) { toast('The outline starts at 0, 0: the top left corner of the board', true); renderBoard(); return; }
+  b.board.outline = points;
+  b.board.size = [0, 1].map((k) => Math.max(5, round2(Math.max(...points.map((p) => p[k])))));
+  changed();
+  renderBoard();
+}
+
+// the points of an own outline, to drag; between two of them a small one that becomes a new corner
+function outlineHandles(svg) {
+  const board = b.board, ns = 'http://www.w3.org/2000/svg';
+  if (shapeOf(board) !== 'custom') return;
+  const points = board.outline, [w, hh] = board.size, r = Math.max(w, hh) / 90;
+  const clamp = (v, k) => round2(Math.min([w, hh][k], Math.max(0, v)));
+  const edge = document.createElementNS(ns, 'polygon');
+  const draw = () => edge.setAttribute('points', points.map((p) => p.join(',')).join(' '));
+  edge.setAttribute('class', 'be-edge');
+  draw();
+  svg.append(edge);
+  const handle = (at, n, fresh) => {
+    const dot = document.createElementNS(ns, 'circle');
+    const move = (p) => { dot.setAttribute('cx', p[0]); dot.setAttribute('cy', p[1]); };
+    dot.setAttribute('r', fresh ? r * 0.6 : r);
+    dot.setAttribute('class', `be-corner${fresh ? ' new' : ''}`);
+    const name = document.createElementNS(ns, 'title');
+    name.textContent = fresh ? 'Click or drag: a new corner' : 'Drag; double-click removes it';
+    dot.append(name);
+    move(at);
+    let index = n;
+    dot.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dot.setPointerCapture(e.pointerId);
+      if (fresh) points.splice(index = n + 1, 0, [...at]);
+      b.drag = { corner: true };
+    });
+    dot.addEventListener('pointermove', (e) => {
+      if (!b.drag?.corner) return;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      points[index] = [clamp(p.x, 0), clamp(p.y, 1)];
+      b.drag.moved = true;
+      move(points[index]);
+      draw();
+    });
+    const drop = () => {
+      const d = b.drag;
+      b.drag = null;
+      if (!d?.corner || !(d.moved || fresh)) return;
+      changed();
+      renderBoard();
+    };
+    dot.addEventListener('pointerup', drop);
+    dot.addEventListener('pointercancel', drop);
+    if (!fresh) dot.addEventListener('dblclick', () => {
+      if (points.length < 4) return toast('An outline needs three points or more', true);
+      points.splice(n, 1);
+      changed();
+      renderBoard();
+    });
+    svg.append(dot);
+  };
+  points.forEach((p, n) => { const next = points[(n + 1) % points.length]; handle([(p[0] + next[0]) / 2, (p[1] + next[1]) / 2], n, true); });
+  points.forEach((p, n) => handle(p, n, false));
 }
 
 async function addPhoto(file) {
@@ -275,18 +370,27 @@ async function addPhoto(file) {
   } catch (error) { toast(error.message, true); }
 }
 
-function renderTools() {
-  const add = h('select', { id: 'be-add', onchange: () => {
+// the list of part kinds to add one from: above the board, over the parts list and next to Copy and Remove
+function addMenu(attrs = {}) {
+  const add = h('select', { title: 'Add a new part to the board', ...attrs, onchange: () => {
     if (add.value === '+display') document.dispatchEvent(new CustomEvent('display-editor'));
     else if (add.value) addKind(add.value);
     add.value = '';
   } }, h('option', { value: '' }, '＋ Add a part…'),
     ...GROUPS.map((group) => h('optgroup', { label: group }, ...b.info.kinds.filter((k) => k.group === group).map((k) => h('option', { value: k.id }, k.title)),
       group === 'Displays' ? h('option', { value: '+display' }, '＋ New display module (controller, touch, pins, 3-D)…') : null)));
-  $('be-tools').replaceChildren(add,
+  return add;
+}
+
+function renderTools() {
+  $('be-tools').replaceChildren(addMenu({ id: 'be-add' }),
     h('label', {}, h('input', { type: 'checkbox', checked: b.photo, onchange: (e) => { b.photo = e.target.checked; renderCanvas(); } }), ' photo'),
     h('label', { title: 'Drag to turn it, wheel to zoom, shift-drag to move' }, h('input', { type: 'checkbox', id: 'be-space', checked: !!b.space, onchange: (e) => { b.space = e.target.checked; renderCanvas(); } }), ' 3-D'),
     h('small', {}, 'Click a part to edit it, drag it to its place, arrow keys move it 1 mm (with Shift 0.1 mm).'),
+    h('label', { title: 'Lines from every part to its pins of the microcontroller, led round the other parts. A drawing of the wiring, not copper tracks' }, h('input', { type: 'checkbox', id: 'be-wiring', checked: !!b.wiring, onchange: (e) => { b.wiring = e.target.checked; renderCanvas(); } }), ' wiring'),
+    b.undoPlace ? h('button', { id: 'be-unplace', title: 'Every part back to where it was', onclick: () => b.undoPlace() }, 'Undo placing')
+      : h('button', { id: 'be-place', title: 'Give every part a free place on the board, round the microcontroller', onclick: placeAll }, 'Place all'),
+    h('button', { id: 'be-power', title: 'What each part takes and how warm it gets: the board as a SPICE circuit', onclick: showPower }, 'Power and heat'),
     h('button', { onclick: () => showText() }, 'As text'));
 }
 
@@ -300,17 +404,161 @@ function showText() {
   area.focus();
 }
 
+// -- the electrical and thermal side (boardkit/spice.py) -----------------------------------------------------------------
+// a part's own SPICE model and figures; what is left empty is a typical value for its kind
+function spiceFields(part, kind) {
+  const own = part.spice || {}, ports = (String(own.model || '').match(/^\s*\.subckt\s+\S+\s+(.*)$/im)?.[1] || '').split(/\s+/).filter((w) => w && !w.includes('=') && !/^params:/i.test(w));
+  const put = (key, value) => {
+    const next = { ...(part.spice || {}) };
+    if (value === '' || value === undefined || value === null || (key === 'nodes' && !Object.keys(value).length)) delete next[key]; else next[key] = value;
+    if (Object.keys(next).length) part.spice = next; else delete part.spice;
+    changed();
+  };
+  const number = (key, title, hint) => field(title, h('input', { type: 'number', step: 'any', min: 0, 'data-spice': key, value: own[key] ?? '', placeholder: 'typical', onchange: (e) => put(key, e.target.value === '' ? '' : Number(e.target.value)) }), hint);
+  const controls = kind.group === 'Controls';
+  return h('details', { class: 'be-spice', open: b.spiceOpen || !!part.spice, ontoggle: (e) => { b.spiceOpen = e.target.open; } }, h('summary', {}, 'Electrical and thermal (SPICE)'),
+    field('Simulate it', h('input', { type: 'checkbox', checked: !own.off, 'data-spice': 'off', onchange: (e) => put('off', e.target.checked ? '' : true) }), 'Is it in the board\'s SPICE circuit?'),
+    field(controls ? 'Pressed / on' : 'Working', h('input', { type: 'checkbox', checked: own.on ?? !controls, 'data-spice': 'on', onchange: (e) => put('on', e.target.checked === !controls ? '' : e.target.checked) })),
+    /^(led|rgb_led|relay|potentiometer)$/.test(kind.id) ? number('ohm', part.kind === 'relay' ? 'Coil (Ω)' : part.kind === 'potentiometer' ? 'Track (Ω)' : 'Resistor (Ω)') : controls ? '' : number('current_ma', 'Current (mA)', 'What it draws from its supply; not used with a model of its own'),
+    number('rth', 'Rth (K/W)', 'Thermal resistance from its inside to the board'),
+    number('cth', 'Cth (J/K)', 'Its heat capacity: how fast it warms up in a .tran simulation'),
+    h('textarea', { rows: 5, spellcheck: false, 'data-spice': 'model', value: own.model || '', placeholder: '.subckt … or .model … from the maker\'s SPICE file', onchange: (e) => { put('model', e.target.value.trim()); renderPart(); } }),
+    ...ports.map((port) => field(`port ${port}`, h('input', { 'data-port': port, list: 'be-pins', value: own.nodes?.[port.toLowerCase()] || '', placeholder: `${kind.roles.map((r) => r.name).join(', ')}, vdd, v5, gnd, temp`, onchange: (e) => {
+      const nodes = { ...(part.spice?.nodes || {}) }, text = e.target.value.trim();
+      if (text) nodes[port.toLowerCase()] = text; else delete nodes[port.toLowerCase()];
+      put('nodes', nodes);
+    } }), 'What this port of the model is connected to')),
+    ports.length ? field('Parameters', h('input', { 'data-spice': 'params', value: own.params || '', placeholder: 'R=10 C=1u', onchange: (e) => put('params', e.target.value.trim()) })) : '');
+}
+
+async function showPower() {
+  const button = $('be-power'), board = b.board;
+  button.disabled = true;
+  try {
+    const r = await api('board/spice', { board: tidy() });
+    if (b.board !== board) return;
+    document.querySelector('.be-text')?.remove();
+    const base = board.spice || {};
+    const set = (key, title, hint, usual) => h('label', { title: hint }, `${title} `, h('input', { type: 'number', step: 'any', 'data-base': key, value: base[key] ?? '', placeholder: usual, onchange: (e) => {
+      board.spice = { ...(board.spice || {}) };
+      if (e.target.value === '') delete board.spice[key]; else board.spice[key] = Number(e.target.value);
+      if (!Object.keys(board.spice).length) board.spice = undefined;
+      changed(true);
+      showPower();
+    } }));
+    const estimated = r.parts.filter((p) => p.estimated.length).length, solved = r.board_celsius !== undefined;
+    const rows = [...r.parts].sort((m, n) => (n.celsius ?? 0) - (m.celsius ?? 0)).map((p) => h('tr', { onclick: () => partOf(p.id) && select(p.id) }, h('td', {}, p.label), h('td', {}, p.model),
+      h('td', { class: 'num' }, solved ? p.mw.toFixed(1) : '–'), h('td', { class: `num ${p.celsius > 85 ? 'hot' : ''}` }, solved ? p.celsius.toFixed(1) : '–'), h('td', {}, p.estimated.length ? `typical: ${p.estimated.join(', ')}` : 'given')));
+    const save = h('a', { class: 'button', download: `${board.id}.cir`, href: URL.createObjectURL(new Blob([r.netlist], { type: 'text/plain' })) }, 'Download the .cir');
+    const panel = h('div', { class: 'be-text be-power' },
+      h('div', { class: 'be-row be-base' }, set('supply', 'Supply (V)', 'VDD of the board', 3.3), set('ambient', 'Air (°C)', '', 25), set('mcu_ma', 'MCU (mA)', 'What the chip draws without its pins', 20), set('mcu_rth', 'MCU Rth (K/W)', '', 40)),
+      r.error ? h('p', { class: 'be-finding error' }, r.error) : h('p', { class: 'be-finding ok' }, `The board settles at ${r.board_celsius.toFixed(1)} °C and takes ${r.supply_ma.toFixed(1)} mA at ${r.supply} V${r.supply5_ma > 0.01 ? ` and ${r.supply5_ma.toFixed(1)} mA at 5 V` : ''}, with every working part on at once.`),
+      estimated ? h('p', { class: 'be-finding info' }, `${estimated} of ${r.parts.length} rows use typical values, not datasheet ones: good for a first look, not for a decision about cooling. Enter the real ones in the part's "Electrical and thermal".`) : '',
+      ...r.notes.map((note) => h('p', { class: 'be-finding warning' }, note)),
+      h('div', { class: 'be-table' }, h('table', {}, h('thead', {}, h('tr', {}, ...['Part', 'Model', 'Heat (mW)', '°C', 'Values'].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))),
+      h('details', {}, h('summary', {}, 'SPICE circuit (saved with the board)'), h('pre', {}, r.netlist)),
+      h('div', { class: 'be-row' }, save, h('button', { onclick: () => panel.remove() }, 'Close')));
+    document.querySelector('.be-main').append(panel);
+  } catch (error) { toast(error.message, true); } finally { button.disabled = false; }
+}
+
+// is the point on the board? A rectangle when it has no edge of its own
+function onBoard(x, y) {
+  const [w, hh] = b.board.size || [80, 50], edge = b.panel?.outline;
+  if (x < 0 || y < 0 || x > w || y > hh) return false;
+  if (!(edge?.length > 2)) return true;
+  let inside = false;
+  edge.forEach(([x1, y1], n) => { const [x2, y2] = edge[(n + 1) % edge.length]; if ((y1 <= y) !== (y2 <= y) && x < x1 + (y - y1) * (x2 - x1) / (y2 - y1)) inside = !inside; });
+  return inside;
+}
+
+// the free place nearest to the middle for a new part of this size: on the board and beside the other parts
+const extent = (p) => { const [a, c] = p.size || kindOf(p.kind)?.size || [2, 2]; return (p.turn || 0) % 180 ? [c, a] : [a, c]; };
+const taken = (p) => { const [w, hh] = extent(p); return { x: p.at[0], y: p.at[1], w, h: hh }; };
+function freePlace([pw, ph], others = b.board.parts.filter((p) => p.at).map(taken), strict = false, gap = 1.5) {
+  const [w, hh] = b.board.size || [80, 50];
+  const free = (x, y) => others.every((o) => Math.abs(o.x - x) >= (o.w + pw) / 2 + gap || Math.abs(o.y - y) >= (o.h + ph) / 2 + gap);
+  const fits = (x, y) => [-1, 1].every((i) => [-1, 1].every((j) => onBoard(x + i * pw / 2, y + j * ph / 2)));
+  const step = Math.max(1, Math.max(w, hh) / 80), spots = [];
+  for (let x = 0; x <= w; x += step) for (let y = 0; y <= hh; y += step) spots.push([x, y]);
+  const far = ([x, y]) => Math.hypot(x - w / 2, y - hh / 2);
+  spots.push([w / 2, hh / 2]);
+  spots.sort((m, n) => far(m) - far(n));
+  const at = spots.find(([x, y]) => free(x, y) && fits(x, y)) || (strict ? null : spots.find(([x, y]) => free(x, y)) || [w / 2, hh / 2]);
+  return at && at.map((v) => Math.round(v * 10) / 10);
+}
+
+const MCU = [10, 10];                                      // the drawing's box for the microcontroller: its real place is not in the file
+const drawnParts = () => b.board.parts.filter((p) => p.kind !== 'picture' && !kindOf(p.kind)?.offboard);
+
+/** Every part gets a place of its own round the microcontroller, the large ones first; what does not fit stays. */
+function placeAll() {
+  const parts = drawnParts(), before = parts.map((p) => [p, p.at && [...p.at], p.placed]);
+  if (!parts.length) return toast('Add parts first', true);
+  const attempt = (gap) => {
+    const others = b.board.parts.filter((p) => p.at && !parts.includes(p)).map(taken), found = new Map();
+    const mcu = freePlace(MCU, others, true, gap);
+    if (mcu) others.push({ x: mcu[0], y: mcu[1], w: MCU[0], h: MCU[1] });
+    for (const part of [...parts].sort((p, q) => extent(q)[0] * extent(q)[1] - extent(p)[0] * extent(p)[1])) {
+      const at = freePlace(extent(part), others, true, gap);
+      if (at) { found.set(part, at); others.push(taken({ ...part, at })); }
+    }
+    return found;
+  };
+  let best = new Map();
+  for (const gap of [4, 2.5, 1.5, 0.6]) { const found = attempt(gap); if (found.size > best.size) best = found; if (best.size === parts.length) break; }
+  for (const [part, at] of best) { part.at = at; part.placed = true; }
+  b.undoPlace = () => { for (const [p, at, placed] of before) { if (at) p.at = at; else delete p.at; p.placed = placed; } b.undoPlace = null; changed(); renderTools(); renderPart(); };
+  changed();
+  renderTools();
+  renderPart();
+  const left = parts.length - best.size;
+  toast(left ? `${best.size} parts placed; ${left} do not fit on this board and stayed where they were` : `${parts.length} parts placed`, left > 0);
+}
+
+/** Lines from the pins of every part to the microcontroller, round the parts in between. A picture of the wiring, no copper. */
+function drawWiring(svg, live) {
+  const ns = 'http://www.w3.org/2000/svg', K = 10, layer = document.createElementNS(ns, 'g');    // the router counts in 0.1 mm
+  const boxes = new Map();
+  for (const s of live) { const part = s.part && partOf(s.part); if (part?.at) { const [w, hh] = extent(part); boxes.set(part.id, { x: part.at[0], y: part.at[1], w, h: hh }); } }
+  const mcu = freePlace(MCU, [...boxes.values()], true, 1) || freePlace(MCU, [...boxes.values()], false, 0.5), centre = { x: mcu[0], y: mcu[1], w: MCU[0], h: MCU[1] };
+  const wall = (o) => ({ x0: (o.x - o.w / 2) * K, y0: (o.y - o.h / 2) * K, x1: (o.x + o.w / 2) * K, y1: (o.y + o.h / 2) * K });
+  const walls = [...boxes.values(), centre].map(wall), tracks = new Tracks(), wires = [];
+  // the side of a box that looks at a point, and places along it
+  const side = (o, to) => { const dx = (to.x - o.x) / o.w, dy = (to.y - o.y) / o.h; return Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1]; };
+  const spot = (o, [dx, dy], share) => (dx ? { x: (o.x + dx * o.w / 2) * K, y: (o.y + (share - 0.5) * o.h) * K } : { x: (o.x + (share - 0.5) * o.w) * K, y: (o.y + dy * o.h / 2) * K });
+  for (const [id, o] of boxes) {
+    const part = partOf(id), pins = Object.entries(part.pins || {}).filter(([, v]) => v);
+    if (part.pin && !pins.some(([, v]) => v === part.pin)) pins.unshift(['pin', part.pin]);
+    const out = side(o, centre), into = side(centre, o);
+    pins.forEach(([role, pin], k) => wires.push({ part, role, pin: String(pin), S: spot(o, out, (k + 1) / (pins.length + 1)), out, into, order: out[0] ? o.y + (k / 100) : o.x + (k / 100) }));
+  }
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const here = wires.filter((w) => w.into[0] === dx && w.into[1] === dy).sort((p, q) => (dx ? p.S.y - q.S.y : p.S.x - q.S.x)), names = [...new Set(here.map((w) => w.pin))];
+    for (const w of here) w.T = spot(centre, w.into, (names.indexOf(w.pin) + 1) / (names.length + 1));
+  }
+  const make = (tag, attrs, title) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (title) { const t = document.createElementNS(ns, 'title'); t.textContent = title; e.append(t); } layer.append(e); return e; };
+  let missing = 0;
+  const length = (w) => Math.hypot(w.S.x - w.T.x, w.S.y - w.T.y), names = [...new Set(wires.map((w) => w.pin))];
+  for (const w of wires.sort((p, q) => length(p) - length(q))) {
+    const path = routeAround(w.S, w.T, walls, { net: w.pin, tracks, margin: 7, lane: 6, stub: 6, bend: 20, leave: w.out, arrive: w.into.map((v) => -v) });
+    if (path) tracks.add(path, w.pin); else missing++;
+    make('path', { d: (path || [[w.S.x, w.S.y], [w.T.x, w.T.y]]).map(([x, y], k) => `${k ? 'L' : 'M'}${round2(x / K)} ${round2(y / K)}`).join(''), class: `be-wire ${path ? '' : 'straight'} ${w.part.id === b.selected ? 'sel' : ''}`,
+      stroke: `hsl(${Math.round(names.indexOf(w.pin) * 137.5) % 360} 75% 62%)` }, `${w.part.label || w.part.id} · ${w.role}: ${w.pin}`);
+  }
+  make('rect', { x: centre.x - MCU[0] / 2, y: centre.y - MCU[1] / 2, width: MCU[0], height: MCU[1], rx: 0.5, class: 'be-mcu' }, 'The microcontroller (drawn here for the wiring; its place is not part of the board file)');
+  const label = make('text', { x: centre.x, y: centre.y + 0.6, class: 'be-mcu-name' });
+  label.textContent = 'MCU';
+  svg.append(layer);
+  return { wires: wires.length, missing };
+}
+
 function addKind(id) {
   const kind = kindOf(id), base = { led: 'led', button: 'button', rgb_led: 'rgb' }[id] || id.replace(/^(tft|oled|lcd)_.*/, '$1').replace(/^display:.*/, 'display').replace(/^actuator:.*/, 'actuator');
   let n = 1;
   while (partOf(`${base}${n}`)) n++;
   const part = { id: `${base}${n}`, kind: id, label: `${kind.title.split(/[,(]/)[0].trim()} ${n}` };
-  if (!kind.offboard) {                                  // the middle, or the next free place from it: not on top of another part
-    const [w, hh] = b.board.size || [80, 50], taken = (x, y) => b.board.parts.some((p) => p.at && Math.abs(p.at[0] - x) < 5 && Math.abs(p.at[1] - y) < 5);
-    let [x, y] = [Math.round(w / 2), Math.round(hh / 2)];
-    for (let k = 0; k < 200 && taken(x, y); k++) { x += 6; if (x > w - 3) { x = 4; y = y + 6 > hh - 3 ? 4 : y + 6; } }
-    part.at = [x, y]; part.placed = true;
-  }
+  if (!kind.offboard) { part.at = freePlace(kind.size); part.placed = true; }
   b.board.parts.push(part);
   b.selected = part.id;
   changed();
@@ -338,7 +586,7 @@ const findingsOf = (id) => [...b.findings, ...b.imported].filter((f) => f.part =
 
 function renderList() {
   const rows = b.board.parts.filter((p) => p.kind !== 'picture'), drawn = b.board.parts.length - rows.length;
-  $('be-list').replaceChildren(h('h3', {}, `Parts (${rows.length})`), ...rows.map((part) => {
+  $('be-list').replaceChildren(h('div', { class: 'be-row be-head' }, h('h3', {}, `Parts (${rows.length})`), addMenu({ id: 'be-add-list' })), ...rows.map((part) => {
     const worst = b.findings.filter((f) => f.part === part.id).sort((x, y) => SEVERITY[x.level] - SEVERITY[y.level])[0];
     const answer = b.answers && Object.keys(b.answers).some((name) => name === part.id || name.startsWith(`${part.id}_`));
     const mark = part.emulate === false ? '◌' : worst?.level === 'error' ? '✕' : answer ? '✓' : '•';
@@ -359,7 +607,8 @@ function select(id) {
 function renderPart() {
   const part = partOf(b.selected), box = $('be-part');
   if (!part) {
-    box.replaceChildren(h('h3', {}, 'Part'), h('p', { class: 'be-note' }, b.board.parts.length ? 'Click a part on the board or in the list.' : 'Add the first part with "＋ Add a part…" above the board.'));
+    box.replaceChildren(h('h3', {}, 'Part'), h('p', { class: 'be-note' }, b.board.parts.length ? 'Click a part on the board or in the list.' : 'Add the first part:'),
+      h('div', { class: 'be-row' }, addMenu({ id: 'be-add-part' })));
     return;
   }
   const kind = kindOf(part.kind) || b.info.kinds[0];
@@ -408,7 +657,8 @@ function renderPart() {
     field('Size (mm)', h('span', { class: 'be-row' }, number('size', 0, kind.size), number('size', 1, kind.size))),
     field('Turned (°)', h('input', { type: 'number', step: 90, value: part.turn || 0, onchange: (e) => set('turn', Number(e.target.value) || undefined) })),
     screenKind(part) ? h('div', { class: 'be-row' }, h('button', { class: 'primary', 'data-screen': part.id, title: 'Design what this display shows in the UI designer, at its real size, as an LVGL screen; then draw it with LVGL and run it on this board in Renode', onclick: () => designScreen(part) }, 'Design the screen (LVGL)…')) : '',            // nothing for a part without a screen
-    h('div', { class: 'be-row' }, h('button', { onclick: () => { const copy = JSON.parse(JSON.stringify(part)); let n = 2; const stem = part.id.replace(/\d+$/, ''); while (partOf(`${stem}${n}`)) n++; copy.id = `${stem}${n}`; copy.label = copy.id; copy.at = [part.at[0] + 8, part.at[1]]; delete copy.pin; delete copy.pins; b.board.parts.push(copy); b.selected = copy.id; changed(); renderPart(); } }, 'Copy'),
+    kind.id === 'picture' ? '' : spiceFields(part, kind),
+    h('div', { class: 'be-row be-part-actions' }, addMenu({ id: 'be-add-part' }), h('button', { onclick: () => { const copy = JSON.parse(JSON.stringify(part)); let n = 2; const stem = part.id.replace(/\d+$/, ''); while (partOf(`${stem}${n}`)) n++; copy.id = `${stem}${n}`; copy.label = copy.id; copy.at = [part.at[0] + 8, part.at[1]]; delete copy.pin; delete copy.pins; b.board.parts.push(copy); b.selected = copy.id; changed(); renderPart(); } }, 'Copy'),
       h('button', { onclick: () => remove(part) }, 'Remove')));
 }
 
@@ -511,11 +761,13 @@ function renderCanvas() {
       const d = b.drag;
       b.drag = null;
       if (!d) return;
-      if (d.moved) { part.at = d.to; part.placed = true; b.selected = part.id; changed(); renderPart(); } else select(part.id);
+      if (d.moved) { if (b.undoPlace) { b.undoPlace = null; renderTools(); } part.at = d.to; part.placed = true; b.selected = part.id; changed(); renderPart(); } else select(part.id);
     };
     hit.addEventListener('pointerup', drop);
     hit.addEventListener('pointercancel', drop);
   }
+  if (b.wiring && !b.space) drawWiring(svg, live);
+  outlineHandles(svg);
   $('be-canvas').replaceChildren(svg);
 }
 
@@ -562,7 +814,7 @@ async function save(insert) {
     const body = { board: tidy(), files: b.files, folder: b.folder, library: b.library, replace: b.loadedId === b.board.id };
     let done;
     try { done = await api('board/save', body); } catch (error) {
-      if (!/already is a board/.test(error.message) || !confirm(`${error.message}\n\nSave over it?`)) throw error;
+      if (!/already is a board/.test(error.message) || !await askSure(`${error.message}\n\nSave over it?`)) throw error;
       done = await api('board/save', { ...body, replace: true });
     }
     lab.parts = done.parts;

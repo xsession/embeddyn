@@ -108,3 +108,29 @@ From its feature matrix, the ones that matter most for embeddyn work:
 The complete list is `docs/FEATURE_MATRIX.md` in the submodule; the architecture is in `docs/ARCHITECTURE.md`
 and the tool suite in `docs/OSS_CAD_SUITE.md`. A VS Code extension (`pnpm --filter @openhdl/vscode package`)
 gives a custom editor for `.ohdl.json`, generation commands and CodeLens on HDL files.
+
+## Projects of the FPGA makers' tools
+
+**File > Import vendor project…** reads a project folder, or a .zip of it, of
+
+| Tool | Project file | Constraints |
+| --- | --- | --- |
+| Xilinx Vivado | `.xpr`, or a script (`create_project`, `read_verilog`…) | `.xdc`, `.sdc` |
+| Xilinx ISE | `.xise`, or an xtclsh script | `.ucf` |
+| Intel Quartus Prime (Arria 10, Cyclone, MAX, Stratix) | `.qsf` with its `.qip` files | `.qsf`, `.sdc` |
+| Lattice Diamond | `.ldf`, or a script | `.lpf` |
+| Lattice Radiant | `.rdf`, or a script | `.pdc`, `.sdc` |
+
+Choose the folder that also holds the sources: a project often names files outside its own folder. The dialog shows the device, top,
+sources, pins and clocks, and lists what it could not read: IP cores, block designs, schematics and memory contents.
+
+**File > Export for a vendor's tool…** writes a .zip for one of the same five tools. Quartus opens the `.qpf` in it; the others
+make their project with the script in it (`create_<name>.tcl`), and the `README.txt` says how. Source files come out exactly as they
+were imported unless something in them was changed here. Constraint lines without a field of their own are kept and written back for
+the same tool.
+
+To move a design to another maker, give the order code of the new part, for example `10AX115S2F45I1SG`. Pin places stay out, because
+they belong to the old part, and primitives of the old maker (clock buffers, PLLs, memories) are listed for you to replace.
+
+The same is offered by the service: `POST /api/vendor/import` with `{files: [{path, content}], path?}` and `POST /api/vendor/export` with
+`{project, tool, device?}`, where `tool` is `vivado`, `ise`, `quartus`, `diamond` or `radiant`.

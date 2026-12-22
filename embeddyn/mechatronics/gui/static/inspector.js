@@ -2,9 +2,11 @@
 import { deleteNode, deleteWire, refreshPorts, regraph, renameBus } from './ops.js';
 import { FAULT_PRESETS } from './analyzer.js';
 import { inspectorPanel } from './breadboard.js';
+import { groupTools } from './groups.js';
+import { HAND, stacked } from './clusters.js';
 import { editComponent } from './components.js';
 import { api, data, emit, findNode, formatValue, markDirty, nodeColor, on, signalUnit, state, toast } from './store.js';
-import { deleteSelection, groupInfo, groupSelection, renameGroup, revealNode, selectedNodeIds, toggleGroup, ungroup } from './schematic.js';
+import { deleteSelection, groupInfo, groupSelection, renameGroup, revealNode, selectedNodeIds, stackView, toggleGroup, ungroup } from './schematic.js';
 
 const body = document.getElementById('inspector-body');
 
@@ -99,13 +101,13 @@ function projectPanel() {
   );
   if (g.system) body.append(...systemTree(g.system));
   body.append(h('h4', {}, `Signals (${Object.keys(g.signals).length})`));
-  const table = h('table', { class: 'kv' }, h('tr', {}, h('td', {}, 'name'), h('td', {}, 'unit'), h('td', {}, 'initial'), h('td', {}, 'now')));
+  const table = h('table', { class: 'kv signals' }, h('tr', {}, h('td', {}, 'name'), h('td', {}, 'unit'), h('td', {}, 'initial'), h('td', {}, 'now')));
   for (const [name, spec] of Object.entries(g.signals).sort()) {
     table.append(h('tr', {},
       h('td', { title: `${name} (${spec.domain || 'environment'})` }, name),
       h('td', {}, input(spec.unit || '', (v) => { spec.unit = v; state.dirty = true; }, 'text', { style: 'width:46px' })),
       h('td', {}, input(spec.initial ?? 0, (v) => { spec.initial = v ?? 0; state.dirty = true; }, 'number', { step: 'any', style: 'width:64px' })),
-      h('td', {}, formatValue(data.value(name), spec.unit || ''))));
+      h('td', { 'data-now': name }, formatValue(data.value(name), spec.unit || ''))));
   }
   body.append(table, h('div', { class: 'note', style: 'margin-top:8px' },
     'Select a part or a wire to edit it. Sections such as metrics, verification and scheduler are kept as they are in the file.'));
@@ -114,6 +116,7 @@ function projectPanel() {
 // A group of parts on the schematic (clusters.js): what is in it, and open / close.
 function groupPanel(info) {
   const { group } = info;
+  if (group.stack) return stackPanel(info);
   const pick = (name) => { revealNode(name); state.selection = { type: 'node', id: name }; emit('selection'); emit('graph-changed-soft'); };
   body.append(
     h('h3', {}, `Group ${group.label}`),
@@ -123,6 +126,8 @@ function groupPanel(info) {
     h('div', { class: 'btn-row' },
       h('button', { onclick: () => toggleGroup(group.id, !info.collapsed) }, info.collapsed ? 'Open the group' : 'Close the group'),
       group.hand ? h('button', { onclick: () => ungroup(group.id), title: 'Ctrl+Shift+G: the parts stay, the group goes' }, 'Ungroup') : null),
+    group.reuse && !stacked(state.graph, group.reuse.of) ? h('div', { class: 'btn-row' }, h('button', { onclick: () => stackView(group.reuse.of, true) }, 'Show all copies as one box')) : null,
+    ...(group.hand ? groupTools(group.id) : []),
     h('h4', {}, 'Parts'),
     h('div', { class: 'note' }, info.lines.join(' · ')),
     h('ul', { class: 'sys-parts' }, group.members.map((name) => h('li', {},
@@ -135,6 +140,20 @@ function groupPanel(info) {
       h('td', {}, port.display), h('td', {}, `${port.count} wire${port.count === 1 ? '' : 's'}`)));
     body.append(table);
   }
+}
+
+// Many copies drawn as one box: what holds for all of them, and the way to a single one.
+function stackPanel({ group }) {
+  const { copies, of } = group.stack;
+  const number = h('input', { type: 'number', min: 1, max: copies.length, value: 1, 'data-grp': 'which' });
+  const look = () => { const copy = copies[Math.min(copies.length, Math.max(1, Number(number.value) || 1)) - 1]; revealNode(copy.members[0]); state.selection = { type: 'group', id: HAND + copy.id }; emit('selection'); emit('graph-changed-soft'); };
+  number.addEventListener('keydown', (e) => { if (e.key === 'Enter') look(); });
+  body.append(
+    h('h3', {}, group.label),
+    h('div', { class: 'note' }, `${copies.length} copies of ${copies[0].members.length} parts. A change in one is made in all.`),
+    field('look at copy', number),
+    h('div', { class: 'btn-row' }, h('button', { onclick: look }, 'Show this copy'), h('button', { onclick: () => stackView(of, false) }, 'Show every copy')),
+    ...groupTools(HAND + copies[0].id));
 }
 
 // A system file (system.py): the tree of blocks it is built from. A click on an instance selects its part.
@@ -163,7 +182,7 @@ function systemTree(system) {
 }
 
 // A placed board made in the board editor (its board.yaml in a board folder): the editor opens it as it is
-const editableBoard = (board) => Boolean(board && state.partsById[`devboard_${board}`]?.board_file);
+export const editableBoard = (board) => Boolean(board && state.partsById[`devboard_${board}`]?.board_file);
 async function editBoard(board, node) {
   const { openBoardEditor } = await import('./boardbuilder.js');
   await openBoardEditor(board, { node });
@@ -173,7 +192,7 @@ const boardButton = (board, node) => h('button', { title: 'Open this board in th
 /** The part in the editor it was made in: a board, emulation, actuator or display module opens in its own editor as
  * it is; any other part in the Component builder (Alt+7), where a part saved there opens as itself and any other
  * becomes a new part with its pins. */
-function openInBuilder(node) {
+export function openInBuilder(node) {
   const options = node.spec?.options || {}, editor = (name, id) => document.dispatchEvent(new CustomEvent(name, { detail: { id } }));
   if (editableBoard(options.board)) return editBoard(options.board, node.id);
   if (options.emulation) return editor('emulation-editor', options.emulation);
@@ -185,7 +204,10 @@ function openInBuilder(node) {
 const builderButton = (node) => editableBoard(node.spec?.options?.board) ? '' : h('button', { title: 'Open this part in the Component builder: its pins, parameters and equations', onclick: () => openInBuilder(node) }, 'Component builder…');
 
 function partOfModel(model) {
-  return state.parts.find((p) => p.kind === 'instance' && p.template?.model === model);
+  const same = (tail) => state.parts.find((p) => p.kind === 'instance' && p.template?.model && tail(p.template.model));
+  // A part of one's own is a file: the project names it relative to itself, the library by its full path.
+  const own = String(model || '').match(/([^/\\]+\.py:\w+)$/)?.[1];
+  return same((m) => m === model) || (own && same((m) => m.split(/[\\/]/).pop() === own));
 }
 
 // A board's connectors (board.yaml) and where they lead: the harness that plugs in (Harness workspace, RouteCore),
@@ -498,3 +520,8 @@ function wirePanel(wire) {
 
 on('selection', render);
 on('graph-loaded', render);
+
+/** The present values in the project's signal list, while a run goes on and after it. */
+export function updateNow() {
+  for (const cell of document.querySelectorAll('#inspector [data-now]')) cell.textContent = formatValue(data.value(cell.dataset.now), state.graph?.signals[cell.dataset.now]?.unit || '');
+}

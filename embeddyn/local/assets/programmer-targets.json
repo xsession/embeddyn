@@ -9102,6 +9102,26 @@
   {
    "bus": "jtag",
    "class": "",
+   "id": "avr8",
+   "kind": "mcu",
+   "metadata": {
+    "openocd_config": "target/microchip/avr8.cfg",
+    "source": "programmer-targets",
+    "target_types": [
+     "avr8"
+    ],
+    "tools": [
+     "OpenOCD"
+    ]
+   },
+   "model": "avr8",
+   "rank": 109,
+   "tier": "programming_target",
+   "vendor": "Microchip"
+  },
+  {
+   "bus": "jtag",
+   "class": "",
    "id": "mchp-renode",
    "kind": "mcu",
    "metadata": {
@@ -9112,7 +9132,7 @@
     ]
    },
    "model": "mchp-renode",
-   "rank": 109,
+   "rank": 110,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9135,7 +9155,7 @@
     ]
    },
    "model": "mchp-ri4",
-   "rank": 110,
+   "rank": 111,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9155,7 +9175,7 @@
     ]
    },
    "model": "mpfs",
-   "rank": 111,
+   "rank": 112,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9175,7 +9195,7 @@
     ]
    },
    "model": "pic18-ri4",
-   "rank": 112,
+   "rank": 113,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9199,7 +9219,7 @@
     ]
    },
    "model": "pic32mx",
-   "rank": 113,
+   "rank": 114,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9219,7 +9239,7 @@
     ]
    },
    "model": "pic32mz-ri4",
-   "rank": 114,
+   "rank": 115,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9239,7 +9259,7 @@
     ]
    },
    "model": "pic64gx",
-   "rank": 115,
+   "rank": 116,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9259,7 +9279,7 @@
     ]
    },
    "model": "sama7d6",
-   "rank": 116,
+   "rank": 117,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9279,7 +9299,7 @@
     ]
    },
    "model": "sama7g5",
-   "rank": 117,
+   "rank": 118,
    "tier": "programming_target",
    "vendor": "Microchip"
   },
@@ -9296,7 +9316,7 @@
     ]
    },
    "model": "at32ap7000",
-   "rank": 118,
+   "rank": 119,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9316,7 +9336,7 @@
     ]
    },
    "model": "at91r40008",
-   "rank": 119,
+   "rank": 120,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9336,7 +9356,7 @@
     ]
    },
    "model": "at91rm9200",
-   "rank": 120,
+   "rank": 121,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9356,7 +9376,7 @@
     ]
    },
    "model": "at91sam3ax_4x",
-   "rank": 121,
+   "rank": 122,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9376,7 +9396,7 @@
     ]
    },
    "model": "at91sam3ax_8x",
-   "rank": 122,
+   "rank": 123,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9393,7 +9413,7 @@
     ]
    },
    "model": "at91sam3ax_xx",
-   "rank": 123,
+   "rank": 124,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9416,7 +9436,7 @@
     ]
    },
    "model": "at91sam3nXX",
-   "rank": 124,
+   "rank": 125,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9436,7 +9456,7 @@
     ]
    },
    "model": "at91sam3sXX",
-   "rank": 125,
+   "rank": 126,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9456,7 +9476,7 @@
     ]
    },
    "model": "at91sam3u1c",
-   "rank": 126,
+   "rank": 127,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9476,7 +9496,7 @@
     ]
    },
    "model": "at91sam3u1e",
-   "rank": 127,
+   "rank": 128,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9496,7 +9516,7 @@
     ]
    },
    "model": "at91sam3u2c",
-   "rank": 128,
+   "rank": 129,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9516,7 +9536,7 @@
     ]
    },
    "model": "at91sam3u2e",
-   "rank": 129,
+   "rank": 130,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9536,7 +9556,7 @@
     ]
    },
    "model": "at91sam3u4c",
-   "rank": 130,
+   "rank": 131,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9556,7 +9576,7 @@
     ]
    },
    "model": "at91sam3u4e",
-   "rank": 131,
+   "rank": 132,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9573,7 +9593,7 @@
     ]
    },
    "model": "at91sam3uxx",
-   "rank": 132,
+   "rank": 133,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9593,7 +9613,7 @@
     ]
    },
    "model": "at91sam3XXX",
-   "rank": 133,
+   "rank": 134,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9613,7 +9633,7 @@
     ]
    },
    "model": "at91sam4c32x",
-   "rank": 134,
+   "rank": 135,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9633,7 +9653,7 @@
     ]
    },
    "model": "at91sam4cXXX",
-   "rank": 135,
+   "rank": 136,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9653,7 +9673,7 @@
     ]
    },
    "model": "at91sam4lXX",
-   "rank": 136,
+   "rank": 137,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9673,7 +9693,7 @@
     ]
    },
    "model": "at91sam4sd32x",
-   "rank": 137,
+   "rank": 138,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9693,7 +9713,7 @@
     ]
    },
    "model": "at91sam4sXX",
-   "rank": 138,
+   "rank": 139,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9713,7 +9733,7 @@
     ]
    },
    "model": "at91sam4XXX",
-   "rank": 139,
+   "rank": 140,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9733,7 +9753,7 @@
     ]
    },
    "model": "at91sam7a2",
-   "rank": 140,
+   "rank": 141,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9756,7 +9776,7 @@
     ]
    },
    "model": "at91sam7se512",
-   "rank": 141,
+   "rank": 142,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9779,7 +9799,7 @@
     ]
    },
    "model": "at91sam7sx",
-   "rank": 142,
+   "rank": 143,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9802,7 +9822,7 @@
     ]
    },
    "model": "at91sam7x256",
-   "rank": 143,
+   "rank": 144,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9825,7 +9845,7 @@
     ]
    },
    "model": "at91sam7x512",
-   "rank": 144,
+   "rank": 145,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9845,7 +9865,7 @@
     ]
    },
    "model": "at91sam9",
-   "rank": 145,
+   "rank": 146,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9862,7 +9882,7 @@
     ]
    },
    "model": "at91sam9260",
-   "rank": 146,
+   "rank": 147,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9882,7 +9902,7 @@
     ]
    },
    "model": "at91sam9260_ext_RAM_ext_flash",
-   "rank": 147,
+   "rank": 148,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9899,7 +9919,7 @@
     ]
    },
    "model": "at91sam9261",
-   "rank": 148,
+   "rank": 149,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9916,7 +9936,7 @@
     ]
    },
    "model": "at91sam9263",
-   "rank": 149,
+   "rank": 150,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9933,7 +9953,7 @@
     ]
    },
    "model": "at91sam9g10",
-   "rank": 150,
+   "rank": 151,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9950,7 +9970,7 @@
     ]
    },
    "model": "at91sam9g20",
-   "rank": 151,
+   "rank": 152,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9967,7 +9987,7 @@
     ]
    },
    "model": "at91sam9g45",
-   "rank": 152,
+   "rank": 153,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -9984,7 +10004,7 @@
     ]
    },
    "model": "at91sam9rl",
-   "rank": 153,
+   "rank": 154,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10004,7 +10024,7 @@
     ]
    },
    "model": "at91sama5d2",
-   "rank": 154,
+   "rank": 155,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10027,7 +10047,7 @@
     ]
    },
    "model": "at91samdXX",
-   "rank": 155,
+   "rank": 156,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10047,7 +10067,7 @@
     ]
    },
    "model": "at91samg5x",
-   "rank": 156,
+   "rank": 157,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10070,7 +10090,7 @@
     ]
    },
    "model": "atmega128",
-   "rank": 157,
+   "rank": 158,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10093,7 +10113,7 @@
     ]
    },
    "model": "atmega128rfa1",
-   "rank": 158,
+   "rank": 159,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10116,7 +10136,7 @@
     ]
    },
    "model": "atmega32u4",
-   "rank": 159,
+   "rank": 160,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10139,7 +10159,7 @@
     ]
    },
    "model": "atsame5x",
-   "rank": 160,
+   "rank": 161,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10159,7 +10179,7 @@
     ]
    },
    "model": "atsaml1x",
-   "rank": 161,
+   "rank": 162,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10182,7 +10202,7 @@
     ]
    },
    "model": "atsamv",
-   "rank": 162,
+   "rank": 163,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10202,7 +10222,7 @@
     ]
    },
    "model": "avr32",
-   "rank": 163,
+   "rank": 164,
    "tier": "programming_target",
    "vendor": "Microchip (Atmel)"
   },
@@ -10222,7 +10242,7 @@
     ]
    },
    "model": "ks869x",
-   "rank": 164,
+   "rank": 165,
    "tier": "programming_target",
    "vendor": "Microchip (Micrel)"
   },
@@ -10245,7 +10265,7 @@
     ]
    },
    "model": "mdr32f9q2i",
-   "rank": 165,
+   "rank": 166,
    "tier": "programming_target",
    "vendor": "Milandr"
   },
@@ -10265,7 +10285,7 @@
     ]
    },
    "model": "c100",
-   "rank": 166,
+   "rank": 167,
    "tier": "programming_target",
    "vendor": "Mindspeed"
   },
@@ -10286,7 +10306,7 @@
     ]
    },
    "model": "ngultra",
-   "rank": 167,
+   "rank": 168,
    "tier": "programming_target",
    "vendor": "NanoXplore"
   },
@@ -10303,7 +10323,7 @@
     ]
    },
    "model": "netl_xlp304",
-   "rank": 168,
+   "rank": 169,
    "tier": "programming_target",
    "vendor": "Netlogic"
   },
@@ -10320,7 +10340,7 @@
     ]
    },
    "model": "netl_xlp308",
-   "rank": 169,
+   "rank": 170,
    "tier": "programming_target",
    "vendor": "Netlogic"
   },
@@ -10337,7 +10357,7 @@
     ]
    },
    "model": "netl_xlp316",
-   "rank": 170,
+   "rank": 171,
    "tier": "programming_target",
    "vendor": "Netlogic"
   },
@@ -10357,7 +10377,7 @@
     ]
    },
    "model": "netl_xlp3xx",
-   "rank": 171,
+   "rank": 172,
    "tier": "programming_target",
    "vendor": "Netlogic"
   },
@@ -10374,7 +10394,7 @@
     ]
    },
    "model": "common",
-   "rank": 172,
+   "rank": 173,
    "tier": "programming_target",
    "vendor": "Nordic"
   },
@@ -10397,7 +10417,7 @@
     ]
    },
    "model": "nrf51",
-   "rank": 173,
+   "rank": 174,
    "tier": "programming_target",
    "vendor": "Nordic"
   },
@@ -10420,7 +10440,7 @@
     ]
    },
    "model": "nrf52",
-   "rank": 174,
+   "rank": 175,
    "tier": "programming_target",
    "vendor": "Nordic"
   },
@@ -10443,7 +10463,7 @@
     ]
    },
    "model": "nrf53",
-   "rank": 175,
+   "rank": 176,
    "tier": "programming_target",
    "vendor": "Nordic"
   },
@@ -10464,7 +10484,7 @@
     ]
    },
    "model": "nrf54l",
-   "rank": 176,
+   "rank": 177,
    "tier": "programming_target",
    "vendor": "Nordic"
   },
@@ -10487,7 +10507,7 @@
     ]
    },
    "model": "nrf91",
-   "rank": 177,
+   "rank": 178,
    "tier": "programming_target",
    "vendor": "Nordic"
   },
@@ -10510,7 +10530,7 @@
     ]
    },
    "model": "npcx",
-   "rank": 178,
+   "rank": 179,
    "tier": "programming_target",
    "vendor": "Nuvoton"
   },
@@ -10530,7 +10550,7 @@
     ]
    },
    "model": "nuc910",
-   "rank": 179,
+   "rank": 180,
    "tier": "programming_target",
    "vendor": "Nuvoton"
   },
@@ -10553,7 +10573,7 @@
     ]
    },
    "model": "numicro",
-   "rank": 180,
+   "rank": 181,
    "tier": "programming_target",
    "vendor": "Nuvoton"
   },
@@ -10576,7 +10596,7 @@
     ]
    },
    "model": "numicro_m4",
-   "rank": 181,
+   "rank": 182,
    "tier": "programming_target",
    "vendor": "Nuvoton"
   },
@@ -10593,7 +10613,7 @@
     ]
    },
    "model": "imx",
-   "rank": 182,
+   "rank": 183,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10613,7 +10633,7 @@
     ]
    },
    "model": "imx21",
-   "rank": 183,
+   "rank": 184,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10633,7 +10653,7 @@
     ]
    },
    "model": "imx25",
-   "rank": 184,
+   "rank": 185,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10653,7 +10673,7 @@
     ]
    },
    "model": "imx27",
-   "rank": 185,
+   "rank": 186,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10673,7 +10693,7 @@
     ]
    },
    "model": "imx28",
-   "rank": 186,
+   "rank": 187,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10693,7 +10713,7 @@
     ]
    },
    "model": "imx31",
-   "rank": 187,
+   "rank": 188,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10713,7 +10733,7 @@
     ]
    },
    "model": "imx35",
-   "rank": 188,
+   "rank": 189,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10733,7 +10753,7 @@
     ]
    },
    "model": "imx51",
-   "rank": 189,
+   "rank": 190,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10753,7 +10773,7 @@
     ]
    },
    "model": "imx53",
-   "rank": 190,
+   "rank": 191,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10773,7 +10793,7 @@
     ]
    },
    "model": "imx6",
-   "rank": 191,
+   "rank": 192,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10795,7 +10815,7 @@
     ]
    },
    "model": "imx6sx",
-   "rank": 192,
+   "rank": 193,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10816,7 +10836,7 @@
     ]
    },
    "model": "imx6ul",
-   "rank": 193,
+   "rank": 194,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10838,7 +10858,7 @@
     ]
    },
    "model": "imx7",
-   "rank": 194,
+   "rank": 195,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10860,7 +10880,7 @@
     ]
    },
    "model": "imx7ulp",
-   "rank": 195,
+   "rank": 196,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10882,7 +10902,7 @@
     ]
    },
    "model": "imx8m",
-   "rank": 196,
+   "rank": 197,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10904,7 +10924,7 @@
     ]
    },
    "model": "imx8mp",
-   "rank": 197,
+   "rank": 198,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10926,7 +10946,7 @@
     ]
    },
    "model": "imx8qm",
-   "rank": 198,
+   "rank": 199,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10949,7 +10969,7 @@
     ]
    },
    "model": "k1921vk01t",
-   "rank": 199,
+   "rank": 200,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10966,7 +10986,7 @@
     ]
    },
    "model": "k40",
-   "rank": 200,
+   "rank": 201,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -10983,7 +11003,7 @@
     ]
    },
    "model": "k60",
-   "rank": 201,
+   "rank": 202,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11006,7 +11026,7 @@
     ]
    },
    "model": "ke0x",
-   "rank": 202,
+   "rank": 203,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11023,7 +11043,7 @@
     ]
    },
    "model": "ke1xf",
-   "rank": 203,
+   "rank": 204,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11040,7 +11060,7 @@
     ]
    },
    "model": "ke1xz",
-   "rank": 204,
+   "rank": 205,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11057,7 +11077,7 @@
     ]
    },
    "model": "kl25",
-   "rank": 205,
+   "rank": 206,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11074,7 +11094,7 @@
     ]
    },
    "model": "kl46",
-   "rank": 206,
+   "rank": 207,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11097,7 +11117,7 @@
     ]
    },
    "model": "klx",
-   "rank": 207,
+   "rank": 208,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11120,7 +11140,7 @@
     ]
    },
    "model": "kx",
-   "rank": 208,
+   "rank": 209,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11137,7 +11157,7 @@
     ]
    },
    "model": "lpc11xx",
-   "rank": 209,
+   "rank": 210,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11154,7 +11174,7 @@
     ]
    },
    "model": "lpc12xx",
-   "rank": 210,
+   "rank": 211,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11171,7 +11191,7 @@
     ]
    },
    "model": "lpc13xx",
-   "rank": 211,
+   "rank": 212,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11188,7 +11208,7 @@
     ]
    },
    "model": "lpc17xx",
-   "rank": 212,
+   "rank": 213,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11208,7 +11228,7 @@
     ]
    },
    "model": "lpc1850",
-   "rank": 213,
+   "rank": 214,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11231,7 +11251,7 @@
     ]
    },
    "model": "lpc1xxx",
-   "rank": 214,
+   "rank": 215,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11248,7 +11268,7 @@
     ]
    },
    "model": "lpc2103",
-   "rank": 215,
+   "rank": 216,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11265,7 +11285,7 @@
     ]
    },
    "model": "lpc2124",
-   "rank": 216,
+   "rank": 217,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11282,7 +11302,7 @@
     ]
    },
    "model": "lpc2129",
-   "rank": 217,
+   "rank": 218,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11299,7 +11319,7 @@
     ]
    },
    "model": "lpc2148",
-   "rank": 218,
+   "rank": 219,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11316,7 +11336,7 @@
     ]
    },
    "model": "lpc2294",
-   "rank": 219,
+   "rank": 220,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11333,7 +11353,7 @@
     ]
    },
    "model": "lpc2378",
-   "rank": 220,
+   "rank": 221,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11350,7 +11370,7 @@
     ]
    },
    "model": "lpc2460",
-   "rank": 221,
+   "rank": 222,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11367,7 +11387,7 @@
     ]
    },
    "model": "lpc2478",
-   "rank": 222,
+   "rank": 223,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11391,7 +11411,7 @@
     ]
    },
    "model": "lpc2900",
-   "rank": 223,
+   "rank": 224,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11414,7 +11434,7 @@
     ]
    },
    "model": "lpc2xxx",
-   "rank": 224,
+   "rank": 225,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11434,7 +11454,7 @@
     ]
    },
    "model": "lpc3131",
-   "rank": 225,
+   "rank": 226,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11454,7 +11474,7 @@
     ]
    },
    "model": "lpc3250",
-   "rank": 226,
+   "rank": 227,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11471,7 +11491,7 @@
     ]
    },
    "model": "lpc40xx",
-   "rank": 227,
+   "rank": 228,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11491,7 +11511,7 @@
     ]
    },
    "model": "lpc4350",
-   "rank": 228,
+   "rank": 229,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11511,7 +11531,7 @@
     ]
    },
    "model": "lpc4357",
-   "rank": 229,
+   "rank": 230,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11531,7 +11551,7 @@
     ]
    },
    "model": "lpc4370",
-   "rank": 230,
+   "rank": 231,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11548,7 +11568,7 @@
     ]
    },
    "model": "lpc84x",
-   "rank": 231,
+   "rank": 232,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11571,7 +11591,7 @@
     ]
    },
    "model": "lpc8nxx",
-   "rank": 232,
+   "rank": 233,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11588,7 +11608,7 @@
     ]
    },
    "model": "lpc8xx",
-   "rank": 233,
+   "rank": 234,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11608,7 +11628,7 @@
     ]
    },
    "model": "ls1012a",
-   "rank": 234,
+   "rank": 235,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11625,7 +11645,7 @@
     ]
    },
    "model": "ls1028a",
-   "rank": 235,
+   "rank": 236,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11647,7 +11667,7 @@
     ]
    },
    "model": "ls1046a",
-   "rank": 236,
+   "rank": 237,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11664,7 +11684,7 @@
     ]
    },
    "model": "ls1088a",
-   "rank": 237,
+   "rank": 238,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11684,7 +11704,7 @@
     ]
    },
    "model": "lx2160a",
-   "rank": 238,
+   "rank": 239,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11707,7 +11727,7 @@
     ]
    },
    "model": "mc13224v",
-   "rank": 239,
+   "rank": 240,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11724,7 +11744,7 @@
     ]
    },
    "model": "nhs31xx",
-   "rank": 240,
+   "rank": 241,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11747,7 +11767,7 @@
     ]
    },
    "model": "qn908x",
-   "rank": 241,
+   "rank": 242,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11770,7 +11790,7 @@
     ]
    },
    "model": "s32k",
-   "rank": 242,
+   "rank": 243,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11791,7 +11811,7 @@
     ]
    },
    "model": "vybrid_vf6xx",
-   "rank": 243,
+   "rank": 244,
    "tier": "programming_target",
    "vendor": "NXP"
   },
@@ -11811,7 +11831,7 @@
     ]
    },
    "model": "dsp56321",
-   "rank": 244,
+   "rank": 245,
    "tier": "programming_target",
    "vendor": "NXP / TI"
   },
@@ -11834,7 +11854,7 @@
     ]
    },
    "model": "dsp568013",
-   "rank": 245,
+   "rank": 246,
    "tier": "programming_target",
    "vendor": "NXP / TI"
   },
@@ -11857,7 +11877,24 @@
     ]
    },
    "model": "dsp568037",
-   "rank": 246,
+   "rank": 247,
+   "tier": "programming_target",
+   "vendor": "NXP / TI"
+  },
+  {
+   "bus": "jtag",
+   "class": "",
+   "id": "dspic30f-ri4",
+   "kind": "mcu",
+   "metadata": {
+    "openocd_config": "target/dspic30f-ri4.cfg",
+    "source": "programmer-targets",
+    "tools": [
+     "OpenOCD"
+    ]
+   },
+   "model": "dspic30f-ri4",
+   "rank": 248,
    "tier": "programming_target",
    "vendor": "NXP / TI"
   },
@@ -11877,7 +11914,7 @@
     ]
    },
    "model": "dspic33-ri4",
-   "rank": 247,
+   "rank": 249,
    "tier": "programming_target",
    "vendor": "NXP / TI"
   },
@@ -11900,7 +11937,7 @@
     ]
    },
    "model": "rsl10",
-   "rank": 248,
+   "rank": 250,
    "tier": "programming_target",
    "vendor": "onsemi"
   },
@@ -11923,7 +11960,7 @@
     ]
    },
    "model": "faux",
-   "rank": 249,
+   "rank": 251,
    "tier": "programming_target",
    "vendor": "OpenOCD test"
   },
@@ -11943,7 +11980,7 @@
     ]
    },
    "model": "or1k",
-   "rank": 250,
+   "rank": 252,
    "tier": "programming_target",
    "vendor": "OpenRISC"
   },
@@ -11963,7 +12000,7 @@
     ]
    },
    "model": "qcs6490",
-   "rank": 251,
+   "rank": 253,
    "tier": "programming_target",
    "vendor": "Qualcomm"
   },
@@ -11983,7 +12020,7 @@
     ]
    },
    "model": "qualcomm_qca4531",
-   "rank": 252,
+   "rank": 254,
    "tier": "programming_target",
    "vendor": "Qualcomm"
   },
@@ -12003,7 +12040,7 @@
     ]
    },
    "model": "ar71xx",
-   "rank": 253,
+   "rank": 255,
    "tier": "programming_target",
    "vendor": "Qualcomm Atheros"
   },
@@ -12023,7 +12060,7 @@
     ]
    },
    "model": "atheros_ar2313",
-   "rank": 254,
+   "rank": 256,
    "tier": "programming_target",
    "vendor": "Qualcomm Atheros"
   },
@@ -12043,7 +12080,7 @@
     ]
    },
    "model": "atheros_ar2315",
-   "rank": 255,
+   "rank": 257,
    "tier": "programming_target",
    "vendor": "Qualcomm Atheros"
   },
@@ -12063,7 +12100,7 @@
     ]
    },
    "model": "atheros_ar9331",
-   "rank": 256,
+   "rank": 258,
    "tier": "programming_target",
    "vendor": "Qualcomm Atheros"
   },
@@ -12083,7 +12120,7 @@
     ]
    },
    "model": "atheros_ar9344",
-   "rank": 257,
+   "rank": 259,
    "tier": "programming_target",
    "vendor": "Qualcomm Atheros"
   },
@@ -12103,7 +12140,7 @@
     ]
    },
    "model": "eos_s3",
-   "rank": 258,
+   "rank": 260,
    "tier": "programming_target",
    "vendor": "QuickLogic"
   },
@@ -12127,7 +12164,7 @@
     ]
    },
    "model": "rp2040",
-   "rank": 259,
+   "rank": 261,
    "tier": "programming_target",
    "vendor": "Raspberry Pi"
   },
@@ -12152,7 +12189,7 @@
     ]
    },
    "model": "rp2350",
-   "rank": 260,
+   "rank": 262,
    "tier": "programming_target",
    "vendor": "Raspberry Pi"
   },
@@ -12172,7 +12209,7 @@
     ]
    },
    "model": "rtl872xd",
-   "rank": 261,
+   "rank": 263,
    "tier": "programming_target",
    "vendor": "Realtek"
   },
@@ -12192,7 +12229,7 @@
     ]
    },
    "model": "renesas_r7s72100",
-   "rank": 262,
+   "rank": 264,
    "tier": "programming_target",
    "vendor": "Renesas"
   },
@@ -12212,7 +12249,7 @@
     ]
    },
    "model": "renesas_rcar_gen2",
-   "rank": 263,
+   "rank": 265,
    "tier": "programming_target",
    "vendor": "Renesas"
   },
@@ -12234,7 +12271,7 @@
     ]
    },
    "model": "renesas_rcar_gen3",
-   "rank": 264,
+   "rank": 266,
    "tier": "programming_target",
    "vendor": "Renesas"
   },
@@ -12257,7 +12294,7 @@
     ]
    },
    "model": "renesas_rz",
-   "rank": 265,
+   "rank": 267,
    "tier": "programming_target",
    "vendor": "Renesas"
   },
@@ -12277,7 +12314,7 @@
     ]
    },
    "model": "renesas_rz_five",
-   "rank": 266,
+   "rank": 268,
    "tier": "programming_target",
    "vendor": "Renesas"
   },
@@ -12297,7 +12334,7 @@
     ]
    },
    "model": "renesas_s7g2",
-   "rank": 267,
+   "rank": 269,
    "tier": "programming_target",
    "vendor": "Renesas"
   },
@@ -12318,7 +12355,7 @@
     ]
    },
    "model": "rk3308",
-   "rank": 268,
+   "rank": 270,
    "tier": "programming_target",
    "vendor": "Rockchip"
   },
@@ -12339,7 +12376,7 @@
     ]
    },
    "model": "rk3399",
-   "rank": 269,
+   "rank": 271,
    "tier": "programming_target",
    "vendor": "Rockchip"
   },
@@ -12360,7 +12397,7 @@
     ]
    },
    "model": "rk3588",
-   "rank": 270,
+   "rank": 272,
    "tier": "programming_target",
    "vendor": "Rockchip"
   },
@@ -12380,7 +12417,7 @@
     ]
    },
    "model": "exynos5250",
-   "rank": 271,
+   "rank": 273,
    "tier": "programming_target",
    "vendor": "Samsung"
   },
@@ -12400,7 +12437,7 @@
     ]
    },
    "model": "samsung_s3c2410",
-   "rank": 272,
+   "rank": 274,
    "tier": "programming_target",
    "vendor": "Samsung"
   },
@@ -12420,7 +12457,7 @@
     ]
    },
    "model": "samsung_s3c2440",
-   "rank": 273,
+   "rank": 275,
    "tier": "programming_target",
    "vendor": "Samsung"
   },
@@ -12440,7 +12477,7 @@
     ]
    },
    "model": "samsung_s3c2450",
-   "rank": 274,
+   "rank": 276,
    "tier": "programming_target",
    "vendor": "Samsung"
   },
@@ -12460,7 +12497,7 @@
     ]
    },
    "model": "samsung_s3c4510",
-   "rank": 275,
+   "rank": 277,
    "tier": "programming_target",
    "vendor": "Samsung"
   },
@@ -12480,7 +12517,7 @@
     ]
    },
    "model": "samsung_s3c6410",
-   "rank": 276,
+   "rank": 278,
    "tier": "programming_target",
    "vendor": "Samsung"
   },
@@ -12500,7 +12537,7 @@
     ]
    },
    "model": "sharp_lh79532",
-   "rank": 277,
+   "rank": 279,
    "tier": "programming_target",
    "vendor": "Sharp"
   },
@@ -12520,7 +12557,7 @@
     ]
    },
    "model": "smp8634",
-   "rank": 278,
+   "rank": 280,
    "tier": "programming_target",
    "vendor": "Sigma Designs"
   },
@@ -12537,7 +12574,7 @@
     ]
    },
    "model": "efm32",
-   "rank": 279,
+   "rank": 281,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12560,7 +12597,7 @@
     ]
    },
    "model": "em357",
-   "rank": 280,
+   "rank": 282,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12577,7 +12614,7 @@
     ]
    },
    "model": "em358",
-   "rank": 281,
+   "rank": 283,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12600,7 +12637,7 @@
     ]
    },
    "model": "series0",
-   "rank": 282,
+   "rank": 284,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12617,7 +12654,7 @@
     ]
    },
    "model": "series1",
-   "rank": 283,
+   "rank": 285,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12641,7 +12678,7 @@
     ]
    },
    "model": "series2",
-   "rank": 284,
+   "rank": 286,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12664,7 +12701,7 @@
     ]
    },
    "model": "sim3x",
-   "rank": 285,
+   "rank": 287,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12681,7 +12718,7 @@
     ]
    },
    "model": "xg21",
-   "rank": 286,
+   "rank": 288,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12698,7 +12735,7 @@
     ]
    },
    "model": "xg23",
-   "rank": 287,
+   "rank": 289,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12715,7 +12752,7 @@
     ]
    },
    "model": "xg24",
-   "rank": 288,
+   "rank": 290,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12732,7 +12769,7 @@
     ]
    },
    "model": "xg25",
-   "rank": 289,
+   "rank": 291,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12749,7 +12786,7 @@
     ]
    },
    "model": "xg26",
-   "rank": 290,
+   "rank": 292,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12766,7 +12803,7 @@
     ]
    },
    "model": "xg28",
-   "rank": 291,
+   "rank": 293,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12783,7 +12820,7 @@
     ]
    },
    "model": "xg29",
-   "rank": 292,
+   "rank": 294,
    "tier": "programming_target",
    "vendor": "Silicon Labs"
   },
@@ -12803,7 +12840,7 @@
     ]
    },
    "model": "spacemit-k1",
-   "rank": 293,
+   "rank": 295,
    "tier": "programming_target",
    "vendor": "SpacemiT"
   },
@@ -12823,7 +12860,7 @@
     ]
    },
    "model": "u8500",
-   "rank": 294,
+   "rank": 296,
    "tier": "programming_target",
    "vendor": "ST-Ericsson"
   },
@@ -12846,7 +12883,7 @@
     ]
    },
    "model": "bluenrg-x",
-   "rank": 295,
+   "rank": 297,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -12866,7 +12903,7 @@
     ]
    },
    "model": "spear3xx",
-   "rank": 296,
+   "rank": 298,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -12889,7 +12926,7 @@
     ]
    },
    "model": "stm32c0x",
-   "rank": 297,
+   "rank": 299,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -12912,7 +12949,7 @@
     ]
    },
    "model": "stm32f0x",
-   "rank": 298,
+   "rank": 300,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -12935,7 +12972,7 @@
     ]
    },
    "model": "stm32f1x",
-   "rank": 299,
+   "rank": 301,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -12958,7 +12995,7 @@
     ]
    },
    "model": "stm32f2x",
-   "rank": 300,
+   "rank": 302,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -12981,7 +13018,7 @@
     ]
    },
    "model": "stm32f3x",
-   "rank": 301,
+   "rank": 303,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13005,7 +13042,7 @@
     ]
    },
    "model": "stm32f4x",
-   "rank": 302,
+   "rank": 304,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13030,7 +13067,7 @@
     ]
    },
    "model": "stm32f7x",
-   "rank": 303,
+   "rank": 305,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13053,7 +13090,7 @@
     ]
    },
    "model": "stm32g0x",
-   "rank": 304,
+   "rank": 306,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13077,7 +13114,7 @@
     ]
    },
    "model": "stm32g4x",
-   "rank": 305,
+   "rank": 307,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13100,7 +13137,7 @@
     ]
    },
    "model": "stm32h5x",
-   "rank": 306,
+   "rank": 308,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13124,7 +13161,7 @@
     ]
    },
    "model": "stm32h7rsx",
-   "rank": 307,
+   "rank": 309,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13149,7 +13186,7 @@
     ]
    },
    "model": "stm32h7x",
-   "rank": 308,
+   "rank": 310,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13166,7 +13203,7 @@
     ]
    },
    "model": "stm32h7x_dual_bank",
-   "rank": 309,
+   "rank": 311,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13189,7 +13226,7 @@
     ]
    },
    "model": "stm32l0",
-   "rank": 310,
+   "rank": 312,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13209,7 +13246,7 @@
     ]
    },
    "model": "stm32l0_dual_bank",
-   "rank": 311,
+   "rank": 313,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13232,7 +13269,7 @@
     ]
    },
    "model": "stm32l1",
-   "rank": 312,
+   "rank": 314,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13252,7 +13289,7 @@
     ]
    },
    "model": "stm32l1x_dual_bank",
-   "rank": 313,
+   "rank": 315,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13276,7 +13313,7 @@
     ]
    },
    "model": "stm32l4x",
-   "rank": 314,
+   "rank": 316,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13293,7 +13330,7 @@
     ]
    },
    "model": "stm32l5x",
-   "rank": 315,
+   "rank": 317,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13314,7 +13351,7 @@
     ]
    },
    "model": "stm32mp13x",
-   "rank": 316,
+   "rank": 318,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13336,7 +13373,7 @@
     ]
    },
    "model": "stm32mp15x",
-   "rank": 317,
+   "rank": 319,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13358,7 +13395,7 @@
     ]
    },
    "model": "stm32mp21x",
-   "rank": 318,
+   "rank": 320,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13380,7 +13417,7 @@
     ]
    },
    "model": "stm32mp23x",
-   "rank": 319,
+   "rank": 321,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13402,7 +13439,7 @@
     ]
    },
    "model": "stm32mp25x",
-   "rank": 320,
+   "rank": 322,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13423,7 +13460,7 @@
     ]
    },
    "model": "stm32n6x",
-   "rank": 321,
+   "rank": 323,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13446,7 +13483,7 @@
     ]
    },
    "model": "stm32u0x",
-   "rank": 322,
+   "rank": 324,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13463,7 +13500,7 @@
     ]
    },
    "model": "stm32u3x",
-   "rank": 323,
+   "rank": 325,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13480,7 +13517,7 @@
     ]
    },
    "model": "stm32u5x",
-   "rank": 324,
+   "rank": 326,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13503,7 +13540,7 @@
     ]
    },
    "model": "stm32w108xx",
-   "rank": 325,
+   "rank": 327,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13526,7 +13563,7 @@
     ]
    },
    "model": "stm32wba2x",
-   "rank": 326,
+   "rank": 328,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13549,7 +13586,7 @@
     ]
    },
    "model": "stm32wba5x",
-   "rank": 327,
+   "rank": 329,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13572,7 +13609,7 @@
     ]
    },
    "model": "stm32wba6x",
-   "rank": 328,
+   "rank": 330,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13595,7 +13632,7 @@
     ]
    },
    "model": "stm32wbx",
-   "rank": 329,
+   "rank": 331,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13618,7 +13655,7 @@
     ]
    },
    "model": "stm32wlx",
-   "rank": 330,
+   "rank": 332,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13638,7 +13675,7 @@
     ]
    },
    "model": "stm32xl",
-   "rank": 331,
+   "rank": 333,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13658,7 +13695,7 @@
     ]
    },
    "model": "stm8l",
-   "rank": 332,
+   "rank": 334,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13675,7 +13712,7 @@
     ]
    },
    "model": "stm8l151x2",
-   "rank": 333,
+   "rank": 335,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13692,7 +13729,7 @@
     ]
    },
    "model": "stm8l151x3",
-   "rank": 334,
+   "rank": 336,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13709,7 +13746,7 @@
     ]
    },
    "model": "stm8l152",
-   "rank": 335,
+   "rank": 337,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13726,7 +13763,7 @@
     ]
    },
    "model": "stm8l15xx4",
-   "rank": 336,
+   "rank": 338,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13743,7 +13780,7 @@
     ]
    },
    "model": "stm8l15xx6",
-   "rank": 337,
+   "rank": 339,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13760,7 +13797,7 @@
     ]
    },
    "model": "stm8l15xx8",
-   "rank": 338,
+   "rank": 340,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13780,7 +13817,7 @@
     ]
    },
    "model": "stm8s",
-   "rank": 339,
+   "rank": 341,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13797,7 +13834,7 @@
     ]
    },
    "model": "stm8s003",
-   "rank": 340,
+   "rank": 342,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13814,7 +13851,7 @@
     ]
    },
    "model": "stm8s103",
-   "rank": 341,
+   "rank": 343,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13831,7 +13868,7 @@
     ]
    },
    "model": "stm8s105",
-   "rank": 342,
+   "rank": 344,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13854,7 +13891,7 @@
     ]
    },
    "model": "str710",
-   "rank": 343,
+   "rank": 345,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13877,7 +13914,7 @@
     ]
    },
    "model": "str730",
-   "rank": 344,
+   "rank": 346,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13901,7 +13938,7 @@
     ]
    },
    "model": "str750",
-   "rank": 345,
+   "rank": 347,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13924,7 +13961,7 @@
     ]
    },
    "model": "str912",
-   "rank": 346,
+   "rank": 348,
    "tier": "programming_target",
    "vendor": "STMicroelectronics"
   },
@@ -13944,7 +13981,7 @@
     ]
    },
    "model": "snps_em_sk_fpga",
-   "rank": 347,
+   "rank": 349,
    "tier": "programming_target",
    "vendor": "Synopsys"
   },
@@ -13964,7 +14001,7 @@
     ]
    },
    "model": "snps_hsdk",
-   "rank": 348,
+   "rank": 350,
    "tier": "programming_target",
    "vendor": "Synopsys"
   },
@@ -13984,7 +14021,7 @@
     ]
    },
    "model": "snps_hsdk_4xd",
-   "rank": 349,
+   "rank": 351,
    "tier": "programming_target",
    "vendor": "Synopsys"
   },
@@ -14007,7 +14044,7 @@
     ]
    },
    "model": "swm050",
-   "rank": 350,
+   "rank": 352,
    "tier": "programming_target",
    "vendor": "Synwit"
   },
@@ -14027,7 +14064,7 @@
     ]
    },
    "model": "66ak2e05",
-   "rank": 351,
+   "rank": 353,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14047,7 +14084,7 @@
     ]
    },
    "model": "66ak2g01",
-   "rank": 352,
+   "rank": 354,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14067,7 +14104,7 @@
     ]
    },
    "model": "66ak2g02",
-   "rank": 353,
+   "rank": 355,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14087,7 +14124,7 @@
     ]
    },
    "model": "66ak2g12",
-   "rank": 354,
+   "rank": 356,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14107,7 +14144,7 @@
     ]
    },
    "model": "66ak2h06",
-   "rank": 355,
+   "rank": 357,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14127,7 +14164,7 @@
     ]
    },
    "model": "66ak2h12",
-   "rank": 356,
+   "rank": 358,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14147,7 +14184,7 @@
     ]
    },
    "model": "66ak2h14",
-   "rank": 357,
+   "rank": 359,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14167,7 +14204,7 @@
     ]
    },
    "model": "66ak2l06",
-   "rank": 358,
+   "rank": 360,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14190,7 +14227,7 @@
     ]
    },
    "model": "am13e230x",
-   "rank": 359,
+   "rank": 361,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14210,7 +14247,7 @@
     ]
    },
    "model": "am273x",
-   "rank": 360,
+   "rank": 362,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14231,7 +14268,7 @@
     ]
    },
    "model": "am335x",
-   "rank": 361,
+   "rank": 363,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14251,7 +14288,7 @@
     ]
    },
    "model": "am437x",
-   "rank": 362,
+   "rank": 364,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14271,7 +14308,7 @@
     ]
    },
    "model": "am5706",
-   "rank": 363,
+   "rank": 365,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14291,7 +14328,7 @@
     ]
    },
    "model": "am5708",
-   "rank": 364,
+   "rank": 366,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14311,7 +14348,7 @@
     ]
    },
    "model": "am5716",
-   "rank": 365,
+   "rank": 367,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14331,7 +14368,7 @@
     ]
    },
    "model": "am5718",
-   "rank": 366,
+   "rank": 368,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14351,7 +14388,7 @@
     ]
    },
    "model": "am5726",
-   "rank": 367,
+   "rank": 369,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14371,7 +14408,7 @@
     ]
    },
    "model": "am5726_reva",
-   "rank": 368,
+   "rank": 370,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14391,7 +14428,7 @@
     ]
    },
    "model": "am5728",
-   "rank": 369,
+   "rank": 371,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14411,7 +14448,7 @@
     ]
    },
    "model": "am5728_reva",
-   "rank": 370,
+   "rank": 372,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14431,7 +14468,7 @@
     ]
    },
    "model": "am5729",
-   "rank": 371,
+   "rank": 373,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14451,7 +14488,7 @@
     ]
    },
    "model": "am5746",
-   "rank": 372,
+   "rank": 374,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14471,7 +14508,7 @@
     ]
    },
    "model": "am5748",
-   "rank": 373,
+   "rank": 375,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14491,7 +14528,7 @@
     ]
    },
    "model": "am5749",
-   "rank": 374,
+   "rank": 376,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14511,7 +14548,7 @@
     ]
    },
    "model": "am5766",
-   "rank": 375,
+   "rank": 377,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14531,7 +14568,7 @@
     ]
    },
    "model": "am5768",
-   "rank": 376,
+   "rank": 378,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14551,7 +14588,7 @@
     ]
    },
    "model": "amdm37x",
-   "rank": 377,
+   "rank": 379,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14571,7 +14608,7 @@
     ]
    },
    "model": "ar7",
-   "rank": 378,
+   "rank": 380,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14591,7 +14628,7 @@
     ]
    },
    "model": "awr1642",
-   "rank": 379,
+   "rank": 381,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14611,7 +14648,7 @@
     ]
    },
    "model": "awr1843",
-   "rank": 380,
+   "rank": 382,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14631,7 +14668,7 @@
     ]
    },
    "model": "awr2943",
-   "rank": 381,
+   "rank": 383,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14651,7 +14688,7 @@
     ]
    },
    "model": "awr2944",
-   "rank": 382,
+   "rank": 384,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14671,7 +14708,7 @@
     ]
    },
    "model": "awr6843",
-   "rank": 383,
+   "rank": 385,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14691,7 +14728,7 @@
     ]
    },
    "model": "awr6843aop",
-   "rank": 384,
+   "rank": 386,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14708,7 +14745,7 @@
     ]
    },
    "model": "c2000-icepick-scan",
-   "rank": 385,
+   "rank": 387,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14728,7 +14765,7 @@
     ]
    },
    "model": "c55xx",
-   "rank": 386,
+   "rank": 388,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14748,7 +14785,7 @@
     ]
    },
    "model": "c620x",
-   "rank": 387,
+   "rank": 389,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14768,7 +14805,7 @@
     ]
    },
    "model": "c621x",
-   "rank": 388,
+   "rank": 390,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14788,7 +14825,7 @@
     ]
    },
    "model": "c646x",
-   "rank": 389,
+   "rank": 391,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14808,7 +14845,7 @@
     ]
    },
    "model": "c64xp",
-   "rank": 390,
+   "rank": 392,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14828,7 +14865,7 @@
     ]
    },
    "model": "c64xx",
-   "rank": 391,
+   "rank": 393,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14848,7 +14885,7 @@
     ]
    },
    "model": "c66xx",
-   "rank": 392,
+   "rank": 394,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14868,7 +14905,7 @@
     ]
    },
    "model": "c670x",
-   "rank": 393,
+   "rank": 395,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14888,7 +14925,7 @@
     ]
    },
    "model": "c671x",
-   "rank": 394,
+   "rank": 396,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14908,7 +14945,7 @@
     ]
    },
    "model": "c672x",
-   "rank": 395,
+   "rank": 397,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14928,7 +14965,7 @@
     ]
    },
    "model": "c674x",
-   "rank": 396,
+   "rank": 398,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14948,7 +14985,7 @@
     ]
    },
    "model": "c71x",
-   "rank": 397,
+   "rank": 399,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14968,7 +15005,7 @@
     ]
    },
    "model": "c71x_v2",
-   "rank": 398,
+   "rank": 400,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -14988,7 +15025,7 @@
     ]
    },
    "model": "c75x",
-   "rank": 399,
+   "rank": 401,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15008,7 +15045,7 @@
     ]
    },
    "model": "calypso",
-   "rank": 400,
+   "rank": 402,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15025,7 +15062,7 @@
     ]
    },
    "model": "cc13x0",
-   "rank": 401,
+   "rank": 403,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15042,7 +15079,7 @@
     ]
    },
    "model": "cc13x2",
-   "rank": 402,
+   "rank": 404,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15059,7 +15096,7 @@
     ]
    },
    "model": "cc2341",
-   "rank": 403,
+   "rank": 405,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15082,7 +15119,7 @@
     ]
    },
    "model": "cc23xx",
-   "rank": 404,
+   "rank": 406,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15102,7 +15139,7 @@
     ]
    },
    "model": "cc2538",
-   "rank": 405,
+   "rank": 407,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15125,7 +15162,7 @@
     ]
    },
    "model": "cc26x0",
-   "rank": 406,
+   "rank": 408,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15142,7 +15179,7 @@
     ]
    },
    "model": "cc26x2",
-   "rank": 407,
+   "rank": 409,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15159,7 +15196,7 @@
     ]
    },
    "model": "cc26x2x7",
-   "rank": 408,
+   "rank": 410,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15182,7 +15219,7 @@
     ]
    },
    "model": "cc27xx",
-   "rank": 409,
+   "rank": 411,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15202,7 +15239,7 @@
     ]
    },
    "model": "cc3220sf",
-   "rank": 410,
+   "rank": 412,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15222,7 +15259,7 @@
     ]
    },
    "model": "cc32xx",
-   "rank": 411,
+   "rank": 413,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15242,7 +15279,7 @@
     ]
    },
    "model": "cc35x1e",
-   "rank": 412,
+   "rank": 414,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15259,7 +15296,7 @@
     ]
    },
    "model": "cjtag",
-   "rank": 413,
+   "rank": 415,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15276,7 +15313,7 @@
     ]
    },
    "model": "davinci",
-   "rank": 414,
+   "rank": 416,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15296,7 +15333,7 @@
     ]
    },
    "model": "dm355",
-   "rank": 415,
+   "rank": 417,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15316,7 +15353,7 @@
     ]
    },
    "model": "dm365",
-   "rank": 416,
+   "rank": 418,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15336,7 +15373,7 @@
     ]
    },
    "model": "dm6446",
-   "rank": 417,
+   "rank": 419,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15356,7 +15393,7 @@
     ]
    },
    "model": "f28m35e20b1",
-   "rank": 418,
+   "rank": 420,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15376,7 +15413,7 @@
     ]
    },
    "model": "f28m35h22c1",
-   "rank": 419,
+   "rank": 421,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15396,7 +15433,7 @@
     ]
    },
    "model": "f28m35h52c1",
-   "rank": 420,
+   "rank": 422,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15416,7 +15453,7 @@
     ]
    },
    "model": "f28m35m20b1",
-   "rank": 421,
+   "rank": 423,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15436,7 +15473,7 @@
     ]
    },
    "model": "f28m35m22c1",
-   "rank": 422,
+   "rank": 424,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15456,7 +15493,7 @@
     ]
    },
    "model": "f28m35m52c1",
-   "rank": 423,
+   "rank": 425,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15476,7 +15513,7 @@
     ]
    },
    "model": "f28m36h33b2",
-   "rank": 424,
+   "rank": 426,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15496,7 +15533,7 @@
     ]
    },
    "model": "f28m36h33c2",
-   "rank": 425,
+   "rank": 427,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15516,7 +15553,7 @@
     ]
    },
    "model": "f28m36h53b2",
-   "rank": 426,
+   "rank": 428,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15536,7 +15573,7 @@
     ]
    },
    "model": "f28m36h53c2",
-   "rank": 427,
+   "rank": 429,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15556,7 +15593,7 @@
     ]
    },
    "model": "f28m36p53c2",
-   "rank": 428,
+   "rank": 430,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15576,7 +15613,7 @@
     ]
    },
    "model": "f28m36p63c2",
-   "rank": 429,
+   "rank": 431,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15593,7 +15630,7 @@
     ]
    },
    "model": "index",
-   "rank": 430,
+   "rank": 432,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15613,7 +15650,7 @@
     ]
    },
    "model": "iwr1642",
-   "rank": 431,
+   "rank": 433,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15633,7 +15670,7 @@
     ]
    },
    "model": "iwr1843",
-   "rank": 432,
+   "rank": 434,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15653,7 +15690,7 @@
     ]
    },
    "model": "iwr1843aop",
-   "rank": 433,
+   "rank": 435,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15673,7 +15710,7 @@
     ]
    },
    "model": "iwr6843",
-   "rank": 434,
+   "rank": 436,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15693,7 +15730,7 @@
     ]
    },
    "model": "iwr6843aop",
-   "rank": 435,
+   "rank": 437,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15716,7 +15753,7 @@
     ]
    },
    "model": "k3",
-   "rank": 436,
+   "rank": 438,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15733,7 +15770,7 @@
     ]
    },
    "model": "lpf3",
-   "rank": 437,
+   "rank": 439,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15756,7 +15793,7 @@
     ]
    },
    "model": "msp432",
-   "rank": 438,
+   "rank": 440,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15779,7 +15816,7 @@
     ]
    },
    "model": "mspm0",
-   "rank": 439,
+   "rank": 441,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15796,7 +15833,7 @@
     ]
    },
    "model": "mspm0c1103",
-   "rank": 440,
+   "rank": 442,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15813,7 +15850,7 @@
     ]
    },
    "model": "mspm0c1104",
-   "rank": 441,
+   "rank": 443,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15836,7 +15873,7 @@
     ]
    },
    "model": "mspm33",
-   "rank": 442,
+   "rank": 444,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15856,7 +15893,7 @@
     ]
    },
    "model": "omap2420",
-   "rank": 443,
+   "rank": 445,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15876,7 +15913,7 @@
     ]
    },
    "model": "omap3530",
-   "rank": 444,
+   "rank": 446,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15897,7 +15934,7 @@
     ]
    },
    "model": "omap4430",
-   "rank": 445,
+   "rank": 447,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15918,7 +15955,7 @@
     ]
    },
    "model": "omap4460",
-   "rank": 446,
+   "rank": 448,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15938,7 +15975,7 @@
     ]
    },
    "model": "omap5912",
-   "rank": 447,
+   "rank": 449,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15958,7 +15995,7 @@
     ]
    },
    "model": "omapl138",
-   "rank": 448,
+   "rank": 450,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15975,7 +16012,7 @@
     ]
    },
    "model": "rm4x",
-   "rank": 449,
+   "rank": 451,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -15998,7 +16035,7 @@
     ]
    },
    "model": "stellaris",
-   "rank": 450,
+   "rank": 452,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16018,7 +16055,7 @@
     ]
    },
    "model": "tci6630k2l",
-   "rank": 451,
+   "rank": 453,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16038,7 +16075,7 @@
     ]
    },
    "model": "tci6634k2k",
-   "rank": 452,
+   "rank": 454,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16058,7 +16095,7 @@
     ]
    },
    "model": "tci6636k2h",
-   "rank": 453,
+   "rank": 455,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16078,7 +16115,7 @@
     ]
    },
    "model": "tci6638k2k",
-   "rank": 454,
+   "rank": 456,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16095,7 +16132,7 @@
     ]
    },
    "model": "tms320-generic-scan",
-   "rank": 455,
+   "rank": 457,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16115,7 +16152,7 @@
     ]
    },
    "model": "tms320c2801",
-   "rank": 456,
+   "rank": 458,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16135,7 +16172,7 @@
     ]
    },
    "model": "tms320c2802",
-   "rank": 457,
+   "rank": 459,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16155,7 +16192,7 @@
     ]
    },
    "model": "tms320c2810",
-   "rank": 458,
+   "rank": 460,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16175,7 +16212,7 @@
     ]
    },
    "model": "tms320c2811",
-   "rank": 459,
+   "rank": 461,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16195,7 +16232,7 @@
     ]
    },
    "model": "tms320c2812",
-   "rank": 460,
+   "rank": 462,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16215,7 +16252,7 @@
     ]
    },
    "model": "tms320c28341",
-   "rank": 461,
+   "rank": 463,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16235,7 +16272,7 @@
     ]
    },
    "model": "tms320c28342",
-   "rank": 462,
+   "rank": 464,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16255,7 +16292,7 @@
     ]
    },
    "model": "tms320c28343",
-   "rank": 463,
+   "rank": 465,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16275,7 +16312,7 @@
     ]
    },
    "model": "tms320c28344",
-   "rank": 464,
+   "rank": 466,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16295,7 +16332,7 @@
     ]
    },
    "model": "tms320c28345",
-   "rank": 465,
+   "rank": 467,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16315,7 +16352,7 @@
     ]
    },
    "model": "tms320c28346",
-   "rank": 466,
+   "rank": 468,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16335,7 +16372,7 @@
     ]
    },
    "model": "tms320f2800132",
-   "rank": 467,
+   "rank": 469,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16355,7 +16392,7 @@
     ]
    },
    "model": "tms320f2800133",
-   "rank": 468,
+   "rank": 470,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16375,7 +16412,7 @@
     ]
    },
    "model": "tms320f2800135",
-   "rank": 469,
+   "rank": 471,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16395,7 +16432,7 @@
     ]
    },
    "model": "tms320f2800137",
-   "rank": 470,
+   "rank": 472,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16415,7 +16452,7 @@
     ]
    },
    "model": "tms320f2800153",
-   "rank": 471,
+   "rank": 473,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16435,7 +16472,7 @@
     ]
    },
    "model": "tms320f2800155",
-   "rank": 472,
+   "rank": 474,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16455,7 +16492,7 @@
     ]
    },
    "model": "tms320f2800155_q1",
-   "rank": 473,
+   "rank": 475,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16475,7 +16512,7 @@
     ]
    },
    "model": "tms320f2800157",
-   "rank": 474,
+   "rank": 476,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16495,7 +16532,7 @@
     ]
    },
    "model": "tms320f2800157_q1",
-   "rank": 475,
+   "rank": 477,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16515,7 +16552,7 @@
     ]
    },
    "model": "tms320f280021",
-   "rank": 476,
+   "rank": 478,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16535,7 +16572,7 @@
     ]
    },
    "model": "tms320f280022",
-   "rank": 477,
+   "rank": 479,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16555,7 +16592,7 @@
     ]
    },
    "model": "tms320f280023",
-   "rank": 478,
+   "rank": 480,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16575,7 +16612,7 @@
     ]
    },
    "model": "tms320f280023c",
-   "rank": 479,
+   "rank": 481,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16595,7 +16632,7 @@
     ]
    },
    "model": "tms320f280024",
-   "rank": 480,
+   "rank": 482,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16615,7 +16652,7 @@
     ]
    },
    "model": "tms320f280024c",
-   "rank": 481,
+   "rank": 483,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16635,7 +16672,7 @@
     ]
    },
    "model": "tms320f280025",
-   "rank": 482,
+   "rank": 484,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16655,7 +16692,7 @@
     ]
    },
    "model": "tms320f280025c",
-   "rank": 483,
+   "rank": 485,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16675,7 +16712,7 @@
     ]
    },
    "model": "tms320f280033",
-   "rank": 484,
+   "rank": 486,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16695,7 +16732,7 @@
     ]
    },
    "model": "tms320f280034",
-   "rank": 485,
+   "rank": 487,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16715,7 +16752,7 @@
     ]
    },
    "model": "tms320f280036",
-   "rank": 486,
+   "rank": 488,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16735,7 +16772,7 @@
     ]
    },
    "model": "tms320f280036c",
-   "rank": 487,
+   "rank": 489,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16755,7 +16792,7 @@
     ]
    },
    "model": "tms320f280037",
-   "rank": 488,
+   "rank": 490,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16775,7 +16812,7 @@
     ]
    },
    "model": "tms320f280037c",
-   "rank": 489,
+   "rank": 491,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16795,7 +16832,7 @@
     ]
    },
    "model": "tms320f280038",
-   "rank": 490,
+   "rank": 492,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16815,7 +16852,7 @@
     ]
    },
    "model": "tms320f280038c",
-   "rank": 491,
+   "rank": 493,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16835,7 +16872,7 @@
     ]
    },
    "model": "tms320f280039",
-   "rank": 492,
+   "rank": 494,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16855,7 +16892,7 @@
     ]
    },
    "model": "tms320f280039c",
-   "rank": 493,
+   "rank": 495,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16875,7 +16912,7 @@
     ]
    },
    "model": "tms320f280040",
-   "rank": 494,
+   "rank": 496,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16895,7 +16932,7 @@
     ]
    },
    "model": "tms320f280040c",
-   "rank": 495,
+   "rank": 497,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16915,7 +16952,7 @@
     ]
    },
    "model": "tms320f280041",
-   "rank": 496,
+   "rank": 498,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16935,7 +16972,7 @@
     ]
    },
    "model": "tms320f280041c",
-   "rank": 497,
+   "rank": 499,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16955,7 +16992,7 @@
     ]
    },
    "model": "tms320f280045",
-   "rank": 498,
+   "rank": 500,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16975,7 +17012,7 @@
     ]
    },
    "model": "tms320f280048",
-   "rank": 499,
+   "rank": 501,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -16995,7 +17032,7 @@
     ]
    },
    "model": "tms320f280048c",
-   "rank": 500,
+   "rank": 502,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17015,7 +17052,7 @@
     ]
    },
    "model": "tms320f280049",
-   "rank": 501,
+   "rank": 503,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17035,7 +17072,7 @@
     ]
    },
    "model": "tms320f280049c",
-   "rank": 502,
+   "rank": 504,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17055,7 +17092,7 @@
     ]
    },
    "model": "tms320f280049m",
-   "rank": 503,
+   "rank": 505,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17075,7 +17112,7 @@
     ]
    },
    "model": "tms320f2801",
-   "rank": 504,
+   "rank": 506,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17095,7 +17132,7 @@
     ]
    },
    "model": "tms320f28015",
-   "rank": 505,
+   "rank": 507,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17115,7 +17152,7 @@
     ]
    },
    "model": "tms320f28016",
-   "rank": 506,
+   "rank": 508,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17135,7 +17172,7 @@
     ]
    },
    "model": "tms320f2802",
-   "rank": 507,
+   "rank": 509,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17155,7 +17192,7 @@
     ]
    },
    "model": "tms320f28020",
-   "rank": 508,
+   "rank": 510,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17175,7 +17212,7 @@
     ]
    },
    "model": "tms320f280200",
-   "rank": 509,
+   "rank": 511,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17195,7 +17232,7 @@
     ]
    },
    "model": "tms320f28021",
-   "rank": 510,
+   "rank": 512,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17215,7 +17252,7 @@
     ]
    },
    "model": "tms320f28022",
-   "rank": 511,
+   "rank": 513,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17235,7 +17272,7 @@
     ]
    },
    "model": "tms320f280220",
-   "rank": 512,
+   "rank": 514,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17255,7 +17292,7 @@
     ]
    },
    "model": "tms320f28023",
-   "rank": 513,
+   "rank": 515,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17275,7 +17312,7 @@
     ]
    },
    "model": "tms320f280230",
-   "rank": 514,
+   "rank": 516,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17295,7 +17332,7 @@
     ]
    },
    "model": "tms320f28026",
-   "rank": 515,
+   "rank": 517,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17315,7 +17352,7 @@
     ]
    },
    "model": "tms320f280260",
-   "rank": 516,
+   "rank": 518,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17335,7 +17372,7 @@
     ]
    },
    "model": "tms320f28027",
-   "rank": 517,
+   "rank": 519,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17355,7 +17392,7 @@
     ]
    },
    "model": "tms320f280270",
-   "rank": 518,
+   "rank": 520,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17375,7 +17412,7 @@
     ]
    },
    "model": "tms320f28030",
-   "rank": 519,
+   "rank": 521,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17395,7 +17432,7 @@
     ]
    },
    "model": "tms320f28031",
-   "rank": 520,
+   "rank": 522,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17415,7 +17452,7 @@
     ]
    },
    "model": "tms320f28032",
-   "rank": 521,
+   "rank": 523,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17435,7 +17472,7 @@
     ]
    },
    "model": "tms320f28033",
-   "rank": 522,
+   "rank": 524,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17455,7 +17492,7 @@
     ]
    },
    "model": "tms320f28034",
-   "rank": 523,
+   "rank": 525,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17475,7 +17512,7 @@
     ]
    },
    "model": "tms320f28035",
-   "rank": 524,
+   "rank": 526,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17495,7 +17532,7 @@
     ]
    },
    "model": "tms320f28044",
-   "rank": 525,
+   "rank": 527,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17515,7 +17552,7 @@
     ]
    },
    "model": "tms320f28050",
-   "rank": 526,
+   "rank": 528,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17535,7 +17572,7 @@
     ]
    },
    "model": "tms320f28051",
-   "rank": 527,
+   "rank": 529,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17555,7 +17592,7 @@
     ]
    },
    "model": "tms320f28052",
-   "rank": 528,
+   "rank": 530,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17575,7 +17612,7 @@
     ]
    },
    "model": "tms320f28052f",
-   "rank": 529,
+   "rank": 531,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17595,7 +17632,7 @@
     ]
    },
    "model": "tms320f28052m",
-   "rank": 530,
+   "rank": 532,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17615,7 +17652,7 @@
     ]
    },
    "model": "tms320f28053",
-   "rank": 531,
+   "rank": 533,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17635,7 +17672,7 @@
     ]
    },
    "model": "tms320f28054",
-   "rank": 532,
+   "rank": 534,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17655,7 +17692,7 @@
     ]
    },
    "model": "tms320f28054f",
-   "rank": 533,
+   "rank": 535,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17675,7 +17712,7 @@
     ]
    },
    "model": "tms320f28054m",
-   "rank": 534,
+   "rank": 536,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17695,7 +17732,7 @@
     ]
    },
    "model": "tms320f28055",
-   "rank": 535,
+   "rank": 537,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17715,7 +17752,7 @@
     ]
    },
    "model": "tms320f2806",
-   "rank": 536,
+   "rank": 538,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17735,7 +17772,7 @@
     ]
    },
    "model": "tms320f28062",
-   "rank": 537,
+   "rank": 539,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17755,7 +17792,7 @@
     ]
    },
    "model": "tms320f28063",
-   "rank": 538,
+   "rank": 540,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17775,7 +17812,7 @@
     ]
    },
    "model": "tms320f28064",
-   "rank": 539,
+   "rank": 541,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17795,7 +17832,7 @@
     ]
    },
    "model": "tms320f28065",
-   "rank": 540,
+   "rank": 542,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17815,7 +17852,7 @@
     ]
    },
    "model": "tms320f28066",
-   "rank": 541,
+   "rank": 543,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17835,7 +17872,7 @@
     ]
    },
    "model": "tms320f28067",
-   "rank": 542,
+   "rank": 544,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17855,7 +17892,7 @@
     ]
    },
    "model": "tms320f28068",
-   "rank": 543,
+   "rank": 545,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17878,7 +17915,7 @@
     ]
    },
    "model": "tms320f28069",
-   "rank": 544,
+   "rank": 546,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17898,7 +17935,7 @@
     ]
    },
    "model": "tms320f28074",
-   "rank": 545,
+   "rank": 547,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17918,7 +17955,7 @@
     ]
    },
    "model": "tms320f28075",
-   "rank": 546,
+   "rank": 548,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17938,7 +17975,7 @@
     ]
    },
    "model": "tms320f28076",
-   "rank": 547,
+   "rank": 549,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17958,7 +17995,7 @@
     ]
    },
    "model": "tms320f28079",
-   "rank": 548,
+   "rank": 550,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17978,7 +18015,7 @@
     ]
    },
    "model": "tms320f2808",
-   "rank": 549,
+   "rank": 551,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -17998,7 +18035,7 @@
     ]
    },
    "model": "tms320f2809",
-   "rank": 550,
+   "rank": 552,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18018,7 +18055,7 @@
     ]
    },
    "model": "tms320f2810",
-   "rank": 551,
+   "rank": 553,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18038,7 +18075,7 @@
     ]
    },
    "model": "tms320f2811",
-   "rank": 552,
+   "rank": 554,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18058,7 +18095,7 @@
     ]
    },
    "model": "tms320f2812",
-   "rank": 553,
+   "rank": 555,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18078,7 +18115,7 @@
     ]
    },
    "model": "tms320f28232",
-   "rank": 554,
+   "rank": 556,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18098,7 +18135,7 @@
     ]
    },
    "model": "tms320f28234",
-   "rank": 555,
+   "rank": 557,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18118,7 +18155,7 @@
     ]
    },
    "model": "tms320f28235",
-   "rank": 556,
+   "rank": 558,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18138,7 +18175,7 @@
     ]
    },
    "model": "tms320f28332",
-   "rank": 557,
+   "rank": 559,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18158,7 +18195,7 @@
     ]
    },
    "model": "tms320f28333",
-   "rank": 558,
+   "rank": 560,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18178,7 +18215,7 @@
     ]
    },
    "model": "tms320f28334",
-   "rank": 559,
+   "rank": 561,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18198,7 +18235,7 @@
     ]
    },
    "model": "tms320f28335",
-   "rank": 560,
+   "rank": 562,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18218,7 +18255,7 @@
     ]
    },
    "model": "tms320f28374d",
-   "rank": 561,
+   "rank": 563,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18238,7 +18275,7 @@
     ]
    },
    "model": "tms320f28374s",
-   "rank": 562,
+   "rank": 564,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18258,7 +18295,7 @@
     ]
    },
    "model": "tms320f28375d",
-   "rank": 563,
+   "rank": 565,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18278,7 +18315,7 @@
     ]
    },
    "model": "tms320f28375s",
-   "rank": 564,
+   "rank": 566,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18298,7 +18335,7 @@
     ]
    },
    "model": "tms320f28376d",
-   "rank": 565,
+   "rank": 567,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18318,7 +18355,7 @@
     ]
    },
    "model": "tms320f28376s",
-   "rank": 566,
+   "rank": 568,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18338,7 +18375,7 @@
     ]
    },
    "model": "tms320f28377d",
-   "rank": 567,
+   "rank": 569,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18358,7 +18395,7 @@
     ]
    },
    "model": "tms320f28377s",
-   "rank": 568,
+   "rank": 570,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18378,7 +18415,7 @@
     ]
    },
    "model": "tms320f28378d",
-   "rank": 569,
+   "rank": 571,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18398,7 +18435,7 @@
     ]
    },
    "model": "tms320f28378s",
-   "rank": 570,
+   "rank": 572,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18418,7 +18455,7 @@
     ]
    },
    "model": "tms320f28379d",
-   "rank": 571,
+   "rank": 573,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18438,7 +18475,7 @@
     ]
    },
    "model": "tms320f28379s",
-   "rank": 572,
+   "rank": 574,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18458,7 +18495,7 @@
     ]
    },
    "model": "tms320f2837hd",
-   "rank": 573,
+   "rank": 575,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18478,7 +18515,7 @@
     ]
    },
    "model": "tms320f28384d",
-   "rank": 574,
+   "rank": 576,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18498,7 +18535,7 @@
     ]
    },
    "model": "tms320f28384s",
-   "rank": 575,
+   "rank": 577,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18518,7 +18555,7 @@
     ]
    },
    "model": "tms320f28386d",
-   "rank": 576,
+   "rank": 578,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18538,7 +18575,7 @@
     ]
    },
    "model": "tms320f28386s",
-   "rank": 577,
+   "rank": 579,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18558,7 +18595,7 @@
     ]
    },
    "model": "tms320f28388d",
-   "rank": 578,
+   "rank": 580,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18578,7 +18615,7 @@
     ]
    },
    "model": "tms320f28388s",
-   "rank": 579,
+   "rank": 581,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18598,7 +18635,7 @@
     ]
    },
    "model": "tms320f28m35x",
-   "rank": 580,
+   "rank": 582,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18622,7 +18659,7 @@
     ]
    },
    "model": "tms320f28m35x-dual-core",
-   "rank": 581,
+   "rank": 583,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18642,7 +18679,7 @@
     ]
    },
    "model": "tms320f28plc83",
-   "rank": 582,
+   "rank": 584,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18662,7 +18699,7 @@
     ]
    },
    "model": "tms320f28plc84",
-   "rank": 583,
+   "rank": 585,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18682,7 +18719,7 @@
     ]
    },
    "model": "tms320f28plc85",
-   "rank": 584,
+   "rank": 586,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18702,7 +18739,7 @@
     ]
    },
    "model": "tms320f28plc90d",
-   "rank": 585,
+   "rank": 587,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18722,7 +18759,7 @@
     ]
    },
    "model": "tms320f28plc93",
-   "rank": 586,
+   "rank": 588,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18742,7 +18779,7 @@
     ]
    },
    "model": "tms320f28plc95",
-   "rank": 587,
+   "rank": 589,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18762,7 +18799,7 @@
     ]
    },
    "model": "tms320r2810",
-   "rank": 588,
+   "rank": 590,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18782,7 +18819,7 @@
     ]
    },
    "model": "tms320r2812",
-   "rank": 589,
+   "rank": 591,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18802,7 +18839,7 @@
     ]
    },
    "model": "tms570",
-   "rank": 590,
+   "rank": 592,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18819,7 +18856,7 @@
     ]
    },
    "model": "tms570lc43xx",
-   "rank": 591,
+   "rank": 593,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18836,7 +18873,7 @@
     ]
    },
    "model": "tms570ls1x",
-   "rank": 592,
+   "rank": 594,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18853,7 +18890,7 @@
     ]
    },
    "model": "tms570ls20xxx",
-   "rank": 593,
+   "rank": 595,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18870,7 +18907,7 @@
     ]
    },
    "model": "tms570ls3137",
-   "rank": 594,
+   "rank": 596,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18890,7 +18927,7 @@
     ]
    },
    "model": "tnetc4401",
-   "rank": 595,
+   "rank": 597,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18910,7 +18947,7 @@
     ]
    },
    "model": "tpr12",
-   "rank": 596,
+   "rank": 598,
    "tier": "programming_target",
    "vendor": "Texas Instruments"
   },
@@ -18930,7 +18967,7 @@
     ]
    },
    "model": "tmpa900",
-   "rank": 597,
+   "rank": 599,
    "tier": "programming_target",
    "vendor": "Toshiba"
   },
@@ -18950,7 +18987,7 @@
     ]
    },
    "model": "tmpa910",
-   "rank": 598,
+   "rank": 600,
    "tier": "programming_target",
    "vendor": "Toshiba"
   },
@@ -18970,7 +19007,7 @@
     ]
    },
    "model": "vd_aarch64",
-   "rank": 599,
+   "rank": 601,
    "tier": "programming_target",
    "vendor": "Xilinx / test"
   },
@@ -18990,7 +19027,7 @@
     ]
    },
    "model": "vd_cortex_m",
-   "rank": 600,
+   "rank": 602,
    "tier": "programming_target",
    "vendor": "Xilinx / test"
   },
@@ -19010,7 +19047,7 @@
     ]
    },
    "model": "vd_riscv",
-   "rank": 601,
+   "rank": 603,
    "tier": "programming_target",
    "vendor": "Xilinx / test"
   },
@@ -19027,7 +19064,7 @@
     ]
    },
    "model": "xmos_xs1-xau8a-10_arm",
-   "rank": 602,
+   "rank": 604,
    "tier": "programming_target",
    "vendor": "XMOS"
   },

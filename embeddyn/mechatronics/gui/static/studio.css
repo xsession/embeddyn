@@ -198,7 +198,7 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .catalog-detail h3 { margin: 0 0 6px; font-size: 13px; }
 
 /* -- component builder ----------------------------------------------------------------------------------------- */
-#ws-builder.active { display: grid; grid-template-columns: 250px minmax(0, 1fr) 360px; }
+#ws-builder.active { display: grid; grid-template-columns: clamp(190px, 18vw, 250px) minmax(0, 1fr) clamp(240px, 27vw, 380px); }
 .bd-side, .bd-right { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; min-height: 0; }
 .bd-right { border-right: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
 .bd-group { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; padding: 8px 8px 3px; }
@@ -218,7 +218,7 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .bd-identity label { display: grid; gap: 2px; color: var(--muted); font-size: 11px; } .bd-identity .wide { grid-column: 1 / -1; }
 .bd-identity input, .bd-identity select { width: 100%; }
 .bd-table { width: 100%; border-collapse: collapse; } .bd-table th { color: var(--muted); font-size: 10px; text-align: left; font-weight: 500; padding: 0 2px; }
-.bd-table td { padding: 1px 2px; } .bd-table input { width: 100%; }
+.bd-table th:first-child { min-width: 64px; } .bd-table td { padding: 1px 2px; } .bd-table input { width: 100%; }
 .bd-x { padding: 0 6px; color: var(--muted); } .bd-x:hover { color: var(--err); }
 .bd-add { margin-top: 4px; font-size: 11px; color: var(--muted); }
 .bd-eq { display: grid; grid-template-columns: minmax(80px, auto) 1fr; gap: 6px; align-items: center; margin-bottom: 3px; }
@@ -251,10 +251,10 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .st-body { position: relative; flex: 1; min-height: 0; }
 .pins-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px 80px;
   background: var(--bg); color: var(--muted); line-height: 1.7; }
-.pins-emu { padding: 0 8px 6px; display: grid; gap: 4px; font-size: 12px; }
-.pins-emu label { display: grid; gap: 1px; color: var(--muted); font-size: 11px; }
+.pins-emu { padding: 0 8px 6px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 12px; }
+.pins-emu label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; color: var(--muted); font-size: 11px; }
 .pins-emu input, .pins-emu select { font: 11px var(--mono); }
-.pins-emu-buttons { display: flex; gap: 6px; align-items: center; } .pins-emu-buttons .spacer { flex: 1; }
+.pins-emu-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .pins-emu-buttons .spacer { flex: 1; }
 .pins-emu-buttons label { display: flex; gap: 4px; align-items: center; }
 .pins-emu-report { font: 11px/1.5 var(--mono); color: var(--muted); white-space: pre-wrap; word-break: break-all; }
 
@@ -315,6 +315,8 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 
 /* bars too narrow for their buttons scroll sideways instead of clipping (none of them holds a pop-up menu) */
 .ws-toolbar, #view-tabs, .dock-bar .tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+/* Every button of the builder stays in sight: its rows wrap. */
+#ws-builder .ws-toolbar { height: auto; flex: none; flex-wrap: wrap; overflow: visible; padding-block: 3px; }
 .ws-toolbar > *, #view-tabs > *, .dock-bar .tabs > * { flex-shrink: 0; }
 .ws-toolbar > .spacer, #view-tabs > .spacer { flex-shrink: 1; }
 
@@ -450,3 +452,6 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
   .ct-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(200px, auto); }
   #ct-step-box, #ct-u-box, #ct-bode-box, #ct-poles-box, .ct-report { grid-column: 1; grid-row: auto; }
 }
+
+/* the Monitor keeps its places while data comes in: no button moves away under the mouse */
+#plotLegend { min-height: 22px; box-sizing: border-box; } #plotStats { min-height: 52px; }

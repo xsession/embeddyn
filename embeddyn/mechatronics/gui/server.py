@@ -105,6 +105,7 @@ class LabState:
         self.scan_images: set[str] = set()          # overlay pictures the Scan view may fetch
         self.boards: dict[str, Any] = {}             # board-photo reads kept for marking edits
         self._live: Any = None                       # the breadboard that runs (livecircuit.py)
+        self._spice: Any = None                      # analyses and their waveforms (spiceview.py)
         self._studio: Any = None                     # the Studio workspaces' services, started on first use
         self.pins: Any = None                        # the pin configurator process (Pins workspace)
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
@@ -124,6 +125,14 @@ class LabState:
                 from .livecircuit import LiveCircuit
                 self._live = LiveCircuit()
             return self._live
+
+    @property
+    def spice(self) -> Any:
+        with self.lock:
+            if self._spice is None:
+                from .spiceview import SpiceView
+                self._spice = SpiceView()
+            return self._spice
 
     def studio(self) -> Any:
         with self.lock:
@@ -491,6 +500,13 @@ def make_handler(state: LabState):
                 if url.path == "/api/board-3d":
                     from . import boards
                     return self._json(boards.solid_of(query.get("board", "")))
+                if url.path == "/api/board-models":
+                    from . import boards
+                    return self._json({"boards": boards.with_models()})
+                if url.path == "/api/board-glb":
+                    from . import boards
+                    title, data = boards.glb_of(query.get("board", ""))
+                    return self._send(200, data, "model/gltf-binary", {"Content-Disposition": f"inline; filename*=UTF-8''{quote(title)}.glb"})
                 if url.path == "/api/board3d-file":          # an imported board's exact 3-D model, beside its project
                     project = Path(query.get("project", "")).expanduser().resolve()
                     model = project.parent / "board3d.json"
@@ -933,6 +949,10 @@ def make_handler(state: LabState):
             from . import boards
             return boards.try_board(body)
 
+        def _post_board_spice(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boards
+            return boards.spice_of(body)
+
         def _post_board_save(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import boards
             return {**boards.save(body), "parts": part_library()}
@@ -1107,6 +1127,22 @@ def make_handler(state: LabState):
             fresh["path"] = graph.get("path")
             return {"graph": fresh}
 
+        def _post_group_copies(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import groups
+            return groups.copies(body["graph"], str(body.get("group") or ""), int(body.get("count") or 0), str(body.get("outside") or "same"))
+
+        def _post_group_duplicate(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import groups
+            return groups.duplicate(body["graph"], [str(i) for i in body.get("nodes") or []])
+
+        def _post_group_sync(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import groups
+            return groups.sync(body["graph"], str(body.get("prefer") or ""))
+
+        def _post_group_follow(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import groups
+            return groups.follow(body["graph"], str(body.get("group") or ""))
+
         def _post_wiring(self, body: dict[str, Any]) -> dict[str, Any]:
             from .document import wiring_issues
             return {"issues": wiring_issues(body["graph"])}
@@ -1223,6 +1259,18 @@ def make_handler(state: LabState):
             target.write_text(breadboard.export_netlist(body["board"], original), encoding="utf-8")
             return {"path": str(target)}
 
+        def _post_circuit_rewire(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The circuit schematic was wired: the breadboard follows (circuit.py)."""
+            from . import circuit
+            return {"board": circuit.rewire(body["board"], body.get("nets") or {})}
+
+        def _post_circuit_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import circuit
+            path = _netlist_path(body)
+            if not path.exists():
+                raise FileNotFoundError(str(path))
+            return circuit.save_circuit(path, body["board"])
+
         def _post_breadboard_live(self, body: dict[str, Any]) -> dict[str, Any]:
             """The board as a running circuit: start (or go on after a change), run a while, repair a burnt part, stop."""
             live, action = state.live_circuit, body.get("do")
@@ -1237,6 +1285,33 @@ def make_handler(state: LabState):
             else:
                 live.stop()
             return {"ok": True}
+
+        # analyses as in LTspice: AC, DC, noise, transient runs with steps and measurements ------------------
+        def _post_spice_run(self, body: dict[str, Any]) -> dict[str, Any]:
+            return state.spice.run(body, _netlist_path(body))
+
+        def _post_spice_progress(self, body: dict[str, Any]) -> dict[str, Any]:
+            return state.spice.progress()
+
+        def _post_spice_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return state.spice.stop()
+
+        def _post_spice_traces(self, body: dict[str, Any]) -> dict[str, Any]:
+            return state.spice.traces(body)
+
+        def _post_spice_at(self, body: dict[str, Any]) -> dict[str, Any]:
+            return state.spice.at(body)
+
+        def _post_spice_csv(self, body: dict[str, Any]) -> dict[str, Any]:
+            step = body.get("step")
+            return {"text": state.spice.result(body).csv(list(body.get("expressions") or []), int(step) if step is not None else None)}
+
+        def _post_spice_import(self, body: dict[str, Any]) -> dict[str, Any]:
+            from .spiceview import import_asc
+            path = Path(str(body.get("path") or "")).expanduser()
+            if path.suffix.lower() != ".asc":
+                raise ValueError("an LTspice drawing (.asc) is needed")
+            return import_asc(path.resolve(), _netlist_path(body, "target") if body.get("target") else None)
 
         # scan view: printed schematics (PDF, pictures) to a netlist and an imported board -----------------
         def _post_scan_run(self, body: dict[str, Any]) -> dict[str, Any]:

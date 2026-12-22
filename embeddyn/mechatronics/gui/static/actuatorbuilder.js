@@ -2,6 +2,7 @@
 // (a part kind of the Actuators), how it moves (a DC gearmotor, a position servo, a stepper or a solenoid; rotary or
 // linear), its body and its wires. Saved as <id>.actuator.yaml (boardkit/actuators.py); the schematic then has it among
 // the Actuators (a physics model with its values) and boards as the part kind actuator:<id>.
+import { askSure } from './browse.js';
 import { api, state as lab, toast } from './store.js';
 import { libraryChoice } from './libraries.js';
 
@@ -95,8 +96,8 @@ function build() {
   });
 }
 
-function leave(then) {
-  if (a.dirty && !confirm('Discard the changes to this actuator?')) return;
+async function leave(then) {
+  if (a.dirty && !await askSure('Discard the changes to this actuator?')) return;
   a.dirty = false;
   then();
 }
@@ -125,7 +126,7 @@ function start() {
     h('small', { title: row.file }, row.error || [row.mode, row.type, driveOf(row.drive)?.title || row.drive].filter(Boolean).join(' · ')),
     row.library ? h('small', { class: 'be-library' }, row.library) : null,
     row.mine ? h('button', { title: 'Delete this actuator', onclick: async () => {
-      if (!confirm(`Delete the actuator "${row.name}"?\n${row.file}\nBoards and projects that use it will no longer load it.`)) return;
+      if (!await askSure(`Delete the actuator "${row.name}"?\n${row.file}\nBoards and projects that use it will no longer load it.`)) return;
       try { a.info = { ...a.info, ...(await api('actuatormod/delete', { id: row.id })) }; changedOutside(); start(); } catch (error) { toast(error.message, true); }
     } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project: open it and save a copy')));
   $('ae-body').replaceChildren(h('div', { class: 'be-start' },
@@ -310,7 +311,7 @@ function show(result) {
 
 // one measure, one axis: the series over time; `dashed` a second column of the same unit (the command)
 function plot(r, column, title, dashed = null) {
-  const W = 640, H = 150, L = 52, R = 10, T = 18, B = 22;
+  const W = Math.max(300, Math.min(900, ($('ae-chart').clientWidth || 640) - 24)), H = 150, L = 52, R = 10, T = 18, B = 22;
   const rows = r.rows, t1 = rows[rows.length - 1][0] || 1;
   const values = rows.map((row) => row[column]).concat(dashed && (a.doc.motion.mode === 'servo' || a.doc.motion.mode === 'stepper') ? rows.map((row) => row[dashed]) : []);
   let lo = Math.min(0, ...values), hi = Math.max(0, ...values);

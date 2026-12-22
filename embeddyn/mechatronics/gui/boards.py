@@ -239,6 +239,12 @@ def try_board(body: dict[str, Any]) -> dict[str, Any]:
     return {**{k: v for k, v in result.items() if k != "error"}, "problem": result["error"], "findings": built.findings}
 
 
+def spice_of(body: dict[str, Any]) -> dict[str, Any]:
+    """The board as a SPICE circuit, what each part takes and how warm it gets (boardkit/spice.py)."""
+    from ..boardkit import spice
+    return spice.solve(_described(body))
+
+
 def open_board(board_id: str) -> dict[str, Any]:
     for folder in library.folders():
         raw = spec.read(folder)
@@ -274,6 +280,27 @@ def solid_of(board_id: str) -> dict[str, Any]:
     folder = getattr(board, "folder", None)
     exact = _exact(spec.read(folder), folder, board.panel) if folder is not None else None
     return exact or solid.model(board.panel)
+
+
+def with_models() -> list[dict[str, str]]:
+    """The boards a 3-D model can be made of (for the harness's 3-D bench)."""
+    rows = {b.id: b.name for b in devboards.BOARDS if b.panel}
+    rows.update({row["id"]: row["name"] for row in library.listing() if not row["error"]})
+    return [{"id": key, "name": name} for key, name in sorted(rows.items(), key=lambda row: row[1].lower())]
+
+
+def glb_of(board_id: str) -> tuple[str, bytes]:
+    """(name, binary glTF in metres) of a board the Lab has, with its photo on it."""
+    board = devboards.BY_ID.get(board_id) or library.find(board_id)
+    if board is None or not board.panel:
+        raise KeyError(f"{board_id} has no picture")
+    try:
+        photo = photo_file(board_id)
+    except KeyError:
+        photo = None
+    if photo is not None and photo.suffix.lower() == ".webp":        # glTF knows PNG and JPEG
+        photo = None
+    return board.name, solid.glb(solid.model(board.panel), photo)
 
 
 def photo_file(board_id: str) -> Path:

@@ -215,3 +215,120 @@ def test_lab_scan_view(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+# --- drawings of other tools: PADS' SCH2PDF, and assembly drawings -----------------------------------------------
+
+def _pads_wire(x1, y1, x2, y2):
+    """PADS prints a wire as a polygon that runs out and back over itself, filled and stroked, then as a line."""
+    path = f"{x1} {H - y1} m {x1} {H - y1} l {x2} {H - y2} l {x1} {H - y1} l"
+    return f"{path} f {path} S {_line(x1, y1, x2, y2)}"
+
+
+def _pads_end(x, y):
+    """The tiny filled square PADS puts on a wire's loose end."""
+    return f"{x - 0.7} {H - y - 0.7} 1.4 1.4 re f {x - 0.7} {H - y - 0.7} 1.4 1.4 re S"
+
+
+def pads_ops() -> list[str]:
+    s = 6
+    return [
+        "0.5 w",
+        # A1 ---[R1 82KOhm]---+---||--- GND: reference and value stand on R1's pin lines; the net is named like a part
+        _pads_end(30, 100), _pads_wire(30, 100, 90, 100), _text(40, 99, s, "A1"),
+        _line(90, 100, 104, 100), _rect(104, 97, 120, 103), _line(120, 100, 134, 100),
+        _text(94, 99, s, "R1"), _text(120, 99, s, "82KOhm"),
+        _pads_wire(134, 100, 180, 100), _dot(160, 100, 1.4),
+        # C1 between its reference (above) and its value (below): each plate's ends lie in the two texts' boxes
+        _line(180, 100, 186, 100), _line(186, 96, 186, 104), _line(189, 96, 189, 104), _line(189, 100, 195, 100),
+        _text(184, 94.5, s, "C1"), _text(182, 110, s, "10nF"),
+        _pads_wire(195, 100, 215, 100),
+        f"{215} {H - 96} m {215} {H - 104} l {219} {H - 100} l h S", _text(221, 102, s, "GND"),
+        # an amplifier drawn line by line, its supply a bare bar
+        _pads_wire(160, 100, 160, 150), _pads_wire(160, 150, 240, 150), _line(240, 150, 254, 150),
+        _line(254, 140, 254, 176), _line(254, 140, 284, 158), _line(254, 176, 284, 158),
+        _line(240, 166, 254, 166), _line(284, 158, 298, 158),
+        _text(244, 149, s, "3"), _text(244, 165, s, "2"), _text(289, 157, s, "1"),
+        _text(272, 142, s, "U1"), _text(272, 180, s, "OPA838"),
+        _pads_wire(240, 166, 230, 166), _pads_wire(230, 166, 230, 200), _line(226, 200, 230, 200),
+        _text(222, 208, s, "+4V0"),
+        _pads_wire(298, 158, 340, 158), _pads_end(340, 158), _text(320, 157, s, "OUT"),
+    ]
+
+
+def assembly_ops(title: str = "Assembly Top") -> list[str]:
+    turned = f"0.866 0.5 -0.5 0.866 200 {H - 160} Tm"
+    return ["0.5 w", _rect(60, 60, 300, 240), _text(140, 40, 10, title),
+            _rect(90, 90, 110, 100), _text(94, 98, 6, "R1"), _rect(130, 90, 150, 100), _text(134, 98, 6, "C1"),
+            _rect(180, 140, 240, 180), f"BT /F1 9 Tf {turned} (U1) Tj ET", _text(100, 200, 5, "1")]
+
+
+@needs_mutool
+def test_pads_drawing(tmp_path):
+    result = scan(_pdf(tmp_path / "sch.pdf", pads_ops()))
+    assert {r: c.value for r, c in result.netlist.components.items()} == \
+        {"R1": "82KOhm", "C1": "10nF", "U1": "OPA838"}
+    nets = _nets(result.netlist)
+    assert nets[frozenset({"R1.1"})] == "A1"                    # a net label, not a part A1
+    assert nets[frozenset({"C1.2"})] == "GND"
+    assert nets[frozenset({"U1.2"})] == "+4V0"                  # a supply drawn as a bar
+    assert nets[frozenset({"U1.1"})] == "OUT"
+    assert frozenset({"R1.2", "C1.1", "U1.3"}) in nets
+    assert len(nets) == 5
+
+
+@needs_mutool
+def test_assembly_drawing_places_the_schematic_parts(tmp_path):
+    pytest.importorskip("pdfplumber")
+    schematic = _pdf(tmp_path / "sch.pdf", pads_ops())
+    drawing = _pdf(tmp_path / "asm.pdf", assembly_ops())
+    result, files = scan_to_files([schematic, drawing], tmp_path / "out")
+    assert len(result.pages) == 1 and len(result.assembly) == 1     # the drawing is not read for nets
+    assert len(result.netlist.nets) == 5
+    placed = result.placement()
+    assert set(placed) == {"R1", "C1", "U1"}                        # U1 is written at an angle
+    assert {p["side"] for p in placed.values()} == {"top"}
+    assert placed["R1"]["x"] == pytest.approx(97.5, abs=3) and placed["R1"]["y"] == pytest.approx(96, abs=3)
+    assert result.assembly[0].image.exists()
+    assert "placement" in files["report"].read_text(encoding="utf-8")
+
+
+def shunt_ops() -> list[str]:
+    """A shunt regulator: cathode and reference are on one net and their lines end 3 points apart. NC4 is a pin left open."""
+    s = 6
+    return ["0.5 w", _line(100, 60, 100, 97), f"{97} {H - 103} m {103} {H - 103} l {100} {H - 97} l h S", _line(97, 97, 103, 97),
+            _line(100, 103, 100, 140), _line(70, 100, 98.5, 100), _line(70, 60, 70, 100), _line(40, 60, 100, 60), _dot(70, 60),
+            _text(42, 59, s, "VREF"), _text(108, 96, s, "U6"), _text(108, 104, s, "TL431"), _text(80, 106, 2, "NC4"),
+            f"{96} {H - 140} m {104} {H - 140} l {100} {H - 144} l h S", _text(94, 152, s, "GND")]
+
+
+@needs_mutool
+def test_two_pins_close_together_on_one_net(tmp_path):
+    netlist = scan(_pdf(tmp_path / "shunt.pdf", shunt_ops())).netlist
+    pins = {net.name: sorted(node.pin for node in net.nodes if node.ref == "U6") for net in netlist.nets}
+    assert pins == {"VREF": ["1", "3"], "GND": ["2"]} or pins == {"VREF": ["1", "2"], "GND": ["3"]}
+
+
+@needs_mutool
+def test_assembly_drawing_alone_and_bottom_side(tmp_path):
+    pytest.importorskip("pdfplumber")
+    result = scan(_pdf(tmp_path / "asm.pdf", assembly_ops("Assembly Bottom")))
+    assert set(result.netlist.components) == {"R1", "C1", "U1"} and not result.netlist.nets
+    assert {p["side"] for p in result.placement().values()} == {"bottom"}
+    assert any("together with the schematic" in n for n in result.report.notes)
+
+
+def test_mspm0_board_with_an_unnamed_led():
+    """A scanned netlist has no pin names on an LED: the circuit tells anode from cathode."""
+    from embeddyn.mechatronics.importer.analysis import Resolver, load_library
+    netlist = Netlist(source=Path("x"))
+    for ref, value in (("U5", "MSPM0C1103SRUK"), ("D1", "VLMS1500-GS08"), ("R31", "10KOhm")):
+        netlist.components[ref] = Component(ref=ref, value=value)
+    netlist.nets = [Net("GND", [Node("D1", "1", ""), Node("U5", "5", "VSS")]),
+                    Net("N1", [Node("D1", "2", ""), Node("R31", "1", "")]),
+                    Net("N2", [Node("R31", "2", ""), Node("U5", "1", "PA28/A5")])]
+    plan = Resolver(netlist, None, load_library()).resolve()
+    assert plan.platform.endswith("mspm0c1103.repl")
+    led, = plan.leds
+    assert (led.color, led.pin.name, led.pin.gpio, led.pin.number, led.active_low, led.series_ohm) == \
+        ("red", "PA28", "iomux", 28, False, 10000)

@@ -9,6 +9,17 @@ from pathlib import Path
 
 from .. import libraries
 
+
+def is_elf(path: str | Path | None) -> bool:
+    """Is the program an ELF file? By its content (compilers also call them .out or .axf), else by its name."""
+    if not path:
+        return False
+    try:
+        with Path(path).open("rb") as handle:
+            return handle.read(4) == b"\x7fELF"
+    except OSError:
+        return Path(path).suffix.lower() in {".elf", ".out", ".axf"}
+
 _ENTRY = re.compile(r"^([A-Za-z_]\w*)\s*:\s*([\w.]+)\s*@\s*(.+?)\s*(?://.*)?$")
 _KINDS = (                                             # (what, pattern on the model's class or namespace)
     ("gpio", re.compile(r"GPIO|PortPair", re.I)), ("uart", re.compile(r"(^|\.|_)(LP)?(UART|USART|SCI|UARTE|USCI|EUSCI|SERCOM)", re.I)),
@@ -92,7 +103,7 @@ class Chip:
             return "cpu LoadTIProgram $bin"
         suffix = Path(image).suffix.lower() if image else ""
         small = any(re.search(r"\bCPU\.(PIC\d+|MCS51|STM8)$", model) for model in self.peripherals.values())
-        return "sysbus LoadHEX $bin" if suffix in (".hex", ".ihex", ".ihx") or (small and suffix != ".elf") else "sysbus LoadELF $bin"
+        return "sysbus LoadHEX $bin" if suffix in (".hex", ".ihex", ".ihx") or (small and not is_elf(image)) else "sysbus LoadELF $bin"
 
     def peripheral(self, kind: str, text: str) -> str:
         """The platform's name for "SPI1", "USART2", "I2C0"..."""

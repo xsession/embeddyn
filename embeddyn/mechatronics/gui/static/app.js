@@ -1,15 +1,19 @@
 // embeddyn Lab: application shell (toolbar, library, run control, streaming, timeline).
+import { pullApart } from './clusters.js';
 import { api, data, emit, GLYPHS, KIND_COLORS, DOMAIN_COLORS, log, on, showModal, state, toast, windowView } from './store.js';
-import { fit, render as renderSchematic, setShowValues, updateValues } from './schematic.js';
+import { nodeSize, fit, render as renderSchematic, setShowValues, showNode, updateValues } from './schematic.js';
 import { rebuild as rebuildInstruments, redrawAll, reveal } from './instruments.js';
-import { render as renderInspector } from './inspector.js';
+import { render as renderInspector, updateNow } from './inspector.js';
 import { draw as drawScene } from './scene3d.js';
 import { onFrame as analyzerFrame, runStarted as analyzerRunStarted, setVisible as setAnalyzer } from './analyzer.js';
 import { fit as fitBreadboard, projectSaved, setActive as setBreadboard, updateLive as updateBreadboard, bb } from './breadboard.js';
 import { fit as fitScan, setActive as setScan } from './scan.js';
 import { editComponent } from './components.js';
 import { designFolder, designRows } from './libraries.js';
-import { askText, pickPath } from './browse.js';
+import { askSure, askText, pickPath } from './browse.js';
+import { installSelects } from './selects.js';
+
+installSelects();
 
 const $ = (id) => document.getElementById(id);
 let stream = null;
@@ -97,6 +101,7 @@ function renderLibrary() {
 // -- documents -----------------------------------------------------------------------
 function setGraph(graph) {
   emit('stop-replay');
+  pullApart(graph.nodes, nodeSize);            // a file without places, or with parts on top of each other
   state.graph = graph;
   state.selection = null;
   state.dirty = false;
@@ -122,7 +127,7 @@ function renderProjectTitle() {
 
 async function openPath(path) {
   try {
-    if (state.dirty && !confirm('Discard unsaved changes?')) return;
+    if (state.dirty && !await askSure('Discard unsaved changes?')) return;
     setGraph(await api('open', { path }));
     $('open-menu').parentElement.classList.remove('open');
     localStorage.setItem('embeddyn-lab-last', path);
@@ -140,7 +145,7 @@ function wokwiReport(report, verb) {
 
 async function importWokwi(body) {
   try {
-    if (state.dirty && !confirm('Discard unsaved changes?')) return;
+    if (state.dirty && !await askSure('Discard unsaved changes?')) return;
     const result = await api('wokwi/import', body);
     setGraph(result.graph);
     state.dirty = true;                     // a new project: Save writes it as .yaml next to the Wokwi files
@@ -353,6 +358,7 @@ function frame() {
     $('opt-follow').checked = data.follow;
     $('btn-replay').textContent = data.replaying ? '■ stop replay' : '⟲ replay';
     if (!windowView || windowView === 'schematic') updateValues();
+    updateNow();
     if (bb.active) updateBreadboard();
     if (!windowView || windowView === 'analysis') {
       analyzerFrame();
@@ -381,7 +387,7 @@ function bind() {
     editComponent();
   };
   $('btn-new').onclick = async () => {
-    if (state.dirty && !confirm('Discard unsaved changes?')) return;
+    if (state.dirty && !await askSure('Discard unsaved changes?')) return;
     const name = (await askText({ title: 'New project', label: 'Project name', value: 'my-system', ok: 'Create' }))?.trim();
     if (!name) return;
     try {
@@ -443,10 +449,10 @@ function bind() {
   document.querySelectorAll('#view-tabs button[data-view]').forEach((b) => (b.onclick = () => {
     document.querySelectorAll('#view-tabs button[data-view]').forEach((x) => x.classList.toggle('active', x === b));
     const view = b.dataset.view, bench3d = ['scene', 'split'].includes(view) && !(mechanism && hasMechanism());
-    $('views').className = view === 'split' ? 'view-split' + (bench3d ? ' split-bench' : '') : 'view-' + (bench3d ? 'breadboard' : view);
-    setBreadboard(view === 'breadboard' || bench3d, bench3d);
+    $('views').className = view === 'split' ? 'view-split' + (bench3d ? ' split-bench' : '') : 'view-' + (bench3d || view === 'circuit' ? 'breadboard' : view);
+    setBreadboard(view === 'breadboard' || view === 'circuit' || bench3d, bench3d, view === 'circuit');
     setScan(view === 'scan');
-    if (!['scene', 'breadboard', 'scan'].includes(b.dataset.view)) requestAnimationFrame(fit);
+    if (!['scene', 'breadboard', 'circuit', 'scan'].includes(b.dataset.view)) requestAnimationFrame(fit);
   }));
   document.querySelectorAll('#dock-tabs button').forEach((b) => (b.onclick = () => showDock(b.dataset.dock)));
   document.addEventListener('keydown', (e) => {
@@ -525,6 +531,12 @@ async function init() {
   state.parts = info.parts;
   state.partsById = Object.fromEntries(info.parts.map((p) => [p.id, p]));
   renderLibrary();
+  // A catalog entry, or a part of one of the builders, was put on the schematic: show it there.
+  document.addEventListener('catalog:added', (e) => {
+    document.querySelector('#activity [data-ws="design"]')?.click();
+    document.querySelector('#view-tabs [data-view="schematic"]')?.click();
+    setTimeout(() => showNode(e.detail), 60);
+  });
   document.addEventListener('parts-changed', () => {        // the component builder saved or deleted a part
     state.partsById = Object.fromEntries(state.parts.map((p) => [p.id, p]));
     renderLibrary();

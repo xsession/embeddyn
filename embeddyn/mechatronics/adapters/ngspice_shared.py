@@ -161,7 +161,9 @@ class _Ngspice:
     _instance: "_Ngspice | None" = None
     _guard = threading.Lock()
 
-    def __init__(self, path: str) -> None:
+    def __init__(self, path: str, sync: bool = True) -> None:
+        """``sync=False``: a circuit on its own, without the step control and outside sources of a co-simulation (with
+        them ngspice can end a plain .tran on a step of 1e-19 s and call it a failure)."""
         self.path = path
         self.lib = _load_library(path)
         self.lib.ngSpice_Command.argtypes = [ctypes.c_char_p]
@@ -184,7 +186,7 @@ class _Ngspice:
         if self.lib.ngSpice_Init(*self._callbacks, None) != 0:
             raise NgspiceError("ngSpice_Init failed")
         ident = ctypes.c_int(0)
-        if self.lib.ngSpice_Init_Sync(*self._sync_callbacks, ctypes.byref(ident), None) != 0:
+        if sync and self.lib.ngSpice_Init_Sync(*self._sync_callbacks, ctypes.byref(ident), None) != 0:
             raise NgspiceError("ngSpice_Init_Sync failed")
 
     @classmethod

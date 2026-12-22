@@ -162,6 +162,7 @@ nav:
       - Emulate a UART network of many MCUs: guides/uart-network.md
       - Dev boards in the Lab: guides/dev-boards.md
       - Build a circuit on a breadboard: guides/breadboard.md
+      - Analyse a circuit: guides/circuit-analysis.md
       - Light shows on addressable LEDs: guides/leds.md
       - Your own board in the Lab: guides/your-own-board.md
       - A private library for your company: guides/private-library.md

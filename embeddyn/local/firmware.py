@@ -67,6 +67,8 @@ class FirmwareAnalyzer:
         }
         if report["format"] == "ELF":
             report["elf"] = self._analyze_elf(file_path, architecture)
+        elif report["format"] == "TI COFF":
+            report["coff"] = analyze_ti_coff(data, architecture)
         elif report["format"] == "UF2":
             report["uf2"] = analyze_uf2(data)
         elif report["format"] == "Intel HEX":
@@ -195,6 +197,8 @@ class FirmwareAnalyzer:
 def detect_format(data: bytes, suffix: str = "") -> str:
     if data.startswith(b"\x7fELF"):
         return "ELF"
+    if is_ti_coff(data):
+        return "TI COFF"
     if len(data) >= UF2_BLOCK_SIZE:
         magic0, magic1 = struct.unpack_from("<II", data, 0)
         magic_end = struct.unpack_from("<I", data, UF2_BLOCK_SIZE - 4)[0]
@@ -212,6 +216,69 @@ def detect_format(data: bytes, suffix: str = "") -> str:
     if data.startswith(b"MZ"):
         return "PE/COFF"
     return "Raw binary"
+
+
+# The other kind of .out file: TI's compilers wrote COFF before ELF (TI application report SPRAAO8).
+# machine, bytes per address, what Capstone can read it as
+TI_COFF_TARGETS = {0x0097: ("TI ARM (TMS470)", 1, "arm"), 0x0098: ("TMS320C5400", 2, None), 0x0099: ("TMS320C6000", 1, None),
+                   0x009C: ("TMS320C5500", 1, None), 0x009D: ("TMS320C2800", 2, None), 0x00A0: ("MSP430", 1, None),
+                   0x00A1: ("TMS320C5500+", 1, None)}
+
+
+def is_ti_coff(data: bytes) -> bool:
+    """A COFF1 or COFF2 header with a TI target, whose section table lies inside the file."""
+    if len(data) < 22:
+        return False
+    version, count = struct.unpack_from("<HH", data)
+    optional, _, target = struct.unpack_from("<HHH", data, 16)
+    return (version in (0xC1, 0xC2) and target in TI_COFF_TARGETS and optional in (0, 28)
+            and 0 < count and 22 + optional + count * (48 if version == 0xC2 else 40) <= len(data))
+
+
+def analyze_ti_coff(data: bytes, architecture: str | None = None) -> dict[str, Any]:
+    """Sections, symbols and entry of a TI COFF file, in the shape of the ELF report."""
+    version, count, _, symbol_table, symbol_count, optional, _, target = struct.unpack_from("<HHIIIHHH", data)
+    machine, unit, readable = TI_COFF_TARGETS[target]
+    machine_code = architecture or readable
+    strings = symbol_table + 18 * symbol_count
+
+    def name(raw: bytes) -> str:
+        zero, offset = struct.unpack("<II", raw)
+        if zero == 0 and offset and symbol_table:
+            end = data.find(b"\0", strings + offset)
+            return data[strings + offset:end if end >= 0 else len(data)].decode("latin-1")
+        return raw.rstrip(b"\0").decode("latin-1")
+
+    entry = struct.unpack_from("<I", data, 22 + 16)[0] if optional == 28 else None
+    sections, code, errors = [], [], []
+    for index in range(count):
+        at = 22 + optional + index * (48 if version == 0xC2 else 40)
+        load, run, size, offset = struct.unpack_from("<IIII", data, at + 8)
+        flags = struct.unpack_from("<I" if version == 0xC2 else "<H", data, at + (40 if version == 0xC2 else 36))[0]
+        length = size * unit                                    # the DSPs that count in 16-bit words give sizes in words
+        body = data[offset:offset + length] if offset else b""
+        if offset and len(body) < length:
+            errors.append(f"section {name(data[at:at + 8])}: {length} bytes at 0x{offset:X} reach past the end of the file")
+        kind = "code" if flags & 0x20 else "data" if flags & 0x40 else "uninitialised" if flags & 0x80 else "regular"
+        sections.append({"name": name(data[at:at + 8]), "type": kind, "address": run, "load_address": load, "offset": offset,
+                         "size": length, "flags": flags, "entropy": shannon_entropy(body) if body else 0.0})
+        if kind == "code" and body and machine_code:
+            code.append((sections[-1], body))
+    symbols, index = [], 0
+    while index < symbol_count and len(symbols) < 5000 and symbol_table + 18 * (index + 1) <= len(data):
+        at = symbol_table + 18 * index
+        value, section, kind, storage, extra = struct.unpack_from("<IhHBB", data, at + 8)
+        if storage in (2, 3, 6):                                 # external, static, label
+            section_name = sections[section - 1]["name"] if 0 < section <= count else {0: "undefined", -1: "absolute"}.get(section, "")
+            symbols.append({"name": name(data[at:at + 8]), "address": value, "size": 0, "bind": "local" if storage in (3, 6) else "global",
+                            "type": "STT_FUNC" if kind & 0x30 == 0x20 else "STT_NOTYPE", "section": section_name})
+        index += 1 + extra
+    if machine_code == "arm" and entry is not None and entry & 1:
+        machine_code = "thumb"
+    return {"available": True, "version": version - 0xC0, "machine": machine, "entry": entry, "disassembled_as": machine_code,
+            "word_bytes": unit, "sections": sections, "symbols": symbols, "errors": errors,
+            "executable_sections": [{"name": s["name"], "address": s["address"],
+                                     "disassembly": disassemble(body[:65536], s["address"], machine_code, limit=2000)} for s, body in code]}
 
 
 def shannon_entropy(data: bytes) -> float:

@@ -93,3 +93,57 @@ def test_intel_hex_and_srec_are_found_by_content_without_a_suffix(tmp_path):
     assert detect_format(ihex, "") == "Intel HEX"
     assert detect_format(b"S00600004844521B\nS9030000FC\n", "") == "Motorola S-record"
     assert detect_format(b":not hex at all", "") == "Raw binary"
+
+
+def _ti_coff(target: int, code: bytes, unit: int = 1) -> bytes:
+    """A COFF2 file as TI's linker writes it: one .text and one .bss section, two symbols (one with a long name)."""
+    import struct
+    head, optional, sections = 22, 28, 2 * 48
+    raw = head + optional + sections
+    table = raw + len(code)
+    long_name = b"a_function_with_a_long_name\0"
+    data = struct.pack("<HHIIIHHH", 0xC2, 2, 0, table, 3, optional, 0x2, target)
+    data += struct.pack("<HHIIIIII", 0x108, 0, len(code), 0, 0, 0x8000, 0x8000, 0)
+    data += struct.pack("<8sIIIIIIIIIHH", b".text", 0x8000, 0x8000, len(code) // unit, raw, 0, 0, 0, 0, 0x20, 0, 0)
+    data += struct.pack("<8sIIIIIIIIIHH", b".bss", 0x400, 0x400, 16, 0, 0, 0, 0, 0, 0x80, 0, 1)
+    data += code
+    data += struct.pack("<8sIhHBB", b"_main", 0x8000, 1, 0x24, 2, 1) + bytes(18)      # followed by an auxiliary entry
+    data += struct.pack("<IIIhHBB", 0, 4, 0x8004, 1, 0x24, 2, 0)
+    return data + struct.pack("<I", 4 + len(long_name)) + long_name
+
+
+def test_ti_out_files_are_elf_or_coff(tmp_path):
+    from embeddyn.local.firmware import detect_format
+
+    image = tmp_path / "stored"                                        # an upload is stored without its name
+    image.write_bytes(_ti_coff(0x0097, bytes.fromhex("0000a0e1") * 2))
+    report = FirmwareAnalyzer().analyze(image)
+    coff = report["coff"]
+    assert report["format"] == "TI COFF" and coff["machine"] == "TI ARM (TMS470)" and coff["entry"] == 0x8000
+    assert [(s["name"], s["type"], s["address"], s["size"]) for s in coff["sections"]] == [(".text", "code", 0x8000, 8), (".bss", "uninitialised", 0x400, 16)]
+    assert [(s["name"], s["address"]) for s in coff["symbols"]] == [("_main", 0x8000), ("a_function_with_a_long_name", 0x8004)]
+    image.write_bytes(_ti_coff(0x009D, bytes(8), unit=2))
+    assert FirmwareAnalyzer().analyze(image)["coff"]["sections"][0]["size"] == 8       # the C2800 counts in 16-bit words
+    assert detect_format(b"\xc2\x00" + bytes(40)) == "Raw binary" and detect_format(b"\x7fELF" + bytes(40), ".out") == "ELF"
+
+
+def test_a_session_loads_the_firmware_by_its_content(tmp_path):
+    from types import SimpleNamespace
+
+    import pytest
+
+    from embeddyn.local.emulation import EmulationManager
+
+    manager = EmulationManager.__new__(EmulationManager)
+    manager.toolchain = SimpleNamespace(renode="renode", openocd=None)
+    platform = tmp_path / "board.repl"
+    platform.write_text("")
+
+    def loads(name, data):
+        (tmp_path / name).write_bytes(data)
+        return " ".join(manager._build_command(target="renode", script=None, platform=platform, firmware=tmp_path / name, extra_args=[], custom_command=None))
+
+    assert "LoadELF" in loads("app.out", b"\x7fELF" + bytes(60)) and "LoadELF" in loads("0f3a", b"\x7fELF" + bytes(60))
+    assert "LoadHEX" in loads("0f3b", b":0400000001020304F2\n:00000001FF\n") and "LoadBinary" in loads("app.bin", bytes(64))
+    with pytest.raises(ValueError, match="COFF"):
+        loads("old.out", _ti_coff(0x0097, bytes(8)))

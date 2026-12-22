@@ -21,6 +21,7 @@ described is still drawn, and the reason is reported.
 from __future__ import annotations
 
 import copy
+import math
 import os
 import re
 from dataclasses import dataclass, field
@@ -74,7 +75,7 @@ def read(path: Path) -> dict[str, Any]:
 
 def dump(raw: dict[str, Any]) -> str:
     """The board file's text, with one line per part."""
-    order = ("id", "name", "mcu", "platform", "console", "size", "color", "photo", "firmware", "notes")
+    order = ("id", "name", "mcu", "platform", "console", "size", "shape", "corner", "color", "photo", "firmware", "notes")
     head = {key: raw[key] for key in order if raw.get(key) not in (None, "", [])}
     rest = {key: value for key, value in raw.items() if key not in order and key not in ("parts", "drawing", "connectors") and value not in (None, "", [])}
 
@@ -155,6 +156,33 @@ def _models(wiring: Wiring) -> tuple[str, dict[str, str]]:
     return text.strip(), paths
 
 
+def outline(raw: dict[str, Any]) -> list[list[float]] | None:
+    """The board's edge as points in mm, None for a rectangle. ``shape``: round (a circle, or an ellipse when the size is
+    not square) or rounded (corners of ``corner`` mm) follow the size; else ``outline`` lists the points."""
+    shape = raw.get("shape") or ""
+    width, height = (float(v) for v in raw.get("size") or (80, 50))
+    if shape == "round":
+        return [[round(width / 2 * (1 + math.cos(a)), 3), round(height / 2 * (1 + math.sin(a)), 3)]
+                for a in (2 * math.pi * k / 72 for k in range(72))]
+    if shape == "rounded":
+        r = max(0.0, min(float(raw.get("corner") or 3), width / 2, height / 2))
+        middles = ((width - r, height - r), (r, height - r), (r, r), (width - r, r))
+        return [[round(x + r * math.cos(a), 3), round(y + r * math.sin(a), 3)] for n, (x, y) in enumerate(middles)
+                for a in (math.pi / 2 * (n + k / 9) for k in range(10))]
+    if shape:
+        raise BoardError(f"the board's shape {shape!r}: round, rounded, or leave it out and give an outline")
+    points = raw.get("outline")
+    if not points:
+        return None
+    try:
+        points = [[float(x), float(y)] for x, y in points]
+    except (TypeError, ValueError):
+        raise BoardError("the board's outline: a list of points [x, y] in mm") from None
+    if len(points) < 3 or not all(math.isfinite(v) for p in points for v in p):
+        raise BoardError("the board's outline needs three points or more")
+    return points
+
+
 def plain(raw: dict[str, Any]) -> dict[str, Any]:
     """A picture of a board whose chip is not known yet: every part where it sits, as a box."""
     displays.register()                                  # the display modules, as part kinds
@@ -168,10 +196,11 @@ def plain(raw: dict[str, Any]) -> dict[str, Any]:
                        "label": part.get("label") or part.get("id"), "style": part.get("look", "chip"), "dead": kind.id != "picture",
                        **({"turn": part["turn"]} if part.get("turn") else {})})
     width, height = raw["size"]
+    edge = outline(raw)
     extent = [(s["x"] + s.get("w", 0) / 2, s["y"] + s.get("h", 0) / 2) for s in shapes if "x" in s]
     return {"name": raw.get("name") or "", "width": max([width, *(x + 2 for x, _ in extent)]), "height": max([height, *(y + 2 for _, y in extent)]),
             "board": [width, height], "color": raw.get("color") or GREEN_PCB, "shapes": shapes,
-            **({"outline": raw["outline"]} if raw.get("outline") else {})}
+            **({"outline": edge} if edge else {})}
 
 
 def build(raw: dict[str, Any], folder: Path) -> Built:
@@ -275,8 +304,9 @@ def build(raw: dict[str, Any], folder: Path) -> Built:
                "height": round(max([height, *(y + 2 for _, y in extent)]), 2), "board": [width, height],
                "color": str(raw.get("color") or GREEN_PCB), "shapes": [*(raw.get("drawing") or []), *shapes]}
     picture["labels"] = bool(raw.get("labels", not raw.get("photo") and not raw.get("drawing")))
-    if raw.get("outline"):
-        picture["outline"] = raw["outline"]
+    edge = outline(raw)
+    if edge:
+        picture["outline"] = edge
     if raw.get("photo"):
         photo = (folder / str(raw["photo"])).resolve()
         if photo.is_file():

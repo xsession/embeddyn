@@ -7,6 +7,7 @@
 // (saved in the project: metadata.harness.connectors), and its BOM tab shows the project's parts with the harness's.
 // Links: a BOM row or a RouteCore component links back to the Lab (openLabLink), and the Lab links into RouteCore
 // (selectInHarness) - both ways without copies of the data.
+import { askSure } from './browse.js';
 import { api, emit, markDirty, on, state, themed, toast } from './store.js';
 import { showWorkspace } from './studio.js';
 
@@ -105,7 +106,7 @@ async function fromSchematic() {
   try {
     let result = await api('harness/export', { graph: state.graph });
     if (result.exists) {
-      if (!confirm(`${result.message}\n\nReplace it? The harness work in that project (routes, lengths, parts) is lost.`)) result = null;
+      if (!await askSure(`${result.message}\n\nReplace it? The harness work in that project (routes, lengths, parts) is lost.`)) result = null;
       else result = await api('harness/export', { graph: state.graph, replace: true });
     }
     if (result) {
@@ -333,10 +334,23 @@ export async function openLabLink(link) {
 // RouteCore posts its components' links here (they come from the Lab: metadata.links)
 window.addEventListener('message', (event) => {
   const data = event.data;
-  if (data?.type !== 'routecore:link' || !status?.url) return;
+  if (!['routecore:link', 'routecore:boards', 'routecore:board'].includes(data?.type) || !status?.url) return;
   if (event.origin !== new URL(status.url).origin || event.source !== $('harness-frame').contentWindow) return;
-  openLabLink(data.link);
+  if (data.type === 'routecore:link') openLabLink(data.link);
+  else handBoards(data, event);
 });
+
+/** RouteCore's 3D bench asks for the Lab's boards, or for the 3-D model of one. */
+async function handBoards(data, event) {
+  const answer = (more, move = []) => event.source.postMessage({ type: 'embeddyn:answer', ask: data.ask, ...more }, event.origin, move);
+  try {
+    if (data.type === 'routecore:boards') { answer(await api('board-models')); return; }
+    const response = await fetch(`/api/board-glb?board=${encodeURIComponent(data.id)}`);
+    if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || `the board has no 3-D model (${response.status})`);
+    const glb = await response.arrayBuffer(), row = (await api('board-models')).boards.find((b) => b.id === data.id);
+    answer({ name: row?.name || data.id, glb }, [glb]);
+  } catch (error) { answer({ error: error.message }); }
+}
 
 function init() {
   $('harness-start').onclick = () => run('start', 'RouteCore started');

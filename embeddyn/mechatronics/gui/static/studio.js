@@ -70,7 +70,7 @@ function formatBytes(value) {
 async function loadAssets() {
   state.assets = await api('/api/assets?limit=1000');
   const options = '<option value="">None</option>' + state.assets.map(asset => `<option value="${asset.id}">${escapeHtml(asset.name)} (${formatBytes(asset.size)})</option>`).join('');
-  ['#firmwareAsset', '#sessionFirmware', '#sessionPlatform', '#sessionScript', '#rfTouchstoneAsset', '#rfWaveformAsset'].forEach(selector => $(selector).innerHTML = options);
+  ['#firmwareAsset', '#sessionFirmware', '#sessionPlatform', '#sessionScript', '#rfTouchstoneAsset', '#rfWaveformAsset'].forEach(selector => { const list = $(selector), kept = list.value; list.innerHTML = options; if ([...list.options].some((o) => o.value === kept)) list.value = kept; });      // what was chosen stays chosen
 }
 
 function installMonitorEvents() {
@@ -170,21 +170,26 @@ function drawGrid(ctx, width, height) {
 function drawLineSeries(ctx, width, height, series, scopeMode) {
   const numeric = series.flatMap(item => item.y.map((value, index) => ({ x: Number(item.x[index]), y: Number(value) })).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y)));
   if (!numeric.length) return;
-  const minX = Math.min(...numeric.map(point => point.x)), maxX = Math.max(...numeric.map(point => point.x));
-  let minY = Math.min(...numeric.map(point => point.y)), maxY = Math.max(...numeric.map(point => point.y));
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;      // a loop: a long record is too many arguments for Math.min
+  for (const { x, y } of numeric) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
   if (scopeMode) { const maxAbs = Math.max(Math.abs(minY), Math.abs(maxY), 1e-9); minY = -maxAbs; maxY = maxAbs; }
   if (minY === maxY) { minY -= 1; maxY += 1; }
+  if (minX === maxX) { minX -= 1; maxX += 1; }
   series.forEach((item, colorIndex) => {
     ctx.strokeStyle = colors[colorIndex % colors.length]; ctx.lineWidth = scopeMode ? 2 : 1.7; ctx.beginPath();
     let started = false;
+    const dots = [];
     item.y.forEach((raw, index) => {
       const xValue = Number(item.x[index]), yValue = Number(raw);
       if (!Number.isFinite(xValue) || !Number.isFinite(yValue)) return;
       const x = 45 + ((xValue - minX) / Math.max(maxX - minX, 1e-9)) * (width - 60);
       const y = 10 + (1 - (yValue - minY) / (maxY - minY)) * (height - 45);
       if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      if (item.y.length <= 60) dots.push([x, y]);
     });
     ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle;                       // few points: show each (a line needs two)
+    for (const [x, y] of dots) { ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 2 * Math.PI); ctx.fill(); }
   });
   drawAxisLabels(ctx, width, height, minX, maxX, minY, maxY);
 }
@@ -252,8 +257,8 @@ function renderPlotStats(points) {
   const channels = [...new Set(points.map(point => point.channel))];
   const numeric = points.map(point => Number(point.value)).filter(Number.isFinite);
   $('#plotStats').innerHTML = [
-    ['Points', points.length], ['Channels', channels.length], ['Minimum', numeric.length ? Math.min(...numeric).toPrecision(6) : '—'],
-    ['Maximum', numeric.length ? Math.max(...numeric).toPrecision(6) : '—'], ['Mean', numeric.length ? (numeric.reduce((a,b)=>a+b,0)/numeric.length).toPrecision(6) : '—']
+    ['Points', points.length], ['Channels', channels.length], ['Minimum', numeric.length ? numeric.reduce((a, b) => Math.min(a, b)).toPrecision(6) : '—'],
+    ['Maximum', numeric.length ? numeric.reduce((a, b) => Math.max(a, b)).toPrecision(6) : '—'], ['Mean', numeric.length ? (numeric.reduce((a,b)=>a+b,0)/numeric.length).toPrecision(6) : '—']
   ].map(([label, value]) => `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`).join('');
 }
 
@@ -660,8 +665,8 @@ function renderRFConstruction() {
       <line x1="${(px-17).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px-17).toFixed(1)}" y2="${(py+patchHpx).toFixed(1)}" stroke="#7896ae" marker-start="url(#rfArrow)" marker-end="url(#rfArrow)"/>
       <text x="${(px-25).toFixed(1)}" y="${(py+patchHpx/2).toFixed(1)}" text-anchor="middle" fill="#aabed0" font-size="11" transform="rotate(-90 ${(px-25).toFixed(1)} ${(py+patchHpx/2).toFixed(1)})">W ${widthMm.toFixed(2)} mm</text>
       <path d="M${(fx+7).toFixed(1)} ${(fy-4).toFixed(1)} L${(fx+67).toFixed(1)} ${(fy-33).toFixed(1)}" stroke="#66e0ff" stroke-width="1"/>
-      <text x="${(fx+72).toFixed(1)}" y="${(fy-36).toFixed(1)}" fill="#92b6cd" font-size="10">feed ${Number.isFinite(feedMm) ? feedMm.toFixed(2) : 'auto'} mm</text>
-      <g transform="translate(535 54)">
+      <text x="${(fx+72).toFixed(1)}" y="${(fy-36).toFixed(1)}" fill="#dff3ff" stroke="#071019" stroke-width="3" paint-order="stroke" font-size="10">feed ${Number.isFinite(feedMm) ? feedMm.toFixed(2) : 'auto'} mm</text>
+      <g transform="translate(505 54)">
         <text x="0" y="0" fill="#718ba2" font-size="10" font-weight="700" letter-spacing="1.2">STACK-UP</text>
         <rect x="0" y="28" width="175" height="7" rx="2" fill="#e6a352"/><text x="185" y="35" fill="#aabed0" font-size="10">patch copper</text>
         <rect x="0" y="35" width="175" height="54" rx="2" fill="#1d6b55"/><text x="185" y="64" fill="#aabed0" font-size="10">εr ${Number.isFinite(er) ? er.toFixed(2) : '—'}</text>
@@ -947,6 +952,14 @@ const hex = (value) => (value === null || value === undefined ? '' : '0x' + Numb
 // The facts a reader looks for first, per container: where the code starts, what it runs on, what memory it fills.
 function firmwareFacts(report) {
   const rows = [];
+  const coff = report.coff;
+  if (coff) {
+    rows.push(['Machine', coff.machine], ['Entry', coff.entry === null ? 'none' : hex(coff.entry)], ['Container', `COFF${coff.version}, TI's format before ELF`],
+      ['Disassembled as', coff.disassembled_as || 'nothing: no disassembler here knows this processor'],
+      ['Sections', `${coff.sections.filter((s) => s.size).length} with data`], ['Symbols', `${coff.symbols.length}`]);
+    if (coff.word_bytes > 1) rows.push(['Addresses', `count ${coff.word_bytes * 8}-bit words; sizes are in bytes`]);
+    coff.errors.forEach((error) => rows.push(['Error', error]));
+  }
   const elf = report.elf, ihex = report.intel_hex, uf2 = report.uf2, raw = report.raw;
   if (elf?.available) {
     rows.push(['Machine', elf.machine], ['Entry', hex(elf.entry) + (elf.entry & 1 ? '  (Thumb: code at ' + hex(elf.entry - 1) + ')' : '')],
@@ -981,16 +994,16 @@ function renderFirmwareReport() {
       ${[['Format', report.format], ['Size', formatBytes(report.size)], ['Entropy', Number(report.entropy).toFixed(4)], ['SHA-256', report.sha256.slice(0, 16)+'…']].map(([label,value])=>`<div class="stat"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}
     </div>${facts.length ? `<h3>Facts</h3><table class="kv">${facts.map(([key, value]) => `<tr><td>${escapeHtml(key)}</td><td><code>${escapeHtml(value)}</code></td></tr>`).join('')}</table>` : ''}
     <h3>Findings</h3>${report.findings.length ? `<table>${report.findings.map(item=>`<tr><td>${escapeHtml(item.severity)}</td><td>${escapeHtml(item.message)}</td><td>${hex(item.offset)}</td></tr>`).join('')}</table>` : '<p class="muted">No heuristic findings.</p>'}
-    <details><summary>Container metadata (JSON)</summary><pre>${escapeHtml(JSON.stringify(report.elf || report.uf2 || report.intel_hex || report.raw, null, 2).slice(0, 40000))}</pre></details>`;
-  } else if (tab === 'sections') output.innerHTML = tableFromObjects(report.elf?.sections || [], ['name','type','address','offset','size','entropy']);
+    <details><summary>Container metadata (JSON)</summary><pre>${escapeHtml(JSON.stringify(report.elf || report.coff || report.uf2 || report.intel_hex || report.raw, null, 2).slice(0, 40000))}</pre></details>`;
+  } else if (tab === 'sections') output.innerHTML = tableFromObjects((report.elf || report.coff)?.sections || [], ['name','type','address','offset','size','entropy']);
   else if (tab === 'symbols') {             // named symbols by address; the linker's $t/$d/$a markers and section entries left out
-    const symbols = (report.elf?.symbols || []).filter((sym) => sym.name && !/^\$[atdx](\.|$)/.test(sym.name) && sym.type !== 'STT_SECTION')
+    const symbols = ((report.elf || report.coff)?.symbols || []).filter((sym) => sym.name && !/^\$[atdx](\.|$)/.test(sym.name) && sym.type !== 'STT_SECTION')
       .sort((a, b) => a.address - b.address || a.name.localeCompare(b.name));
     output.innerHTML = tableFromObjects(symbols, ['name','address','size','bind','type']);
   }
   else if (tab === 'strings') output.innerHTML = tableFromObjects(report.strings || [], ['offset','encoding','value']);
   else if (tab === 'disassembly') {
-    const sections = report.elf?.executable_sections || [];
+    const sections = (report.elf || report.coff)?.executable_sections || [];
     const rows = sections.length ? sections.flatMap(section => (section.disassembly || []).map(item => ({ section: section.name, ...item })))
       : (report.raw?.disassembly || []).map(item => ({ section: '(raw)', ...item }));
     output.innerHTML = tableFromObjects(rows, ['section','address','bytes','mnemonic','operands']);
@@ -1004,6 +1017,7 @@ function tableFromObjects(rows, columns) {
 
 function installEmulationEvents() {
   $('#startSession').addEventListener('click', startSession);
+  $('#sessionUpload').addEventListener('change', (event) => addSessionFiles(event.target));
 }
 
 async function loadSessions() {
@@ -1015,6 +1029,20 @@ async function loadSessions() {
   $('#sessionRows').innerHTML = state.sessions.map(session => `
     <tr><td><span class="pill ${session.status === 'running' ? 'ok' : ''}">${escapeHtml(session.status)}</span></td><td>${escapeHtml(session.target)}</td><td>${formatTime(session.started_at)}</td><td><code>${escapeHtml((session.command || []).join(' '))}</code></td><td>${session.status === 'running' || session.status === 'starting' ? `<button data-stop="${escapeHtml(session.id)}" class="danger">Stop</button>` : ''}</td></tr>`).join('');
   $$('[data-stop]').forEach(button => button.addEventListener('click', () => stopSession(button.dataset.stop)));
+}
+
+/** Stores the picked files and chooses each in the list it belongs to, by its name. */
+async function addSessionFiles(input) {
+  try {
+    for (const file of [...input.files]) {
+      const form = new FormData(); form.append('file', file);
+      const asset = await api('/api/assets', { method: 'POST', body: form });
+      await loadAssets();
+      $(/\.repl$/i.test(file.name) ? '#sessionPlatform' : /\.(resc|cfg|tcl)$/i.test(file.name) ? '#sessionScript' : '#sessionFirmware').value = asset.id;
+    }
+    toast('Stored locally');
+  } catch (error) { toast(error.message, true); }
+  input.value = '';
 }
 
 async function startSession() {
@@ -1161,7 +1189,7 @@ async function loadComponents() {
 }
 
 function renderComponents() {
-  $('#catalogCount').textContent = `${state.components.length} shown`;
+  $('#catalogCount').textContent = state.components.length < 1000 ? `${state.components.length} found` : 'the first 1000: search or filter for the others';
   $('#componentRows').innerHTML = state.components.map((component, index) => `
     <tr data-index="${index}"><td>${escapeHtml(component.kind)}</td><td><b>${escapeHtml(component.model)}</b></td>
       <td>${escapeHtml(component.vendor)}</td><td>${escapeHtml(component.bus)}</td><td>${escapeHtml(component.tier)}</td>

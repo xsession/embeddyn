@@ -4,6 +4,7 @@
 // step (with a load step, noise and the command's limits), the open loop's frequency response with its margins, and
 // the poles. Saved as controls/<id>.control.yaml (control.py, controlkit.py): the schematic then has the controller and
 // the plant as parts, and "Code…" writes the controller in Rust (no_std), TypeScript or C: one call a sample.
+import { askSure } from './browse.js';
 import { api, state as lab, toast, emit, markDirty, showModal } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -670,7 +671,7 @@ function code() {
 
 async function remove() {
   if (!ui.id || !ui.mine) return;
-  if (!confirm(`Delete the design ${ui.doc.name || ui.id}? Its file goes, and its parts leave the library.`)) return;
+  if (!await askSure(`Delete the design ${ui.doc.name || ui.id}? Its file goes, and its parts leave the library.`)) return;
   try {
     const r = await api('control/delete', { id: ui.id });
     ui.info = r;

@@ -49,7 +49,7 @@ def run_scan(body: dict[str, Any]) -> dict[str, Any]:
     inputs = [_resolve(str(p), root) for p in body.get("paths") or [] if str(p).strip()]
     uploads = list(body.get("uploads") or [])
     if not inputs and not uploads:
-        raise ValueError("give a PDF or an image of the schematic (a path, or drop the file)")
+        raise ValueError("give a PDF or an image of the schematic, and its assembly drawing if there is one (a path, or drop the files)")
     for path in inputs:
         if not path.is_file():
             raise FileNotFoundError(str(path))
@@ -99,6 +99,16 @@ def run_scan(body: dict[str, Any]) -> dict[str, Any]:
                       "overlay": str(overlay) if overlay else None,
                       "parts": len(page_result.symbols), "unnamed": len(page_result.unnamed_clusters)})
 
+    # assembly drawings: a page each, and where every part sits
+    placed = result.placement()
+    for drawing in result.assembly:
+        pages.append({"index": drawing.index, "name": f"assembly {drawing.side}", "width": drawing.width,
+                      "height": drawing.height, "source": str(drawing.source), "raster": False,
+                      "overlay": str(drawing.image) if drawing.image else None, "parts": len(drawing.refs),
+                      "unnamed": 0})
+    pages.sort(key=lambda p: p["index"])
+    places = {ref: [p["page"], p["x"], p["y"], p["size"]] for ref, p in placed.items()}
+
     nets = [{"name": net.name,
              "nodes": [{"ref": n.ref, "pin": n.pin, "name": n.pin_name or "",
                         "guessed": f"{n.ref}.{n.pin}" in guessed} for n in net.nodes]}
@@ -107,12 +117,14 @@ def run_scan(body: dict[str, Any]) -> dict[str, Any]:
     for net in netlist.nets:
         for n in net.nodes:
             pins_of[n.ref] = pins_of.get(n.ref, 0) + 1
-    parts = [{"ref": ref, "value": c.value, "page": boxes.get(ref, [None])[0], "pins": pins_of.get(ref, 0)}
+    parts = [{"ref": ref, "value": c.value, "page": boxes.get(ref, [None])[0], "pins": pins_of.get(ref, 0),
+              "side": placed.get(ref, {}).get("side", "")}
              for ref, c in sorted(netlist.components.items(), key=lambda kv: _natural(kv[0]))]
     payload: dict[str, Any] = {
         "out": str(out), "netlist": str(files["netlist"]), "report": str(files["report"]),
         "inputs": [str(p) for p in inputs], "pages": pages, "parts": parts, "nets": nets,
         "guessed": sorted(guessed), "notes": list(report.notes), "positions": positions, "boxes": boxes,
+        "places": places,
     }
     if body.get("reference"):
         from ..importer.kicad_netlist import read_netlist

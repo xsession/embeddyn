@@ -145,3 +145,38 @@ def test_encoder_and_hall_pins(mine):
                                                {"name": "e3", "what": "encoder_in", "pin": "PA0, PZ9"}]))
     said = " | ".join(f["message"] for f in emulations.check(bad) if f["level"] == "error")
     assert "2 or 3 (A, B and an index Z)" in said and "index every" in said and "3 (U, V, W)" in said and "PZ9" in said
+
+
+def test_a_copy_saved_elsewhere_still_finds_its_platform_and_firmware(mine):
+    """The shipped emulation names its files relative to itself: a copy in one's own folder must keep reaching them."""
+    from embeddyn.mechatronics.gui.parts import instantiate_part
+
+    there = mine / "project"
+    (there / "emulations").mkdir(parents=True)
+    (there / "chip.repl").write_text('gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x48000000, +0x400>\n')
+    elf(there / "fw.elf", [("speed", 0x20000010, 4, 1)])
+    made = {"id": "copy", "name": "Copy", "platform": "../chip.repl", "firmware": "../fw.elf",
+            "signals": [{"name": "led", "what": "digital_out", "pin": "PA5"}], "_folder": str(there / "emulations")}
+    path = emulations.save(made)
+    again = emulations.read(path)
+    assert again["platform"] == str((there / "chip.repl").resolve())
+    assert again["firmware"] == str((there / "fw.elf").resolve())
+    assert not next(r for r in emulations.listing() if r["id"] == "copy")["error"]
+    assert instantiate_part("emulation_copy", "ctl", mine)["node"]["spec"]["options"]["backend"] == "renode"
+
+    (there / "chip.repl").unlink()                         # placing it now says what is wrong, by name
+    with pytest.raises(LookupError, match="Copy cannot be used yet: .*chip.repl"):
+        instantiate_part("emulation_copy", "ctl", mine)
+    with pytest.raises(LookupError, match="no part 'nothing'"):
+        instantiate_part("nothing", "x", mine)
+
+
+def test_a_copy_of_the_shipped_emulation_can_be_placed(mine):
+    shipped = emulations.path_of("rc_servo_l476")
+    copy = {**emulations.read(shipped), "id": "servo_copy", "_folder": str(shipped.parent)}
+    assert Path(emulations.read(emulations.save(copy))["platform"]).is_file()
+    # one saved before that was fixed: the path as it was beside the original
+    old = emulations.emulations_dir() / "old_copy.emulation.yaml"
+    old.write_text(shipped.read_text(encoding="utf-8").replace("id: rc_servo_l476", "id: old_copy"), encoding="utf-8")
+    doc = emulations.read(old)
+    assert emulations.file_of(doc, doc["platform"]).is_file()

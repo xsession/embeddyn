@@ -215,7 +215,9 @@ def read_pdf(pdf: Path, pages: list[int] | None = None, dpi: int = 300) -> list[
             page = Page(index=number, width=box[2] - box[0], height=box[3] - box[1], source=pdf, source_page=number)
             images = sum(1 for _ in tpage.iter("fill_image"))
             paths = sum(1 for e in tpage.iter() if e.tag in ("stroke_path", "fill_path"))
-            if images and paths < 30:
+            # a scanned picture, or a print whose text is drawn as outlines: only the pixels can be read
+            outlined = paths >= 100 and not any((c.get("c") or "").strip() for c in spage.iter("char"))
+            if (images and paths < 30) or outlined:
                 from .raster import read_image
                 png = work_dir / f"page{number}.png"
                 _run([tool, "draw", "-q", "-r", str(dpi), "-o", str(png), str(pdf), str(number)])
@@ -233,6 +235,7 @@ def read_pdf(pdf: Path, pages: list[int] | None = None, dpi: int = 300) -> list[
 
 def _read_paths(tpage, page: Page) -> None:
     widths: list[float] = []
+    lines: set[tuple] = set()        # the straight lines already read (a line drawn twice is one)
     path_id = 0
     for element in tpage.iter():
         if element.tag not in ("stroke_path", "fill_path"):
@@ -249,9 +252,23 @@ def _read_paths(tpage, page: Page) -> None:
                 points = points[:-1]
             xs, ys = [p[0] for p in points], [p[1] for p in points]
             w, h = max(xs) - min(xs), max(ys) - min(ys)
+            if not curved and min(w, h) < 0.05:
+                # a shape without area is a line: some tools (PADS' SCH2PDF) draw a thick wire as a polygon that
+                # runs out and back over itself, filled and stroked, and the same line again
+                line = (round(min(xs), 1), round(min(ys), 1), round(max(xs), 1), round(max(ys), 1))
+                if max(w, h) >= 0.05 and line not in lines:
+                    lines.add(line)
+                    page.segments.append(Segment(min(xs), min(ys), max(xs), max(ys), width, "wire", path_id))
+                if stroke and width > 0:
+                    widths.append(width)
+                continue
             if not stroke:
                 # a small filled round shape is a junction dot; anything else filled is symbol graphics
                 if curved and max(w, h) < 6.0 and 0.6 < (w + 1e-6) / (h + 1e-6) < 1.6:
+                    page.dots.append(Dot((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(w, h) / 2))
+                    continue
+                if len(points) <= 5 and max(w, h) < 2.0 and 0.8 < w / h < 1.25:
+                    # a tiny filled square marks a wire's loose end or a junction (PADS), it is no symbol
                     page.dots.append(Dot((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(w, h) / 2))
                     continue
                 closed = True
@@ -299,14 +316,16 @@ def _drop_glyph_strokes(page: Page) -> None:
     for s in page.segments:
         by_path.setdefault(s.path, []).append(s)
 
-    def inside(boxes, x, y):
-        return any(b[0] <= x <= b[2] and b[1] <= y <= b[3] for b in boxes)
+    def in_one(boxes, segs):
+        # all of it in the same text's box: a capacitor plate between its reference and its value has one end in
+        # each, and is no glyph
+        return any(all(b[0] <= x <= b[2] and b[1] <= y <= b[3] for s in segs for x, y in s.ends) for b in boxes)
 
     texts = [t for t in page.texts if t.height > 0]
     drop = set()
     for path, segs in by_path.items():
         boxes = tight if len(segs) == 1 else wide
-        if not all(inside(boxes, s.x1, s.y1) and inside(boxes, s.x2, s.y2) for s in segs):
+        if not in_one(boxes, segs):
             continue
         # an outline around the whole text (a label flag) is not a glyph
         x0, y0 = min(min(s.x1, s.x2) for s in segs), min(min(s.y1, s.y2) for s in segs)
@@ -316,4 +335,13 @@ def _drop_glyph_strokes(page: Page) -> None:
                                   and len(t.text) > 1 for t in texts):
             continue
         drop.add(path)
+    # a lone stroke that joins other ink at both ends is a pin line under its part's reference or value
+    kept = [s for s in page.segments if s.path not in drop]
+
+    def joined(x, y):
+        return any(s.distance(x, y)[0] <= 0.3 for s in kept)
+    for path in list(drop):
+        segs = by_path[path]
+        if len(segs) == 1 and segs[0].kind == "wire" and all(joined(x, y) for x, y in segs[0].ends):
+            drop.discard(path)
     page.segments = [s for s in page.segments if s.path not in drop]

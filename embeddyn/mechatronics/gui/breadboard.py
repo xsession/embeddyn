@@ -216,8 +216,17 @@ def parse_netlist(text: str) -> Netlist:
     return Netlist(title=title, elements=elements, models=models, subckts=subckts, lines=lines)
 
 
+_INFIX = re.compile(r"^(\s*\d+)(meg|[tgkmunpfµr])(\d+)(?![\w.])", re.I)
+
+
+def plain_value(text: str) -> str:
+    """``4k7`` as ``4.7k``: SPICE stops reading at the letter and would take 4k."""
+    return _INFIX.sub(lambda m: f"{m[1]}.{m[3]}{'' if m[2] in 'rR' else m[2]}", text)
+
+
 def parse_value(text: str) -> float | None:
-    """SPICE number with SI suffix (10k, 4.7u, 1meg); None for expressions."""
+    """SPICE number with SI suffix (10k, 4.7u, 1meg, 4k7); None for expressions."""
+    text = plain_value(text or "")
     match = re.match(r"^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(meg|mil|[tgkmunpfµ])?", text or "", re.I)
     if not match:
         return None
@@ -903,7 +912,7 @@ def _format_card(part: dict[str, Any], nodes: list[str]) -> str:
     if model:
         tokens.append(str(model))
     if value:
-        tokens.append(value)
+        tokens.append(plain_value(value) if letter.upper() in {"R", "C", "L"} else value)
     return " ".join(tokens)
 
 

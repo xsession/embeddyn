@@ -10,6 +10,8 @@
 // out of any automatic group and are drawn in every mode, "off" included. Their ids on the sheet are "hand:<id>".
 // The view state lives in graph.view (saved as metadata.gui.view): cluster, collapsed {group: bool}, wires, groups.
 
+import { placeBoxes } from './autoroute.js';
+
 export const MODES = ['auto', 'block', 'bus', 'name', 'off'];
 export const BIG = 40;               // parts from which groups start collapsed and the drawing is arranged by group
 
@@ -97,11 +99,12 @@ export function computeGroups(graph) {
     if (key === undefined) continue;
     if (!groups.has(key)) {
       const made = key.startsWith(HAND) ? hand.find((g) => HAND + g.id === key) : null;
-      groups.set(key, made ? { id: key, label: made.label || made.id, members: [], hand: true } : { id: key, label: key, members: [] });
+      groups.set(key, made ? { id: key, label: made.label || made.id, members: [], hand: true, points: made.ports || [], reuse: made.reuse } : { id: key, label: key, members: [] });
     }
     groups.get(key).members.push(node.id);
   }
   const list = [...groups.values()].filter((g) => g.members.length >= (g.hand ? 1 : 2));
+  stackCopies(graph, list, hand);
   const of = new Map();
   for (const group of list) for (const id of group.members) of.set(id, group.id);
   const elements = graph.system?.tree?.children || [];
@@ -112,7 +115,30 @@ export function computeGroups(graph) {
   return { mode, groups: list, of };
 }
 
+// Many copies of one group are drawn as one box, "× 123", until somebody wants to see each (graph.view.stacks).
+export const STACK = 'stack:', STACK_FROM = 3;
+export const stacked = (graph, of) => graph.view?.stacks?.[of] !== false;
+function stackCopies(graph, list, hand) {
+  const families = new Map();
+  for (const g of hand) if (g.reuse?.of && !g.reuse.only) { if (!families.has(g.reuse.of)) families.set(g.reuse.of, []); families.get(g.reuse.of).push(g); }
+  for (const [of, copies] of families) {
+    if (copies.length < STACK_FROM || !stacked(graph, of)) continue;
+    copies.sort((a, b) => a.reuse.n - b.reuse.n);
+    const ids = new Set(copies.map((g) => HAND + g.id)), at = list.findIndex((g) => ids.has(g.id)), nodes = new Map(graph.nodes.map((n) => [n.id, n]));
+    if (at < 0) continue;
+    const role = new Map(), pin = new Map();
+    for (const g of copies) for (const [r, node] of Object.entries(g.reuse.map || {})) {
+      role.set(node, { role: r, copy: g });
+      nodes.get(node)?.ports.forEach((p, k) => pin.set(`${node}\u0000${p.name}`, `${r}#${k}`));
+    }
+    const first = copies[0], label = first.label.replace(/[\s_-]*\d+$/, '') || first.label;
+    list[at] = { id: STACK + of, label: `${label} × ${copies.length}`, members: copies.flatMap((g) => g.members.filter((id) => nodes.has(id))), points: first.ports || [], stack: { of, copies, role, pin } };
+    for (let k = list.length - 1; k > at; k--) if (ids.has(list[k].id)) list.splice(k, 1);
+  }
+}
+
 export function isCollapsed(graph, group) {
+  if (group.stack) return true;
   const saved = graph.view?.collapsed?.[group.id];
   return saved === undefined ? !group.hand && graph.nodes.length > BIG : !!saved;
 }
@@ -131,34 +157,10 @@ export function setCollapsed(graph, groupId, collapsed) {
 // Parts of one group in columns from sources to sinks (by their signal wires); buses in a column of their own.
 export function arrangeMembers(graph, ids, size, x0, y0) {
   const members = ids.map((id) => graph.nodes.find((n) => n.id === id)).filter(Boolean);
-  const inside = new Set(ids);
-  const depth = new Map(members.map((n) => [n.id, 0]));
-  const nets = graph.wires.filter((w) => w.kind !== 'bus' && inside.has(w.source.node) && inside.has(w.target.node)
-    && w.source.node !== w.target.node);
-  for (let round = 0; round < members.length; round++) {   // longest path; a loop stops growing after n rounds
-    let changed = false;
-    for (const w of nets) {
-      const d = depth.get(w.source.node) + 1;
-      if (d > depth.get(w.target.node) && d < members.length) { depth.set(w.target.node, d); changed = true; }
-    }
-    if (!changed) break;
-  }
-  const maxDepth = Math.max(0, ...members.filter((n) => n.kind !== 'bus').map((n) => depth.get(n.id)));
-  for (const n of members) if (n.kind === 'bus') depth.set(n.id, maxDepth + 1);
-  const columns = [];
-  for (const n of members) (columns[depth.get(n.id)] ||= []).push(n);
-  let x = x0;
-  for (const column of columns.filter(Boolean)) {
-    let y = y0;
-    let widest = 0;
-    for (const n of column) {
-      const s = size(n);
-      n.x = Math.round(x / 10) * 10; n.y = Math.round(y / 10) * 10;
-      y += s.height + 24;
-      widest = Math.max(widest, s.width);
-    }
-    x += widest + 130;                                     // room for the wire lanes between columns
-  }
+  const nodes = new Map(members.map((n) => [n.id, n])), widest = Math.max(0, ...members.map((n) => size(n).width));
+  const edges = graph.wires.filter((w) => nodes.has(w.source.node) && nodes.has(w.target.node)).map((w) => [w.source.node, w.target.node]);
+  const places = placeBoxes(members.map((n) => n.id), edges, (id) => { const s = size(nodes.get(id)); return { width: Math.max(s.width, Math.min(widest, 200)), height: s.height }; }, { x0, y0 });
+  for (const n of members) [n.x, n.y] = places[n.id];
 }
 
 export function bbox(graph, ids, size) {
@@ -174,38 +176,75 @@ export function bbox(graph, ids, size) {
 
 export const FRAME_PAD = 34, FRAME_HEAD = 26;
 
-// Groups (and the parts in no group) flowed in rows, keeping their order on the sheet. With `inner`, the parts of
-// each group are first laid out afresh.
+// Groups (and the parts in no group) placed by what feeds what. With `inner`, the parts of each group are first laid
+// out afresh; without it everything keeps its order on the sheet and only moves apart (a group was opened or closed).
 export function flow(graph, clusters, size, boxSize, inner = false) {
-  const items = [];
-  const grouped = new Set();
+  const items = new Map(), itemOf = new Map();
   for (const group of clusters.groups) {
-    group.members.forEach((id) => grouped.add(id));
     if (inner) arrangeMembers(graph, group.members, size, 0, 0);
     const b = bbox(graph, group.members, size);
     const collapsed = isCollapsed(graph, group);
     const box = collapsed ? boxSize(group) : { width: b.x1 - b.x0 + 2 * FRAME_PAD, height: b.y1 - b.y0 + 2 * FRAME_PAD + FRAME_HEAD };
-    items.push({ ids: group.members, b, width: box.width + (collapsed ? 120 : 60), height: box.height + 50,
-                 dx: collapsed ? 0 : FRAME_PAD, dy: collapsed ? 0 : FRAME_PAD + FRAME_HEAD });
+    group.members.forEach((id) => itemOf.set(id, group.id));
+    items.set(group.id, { ids: group.members, b, width: box.width + (collapsed ? 120 : 60), height: box.height + 50,
+                          dx: collapsed ? 0 : FRAME_PAD, dy: collapsed ? 0 : FRAME_PAD + FRAME_HEAD });
   }
   for (const n of graph.nodes) {
-    if (grouped.has(n.id)) continue;
-    const s = size(n);
-    items.push({ ids: [n.id], b: { x0: n.x, y0: n.y }, width: s.width + 120, height: s.height + 40, dx: 0, dy: 0 });
+    if (itemOf.has(n.id)) continue;
+    const s = size(n), key = `part:${n.id}`;
+    itemOf.set(n.id, key);
+    items.set(key, { ids: [n.id], b: { x0: n.x, y0: n.y }, width: s.width + 120, height: s.height + 40, dx: 0, dy: 0 });
   }
-  if (!items.length) return;
-  items.sort((a, b) => (a.b.y0 - b.b.y0) || (a.b.x0 - b.b.x0));
-  const area = items.reduce((sum, i) => sum + i.width * i.height, 0);
-  const rowWidth = Math.max(1400, Math.sqrt(area) * 1.6);
-  let x = 40, y = 40, rowHeight = 0;
-  for (const item of items) {
-    if (x > 40 && x + item.width > rowWidth) { x = 40; y += rowHeight; rowHeight = 0; }
+  if (!items.size) return;
+  const move = (item, x, y) => {
     const shiftX = x + item.dx - item.b.x0, shiftY = y + item.dy - item.b.y0;
     for (const id of item.ids) {
       const n = graph.nodes.find((m) => m.id === id);
       n.x = Math.round((n.x + shiftX) / 10) * 10; n.y = Math.round((n.y + shiftY) / 10) * 10;
     }
-    x += item.width;
-    rowHeight = Math.max(rowHeight, item.height);
+  };
+  if (inner) {
+    const edges = graph.wires.map((w) => [itemOf.get(w.source.node), itemOf.get(w.target.node)]);
+    const places = placeBoxes([...items.keys()], edges, (key) => items.get(key), { gapX: 40, gapY: 10 });
+    for (const [key, item] of items) move(item, ...places[key]);
+    return;
   }
+  const list = [...items.values()].sort((a, b) => (a.b.x0 - b.b.x0) || (a.b.y0 - b.b.y0));
+  const placed = [];
+  for (const item of list) {                               // push right and down only what would lie on something
+    let x = item.b.x0 - item.dx, y = item.b.y0 - item.dy, over;
+    for (let k = 0; k < 400 && (over = placed.find((p) => x < p.x1 && x + item.width - 50 > p.x0 && y < p.y1 && y + item.height - 20 > p.y0)); k++) y = over.y1;
+    placed.push({ x0: x, y0: y, x1: x + item.width - 50, y1: y + item.height - 20 });
+    move(item, x, y);
+  }
+}
+
+/** Room for the wires in a drawing whose boxes lie on each other or side by side without a gap: what stands further right
+ *  moves right (whole columns, so they stay columns); a box on top of another moves down. Returns whether anything moved. */
+export function pullApart(nodes, size, gap = 24, lane = 44) {
+  const list = nodes.map((node) => ({ node, ...size(node) })).sort((p, q) => p.node.x - q.node.x || p.node.y - q.node.y);
+  const level = (a, b) => a.node.y < b.node.y + b.height && b.node.y < a.node.y + a.height;
+  let moved = false;
+  for (const box of list) {
+    // how far must this column go so that wires fit between it and what is left of it?
+    const left = list.filter((o) => o.node.x + o.width / 2 < box.node.x && level(o, box));
+    const need = Math.max(0, ...left.map((o) => o.node.x + o.width + lane - box.node.x));
+    if (!need) continue;
+    const from = box.node.x, by = Math.ceil(need / 10) * 10;
+    for (const o of list) if (o.node.x >= from) o.node.x += by;
+    moved = true;
+  }
+  const placed = [];
+  for (const box of [...list].sort((p, q) => p.node.y - q.node.y || p.node.x - q.node.x)) {
+    for (let again = true; again;) {
+      again = false;
+      for (const other of placed) {
+        if (box.node.x >= other.node.x + other.width || other.node.x >= box.node.x + box.width || !level(box, other)) continue;
+        box.node.y = Math.ceil((other.node.y + other.height + gap) / 10) * 10;
+        moved = again = true;
+      }
+    }
+    placed.push(box);
+  }
+  return moved;
 }

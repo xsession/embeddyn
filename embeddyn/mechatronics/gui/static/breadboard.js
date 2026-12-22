@@ -12,7 +12,9 @@
 import { api, data, findNode, formatValue, log, on, signalValue, state, toast } from './store.js';
 import * as bb3d from './breadboard3d.js';
 import * as live from './livebench.js';
-import { pickPath } from './browse.js';
+import * as waves from './waveforms.js';
+import * as sheet from './circuit.js';
+import { askSure, pickPath } from './browse.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const P = 18;                                  // hole pitch (0.1 inch) in drawing units
@@ -202,6 +204,7 @@ function resolveNumber(value, depth = 0) {
   }
   const braced = /^\{\s*([A-Za-z_]\w*)\s*\}$/.exec(v);
   if (braced) return resolveNumber(paramTable()[braced[1].toLowerCase()], depth + 1);
+  v = v.replace(/^(\d+)(meg|[tgkmunpfµr])(\d+)$/i, (_, a, unit, b) => `${a}.${b}${/r/i.test(unit) ? '' : unit}`);             // 4k7
   const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(meg|mil|[tgkmunpfµ])?/i.exec(v);
   if (!m) return null;
   const scale = { t: 1e12, g: 1e9, meg: 1e6, k: 1e3, m: 1e-3, mil: 25.4e-6, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 };
@@ -255,6 +258,8 @@ function applyView() { root?.setAttribute('transform', `translate(${view.x},${vi
 export function render() {
   if (!svg) return;
   queueMicrotask(bb3d.draw);
+  if (bb.board) bb.conn = connectivity(bb.board);
+  if (sheet.on) { sheet.draw(); if (bb.board) renderStatus(); return; }
   svg.innerHTML = '';
   watched = [];
   const defs = el('defs', {}, svg);
@@ -589,7 +594,7 @@ function drawProbes(layer) {
   }
 }
 
-export function updateLive() { for (const fn of watched) { try { fn(); } catch { /* a stale element */ } } bb3d.draw(); }
+export function updateLive() { for (const fn of watched) { try { fn(); } catch { /* a stale element */ } } bb3d.draw(); sheet.update(); }
 
 /** Every hole of a connection group. */
 function holesOf(group) {
@@ -929,6 +934,7 @@ const field = (label, input) => html('div', { class: 'field' }, html('span', { t
 export function inspectorPanel(body) {
   if (!bb.active || !bb.board) return false;
   const sel = bb.selection;
+  if (sheet.on && sheet.panel(body, html, field)) return true;
   if (sel?.type === 'part') {
     const part = bb.board.parts.find((p) => p.id === sel.id);
     if (part) { partPanel(body, part); return true; }
@@ -969,7 +975,8 @@ function partPanel(body, part) {
     const exp = expected && ['0', 'gnd'].includes(String(expected).toLowerCase()) ? '0' : expected;
     const ok = part.added || !exp || exp === net;
     return html('tr', {}, html('td', {}, pin.name), html('td', {}, part.module ? 'terminal' : (pin.hole || '—')),
-      html('td', { class: ok ? 'ok' : 'bad', title: exp ? `netlist: ${exp}` : '' }, net + (ok ? '' : ` (netlist ${exp})`)));
+      sheet.on ? html('td', {}, html('input', { value: net === '0' ? 'GND' : /^(N\d+|unconnected)$/.test(net) ? '' : net, placeholder: net, title: 'The net at this pin; the name of another net connects to it', 'data-net-of': pin.name, onchange: (e) => sheet.rename(`${part.id}|${pin.name}`, e.target.value) }))
+        : html('td', { class: ok ? 'ok' : 'bad', title: exp ? `netlist: ${exp}` : '' }, net + (ok ? '' : ` (netlist ${exp})`)));
   });
   const input = (bb.circuit?.inputs || []).find((b) => b.target.toLowerCase() === part.ref.toLowerCase());
   const amp = part.type === 'ammeter' ? ammeterCurrent(part.ref) : null;
@@ -1014,7 +1021,7 @@ function boardPanel(body) {
     bb.hover = group ? { group } : null; highlight();
   } }, issue.text));
   body.append(
-    html('h3', {}, 'Breadboard'),
+    html('h3', {}, sheet.on ? 'Circuit' : 'Breadboard'),
     html('div', { class: 'note' }, bb.bench ? `The whole project${bb.path ? ', with ' + bb.path.split('/').pop() : ''}` : bb.path || ''),
     html('div', { class: 'note' }, bb.bench ? (bb.board.saved ? `Layout: ${bb.bench.sidecar?.split('/').pop()}` : 'Built from the schematic (follows it until saved).')
       : bb.board.saved ? `Layout: ${bb.path?.split('/').pop()}.breadboard.yaml` : 'Automatic layout (not saved yet).'),
@@ -1030,7 +1037,11 @@ function boardPanel(body) {
       (bb.circuit?.inputs || []).map((b) => html('tr', {}, html('td', {}, b.target), html('td', {}, `← ${b.signal}`))),
       (bb.circuit?.outputs || []).map((b) => html('tr', {}, html('td', {}, b.vector), html('td', {}, `→ ${b.signal}`)))),
     html('h4', {}, 'How to'),
-    html('div', { class: 'note' },
+    sheet.on ? html('div', { class: 'note' },
+      'Drag from a pin to a pin or a wire to connect; let go on the empty sheet for ground, the supply or a named net. Drag parts to place them: the wires lead themselves. ',
+      'R turns, M mirrors, Del removes a part or a connection, Ctrl+Z undoes, F fits. Run simulates while you draw: click switches, click a net for its voltage or an oscilloscope channel. ',
+      'The Breadboard and 3-D views show the same circuit.')
+      : html('div', { class: 'note' },
       'Hover a hole, leg or wire to see its net. Drag parts and modules; drag a leg end to bend it; drag from a free hole to draw a jumper. ',
       'Del removes, R flips, Ctrl+Z undoes, F fits. “Export .cir” writes the board back as a netlist. ',
       'Run simulates the board as it stands: build on while it runs, work the buttons and knobs, watch voltages and currents in 3-D.'),
@@ -1062,7 +1073,7 @@ export async function loadCircuits() {
   select.append(html('option', { value: '__bench' }, 'Whole project (from the schematic)'));
   for (const c of bb.circuits) select.append(html('option', { value: c.netlist }, `${c.instance} · ${c.relative}`));
   if (result.examples?.length) select.append(html('optgroup', { label: 'Examples' }, result.examples.filter((p) => !bb.circuits.some((c) => c.netlist === p)).map((p) => html('option', { value: p }, p.split(/[\\/]/).pop()))));
-  select.append(html('option', { value: '__new' }, 'New empty board…'), html('option', { value: '__open' }, 'Netlist path…'));
+  select.append(html('option', { value: '__new' }, 'New empty board…'), html('option', { value: '__open' }, 'Open a netlist or an LTspice drawing…'));
   const menu = $('bb-palette');
   menu.innerHTML = '';
   for (const item of bb.palette) menu.append(html('div', { class: 'menu-item', onclick: () => { $('bb-add').parentElement.classList.remove('open'); addPart(item); } }, item.label));
@@ -1070,14 +1081,16 @@ export async function loadCircuits() {
   // more on the schematic than circuits: the whole project; else the circuit as before
   const others = state.graph.nodes.some((n) => !bb.circuits.some((c) => c.instance === n.id));
   const first = keep || (others ? null : bb.circuits[0]);
-  if (!keep && (others || bb.bench)) await openBench();
+  if (sheet.on && (keep || bb.circuits[0])) await openNetlist((keep || bb.circuits[0]).netlist, keep || bb.circuits[0]);
+  else if (sheet.on) { bb.board = null; bb.circuit = null; bb.path = null; bb.bench = null; render(); refreshInspector(); }
+  else if (!keep && (others || bb.bench)) await openBench();
   else if (first) await openNetlist(first.netlist, first);
   else { bb.board = null; bb.circuit = null; bb.path = null; render(); refreshInspector(); }
 }
 
 /** The whole project on the bench (gui/bench.py): the saved one, else built from the schematic. */
 async function openBench(fresh = false) {
-  if (bb.dirty && !bb.bench && !confirm('Discard breadboard changes?')) return;
+  if (bb.dirty && !bb.bench && !await askSure('Discard breadboard changes?')) return;
   live.stop();
   try {
     const result = await api('breadboard/bench', { graph: state.graph, fresh });
@@ -1086,31 +1099,50 @@ async function openBench(fresh = false) {
     bb.bench = { sidecar: result.sidecar }; bb.stale = false;
     bb.dirty = false; bb.undo = []; bb.selection = null;
     $('bb-circuit').value = '__bench';
-    render(); fit(); refreshInspector(); instrumentBar(); if (bb3d.isOn()) bb3d.home();
+    render(); fit(); refreshInspector(); instrumentBar(); waves.reset(); if (bb3d.isOn()) bb3d.home();
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
 }
 
 async function openNetlist(path, circuit = null, fresh = false) {
-  if (bb.dirty && bb.path && path !== bb.path && !confirm('Discard breadboard changes?')) return;
+  if (bb.dirty && bb.path && path !== bb.path && !await askSure('Discard breadboard changes?')) return;
   live.stop();
   bb.bench = null;
   try {
     const result = await api(fresh ? 'breadboard/layout' : 'breadboard/open', { path, root: state.graph?.root });
     bb.board = result.board; bb.original = result.netlist; bb.models = result.models; bb.path = result.path;
     bb.circuit = circuit || bb.circuits.find((c) => c.netlist === result.path) || { inputs: [], outputs: [] };
-    bb.dirty = fresh; bb.undo = []; bb.selection = null;
-    $('bb-circuit').value = [...$('bb-circuit').options].some((o) => o.value === result.path) ? result.path : '__open';
-    render(); fit(); refreshInspector(); instrumentBar(); if (bb3d.isOn()) bb3d.home();
+    bb.dirty = fresh; bb.undo = []; bb.selection = null; bb.rewired = false;
+    $('bb-style').value = sheet.styleNow();
+    const list = $('bb-circuit');                                                  // it names the file that is open
+    if (![...list.options].some((o) => o.value === result.path)) {
+      list.insertBefore(html('option', { value: result.path }, result.path.split(/[\\/]/).pop()), list.querySelector('option[value="__new"]'));
+    }
+    list.value = result.path;
+    render(); fit(); refreshInspector(); instrumentBar(); waves.reset(); if (bb3d.isOn()) bb3d.home();
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
 }
 
 async function save() {
   if (!bb.board) return;
+  if (!bb.bench && (sheet.on || bb.rewired)) return saveCircuit();
   try {
     const result = bb.bench ? await api('breadboard/bench_save', { project: state.graph?.path, board: bb.board })
       : await api('breadboard/save', { path: bb.path, board: bb.board });
     bb.dirty = false; bb.board.saved = true;
     renderStatus(); toast(`Saved ${result.sidecar}`); log(`saved breadboard ${result.sidecar}`, 'ok');
+  } catch (error) { toast(error.message, true); }
+}
+
+/** The schematic was wired: its netlist is written, with the layouts of both views beside it. */
+async function saveCircuit() {
+  const name = bb.path.split(/[\\/]/).pop();
+  try {
+    const { text: now } = await api('breadboard/netlist', { path: bb.path, board: bb.board });
+    if (now !== bb.original && !await askSure(`Write the changed circuit into ${name}?`)) return;
+    const result = await api('circuit/save', { path: bb.path, board: bb.board });
+    bb.original = result.netlist; bb.dirty = false; bb.rewired = false; bb.board.saved = true;
+    for (const part of bb.board.parts) delete part.added;
+    renderStatus(); toast(`Saved ${name}`); log(`saved circuit ${result.path}`, 'ok');
   } catch (error) { toast(error.message, true); }
 }
 
@@ -1134,7 +1166,7 @@ async function exportNetlist() {
   const suggested = bb.path.replace(/(\.\w+)$/, '.breadboard$1');
   const target = await pickPath({ mode: 'save', start: suggested.replace(/[\\/][^\\/]*$/, ''), name: suggested.split(/[\\/]/).pop(), ext: '.cir,.sp,.spice,.net,.ckt', title: 'Write the breadboard\'s netlist to' });
   if (!target) return;
-  if (target === bb.path && !confirm(`Overwrite ${target}? The original lines of removed parts are kept as comments.`)) return;
+  if (target === bb.path && !await askSure(`Overwrite ${target}? The original lines of removed parts are kept as comments.`)) return;
   try {
     const result = await api('breadboard/export', { path: bb.path, board: bb.board, target });
     toast(`Wrote ${result.path}`); log(`breadboard netlist written to ${result.path}`, 'ok');
@@ -1142,6 +1174,7 @@ async function exportNetlist() {
 }
 
 export function fit() {
+  if (sheet.on) return sheet.fit();
   if (!bb.board || !svg.clientWidth) return;
   const modules = bb.board.parts.filter((p) => p.module);
   const left = Math.min(0, ...modules.map((m) => (m.pos?.[0] || 0) * P)) - P;
@@ -1154,11 +1187,14 @@ export function fit() {
   applyView();
 }
 
-export function setActive(active, threeD = false) {
+export async function setActive(active, threeD = false, drawn = false) {
   bb.active = active;
+  if (sheet.on !== (active && drawn)) { bb.selection = null; sheet.setOn(active && drawn); if (active && !drawn && bb.board) render(); }
   if (active && bb3d.isOn() !== threeD) bb3d.setOn(threeD);
   if (!active) live.stop();
-  if (active && (bb.loadedFor !== state.graph || (bb.bench && bb.stale))) loadCircuits();
+  if (active && drawn && bb.bench && bb.dirty && !await askSure('Discard breadboard changes?')) return;
+  if (active && drawn && bb.bench) bb.dirty = false;
+  if (active && (bb.loadedFor !== state.graph || (bb.bench && (bb.stale || drawn)))) loadCircuits();
   else if (active) requestAnimationFrame(fit);
   refreshInspector();
 }
@@ -1194,6 +1230,7 @@ function toggleInstrument(name) {
   const set = bb.board.bench ??= {};
   if (set[name]) delete set[name]; else set[name] = name === 'meter' ? { mode: 'dcv', red: null, black: null } : { channels: 2, ch: [] };
   bb.dirty = true; instrumentBar(); renderStatus();
+  if (sheet.on) return sheet.draw();
   if (set[name] && !bb3d.isOn()) bb3d.show(true);
   bb3d.home();
 }
@@ -1206,7 +1243,7 @@ function instrumentBar() {
 
 function bindLive() {
   live.attach({ bb, resolve: resolveNumber, bus: (h) => (h && validHole(h) ? busOf(h) : null), root: () => state.graph?.root, state: () => { liveBar(); refreshInspector(); },
-    redraw: () => { for (const fn of watched) { try { fn(); } catch { /* a stale element */ } } bb3d.draw(); },
+    redraw: () => { for (const fn of watched) { try { fn(); } catch { /* a stale element */ } } bb3d.draw(); sheet.update(); },
     values: () => Object.fromEntries([...bb.original.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => [m[1], resolveNumber(m[0]) ?? 0])) });
   $('bb-run').onclick = () => (live.bench.on ? live.stop() : !bb.path ? toast('The project has no ngspice circuit to run on the breadboard', true) : live.start());
   $('bb-pause').onclick = () => live.pause();
@@ -1240,29 +1277,38 @@ function bind() {
   }, { passive: false });
   svg.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') fit(); else onKey(e); });
   $('bb-circuit').onchange = async (e) => {
+    const back = () => { e.target.value = bb.bench || !bb.path ? '__bench' : bb.path; };      // nothing new was opened
     if (e.target.value === '__new') {
       const target = await pickPath({ mode: 'save', start: state.graph?.root || '', name: 'my-circuit.cir', ext: '.cir', title: 'New board: the netlist to create' });
-      e.target.value = bb.path || '';
+      back();
       if (!target) return;
       try { const made = await api('breadboard/new', { path: target, root: state.graph?.root }); await openNetlist(made.path); } catch (error) { toast(error.message, true); }
       return;
     }
-    if (e.target.value === '__bench') return openBench();
-    if (e.target.value !== '__open') return openNetlist(e.target.value);
-    const path = await pickPath({ mode: 'file', start: bb.path || state.graph?.root || '', ext: '.cir,.sp,.spice,.net,.ckt', title: 'Open a netlist' });
-    if (path) openNetlist(path); else e.target.value = bb.path || '';
+    if (e.target.value === '__bench') { await openBench(); return back(); }
+    if (e.target.value !== '__open') { await openNetlist(e.target.value); return back(); }
+    const path = await pickPath({ mode: 'file', start: bb.path || state.graph?.root || '', ext: '.cir,.sp,.spice,.net,.ckt,.asc', title: 'Open a netlist or an LTspice drawing (.asc)' });
+    if (/\.asc$/i.test(path || '')) { back(); return waves.importDrawing(path); }
+    if (!path) return back();
+    await openNetlist(path);
+    back();
   };
   $('bb-add').onclick = () => $('bb-add').parentElement.classList.toggle('open');
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('#bb-toolbar .dropdown')) $('bb-add').parentElement.classList.remove('open'); });
-  $('bb-auto').onclick = () => {
-    if (bb.bench) { if (confirm('Build the bench again from the schematic?')) { snapshot(); openBench(true); } return; }
-    if (bb.path && confirm('Replace the layout with an automatic one?')) { snapshot(); openNetlist(bb.path, bb.circuit, true); }
+  $('bb-style').onchange = (e) => sheet.setStyle(e.target.value);
+  $('bb-auto').onclick = async () => {
+    if (sheet.on) return sheet.arrangeAll();
+    if (bb.bench) { if (await askSure('Build the bench again from the schematic?')) { snapshot(); openBench(true); } return; }
+    if (bb.path && await askSure('Replace the layout with an automatic one?')) { snapshot(); openNetlist(bb.path, bb.circuit, true); }
   };
   $('bb-save').onclick = save;
   $('bb-netlist').onclick = showNetlist;
   $('bb-export').onclick = exportNetlist;
   $('bb-undo').onclick = undo;
   bindLive();
+  sheet.attach({ bb, snapshot, changed, select, remove: removeSelected, undo, engineering, label: partLabel, inspector: refreshInspector, instruments: instrumentBar, dirty: () => { bb.dirty = true; renderStatus(); } });
+  waves.attach({ bb, engineering, root: () => state.graph?.root, dirty: () => { bb.dirty = true; renderStatus(); }, open: (path) => openNetlist(path), sheet: () => { if (!sheet.on) document.querySelector('#view-tabs [data-view="circuit"]').click(); }, resized: () => { if (sheet.on) sheet.fit(); },
+    values: () => Object.fromEntries([...bb.original.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => [m[1], resolveNumber(m[0]) ?? 0])) });
   bb3d.attach({ bb, P, columns, holeXY, holeAt, ledCurrent, snapshot, changed, select, press, move, release: onUp, key: onKey, engineering, bands,
     resolve: resolveNumber, isMcu: (part) => moduleStyle(part).cls === 'mcu', ghost: () => ghost, setGhost: (g) => { ghost = g; },
     dirty: () => { bb.dirty = true; renderStatus(); }, label: (part) => { const l = partLabel(part); return l ? `${part.ref} ${l}` : part.ref; },

@@ -68,7 +68,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 | **Design** | the schematic editor, breadboard, scan and 3-D views, inspector, instruments and analyzer (everything below) |
 | **Monitor** | telemetry of an emulation session as a time plot, scope, bar plot, histogram, spectrum or logic view; live filter expression and filter pipeline; test injection |
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder and limit masks; noise-source hints from the open project |
-| **Firmware RE** | ELF, Intel HEX, UF2 and raw images: summary with facts and findings, sections, symbols, strings, disassembly, hex. See [Firmware RE workspace](#firmware-re-workspace) |
+| **Firmware RE** | ELF (`.elf`, `.out`, `.axf`), TI COFF (`.out`), Intel HEX, UF2 and raw images: summary with facts and findings, sections, symbols, strings, disassembly, hex. See [Firmware RE workspace](#firmware-re-workspace) |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets |
 | **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 397 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
 | **Builder** | the component builder (below) |
@@ -105,6 +105,7 @@ Make a reusable part without writing a model by hand:
 4. **Save part** (Ctrl+S) writes `<id>.json` (the spec) and `<id>.py` (a plant class) to the parts folder
    (`$EMBEDDYN_PARTS_DIR`, else `parts/` in the Studio data folder). The part appears at once under its category
    (default **My parts**) and simulates with the python backend like the built-in plants.
+5. **Add to the schematic** saves the part, places it and shows it there. Its parameters are in the inspector.
 
 Parts can be exported and imported as their `.json` spec.
 
@@ -133,7 +134,8 @@ example and a graded homework.
 | **Disassembly** | every executable section of an ELF, or a raw image with an architecture, through Capstone (first 64 KiB of each section, 2,000 instructions) |
 | **Hex** | the first 512 bytes of the file |
 
-**Formats** are told from the content, not the file name: ELF (`\x7fELF`), UF2 (its block magics), Intel HEX
+**Formats** are told from the content, not the file name: ELF (`\x7fELF`; also called `.out` or `.axf`), TI's older
+COFF (`.out`), UF2 (its block magics), Intel HEX
 (`:`-records), Motorola S-record, PE/COFF; anything else is a raw binary. The **Facts** per format:
 
 - **ELF**: machine, entry address (an odd entry is Thumb code; the code starts one byte lower), what the code was
@@ -141,6 +143,8 @@ example and a graded homework.
   load address → run address with its size in the file and in memory (`.data` is loaded from flash and copied to
   RAM at start-up, `.bss` takes memory but no file space). An ARM ELF is disassembled as Thumb when its entry or
   most of its functions are odd, as every Cortex-M image is.
+- **TI COFF**: the processor, entry address, sections and symbols. ARM code is disassembled; for the C2000, C5000, C6000
+  and MSP430 there is no disassembler here. The C2000 and C5400 count addresses in 16-bit words.
 - **Intel HEX**: records, data bytes and the address ranges the data covers (end exclusive), with any record
   errors (checksums, lengths, extended address records).
 - **UF2**: blocks (valid of declared, invalid), the address range and the family IDs.
@@ -1002,6 +1006,15 @@ wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boa
   the symbol and use **Edit component…** in the inspector to change it later.
   Custom components and their dashed schematic wires are saved in the project
   as drawing metadata.
+* **Menu:** right-click a part, a wire, a group or the empty sheet for what can be done with it: edit, rename,
+  duplicate, delete, properties.
+* **Group:** select parts (drag a box on the empty sheet, or Shift+click) and press **Group** (Ctrl+G). **Close all** draws
+  each group as one box, **Groups** in the toolbar also makes them by block, bus or name.
+* **Many alike:** **Repeat…** (Ctrl+D) makes connected copies of the selected parts, for example 123 of one board. An edit of
+  one copy is made in all of them, unless the copy is set to keep its edits to itself.
+* **Colours:** the legend in the lower left corner names the colour of each kind of box and wire in the drawing. Point at a
+  line for its meaning; **Show all** lists the others too, and a click on **Colours** folds it.
+* **Arrange:** lays the parts out from sources to sinks, and routes the wires around them.
 * **Wire:** drag from an output pin (right side) to an input pin (left side). One
   driver per input; a new wire replaces the old one. Depending on the input, a wire is
   one of three kinds:
@@ -1321,6 +1334,13 @@ replay like the instruments.
 **Overview:** the modules show where each circuit input comes from (for example
 `strobe firmware → electrical.gpio` on an MCU pin). The probe flags show which instances
 read each output, so one board shows the whole electrical side of the co-simulation.
+
+## Circuit view
+
+The **Circuit** tab draws the same circuit as a schematic with standard symbols (IEC or ANSI). Add parts with **＋ Part**, drag
+from pin to pin to wire them, let go on the empty sheet for ground, a supply or a named net. **▶ Run** simulates while you
+draw and shows voltages and the direction of the currents; **Analyze** opens the
+[analyses](../guides/circuit-analysis.md). The list on the left also opens netlists and LTspice drawings (`.asc`).
 
 ## Scan view
 

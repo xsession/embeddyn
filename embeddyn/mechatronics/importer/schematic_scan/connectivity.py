@@ -113,6 +113,10 @@ def _bbox_union(boxes):
     return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
 
 
+def _box_size(b) -> float:
+    return (b[2] - b[0]) * (b[3] - b[1])
+
+
 def _box_distance(a, b) -> float:
     dx = max(b[0] - a[2], a[0] - b[2], 0.0)
     dy = max(b[1] - a[3], a[1] - b[3], 0.0)
@@ -123,6 +127,35 @@ def is_refdes(text: str) -> bool:
     """R12, C3, U5A (a unit of a multi-part symbol), FB100 ... but not a part number such as B5819W."""
     m = REFDES.fullmatch(text)
     return bool(m) and m.group(1) in REFDES_PREFIXES and (not m.group(3) or m.group(1) in UNIT_PREFIXES)
+
+
+def _best_pairs(pairs: list[tuple[float, str, int]]) -> list[tuple[str, int]]:
+    """One text per part, the most parts and then the least total distance (nearest first without scipy)."""
+    try:
+        from scipy.optimize import linear_sum_assignment
+    except ImportError:
+        chosen: dict[str, int] = {}
+        for _, ref, k in sorted(pairs):
+            if ref not in chosen and k not in chosen.values():
+                chosen[ref] = k
+        return list(chosen.items())
+    if not pairs:
+        return []
+    rows, cols = sorted({p[1] for p in pairs}), sorted({p[2] for p in pairs})
+    big = 1e6
+    matrix = [[big] * len(cols) for _ in rows]
+    for d, ref, k in pairs:
+        r, c = rows.index(ref), cols.index(k)
+        matrix[r][c] = min(matrix[r][c], d)
+    return [(rows[r], cols[c]) for r, c in zip(*linear_sum_assignment(matrix)) if matrix[r][c] < big]
+
+
+def _ref_name(text: str) -> str:
+    """The part a designator names: U5A and U5B are units of U5."""
+    m = REFDES.fullmatch(text)
+    if m and m.group(3) and m.group(1) in UNIT_PREFIXES:
+        return m.group(1) + m.group(2)
+    return text.lstrip("#")
 
 
 def is_power(text: str) -> bool:
@@ -141,7 +174,7 @@ def _usable_name(t: Text, raster: bool) -> bool:
 
 def analyse(page: Page, tolerance: float | None = None) -> PageResult:
     tol = tolerance if tolerance is not None else (
-        max(0.6, 1.5 * page.line_width) if page.raster else max(0.3, 0.75 * page.line_width))
+        max(0.6, 1.5 * page.line_width) if page.raster else max(0.5, 0.75 * page.line_width))
     segments = page.segments
     texts = page.texts
     heights = sorted(t.height for t in texts if t.height > 0 and len(t.text) <= 12)
@@ -210,6 +243,9 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
         for points, box in zip(polygons, poly_boxes):
             if box[0] + tol < mx < box[2] - tol and box[1] + tol < my < box[3] - tol and \
                     point_in_polygon(mx, my, points):
+                out = [not within(box, x, y, tol) for x, y in s.ends]
+                if not page.raster and out[0] != out[1]:
+                    continue        # a pin line that starts inside the shape and leaves it (a transistor's circle)
                 # through a closed body (a fuse's centre line): part of the symbol
                 kind[i] = "body"
                 break
@@ -230,6 +266,37 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
             ends.append({segments[j].path for j in bgrid0.near(x, y) if segments[j].distance(x, y)[0] <= tol})
         if ends[0] & ends[1]:
             kind[i] = "body"
+    # the straight side of a triangle drawn line by line (an amplifier, a diode): both its ends are corners where
+    # slanted lines of one drawing start
+    slanted = [i for i in bodies0 if not segments[i].manhattan]
+    sgrid = _Grid(segments, slanted, cell, tol)
+    slants = _Union(len(segments))
+
+    def corners(x, y):
+        return [j for j in sgrid.near(x, y) if any(math.hypot(x - a, y - b) <= 1.5 * tol for a, b in segments[j].ends)]
+    for i in slanted:
+        for x, y in segments[i].ends:
+            for j in corners(x, y):
+                slants.join(i, j)
+    for i in keep:
+        if kind[i] == "wire" and segments[i].length <= 12 * h:
+            a, b = ({slants.find(j) for j in corners(x, y)} for x, y in segments[i].ends)
+            if a & b:
+                kind[i] = "body"
+    # the straight sides of a capsule or a rounded box drawn line by line: two or more equal lines between the same
+    # two arcs
+    sides: dict[tuple, list[int]] = defaultdict(list)
+    for i in keep:
+        if kind[i] != "wire" or segments[i].length <= 2 * h:
+            continue
+        a, b = ({slants.find(j) for j in corners(x, y)} for x, y in segments[i].ends)
+        if a and b and not a & b:
+            sides[(*sorted((min(a), min(b))), segments[i].horizontal, round(segments[i].length))].append(i)
+    for found in sides.values():
+        if len(found) > 1:
+            for i in found:
+                kind[i] = "body"
+    plates: list[int] = []
     for _ in range(3):
         wires = [i for i in keep if kind[i] == "wire"]
         bodies = [i for i in keep if kind[i] == "body"]
@@ -259,6 +326,7 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
                         middle = True
             if middle:
                 kind[i] = "body"
+                plates.append(i)
                 changed = True
         if not changed:
             break
@@ -299,6 +367,17 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
             for j in bgrid.near(x, y):
                 if j != i and segments[j].distance(x, y)[0] <= 1.5 * tol:
                     bunion.join(i, j)
+    # two equal plates facing each other are one capacitor
+    for n, i in enumerate(plates):
+        for j in plates[n + 1:]:
+            a, b = segments[i], segments[j]
+            if a.horizontal != b.horizontal or abs(a.length - b.length) > 0.1 * a.length:
+                continue
+            (along, gap) = (a.x1 + a.x2 - b.x1 - b.x2, a.y1 + a.y2 - b.y1 - b.y2)
+            if not a.horizontal:
+                along, gap = gap, along
+            if abs(along) / 2 <= 0.15 * a.length and tol < abs(gap) / 2 <= 0.6 * a.length:
+                bunion.join(i, j)
     # ink inside a closed body belongs to it
     for points, box in zip(polygons, poly_boxes):
         inside = [i for i in bodies
@@ -371,12 +450,41 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
         contacts = [c for c in contacts if not (tiny(cluster_boxes[c.cluster]) and tiny(group_box[c.net]))]
 
     # one wire meeting one symbol at two points close together (a pin line ending on a line through the body)
+    # (two long lines at right angles are two pins, however close: a shunt regulator's cathode and reference)
+    def two_pins(a: Contact, b: Contact) -> bool:
+        p, q = segments[a.segment], segments[b.segment]
+        return not page.raster and p.manhattan and q.manhattan and p.horizontal != q.horizontal and \
+            min(p.length, q.length) > 1.5 * h and math.hypot(a.x - b.x, a.y - b.y) > 2 * tol
+
     merged: list[Contact] = []
     for c in contacts:
         if not any(m.cluster == c.cluster and m.net == c.net and math.hypot(m.x - c.x, m.y - c.y) < 0.6 * h
-                   for m in merged):
+                   and not two_pins(m, c) for m in merged):
             merged.append(c)
     contacts = merged
+    if not page.raster:
+        by_net: dict[tuple[int, int], list[Contact]] = defaultdict(list)
+        nets_of: dict[int, set[int]] = defaultdict(set)
+        for c in contacts:
+            by_net[(c.cluster, c.net)].append(c)
+            nets_of[c.cluster].add(c.net)
+        drop: set[int] = set()
+        for (cluster, net), found in by_net.items():
+            g = group_box[net]
+            b = cluster_boxes[cluster]
+            if max(g[2] - g[0], g[3] - g[1]) < 0.7 * h and \
+                    (len(nets_of[cluster]) > 1 or max(b[2] - b[0], b[3] - b[1]) < 0.7 * h):
+                drop.update(id(c) for c in found)       # a stroke of the drawing (a light emitting diode's arrows)
+                continue
+            # the same line reaching further into the symbol (a coaxial connector's core) is one pin: the outer end
+            box = cluster_boxes[cluster]
+            mid = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+            found.sort(key=lambda c: -math.hypot(c.x - mid[0], c.y - mid[1]))
+            for n, c in enumerate(found):
+                if any(id(o) not in drop and min(abs(o.x - c.x), abs(o.y - c.y)) <= tol and
+                       box[0] + tol < c.x < box[2] - tol and box[1] + tol < c.y < box[3] - tol for o in found[:n]):
+                    drop.add(id(c))
+        contacts = [c for c in contacts if id(c) not in drop]
 
     result = PageResult(page=page, wire_group=wire_group)
     contacts_by_cluster: dict[int, list[Contact]] = defaultdict(list)
@@ -386,6 +494,43 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
     # --- 5. text roles -------------------------------------------------------------------------------------------
     used: set[int] = set()
     refs = [k for k, t in enumerate(texts) if is_refdes(t.text)]
+
+    def wire_under(t: Text) -> int | None:
+        """The wire a text stands on: it runs along the text and lies under most of it."""
+        best = None
+        probes = [(t.cx, t.y1), (t.cx, t.cy)] if not t.vertical else [(t.x1, t.cy), (t.x0, t.cy), (t.cx, t.cy)]
+        for x, y in probes:
+            for j in wgrid.near(x, y):
+                s = segments[j]
+                if s.horizontal == t.vertical:
+                    continue
+                d, _ = s.distance(x, y)
+                if t.vertical:
+                    overlap = min(t.y1, max(s.y1, s.y2)) - max(t.y0, min(s.y1, s.y2))
+                    span = t.y1 - t.y0
+                else:
+                    overlap = min(t.x1, max(s.x1, s.x2)) - max(t.x0, min(s.x1, s.x2))
+                    span = t.x1 - t.x0
+                if d <= 0.6 * h and overlap >= 0.5 * span and (best is None or d < best[0]):
+                    best = (d, j)
+        return best[1] if best else None
+
+    # a net may be named like a part (A1, D3): on a wire and with no symbol right beside it, it is a label
+    if not page.raster:
+        refs = [k for k in refs if wire_under(texts[k]) is None or
+                min((texts[k].box_distance(cluster_boxes[c]) for c in contacts_by_cluster), default=1e9) <= h]
+        # a part named with letters this list does not know (PMT1): the text right beside a symbol that no known
+        # reference is near
+        for c, items in contacts_by_cluster.items():
+            box = cluster_boxes[c]
+            if len({k.net for k in items}) < 2 or any(texts[k].box_distance(box) <= 2.5 * h for k in refs):
+                continue
+            near = [(t.box_distance(box), k) for k, t in enumerate(texts)
+                    if re.fullmatch(r"[A-Z]{2,5}\d{1,3}", t.text) and not is_power(t.text) and
+                    not (box[0] <= t.cx <= box[2] and box[1] <= t.cy <= box[3]) and wire_under(t) is None]
+            if near and min(near)[0] <= 2 * h:
+                refs.append(min(near)[1])
+    ref_set = set(refs)
 
     # ports: a cluster joining a single net, named by the text inside it (a label flag) or, for a small one, the
     # text next to it (a power or ground symbol); a reference designator close by means a part instead
@@ -454,60 +599,89 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
             assignment[c] = best[1]
     for k in refs:
         used.add(k)
-    for c, k in assignment.items():
+    for c, k in sorted(assignment.items(), key=lambda ck: -_box_size(cluster_boxes[ck[0]])):
         t = texts[k]
-        m = REFDES.fullmatch(t.text)
-        ref = t.text.lstrip("#")
-        if m and m.group(3) and m.group(1) in UNIT_PREFIXES:
-            ref = m.group(1) + m.group(2)
+        ref = _ref_name(t.text)
         symbol = result.symbols.get(ref)
         if symbol is None:
             symbol = result.symbols[ref] = Symbol(ref=ref, ref_text=t, box=cluster_boxes[c])
         symbol.clusters.append(c)
         symbol.box = _bbox_union([symbol.box, cluster_boxes[c]])
-        symbol.contacts.extend(contacts_by_cluster[c])
+        # a loose piece drawn inside the symbol adds no second pin on a net the symbol already has
+        first = cluster_boxes[symbol.clusters[0]]
+        b = cluster_boxes[c]
+        piece = not page.raster and c != symbol.clusters[0] and first[0] <= b[0] and first[1] <= b[1] and \
+            b[2] <= first[2] and b[3] <= first[3]
+        have = {k.net for k in symbol.contacts}
+        symbol.contacts.extend(k for k in contacts_by_cluster[c] if not (piece and k.net in have))
 
-    # values: just below, above or beside the reference
-    # (a word inside the body is a pin name, not the value; a large symbol, e.g. an MCU, has its value at the far
-    # edge of the body, below or above the pins, in line with the reference)
-    for symbol in result.symbols.values():
-        t = symbol.ref_text
-        box = symbol.box
-        best = None
-        far = None
+    # values: just below, above or beside the reference, or across the symbol from it. Every reference is weighed
+    # against every text and the closest pairs win, so a part does not take its neighbour's value.
+    # (a word inside a body is a pin name, not the value; a large symbol, e.g. an MCU, has its value at the far edge
+    # of the body, below or above the pins, in line with the reference)
+    inner = {k for k, v in enumerate(texts) for box in poly_boxes
+             if box[0] + 0.5 * h < v.cx < box[2] - 0.5 * h and box[1] + 0.5 * h < v.cy < box[3] - 0.5 * h}
+    pairs = []
+    for c, r in assignment.items():
+        t, box = texts[r], cluster_boxes[c]
+        ref = _ref_name(t.text)
+        chip = len(result.symbols[ref].contacts) > 4
         for k, v in enumerate(texts):
-            if k in used or is_refdes(v.text) or is_power(v.text):
+            if k in used or k in inner or k in ref_set or is_refdes(v.text) or is_power(v.text) or v.text in "+-~":
+                continue
+            if chip and PIN_NUMBER.fullmatch(v.text):
                 continue
             if box[0] + 0.5 * h < v.cx < box[2] - 0.5 * h and box[1] + 0.5 * h < v.cy < box[3] - 0.5 * h:
                 continue
-            if not t.vertical and not v.vertical and abs(v.x0 - t.x0) <= 2.5 * h:
-                if t.cy < box[1] + h:                       # reference above the body: value at its bottom edge
+            if t.vertical or v.vertical:
+                if t.vertical != v.vertical:
+                    continue
+                line = min(abs(v.y1 - t.y1), abs(v.y0 - t.y0), abs(v.cy - t.cy))
+                after, before = v.x0 - t.x1, t.x0 - v.x1
+                next_to = max(t.y0 - v.y1, v.y0 - t.y1)
+                beside = abs(v.cx - t.cx) <= 0.4 * h and 0 <= next_to <= 1.5 * h
+            else:
+                line = min(abs(v.x0 - t.x0), abs(v.x1 - t.x1), abs(v.cx - t.cx))
+                after, before = v.y0 - t.y1, t.y0 - v.y1
+                next_to = max(v.x0 - t.x1, t.x0 - v.x1)
+                beside = abs(v.cy - t.cy) <= 0.4 * h and 0 <= next_to <= 1.5 * h
+            tall = max(h, t.height)
+            found = []
+            if line <= 2.5 * h:
+                if 0 <= after + 0.3 * tall <= 0.9 * h + 0.3 * tall:
+                    found.append(abs(after) + line)
+                if 0 <= before + 0.3 * tall <= 0.9 * h + 0.3 * tall:
+                    found.append(abs(before) + line + 0.5 * h)
+            if beside:
+                found.append(next_to + 0.5 * h)
+            on_wire = not page.raster and wire_under(v) is not None
+            if on_wire:
+                found = []                  # text on a wire is a net label, unless it stands across the symbol
+            if not t.vertical:
+                # the far edge of the body, or its other side when both stand in line with it
+                if t.cy < box[1] + h:
                     edge, ok = box[3], -1.2 * h <= v.cy - box[3] <= 1.5 * h
-                elif t.cy > box[3] - h:                     # reference below: value at the top edge
+                elif t.cy > box[3] - h:
                     edge, ok = box[1], -1.5 * h <= v.cy - box[1] <= 1.2 * h
                 else:
                     edge, ok = 0.0, False
-                if ok:
-                    d = abs(v.cy - edge) + abs(v.x0 - t.x0)
-                    if far is None or d < far[0]:
-                        far = (d, k)
-            if t.vertical == v.vertical and not t.vertical:
-                below = 0 <= v.y0 - t.y1 + 0.3 * h <= 1.2 * h and abs(v.x0 - t.x0) <= 2.5 * h
-                above = 0 <= t.y0 - v.y1 + 0.3 * h <= 1.2 * h and abs(v.x0 - t.x0) <= 2.5 * h
-                beside = abs(v.cy - t.cy) <= 0.4 * h and 0 <= v.x0 - t.x1 <= 1.5 * h
-            else:
-                below = 0 <= v.x0 - t.x1 + 0.3 * h <= 1.2 * h and abs(v.y1 - t.y1) <= 2.5 * h
-                above = 0 <= t.x0 - v.x1 + 0.3 * h <= 1.2 * h and abs(v.y1 - t.y1) <= 2.5 * h
-                beside = abs(v.cx - t.cx) <= 0.4 * h and 0 <= t.y0 - v.y1 <= 1.5 * h
-            if below or above or beside:
-                d = math.hypot(v.cx - t.cx, v.cy - t.cy) + (0 if below else 0.5 * h)
-                if best is None or d < best[0]:
-                    best = (d, k)
-        if far and (best is None or len(symbol.contacts) > 4):    # a chip: the near words are pin numbers
-            best = far
-        if best:
-            symbol.value = texts[best[1]].text
-            used.add(best[1])
+                middle = abs(v.cx - (box[0] + box[2]) / 2)
+                if ok and not on_wire and (line <= 2.5 * h or middle <= h):
+                    found.append((abs(v.cy - edge) + min(line, middle)) * (0.1 if chip else 1.0))
+                if abs(v.cy - t.cy) <= 0.4 * h:
+                    if t.cx < box[0] and v.cx > box[2]:
+                        side = max(0.0, v.x0 - box[2]) + max(0.0, box[0] - t.x1)
+                    elif t.cx > box[2] and v.cx < box[0]:
+                        side = max(0.0, box[0] - v.x1) + max(0.0, t.x0 - box[2])
+                    else:
+                        side = 1e9
+                    if side <= 2 * h:
+                        found.append(side)
+            if found:
+                pairs.append((min(found), ref, k))
+    for ref, k in _best_pairs(pairs):
+        result.symbols[ref].value = texts[k].text
+        used.add(k)
 
     # pin numbers: short numbers beside the pin line near the body
     all_contacts = [c for s in result.symbols.values() for c in s.contacts]
@@ -521,8 +695,8 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
         ex, ey = c.x + (far[0] - c.x) * reach / length, c.y + (far[1] - c.y) * reach / length
         pin_line = Segment(c.x, c.y, ex, ey)
         for k, t in enumerate(texts):
-            if k in used or not PIN_NUMBER.fullmatch(t.text):
-                continue
+            if k in used or not PIN_NUMBER.fullmatch(t.text) or t.text.upper().startswith("NC"):
+                continue                    # (NC5: a pin that is not connected, so not this one)
             d, foot = pin_line.distance(t.cx, t.cy)
             if d <= 1.25 * h and 0.0 < foot < 1.0:
                 # numbers sit beside the middle of their own pin line: across-distance first, a neighbour's number
@@ -578,35 +752,31 @@ def analyse(page: Page, tolerance: float | None = None) -> PageResult:
             c.pin, c.guessed = str(n), True
             n += 1
 
+    def loose_end(i: int) -> bool:
+        return any(not any(j != i and segments[j].distance(x, y)[0] <= tol for j in wgrid.near(x, y)) and
+                   not any(segments[j].distance(x, y)[0] <= tol for j in bgrid.near(x, y))
+                   for x, y in segments[i].ends)
+
     # net labels: text standing on a wire that runs along it (KiCad, Altium, Eagle place the label's baseline on
     # the wire); a value or title merely near a wire does not count
     for k, t in enumerate(texts):
-        if k in used or not LABEL.fullmatch(t.text) or NUMBER_ONLY.fullmatch(t.text) or is_refdes(t.text) or \
+        if k in used or not LABEL.fullmatch(t.text) or NUMBER_ONLY.fullmatch(t.text) or k in ref_set or \
                 not _usable_name(t, page.raster):
             continue
-        best = None
-        probes = [(t.cx, t.y1), (t.cx, t.cy)] if not t.vertical else [(t.x1, t.cy), (t.x0, t.cy), (t.cx, t.cy)]
-        for x, y in probes:
-            for j in wgrid.near(x, y):
-                s = segments[j]
-                if s.horizontal == t.vertical:
-                    continue
-                d, _ = s.distance(x, y)
-                # the wire under the label covers most of it
-                if t.vertical:
-                    overlap = min(t.y1, max(s.y1, s.y2)) - max(t.y0, min(s.y1, s.y2))
-                    span = t.y1 - t.y0
-                else:
-                    overlap = min(t.x1, max(s.x1, s.x2)) - max(t.x0, min(s.x1, s.x2))
-                    span = t.x1 - t.x0
-                if d <= 0.6 * h and overlap >= 0.5 * span and (best is None or d < best[0]):
-                    best = (d, j)
-        if best:
-            result.labels.setdefault(wire_group[best[1]], []).append(t.text)
+        wire = wire_under(t)
+        if wire is None and not page.raster and is_power(t.text):
+            # a supply drawn as a bare bar at the end of a wire, its name beside the bar
+            wire = min(((t.box_distance(segments[i].bbox()), i) for i in wires
+                        if t.box_distance(segments[i].bbox()) <= 0.6 * h and loose_end(i)), default=(0, None))[1]
+        if wire is not None:
+            result.labels.setdefault(wire_group[wire], []).append(t.text)
             used.add(k)
 
     for c, box in cluster_boxes.items():
         if c in contacts_by_cluster and c not in port_clusters and c not in assignment:
+            if not page.raster and any(o != c and o in assignment and b[0] <= box[0] and b[1] <= box[1] and
+                                       box[2] <= b[2] and box[3] <= b[3] for o, b in cluster_boxes.items()):
+                continue            # a detail inside a symbol that has its name
             result.unnamed_clusters.append((c, box, len(contacts_by_cluster[c])))
     if result.unnamed_clusters:
         result.notes.append(f"page {page.index}: {len(result.unnamed_clusters)} symbol(s) with wires but no "

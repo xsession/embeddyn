@@ -36,6 +36,7 @@ style.textContent = `
 .picker-err { color: var(--err, #e5484d); font-size: 12px; min-height: 14px; }
 .ask-box { width: min(440px, 94vw); height: auto; }
 .ask-box label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.ask-box { max-height: 90vh; overflow: auto; } .ask-more { overflow-wrap: anywhere; font-size: 12px; color: var(--muted); } .ask-box .picker-head > span { white-space: normal; overflow-wrap: anywhere; }
 .ask-box .picker-foot { justify-content: flex-end; }
 `;
 document.head.appendChild(style);
@@ -87,6 +88,41 @@ export function askFields({ title = '', fields = [], ok = 'OK' } = {}) {
 export async function askText({ title = '', label = '', value = '', ok = 'OK' } = {}) {
   const answer = await askFields({ title, fields: [{ label, value }], ok });
   return answer ? answer[0] : null;
+}
+
+/**
+ * Yes or no (a confirm() that also works where the browser's own dialogs are switched off, such as an editor's browser
+ * pane: there confirm() answers "Cancel" without showing anything, and saving or deleting did nothing). True on yes.
+ */
+export function askSure(message, { ok = '', no = 'Cancel' } = {}) {
+  const [question, ...more] = String(message).split('\n').filter((line) => line.trim());
+  const says = [...more].reverse().find((line) => line.endsWith('?')) || question;      // the button names what it does
+  const verb = ok || /^(Discard|Delete|Close|Replace|Overwrite|Write|Save over|Build|Give up)\b/.exec(says)?.[0] || 'Yes';
+  return new Promise((resolve) => {
+    const before = document.activeElement;
+    const done = (answer) => {
+      if (!overlay.isConnected) return;
+      overlay.remove();
+      document.removeEventListener('keydown', keys, true);
+      before?.focus?.();
+      resolve(answer);
+    };
+    const yes = el('button', { class: 'primary', 'data-sure': 'yes', onclick: () => done(true) }, verb);
+    const cancel = el('button', { 'data-sure': 'no', onclick: () => done(false) }, no);
+    const keys = (e) => {                                  // none of the page's shortcuts while it asks
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); done(false); }
+      else if (['Tab', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); (document.activeElement === yes ? cancel : yes).focus(); }
+      else if (!['Enter', ' '].includes(e.key) || !overlay.contains(document.activeElement)) e.preventDefault();
+    };
+    const overlay = el('div', { class: 'picker' }, el('div', { class: 'picker-box ask-box', role: 'alertdialog', 'aria-label': question },
+      el('div', { class: 'picker-head' }, el('span', {}, question)),
+      ...more.map((line) => el('div', { class: 'ask-more' }, line)),
+      el('div', { class: 'picker-foot' }, cancel, yes)));
+    document.body.append(overlay);
+    document.addEventListener('keydown', keys, true);
+    yes.focus();
+  });
 }
 
 /** The project folder of the open project ('' before one is open). */

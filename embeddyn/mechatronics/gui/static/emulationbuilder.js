@@ -4,7 +4,7 @@
 // Controllers as emulation_<id>: Renode launched with it, one pin a signal.
 import { api, state as lab, toast, emit, markDirty } from './store.js';
 import { libraryChoice } from './libraries.js';
-import { pickPath } from './browse.js';
+import { askSure, pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 const put = (el, ...kids) => el.replaceChildren(...kids.filter((k) => k !== null && k !== undefined && k !== false));   // null: nothing
@@ -58,8 +58,8 @@ function build() {
   });
 }
 
-function leave(then) {
-  if (m.dirty && !confirm('Discard the changes to this emulation?')) return;
+async function leave(then) {
+  if (m.dirty && !await askSure('Discard the changes to this emulation?')) return;
   m.dirty = false;
   then();
 }
@@ -95,7 +95,7 @@ function start() {
     h('small', { title: row.file }, row.error || [row.platform, `${row.signals ?? 0} signals`].filter(Boolean).join(' · ')),
     row.library ? h('small', { class: 'be-library' }, row.library) : null,
     row.mine ? h('button', { title: 'Delete this emulation', onclick: async () => {
-      if (!confirm(`Delete the emulation "${row.name}"?\n${row.file}\nProjects that use it will no longer find it.`)) return;
+      if (!await askSure(`Delete the emulation "${row.name}"?\n${row.file}\nProjects that use it will no longer find it.`)) return;
       try { m.info = { ...m.info, ...(await api('emulationmod/delete', { id: row.id })) }; partsChanged(); start(); } catch (error) { toast(error.message, true); }
     } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project: open it and save a copy')));
   $('ee-body').replaceChildren(h('div', { class: 'be-start' },
@@ -170,9 +170,9 @@ function renderLeft() {
     h('datalist', { id: 'ee-platforms' }),
     field('Machine', text(() => d.machine, (v) => { d.machine = v.trim() || 'mcu'; }), 'The machine\'s name in Renode; a .resc of your own says it'),
     field('Firmware', h('span', { class: 'be-row' },
-      text(() => d.firmware, (v) => { d.firmware = v.trim(); }, { placeholder: '.elf, .hex or .bin', class: 'grow' }),
-      browse('Firmware (.elf, .hex, .bin)', 'file', '.elf,.hex,.bin,.ihex', (v) => { d.firmware = v; }, firmwareDir)),
-    'An .elf also lists its variables, to assign'),
+      text(() => d.firmware, (v) => { d.firmware = v.trim(); }, { placeholder: '.elf, .out, .hex or .bin', class: 'grow' }),
+      browse('Firmware (.elf, .out, .axf, .hex, .bin)', 'file', '.elf,.out,.axf,.hex,.bin,.ihex', (v) => { d.firmware = v; }, firmwareDir)),
+    'An ELF file (.elf, .out, .axf) also lists its variables, to assign'),
     /\.bin$/i.test(d.firmware || '') ? field('Load address', text(() => (d.load_address == null ? '' : hex(d.load_address)), (v) => { d.load_address = v.trim() || null; }, { placeholder: '0x08000000' })) : null,
     field('Quantum (s)', h('input', { type: 'number', step: 'any', value: d.quantum ?? 1e-5, oninput: (e) => { if (Number(e.target.value) > 0) { d.quantum = Number(e.target.value); changed(); } } }),
       'How finely Renode and the Lab meet: smaller is more exact and slower'),
@@ -270,7 +270,7 @@ function renderRight() {
       h('div', { class: 'ee-chips' }, ...groups[k].map((item) => h('button', { class: 'ee-chip', title: `${item.model}${['gpio', 'adc', 'uart'].includes(k) ? ' - click to assign' : ''}`, onclick: () => add(item) }, item.name))))),
     h('h3', {}, `Firmware variables (${(p.symbols || []).length})`),
     (p.symbols || []).length ? h('input', { type: 'search', placeholder: 'filter', value: m.filter, oninput: (e) => { m.filter = e.target.value; renderRight(); $('ee-sym-filter')?.focus(); }, id: 'ee-sym-filter' })
-      : h('p', { class: 'note' }, 'An .elf firmware lists its global variables here: click one to assign it.'),
+      : h('p', { class: 'note' }, 'An ELF firmware (.elf, .out, .axf) lists its global variables here: click one to assign it.'),
     h('div', { class: 'ee-symbols' }, ...symbols.slice(0, 300).map((s) => h('button', { class: 'ee-sym-row', title: 'Assign it as a signal (read)', onclick: () => addSymbol(s) },
       h('code', {}, s.name), h('small', {}, `${hex(s.address)} · ${s.size} B`)))));
 }

@@ -14,6 +14,7 @@ A page without text that has pictures is a scanned page: it is rendered (pypdfiu
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -219,13 +220,43 @@ def _inside(w: dict, area: tuple[float, float, float, float], margin: float = 1.
         area[1] - margin <= w["top"] and w["bottom"] <= area[3] + margin
 
 
-def read_assembly(path: Path, render_dir: Path | None = None, dpi: int = 100) -> Assembly:
+def _slanted_words(page) -> list[dict]:
+    """Words written at an angle (a turned part's designator): the page's own word finder gives their letters one by
+    one. Letters that follow each other with the same turn and size, closer than a wide letter, are one word."""
+    words: list[dict] = []
+    last = None
+    for c in page.chars:
+        a, b, _, d = (float(v) for v in c["matrix"][:4])
+        size = math.hypot(a, b) * (float(c.get("size") or 1) if math.hypot(a, b) <= 1.5 else 1.0)
+        if abs(b) < 0.02 * math.hypot(a, b) or not c["text"].strip():
+            last = None
+            continue
+        x, y = (c["x0"] + c["x1"]) / 2, (c["top"] + c["bottom"]) / 2
+        turn = math.atan2(b, a)
+        if last and abs(turn - last[0]) < 0.02 and math.hypot(x - last[1], y - last[2]) < 1.3 * max(size, 1.0):
+            w = words[-1]
+            w["text"] += c["text"]
+            w["x0"], w["x1"] = min(w["x0"], c["x0"]), max(w["x1"], c["x1"])
+            w["top"], w["bottom"] = min(w["top"], c["top"]), max(w["bottom"], c["bottom"])
+        else:
+            words.append({"text": c["text"], "x0": c["x0"], "x1": c["x1"], "top": c["top"], "bottom": c["bottom"]})
+        last = (turn, x, y)
+    return words
+
+
+def read_assembly(path: Path, render_dir: Path | None = None, dpi: int = 100, known: set[str] | None = None,
+                  pages: list[int] | None = None) -> Assembly:
+    """``known``: designators known from elsewhere (the schematic), which count whatever their letters are.
+    ``pages``: the pages to read (1-based), all by default."""
     import pdfplumber
+    known = known or set()
     path = Path(path)
     out = Assembly(path)
     raw_pages: list[tuple[Page, list[dict], list]] = []
     with pdfplumber.open(str(path)) as pdf:
         for number, page in enumerate(pdf.pages, 1):
+            if pages and number not in pages:
+                continue
             info = Page(number, float(page.width), float(page.height))
             words = page.extract_words(keep_blank_chars=False, use_text_flow=False, x_tolerance=1.5)
             if not words and page.images:
@@ -236,7 +267,11 @@ def read_assembly(path: Path, render_dir: Path | None = None, dpi: int = 100) ->
                 info.side = "bottom"
             areas = _tables_ruled(page, out.bom)
             areas += _tables_words(_lines(words), out.bom, areas)
-            drawn = [w for w in words if REF.match(w["text"]) and not any(_inside(w, a) for a in areas)]
+            drawn = [w for w in words if (REF.match(w["text"]) or w["text"] in known) and
+                     not any(_inside(w, a) for a in areas)]
+            have = {w["text"] for w in drawn}
+            drawn += [w for w in _slanted_words(page) if (REF.match(w["text"]) or w["text"] in known) and
+                      w["text"] not in have and not any(_inside(w, a) for a in areas)]
             rects = [(float(r["x0"]), float(r["top"]), float(r["x1"]), float(r["bottom"])) for r in page.rects]
             for curve in list(page.curves) + list(page.lines):
                 pts = curve.get("pts") or []
@@ -249,7 +284,7 @@ def read_assembly(path: Path, render_dir: Path | None = None, dpi: int = 100) ->
     if out.bom:
         listed = set(out.bom)
         for info, drawn, rects in raw_pages:
-            drawn[:] = [w for w in drawn if w["text"] in listed]
+            drawn[:] = [w for w in drawn if w["text"] in listed or w["text"] in known]
     for info, drawn, rects in raw_pages:
         info.refs = [DrawnRef(w["text"], info.index, (w["x0"] + w["x1"]) / 2, (w["top"] + w["bottom"]) / 2,
                               w["bottom"] - w["top"]) for w in drawn]
@@ -272,7 +307,8 @@ def _outline(info: Page, rects: list) -> tuple[tuple[float, float, float, float]
     best = None
     for r in rects:
         w, h = r[2] - r[0], r[3] - r[1]
-        if w < 20 or h < 20 or w * h > 0.92 * page_area:
+        if w < 20 or h < 20 or w * h > 0.92 * page_area or \
+                w > 0.98 * info.width or h > 0.98 * info.height:         # the page's own frame
             continue
         inside = sum(1 for d in refs if r[0] <= d.x <= r[2] and r[1] <= d.top <= r[3])
         if refs and inside < max(1, 0.5 * len(refs)):

@@ -307,7 +307,7 @@ def library_parts(directory: Path | None = None) -> list[dict[str, Any]]:
         units = {p["name"]: p["unit"] for p in spec["inputs"] + spec["outputs"]}
         for port in part["ports"]:
             port["unit"] = units.get(port["name"], port["unit"])
-        part["builder"] = spec["id"]
+        part["builder"] = part["nodeBase"] = spec["id"]
         parts.append(part)
     return parts
 

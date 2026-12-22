@@ -1,5 +1,6 @@
 // embeddyn Lab: component builder. Describe a part (pins, parameters, state equations, output equations), test its
 // step response and save it as a reusable library part (My parts), simulated by the python backend (gui/builder.py).
+import { askSure } from './browse.js';
 import { api, state as lab, toast } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,13 +33,14 @@ async function load() {
 }
 
 function renderList() {
+  $('bd-delete').disabled = !b.parts.some((p) => p.id === b.spec?.id);
   const row = (spec, kind) => `<div class="bd-item ${b.spec && b.spec.id === spec.id && kind === 'part' ? 'sel' : ''}" data-kind="${kind}" data-id="${esc(spec.id)}">
       <span class="bd-dot" style="background:${DOMAIN_COLORS[spec.domain] || '#777'}"></span>
       <span class="bd-name">${esc(spec.name)}<small>${esc(spec.id)} · ${spec.inputs.length} in / ${spec.outputs.length} out${spec.states.length ? ` · ${spec.states.length} states` : ''}</small></span></div>`;
   $('bd-parts').innerHTML = b.parts.map((s) => row(s, 'part')).join('') || '<div class="bd-empty">No saved parts yet.</div>';
   $('bd-templates').innerHTML = b.templates.map((s) => row(s, 'template')).join('');
-  for (const item of document.querySelectorAll('#ws-builder .bd-item')) item.onclick = () => {
-    if (b.dirty && !confirm('Discard the unsaved changes of this part?')) return;
+  for (const item of document.querySelectorAll('#ws-builder .bd-item')) item.onclick = async () => {
+    if (b.dirty && !await askSure('Discard the unsaved changes of this part?')) return;
     const pool = item.dataset.kind === 'part' ? b.parts : b.templates;
     const spec = clone(pool.find((s) => s.id === item.dataset.id));
     if (item.dataset.kind === 'template') spec.id = uniqueId(spec.id);
@@ -137,8 +139,8 @@ function renderTables() {
     changed();
     renderEquations();
   }, 'output', () => ({ name: `out${s.outputs.length + 1}`, unit: '' }));
-  table('bd-params', s.parameters, [{ key: 'name', label: 'Name', mono: true }, { key: 'value', label: 'Value', number: true, width: '110px' },
-    { key: 'unit', label: 'Unit', width: '90px' }], changed, 'parameter', () => ({ name: `p${s.parameters.length + 1}`, value: 1, unit: '' }));
+  table('bd-params', s.parameters, [{ key: 'name', label: 'Name', mono: true }, { key: 'value', label: 'Value', number: true, width: '90px' },
+    { key: 'unit', label: 'Unit', width: '64px' }], changed, 'parameter', () => ({ name: `p${s.parameters.length + 1}`, value: 1, unit: '' }));
   table('bd-states', s.states, [{ key: 'name', label: 'State', mono: true, width: '90px' }, { key: 'initial', label: 'Initial', number: true, width: '80px' },
     { key: 'derivative', label: 'd/dt =', mono: true, placeholder: '(u - x) / tau' }], changed, 'state', () => ({ name: `x${s.states.length + 1}`, initial: 0, derivative: '0' }));
   renderEquations();
@@ -264,17 +266,30 @@ async function save() {
     renderList();
     status('saved', 'ok');
     $('bd-error').textContent = '';
-    toast(`${result.spec.name} saved: drag it from My parts in the Design workspace`);
+    toast(`${result.spec.name} saved: it is in the Design workspace under ${result.spec.category || 'My parts'}`);
+    return true;
   } catch (error) {
     status('error', 'err');
     $('bd-error').textContent = error.message.replace(/^\w+Error: /, '');
   }
 }
 
+async function toSchematic() {
+  if (!lab.graph) return toast('Open or create a project first', true);
+  const known = !b.dirty && b.parts.some((p) => p.id === b.spec.id);
+  if (!known && !await save()) return;
+  try {
+    const { addPart } = await import('./ops.js');
+    const nodes = lab.graph.nodes || [];
+    const node = await addPart(`user_${b.spec.id}`, nodes.length ? Math.min(...nodes.map((n) => n.x)) + 80 : 320, nodes.length ? Math.max(...nodes.map((n) => n.y)) + 160 : 80);
+    document.dispatchEvent(new CustomEvent('catalog:added', { detail: node.id }));
+  } catch (error) { toast(error.message, true); }
+}
+
 async function remove() {
   readIdentity();
   if (!b.parts.some((p) => p.id === b.spec.id)) return toast('This part is not saved', true);
-  if (!confirm(`Delete the part ${b.spec.id} (its .json and .py)?`)) return;
+  if (!await askSure(`Delete the part ${b.spec.id} (its .json and .py)?`)) return;
   try {
     const result = await api('builder/delete', { id: b.spec.id, library: b.parts.find((p) => p.id === b.spec.id).library });
     lab.parts = result.parts;
@@ -304,11 +319,13 @@ function importSpec(file) {
 }
 
 function init() {
-  $('bd-new').onclick = () => { if (!b.dirty || confirm('Discard the unsaved changes?')) edit(blank()); };
+  $('bd-new').onclick = async () => { if (!b.dirty || await askSure('Discard the unsaved changes?')) edit(blank()); };
   $('bd-duplicate').onclick = () => { readIdentity(); const s = clone(b.spec); s.id = uniqueId(`${s.id}_copy`); s.name += ' (copy)'; edit(s); };
   $('bd-delete').onclick = remove;
   $('bd-test').onclick = runTest;
   $('bd-save').onclick = save;
+  $('bd-schematic').onclick = toSchematic;
+  $('bd-import-button').onclick = () => $('bd-import').click();
   $('bd-export').onclick = exportSpec;
   $('bd-import').onchange = (e) => { if (e.target.files[0]) importSpec(e.target.files[0]); e.target.value = ''; };
   for (const key of ['id', 'name', 'category', 'domain', 'icon', 'description']) $(`bd-${key}`).oninput = () => { readIdentity(); changed(); renderList(); };
@@ -323,7 +340,7 @@ function init() {
     const node = e.detail;
     try {
       if (!b.loaded) await load();
-      if (b.dirty && !confirm('Discard the unsaved changes of this part?')) return;
+      if (b.dirty && !await askSure('Discard the unsaved changes of this part?')) return;
       const own = String(node.part || '').startsWith('user_') && b.parts.find((s) => `user_${s.id}` === node.part);
       if (own) { edit(clone(own), false); renderList(); toast(`${own.name}: edit, test and save`); return; }
       edit(fromNode(node));

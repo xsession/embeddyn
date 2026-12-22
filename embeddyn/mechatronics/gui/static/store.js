@@ -88,8 +88,43 @@ function renderLog({ text, level }) {
 for (const entry of consoleLines) renderLog(entry);
 on('log-entry', renderLog);
 
+let holding = 0, changedMeanwhile = false;
+/** Many edits as one: the drawing follows once, after `work`. */
+export function batch(work) {
+  holding++;
+  try { return work(); } finally {
+    holding--;
+    if (!holding && changedMeanwhile) { changedMeanwhile = false; markDirty(); }
+  }
+}
+
+// -- undo of the schematic: the graph as it was after each edit ------------------------------------------------------
+const history = workspace?.history ?? { undo: [], redo: [], now: '' }, DEEP = 40;
+/** The next change belongs to the last one (the copies that follow an edit): one step back undoes both. */
+export function amend(work) { history.amend = true; try { return work(); } finally { history.amend = false; } }
+on('graph-loaded', () => { if (windowView) return; Object.assign(history, { undo: [], redo: [], now: state.graph ? JSON.stringify(state.graph) : '' }); });
+on('graph-changed', () => {
+  if (windowView || !state.graph || history.moving) return;
+  const now = JSON.stringify(state.graph);
+  if (now === history.now) return;
+  if (!history.amend && history.now) { history.undo.push(history.now); if (history.undo.length > DEEP) history.undo.shift(); history.redo = []; }
+  history.now = now;
+});
+export function stepBack(forward = false) {
+  const [from, to] = forward ? [history.redo, history.undo] : [history.undo, history.redo];
+  if (!from.length) return toast(forward ? 'Nothing to do again' : 'Nothing to undo');
+  to.push(history.now);
+  history.now = from.pop();
+  state.graph = JSON.parse(history.now);
+  state.selection = null;
+  history.moving = true;
+  try { markDirty(); } finally { history.moving = false; }
+  emit('selection');
+}
+
 export function markDirty() {
   state.dirty = true;
+  if (holding) { changedMeanwhile = true; return; }
   emit('graph-changed');
 }
 

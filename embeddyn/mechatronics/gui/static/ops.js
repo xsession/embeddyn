@@ -1,5 +1,5 @@
 // Graph editing operations: add/delete nodes, connect/disconnect pins, refresh ports.
-import { api, emit, findNode, markDirty, state, toast } from './store.js';
+import { api, batch, emit, findNode, markDirty, state, toast } from './store.js';
 
 let wireCounter = 1;
 const newWireId = () => {
@@ -260,6 +260,33 @@ export function connect(a, b) {
   state.graph.wires.push(wire);
   state.selection = { type: 'wire', id: wire.id };
   markDirty();
+}
+
+/** Many connections [[a, b]] as one edit; how many were made. */
+export async function connectMany(pairs) {
+  const count = () => state.graph.wires.length, port = (end) => findNode(end.node)?.ports.find((p) => p.name === end.port);
+  const events = [];
+  let made = 0;
+  batch(() => {
+    for (const [a, b] of pairs) {
+      const pa = port(a), pb = port(b);
+      if (!pa || !pb) continue;
+      if (pa.kind === 'event' && pb.kind === 'event') { events.push(pa.direction === 'out' ? [a, b] : [b, a]); continue; }
+      const before = new Set(state.graph.wires);
+      connect(a, b);
+      if (state.graph.wires.some((w) => !before.has(w)) || count() > before.size) made++;
+    }
+  });
+  for (const [src, dst] of events) {                       // the pins of a bus: options first, then the bus nodes once
+    const from = findNode(src.node), to = findNode(dst.node), out = port(src), into = port(dst);
+    if (src.port.startsWith('uart:') || dst.port.startsWith('uart:')) continue;
+    const topic = out.signal || into.signal || `${from.id}.${out.event || 'tx'}`;
+    if (from.kind !== 'bus') { setEvent(from, out, topic); out.signal = topic; }
+    if (to.kind !== 'bus') { setEvent(to, into, topic, into.name.startsWith('can:rx') ? null : into.signal); into.signal = topic; }
+    made++;
+  }
+  if (events.length) await regraph();
+  return made;
 }
 
 // Re-derive the ports of an instance after its spec changed; keep wires whose pins remain.

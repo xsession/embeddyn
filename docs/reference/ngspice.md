@@ -182,6 +182,14 @@ bridge or the averaged mock elsewhere.
 The simulation tests in `tests/mechatronics/test_ngspice_shared.py` run when
 the library is found and are skipped otherwise.
 
+## Analyses without the loop
+
+To study a circuit on its own (transient, AC, DC, noise, transfer, operating point, steps, tolerances, measurements),
+open it in the Lab's **Circuit** view and press **Analyze**: see [Analyze a circuit](../guides/circuit-analysis.md).
+
+A script can do the same from a KiCad or scanned netlist with `importer/spice_deck.py`: resistors, capacitors and inductors
+come from their values, every other part needs a model or has to be left out, and a part with neither is an error.
+
 ## Limits
 
 * libngspice holds global state: **one instance per process**. A second

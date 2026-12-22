@@ -468,6 +468,16 @@ def state_machine_part(path: Path) -> dict[str, Any]:
     return part
 
 
+def _why_missing(part_id: str) -> str:
+    """Why a part cannot be placed: an emulation with an error in it is not in the library."""
+    if part_id.startswith(EMULATION_PART):
+        from ..boardkit import emulations
+        for row in emulations.listing():
+            if EMULATION_PART + row["id"] == part_id and row.get("error"):
+                return f"{row['name']} cannot be used yet: {row['error']}"
+    return f"there is no part {part_id!r} in the library"
+
+
 def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, signals: dict[str, Any] | None = None) -> dict[str, Any]:
     """A schematic node for `part_id` named `node_id`, plus the signals it creates.
 
@@ -482,7 +492,7 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
     else:
         parts = {part["id"]: part for part in part_library()}
         if part_id not in parts:
-            raise KeyError(part_id)
+            raise LookupError(_why_missing(part_id))
         part = parts[part_id]
     new_signals: dict[str, Any] = {}
     node: dict[str, Any] = {"id": node_id, "kind": part["kind"], "part": part_id, "label": node_id,

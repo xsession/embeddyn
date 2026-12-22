@@ -148,6 +148,11 @@ def save(raw: dict[str, Any], files: dict[str, Path] | None = None, folder: Path
     temporary = folder / (spec.FILE + ".new")
     temporary.write_text(spec.dump(raw), encoding="utf-8")
     os.replace(temporary, folder / spec.FILE)
+    from . import spice                                    # the circuit beside it, for electrical and thermal simulations
+    try:
+        (folder / f"{board_id}.cir").write_text(spice.circuit(raw)["netlist"], encoding="utf-8")
+    except spec.BoardError:                                # the editor says what is wrong with it; the board itself is fine
+        (folder / f"{board_id}.cir").unlink(missing_ok=True)
     return folder, load(folder)
 
 

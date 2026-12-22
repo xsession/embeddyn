@@ -255,7 +255,7 @@ def _slab(panel: dict[str, Any], width: float, height: float) -> list[Prim]:
     color, outline = panel.get("color") or "#12513c", panel.get("outline")
     if not outline or len(outline) < 3:
         return [{"t": "box", "s": [width, THICK, height], "p": [0, THICK / 2, 0], "c": color, "board": True}]
-    out, strips = [], 32
+    out, strips = [], min(160, max(32, round(height / 0.5)))      # fine enough that a round edge looks round
     for k in range(strips):
         y = (k + 0.5) * height / strips
         cuts = sorted(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in zip(outline, outline[1:] + outline[:1]) if (a[1] <= y) != (b[1] <= y))

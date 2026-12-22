@@ -17,6 +17,7 @@ projects: ``$ROUTECORE_HOME``, else ``~/.local/share/embeddyn/routecore``.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -205,6 +206,14 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
             "components": components, "wires": wires}
 
 
+def wire_awg(specs: dict[str, Any]) -> float | None:
+    """The size of a wire as an AWG number; a metric one (mm²) by its copper area."""
+    if specs.get("awg") is not None:
+        return float(specs["awg"])
+    area = specs.get("crossSectionMm2")
+    return round(36 - 39 * math.log(math.sqrt(4 * float(area) / math.pi) / 0.127, 92)) if area else None
+
+
 class HarnessStudio:
     """One RouteCore process, started on demand."""
 
@@ -376,7 +385,7 @@ class HarnessStudio:
             awg = [(c.get("specs") or {}) for c in contacts]
             lo = min((a.get("awgMin") or 99 for a in awg), default=None)      # AWG numbers: bigger is thinner
             hi = max((a.get("awgMax") or 0 for a in awg), default=None)
-            fit = [w for w in wires if lo is None or not awg or hi <= (w.get("specs") or {}).get("awg", 0) <= lo]
+            fit = [w for w in wires if lo is None or not awg or ((size := wire_awg(w.get("specs") or {})) is not None and hi <= size <= lo)]
             rows.append({**connector, "header": header, "mates": mates, "contacts": contacts, "wires": fit,
                          "known": header is not None})
         return {"connectors": rows, "running": self.running(), "url": self.url}

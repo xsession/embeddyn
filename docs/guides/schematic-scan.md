@@ -19,6 +19,15 @@ Several input files are the pages of one design: nets with the same name (power 
 join across them. `--pages 2-5` picks PDF pages. `--reference my.net` scores the result against a known netlist
 (precision and recall of pin-to-pin connections, identical nets, matching values).
 
+**Assembly drawings** (the PDF that shows each designator where the part sits) can be given together with the
+schematic. Their pages are recognised by their content and not read for nets: they give every part its board side
+and its place, and parts that appear in only one of the two are listed in the notes. An assembly drawing alone gives
+the list of parts and their places, but no values or connections.
+
+```bash
+python -m embeddyn.mechatronics.importer.schematic_scan schematic.pdf assembly.pdf --out scan/
+```
+
 In the Lab (`python -m embeddyn mechatronics gui`) the **Scan** tab does the same: drop the PDF or pictures on
 it, check the overlay, click parts and nets to find them on the page, then **Import & open** turns the netlist
 into an emulated board project (see [the Lab reference](../reference/lab.md#scan-view)).
@@ -48,7 +57,8 @@ page points, and one analysis turns them into a netlist.
 
 * **Vector PDFs** (exported by an EDA tool): `mutool draw -F trace` gives every path with its transform,
   `mutool draw -F stext` every character with its position. KiCad draws text with strokes and puts an invisible
-  copy of the text on top; the strokes under a word are dropped.
+  copy of the text on top; the strokes under a word are dropped. A PDF whose text is drawn as outlines only is
+  rendered and read like a picture.
 * **Pictures and scanned pages**: black and white by Otsu's threshold (coloured ink counts as ink); OCR with
   tesseract on the page, on a copy with the long lines removed and on a thinned copy (bold stroke fonts), upright
   and turned for vertical text, keeping the most confident reading; horizontal and vertical strokes by

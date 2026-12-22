@@ -34,9 +34,12 @@ class McuPin:
     port: str        # "A"
     number: int
     through: list[str] = field(default_factory=list)   # series parts between the device and the MCU
+    family: str = ""
 
     @property
     def gpio(self) -> str:
+        if self.family == "mspm0":
+            return "iomux"                          # it drives and reads every pin: PA0-31 = 0-31, PB0 = 32 ...
         return f"gpioPort{self.port}"
 
 
@@ -124,7 +127,8 @@ def match_part(component: Component, library: list[dict[str, Any]]) -> dict[str,
 
 def _parse_value(text: str) -> float | None:
     """'10k' -> 10000, '4u7' -> 4.7e-6, '16MHz' -> 16e6, '2k2' -> 2200."""
-    text = text.strip().replace("Ω", "").replace("ohm", "")
+    text = text.strip().replace("Ω", "")
+    text = re.sub(r"\s*ohms?$", "", text, flags=re.I)
     m = re.match(r"^(\d+(?:\.\d+)?)\s*([pnuµmkKMG]?)(\d*)\s*(?:Hz|H|F|R)?$", text)
     if not m:
         m2 = re.match(r"^(\d+)([RkKM])(\d+)$", text)
@@ -177,8 +181,11 @@ class Resolver:
             if node.ref == self.plan.mcu_ref:
                 m = MCU_PIN_RE.match(node.pin_name or "")
                 if m:
-                    return McuPin(name=f"P{m.group(1)}{int(m.group(2))}", port=m.group(1), number=int(m.group(2)),
-                                  through=list(through))
+                    number = int(m.group(2))
+                    if self.plan.family == "mspm0":
+                        number += 32 * (ord(m.group(1)) - ord("A"))
+                    return McuPin(name=f"P{m.group(1)}{int(m.group(2))}", port=m.group(1), number=number,
+                                  through=list(through), family=self.plan.family)
         if depth == 0 or self.is_supply(net) or self.is_ground(net):
             return None
         for node in net.nodes:
@@ -320,7 +327,13 @@ class Resolver:
                 self._led_channel(ref, color, pins.get(pin_name), common, common_is_anode)
         else:
             anode, cathode = pins.get(entry.get("anode", "A")), pins.get(entry.get("cathode", "K"))
-            color = re.sub(r"[^a-z]", "", component.value.lower()) or "led"
+            color = entry.get("color") or re.sub(r"[^a-z]", "", component.value.lower()) or "led"
+            nets = list(self.netlist.nets_of(ref).values())
+            if anode is None and cathode is None and len(nets) == 2:
+                # pins without names (a scanned drawing): the supply side is the anode, the ground side the cathode
+                anode, cathode = nets
+                if self.is_ground(anode) or self.is_supply(cathode):
+                    anode, cathode = cathode, anode
             if self.is_supply(anode):
                 self._led_channel(ref, color, cathode, anode, True)
             elif self.is_ground(cathode):

@@ -39,6 +39,12 @@ async function addFiles(files) {
   sc.uploads = await Promise.all(accepted.map(readFile));
   $('sc-files').textContent = sc.uploads.map((u) => u.name).join(', ');
   $('sc-files').title = 'These files are sent to the Lab server and scanned';
+  if (sc.mode === 'board' && sc.uploads.some((u) => /\.pdf$/i.test(u.name))) {
+    // a PDF is a drawing, not a photo: a schematic or an assembly drawing
+    $('sc-mode').value = 'drawing';
+    setMode('drawing');
+    toast('PDF files are drawings: switched from photos to the drawing scan');
+  }
   if (sc.mode === 'files') {
     const fields = { gerbers: [], drill: [], pos: [], ipc: [], pdf: [] };
     for (const u of sc.uploads) fields[fileKind(u.name)].push(u.name);
@@ -64,7 +70,7 @@ function setMode(mode) {
     ? 'Photos of the board: the top side, the bottom side, then close-ups (in that order)'
     : mode === 'files'
       ? 'Manufacturing files: Gerbers (or their .zip), drill, pick-and-place, IPC-356, assembly PDF'
-      : 'A PDF (vector or scanned) or pictures of the schematic; several files are the pages of one design';
+      : 'A PDF (vector or scanned) or pictures of the schematic; several files are the pages of one design. Add the assembly drawing PDF to get each part\'s side and place';
 }
 
 async function runBoard() {
@@ -92,7 +98,7 @@ async function runBoard() {
     status(`${r.parts.length} parts (${marked} with a marking), ${r.nets.length} nets, ${r.board_mm.join(' x ')} mm in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
     log(`board photos: ${r.parts.length} parts, ${r.nets.length} nets → ${r.netlist}`, 'ok');
     for (const c of r.closeups || []) log(`close-up ${c.photo.split('/').pop()}: ${c.placed ? `placed, ${c.markings} markings` : (c.note || 'not placed')}`, c.placed ? '' : 'warn');
-    if (!$('sc-title').value) $('sc-title').value = r.out.split('/').pop();
+    nameAfter(r.out);
     render();
     requestAnimationFrame(fitPage);
   } catch (error) {
@@ -122,7 +128,7 @@ async function runFiles() {
     const r = sc.result;
     status(`${r.parts.length} parts, ${r.nets.length} nets (${r.net_source}) in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     log(`board files: ${r.parts.length} parts, ${r.nets.length} nets → ${r.netlist}`, 'ok');
-    if (!$('sc-title').value) $('sc-title').value = r.out.split('/').pop();
+    nameAfter(r.out);
     render();
     requestAnimationFrame(fitPage);
   } catch (error) {
@@ -153,13 +159,20 @@ async function runScan() {
     const r = sc.result;
     status(`${r.parts.length} parts, ${r.nets.length} nets from ${r.pages.length} page(s) in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     log(`schematic scan: ${r.parts.length} parts, ${r.nets.length} nets → ${r.netlist}`, 'ok');
-    if (!$('sc-title').value) $('sc-title').value = r.out.split('/').pop();
+    nameAfter(r.out);
     render();
     requestAnimationFrame(fitPage);
   } catch (error) {
     status('');
     toast(error.message, true); log(error.message, 'err');
   } finally { button.disabled = false; }
+}
+
+// the board is called after the folder of its scan until a name is typed
+function nameAfter(out) {
+  const field = $('sc-title');
+  if (field.value && field.value !== sc.named) return;
+  field.value = sc.named = out.split(/[\\/]/).pop();
 }
 
 function status(text) { $('sc-status').textContent = text; }
@@ -217,6 +230,8 @@ function drawMarks() {
   };
   if (sel.kind === 'part') {
     const box = r.boxes[sel.ref];
+    const place = r.places?.[sel.ref];
+    if (place && place[0] === sc.page) mark('circle', { cx: place[1], cy: place[2], r: Math.max(6, place[3]), class: 'sc-hit' });
     if (box && box[0] === sc.page) {
       const pad = 3;
       mark('rect', { x: box[1] - pad, y: box[2] - pad, width: box[3] - box[1] + 2 * pad, height: box[4] - box[2] + 2 * pad, class: 'sc-hit' });
@@ -283,12 +298,15 @@ function renderLists() {
       if (query && !`${part.ref} ${part.value} ${part.package || ''} ${part.marking || ''}`.toLowerCase().includes(query)) continue;
       const row = document.createElement('div');
       row.className = 'sc-row' + (sc.selected?.kind === 'part' && sc.selected.ref === part.ref ? ' sel' : '');
-      const where = r.mode === 'board' || r.mode === 'board-files' ? esc(part.package || part.kind || '') : `p${part.page ?? '?'}`;
+      const where = r.mode === 'board' || r.mode === 'board-files' ? esc(part.package || part.kind || '') : [part.page ? `p${part.page}` : '', part.side].filter(Boolean).join(' · ') || '?';
       row.innerHTML = `<b>${esc(part.ref)}</b><span>${esc(part.value) || '<i class="small">no value</i>'}</span><span class="small">${part.pins} pins · ${where}</span>`;
       row.onclick = () => {
         sc.selected = { kind: 'part', ref: part.ref };
         const box = r.boxes[part.ref];
-        if (box) centreOn(box[0], (box[1] + box[3]) / 2, (box[2] + box[4]) / 2);
+        // on an assembly drawing stay with the drawings: the part's place on the board
+        const place = r.places?.[part.ref];
+        if (place && (!box || Object.values(r.places).some((p) => p[0] === sc.page))) centreOn(place[0], place[1], place[2]);
+        else if (box) centreOn(box[0], (box[1] + box[3]) / 2, (box[2] + box[4]) / 2);
         drawMarks(); renderLists(); renderPart();
       };
       list.appendChild(row);

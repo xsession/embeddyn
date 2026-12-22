@@ -171,7 +171,7 @@ def test_saved_boards_are_dev_boards_of_the_lab(tree):
     program = tree / "app.elf"
     program.write_bytes(b"\x7fELF")
     folder, built = library.save({**board({"id": "ok", "kind": "led", "pin": "PA5"}), "firmware": "app.elf"}, {"app.elf": program})
-    assert sorted(p.name for p in folder.iterdir()) == ["app.elf", "board.yaml", "demo.repl", "demo.resc"]
+    assert sorted(p.name for p in folder.iterdir()) == ["app.elf", "board.yaml", "demo.cir", "demo.repl", "demo.resc"]
     assert "LoadPlatformDescription @platforms/cpus/st/stm32f405.repl" in (folder / "demo.resc").read_text()
     assert spec.read(folder)["parts"][0]["pin"] == "PA5"
     assert library.find("demo").image == folder / "app.elf" and devboards.board("demo").id == "demo"
@@ -358,3 +358,79 @@ def test_pins_and_program_of_the_c2000(tree):
     assert chip.load_command("app.out") == "cpu LoadTIProgram $bin" and chip.pin("GPIO23") == ("gpio", 23)
     assert chips.analog_input(chip, "ADCINB2") == ("analog", 18) and chips.analog_input(chip, "C1") == ("analog", 33)
     assert chips.analog_input(chips.Chip("cpus/ti/tms320f28069", {"adc": "TIC2000.C2000_ADC"}), "ADCINB2") == ("adc", 10)
+
+
+def test_board_edge_round_rounded_and_own_outline(tmp_path):
+    from embeddyn.mechatronics.boardkit import solid, spec
+    base = {"id": "head", "name": "Sensor head", "size": [40, 40], "parts": []}
+    assert spec.outline(base) is None and "outline" not in spec.plain(base)
+    ring = spec.plain({**base, "shape": "round"})["outline"]
+    assert all(abs(((x - 20) ** 2 + (y - 20) ** 2) ** 0.5 - 20) < 0.01 for x, y in ring)
+    soft = spec.outline({**base, "shape": "rounded", "corner": 5})
+    assert min(x for x, _ in soft) == 0 and max(y for _, y in soft) == 40 and [0, 0] not in soft
+    assert spec.outline({**base, "outline": [[0, 0], [40, 0], [20, 40]]}) == [[0, 0], [40, 0], [20, 40]]
+    for wrong in ({"shape": "star"}, {"outline": [[0, 0], [1, 1]]}, {"outline": [[0, 0], "x", 3]}):
+        with pytest.raises(spec.BoardError):
+            spec.outline({**base, **wrong})
+    # the 3-D board has the shape too: nothing in its corners
+    slab = [p for p in solid.model(spec.plain({**base, "shape": "round"}))["shape"] if p.get("board")]
+    assert min(p["s"][0] for p in slab) < 15 < 39 < max(p["s"][0] for p in slab)
+    # kept by the board's file
+    (tmp_path / spec.FILE).write_text(spec.dump({**base, "shape": "rounded", "corner": 5}), encoding="utf-8")
+    again = spec.read(tmp_path)
+    assert (again["shape"], again["corner"]) == ("rounded", 5)
+
+
+SPICE_BOARD = {"id": "warm", "name": "Warm", "mcu": "STM32F411CE", "size": [60, 40], "shape": "round", "spice": {"mcu_ma": 30}, "parts": [
+    {"id": "led1", "kind": "led", "pin": "PC13", "active_low": True, "spice": {"ohm": 220, "rth": 200}},
+    {"id": "led2", "kind": "led", "pin": "PB0", "color": "blue"},
+    {"id": "button1", "kind": "button", "pin": "PB1"},
+    {"id": "relay1", "kind": "relay", "pin": "PB13"},
+    {"id": "sensor1", "kind": "sensor", "chip": "BME280", "pins": {"bus": "i2c1"}, "spice": {"current_ma": 2, "rth": 100}},
+    {"id": "heater1", "kind": "led", "pin": "PB5",
+     "spice": {"model": "* maker's file\n.subckt HEAT in\n+ ret tj\nR1 in ret 100\n.ends", "nodes": {"in": "pin", "ret": "gnd"}, "rth": 50}}]}
+
+
+def test_spice_circuit_of_a_board():
+    from embeddyn.mechatronics.boardkit import spice
+    made = spice.circuit(SPICE_BOARD)
+    text = made["netlist"]
+    assert made["notes"] == [] and "maker's" not in text and "Xheater1 heater1_1 heater1_2 t_heater1 heat" in text
+    assert "Vlevel_pc13 level_pc13 0 0" in text and "Vlevel_pb0 level_pb0 0 1" in text      # each lit
+    rows = {row["id"]: row for row in made["parts"]}
+    assert rows["sensor1"]["estimated"] == [] and "rth" in rows["led2"]["estimated"] and rows["heater1"]["own"]
+    # a part that cannot be simulated is named and leaves the others alone
+    bad = {**SPICE_BOARD, "parts": [*SPICE_BOARD["parts"], {"id": "q", "kind": "relay", "pin": "PA1", "spice": {"model": ".subckt A x y\nR1 x y 1\n.ends"}}]}
+    notes = spice.circuit(bad)["notes"]
+    assert len(notes) == 1 and "port x" in notes[0]
+
+
+@pytest.mark.parametrize("text", [
+    ".control\nshell touch /tmp/x\n.endc", ".include /etc/passwd", ".lib 'x' tt", ".subckt a b\nA1 b m\n.ends",
+    ".subckt a b c\n.model p d_process(process_file=\"/bin/sh\")\n.ends", "R1 a b 1", ".subckt a b\nR1 b 0 1", ".ends", "* nothing"])
+def test_spice_model_of_a_shared_board_cannot_run_or_read_anything(text):
+    from embeddyn.mechatronics.boardkit import spice
+    with pytest.raises(spec.BoardError):
+        spice.read_model(text)
+    assert spice.read_model("*# shell ls\n.model D1 D(Is=1e-14)")[0] == [".model D1 D(Is=1e-14)"]
+
+
+def test_spice_heat_of_a_board():
+    from embeddyn.mechatronics.adapters.ngspice_shared import NgspiceError, find_library
+    from embeddyn.mechatronics.boardkit import spice
+    try:
+        find_library()
+    except NgspiceError:
+        pytest.skip("no libngspice")
+    done = spice.solve(SPICE_BOARD)
+    assert done["error"] == ""
+    rows = {row["id"]: row for row in done["parts"]}
+    # all that is supplied becomes heat, and all of it leaves through the board
+    total = sum(row["mw"] for row in rows.values())
+    assert total == pytest.approx(3.3 * done["supply_ma"] + 5 * done["supply5_ma"], rel=1e-3)
+    area = 3.14159 * 30 * 20 * 1e-6
+    assert done["board_celsius"] == pytest.approx(25 + total / 1000 / (2 * spice.AIR * area), rel=0.01)
+    assert rows["heater1"]["mw"] == pytest.approx((3.3 / 140) ** 2 * 100 * 1000, rel=0.01)
+    assert rows["heater1"]["celsius"] == pytest.approx(done["board_celsius"] + rows["heater1"]["mw"] * 0.05, abs=0.05)
+    assert rows["sensor1"]["mw"] == pytest.approx(6.6, rel=0.01)
+    assert "error" in done and spice.solve({**SPICE_BOARD, "spice": {"ambient": 60}})["board_celsius"] > 60

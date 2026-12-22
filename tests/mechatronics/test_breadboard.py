@@ -68,6 +68,7 @@ R9 x y 1
 
 def test_parse_value():
     assert parse_value("4.7k") == pytest.approx(4700)
+    assert [parse_value(t) for t in ("4k7", "2n2", "0R1", "1meg5")] == pytest.approx([4700, 2.2e-9, 0.1, 1.5e6])
     assert parse_value("1meg") == pytest.approx(1e6)
     assert parse_value("22u") == pytest.approx(22e-6)
     assert parse_value("{rled}") is None

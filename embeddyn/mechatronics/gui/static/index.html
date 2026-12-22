@@ -106,10 +106,13 @@
     <nav class="tabs" id="view-tabs">
       <button data-view="schematic" class="active">Schematic</button>
       <button data-view="breadboard" title="Circuits as breadboard prototypes">Breadboard</button>
+      <button data-view="circuit" title="The electronic circuit with standard symbols and wires: draw it, run it, watch voltages and currents">Circuit</button>
       <button data-view="scan" title="Read a printed schematic (PDF, PNG, JPEG) into a netlist and import it as a board">Scan</button>
       <button data-view="scene" title="The project in 3-D: its boards, breadboard and instruments on the bench; the mechanism, when the project has one">3-D view</button>
       <button data-view="split">Split</button>
       <span class="spacer"></span>
+      <button id="sch-undo" title="Undo (Ctrl+Z)">↶</button><button id="sch-redo" title="Do it again (Ctrl+Y)">↷</button>
+      <button id="sch-wide" title="The drawing over the whole window, without the panels (W)">⛶</button>
       <span class="sch-tools" title="Large drawings: gather parts in groups that close to one box">
         <select id="sch-cluster" title="Group parts by the system block they come from, the bus they are on or their names">
           <option value="auto">Groups: auto</option><option value="block">Groups: by block</option>
@@ -119,6 +122,7 @@
         <button id="sch-expand" title="Open every group">Open all</button>
         <button id="sch-arrange" title="Lay the drawing out again: each group from sources to sinks, groups in rows">Arrange</button>
         <button id="sch-group" title="Make a group of the selected parts (Ctrl+G). Select with a box on the empty sheet or Shift/Ctrl+click">Group</button>
+        <button id="sch-repeat" title="Make many connected copies of the selected parts (Ctrl+D)">Repeat…</button>
         <button id="sch-ungroup" title="Take the selected hand-made groups apart (Ctrl+Shift+G)">Ungroup</button>
         <select id="sch-wires" title="How wires are drawn">
           <option value="square">Wires: square</option><option value="curved">Wires: curved</option>
@@ -134,7 +138,8 @@
           <select id="bb-circuit" title="Circuit (ngspice instance) to show"></select>
           <div class="dropdown"><button id="bb-add" title="Add a part to the board">＋ Part ▾</button><div class="menu" id="bb-palette"></div></div>
           <button id="bb-undo" title="Undo (Ctrl+Z)">↶</button>
-          <button id="bb-auto" title="Lay the circuit out again automatically">Auto-layout</button>
+          <button id="bb-auto" title="Lay the circuit out again automatically: every part gets a place and the wires are led again">Auto-layout</button>
+          <select id="bb-style" title="Resistor symbols"><option value="iec">Symbols: IEC</option><option value="ansi">Symbols: ANSI</option></select>
           <button id="bb-netlist" title="Show the netlist the board makes">Netlist…</button>
           <button id="bb-save" title="Save the layout next to the netlist">Save layout</button>
           <button id="bb-export" title="Write the board back as a SPICE netlist">Export .cir</button>
@@ -144,6 +149,7 @@
           <button id="bb-pause" style="display:none" title="Pause (Space in 3-D)">❚❚</button>
           <select id="bb-rate" style="display:none" title="How fast the circuit's time runs"></select>
           <select id="bb-mode" style="display:none" title="What the colours in 3-D show"><option value="normal">Wire colours</option><option value="voltage">Voltage</option><option value="current">Current</option><option value="logic">Logic levels</option></select>
+          <button id="bb-analyze" title="Analyses as in LTspice: transient, AC, DC, noise, steps, tolerances, measurements and waveforms">Analyze</button>
           <button id="bb-meter" title="Set a multimeter on the desk: drag its probes onto holes, click its dial for the range">Meter</button>
           <button id="bb-scope" title="Set an oscilloscope on the desk: drag its probes onto holes">Scope</button>
           <span id="bb-scope-set" style="display:none"><select id="bb-scope-ch" title="Channels"><option value="1">1 ch</option><option value="2">2 ch</option><option value="3">3 ch</option><option value="4">4 ch</option></select><select id="bb-scope-t" title="Time per division"><option value="">time: auto</option></select><select id="bb-scope-v" title="Volts per division"><option value="">volts: auto</option></select></span>
@@ -152,7 +158,16 @@
           <button id="bb-3d-dark" style="display:none" title="Dim the room: LEDs show better">Dark</button>
           <span id="bb-status"></span>
         </div>
-        <svg id="breadboard" tabindex="0"></svg><canvas id="bb-3d-canvas" tabindex="0" style="display:none"></canvas><div id="bb-failed" style="display:none"></div><div id="bb-tip"></div>
+        <svg id="breadboard" tabindex="0"></svg><svg id="circuit" tabindex="0"></svg><canvas id="bb-3d-canvas" tabindex="0" style="display:none"></canvas><div id="bb-failed" style="display:none"></div><div id="bb-tip"></div>
+        <section id="waves" aria-label="Analyses">
+          <div id="wv-grip" title="Drag to share the height"></div>
+          <div id="wv-bar"><span id="wv-kinds"></span><button id="wv-run" title="Run the analysis">▶ Run</button><span id="wv-state"></span><span class="spacer"></span><button id="wv-import" title="Read an LTspice drawing as a new circuit">Open .asc…</button><button id="wv-close" title="Close the analyses">✕</button></div>
+          <div id="wv-set"><span id="wv-fields"></span><span id="wv-spread"></span></div>
+          <div id="wv-error" style="display:none"></div>
+          <div id="wv-main"><div id="wv-left"><div id="wv-plots"></div><div id="wv-cursor"></div></div>
+            <div id="wv-side"><textarea id="wv-directives" spellcheck="false" placeholder="Lines as in LTspice:&#10;.step param r list 1k 2k 5k&#10;.step temp -40 85 25&#10;.meas bw WHEN mag(V(out))=0.707&#10;.four 1k V(out)&#10;.param, .model, .include …" title="Ctrl+Enter runs"></textarea><div id="wv-results"></div></div></div>
+          <datalist id="wv-known"></datalist>
+        </section>
       </div>
       <div id="scan-wrap">
         <div id="sc-toolbar">
@@ -191,10 +206,10 @@
           <div id="sc-pageside">
             <div id="sc-pagetabs"></div>
             <div id="sc-viewport"><div id="sc-stage"></div>
-              <div id="sc-empty" class="empty">Drop a <b>PDF</b> or a <b>picture</b> of a schematic here (or choose files above).<br>
+              <div id="sc-empty" class="empty"><div>Drop a <b>PDF</b> or a <b>picture</b> of a schematic here (or choose files above).<br>
                 Its parts, pins, wires and labels are read into a KiCad netlist; the overlay shows what was read:
                 each net in its own colour, parts boxed with their reference, guessed pin numbers in red.<br>
-                <span class="small">PDFs exported from an EDA tool read best; dense black-and-white pictures are not reliable yet.</span></div>
+                <span class="small">PDFs exported from an EDA tool read best; dense black-and-white pictures are not reliable yet.</span></div></div>
             </div>
             <div class="sc-help small">wheel: zoom · drag: pan · double-click: fit</div>
           </div>
@@ -214,7 +229,7 @@
               <summary class="menu-title">Import as an emulated board</summary>
               <label class="small">title <input id="sc-title" placeholder="board"></label>
               <label class="small" title="Emulate a part as another library part, e.g. U300=goertek-spl06-001; also names the MCU when its value was not read">substitute <input id="sc-subst" placeholder="REF=PART, …"></label>
-              <label class="small" title="An ELF/HEX/BIN the board should run (optional)">firmware <input id="sc-fw" data-browse="file" data-ext=".elf,.hex,.bin,.uf2" placeholder="/path/to/firmware.elf"></label>
+              <label class="small" title="An ELF/HEX/BIN the board should run (optional)">firmware <input id="sc-fw" data-browse="file" data-ext=".elf,.out,.axf,.hex,.bin,.uf2" placeholder="/path/to/firmware.elf"></label>
               <button id="sc-import" class="primary" disabled title="Renode board, bindings and a project from the scanned netlist; opens the project">Import &amp; open</button>
               <div id="sc-import-result"></div>
             </details>
@@ -558,8 +573,8 @@
     <section id="firmware" class="panel-view active split-view">
       <div class="ws-card">
         <h2>Local firmware analysis</h2>
-        <p class="muted">ELF, Intel HEX, UF2 and raw binaries stay in the local content-addressed store.</p>
-        <label>Upload firmware<input id="firmwareUpload" type="file"></label>
+        <p class="muted">ELF (.elf, .out, .axf), TI COFF (.out), Intel HEX, UF2 and raw binaries stay in the local content-addressed store.</p>
+        <label>Upload firmware<input id="firmwareUpload" type="file" title=".elf, .out, .axf, .hex, .uf2, .bin and others: told by content, not by name"></label>
         <button id="uploadFirmware">Store locally</button>
         <label>Firmware asset<select id="firmwareAsset"></select></label>
         <label>Architecture<input id="firmwareArch" placeholder="cortex_m4, arm, riscv32, x86_64 …"></label>
@@ -590,6 +605,7 @@
           <label>Platform .repl<select id="sessionPlatform"></select></label>
           <label>Script .resc/.cfg<select id="sessionScript"></select></label>
           <label class="wide">Extra arguments<input id="sessionArgs" placeholder="--plain --port 3333"></label>
+          <label>Add files<input id="sessionUpload" type="file" multiple title="Firmware (.elf, .out, .hex, .bin), a platform (.repl) or a script (.resc, .cfg): stored on this computer and chosen in its list"></label>
           <button id="startSession" class="primary">Start</button>
         </div>
       </div>
@@ -630,11 +646,12 @@
   <section class="bd-main">
     <div class="ws-toolbar">
       <b>Part</b><span id="bd-status" class="pill">—</span><span class="spacer"></span>
-      <label class="small" title="Import a part spec (.json)">import <input id="bd-import" type="file" accept=".json"></label>
+      <button id="bd-import-button" title="Import a part spec (.json)">Import…</button><input id="bd-import" type="file" accept=".json" hidden aria-label="Part spec to import">
       <button id="bd-export" title="Download the part spec (.json)">Export</button>
       <button id="bd-test" title="Run the part alone (Ctrl+Enter)">▶ Test</button>
       <select id="bd-library" title="Where the part is kept: your own folder, or a private library you share with your company" hidden></select>
       <button id="bd-save" class="primary" title="Save to the parts folder and the library (Ctrl+S)">Save part</button>
+      <button id="bd-schematic" title="Save it and place it on the open project's schematic">Add to the schematic</button>
     </div>
     <div class="bd-form">
       <fieldset class="bd-identity"><legend>Identity</legend>
@@ -646,7 +663,7 @@
         <label>Icon <select id="bd-icon"><option>chip</option><option>motor</option><option>gear</option><option>servo</option><option>sensor</option><option>box</option></select></label>
         <label class="wide">Description <input id="bd-description"></label>
         <div id="bd-firmware-hint" class="note wide hidden">This builds an equation model in the firmware domain
-          (a software controller, for example); it runs no binary. To run a firmware file (.elf), add a board from
+          (a software controller, for example); it runs no binary. To run a firmware file (.elf, .out), add a board from
           <b>Dev boards</b> in Design and set its <b>Firmware</b> field in the inspector, or use
           <b>Pins ▸ Firmware project: emulation setup</b>.</div>
       </fieldset>
@@ -685,7 +702,7 @@
       <div class="pins-emu">
         <label>Board<select id="emu-board"></select></label>
         <label>Project folder<input id="emu-project" data-browse="dir" placeholder="/path/to/firmware-project"></label>
-        <label>Firmware ELF<input id="emu-elf" data-browse="file" data-base="#emu-project" data-ext=".elf" placeholder="build/app.elf (relative to the project)"></label>
+        <label>Firmware ELF<input id="emu-elf" data-browse="file" data-base="#emu-project" data-ext=".elf,.out,.axf" placeholder="build/app.elf (relative to the project)"></label>
         <label>Pinout<input id="emu-pinout" data-browse="file" data-base="#emu-project" data-ext=".zpinproj" placeholder="board.zpinproj (optional)"></label>
         <div class="pins-emu-buttons">
           <label class="small" title="Also rewrite env.sh, build.sh and lab.yaml"><input type="checkbox" id="emu-force"> overwrite mine</label>

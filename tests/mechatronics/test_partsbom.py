@@ -221,3 +221,9 @@ def test_lab_links_get_an_address_of_the_lab():
     from urllib.parse import parse_qs, urlparse
     assert json.loads(parse_qs(urlparse(lab_link["href"]).query)["link"][0]) == {"app": "embeddyn", "ws": "design", "node": "b1", "project": "/p/x.yaml"}
     assert "href" not in rc_link
+
+
+def test_wire_sizes_in_awg_and_in_square_millimetres():
+    assert harness.wire_awg({"awg": 24}) == 24
+    assert harness.wire_awg({"awg": None, "crossSectionMm2": 0.5}) == 20 and harness.wire_awg({"crossSectionMm2": 1.5}) == 15
+    assert harness.wire_awg({"awg": None}) is None and harness.wire_awg({}) is None

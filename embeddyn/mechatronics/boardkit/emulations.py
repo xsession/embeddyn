@@ -219,7 +219,12 @@ def _folder(doc: dict[str, Any]) -> Path:
 
 def file_of(doc: dict[str, Any], value: str) -> Path:
     path = Path(os.path.expandvars(value)).expanduser()
-    return path if path.is_absolute() else (_folder(doc) / path)
+    if path.is_absolute():
+        return path
+    beside = _folder(doc) / path
+    # copies of the shipped emulations were once saved with the path as it was beside the original
+    shipped = EXAMPLES / "emulations" / path
+    return shipped if not beside.exists() and shipped.exists() else beside
 
 
 # --- the platform -----------------------------------------------------------------------------------------------------
@@ -353,7 +358,7 @@ def check(doc: dict[str, Any]) -> list[dict[str, str]]:
         note("warning", f"firmware {firmware}: no such file yet", "firmware")
     elif firmware.suffix.lower() == ".bin" and doc["load_address"] is None:
         note("error", "a .bin file needs its load address (where the flash starts, e.g. 0x08000000)", "firmware")
-    known = symbols(firmware) if firmware is not None and firmware.is_file() and firmware.suffix.lower() == ".elf" else []
+    known = symbols(firmware) if firmware is not None and chips.is_elf(firmware) and firmware.is_file() else []
     by_name = {s["name"]: s for s in known}
     seen: set[str] = set()
     for signal in doc["signals"]:
@@ -425,7 +430,7 @@ def bindings(doc: dict[str, Any], node: str) -> list[dict[str, Any]]:
     """The Renode adapter's inline bindings of a schematic instance called ``node``."""
     found = chip(doc)
     firmware = file_of(doc, doc["firmware"]) if doc["firmware"] else None
-    known = {s["name"]: s for s in symbols(firmware)} if firmware is not None and firmware.is_file() and firmware.suffix.lower() == ".elf" else {}
+    known = {s["name"]: s for s in symbols(firmware)} if firmware is not None and chips.is_elf(firmware) and firmware.is_file() else {}
     out = []
     for signal in doc["signals"]:
         what = WHATS[signal["what"]]
@@ -662,8 +667,12 @@ def save(doc: dict[str, Any], library: str | None = None) -> Path:
     existing = path_of(doc["id"])
     place = existing.parent if existing is not None and owner_of(existing) is not None and library is None else home(library)
     place.mkdir(parents=True, exist_ok=True)
-    if doc["firmware"] and folder and not os.path.isabs(os.path.expanduser(doc["firmware"])):
-        doc["firmware"] = str((Path(folder) / doc["firmware"]).resolve())     # still the same file from its new folder
+    if folder and Path(folder).resolve() != place.resolve():       # still the same files from the new folder
+        for key in ("platform", "firmware"):
+            if doc[key] and (key == "firmware" or platform_kind(doc[key]) != "renode"):
+                source = file_of({"_folder": folder}, doc[key])
+                if key == "firmware" or source.exists():
+                    doc[key] = str(source.resolve())
     path = place / f"{doc['id']}{SUFFIX}"
     path.write_text(dump(doc), encoding="utf-8")
     return path
@@ -692,7 +701,7 @@ def preview(doc: dict[str, Any]) -> dict[str, Any]:
     except (EmulationError, ValueError, FileNotFoundError):
         pass
     firmware = file_of(doc, doc["firmware"]) if doc["firmware"] else None
-    if firmware is not None and firmware.is_file() and firmware.suffix.lower() == ".elf":
+    if firmware is not None and chips.is_elf(firmware) and firmware.is_file():
         try:
             out["symbols"] = symbols(firmware)[:2000]
         except (OSError, struct.error, ValueError) as error:

@@ -2,7 +2,7 @@
 // workspace) is a native program with its own window; the Lab (gui/mechanical.py) keeps the designs, opens one in
 // that window, reads bodies, mass and studies through the headless CLI and exports for the other engines.
 import { api, toast } from './store.js';
-import { askText, pickPath } from './browse.js';
+import { askSure, askText, pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -148,8 +148,8 @@ function init() {
     if (path) act('add', { path: path.trim() }, (r) => { toast(`${r.created} added`); select(r.created); });
   };
   $('mech-open').onclick = () => act('open', { name: selected || null }, () => toast('SolidCraft is starting in its own window'));
-  $('mech-close').onclick = () => {
-    if (confirm('Close the SolidCraft window? Changes not saved there are lost.')) act('close', {}, () => { detail = null; refresh(); });
+  $('mech-close').onclick = async () => {
+    if (await askSure('Close the SolidCraft window? Changes not saved there are lost.')) act('close', {}, () => { detail = null; refresh(); });
   };
   $('mech-exports').onclick = (event) => {
     const button = event.target.closest('button[data-format]');
