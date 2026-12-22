@@ -1,0 +1,7 @@
+# The servo drive for the Lab's schematic (servo-drive.yaml): on the Lab's CAN bus, the FPGA's clock slowed down.
+include $ORIGIN/servo.resc
+logLevel 3
+machine LoadPlatformDescriptionFromString "extcan: CAN.CANExternalControlBus @ sysbus"
+connector Connect sysbus.extcan bus0
+# Everything the control loops do is counted in TICKs, so they work the same, only slower, seen from the processors' timers.
+fpga Speed 0.02

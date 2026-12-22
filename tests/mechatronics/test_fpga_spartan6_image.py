@@ -2,12 +2,14 @@
 
 import ctypes
 import os
+import re
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from embeddyn.mechatronics.fpga import PILOT, spartan6
+from embeddyn.mechatronics.fpga import PILOT, RUNTIME, spartan6
 
 TOOLS = Path(os.environ.get("OSS_CAD_SUITE_ROOT", "/nonexistent"))
 IMAGE = PILOT / "cases/spartan-chaser/knightrider.bit"
@@ -51,3 +53,25 @@ def test_chaser_image_runs_as_a_library(tmp_path):
     changed = library.fpga_time(model)
     assert 1000 < changed < 200_000_000 and lit() == [6]
     library.fpga_destroy(model)
+
+
+@pytest.mark.skipif(not (TOOLS / "bin/verilator").is_file() and not shutil.which("verilator"), reason="needs Verilator")
+@pytest.mark.skipif(not os.environ.get("PRJCOMBINE_SPARTAN6") or not IMAGE.is_file(), reason="needs PRJCOMBINE_SPARTAN6")
+@pytest.mark.skipif(not os.environ.get("RENODE_BIN"), reason="needs RENODE_BIN")
+def test_pins_are_read_and_driven_through_the_bus_window(tmp_path):
+    (tmp_path / "pins.ucf").write_text(PINS)
+    spartan6.build(IMAGE, tmp_path / "pins.ucf", tmp_path / "out", part="xc6slx9-tqg144", clocks={"CLK": 32000000})
+    names = ctypes.CDLL(str(tmp_path / "out/fpga.so"))
+    names.fpga_input_names.restype = names.fpga_output_names.restype = ctypes.c_char_p
+    reset = 0xF0900300 + 4 * names.fpga_input_names().decode().split().index("RESET_")
+    lamp = 4 * names.fpga_output_names().decode().split().index("LED7")
+    read = "sysbus ReadDoubleWord "
+    commands = ['mach create "m"', f"include @{RUNTIME / 'FpgaPins.cs'}",
+                'machine LoadPlatformDescriptionFromString "fpga: Miscellaneous.FpgaPins @ sysbus 0xF0900000"',
+                f"fpga Load @{tmp_path / 'out/fpga.so'}", 'emulation RunFor "0.001"', f"sysbus WriteDoubleWord {reset} 1",
+                read + str(reset), read + str(0xF0900100 + lamp), read + str(0xF0900500 + lamp), 'emulation RunFor "0.001"',
+                read + str(0xF0900500 + lamp), "sysbus WriteDoubleWord 0xF0900014 0x3F000000", "fpga Speed", "quit"]
+    done = subprocess.run([os.environ["RENODE_BIN"], "--disable-gui", "--console", "--plain", "-e", "; ".join(commands)],
+                          capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+    # the reset is released, the lamp it sets is lit, and was all the time since; then half the clock speed
+    assert re.findall(r"^(0x[0-9A-F]+|0\.5)\s*$", done.stdout, re.M) == ["0x00000001"] * 2 + ["0x3F800000"] * 2 + ["0.5"], done.stdout[-3000:]

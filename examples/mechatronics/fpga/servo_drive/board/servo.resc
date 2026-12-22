@@ -1,0 +1,34 @@
+# The servo drive: F28M35H52C1 (Cortex-M3 and C28x, both from flash), the FPGA and two motors, on one CAN bus.
+# $model is the FPGA: build/image (make model) or build/rtl (make model-rtl).
+$servo?=$ORIGIN/..
+$fpgaCode?=$servo/../../../../embeddyn/mechatronics/fpga/runtime
+$model?=$servo/build/image/fpga.so
+using sysbus
+mach create "servo"
+# the processors and the FPGA take turns every 10 us; TICK comes every 50
+emulation SetGlobalQuantum "0.00001"
+machine LoadPlatformDescription @platforms/cpus/ti/f28m35h52c1.repl
+include $fpgaCode/FpgaPins.cs
+include $fpgaCode/FpgaPinsConcerto.cs
+include $servo/board/ServoAxis.cs
+machine LoadPlatformDescriptionFromString "fpga: Miscellaneous.FpgaPins @ sysbus 0xF0900000 { pollHz: 500000 }; motors: Miscellaneous.ServoAxis @ sysbus 0xF0901000"
+sysbus LoadELF $servo/firmware/bin/servo_m3.elf false m3
+m3 VectorTableOffset 0
+c28 LoadTIProgram $servo/firmware/bin/servo_c28.out false
+
+fpga Load $model
+fpga SpiPins "SPI_SCLK" "SPI_MOSI" "SPI_CS_N" "SPI_MISO" 1
+fpga FromSsi ssi0 75000000
+# The DMA fills the FIFO, so the select line stays low for 16 words. Seen from the machine's time slices the words can
+# come some microseconds apart: only a longer pause ends a transfer.
+fpga FrameGapNs 10000
+fpga ToGpio pins 8 "TICK"
+fpga ToGpio pins 9 "FAULT_N"
+fpga FromGpio pins 10 "WD0"
+fpga FromGpio pins 11 "WD1"
+fpga Drive "RST_N" true
+fpga Drive "ESTOP_N" true
+motors Connect fpga
+
+emulation CreateCANHub "bus0"
+connector Connect sysbus.can0 bus0

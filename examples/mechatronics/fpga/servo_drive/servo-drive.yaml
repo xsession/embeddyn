@@ -1,0 +1,1010 @@
+# Made by board/make_schematic.py; open it in the Lab.
+name: servo-drive
+step_seconds: 0.005
+duration_seconds: 3600.0
+signals:
+  board.spi:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.WD0:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.WD1:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.TICK:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.FAULT_N:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.M1_AH:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.M1_AL:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.M1_BH:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.M1_BL:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.M2_AH:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.M2_AL:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.M2_BH:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.M2_BL:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.ENC1_A:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.ENC1_B:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.ENC1_Z:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.ENC2_A:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.ENC2_B:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  board.ENC2_Z:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fpga.speed:
+    domain: environment
+    unit: ''
+    initial: 0.02
+  fpga.RST_N:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  fpga.ESTOP_N:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  fpga.DIN0:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  fpga.DIN1:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  fpga.DIN2:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  fpga.DIN3:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  fpga.LED0:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fpga.LED1:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fpga.LED2:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fpga.LED3:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  motor1.position:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  motor1.speed:
+    domain: firmware
+    unit: mm/s
+    initial: 0.0
+  motor1.load:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  motor2.position:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  motor2.speed:
+    domain: firmware
+    unit: mm/s
+    initial: 0.0
+  motor2.load:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  target:
+    domain: environment
+    unit: mm
+    initial: 0.0
+  can:
+    domain: environment
+    kind: event
+  master.nmt_state:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  master.nodes_operational:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  master.axis_position_mm:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+instances:
+  mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: servo
+      port: auto
+      script: board/lab.resc
+      can:
+        bus: extcan
+        signal: mcu.can
+        publish: can
+        subscribe: can
+        name: mcu
+      inline_bindings:
+      - signal: board.spi
+        object: sysbus
+        property: sysbus
+        address: 4035969024
+        width: 4
+        direction: output
+        label: SSI0, PA2-PA5 (transfers)
+      - signal: board.WD0
+        object: sysbus
+        property: sysbus
+        address: 4035969808
+        width: 4
+        direction: output
+        label: WD0 (PB2, M3)
+      - signal: board.WD1
+        object: sysbus
+        property: sysbus
+        address: 4035969812
+        width: 4
+        direction: output
+        label: WD1 (PB3, C28x)
+      - signal: board.TICK
+        object: sysbus
+        property: sysbus
+        address: 4035970308
+        float32: true
+        direction: input
+        label: TICK (PB0)
+        wired: true
+      - signal: board.FAULT_N
+        object: sysbus
+        property: sysbus
+        address: 4035969288
+        width: 4
+        direction: input
+        label: FAULT_N (PB1)
+        wired: true
+  fpga:
+    domain: firmware
+    options:
+      backend: renode-part
+      of: mcu
+      inline_bindings:
+      - signal: board.spi
+        object: sysbus
+        property: sysbus
+        address: 4035969024
+        width: 4
+        direction: input
+        label: SPI slave (transfers)
+        wired: true
+      - signal: board.WD0
+        object: sysbus
+        property: sysbus
+        address: 4035969808
+        width: 4
+        direction: input
+        label: WD0
+        wired: true
+      - signal: board.WD1
+        object: sysbus
+        property: sysbus
+        address: 4035969812
+        width: 4
+        direction: input
+        label: WD1
+        wired: true
+      - signal: board.TICK
+        object: sysbus
+        property: sysbus
+        address: 4035970308
+        float32: true
+        direction: output
+        label: TICK (duty)
+      - signal: board.FAULT_N
+        object: sysbus
+        property: sysbus
+        address: 4035969288
+        width: 4
+        direction: output
+        label: FAULT_N
+      - signal: board.M1_AH
+        object: sysbus
+        property: sysbus
+        address: 4035970316
+        float32: true
+        direction: output
+        label: M1_AH (duty)
+      - signal: board.M1_AL
+        object: sysbus
+        property: sysbus
+        address: 4035970320
+        float32: true
+        direction: output
+        label: M1_AL (duty)
+      - signal: board.M1_BH
+        object: sysbus
+        property: sysbus
+        address: 4035970324
+        float32: true
+        direction: output
+        label: M1_BH (duty)
+      - signal: board.M1_BL
+        object: sysbus
+        property: sysbus
+        address: 4035970328
+        float32: true
+        direction: output
+        label: M1_BL (duty)
+      - signal: board.M2_AH
+        object: sysbus
+        property: sysbus
+        address: 4035970332
+        float32: true
+        direction: output
+        label: M2_AH (duty)
+      - signal: board.M2_AL
+        object: sysbus
+        property: sysbus
+        address: 4035970336
+        float32: true
+        direction: output
+        label: M2_AL (duty)
+      - signal: board.M2_BH
+        object: sysbus
+        property: sysbus
+        address: 4035970340
+        float32: true
+        direction: output
+        label: M2_BH (duty)
+      - signal: board.M2_BL
+        object: sysbus
+        property: sysbus
+        address: 4035970344
+        float32: true
+        direction: output
+        label: M2_BL (duty)
+      - signal: board.ENC1_A
+        object: sysbus
+        property: sysbus
+        address: 4035969816
+        width: 4
+        direction: input
+        label: ENC1_A
+        wired: true
+      - signal: board.ENC1_B
+        object: sysbus
+        property: sysbus
+        address: 4035969820
+        width: 4
+        direction: input
+        label: ENC1_B
+        wired: true
+      - signal: board.ENC1_Z
+        object: sysbus
+        property: sysbus
+        address: 4035969824
+        width: 4
+        direction: input
+        label: ENC1_Z
+        wired: true
+      - signal: board.ENC2_A
+        object: sysbus
+        property: sysbus
+        address: 4035969832
+        width: 4
+        direction: input
+        label: ENC2_A
+        wired: true
+      - signal: board.ENC2_B
+        object: sysbus
+        property: sysbus
+        address: 4035969836
+        width: 4
+        direction: input
+        label: ENC2_B
+        wired: true
+      - signal: board.ENC2_Z
+        object: sysbus
+        property: sysbus
+        address: 4035969840
+        width: 4
+        direction: input
+        label: ENC2_Z
+        wired: true
+      - signal: fpga.speed
+        object: sysbus
+        property: sysbus
+        address: 4035969044
+        float32: true
+        direction: input
+        label: clock speed (1 = real)
+      - signal: fpga.RST_N
+        object: sysbus
+        property: sysbus
+        address: 4035969792
+        width: 4
+        direction: input
+        label: RST_N
+      - signal: fpga.ESTOP_N
+        object: sysbus
+        property: sysbus
+        address: 4035969828
+        width: 4
+        direction: input
+        label: ESTOP_N
+      - signal: fpga.DIN0
+        object: sysbus
+        property: sysbus
+        address: 4035969844
+        width: 4
+        direction: input
+        label: DIN0
+      - signal: fpga.DIN1
+        object: sysbus
+        property: sysbus
+        address: 4035969848
+        width: 4
+        direction: input
+        label: DIN1
+      - signal: fpga.DIN2
+        object: sysbus
+        property: sysbus
+        address: 4035969852
+        width: 4
+        direction: input
+        label: DIN2
+      - signal: fpga.DIN3
+        object: sysbus
+        property: sysbus
+        address: 4035969856
+        width: 4
+        direction: input
+        label: DIN3
+      - signal: fpga.LED0
+        object: sysbus
+        property: sysbus
+        address: 4035969324
+        width: 4
+        direction: output
+        label: LED0
+      - signal: fpga.LED1
+        object: sysbus
+        property: sysbus
+        address: 4035969328
+        width: 4
+        direction: output
+        label: LED1
+      - signal: fpga.LED2
+        object: sysbus
+        property: sysbus
+        address: 4035969332
+        width: 4
+        direction: output
+        label: LED2
+      - signal: fpga.LED3
+        object: sysbus
+        property: sysbus
+        address: 4035969336
+        width: 4
+        direction: output
+        label: LED3
+  motors:
+    domain: firmware
+    options:
+      backend: renode-part
+      of: mcu
+      inline_bindings:
+      - signal: board.M1_AH
+        object: sysbus
+        property: sysbus
+        address: 4035970316
+        float32: true
+        direction: input
+        label: M1_AH
+        wired: true
+      - signal: board.M1_AL
+        object: sysbus
+        property: sysbus
+        address: 4035970320
+        float32: true
+        direction: input
+        label: M1_AL
+        wired: true
+      - signal: board.M1_BH
+        object: sysbus
+        property: sysbus
+        address: 4035970324
+        float32: true
+        direction: input
+        label: M1_BH
+        wired: true
+      - signal: board.M1_BL
+        object: sysbus
+        property: sysbus
+        address: 4035970328
+        float32: true
+        direction: input
+        label: M1_BL
+        wired: true
+      - signal: board.M2_AH
+        object: sysbus
+        property: sysbus
+        address: 4035970332
+        float32: true
+        direction: input
+        label: M2_AH
+        wired: true
+      - signal: board.M2_AL
+        object: sysbus
+        property: sysbus
+        address: 4035970336
+        float32: true
+        direction: input
+        label: M2_AL
+        wired: true
+      - signal: board.M2_BH
+        object: sysbus
+        property: sysbus
+        address: 4035970340
+        float32: true
+        direction: input
+        label: M2_BH
+        wired: true
+      - signal: board.M2_BL
+        object: sysbus
+        property: sysbus
+        address: 4035970344
+        float32: true
+        direction: input
+        label: M2_BL
+        wired: true
+      - signal: board.ENC1_A
+        object: sysbus
+        property: sysbus
+        address: 4035969816
+        width: 4
+        direction: output
+        label: ENC1_A
+      - signal: board.ENC1_B
+        object: sysbus
+        property: sysbus
+        address: 4035969820
+        width: 4
+        direction: output
+        label: ENC1_B
+      - signal: board.ENC1_Z
+        object: sysbus
+        property: sysbus
+        address: 4035969824
+        width: 4
+        direction: output
+        label: ENC1_Z
+      - signal: board.ENC2_A
+        object: sysbus
+        property: sysbus
+        address: 4035969832
+        width: 4
+        direction: output
+        label: ENC2_A
+      - signal: board.ENC2_B
+        object: sysbus
+        property: sysbus
+        address: 4035969836
+        width: 4
+        direction: output
+        label: ENC2_B
+      - signal: board.ENC2_Z
+        object: sysbus
+        property: sysbus
+        address: 4035969840
+        width: 4
+        direction: output
+        label: ENC2_Z
+      - signal: motor1.position
+        object: sysbus
+        property: sysbus
+        address: 4035973120
+        float32: true
+        direction: output
+        label: axis 1 position
+      - signal: motor1.speed
+        object: sysbus
+        property: sysbus
+        address: 4035973124
+        float32: true
+        direction: output
+        label: axis 1 speed
+      - signal: motor1.load
+        object: sysbus
+        property: sysbus
+        address: 4035973132
+        float32: true
+        direction: input
+        label: axis 1 load
+      - signal: motor2.position
+        object: sysbus
+        property: sysbus
+        address: 4035973136
+        float32: true
+        direction: output
+        label: axis 2 position
+      - signal: motor2.speed
+        object: sysbus
+        property: sysbus
+        address: 4035973140
+        float32: true
+        direction: output
+        label: axis 2 speed
+      - signal: motor2.load
+        object: sysbus
+        property: sysbus
+        address: 4035973148
+        float32: true
+        direction: input
+        label: axis 2 load
+  master:
+    domain: firmware
+    model: embeddyn.mechatronics.comms.boards:CanopenMaster
+    options:
+      backend: python
+      parameters:
+        node_id: 1
+        nodes:
+        - 2
+        heartbeat_ms: 500.0
+        sync_ms: 50.0
+      inputs:
+        target_mm: target
+      outputs:
+        nmt_state: master.nmt_state
+        nodes_operational: master.nodes_operational
+        axis_position_mm: master.axis_position_mm
+      events:
+        can_tx: can
+      subscribe:
+        can_rx: can
+metadata:
+  description: 'A two-axis servo drive: a dual-core F28M35H52C1 (Cortex-M3 and C28x) and an XC7A35T that runs its
+    own bitstream, decoded back into logic. Run make model first.'
+  analyzer:
+    topics:
+    - can
+    canopen:
+      master: 1
+      nodes:
+        1: master
+        2: servo drive
+  gui:
+    layout:
+      master:
+      - 40
+      - 170
+      bus_can:
+      - 40
+      - 430
+      mcu:
+      - 460
+      - 60
+      fpga:
+      - 900
+      - 60
+      motors:
+      - 1380
+      - 60
+      target:
+      - 40
+      - 60
+      clock:
+      - 460
+      - 330
+      estop_n:
+      - 40
+      - 620
+      din0:
+      - 40
+      - 690
+      rst_n:
+      - 40
+      - 760
+      din1:
+      - 40
+      - 830
+      din2:
+      - 250
+      - 830
+      din3:
+      - 460
+      - 830
+      load1:
+      - 1380
+      - 520
+      load2:
+      - 1600
+      - 520
+      led0:
+      - 900
+      - 760
+      led1:
+      - 1110
+      - 760
+      led2:
+      - 900
+      - 830
+      led3:
+      - 1110
+      - 830
+      motion:
+      - 460
+      - 440
+      bridges:
+      - 1380
+      - 640
+    nodes:
+    - id: target
+      kind: source
+      part: slider
+      label: Target, axis 1
+      icon: slider
+      settings:
+        minimum: -5.0
+        maximum: 5.0
+        value: 0.0
+        unit: mm
+        step: 0.1
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: target
+    - id: motion
+      kind: instrument
+      part: oscilloscope
+      label: Target and positions
+      icon: scope
+      settings:
+        timebase: 1.0
+        mode: roll
+        layout: overlay
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      channels:
+        A: target
+        B: motor1.position
+        C: motor2.position
+    - id: estop_n
+      kind: source
+      part: switch
+      label: Emergency stop (off = pressed)
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 1.0
+        momentary: false
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: fpga.ESTOP_N
+    - id: din0
+      kind: source
+      part: switch
+      label: Fault reset
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: fpga.DIN0
+    - id: bridges
+      kind: instrument
+      part: data_table
+      label: Bridge duty
+      icon: table
+      settings: {}
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      - name: E
+        direction: in
+        unit: ''
+      - name: F
+        direction: in
+        unit: ''
+      - name: G
+        direction: in
+        unit: ''
+      - name: H
+        direction: in
+        unit: ''
+      channels:
+        A: board.M1_AH
+        B: board.M1_AL
+        C: board.M1_BH
+        D: board.M1_BL
+        E: board.M2_AH
+        F: board.M2_AL
+        G: board.M2_BH
+        H: board.M2_BL
+    - id: clock
+      kind: source
+      part: slider
+      label: FPGA clock speed
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 0.02
+        unit: ''
+        step: 0.01
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: fpga.speed
+    - id: led0
+      kind: instrument
+      part: led
+      label: Alive
+      icon: led
+      settings:
+        threshold: 0.5
+        color: '#34c759'
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: fpga.LED0
+    - id: led1
+      kind: instrument
+      part: led
+      label: Bridges on
+      icon: led
+      settings:
+        threshold: 0.5
+        color: '#0a84ff'
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: fpga.LED1
+    - id: led2
+      kind: instrument
+      part: led
+      label: Fault
+      icon: led
+      settings:
+        threshold: 0.5
+        color: '#ff3b30'
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: fpga.LED2
+    - id: led3
+      kind: instrument
+      part: led
+      label: Operational
+      icon: led
+      settings:
+        threshold: 0.5
+        color: '#34c759'
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: fpga.LED3
+    - id: rst_n
+      kind: source
+      part: switch
+      label: FPGA reset (off = reset)
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 1.0
+        momentary: false
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: fpga.RST_N
+    - id: din1
+      kind: source
+      part: switch
+      label: Input 1
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: false
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: fpga.DIN1
+    - id: din2
+      kind: source
+      part: switch
+      label: Input 2
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: false
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: fpga.DIN2
+    - id: din3
+      kind: source
+      part: switch
+      label: Input 3
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: false
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: fpga.DIN3
+    - id: load1
+      kind: source
+      part: slider
+      label: Load, axis 1
+      icon: slider
+      settings:
+        minimum: -0.5
+        maximum: 0.5
+        value: 0.0
+        unit: ''
+        step: 0.05
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: motor1.load
+    - id: load2
+      kind: source
+      part: slider
+      label: Load, axis 2
+      icon: slider
+      settings:
+        minimum: -0.5
+        maximum: 0.5
+        value: 0.0
+        unit: ''
+        step: 0.05
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: motor2.load
+    view:
+      groups:
+      - id: inputs
+        label: Buttons and inputs
+        members:
+        - estop_n
+        - din0
+        - rst_n
+        - din1
+        - din2
+        - din3
+      - id: lamps
+        label: LEDs
+        members:
+        - led0
+        - led1
+        - led2
+        - led3
+      - id: loads
+        label: Loads
+        members:
+        - load1
+        - load2

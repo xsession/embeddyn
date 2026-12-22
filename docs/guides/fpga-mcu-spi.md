@@ -246,8 +246,38 @@ the processors boot; SPI transfers are always clocked in completely at the real 
 FPGA times itself, such as a control tick, slows down by the same factor. With several processors on the machine, set
 `emulation SetGlobalQuantum` well below the period of the signals between them.
 
+### On the Lab's schematic
+
+The peripheral shows every pin on the emulated bus, so a schematic can read and drive it. Pin `k` is the k-th name of
+`fpga Outputs` or `fpga Inputs`:
+
+| Address | What |
+|---|---|
+| `0xF0900000` | SPI transfers so far |
+| `0xF0900014` | clock speed (float, writable) |
+| `0xF0900100 + 4 k` | level of output pin `k` |
+| `0xF0900300 + 4 k` | level of input pin `k` (writable) |
+| `0xF0900500 + 4 k` | how much of the time since the last read output pin `k` was high (float), for PWM |
+
+To draw the microcontroller and the FPGA as two parts although one Renode runs both, give the FPGA the backend
+[`renode-part`](../reference/instances-and-fmi.md#several-chips-in-one-renode).
+
 Not covered: 18 Kbit block RAMs, DCMs, IODELAY and SERDES (the build stops and names the block), encrypted images,
 pad and routing delays, and the time a PLL takes to lock.
+
+## A whole drive: two cores and an FPGA
+
+`examples/mechatronics/fpga/servo_drive` is a complete two-axis servo drive in source: a CANopen node on the Cortex-M3 and
+the control loops on the C28x of an F28M35H52C1, and an Artix-7 with encoders, PWM, dead time, watchdogs and a
+checksummed SPI port, run from its bitstream. `embeddyn.mechatronics.fpga.pins` builds the model, from an image or from HDL:
+
+```bash
+cd examples/mechatronics/fpga/servo_drive
+make model model-rtl       # python -m embeddyn.mechatronics.fpga.pins image/servo_io.bit image/arty_a7.xdc build/image --part ... --clock CLK=100000000
+make check                 # image against HDL pin by pin, then the drive with both firmwares
+```
+
+`servo-drive.yaml` is the same system for the Lab. The example's `README.md` lists the CANopen objects and what each make target needs.
 
 ## Your own design
 

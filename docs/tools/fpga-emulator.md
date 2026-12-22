@@ -15,7 +15,8 @@ The model is compiled with Verilator and clocked in Renode time, next to the emu
 SRAM, several clocks with their phases, and clock and timing checks are part of the same runner.
 
 The pilot lives in `FPGA-Emulation-Pilot/`. Its `README.md` is the full reference; `ARCHITECTURE.md` covers the
-design and the device coverage. This page says what is there and how embeddyn uses it.
+design and the device coverage. The submodule's own `docs/` explains step by step how a bitstream becomes a running model
+(`mkdocs serve` in its folder). This page says what is there and how embeddyn uses it.
 
 ## Families
 
@@ -103,6 +104,8 @@ python3 -m unittest tests.test_families tests.test_images        # unit tests
   (Spartan-6, 7-series, Gowin), else the HDL.
 - **FPGA beside an MCU.** The [FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide puts a Spartan-6 and an F28069 in
   one Renode machine.
+- **A dual-core MCU and an FPGA from its bitstream.** `examples/mechatronics/fpga/servo_drive`: see
+  [the guide](../guides/fpga-mcu-spi.md#a-whole-drive-two-cores-and-an-fpga).
 - **A processor in the FPGA.** [A processor inside the FPGA](../guides/soft-mcu-in-fpga.md) runs C firmware on a RISC-V core;
   the cases `artix7-100t-riscv` and `spartan7-50-riscv` do it from a bitstream.
 - **Programming the real board.** [openFPGALoader](openfpgaloader.md) loads the same image into the board's SRAM.

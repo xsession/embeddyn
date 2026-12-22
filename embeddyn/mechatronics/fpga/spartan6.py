@@ -17,15 +17,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 from .. import jtag
-from . import PILOT, RUNTIME
+from . import PILOT
 
 
 def header(verilog: str, clocks: dict[str, int], module: str) -> str:
@@ -85,17 +82,8 @@ def build(image: Path, constraints: Path, out: Path, *, part: str, clocks: dict[
             raise ValueError(f"{name} is made from {source}: give its frequency")
         clocks[name] = clocks[source] * clock["multiply"] // clock["divide"]
     module = spartan6.MODULE
-    (out / "fpga_pins.h").write_text(header(verilog, clocks, module))
-    tools = Path(os.environ.get("OSS_CAD_SUITE_ROOT", "/nonexistent"))
-    verilator = shutil.which("verilator") or str(tools / "bin/verilator")
-    environment = {**os.environ, "PATH": f"{tools / 'bin'}:{os.environ['PATH']}"}
-    objects = out / "obj"
-    command = [verilator, "--cc", "--exe", "--build", "-O3", "--top-module", module, "-Wno-fatal", "-Wno-lint",
-               "-CFLAGS", f"-O3 -march=native -fPIC -I{out.resolve()}", "-LDFLAGS", "-shared", "-Mdir", str(objects),
-               "-o", str((out / "fpga.so").resolve()), "-j", str(jobs), *map(str, sources), str(RUNTIME / "pins.cpp")]
-    done = subprocess.run(command, env=environment, capture_output=True, text=True)
-    if done.returncode:
-        raise RuntimeError(f"Verilator failed:\n{(done.stdout + done.stderr)[-3000:]}")
+    from .pins import compile_library
+    compile_library(sources, header(verilog, clocks, module), module, out, jobs)
     report.update(clocks=clocks, loaded=loaded)
     (out / "report.json").write_text(json.dumps(report, indent=1))
     return report

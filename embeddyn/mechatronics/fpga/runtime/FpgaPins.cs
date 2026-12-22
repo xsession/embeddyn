@@ -7,7 +7,13 @@
 // design's time is then ahead for the length of the transfer and waits. What its outputs do meanwhile is delivered
 // when the machine gets there.
 //
-// Bus window (not hardware; for the bench): 0x0 SPI transfers so far, 0x4 to 0x10 the output pins (read only).
+// Bus window (not hardware; for the bench, such as the Lab's schematic). Pin k is the k-th of Outputs or Inputs:
+//   0x000        SPI transfers so far
+//   0x004-0x010  the output pins, 32 a word
+//   0x014        Speed (float, writable)
+//   0x100 + 4 k  level of output pin k
+//   0x300 + 4 k  level of input pin k, writable
+//   0x500 + 4 k  how much of the time since the last read output pin k was high (float, 0 to 1, in the design's time)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -206,14 +212,49 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
         }
 
-        public long Size => 0x20;
-        public void WriteDoubleWord(long offset, uint value) { }
+        public long Size => 0x700;
+        public void WriteDoubleWord(long offset, uint value)
+        {
+            if(offset == 0x14)
+            {
+                Speed = BitConverter.UInt32BitsToSingle(value);
+            }
+            else if(offset >= 0x300 && offset < 0x300 + 4 * inputs.Length)
+            {
+                Drive(inputs[(offset - 0x300) / 4], value != 0);
+            }
+        }
+
         public uint ReadDoubleWord(long offset)
         {
             lock(gate)
             {
-                var word = (int)(offset / 4) - 1;
-                return offset == 0 ? Transfers : word < 4 ? (uint)(delivered[word / 2] >> (32 * (word % 2))) : 0;
+                if(offset == 0)
+                {
+                    return Transfers;
+                }
+                if(offset < 0x14)
+                {
+                    var word = (int)(offset / 4) - 1;
+                    return (uint)(delivered[word / 2] >> (32 * (word % 2)));
+                }
+                if(offset == 0x14)
+                {
+                    return BitConverter.SingleToUInt32Bits((float)speed);
+                }
+                int pin;
+                if(offset >= 0x500)
+                {
+                    pin = (int)(offset - 0x500) / 4;
+                    return pin < outputs.Length ? BitConverter.SingleToUInt32Bits(HighShare(pin)) : 0;
+                }
+                if(offset >= 0x300)
+                {
+                    pin = (int)(offset - 0x300) / 4;
+                    return pin < inputs.Length && levels[pin] ? 1u : 0;
+                }
+                pin = (int)(offset - 0x100) / 4;
+                return pin >= 0 && pin < outputs.Length && Bit(delivered, pin) ? 1u : 0;
             }
         }
 
@@ -228,6 +269,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public string Inputs => string.Join(" ", inputs);
         public string Outputs => string.Join(" ", outputs);
         public ulong FpgaTime => model == IntPtr.Zero ? 0 : timeOf(model);
+        /// <summary>In a <see cref="Follow"/> action: when the output changed, in the design's time (ns). The machine hears of it later.</summary>
+        public ulong EdgeTime { get; private set; }
 
         /// <summary>Write the pins to a VCD file, in the design's own time.</summary>
         public void Trace(string path)
@@ -268,6 +311,18 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             return i >= 0 ? i : throw new RecoverableException($"The FPGA image has no {kind} pin {pin}.");
         }
 
+        // The part of the time since the last call that an output was high.
+        private float HighShare(int pin)
+        {
+            var time = FpgaTime;
+            var high = highTime[pin] + (Bit(now, pin) ? time - since[pin] : 0);
+            var elapsed = time - readAt[pin];
+            var share = elapsed == 0 ? (Bit(now, pin) ? 1f : 0f) : (float)((double)high / elapsed);
+            highTime[pin] = 0;
+            since[pin] = readAt[pin] = time;
+            return share;
+        }
+
         private void Restart()
         {
             if(model != IntPtr.Zero)
@@ -283,6 +338,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             baseMachine = Now;
             selected = false;
             changes.Clear();
+            highTime = new ulong[outputs.Length];
+            since = new ulong[outputs.Length];
+            readAt = new ulong[outputs.Length];
             for(var i = 0; i < levels.Length; i++)
             {
                 drive(model, (uint)i, levels[i] ? 1u : 0);
@@ -375,6 +433,24 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     }
                 }
             }
+            for(var word = 0; word < 2; word++)
+            {
+                var next = word == 0 ? a : b;
+                for(var changed = next ^ now[word]; changed != 0; changed &= changed - 1)
+                {
+                    var bit = System.Numerics.BitOperations.TrailingZeroCount(changed);
+                    var i = 64 * word + bit;
+                    if(i >= outputs.Length)
+                    {
+                        break;
+                    }
+                    if((next >> bit & 1) == 0)
+                    {
+                        highTime[i] += FpgaTime - since[i];
+                    }
+                    since[i] = FpgaTime;
+                }
+            }
             now[0] = a;
             now[1] = b;
             changes.Enqueue(Tuple.Create(FpgaTime, a, b));
@@ -387,6 +463,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 var next = changes.Dequeue();
                 var old = new[] { delivered[0], delivered[1] };
+                EdgeTime = next.Item1;
                 delivered[0] = next.Item2;
                 delivered[1] = next.Item3;
                 foreach(var entry in followers)
@@ -425,6 +502,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private uint[] lastSent = new uint[0], lastReceived = new uint[0];
         private string[] inputs = new string[0], outputs = new string[0];
         private bool[] levels = new bool[0];
+        private ulong[] highTime = new ulong[0], since = new ulong[0], readAt = new ulong[0];
         private double speed = 1, baseFpga, spiTime, half = 50;
         private ulong baseMachine, lastFrame;
         private int[] spi;
