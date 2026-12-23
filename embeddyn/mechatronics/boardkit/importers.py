@@ -939,6 +939,25 @@ def from_renode(platform: str) -> Draft:
     return draft
 
 
+def from_devboard(board_id: str) -> Draft:
+    """One of the Lab's ready dev boards, to make a board of one's own from it: what Renode's file says, and the LEDs and
+    buttons only the ready board knows."""
+    from ..devboards import BOARDS
+    ready = next((b for b in BOARDS if b.id == board_id.removeprefix("devboard_")), None)
+    if ready is None or not ready.platform:
+        raise ValueError(f"{board_id} cannot be taken over: it has no board file")
+    draft = from_renode(f"boards/{ready.platform}")
+    draft.raw.update(name=f"My {ready.name}", id=identifier(f"my_{ready.id}", "board"), console=ready.console or draft.raw.get("console"))
+    there = {(p["kind"], p.get("pin")) for p in draft.raw["parts"]}
+    for kind, found in (("led", ready.leds), ("button", ready.buttons)):
+        for item in found:
+            pin = f"{item.gpio} {item.pin}"
+            if (kind, pin) not in there:
+                draft.add({"id": identifier(item.name, kind), "kind": kind, "pin": pin, "active_low": item.active_low, "label": item.label or f"{item.name} ({pin})",
+                           **({"color": "green"} if kind == "led" else {})})
+    return draft
+
+
 # --- photo ------------------------------------------------------------------------------------------------------------
 
 def straighten_photo(photo: Path, output: Path, width: float = 0.0, height: float = 0.0) -> dict[str, Any]:

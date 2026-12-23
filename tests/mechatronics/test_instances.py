@@ -158,3 +158,32 @@ def test_saving_over_a_file_another_lab_wrote_is_asked_first(labs, tmp_path):
     assert "changed on disk" in json.loads(refused.value.read())["error"]
     assert _post(first, "/api/save", {"graph": mine, "path": str(project), "overwrite": True})["path"] == str(project)
     assert _post(first, "/api/save", {"graph": mine, "path": str(project)})["path"] == str(project)      # its own writing is known
+
+
+def test_a_lab_notices_that_its_program_was_changed(monkeypatch):
+    monkeypatch.setattr(instances, "_seen", [0.0, False])
+    monkeypatch.setattr(instances, "STARTED", 4e9)
+    assert instances.outdated() is False
+    monkeypatch.setattr(instances, "_seen", [0.0, False])
+    monkeypatch.setattr(instances, "STARTED", 1.0)
+    assert instances.outdated() is True
+
+
+def test_it_starts_again_as_it_was_on_the_same_port(monkeypatch):
+    import sys
+    ran = []
+    monkeypatch.setattr(instances.os, "execv", lambda program, words: ran.append(words[1:]))
+    for given in (["-m", "embeddyn", "lab", "a.yaml", "--open"], ["-m", "embeddyn", "lab", "a.yaml", "--port", "1"], ["-m", "embeddyn", "lab", "a.yaml", "--port=1"]):
+        monkeypatch.setattr(sys, "orig_argv", ["python", *given])
+        instances.start_again(8715, {})
+    assert ran == [["-m", "embeddyn", "lab", "a.yaml", "--port", "8715"]] * 3
+    monkeypatch.setattr(sys, "orig_argv", ["python", "-m", "embeddyn.local.desktop"])
+    instances.start_again(5, {})
+    assert ran[-1] == ["-m", "embeddyn.local.desktop"]
+
+
+def test_only_a_lab_that_can_is_asked_to_start_again(labs):
+    lab = labs()
+    assert _get(lab, "/api/instance")["can_restart"] is False
+    with pytest.raises(urllib.error.HTTPError):
+        _post(lab, "/api/restart", {})

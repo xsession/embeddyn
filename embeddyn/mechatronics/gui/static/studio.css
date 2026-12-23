@@ -892,3 +892,8 @@ body[data-lab-detached] #toolbar .run { display: none; }         /* a run is sta
 .pf-tickline { stroke: #b8c2cc; stroke-width: 1.5; } .pf-needle { stroke: #e3a12f; stroke-width: 4; stroke-linecap: round; } .pf-hub { fill: #e3a12f; } .pf-scene { flex: 1; min-height: 0; width: 100%; cursor: grab; }
 @media (max-width: 1150px) { .be-edit.pf-edit { grid-template-columns: 260px minmax(0, 1fr) 220px; } }
 @media (max-width: 900px) { .be-edit.pf-edit { grid-template-columns: 1fr; grid-template-rows: none; height: auto; } .pf-picture { min-height: 340px; } }
+.part-change { margin-left: auto; padding: 0 5px; height: 20px; opacity: 0; } .part:hover .part-change, .part-change:focus-visible { opacity: 1; }
+.pf-values { display: flex; flex-direction: column; gap: 4px; } .pf-values [hidden] { display: none; } .pf-own > span { color: var(--text) !important; font-weight: 600; } .pf-own input { border-color: var(--accent); }
+.pf-diff { padding: 14px 16px; overflow: auto; } .pf-diff table { border-collapse: collapse; } .pf-diff td { padding: 4px 14px 4px 0; border-bottom: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; } .pf-diff td:nth-child(2) { color: var(--muted); }
+.ws-old { border-color: var(--err); }
+.pf [hidden] { display: none !important; }

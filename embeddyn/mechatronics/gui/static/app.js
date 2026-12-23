@@ -1,6 +1,6 @@
 // embeddyn Lab: application shell (toolbar, library, run control, streaming, timeline).
 import { pullApart } from './clusters.js';
-import { api, data, emit, GLYPHS, KIND_COLORS, DOMAIN_COLORS, detachedWs, emitLocal, log, on, secondary, showModal, state, toast, windowView } from './store.js';
+import { api, data, emit, GLYPHS, KIND_COLORS, DOMAIN_COLORS, detachedWs, emitLocal, log, markDirty, on, secondary, showModal, state, toast, windowView } from './store.js';
 import { nodeSize, fit, render as renderSchematic, setShowValues, showNode, updateValues } from './schematic.js';
 import { rebuild as rebuildInstruments, redrawAll, reveal } from './instruments.js';
 import { render as renderInspector, updateNow } from './inspector.js';
@@ -85,6 +85,10 @@ function renderLibrary() {
       const color = part.kind === 'instance' ? DOMAIN_COLORS[part.domain] : KIND_COLORS[part.kind];
       item.innerHTML = `<div class="glyph" style="background:${color}">${GLYPHS[part.icon] || '▢'}</div>
         <div class="name">${part.name}<small>${part.kind === 'instance' ? (part.template.options.backend) : part.kind}</small></div>`;
+      const change = document.createElement('button');
+      change.className = 'part-change'; change.type = 'button'; change.textContent = '✎'; change.title = `${part.name}: look at it, or change it into one of your own`;
+      change.onclick = (e) => { e.stopPropagation(); document.dispatchEvent(new CustomEvent('part-show', { detail: part.id })); };
+      item.append(change);
       item.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-embeddyn-part', part.id); e.dataTransfer.effectAllowed = 'copy'; });
       item.addEventListener('dblclick', async () => {
         const { addPart } = await import('./ops.js');
@@ -566,6 +570,11 @@ async function init() {
   if (detachedWs) {                 // a workspace in its own window works on the project its Lab window has open
     if (state.graph) { renderProjectTitle(); emitLocal('graph-changed'); emitLocal('graph-loaded'); }
     return;
+  }
+  const kept = sessionStorage.getItem('embeddynLabKeptProject');      // the Lab started again under this page (windows.js)
+  if (kept) {
+    sessionStorage.removeItem('embeddynLabKeptProject');
+    try { const { graph, dirty } = JSON.parse(kept); setGraph(graph); if (dirty) markDirty(); return; } catch (error) { log(`the kept project could not be read: ${error.message}`, 'warn'); }
   }
   const hash = new URLSearchParams(location.hash.slice(1));
   const startup = hash.get('open') || info.startup || localStorage.getItem('embeddyn-lab-last');

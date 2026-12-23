@@ -122,6 +122,8 @@ class LabState:
         self.service_log: list[str] = []             # automatic workspace-service starts (the desktop app)
         self._services_started = False
         self.instance: Any = None                    # this Lab among the Labs that run (instances.py)
+        self.can_restart = False                     # the program that serves it knows how (cli.py, local/desktop.py)
+        self.restarting = False
         self.project_stamps: dict[str, int] = {}     # project file -> its time on disk when this Lab read or wrote it
 
     @property
@@ -630,9 +632,10 @@ def make_handler(state: LabState):
                 if url.path == "/api/stream":
                     return self._stream(state.session(query.get("session", "")), int(query.get("from", 0)))
                 if url.path == "/api/instance":             # this Lab and the others that run (instances.py)
+                    from . import instances
                     from .boardlink import boards_stamp
                     return self._json({**(state.instance.info() if state.instance else {"name": "Lab", "number": 1, "others": []}),
-                                       "boards": boards_stamp()})
+                                       "boards": boards_stamp(), "outdated": instances.outdated(), "can_restart": state.can_restart})
                 if url.path == "/api/state":
                     return self._json({"examples": _examples(), "designs": _designs(), "libraries": _library_list(), "parts": part_library(), "cwd": os.getcwd(),
                                        "startup": str(state.startup) if state.startup else None,
@@ -1472,6 +1475,14 @@ def make_handler(state: LabState):
         def _post_builder_catalog(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
             return builder.from_catalog(dict(body["component"]))
+
+        def _post_restart(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The Lab starts again, with the code that is on the disk now (instances.start_again)."""
+            if not state.can_restart:
+                raise ValueError("this Lab cannot start itself again: close it and open it")
+            state.restarting = True
+            threading.Timer(0.3, self.server.shutdown).start()      # after this answer is out
+            return {"ok": True}
 
         def _post_instance_project(self, body: dict[str, Any]) -> dict[str, Any]:
             """The page says which project it has open, for the other Labs' list."""

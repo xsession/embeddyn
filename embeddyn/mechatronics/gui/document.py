@@ -326,7 +326,11 @@ def graph_from_raw(raw: dict[str, Any], root: Path, path: Path | None = None) ->
         part = {"python": "python", "renode": "renode_mcu", "renode-part": "renode_part", "replay": "replay_csv", "fmu": "fmu",
                 "webots": "webots_world", "ngspice-shared": "ngspice_circuit"}.get(backend, backend or "simulator")
         options = spec.get("options") or {}
-        if options.get("emulation"):                 # the emulation assigner's (parts.emulation_parts)
+        if options.get("made"):                      # a specialised editor's, or one's own version of a ready part (partkinds.py)
+            part = f"made_{options['made']}"
+        elif options.get("board"):                   # a dev board
+            part = f"devboard_{options['board']}"
+        elif options.get("emulation"):               # the emulation assigner's (parts.emulation_parts)
             part = f"emulation_{options['emulation']}"
         elif options.get("actuator"):                # the actuator designer's (parts.actuator_parts)
             part = f"actuatormod_{options['actuator']}"
@@ -510,7 +514,7 @@ def raw_from_graph(graph: dict[str, Any]) -> dict[str, Any]:
             continue
         gui_nodes.append({
             "id": node["id"], "kind": node["kind"], "part": node.get("part"), "label": node.get("label", node["id"]),
-            "icon": node.get("icon"), "settings": node.get("settings", {}),
+            "icon": node.get("icon"), "settings": node.get("settings", {}), **({"made": node["made"]} if node.get("made") else {}),
             "ports": [{k: v for k, v in port.items() if k != "signal"} for port in node["ports"]],
             "channels": {port["name"]: port["signal"] for port in node["ports"] if port.get("signal")},
         })

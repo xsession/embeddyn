@@ -95,6 +95,12 @@ window that was asked for blinks **◉ HERE ◉** for a few seconds, so that it 
     Also not moved: what a workspace keeps outside its fields and has not saved, such as a drawing in progress.
     A run is started from the Lab window; the Design window shows it but has no Run buttons.
 
+## After an update
+
+The Lab reads its pages from the disk at every visit, but its program once, at the start. When embeddyn was updated while
+the Lab runs, a note at the foot says so. **Start it again now** restarts the program under the open window: the project
+stays, unsaved changes too; a run that is going on ends. On Windows, close the Lab and open it.
+
 ## Several Labs side by side
 
 `embeddyn lab` can be started as often as needed, for example one Lab per project. Each takes a port of its own:

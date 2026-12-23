@@ -46,7 +46,7 @@ function build() {
           h('button', { id: 'be-insert', class: 'primary', onclick: () => save(true) }, 'Save and add to the schematic'),
           h('button', { id: 'be-close', class: 'be-x', title: 'Close', onclick: () => leave(close) }, '✕'))),
       h('div', { id: 'be-body' })),
-    h('datalist', { id: 'be-pins' }), h('datalist', { id: 'be-chips' }));
+    h('datalist', { id: 'be-pinlist' }), h('datalist', { id: 'be-chips' }));
   (document.getElementById('ps-stage') || document.body).append(root);      // the stage of Add component (partstudio.js)
   root.addEventListener('keydown', (e) => {
     e.stopPropagation();                                  // the schematic's shortcuts stay out of it
@@ -72,8 +72,9 @@ function close() { $('board-editor')?.classList.add('hidden'); }          // not
 
 // `add`: a part kind put on the board as soon as one is open (the display editor's "Put on a board…")
 // `screen`: the schematic node of that display module, which then shows the frames of the placed board
+// `from`: a ready dev board, to make one of your own from it
 // `node`: the placed board this was opened from (inspector "Edit the board"): saving updates it instead of adding one
-export async function openBoardEditor(id = '', { add = '', screen = '', node = '' } = {}) {
+export async function openBoardEditor(id = '', { add = '', screen = '', node = '', from = '' } = {}) {
   build();
   if (session.dirty() && !await askSure('Discard the changes to this board?')) {      // begun earlier and kept
     $('board-editor').classList.remove('hidden');
@@ -90,7 +91,7 @@ export async function openBoardEditor(id = '', { add = '', screen = '', node = '
   $('be-body').replaceChildren(h('div', { class: 'be-wait' }, 'Reading the chips and boards of Renode…'));
   try { b.info = await api('boards'); } catch (error) { $('be-body').replaceChildren(h('div', { class: 'be-wait' }, error.message)); return; }
   $('be-chips').replaceChildren(...b.info.platforms.filter((p) => p.kind === 'chip').map((p) => h('option', { value: p.name.toUpperCase() })));
-  if (id) await openSaved(id); else start();
+  if (id) await openSaved(id); else { start(); if (from) await bring({ devboard: from }, 'Taking the ready board over…'); }
 }
 
 // -- where a board comes from -----------------------------------------------------------------------------------------
@@ -439,7 +440,7 @@ function spiceFields(part, kind) {
     number('rth', 'Rth (K/W)', 'Thermal resistance from its inside to the board'),
     number('cth', 'Cth (J/K)', 'Its heat capacity: how fast it warms up in a .tran simulation'),
     h('textarea', { rows: 5, spellcheck: false, 'data-spice': 'model', value: own.model || '', placeholder: '.subckt … or .model … from the maker\'s SPICE file', onchange: (e) => { put('model', e.target.value.trim()); renderPart(); } }),
-    ...ports.map((port) => field(`port ${port}`, h('input', { 'data-port': port, list: 'be-pins', value: own.nodes?.[port.toLowerCase()] || '', placeholder: `${kind.roles.map((r) => r.name).join(', ')}, vdd, v5, gnd, temp`, onchange: (e) => {
+    ...ports.map((port) => field(`port ${port}`, h('input', { 'data-port': port, list: 'be-pinlist', value: own.nodes?.[port.toLowerCase()] || '', placeholder: `${kind.roles.map((r) => r.name).join(', ')}, vdd, v5, gnd, temp`, onchange: (e) => {
       const nodes = { ...(part.spice?.nodes || {}) }, text = e.target.value.trim();
       if (text) nodes[port.toLowerCase()] = text; else delete nodes[port.toLowerCase()];
       put('nodes', nodes);
@@ -595,7 +596,7 @@ function renderPins() {
     const name = letter ? (k) => `P${letter[1].toUpperCase()}${k}` : /^(gpio|io_bank0)$/.test(port) ? (k) => `GPIO${k}` : /\d$/.test(port) ? (k) => `P${port.match(/(\d+)$/)[1]}.${k}` : (k) => `${port} ${k}`;
     for (let k = 0; k < count; k++) pins.push(name(k));
   }
-  $('be-pins').replaceChildren(...pins.map((value) => h('option', { value })));
+  $('be-pinlist').replaceChildren(...pins.map((value) => h('option', { value })));
 }
 
 const findingsOf = (id) => [...b.findings, ...b.imported].filter((f) => f.part === id);
@@ -646,7 +647,7 @@ function renderPart() {
         : ['i2c', 'spi', 'uart'].includes(role.what) ? b.chip?.[role.what] || [] : null;
       const input = buses ? h('select', { 'data-role': role.name, onchange: (e) => write(e.target.value) }, h('option', { value: '' }, role.required ? 'choose…' : 'none'),
         ...buses.map((name) => h('option', { value: name, selected: name === value }, name)))
-        : h('input', { 'data-role': role.name, list: 'be-pins', value: value ?? '', placeholder: role.what === 'analog' ? 'PA1 or adc1 1' : role.required ? 'PA5' : 'optional', onchange: (e) => write(e.target.value.trim()) });
+        : h('input', { 'data-role': role.name, list: 'be-pinlist', value: value ?? '', placeholder: role.what === 'analog' ? 'PA1 or adc1 1' : role.required ? 'PA5' : 'optional', onchange: (e) => write(e.target.value.trim()) });
       return field(role.title + (role.required ? ' *' : ''), input);
     });
   const options = kind.options.map((option) => {

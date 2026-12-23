@@ -206,3 +206,42 @@ class Instance:
                    "url": f"http://{'127.0.0.1' if c.get('host') in {'0.0.0.0', '::', '', None} else c['host']}:{c['port']}/"}
                   for c in running() if not (c["pid"] == self.pid and c["port"] == self.port)]
         return {**self.card(), "host": shown, "others": others}
+
+
+# -- the program changed while it ran ---------------------------------------------------------------------------------------
+# The pages are read from the disk at every visit, the Python code once at the start. After an update a Lab that still runs
+# serves new pages from old code: what is new in them fails. The page asks for `outdated` and offers a restart.
+STARTED = time.time()
+_seen = [0.0, False]                                      # when it was looked at, and what was found
+
+
+def outdated() -> bool:
+    """Whether the Lab's Python files were changed after it started."""
+    import sys
+    if getattr(sys, "frozen", False) or _seen[1]:
+        return _seen[1]
+    if time.time() - _seen[0] > 15:
+        package = Path(__file__).resolve().parents[1]
+        try:
+            newest = max(entry.stat().st_mtime for folder in (package, package / "gui", package / "boardkit", package / "adapters")
+                         for entry in os.scandir(folder) if entry.name.endswith(".py"))
+        except (OSError, ValueError):
+            newest = 0.0
+        _seen[:] = [time.time(), newest > STARTED]
+    return _seen[1]
+
+
+def start_again(port: int, environment: dict[str, str]) -> None:
+    """This process, from the start: the same command on the same port, so that the page only has to load again."""
+    import sys
+    arguments, given = [], list(sys.orig_argv[1:])
+    while given:
+        word = given.pop(0)
+        if word == "--port":
+            given[:1] = []
+        elif word != "--open" and not word.startswith("--port="):
+            arguments.append(word)
+    if any(word in ("lab", "gui") for word in arguments):
+        arguments += ["--port", str(port)]
+    os.environ.update(environment)
+    os.execv(sys.executable, [sys.executable, *arguments])

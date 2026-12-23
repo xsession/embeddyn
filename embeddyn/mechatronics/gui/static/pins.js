@@ -137,7 +137,7 @@ export async function openBoard(board, mcu) {
 // brought to the other (gui/boardlink.py).
 let link = null, linking = Promise.resolve();
 function showLink() {
-  $('pins-board').innerHTML = !link ? '<div class="bd-empty">Draw a board in Board, then press <b>Generate embeddyn board</b> there: it becomes a board of the Lab, and both stay the same.</div>' : `
+  $('pins-board').innerHTML = !link ? '<div class="bd-empty">Draw a board in Board, then press <b>Generate embeddyn board</b> there: it comes onto the schematic as a board of the Lab, and both stay the same.</div>' : `
     <div class="pins-node">
       <div class="pins-node-head"><b>${esc(link.name)}</b> <span class="small">in step with <code title="${esc(link.plan)}">${esc(link.plan.split(/[\\/]/).pop())}</code></span></div>
       ${link.notes.length ? `<ul class="small pins-notes">${link.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<div class="small">Both have the same parts on the same pins.</div>'}
@@ -158,9 +158,10 @@ async function toLab({ project, document: drawing, part, place: onSheet }) {
     const done = await api('pins/board', { path: project || '', document: drawing, part: part || '' });
     const updated = await applied(done);
     if (!project) await openPlan({ project: done.plan, tab: 'board-editor' });          // it has a file now: in step from here
-    if (onSheet) { showWorkspace('design'); return await place(done.part); }
+    // it goes to the schematic, unless it is there already (then it was brought up to date there) or only the library is meant
+    if (onSheet !== 'library' && !done.screen && lab.graph && !lab.graph.nodes.some((n) => n.spec?.options?.board === done.board)) { showWorkspace('design'); return await place(done.part); }
     if (done.screen) return await openDisplay(done.screen.folder, { board: done.board });
-    toast(`${done.name} is ${done.made ? 'a board of the Lab now, under Dev boards' : 'up to date in the Lab'}${updated.length ? `; ${updated.join(', ')} updated` : ''}`);
+    toast(`${done.name} is ${done.made ? 'a board of the Lab now, under Dev boards' : 'up to date in the Lab'}${updated.length ? `; ${updated.join(', ')} on the schematic updated` : ''}`);
   } catch (error) { toast(error.message, true); }
 }
 async function planSaved(path) {

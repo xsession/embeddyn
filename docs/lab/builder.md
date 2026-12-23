@@ -21,6 +21,7 @@ Choose by what you have in hand. The rail on the left says the same.
 | see something get warm | **Thermal** | bodies with a heat capacity, and the ways their heat takes |
 | know what acts from outside | **Environment** | signals over the time: points to drag, sine, step, ramp, pulse, noise |
 | know how it behaves | **Equation part** | inputs, parameters, states and outputs as equations |
+| want a ready part with other values | **Your version** | this motor with that resistance, this board with that firmware |
 | have a board, a screen, a firmware file | **Board**, **Display module**, **Emulation** | hardware that runs firmware, or belongs to it |
 | set it by hand, watch it, see it move | **Source**, **Instrument**, **3-D body** | one of the Lab's own, set up, tried and named |
 | let parts talk to each other | **Bus** | a named line or radio channel, with the parts that speak on it |
@@ -28,6 +29,24 @@ Choose by what you have in hand. The rail on the left says the same.
 
 Going from one editor to another keeps what you began; a dot on the rail marks what is not saved. The steps at the top
 (choose, describe, check, add) say how far you are.
+
+## Change a part
+
+| The part is… | Do this |
+|---|---|
+| in the library | choose it and press **✎ Change it into my own…** (your own parts: **✎ Change it…**). In Design, the **✎** beside a part in the list opens the library at it |
+| on the schematic | select it and press **✎ Change…** in the panel on the right, or the right mouse button, **Change…**. **Apply to** *its name* changes the placed part; **Save** also keeps it in the library |
+
+A ready part itself is never changed: you get one of your own. Motors, sensors, controllers and boards on a bus open in
+**Your version**: grey is what the ready part has, and you write over what is different. A ready dev board opens as a
+copy in the board editor, with its LEDs and buttons; **Only other firmware…** keeps the board and changes its program.
+Instruments, sources and 3-D bodies open in their own editors.
+
+When a part of your own is saved again, the ones made from it on the open schematic change with it: they take its new
+pins, and keep their wires and the values set on them.
+
+A few parts have no values here because a file says what they are: a Webots world, a MuJoCo model, an FMU, a CSV
+record. Their file is chosen in the panel on the right.
 
 ## What the colours mean
 

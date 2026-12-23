@@ -5,6 +5,7 @@ import { inspectorPanel } from './breadboard.js';
 import { groupTools } from './groups.js';
 import { HAND, stacked } from './clusters.js';
 import { editComponent } from './components.js';
+import { changeNode } from './partforms.js';
 import { api, data, emit, findNode, formatValue, markDirty, nodeColor, on, signalUnit, state, toast } from './store.js';
 import { deleteSelection, groupInfo, groupSelection, renameGroup, revealNode, selectedNodeIds, stackView, toggleGroup, ungroup } from './schematic.js';
 
@@ -198,10 +199,12 @@ export function openInBuilder(node) {
   if (options.emulation) return editor('emulation-editor', options.emulation);
   if (node.part?.startsWith('actuatormod_')) return editor('actuator-editor', node.part.slice('actuatormod_'.length));
   if (node.part?.startsWith('displaymod_')) return editor('display-editor', node.settings?.module || node.part.slice('displaymod_'.length));
-  if (node.part?.startsWith('made_')) return editor('part-made', node.part.slice('made_'.length));      // a specialised editor's (partforms.js)
+  const part = partOfModel(node.spec?.model) || state.partsById[node.part], change = changeNode(node, part);      // the specialised editors
+  if (part?.id.startsWith('user_')) node = { ...node, part: part.id };
+  else if (change) return change();
   document.dispatchEvent(new CustomEvent('builder:node', { detail: node }));
 }
-const builderButton = (node) => editableBoard(node.spec?.options?.board) ? '' : h('button', { title: 'Open this part in the Component builder: its pins, parameters and equations', onclick: () => openInBuilder(node) }, 'Component builder…');
+const builderButton = (node) => editableBoard(node.spec?.options?.board) ? '' : h('button', { class: 'primary', title: 'Open this part in its editor, change it there and apply that to it', onclick: () => openInBuilder(node) }, '✎ Change…');
 
 function partOfModel(model) {
   const same = (tail) => state.parts.find((p) => p.kind === 'instance' && p.template?.model && tail(p.template.model));

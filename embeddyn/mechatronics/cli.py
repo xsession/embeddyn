@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -475,6 +476,8 @@ def gui_command(
     def _terminate(_signum, _frame):
         raise KeyboardInterrupt
 
+    server.lab_state.can_restart = os.name != "nt"       # there a new process would leave this terminal
+
     previous_term = signal.signal(signal.SIGTERM, _terminate)
     try:
         server.serve_forever()
@@ -484,6 +487,9 @@ def gui_command(
         signal.signal(signal.SIGTERM, previous_term)
         server.lab_state.stop_all()
         server.server_close()
+    if server.lab_state.restarting:
+        typer.echo("the Lab starts again")
+        instances.start_again(me.port, {"EMBEDDYN_LAB_TOKEN": token} if token else {})
 
 
 def _key_values(items: list[str] | None) -> dict[str, object]:

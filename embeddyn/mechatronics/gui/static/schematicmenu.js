@@ -59,9 +59,10 @@ function align(ids, axis) {
 function editor(node) {
   const options = node.spec?.options || {};
   if (node.kind === 'component') return { label: 'Edit the component…', work: () => editComponent(node) };
+  if (['source', 'instrument', 'scene'].includes(node.kind) && !node.part?.startsWith('displaymod_')) return state.partsById[node.part] ? { label: 'Change…', work: () => openInBuilder(node) } : null;
   if (node.kind !== 'instance') return null;
   const what = editableBoard(options.board) ? 'Edit the board…' : options.emulation ? 'Edit the emulation…' : node.part?.startsWith('actuatormod_') ? 'Edit the actuator…'
-    : node.part?.startsWith('displaymod_') ? 'Edit the display…' : 'Open in the Component builder…';
+    : node.part?.startsWith('displaymod_') ? 'Edit the display…' : 'Change…';
   return { label: what, work: () => openInBuilder(node) };
 }
 

@@ -239,7 +239,8 @@ def setup_parts() -> list[dict[str, Any]]:
     return parts
 
 
-def part_library() -> list[dict[str, Any]]:
+def part_library(made: bool = True) -> list[dict[str, Any]]:
+    """Every part that can be placed; ``made=False`` without those of the specialised editors (partkinds.py)."""
     parts = [_plant_part(*spec) for spec in _PLANTS]
     parts += [_plant_part(ref, pid, name, category, "firmware" if category != "Buses" else "electrical", icon, text, topics)
               for ref, pid, name, category, icon, text, topics in _BOARDS]
@@ -294,11 +295,6 @@ def part_library() -> list[dict[str, Any]]:
         parts += library_parts()
     except Exception:                                  # noqa: BLE001 - the library must load without them
         pass
-    try:                                               # and those of the specialised editors
-        from .partkinds import library_parts as made_parts
-        parts += made_parts()
-    except Exception:                                  # noqa: BLE001
-        pass
     parts += display_module_parts()
     parts += actuator_parts()
     parts += emulation_parts()
@@ -309,6 +305,12 @@ def part_library() -> list[dict[str, Any]]:
         parts += control_parts()                     # the Control workspace's designs: a controller and its plant
     except Exception:                                  # noqa: BLE001 - numpy is optional for the library
         pass
+    if made:
+        try:                                           # those of the specialised editors, and versions of the ones above
+            from .partkinds import library_parts as made_parts
+            parts += made_parts(parts)
+        except Exception:                              # noqa: BLE001
+            pass
     return parts
 
 
@@ -507,6 +509,18 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
         if part_id not in parts:
             raise LookupError(_why_missing(part_id))
         part = parts[part_id]
+    if part.get("made") == "version":                    # a ready part with other values: that part, then the values
+        done = instantiate_part(part["base"], node_id, root, signals)
+        node, options = done["node"], done["node"]["spec"]["options"]
+        node.update(part=part_id, icon=part.get("icon", node["icon"]))
+        options["made"] = part["nodeBase"]
+        if part["values"]:
+            options["parameters"] = {**(options.get("parameters") or {}), **copy.deepcopy(part["values"])}
+            node["ports"] = instance_ports(node["spec"], root, {**(signals or {}), **done["signals"]}, [])
+        if part.get("firmware"):
+            options["firmware"] = _relative(part["firmware"], root)
+        return done
+    own = part["nodeBase"] if part.get("made") else ""   # so that it opens in its editor again
     part_id = part.get("base", part_id)              # a set-up instrument is that instrument, with its settings
     new_signals: dict[str, Any] = {}
     node: dict[str, Any] = {"id": node_id, "kind": part["kind"], "part": part_id, "label": node_id,
@@ -557,6 +571,8 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
             from ..devboards import board as devboard, instantiate as devboard_instantiate
             board_signals, companions = devboard_instantiate(devboard(part_id), node_id, spec)
             new_signals.update(board_signals)
+        if own:
+            options["made"] = own
         node["section"] = "instances"
         node["spec"] = spec
         node["domain"] = spec["domain"]
@@ -566,6 +582,8 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
             return {"node": node, "signals": new_signals, "companions": companions}
     else:
         node["settings"] = copy.deepcopy(part.get("settings", {}))
+        if own:
+            node["made"] = own
         node["ports"] = [dict(port, signal=None) for port in part["ports"]]
         if part["kind"] == "source":
             name = f"{node_id}.value"

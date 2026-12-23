@@ -94,6 +94,8 @@ def _draft_answer(draft: importers.Draft) -> dict[str, Any]:
 
 def import_board(body: dict[str, Any]) -> dict[str, Any]:
     """{path} on this computer, {name, data} from the browser (.kicad_pcb, .ioc, .zip) or {platform} of a Renode board."""
+    if body.get("devboard"):                               # a ready board of the Lab
+        return _draft_answer(importers.from_devboard(str(body["devboard"])))
     if body.get("board"):                                  # "Renode board"
         return _draft_answer(importers.from_renode(str(body["board"])))
     source = _upload(body) or (_path(body["path"]) if body.get("path") else None)

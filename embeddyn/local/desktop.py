@@ -18,7 +18,9 @@ def main() -> int:
 
     from embeddyn.mechatronics.gui.server import autostart_enabled, serve
 
-    server = serve(None, "127.0.0.1", 0, token=token)
+    # started again after an update (the Lab's "Restart now"): the port Electron already talks to
+    server = serve(None, "127.0.0.1", int(os.environ.pop("EMBEDDYN_DESKTOP_PORT", "0")), token=token)
+    server.lab_state.can_restart = os.name != "nt"
     if autostart_enabled():
         server.lab_state.autostart_workspace_services(server.server_address[1])
 
@@ -36,6 +38,10 @@ def main() -> int:
     finally:
         server.lab_state.stop_all()
         server.server_close()
+    if server.lab_state.restarting:
+        from embeddyn.mechatronics.gui.instances import start_again
+        port = server.server_address[1]
+        start_again(port, {"EMBEDDYN_DESKTOP_TOKEN": token, "EMBEDDYN_DESKTOP_PORT": str(port)})
     return 0
 
 

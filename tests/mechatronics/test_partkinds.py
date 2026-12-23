@@ -171,3 +171,48 @@ def test_two_circuits_and_a_thermal_part_run_in_one_project(tmp_path):
     assert last["one.vout"] == pytest.approx(4, rel=0.01)
     assert last["two.vout"] == pytest.approx(2, rel=0.01)
     assert last["chip.chip_temp"] > 25.01                 # 2 W for 20 ms into 2 J/K
+
+
+MOTOR = {"kind": "version", "id": "slow_motor", "name": "Slow motor", "base": "motor_dc", "values": {"resistance": "8", "voltage": 12}}
+
+
+def test_a_version_of_a_ready_part_differs_in_what_was_written_only():
+    doc = partkinds.normal(MOTOR)
+    assert doc["values"] == {"resistance": 8}                      # 12 V is what the motor has
+    ready = partkinds.test({**MOTOR, "values": {}}, {"duty": 1, "supply": 12, "load": 0.02}, 0.5)["outputs"]["speed"][-1]
+    slow = partkinds.test(MOTOR, {"duty": 1, "supply": 12, "load": 0.02}, 0.5)["outputs"]["speed"][-1]
+    assert 0 < slow < ready
+    assert "takes" not in "".join(partkinds.check(MOTOR)["errors"]) and partkinds.check(MOTOR)["runs"]
+    assert "needs a number" in partkinds.check({**MOTOR, "values": {"resistance": "much"}})["errors"][0]
+
+
+def test_a_version_is_placed_as_its_part_and_keeps_what_it_is(tmp_path):
+    from embeddyn.mechatronics.gui.document import graph_from_raw, raw_from_graph
+    made = [partkinds.save(d)["part"] for d in (MOTOR, RC, SETUP[1])]
+    board = partkinds.save({"kind": "version", "id": "my_pico", "name": "My Pico", "base": "devboard_raspberry_pi_pico", "firmware": "/tmp/mine.elf"})["part"]
+    signals, nodes = {}, []
+    for number, part in enumerate([*made, board, "devboard_nucleo_l476rg"]):
+        placed = instantiate_part(part, f"n{number}", tmp_path, signals)
+        signals.update(placed["signals"])
+        nodes.append(placed["node"])
+    assert nodes[0]["spec"]["options"]["parameters"]["resistance"] == 8
+    assert nodes[3]["spec"]["options"]["firmware"].endswith("mine.elf")
+    graph = {"name": "g", "duration_seconds": 1, "step_seconds": 0.001, "root": str(tmp_path), "nodes": nodes, "wires": [], "signals": signals}
+    again = {n["id"]: n for n in graph_from_raw(raw_from_graph(graph), tmp_path)["nodes"]}      # saved and opened
+    assert [again[f"n{k}"]["part"] for k in (0, 1, 3, 4)] == [made[0], made[1], board, "devboard_nucleo_l476rg"]
+    assert again["n2"]["part"] == "oscilloscope" and again["n2"]["made"] == "wide"
+
+
+def test_every_ready_part_with_values_can_be_varied():
+    ready = [p for p in part_library(made=False) if partkinds.can_vary(p)]
+    assert len(ready) > 90
+    for part in ready:
+        assert partkinds.check({"kind": "version", "id": "v", "name": "V", "base": part["id"], "values": {}})["errors"] == [], part["id"]
+
+
+def test_a_ready_board_can_be_taken_over():
+    from embeddyn.mechatronics.boardkit import chips, importers
+    if chips.platforms_root() is None:
+        pytest.skip("Renode is not there")
+    raw = importers.from_devboard("devboard_ek_lm3s2965").raw
+    assert raw["name"].startswith("My ") and sum(p["kind"] == "button" for p in raw["parts"]) >= 5      # Renode's file has one

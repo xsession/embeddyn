@@ -10,6 +10,7 @@ A part is ``<id>.part.json`` in the parts folder (beside the equation parts of b
 * ``electrical``   a circuit, drawn or as a SPICE script, simulated by ngspice (:func:`netlist`).
 * ``source``, ``instrument``, ``scene``  one of the Lab's own sources, instruments or 3-D bodies, set up and named.
 * ``bus``          a named bus or radio channel.
+* ``version``      one's own version of a ready part: a motor, a sensor, a board … with other values or firmware.
 
 :func:`check` says what is wrong or missing in words, :func:`test` runs the part alone.
 """
@@ -25,7 +26,7 @@ from . import builder
 from .builder import BuilderError
 
 SUFFIX = ".part.json"
-KINDS = ("electrical", "thermal", "mechanical", "environment", "source", "instrument", "scene", "bus")
+KINDS = ("electrical", "thermal", "mechanical", "environment", "source", "instrument", "scene", "bus", "version")
 MODELLED = ("thermal", "mechanical", "environment")
 SETUPS = ("source", "instrument", "scene")
 MODES = ("mean", "last", "rms", "min", "max")
@@ -412,6 +413,46 @@ def _bases() -> dict[str, dict[str, Any]]:
     return {p["id"]: p for p in setup_parts()}
 
 
+_ready: dict[str, Any] = {"at": 0.0, "parts": {}}
+
+
+def _library() -> dict[str, dict[str, Any]]:
+    """The ready parts by id; kept for some seconds, for the checks while one types."""
+    import time
+    if time.monotonic() - _ready["at"] > 20 or not _ready["parts"]:
+        from .parts import part_library
+        _ready.update(at=time.monotonic(), parts={p["id"]: p for p in part_library(made=False)})
+    return _ready["parts"]
+
+
+def can_vary(part: dict[str, Any]) -> bool:
+    """Whether a version of this part says anything: it has values, or firmware."""
+    options = (part.get("template") or {}).get("options") or {}
+    return part.get("kind") == "instance" and bool(part.get("parameters") or options.get("backend") == "renode")
+
+
+def _values(base: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
+    """The values that differ from the part's own, in the type the part has them."""
+    out = {}
+    for key, own in (base.get("parameters") or {}).items():
+        value = given.get(key)
+        if value in (None, ""):
+            continue
+        if isinstance(own, bool):
+            value = bool(value)
+        elif isinstance(own, (int, float)):
+            value = _number(value, key.replace("_", " "))
+            value = int(value) if isinstance(own, int) and value == int(value) else value
+        elif isinstance(own, list):
+            items = value if isinstance(value, list) else str(value).split(",")
+            value = [_number(v, key.replace("_", " ")) for v in items]
+        else:
+            value = str(value)
+        if value != own:
+            out[key] = value
+    return out
+
+
 def normal(doc: dict[str, Any]) -> dict[str, Any]:
     kind = str(doc.get("kind") or "")
     if kind not in KINDS:
@@ -437,6 +478,11 @@ def normal(doc: dict[str, Any]) -> dict[str, Any]:
             if low in settings and high in settings and settings[high] <= settings[low]:
                 raise BuilderError("the maximum must be above the minimum")
         out.update(base=base["id"], settings=settings)
+    if kind == "version":
+        base = _library().get(str(doc.get("base")))
+        if base is None or not can_vary(base):
+            raise BuilderError("choose the ready part it is a version of")
+        out.update(base=base["id"], values=_values(base, dict(doc.get("values") or {})), firmware=str(doc.get("firmware") or "").strip())
     if kind == "bus":
         topic = str(doc.get("topic") or "").strip()
         if not re.fullmatch(r"[A-Za-z][\w.\-/]*", topic):
@@ -459,6 +505,14 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
         elif doc["kind"] == "electrical":
             text, pins, out["warnings"] = netlist(doc)
             out.update(netlist=text, inputs=[p for p in pins if p["direction"] == "in"], outputs=[p for p in pins if p["direction"] == "out"])
+        elif doc["kind"] == "version":
+            base = _library()[doc["base"]]
+            ports = _version_ports(base, doc)
+            out.update(inputs=[p for p in ports if p["direction"] != "out"], outputs=[p for p in ports if p["direction"] == "out"], runs=_plant(base, doc) is not None)
+            if doc["firmware"] and not Path(doc["firmware"]).expanduser().is_file():
+                out["warnings"].append(f"there is no file {doc['firmware']}")
+            if not doc["values"] and not doc["firmware"]:
+                out["warnings"].append("nothing is different from the ready part yet")
         elif doc["kind"] in SETUPS:
             ports = _bases()[doc["base"]]["ports"]
             out.update(inputs=[p for p in ports if p["direction"] != "out"], outputs=[p for p in ports if p["direction"] == "out"])
@@ -467,11 +521,47 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _version_ports(base: dict[str, Any], doc: dict[str, Any]) -> list[dict[str, Any]]:
+    from .document import instance_ports
+    spec = json.loads(json.dumps(base["template"]))
+    spec.setdefault("options", {})["parameters"] = {**(spec["options"].get("parameters") or {}), **doc["values"]}
+    try:
+        return [{"name": p["name"], "direction": p["direction"], "unit": p.get("unit", "")} for p in instance_ports(spec, Path("."), {}, [])] or base.get("ports") or []
+    except Exception:                                    # noqa: BLE001 - what the part has of itself, then
+        return base.get("ports") or []
+
+
+def _plant(base: dict[str, Any], doc: dict[str, Any]) -> Any:
+    """The part's model with these values, when it can run alone (a model of equations, not a board on a bus)."""
+    template = base.get("template") or {}
+    if (template.get("options") or {}).get("backend") != "python" or not template.get("model"):
+        return None
+    from ..adapters.python_model import load_plant_class
+    cls = load_plant_class(template["model"])
+    if not all(hasattr(cls, name) for name in ("initial_state", "derivatives", "output")) or getattr(cls, "event_inputs", ()) or getattr(cls, "event_outputs", ()):
+        return None
+    try:
+        return cls(**{**(template["options"].get("parameters") or {}), **doc["values"]})
+    except (TypeError, ValueError, KeyError) as error:
+        raise BuilderError(f"the part does not take these values: {error}") from error
+
+
 def test(doc: dict[str, Any], inputs: dict[str, float], duration: float) -> dict[str, Any]:
     """The part alone, its inputs held: {time, outputs: {name: values}, units}."""
     doc = normal(doc)
     if doc["kind"] in MODELLED:
         return builder.simulate(to_spec(doc), inputs, duration)
+    if doc["kind"] == "version":
+        base = _library()[doc["base"]]
+        plant = _plant(base, doc)
+        if plant is None:
+            raise BuilderError("this part does not run alone: add it to the schematic and run the project")
+        ports, duration = _version_ports(base, doc), min(max(float(duration), 1e-6), 3600.0)
+        held = {p["name"]: float(inputs.get(p["name"]) or 0.0) for p in ports if p["direction"] != "out"}
+        held = {**{name: 0.0 for name in getattr(plant, "inputs", ())}, **held}
+        names = [p["name"] for p in ports if p["direction"] == "out"]
+        times, series = builder.integrate(plant, held, names, duration, duration / 20000)
+        return {"time": times, "outputs": series, "units": {p["name"]: p["unit"] for p in ports if p["direction"] == "out"}}
     if doc["kind"] != "electrical":
         raise BuilderError("this kind of part has nothing to run")
     from ..adapters.ngspice_shared import NgspiceError, find_library
@@ -553,9 +643,12 @@ def delete(part_id: str, folder: Path | None = None) -> bool:
     return True
 
 
-def library_parts() -> list[dict[str, Any]]:
+def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     from .parts import _plant_part
     parts, taken, bases = [], set(), _bases()
+    if ready:
+        import time
+        _ready.update(at=time.monotonic(), parts={p["id"]: p for p in ready})
     for _, folder in _folders():
         for doc in saved(folder):
             if doc["id"] in taken:
@@ -576,6 +669,11 @@ def library_parts() -> list[dict[str, Any]]:
                     part = {**common, "kind": "instance", "domain": "electrical", "icon": "circuit", "pins": pins,
                             "template": {"domain": "electrical", "model": str(folder / f"{doc['id']}_part.cir"),
                                          "options": {"backend": "ngspice-shared", "inline_bindings": []}}}
+                elif doc["kind"] == "version":
+                    base = _library()[doc["base"]]
+                    part = {**json.loads(json.dumps(base)), **common, "base": base["id"], "values": doc["values"], "firmware": doc["firmware"],
+                            "parameters": {**(base.get("parameters") or {}), **doc["values"]}, "ports": _version_ports(base, doc)}
+                    part.pop("board_file", None)
                 elif doc["kind"] == "bus":
                     part = {**common, "kind": "bus", "icon": "bus", "topic": doc["topic"], "ports": []}
                 else:

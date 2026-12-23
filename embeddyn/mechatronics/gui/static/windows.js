@@ -12,6 +12,7 @@
 // Several Labs can run side by side (each `embeddyn lab` takes a port of its own). Each has a number, a name and a
 // colour (instances.py); every window carries them in its toolbar, its status bar and its title, so a workspace's
 // window says which Lab is its parent. The Windows menu lists the other Labs that run.
+import { askSure } from './browse.js';
 import { api, detachedWs, emit, on, secondary, state, toast } from './store.js';
 import { showWorkspace } from './studio.js';
 import * as menu from './contextmenu.js';
@@ -107,17 +108,37 @@ function orBlink(target, call) {
   }, 450);
 }
 
+let arrived = [];
 /** A board was made or changed outside this page (the pin configurator in its own window, another Lab): the library has it. */
 async function newBoards() {
   const had = new Set(state.parts.map((p) => p.id)), { parts } = await api('state');
   state.parts = parts;
   document.dispatchEvent(new CustomEvent('parts-changed'));
   const fresh = parts.filter((p) => !had.has(p.id));
-  if (fresh.length) toast(`New in the library: ${fresh.map((p) => p.name).join(', ')}`);
+  arrived = fresh.filter((p) => p.board_file);                    // offered for the schematic (renderNotes)
+  if (arrived.length) renderNotes(); else if (fresh.length) toast(`New in the library: ${fresh.map((p) => p.name).join(', ')}`);
+}
+
+const KEPT_PROJECT = 'embeddynLabKeptProject';                  // read by app.js when the page loads
+/** The Lab's program starts again on the same port; the page waits, loads, and has the project as it was, unsaved changes too. */
+async function restart() {
+  if (['running', 'paused', 'starting'].includes(state.session?.status) && !await askSure('A run is going on. Start the Lab again and end it?', { ok: 'Start again' })) return;
+  try { if (state.graph) sessionStorage.setItem(KEPT_PROJECT, JSON.stringify({ graph: state.graph, dirty: state.dirty })); } catch { if (state.dirty) return toast('The project is too large to keep over the restart: save it first', true); }
+  try { await api('restart', {}); } catch (error) { sessionStorage.removeItem(KEPT_PROJECT); return toast(error.message, true); }
+  state.dirty = false;                                         // the browser need not ask: it is kept
+  const cover = h('div', { id: 'lab-veil' }, h('div', { class: 'ws-away-box' }, h('b', {}, 'The Lab starts again'), h('p', {}, 'This page comes back by itself, with your project.')));
+  document.body.append(cover);
+  const began = Date.now();
+  await new Promise((r) => setTimeout(r, 1500));
+  for (;;) {
+    try { const r = await fetch('/api/instance'); if (r.ok && (await r.json()).outdated === false) return location.reload(); } catch { /* not there yet */ }
+    if (Date.now() - began > 90000) { cover.querySelector('p').textContent = 'It does not answer. Close the Lab and open it; your project is kept in this window until then.'; return; }
+    await new Promise((r) => setTimeout(r, 500));
+  }
 }
 
 async function loadLab() {
-  try { const before = lab.boards; lab = { ...lab, ...(await api('instance')) }; showLab(); if (before !== undefined && lab.boards !== before) await newBoards(); } catch { /* an older server: the Lab stays "Lab" */ }
+  try { const before = lab.boards; lab = { ...lab, outdated: undefined, ...(await api('instance')), asked: true }; showLab(); if (before !== undefined && lab.boards !== before) await newBoards(); } catch { /* an older server: the Lab stays "Lab" */ }
 }
 
 // -- a workspace's own window: this is one -----------------------------------------------------------------------------
@@ -279,8 +300,14 @@ function renderNotes() {
   const now = Date.now();
   for (const [name, o] of orphans) if (now - o.seen > 6000) orphans.delete(name);
   const lost = detachedWs ? [] : [...orphans];
+  const old = lab.asked && lab.outdated !== false;             // undefined: so old that it does not know the question
   notes.replaceChildren(...[
     detachedWs ? null : note,
+    old && !detachedWs ? h('div', { class: 'ws-note ws-old', role: 'alert' }, h('span', {}, h('b', {}, 'This Lab still runs the program from before its update. '), lab.can_restart ? 'What is new does not work until it starts again. Your project stays open.' : 'What is new does not work until you close it and open it again. Save your project first.'),
+      lab.can_restart ? h('button', { type: 'button', class: 'primary', id: 'lab-restart', onclick: restart }, 'Start it again now') : null) : null,
+    ...(detachedWs ? [] : arrived.map((p) => h('div', { class: 'ws-note', role: 'status' }, h('span', {}, `The board ${p.name} was made in the pin configurator.`),
+      h('button', { type: 'button', class: 'primary', onclick: async () => { arrived = arrived.filter((q) => q !== p); renderNotes(); showWorkspace('design'); try { const { place } = await import('./boardbuilder.js'); await place(p.id); } catch (error) { toast(error.message, true); } } }, 'Put it on the schematic'),
+      h('button', { type: 'button', title: 'Leave it in the library', onclick: () => { arrived = arrived.filter((q) => q !== p); renderNotes(); } }, '✕')))),
     lost.length ? h('div', { class: 'ws-note', role: 'status' },
       h('span', {}, `${lost.length === 1 ? 'A window' : `${lost.length} windows`} of a Lab window that was closed ${lost.length === 1 ? 'is' : 'are'} still open: ${lost.map(([, o]) => nameOf(o.ws)).join(', ')}.`),
       sessionStorage.getItem(KIN) ? h('button', { type: 'button', class: 'primary', title: 'They become windows of this Lab window', onclick: () => {

@@ -19,7 +19,7 @@ import * as display from './displaybuilder.js';
 import * as emulation from './emulationbuilder.js';
 import { editComponent } from './components.js';
 import { DOMAINS, KINDS as BOXES } from './legend.js';
-import { EDITORS } from './partforms.js';
+import { changer, EDITORS } from './partforms.js';
 import { DOMAIN_COLORS, GLYPHS, KIND_COLORS, api, emit, nodeColor, state, toast } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,6 +63,9 @@ const BUILDERS = [
   { id: 'part', name: 'Equation part', icon: 'ƒ', box: null, group: 'model', session: equation.session, open: equation.openPart,
     when: 'You know how it behaves', what: 'A part from its equations: inputs, parameters, states and outputs. For a sensor, a filter, a load, a control law.',
     needs: 'its equations or a template', steps: ['Choose a template', 'Write its pins and equations', 'Test it', 'Add it'] },
+  { id: 'version', name: 'Your version', icon: '✎', box: null, group: 'model', session: EDITORS.version.session, open: EDITORS.version.open,
+    when: 'A ready part, other values', what: 'A ready part with values of your own: a motor, a sensor, a controller, or a board with your firmware.',
+    needs: 'the ready part, and what differs', steps: ['Choose the ready part', 'Write what is different', 'Look at its test run', 'Add it'] },
   { id: 'board', name: 'Board', icon: '▦', box: DOMAIN_COLORS.firmware, group: 'hardware', session: board.session, open: board.openBoardEditor,
     when: 'You have a board', what: 'A development or production board with its chip, LEDs, buttons and sensors where they really are.',
     needs: 'its name, KiCad or CubeMX files, or a photo', steps: ['Say where it comes from', 'Place its parts and pins', 'Try it in Renode', 'Add it'] },
@@ -172,6 +175,7 @@ function reveal(id) {
   $('ps-library').hidden = true;
   describe();
 }
+document.addEventListener('part-show', async (e) => { lib.part = e.detail; await go('library'); drawDetail(); document.querySelector(`.ps-card[data-part="${CSS.escape(e.detail)}"]`)?.scrollIntoView({ block: 'center' }); });
 document.addEventListener('part-made', (e) => { const p = state.partsById[`made_${e.detail.id}`]; if (p) EDITORS[p.made].open(e.detail.id); else toast('This part is no longer in the library', true); });
 document.addEventListener('part-studio', (e) => { if (root) reveal(e.detail); });
 
@@ -311,12 +315,14 @@ async function drawDetail() {
     h('p', { class: 'ps-tag' }, h('i', { class: 'ps-box', style: `background:${colorOf(part)}` }), h('b', {}, box), ` ${about}`),
     part.description ? h('p', {}, part.description) : null,
     h('div', { class: 'ps-do' }, h('button', { type: 'button', class: 'primary', id: 'ps-add', onclick: () => add(part) }, 'Add to the schematic'),
-      h('button', { type: 'button', title: 'Add it and leave this window open for the next one (or double-click its card)', onclick: () => add(part, true) }, 'Add, and choose another')),
+      h('button', { type: 'button', title: 'Add it and leave this window open for the next one (or double-click its card)', onclick: () => add(part, true) }, 'Add, and choose another'),
+      own ? h('button', { type: 'button', id: 'ps-change', title: mine(part) ? 'Opens it in the editor it was made in' : 'Opens it in its editor, to save one of your own; the ready part stays as it is', onclick: own }, mine(part) ? '✎ Change it…' : '✎ Change it into my own…') : null,
+      part.id.startsWith('devboard_') && !part.board_file && !part.made ? h('button', { type: 'button', title: 'The same board with a firmware file of yours', onclick: () => EDITORS.version.open('', { doc: { name: `My ${part.name}`, base: part.id, values: {}, firmware: '' } }) }, 'Only other firmware…') : null),
     h('h3', { 'data-seg': 'connects' }, 'How it connects'), pins,
     values.length ? h('h3', { 'data-seg': 'behaves' }, `Values you can change (${values.length})`) : null,
     values.length ? h('table', { class: 'ps-values' }, values.slice(0, 14).map(([k, v]) => h('tr', {}, h('td', {}, k.replace(/_/g, ' ')), h('td', {}, typeof v === 'number' ? String(Number(v.toPrecision(5))) : String(v))))) : null,
     values.length > 14 ? h('p', { class: 'ps-soft' }, `and ${values.length - 14} more, in the inspector once it is on the schematic`) : null,
-    own ? h('button', { type: 'button', class: 'ps-variant', title: part.category === 'My parts' ? 'Opens it in the editor it was made in' : 'Opens it in its builder; the library part stays as it is', onclick: own }, part.category === 'My parts' ? 'Change it…' : 'Make my own from it…') : null].filter(Boolean));
+    own ? null : h('p', { class: 'ps-soft' }, fixed(part))].filter(Boolean));
   try {
     if (!lib.nodes.has(part.id)) lib.nodes.set(part.id, (await api('instantiate', { part: part.id, id: 'preview', root: state.graph?.root || '', signals: {} })).node);
     if (lib.part === part.id) pins.replaceChildren(...drawPins(lib.nodes.get(part.id).ports || [], part));
@@ -347,15 +353,17 @@ function drawPins(ports, part) {
 
 /** Opens the part in the builder it can be changed in, or null. */
 function variant(part) {
-  if (part.made) return () => EDITORS[part.made].open(part.id.slice('made_'.length));
-  if (part.kind !== 'instance') return null;
   const { options = {} } = part.template || {};
   if (part.id.startsWith('actuatormod_')) return () => actuator.openActuatorEditor(part.id.slice('actuatormod_'.length));
   if (part.id.startsWith('displaymod_')) return () => display.openDisplayEditor(part.id.slice('displaymod_'.length));
   if (options.emulation) return () => emulation.openEmulationEditor(options.emulation);
-  if (part.domain === 'firmware') return null;                       // a board is described with the board builder, not by equations
-  return () => { const node = lib.nodes.get(part.id); if (node) document.dispatchEvent(new CustomEvent('builder:node', { detail: { ...node, id: part.id.replace(/^user_/, ''), label: part.name, part: part.id, domain: part.domain } })); else toast('Its pins are still being read', true); };
+  if (part.board_file) return () => board.openBoardEditor(options.board);
+  if (part.id.startsWith('user_')) return () => { const node = lib.nodes.get(part.id); if (node) document.dispatchEvent(new CustomEvent('builder:node', { detail: { ...node, part: part.id } })); else toast('Its pins are still being read', true); };
+  return changer(part);
 }
+/** What the button to it says, and why there is none. */
+const mine = (part) => part.category === 'My parts' || Boolean(part.board_file);
+const fixed = (part) => (part.kind === 'instance' && !Object.keys(part.parameters || {}).length ? 'It has no values to change here: its file is chosen in the panel on the right of the schematic, once it is placed.' : '');
 
 let adding = false;
 async function add(part, stay = false) {

@@ -5,6 +5,7 @@
 //   environment  what acts from outside, over the time: points to drag, sine, step, ramp, pulse, noise
 //   source, instrument, scene   the Lab's own controls, instruments and 3-D bodies, set up, tried and named
 //   bus          a named bus, with the parts that speak on it
+//   version      one's own version of a ready part: other values, other firmware
 // They share one frame: a start page, then on the left what it is, in the middle its picture and its test run, on the
 // right its pins and what is wrong. The server checks, runs and saves (gui/partkinds.py); a part is <id>.part.json.
 import { askSure } from './browse.js';
@@ -12,7 +13,7 @@ import { ELEMENTS, sketch } from './circuitsketch.js';
 import { libraryChoice } from './libraries.js';
 import { cameraFor, orbit, paint } from './render3d.js';
 import { previewBodies } from './scene3d.js';
-import { api, DOMAIN_COLORS, GLYPHS, KIND_COLORS, state as lab, toast, TRACE_COLORS } from './store.js';
+import { api, DOMAIN_COLORS, emit, GLYPHS, KIND_COLORS, markDirty, state as lab, toast, TRACE_COLORS } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -39,6 +40,8 @@ const select = (options, value, onchange, attrs = {}) => h('select', { ...attrs,
 let info = null;                                             // what the server has: saved, bases, libraries
 const load = async () => { info = await api('partkinds'); };
 
+const runs = (ed) => ed.d.runs && ed.checked?.runs !== false;      // a version of a board has nothing to run alone
+
 // -- one frame for all of them ---------------------------------------------------------------------------------------------
 /** An editor for `kind`. `d` says what is special about it: starts, form(ed), picture(ed), and so on. */
 function editor(kind, d) {
@@ -51,6 +54,7 @@ function editor(kind, d) {
     $('ps-stage').append(h('div', { id, class: 'modal hidden pf', role: 'group', 'aria-label': d.title }, h('div', { class: 'be-box' },
       h('div', { class: 'modal-head' }, h('b', { id: `${id}-title` }, d.title), h('span', { class: 'be-actions' },
         h('button', { id: `${id}-start`, onclick: () => leave(start) }, 'Start over'),
+        h('button', { id: `${id}-apply`, class: 'primary', hidden: true, onclick: apply }, 'Apply'),
         h('button', { id: `${id}-save`, title: 'Keep it in the library, under My parts', onclick: save }, 'Save'),
         h('button', { id: `${id}-add`, class: 'primary', title: 'Save it and put it on the schematic', onclick: toSchematic }, 'Add to the schematic'))),
       h('div', { id: `${id}-body`, class: 'pf-body' }))));
@@ -61,21 +65,22 @@ function editor(kind, d) {
     ed.dirty = false; ed.doc = null; d.close?.(ed);
     then();
   }
-  async function open(partId = '') {
+  /** `partId`: a saved part. `ask`: {doc} to begin with it, {target} the placed part (its id) that it is for. */
+  async function open(partId = '', ask = null) {
     build();
     const show = () => { $(id).classList.remove('hidden'); document.dispatchEvent(new CustomEvent('part-studio', { detail: kind })); };
     if (ed.doc && ed.dirty && !await askSure(`Discard the changes to this ${d.title.toLowerCase()}?`)) return show();
-    ed.dirty = false;
+    ed.dirty = false; ed.target = ask?.target || '';
     show();
     put('body').replaceChildren(h('div', { class: 'be-wait' }, 'Reading the parts…'));
     try { await load(); } catch (error) { put('body').replaceChildren(h('div', { class: 'be-wait' }, error.message)); return; }
     const found = partId && info.saved.find((p) => p.id === partId && p.kind === kind);
-    if (found) { ed.loadedId = found.id; ed.library = found.library; const { library, ...doc } = found; edit(structuredClone(doc), false); } else start();
+    if (found) { ed.loadedId = found.id; ed.library = found.library; const { library, ...doc } = found; edit(structuredClone(doc), false); } else if (ask?.doc) { fresh(ask.doc); if (ed.target) ed.dirty = false; } else { ed.target = ''; start(); }
   }
   function start() {
     ed.doc = null; ed.loadedId = '';
     d.close?.(ed);
-    for (const key of ['start', 'save', 'add']) put(key).hidden = true;
+    for (const key of ['start', 'save', 'add', 'apply']) put(key).hidden = true;
     put('title').textContent = d.title;
     const mine = info.saved.filter((p) => p.kind === kind);
     const starts = typeof d.starts === 'function' ? d.starts() : d.starts;
@@ -98,6 +103,7 @@ function editor(kind, d) {
     ed.doc = doc; ed.dirty = dirty; ed.result = null; ed.checked = null;
     doc.test ??= { inputs: {}, duration: d.duration || 1 };
     for (const key of ['start', 'save', 'add']) put(key).hidden = false;
+    put('apply').hidden = !ed.target; put('add').classList.toggle('primary', !ed.target); put('apply').textContent = `Apply to ${ed.target}`; put('apply').title = `${ed.target} on the schematic takes this over`;
     put('body').replaceChildren(h('div', { class: `be-edit pf-edit pf-${kind}` }, h('div', { class: 'be-side', id: `${id}-left` }), h('div', { class: 'be-main pf-main' }, h('div', { id: `${id}-picture`, class: 'pf-picture' }), d.runs ? h('div', { id: `${id}-run`, class: 'pf-run' }) : null), h('div', { class: 'be-side', id: `${id}-right` })));
     form(); d.picture?.(ed); right(); refresh();
   }
@@ -121,7 +127,7 @@ function editor(kind, d) {
       ed.checked = found;
       right();
       d.told?.(ed);
-      if (d.runs && !found.errors.length) run(); else if (d.runs) drawRun();
+      if (runs(ed) && !found.errors.length) run(); else if (d.runs) drawRun();
     } catch (error) { toast(error.message, true); }
   }
   async function run() {
@@ -140,18 +146,18 @@ function editor(kind, d) {
     const wait = h('small', { class: 'pf-state' }, ed.running ? 'running…' : '');
     const head = h('div', { class: 'pf-runhead' }, heading('checks', 'Test run'), h('label', {}, 'over ', h('input', { type: 'number', min: 0, step: 'any', value: doc.test.duration, onchange: (e) => { doc.test.duration = Number(e.target.value) || d.duration || 1; ed.dirty = true; refresh(); } }), ' s'), wait);
     const r = ed.result, names = r ? Object.keys(r.outputs) : [], units = [...new Set(names.map((n) => r.units[n] || ''))];
-    box.replaceChildren(head, ...(r ? units.map((u) => chart(r, names.filter((n) => (r.units[n] || '') === u), u, box.clientWidth - 26)) : [h('p', { class: ed.failed ? 'be-finding error' : 'ps-soft' }, ed.failed || (ed.checked?.errors.length ? 'It runs as soon as nothing is wrong.' : 'The test run comes here.'))]));
+    box.replaceChildren(head, ...(r ? units.map((u) => chart(r, names.filter((n) => (r.units[n] || '') === u), u, box.clientWidth - 26)) : [h('p', { class: ed.failed ? 'be-finding error' : 'ps-soft' }, ed.failed || (ed.checked?.errors.length ? 'It runs as soon as nothing is wrong.' : ed.checked && !runs(ed) ? 'It does not run alone (a board, or a part on a bus): put it on the schematic and run the project.' : 'The test run comes here.'))]));
   }
   function right() {
     const { doc, checked } = ed;
     if (!put('right')) return;
     const pins = (list, arrow, what) => list.length ? [h('h4', {}, `${arrow} ${what}`), ...list.map((p) => h('div', { class: 'pf-pin' }, h('code', {}, p.name), h('small', {}, p.unit || ''),
-      d.runs && arrow === '→' ? h('input', { type: 'number', step: 'any', title: `Its value in the test run${p.unit ? `, ${p.unit}` : ''}`, value: doc.test.inputs[p.name] ?? 0, onchange: (e) => { doc.test.inputs[p.name] = Number(e.target.value) || 0; ed.dirty = true; refresh(); } }) : null))] : [];
+      runs(ed) && arrow === '→' ? h('input', { type: 'number', step: 'any', title: `Its value in the test run${p.unit ? `, ${p.unit}` : ''}`, value: doc.test.inputs[p.name] ?? 0, onchange: (e) => { doc.test.inputs[p.name] = Number(e.target.value) || 0; ed.dirty = true; refresh(); } }) : null))] : [];
     put('right').replaceChildren(...[
       heading('checks', 'Checks'),
       h('div', { class: 'be-checked' }, !checked ? h('p', { class: 'ps-soft' }, 'Checking…') : [...checked.errors.map((t) => h('p', { class: 'be-finding error' }, t)), ...checked.warnings.map((t) => h('p', { class: 'be-finding warning' }, t)),
         checked.errors.length + checked.warnings.length ? null : h('p', { class: 'be-finding ok' }, d.good || 'Nothing missing.')]),
-      ...(checked && (checked.inputs.length || checked.outputs.length) ? [heading('connects', 'Its pins'), ...pins(checked.inputs, '→', d.kind === 'electrical' ? 'in, switched on in the test to' : d.runs ? 'in, with their values in the test' : 'in'), ...pins(checked.outputs, '←', 'out')] : []),
+      ...(checked && (checked.inputs.length || checked.outputs.length) ? [heading('connects', 'Its pins'), ...pins(checked.inputs, '→', d.kind === 'electrical' ? 'in, switched on in the test to' : runs(ed) ? 'in, with their values in the test' : 'in'), ...pins(checked.outputs, '←', 'out')] : []),
       ...(d.extra ? d.extra(ed) : [])].flat(Infinity).filter(Boolean));
   }
   function given(done) { lab.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); }
@@ -162,9 +168,20 @@ function editor(kind, d) {
       ed.loadedId = done.doc.id; ed.doc.id = done.doc.id; ed.dirty = false; ed.part = done.part;
       given(done);
       await load();
-      toast(`${done.doc.name} is in the library, under My parts`);
+      const renewed = await renew(done.part, done.doc);
+      toast(`${done.doc.name} is in the library, under My parts${renewed.length ? `; ${renewed.join(', ')} on the schematic changed with it` : ''}`);
       return true;
     } catch (error) { toast(error.message.replace(/^\w+Error: /, ''), true); return false; }
+  }
+  /** The placed part takes over what is here: its settings or values as they are; a drawn part is saved, and changes with that. */
+  async function apply() {
+    const node = lab.graph?.nodes.find((n) => n.id === ed.target);
+    if (!node) return toast(`${ed.target} is no longer on the schematic`, true);
+    if (ed.checked?.errors.length) return toast(ed.checked.errors[0], true);
+    if (d.apply) { try { await d.apply(ed, node); } catch (error) { return toast(error.message, true); } ed.dirty = false; markDirty(); emit('graph-changed'); toast(`${node.id} changed`); } else if (!await save()) return;
+    lab.selection = { type: 'node', id: node.id };
+    $(id).classList.add('hidden');
+    document.dispatchEvent(new CustomEvent('catalog:added', { detail: node.id }));
   }
   async function toSchematic() {
     if (!lab.graph) return toast('Open or create a project first', true);
@@ -177,6 +194,28 @@ function editor(kind, d) {
     } catch (error) { toast(error.message, true); }
   }
   return { id: kind, open, session: { element: id, editing: () => Boolean(ed.doc), dirty: () => Boolean(ed.doc && ed.dirty), leave } };
+}
+
+/** The placed parts made from a saved part take its new pins and model; their wires, and what was set on them, stay. */
+async function renew(partId, doc) {
+  const graph = lab.graph, nodes = (graph?.nodes || []).filter((n) => n.kind === 'instance' && n.spec?.options?.made === doc.id), done = [];
+  for (const node of nodes) {
+    try {
+      const made = await api('instantiate', { part: partId, id: node.id, root: graph.root, signals: graph.signals }), old = node.spec.options, fresh = made.node.spec.options, names = new Set(made.node.ports.map((p) => p.name));
+      const same = (map) => Object.fromEntries(Object.entries(map || {}).filter(([k]) => names.has(k)));
+      const options = { ...old, ...fresh, ...(old.inputs ? { inputs: same(old.inputs) } : {}), ...(old.outputs ? { outputs: { ...fresh.outputs, ...same(old.outputs) } } : {}) };
+      if (doc.kind !== 'version') options.parameters = old.parameters && Object.fromEntries(Object.entries(old.parameters).filter(([k]) => k in (lab.partsById[partId]?.parameters || {})));
+      if (!options.parameters) delete options.parameters;
+      node.spec = { ...made.node.spec, options }; node.part = partId;
+      for (const [k, v] of Object.entries(made.signals)) graph.signals[k] ||= v;
+      node.ports = (await api('ports', { spec: node.spec, root: graph.root, signals: graph.signals, couplings: [] })).ports;
+      const left = new Set(node.ports.map((p) => p.name));
+      graph.wires = graph.wires.filter((w) => !((w.source.node === node.id && !left.has(w.source.port)) || (w.target.node === node.id && !left.has(w.target.port))));
+      done.push(node.id);
+    } catch (error) { toast(`${node.id}: ${error.message}`, true); }
+  }
+  if (done.length) { markDirty(); emit('graph-changed'); }
+  return done;
 }
 
 /** Curves of one unit on one axis; the value under the pointer, a name for every curve. */
@@ -470,6 +509,7 @@ const setupStarts = (kind) => () => info.bases.filter((b) => b.kind === kind).ma
 const tryValue = (ed, low, high, start, show) => { ed.tried = ed.tried === undefined || ed.tried < low || ed.tried > high ? start : ed.tried; const out = h('b', {}, short(ed.tried)); return h('label', { class: 'pf-try' }, 'Try a value', h('input', { type: 'range', min: low, max: high, step: (high - low) / 200, value: ed.tried, oninput: (e) => { ed.tried = Number(e.target.value); out.textContent = short(ed.tried); show(); } }), out); };
 
 const source = editor('source', {
+  apply: (ed, node) => { node.settings = { ...node.settings, ...ed.doc.settings }; },
   title: 'Source', good: 'Nothing missing. You move it while the project runs.', intro: 'Something you set by hand during a run: a potentiometer, a throttle, a switch, a push button, the microphone.', starts: setupStarts('source'), form: settingsForm,
   picture: (ed) => {
     const { doc } = ed, v = doc.settings, unit = v.unit ? ` ${v.unit}` : '', out = h('b', { class: 'pf-big' }), box = h('div', { class: 'pf-stand' });
@@ -480,6 +520,7 @@ const source = editor('source', {
   },
 });
 const instrument = editor('instrument', {
+  apply: (ed, node) => { node.settings = { ...node.settings, ...ed.doc.settings }; },
   title: 'Instrument', good: 'Nothing missing. It only looks: it never changes the simulation.', intro: 'Something that shows signals: choose the instrument, set it up for what you watch, and give it a name.', starts: setupStarts('instrument'), form: settingsForm,
   picture: (ed) => {
     const { doc } = ed, v = doc.settings, box = h('div', { class: 'pf-stand' }), W = 420, H = 220;
@@ -505,6 +546,7 @@ const instrument = editor('instrument', {
 });
 let camera = null, turning = 0;
 const scene = editor('scene', {
+  apply: (ed, node) => { node.settings = { ...node.settings, ...ed.doc.settings }; },
   title: '3-D body', good: 'Nothing missing. It moves in the 3-D view with the signal you wire to it.', intro: 'Something that shows the motion in the 3-D view: an arm, a shaft, a cart, a slide, a lamp, or a real part to scale.', starts: setupStarts('scene'), form: settingsForm,
   picture: (ed) => {
     const { doc } = ed, base = info.bases.find((b) => b.id === doc.base), box = ed.put('picture');
@@ -548,4 +590,62 @@ const bus = editor('bus', {
   moved: (ed) => ed.d.picture(ed),
 });
 
-export const EDITORS = { electrical, thermal, mechanical, environment, source, instrument, scene, bus };
+// -- one's own version of a ready part ---------------------------------------------------------------------------------------------
+const varied = (p) => p.kind === 'instance' && !p.made && !p.id.startsWith('user_') && !p.id.startsWith('actuatormod_') && !p.template?.options?.emulation && (Object.keys(p.parameters || {}).length || p.template?.options?.backend === 'renode');
+const plain = (v) => (Array.isArray(v) ? v.join(', ') : String(v));
+const version = editor('version', {
+  title: 'Your version', runs: true, duration: 1, good: 'Nothing missing.',
+  intro: 'A ready part with values of your own: this motor with that resistance, this board with that firmware. The ready part stays as it is.',
+  starts: () => lab.parts.filter(varied).sort((a, b) => a.category.localeCompare(b.category)).map((p) => ({ name: p.name, text: `${p.category}. ${p.description || ''}`.slice(0, 120), doc: versionOf(p) })),
+  form: (ed) => {
+    const { doc } = ed, base = lab.partsById[doc.base], own = Object.entries(base.parameters || {}), renode = base.template?.options?.backend === 'renode';
+    doc.values ??= {};
+    const row = ([key, start]) => { const input = h('input', { value: doc.values[key] === undefined ? '' : plain(doc.values[key]), placeholder: plain(start), title: `The ready part has ${plain(start)}`, oninput: (e) => { const v = e.target.value.trim(); if (v === '' || v === plain(start)) delete doc.values[key]; else doc.values[key] = v; input.closest('.be-field').classList.toggle('pf-own', key in doc.values); ed.changed(); } }), box = field(key.replace(/_/g, ' '), input); box.classList.toggle('pf-own', key in doc.values); box.dataset.find = key.replace(/_/g, ' ').toLowerCase(); return box; };
+    const list = h('div', { class: 'pf-values' }, own.map(row));
+    return [h('p', { class: 'ps-soft' }, `A version of ${base.name}. ${base.description || ''}`),
+      renode ? [heading('behaves', 'Firmware'), field('File (.elf)', h('input', { value: doc.firmware || '', 'data-browse': 'file', 'data-ext': '.elf,.out,.axf,.hex,.bin', placeholder: base.template.options.firmware ? 'the one the part has' : 'none', onchange: (e) => { doc.firmware = e.target.value.trim(); ed.changed(); } })), takenOver(base) ? h('button', { title: 'Opens a copy of it in the board editor: the ready board stays as it is', onclick: () => boardFrom(base) }, 'Change its LEDs, buttons and pins…') : null] : null,
+      own.length ? [heading('behaves', `Values (${own.length})`), h('p', { class: 'ps-soft' }, 'Grey is what the ready part has. Write over what is different.'), own.length > 10 ? h('input', { type: 'search', placeholder: 'Find a value…', 'aria-label': 'Find a value', oninput: (e) => { const w = e.target.value.trim().toLowerCase(); for (const f of list.children) f.hidden = !f.dataset.find.includes(w); } }) : null, list] : null].flat(Infinity).filter(Boolean);
+  },
+  picture: (ed) => {
+    const { doc } = ed, base = lab.partsById[doc.base], own = Object.entries(doc.values || {}), rows = own.map(([k, v]) => h('tr', {}, h('td', {}, k.replace(/_/g, ' ')), h('td', {}, plain(base.parameters[k])), h('td', {}, '→'), h('td', {}, h('b', {}, plain(v)))));
+    if (doc.firmware) rows.push(h('tr', {}, h('td', {}, 'firmware'), h('td', {}, base.template.options.firmware ? 'the part\'s own' : 'none'), h('td', {}, '→'), h('td', {}, h('b', {}, doc.firmware.split(/[\\/]/).pop()))));
+    ed.put('picture').replaceChildren(h('div', { class: 'pf-diff' }, h('p', { class: 'ps-tag' }, h('i', { class: 'ps-box', style: `background:${DOMAIN_COLORS[base.domain]}` }), h('b', {}, base.name), ' with:'), rows.length ? h('table', {}, rows) : h('p', { class: 'ps-soft' }, 'Nothing different yet: write a value on the left.')));
+  },
+  moved: (ed) => ed.d.picture(ed),
+  apply: async (ed, node) => {
+    const { doc } = ed, checked = await api('partkind/check', { doc }), options = node.spec.options, base = lab.partsById[doc.base];
+    if (checked.errors.length) throw new Error(checked.errors[0]);
+    if (base.template?.options?.backend === 'python') { options.parameters = Object.fromEntries(Object.entries(doc.values).map(([k, v]) => { const start = base.parameters[k]; return [k, Array.isArray(start) ? (Array.isArray(v) ? v : String(v).split(',').map(Number)) : typeof start === 'number' && !String(v).startsWith('@') ? Number(v) : v]; })); node.ports = (await api('ports', { spec: node.spec, root: lab.graph.root, signals: lab.graph.signals, couplings: [] })).ports; }
+    if (doc.firmware) options.firmware = doc.firmware;
+  },
+});
+/** Inputs with which it does something in its test run: full duty at its own voltage, a servo pulse off the middle. */
+function driven(part) {
+  const p = part.parameters || {}, volts = Number(p.voltage || p.supply || p.bus_voltage) || 12, start = { duty: 1, supply: volts, voltage: volts, supply_voltage: volts, vbus: volts, pulse_width: 0.0018, setpoint: 1, frequency: 50, amplitude: volts };
+  return Object.fromEntries((part.ports || []).filter((q) => q.direction === 'in' && q.name in start).map((q) => [q.name, start[q.name]]));
+}
+/** A ready dev board that the board editor can take over. */
+const takenOver = (p) => p.id.startsWith('devboard_') && !p.board_file && p.template?.options?.board && p.id !== 'devboard_artix7_riscv';
+const boardFrom = async (part) => { const { openBoardEditor } = await import('./boardbuilder.js'); return openBoardEditor('', { from: part.id }); };
+function versionOf(part, values = {}, firmware = '') { return { name: `My ${part.name}`, base: part.id, values: { ...values }, firmware, test: { inputs: driven(part), duration: 1 } }; }
+
+export const EDITORS = { electrical, thermal, mechanical, environment, source, instrument, scene, bus, version };
+
+/** What opens to change a library part, or null when it has nothing of its own to change. The ready part itself stays. */
+export function changer(part) {
+  if (part.made) return () => EDITORS[part.made].open(part.id.slice('made_'.length));
+  if (['source', 'instrument', 'scene'].includes(part.kind)) return () => EDITORS[part.kind].open('', { doc: { name: `My ${part.name}`, base: part.id, settings: { ...part.settings } } });
+  if (part.kind === 'bus') return () => bus.open('', { doc: { name: 'My bus', topic: 'bus1' } });
+  if (part.id === 'ngspice_circuit') return () => electrical.open();
+  if (takenOver(part)) return () => boardFrom(part);
+  return varied(part) ? () => version.open('', { doc: versionOf(part) }) : null;
+}
+/** The same for a part on the schematic: what is changed can be applied to it. */
+export function changeNode(node, part) {
+  const target = node.id, made = node.spec?.options?.made || node.made, saved = made && lab.partsById[`made_${made}`];
+  if (node.kind === 'instance' && saved && saved.made !== 'version') return () => EDITORS[saved.made].open(made, { target });
+  if (['source', 'instrument', 'scene'].includes(node.kind) && lab.partsById[node.part]) return () => EDITORS[node.kind].open('', { target, doc: { name: node.label || node.id, base: node.part, settings: { ...lab.partsById[node.part].settings, ...node.settings } } });
+  const ready = saved ? lab.partsById[saved.base] : part, options = node.spec?.options || {};
+  if (node.kind !== 'instance' || !ready || !varied(ready)) return null;
+  return () => version.open('', { target, doc: { ...versionOf(ready, options.parameters, ''), name: node.label || node.id } });
+}

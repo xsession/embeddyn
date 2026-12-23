@@ -213,13 +213,18 @@ def simulate(spec: dict[str, Any], inputs: dict[str, float] | None = None, durat
     duration = min(max(float(duration), 1e-6), 3600.0)
     step = duration / 20000.0 if not step else float(step)
     step = min(max(step, duration / 200000.0), duration)
-    cls = load(spec)
-    plant = cls(**{p["name"]: p["value"] for p in spec["parameters"]})
+    plant = load(spec)(**{p["name"]: p["value"] for p in spec["parameters"]})
     u = {p["name"]: float((inputs or {}).get(p["name"], 0.0)) for p in spec["inputs"]}
+    times, series = integrate(plant, u, list(spec["equations"]), duration, step, points)
+    return {"time": times, "outputs": series, "units": {p["name"]: p["unit"] for p in spec["outputs"]}}
+
+
+def integrate(plant: Any, u: dict[str, float], outputs: list[str], duration: float, step: float, points: int = 400) -> tuple[list[float], dict[str, list[float]]]:
+    """A plant alone (RK4), its inputs held: (times, {output: values})."""
     x = [float(v) for v in plant.initial_state()]
     n = int(math.ceil(duration / step))
     every = max(1, n // points)
-    series: dict[str, list[float]] = {name: [] for name in spec["equations"]}
+    series: dict[str, list[float]] = {name: [] for name in outputs}
     times: list[float] = []
 
     def record(t: float) -> None:
@@ -247,7 +252,7 @@ def simulate(spec: dict[str, Any], inputs: dict[str, float] | None = None, durat
     for name, values in series.items():
         if any(not math.isfinite(v) for v in values):
             raise BuilderError(f"output {name} is not finite (check the equations and the step)")
-    return {"time": times, "outputs": series, "units": {p["name"]: p["unit"] for p in spec["outputs"]}}
+    return times, series
 
 
 def save(spec: dict[str, Any], directory: Path | None = None) -> dict[str, Any]:
