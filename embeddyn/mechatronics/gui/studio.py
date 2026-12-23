@@ -164,6 +164,7 @@ class Studio:
             ("GET", "projects"): self.store.list_projects,
             ("POST", "projects"): lambda: self.save_project(json_body()),
             ("POST", "firmware", "analyze"): lambda: self.analyze_firmware(json_body()),
+            ("POST", "firmware", "chip"): lambda: self.firmware_chip(json_body()),
             ("POST", "firmware", "compare"): lambda: self.compare_firmware(json_body()),
             ("GET", "rf", "capabilities"): self.rf_capabilities,
             ("POST", "rf", "patch", "seed"): lambda: self.rf_patch_seed(json_body()),
@@ -300,6 +301,19 @@ class Studio:
         report["name"] = asset.name                       # the store keeps the bytes under their hash
         analysis_id = self.store.save_analysis(asset.id, architecture, report)
         return {"id": analysis_id, "asset_id": asset.id, "report": report}
+
+    def firmware_chip(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Register accesses of a stored file, chips it may be for, and names from ``svd_id`` (a stored SVD file) or ``chip``."""
+        from embeddyn.local.firmware_chip import inspect
+        asset = self.store.get_asset(_integer(data.get("asset_id"), "asset_id", -1, 0, 2**62))
+        svd = self.store.get_asset(_integer(data["svd_id"], "svd_id", -1, 0, 2**62)) if data.get("svd_id") else None
+        if not asset or (data.get("svd_id") and not svd):
+            raise StudioError(404, "Firmware asset not found" if not asset else "SVD asset not found")
+        try:
+            return inspect(asset.stored_path, data.get("architecture") or None, _address(data.get("base_address"), "base_address"),
+                           svd.stored_path if svd else None, str(data.get("chip") or "") or None, str(data.get("marking") or "")[:200])
+        except ValueError as error:
+            raise StudioError(422, str(error)) from error
 
     def compare_firmware(self, data: dict[str, Any]) -> dict[str, Any]:
         """Two stored files by address (``asset_a``, ``asset_b``; ``base_a``, ``base_b`` for raw files)."""

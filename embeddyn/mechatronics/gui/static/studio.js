@@ -4,6 +4,7 @@
 import { formatValue, state as lab, toast } from './store.js';
 import * as monitor from './monitor.js';
 import * as watch from './watch.js';
+import { sc as scan } from './scan.js';
 import { cameraFor, orbit, paint, patternFor, primBodies } from './render3d.js';
 
 const state = {
@@ -71,6 +72,9 @@ async function loadAssets() {
   state.assets = await api('/api/assets?limit=1000');
   const options = '<option value="">None</option>' + state.assets.map(asset => `<option value="${asset.id}">${escapeHtml(asset.name)} (${formatBytes(asset.size)})</option>`).join('');
   ['#firmwareAsset', '#compareAsset', '#logFirmware', '#sessionFirmware', '#sessionPlatform', '#sessionScript', '#rfTouchstoneAsset', '#rfWaveformAsset'].forEach(selector => { const list = $(selector), kept = list.value; list.innerHTML = options; if ([...list.options].some((o) => o.value === kept)) list.value = kept; });      // what was chosen stays chosen
+  const svd = $('#firmwareSvd'), kept = svd.value;
+  svd.innerHTML = '<option value="">None</option>' + state.assets.filter(asset => /\.svd$/i.test(asset.name)).map(asset => `<option value="${asset.id}">${escapeHtml(asset.name)}</option>`).join('');
+  if ([...svd.options].some(option => option.value === kept)) svd.value = kept;
 }
 
 function installMonitorEvents() {
@@ -886,11 +890,71 @@ function installFirmwareEvents() {
   $('#uploadFirmware').addEventListener('click', uploadFirmware);
   $('#analyzeFirmware').addEventListener('click', analyzeFirmware);
   $('#compareFirmware').addEventListener('click', compareFirmware);
+  $('#firmwareSvd').addEventListener('change', () => { state.firmwareChipChosen = ''; loadChipReport(); });
+  $('#firmwareMarking').addEventListener('change', loadChipReport);
+  $('#firmwareMarking').addEventListener('focus', () => {
+    const read = [...new Set((scan.result?.parts || []).filter(part => part.marking).map(part => part.marking.replace(/\n/g, ' / ')))];
+    $('#scannedMarkings').innerHTML = read.map(text => `<option value="${escapeHtml(text)}">`).join('');
+  });
+  $('#firmwareReport').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (button?.dataset.base) { $('#firmwareBase').value = button.dataset.base; analyzeFirmware(); }
+    else if (button?.dataset.chip) { state.firmwareChipChosen = button.dataset.chip; $('#firmwareSvd').value = ''; loadChipReport(); }
+    else if (button?.dataset.at) showInstruction(Number(button.dataset.at));
+  });
   $$('.report-tabs button').forEach(button => button.addEventListener('click', () => {
     state.reportTab = button.dataset.report;
     $$('.report-tabs button').forEach(item => item.classList.toggle('active', item === button));
     renderFirmwareReport();
+    if (['chip', 'disassembly'].includes(state.reportTab) && !state.firmwareChip) loadChipReport();
   }));
+}
+
+/** Peripherals, chips and register names of the analyzed file; asked for when a tab that shows them is opened. */
+async function loadChipReport() {
+  if (!state.firmwareRequest) return;
+  const request = { ...state.firmwareRequest, svd_id: Number($('#firmwareSvd').value) || null, chip: state.firmwareChipChosen || null, marking: $('#firmwareMarking').value.trim() };
+  const asked = state.firmwareChipAsked = JSON.stringify(request);
+  state.firmwareChip = { waiting: true };
+  if (['chip', 'disassembly'].includes(state.reportTab)) renderFirmwareReport();
+  let answer;
+  try { answer = await api('/api/firmware/chip', { method: 'POST', body: asked }); } catch (error) { answer = { error: error.message }; }
+  if (state.firmwareChipAsked !== asked) return;                    // another file or map was chosen meanwhile
+  state.firmwareChip = answer;
+  if (['chip', 'disassembly'].includes(state.reportTab)) renderFirmwareReport();
+}
+
+function showInstruction(address) {
+  $('.report-tabs button[data-report="disassembly"]').click();
+  const row = $(`#firmwareReport tr[data-address="${address}"]`);
+  if (!row) return toast(`${hex(address)} is not in the part of the listing that is shown`, true);
+  row.scrollIntoView({ block: 'center' });
+  row.classList.add('marked');
+}
+
+const places = (register) => register.places.slice(0, 24).map((place) => `<button class="fw-place" data-at="${place.at}" title="${place.kind}${place.value === null ? '' : ` of ${hex(place.value)}`} in the function at ${hex(place.function)}; opens the disassembly">${place.kind === 'write' ? 'W' : 'R'} ${place.at.toString(16)}</button>`).join('') + (register.places.length > 24 ? ` and ${register.places.length - 24} more` : '');
+
+function chipHtml(report) {
+  if (!report || report.waiting) return '<div class="empty-state">Reading the register accesses…</div>';
+  if (report.error) return `<div class="empty-state">${escapeHtml(report.error)}</div>`;
+  const names = report.map ? `Names from <b>${escapeHtml(report.map.name)}</b> (${report.map.source === 'SVD' ? 'SVD file: every register' : 'Renode platform: peripherals only; choose an SVD file for the registers'}).`
+    : 'No names yet: confirm a chip below, or choose the SVD file of the chip at the left.';
+  const chips = report.chips.map((group) => `<tr><td>${group.chips.slice(0, 12).map((chip) => `<button data-chip="${escapeHtml(chip.path)}" class="${chip.path === report.map?.path ? 'primary' : ''}" title="Take its peripheral names">${escapeHtml(chip.name)}</button>`).join(' ')}${group.chips.length > 12 ? ` and ${group.chips.length - 12} more` : ''}</td>
+    <td>${group.evidence.map(escapeHtml).join('<br>')}${group.missing.length ? `<br><span class="muted">not in its map: ${group.missing.slice(0, 6).map(hex).join(', ')}</span>` : ''}</td></tr>`).join('');
+  const rows = report.peripherals.map((one) => `<tr class="fw-peripheral"><td><b>${escapeHtml(one.name || 'unnamed')}</b> <span class="muted">${escapeHtml(one.kind)}</span></td><td><code>${hex(one.base)}</code></td><td>${one.read}</td><td>${one.write}</td><td>${one.functions.length} function${one.functions.length === 1 ? '' : 's'}${one.passed ? `, address passed on ${one.passed}×` : ''}</td></tr>
+    ${one.registers.map((register) => `<tr><td class="fw-register" title="${escapeHtml(register.description)}">${escapeHtml(register.name)}</td><td><code>${hex(register.address)}</code></td><td>${register.read || ''}</td><td>${register.write || ''}</td><td>${places(register)}</td></tr>`).join('')}`).join('');
+  const list = chips ? `<p class="muted">Compared with ${report.chips_known} Cortex-M chips that Renode describes. Chips of a family share their addresses, and a chip outside the list cannot be found: check against the marking.</p><table class="fw-chips"><thead><tr><th>chip</th><th>what speaks for it</th></tr></thead><tbody>${chips}</tbody></table>`
+    : `<p class="muted">${report.chips_known ? 'No chip in the list fits what the code uses.' : 'Renode is not installed, so there is no list of chips to compare with.'}</p>`;
+  const used = `<h3>Peripherals used</h3>${rows ? `<p class="muted">${report.accesses} accesses at fixed addresses in ${report.functions} functions. Accesses through a pointer that comes from memory or from a caller are not listed.</p>
+    <table><thead><tr><th>peripheral, register</th><th>address</th><th>reads</th><th>writes</th><th>where</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">The code that was found touches no peripheral at a fixed address.</p>'}`;
+  // with a map chosen the names matter; before that, the chips do
+  return `<p>${names}</p>${report.map ? `<details><summary>Chips it may be for</summary>${list}</details>${used}` : `<h3>Chips it may be for</h3>${list}${used}`}`;
+}
+
+function baseHtml(raw) {
+  if (!raw?.base_candidates?.length) return '';
+  const rows = raw.base_candidates.map((one) => { const used = one.base === raw.base_address && raw.base_from !== 'unknown'; return `<tr><td><code>${hex(one.base)}</code></td><td>${one.evidence.map(escapeHtml).join('<br>')}</td><td>${one.sure ? 'strong' : 'weak'}</td><td>${used && raw.base_from === 'given' ? 'in use' : `<button data-base="${hex(one.base)}">${used ? 'Confirm' : 'Load here'}</button>`}</td></tr>`; }).join('');
+  return `<h3>Load address candidates</h3><table><thead><tr><th>address</th><th>what speaks for it</th><th>evidence</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 async function uploadFirmware() {
@@ -900,7 +964,12 @@ async function uploadFirmware() {
   try {
     $('#firmwareProgress').textContent = 'Storing locally…';
     const asset = await api('/api/assets', { method: 'POST', body: form });
-    await loadAssets(); $('#firmwareAsset').value = asset.id; $('#sessionFirmware').value = asset.id;
+    await loadAssets();
+    if (/\.svd$/i.test(asset.name)) {
+      $('#firmwareSvd').value = asset.id; state.firmwareChipChosen = ''; $('#firmwareProgress').textContent = `${asset.name} names the registers`;
+      return void loadChipReport();
+    }
+    $('#firmwareAsset').value = asset.id; $('#sessionFirmware').value = asset.id;
     $('#firmwareProgress').textContent = `Stored as ${asset.sha256.slice(0, 12)}…`;
     toast('Firmware stored locally');
   } catch (error) { toast(error.message, true); }
@@ -913,6 +982,10 @@ async function analyzeFirmware() {
     $('#firmwareProgress').textContent = 'Analyzing…';
     const response = await api('/api/firmware/analyze', { method: 'POST', body: JSON.stringify({ asset_id: assetId, architecture: $('#firmwareArch').value || null, base_address: $('#firmwareBase').value.trim() || null }) });
     state.firmwareReport = response.report; state.reportTab = 'summary';
+    if (state.firmwareRequest?.asset_id !== assetId) state.firmwareChipChosen = '';
+    const raw = response.report.raw;
+    state.firmwareRequest = { asset_id: assetId, architecture: $('#firmwareArch').value || null, base_address: raw && raw.base_from !== 'unknown' ? hex(raw.base_address) : null };
+    state.firmwareChip = null; state.firmwareChipAsked = '';
     $$('.report-tabs button').forEach(button => button.classList.toggle('active', button.dataset.report === 'summary'));
     renderFirmwareReport(); $('#firmwareProgress').textContent = `Analysis ${response.id}`;
   } catch (error) { $('#firmwareProgress').textContent = ''; toast(error.message, true); }
@@ -984,13 +1057,14 @@ function firmwareFacts(report) {
     ['Addresses', `${hex(uf2.address_min)} – ${hex(uf2.address_max)}`], ['Families', uf2.families.map(hex).join(', ')]);
   const tables = report.image?.vector_tables || [];
   tables.forEach((table, index) => rows.push([index ? 'Another vector table' : 'Vector table', `${hex(table.address)}: stack ${hex(table.stack)}, reset ${hex(table.reset)}`]));
-  if (raw) rows.push(['Load address', hex(raw.base_address) + { vectors: '  (the vectors point into the file there)', given: '', unknown: '  (not known: give one at the left)' }[raw.base_from]]);
-  if (tables.length) rows.push(['Code', `${report.image.functions.length} functions, ${report.image.executable_sections[0]?.instructions ?? 0} instructions found by following the vectors and pointers`]);
-  const vectors = tables.length ? null : raw?.vector_table;
+  if (raw) rows.push(['Load address', hex(raw.base_address) + { vectors: '  (the vectors point into the file there)', evidence: '  (its pointers fit there: see the candidates)', given: '', unknown: '  (not known: give one at the left)' }[raw.base_from]]);
+  const followed = report.image?.functions?.length || 0;
+  if (followed) rows.push(['Code', `${followed} functions, ${report.image.executable_sections[0]?.instructions ?? 0} instructions found by following ${tables.length ? 'the vectors and pointers' : 'its pointers to functions'}`]);
+  const vectors = tables.length || followed ? null : raw?.vector_table;
   if (vectors?.type === 'arm') rows.push(['Initial stack pointer', hex(vectors.initial_stack_pointer)],
     ['Reset vector', hex(vectors.reset_vector) + (vectors.thumb ? '  (Thumb)' : '')], ['Vector table', vectors.plausible ? 'plausible' : 'not plausible: wrong architecture or not a vector table']);
   else if (vectors?.type === 'avr') rows.push(['Reset instruction', vectors.reset_instruction]);
-  else if (raw && !tables.length) rows.push(['Raw image', report.architecture_hint ? `no vector table found for ${report.architecture_hint}` : 'set an Architecture (cortex_m4, avr …) and analyze again to read its vector table and code']);
+  else if (raw && !tables.length && !followed) rows.push(['Raw image', report.architecture_hint ? `no vector table found for ${report.architecture_hint}` : 'set an Architecture (cortex_m4, avr …) and analyze again to read its vector table and code']);
   return rows;
 }
 
@@ -1024,9 +1098,11 @@ function renderFirmwareReport() {
     output.innerHTML = `<div class="stats-grid">
       ${[['Format', report.format], ['Size', formatBytes(report.size)], ['Entropy', Number(report.entropy).toFixed(4)], ['SHA-256', report.sha256.slice(0, 16)+'…']].map(([label,value])=>`<div class="stat"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}
     </div>${facts.length ? `<h3>Facts</h3><table class="kv">${facts.map(([key, value]) => `<tr><td>${escapeHtml(key)}</td><td><code>${escapeHtml(value)}</code></td></tr>`).join('')}</table>` : ''}
+    ${baseHtml(report.raw)}
     <h3>Findings</h3>${report.findings.length ? `<table>${report.findings.map(item=>`<tr><td>${escapeHtml(item.severity)}</td><td>${escapeHtml(item.message)}</td><td>${hex(item.offset)}</td></tr>`).join('')}</table>` : '<p class="muted">No heuristic findings.</p>'}
     <details><summary>Container metadata (JSON)</summary><pre>${escapeHtml(JSON.stringify(report.elf || report.coff || report.uf2 || report.intel_hex || report.raw, null, 2).slice(0, 40000))}</pre></details>`;
-  } else if (tab === 'map') output.innerHTML = memoryMapHtml(report.image);
+  } else if (tab === 'chip') output.innerHTML = chipHtml(state.firmwareChip);
+  else if (tab === 'map') output.innerHTML = memoryMapHtml(report.image);
   else if (tab === 'sections') output.innerHTML = tableFromObjects((report.elf || report.coff)?.sections || [], ['name','type','address','offset','size','entropy']);
   else if (tab === 'symbols') {             // named symbols by address; the linker's $t/$d/$a markers and section entries left out
     const symbols = ((report.elf || report.coff)?.symbols || []).filter((sym) => sym.name && !/^\$[atdx](\.|$)/.test(sym.name) && sym.type !== 'STT_SECTION')
@@ -1039,7 +1115,10 @@ function renderFirmwareReport() {
     const sections = (report.elf || report.coff)?.executable_sections || [];
     const rows = sections.length ? sections.flatMap(section => (section.disassembly || []).map(item => ({ section: section.name, ...item })))
       : (report.image?.executable_sections || []).flatMap(section => section.disassembly.map(item => ({ section: section.name, ...item })));
-    output.innerHTML = tableFromObjects(rows, ['section','address','bytes','mnemonic','operands']);
+    const notes = state.firmwareChip?.notes || {};
+    const named = rows.map((row) => ({ ...row, registers: notes[row.address] || '' }));
+    output.innerHTML = tableFromObjects(named, ['section', 'address', 'bytes', 'mnemonic', 'operands', ...(Object.keys(notes).length ? ['registers'] : [])]);
+    output.querySelectorAll('tbody tr').forEach((row, index) => { row.dataset.address = named[index].address; });
   } else if (tab === 'hexdump') output.innerHTML = `<pre>${escapeHtml(report.hexdump_preview)}</pre>`;
 }
 

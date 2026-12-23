@@ -206,6 +206,29 @@ def guess_base(data: bytes) -> int | None:
     return None
 
 
+def best_base(data: bytes) -> tuple[int | None, str, list[dict[str, Any]]]:
+    """The base to work with, what it comes from (``vectors``, ``evidence``, ``unknown``), and every candidate.
+
+    A base that only a few pointers speak for is listed, but not used."""
+    try:
+        from .base_address import candidates
+    except ImportError:                                             # without numpy the vectors alone decide
+        guess = guess_base(data)
+        return guess, "unknown" if guess is None else "vectors", []
+    found = candidates(data)
+    if found and (found[0]["vectors"] or found[0]["sure"]):
+        return found[0]["base"], "vectors" if found[0]["vectors"] else "evidence", found
+    guess = guess_base(data)
+    return guess, "unknown" if guess is None else "vectors", found
+
+
+def decodes(code: bytes, address: int) -> bool:
+    """Whether a Thumb instruction stands there; True when there is no disassembler to ask."""
+    if fw.Cs is None:
+        return True
+    return next(fw.Cs(fw.CS_ARCH_ARM, fw.CS_MODE_THUMB | fw.CS_MODE_MCLASS).disasm(code, address, 1), None) is not None
+
+
 # ── code walk ───────────────────────────────────────────────────────────
 
 def walk_thumb(image: MemoryImage, seeds: list[int], limit: int = 50000) -> tuple[list[dict[str, Any]], list[int]]:
@@ -258,20 +281,21 @@ def pointed_functions(image: MemoryImage) -> list[int]:
     return sorted(found)
 
 
-def analyze_image(image: MemoryImage, architecture: str | None) -> dict[str, Any]:
-    """Block map, vector tables and code of an image that has no sections."""
+def analyze_image(image: MemoryImage, architecture: str | None, placed: bool = False) -> dict[str, Any]:
+    """Block map, vector tables and code of an image that has no sections; ``placed``: its address is known, so its pointers count."""
     report: dict[str, Any] = {"size": image.size, "map": block_map(image), "vector_tables": [], "functions": [], "executable_sections": [],
                               "disassembled_as": None}
     normalized = (architecture or "").lower()
     if not image.blocks:
         return report
-    if not normalized or any(word in normalized for word in ("arm", "cortex", "thumb")) and "64" not in normalized:
+    if not normalized or fw.is_cortex(normalized):
         tables = find_vector_tables(image)
-        if tables:
+        pointed = pointed_functions(image) if tables or placed else []
+        if tables or len(pointed) >= 8:                             # a part of a program has no vectors, but still its pointers
             seeds = list(dict.fromkeys(v["handler"] for t in tables for v in t["vectors"] if v["handler"]))
-            listing, functions = walk_thumb(image, [*seeds, *pointed_functions(image)])
+            listing, functions = walk_thumb(image, [*seeds, *pointed])
             report.update(vector_tables=tables, functions=functions, disassembled_as="thumb",
-                          executable_sections=[{"name": "code reached from the vectors", "address": listing[0]["address"] if listing else 0,
+                          executable_sections=[{"name": "code reached from the vectors" if tables else "code reached from pointers", "address": listing[0]["address"] if listing else 0,
                                                 "instructions": len(listing), "disassembly": listing[:5000]}])
             return report
     if normalized:                                                  # no vectors to follow: read on from the start, over what is no code

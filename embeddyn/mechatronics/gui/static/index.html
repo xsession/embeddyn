@@ -620,6 +620,9 @@
         <label>Architecture<input id="firmwareArch" placeholder="cortex_m4, arm, riscv32, x86_64 …" title="ELF files name theirs, and a Cortex-M image is told by its vector table"></label>
         <label>Load address (raw files)<input id="firmwareBase" placeholder="from the vectors, or 0x08000000" spellcheck="false"></label>
         <button id="analyzeFirmware" class="primary">Analyze</button>
+        <label>Chip marking<input id="firmwareMarking" list="scannedMarkings" placeholder="STM32L476RG, or empty" title="What is printed on the chip; markings read in the Scan workspace are offered" spellcheck="false"></label>
+        <datalist id="scannedMarkings"></datalist>
+        <label>SVD file of the chip<select id="firmwareSvd" title="Names every register. It comes with the vendor's device pack; store it with Upload firmware above"></select></label>
         <label>Compare with<select id="compareAsset" title="Any format against any other: a chip dump against the ELF or HEX of the release"></select></label>
         <label>Its load address (raw files)<input id="compareBase" placeholder="from the vectors, or where the other starts" spellcheck="false"></label>
         <button id="compareFirmware" title="Byte by byte at the same addresses; erased flash counts as empty">Compare by address</button>
@@ -632,6 +635,7 @@
           <button data-report="sections">Sections</button>
           <button data-report="symbols">Symbols</button>
           <button data-report="strings">Strings</button>
+          <button data-report="chip">Peripherals</button>
           <button data-report="disassembly">Disassembly</button>
           <button data-report="hexdump">Hex</button>
           <button data-report="compare">Compare</button>

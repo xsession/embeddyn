@@ -114,6 +114,34 @@ def analyze(
         typer.echo(encoded)
 
 
+@studio_app.command("peripherals")
+def peripherals_command(
+    firmware: Path = typer.Argument(..., exists=True, dir_okay=False),
+    base: Optional[str] = typer.Option(None, "--base", help="Load address of a raw file (0x08000000)."),
+    svd: Optional[Path] = typer.Option(None, exists=True, dir_okay=False, help="SVD file of the chip: names every register."),
+    chip: Optional[str] = typer.Option(None, help="A chip of the list: names the peripherals, not the registers."),
+    marking: str = typer.Option("", help="What is printed on the chip."),
+    as_json: bool = typer.Option(False, "--json", help="The whole report as JSON."),
+) -> None:
+    """Which peripherals a Cortex-M firmware uses, and which chips it may be for."""
+    from .firmware_chip import inspect
+
+    try:
+        report = inspect(firmware, None, int(base, 0) if base else None, svd, chip, marking)
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(2) from error
+    if as_json:
+        typer.echo(json.dumps(report, indent=2))
+        return
+    for place, group in enumerate(report["chips"], 1):
+        typer.echo(f"{place}. {', '.join(chip['name'] for chip in group['chips'][:6])}: {'; '.join(group['evidence'])}")
+    for row in report["peripherals"]:
+        typer.echo(f"{row['name'] or '?':20} 0x{row['base']:08X}  {row['read']} reads, {row['write']} writes")
+        for register in row["registers"]:
+            typer.echo(f"    {register['name']:32} 0x{register['address']:08X}  {register['read']} reads, {register['write']} writes")
+
+
 @studio_app.command("compare")
 def compare_command(
     first: Path = typer.Argument(..., exists=True, dir_okay=False, help="For example the released ELF, HEX or BIN."),

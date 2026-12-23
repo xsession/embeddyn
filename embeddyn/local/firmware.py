@@ -49,6 +49,12 @@ UF2_BLOCK_SIZE = 512
 UF2_MAX_PAYLOAD = 476
 
 
+def is_cortex(architecture: str) -> bool:
+    """Whether a typed architecture means 32-bit ARM."""
+    text = architecture.lower()
+    return any(word in text for word in ("arm", "cortex", "thumb")) and "64" not in text
+
+
 class FirmwareAnalyzer:
     def analyze(self, path: str | Path, architecture: str | None = None, base_address: int | None = None) -> dict[str, Any]:
         """``base_address``: where a raw file is loaded; without it, taken from its Cortex-M vectors, else 0."""
@@ -78,16 +84,17 @@ class FirmwareAnalyzer:
         elif report["format"] == "Intel HEX":
             report["intel_hex"] = analyze_intel_hex(data)
         elif report["format"] == "Raw binary":
-            guessed = memory_image.guess_base(data) if base_address is None else None
+            cortex = not architecture or is_cortex(architecture)
+            guessed, source, candidates = memory_image.best_base(data) if cortex else (None, "unknown", [])
             base = base_address if base_address is not None else guessed or 0
             report["raw"] = analyze_raw(data, architecture)
-            report["raw"].update(base_address=base, base_from="given" if base_address is not None else "vectors" if guessed is not None else "unknown")
+            report["raw"].update(base_address=base, base_from="given" if base_address is not None else source, base_candidates=candidates)
         try:
             image = memory_image.load_image(data, report["format"], report.get("raw", {}).get("base_address", 0))
             if report["format"] in ("ELF", "TI COFF"):              # these name their sections and entry themselves
                 report["image"] = {"size": image.size, "map": memory_image.block_map(image)}
             else:
-                report["image"] = memory_image.analyze_image(image, architecture)
+                report["image"] = memory_image.analyze_image(image, architecture, report.get("raw", {}).get("base_from") in ("given", "evidence"))
         except (ValueError, struct.error, OverflowError) as error:
             report["image"] = {"error": str(error)}
         report["findings"].extend(security_findings(data, report))

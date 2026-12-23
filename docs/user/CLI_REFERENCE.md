@@ -78,6 +78,15 @@ embeddyn studio analyze FIRMWARE [--architecture ARCH] [--output FILE]
 
 Supports ELF/HEX/UF2/raw analysis.
 
+### `studio peripherals`
+
+```bash
+embeddyn studio peripherals FIRMWARE [--base ADDRESS] [--svd FILE | --chip NAME] [--marking TEXT] [--json]
+```
+
+Lists the chips a Cortex-M firmware may be for, and the peripheral registers it uses. `--svd` names the registers,
+`--chip` the peripherals only. Exit code 2 when the file has no Cortex-M code or its load address is not known.
+
 ### `studio compare`
 
 ```bash

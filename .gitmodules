@@ -28,3 +28,6 @@
 	path = externals/chsm
 	url = ../chsm.git
 	branch = merge-upstream
+[submodule "externals/pyontrust"]
+	path = externals/pyontrust
+	url = https://github.com/xsession/pyontrust.git

@@ -12,7 +12,7 @@ from typing import Any
 
 from . import firmware as fw
 from .crash import symbolizer
-from .memory_image import MemoryImage, analyze_image, guess_base, load_image
+from .memory_image import MemoryImage, analyze_image, best_base, load_image
 
 JOIN = 8                                    # differences closer than this are one change
 MAX_RANGES = 2000
@@ -59,7 +59,7 @@ def _load(path: Path, base: int | None) -> dict[str, Any]:
     if kind == "TI COFF" and fw.analyze_ti_coff(data)["word_bytes"] != 1:
         raise ValueError(f"{path.name}: this processor counts addresses in 16-bit words, which the comparison does not read")
     if kind == "Raw binary":
-        side["base"] = base if base is not None else guess_base(data)
+        side["base"] = base if base is not None else best_base(data)[0]
         side["sure"] = side["base"] is not None
     side["image"] = load_image(data, kind, side["base"] or 0)
     return side

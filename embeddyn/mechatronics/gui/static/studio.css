@@ -526,3 +526,10 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 .watch-find { position: relative; } .ws-studio .watch-find #watchFind { width: 320px; } #watchFound { position: absolute; z-index: 20; left: 0; bottom: 100%; min-width: 100%; max-height: 260px; overflow: auto; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 18px #0008; }
 #watchFound > div { display: flex; gap: 18px; justify-content: space-between; padding: 4px 8px; font: 12px var(--mono); color: var(--text); white-space: nowrap; cursor: pointer; } #watchFound > div > :last-child { color: var(--muted); } #watchFound > .on, #watchFound > [role=option]:hover { background: var(--line); } #watchFound > .note { cursor: default; color: var(--muted); }
 #watchState { margin-top: 6px; min-height: 1.3em; } #watchState.bad { color: var(--bad, #e5484d); } #watchRows { overflow-x: auto; } .ws-studio #watchRows table { width: auto; } #watchRows td { vertical-align: middle; } #watchRows input { width: 130px; font: 12px var(--mono); } #watchRows td.value { min-width: 130px; color: var(--text); } #watchRows .same { color: var(--muted); }
+
+/* Firmware RE: peripherals, chips and load address candidates */
+.report-output td button { padding: 1px 7px; margin: 1px 0; font-size: 11px; }
+.fw-peripheral td { background: var(--panel2); } .fw-register { padding-left: 18px !important; font-family: var(--mono); overflow-wrap: anywhere; }
+.report-output .fw-place { font-family: var(--mono); margin-right: 3px; }
+.report-output tr.marked td { background: rgba(255, 196, 61, .22); }
+.report-output .fw-chips th:last-child { width: 50%; }

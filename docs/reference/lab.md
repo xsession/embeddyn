@@ -120,10 +120,10 @@ example and a graded homework.
 
 1. **Upload firmware** → **Store locally**: the file is stored by its SHA-256 and becomes a *firmware asset*. The
    same assets are offered to emulation sessions (Emulation workspace).
-2. Pick the **Firmware asset** and, for a raw image only, a **Load address** (left empty, it is guessed from the vector table) and an **Architecture**: `cortex_m0`, `cortex_m3`, `cortex_m4`,
+2. Pick the **Firmware asset** and, for a raw image only, a **Load address** (left empty, the best supported candidate is taken, see [below](#load-address-chip-and-register-names)) and an **Architecture**: `cortex_m0`, `cortex_m3`, `cortex_m4`,
    `cortex_m7` or `thumb` for any Cortex-M, `arm`, `arm64`, `riscv32`, `riscv64`, `x86`, `x86_64`, `x86_16`, `mips`, `ppc`, `avr` (vector table
    only). An ELF names its own machine.
-3. **Analyze** stores the report next to the asset and shows it in seven tabs.
+3. **Analyze** stores the report next to the asset and shows it in eight tabs.
 
 | Tab | What it shows |
 |---|---|
@@ -132,6 +132,7 @@ example and a graded homework.
 | **Sections** | an ELF's sections: name, type, address, file offset, size and entropy |
 | **Symbols** | an ELF's named symbols by address with size, binding and type (the linker's `$t`/`$d` markers and section entries are left out); a Thumb function's address is odd. For a raw Cortex-M image: the functions found by following calls from the vector table |
 | **Strings** | ASCII and UTF-16LE strings of 4 or more characters with their file offset (the first 500) |
+| **Peripherals** | which chips the code may be for, and every peripheral register it reads or writes at a fixed address, with the places. See [below](#load-address-chip-and-register-names) |
 | **Disassembly** | every executable section of an ELF, or a raw image with an architecture, through Capstone (first 64 KiB of each section, 2,000 instructions) |
 | **Hex** | the first 512 bytes of the file |
 
@@ -156,6 +157,35 @@ COFF (`.out`), UF2 (its block magics), Intel HEX
 **Findings** are heuristics over the bytes: `password=`, `api_key`, `private key`, PEM armour, an unencrypted
 `http://` URL, `telnet`, the word `debug`, and a high entropy. They point at something to look at, not a
 vulnerability; a debug build's symbol names alone set the debug marker.
+
+### Load address, chip and register names
+
+These read Cortex-M code only. Every answer is a proposal with its reasons; you confirm it.
+
+**Load address.** A raw file has no addresses, but the program in it is full of them. For each possible address the
+Summary counts how many handlers in the vector table lead to code, and how many pointers hit the start of a function or
+of a text. It lists up to five candidates. **Confirm** or **Load here** analyzes the file again at that address. A candidate with
+weak evidence is listed but not used by itself. This also works for part of a program or a file with a header before
+it, if enough pointers are left; a small file without its vectors often gives nothing.
+
+**Chip.** The tab **Peripherals** compares the addresses that the code uses, the initial stack and the file's texts with
+the Cortex-M chips that Renode has platform files for. Type the **Chip marking** when you can read it (markings read in the Scan
+workspace are offered): it decides between chips of a family, which share most of their addresses. A chip outside
+Renode's list cannot be proposed. Pressing a chip takes its peripheral names.
+
+**Register names** come from the chip's SVD file, which is part of the vendor's device pack; vendors have their own licence
+terms for it, and embeddyn brings none. Store it with **Upload firmware** and it is chosen under **SVD file of the chip**. The tab then lists each
+register with its reads and writes; a place opens the **Disassembly** there, where a column says what is accessed and,
+if known, the value written. The core's own registers (NVIC, SysTick, SCB) have names without a file.
+
+Only addresses that the code itself holds are found. Drivers that keep the peripheral's address in a structure, as
+STM32Cube's HAL does with its handles, access it through memory, and those accesses are not listed.
+
+```bash
+embeddyn studio peripherals firmware.bin [--base 0x08000000] [--marking STM32L476RG] [--svd chip.svd | --chip stm32l476] [--json]
+```
+
+API: `POST /api/studio/firmware/chip` with `{asset_id, architecture, base_address, svd_id, chip, marking}`.
 
 **Compare by address** puts a second asset (**Compare with**) beside the first, whatever the two formats are: an ELF and
 the raw image read back from the chip, a hex file and an older build. The tab **Compare** says whether they are the same
