@@ -120,7 +120,7 @@ function side() {
     row('Logarithmic', h('input', { type: 'checkbox', checked: !!sw.log, onchange: (e) => change(() => { sw.log = e.target.checked; }) })), row('Impedance', field(d.z0, (t) => { d.z0 = t; }), 'Ω'),
     head('Board'), row('εr', field(sub.er, (t) => { sub.er = t; })), row('Height', field(sub.h, (t) => { sub.h = t; }), 'm', 'Between the line and its ground, with unit: 0.508mm'), row('Copper', field(sub.t, (t) => { sub.t = t; }), 'm', '35um is one ounce'),
     row('Loss tangent', field(sub.tand, (t) => { sub.tand = t; })), row('Roughness', field(sub.rough, (t) => { if (t) sub.rough = t; else delete sub.rough; }, { placeholder: '0' }), 'm', 'RMS roughness of the copper, e.g. 2um'),
-    head('Design'), row('Id', field(d.id, (t) => { d.id = t; }), '', 'The file is <id>.rf.yaml'), row('Name', field(d.name, (t) => { d.name = t; })), row('Note', field(d.text, (t) => { d.text = t; })),
+    head('Design'), row('Temperature', field(d.temperature ?? 25, (t) => { d.temperature = t; }), '°C', 'Of the parts and the copper: noise, transistors, line loss'), row('Id', field(d.id, (t) => { d.id = t; }), '', 'The file is <id>.rf.yaml'), row('Name', field(d.name, (t) => { d.name = t; })), row('Note', field(d.text, (t) => { d.text = t; })),
   ].flat(3).filter(Boolean));
   box.scrollTop = top;
   goals();

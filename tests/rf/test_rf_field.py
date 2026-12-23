@@ -72,10 +72,26 @@ def test_emission_of_a_clock_has_its_harmonics_and_falls_faster_past_the_rise_ti
     assert slow["f"][0] == 1e8 and slow["f"][-1] == 1e9 and len(slow["f"]) == 37
     odd = slow["f"].index(125e6)
     # 5th harmonic of a 3.3 V square wave: 2A/(pi n) peak, 3.3 V from a 50 ohm source, +6 dB of the floor
-    volts = 2 * 3.3 / (math.pi * 5) * abs(np.sinc(125e6 * 5e-9)) / math.sqrt(2)
+    volts = 2 * 3.3 / (math.pi * 5) / (math.pi * 125e6 * 5e-9) / math.sqrt(2)
     want = 20 * math.log10(math.sqrt(30 * 1.64 * volts ** 2 / 200) / 3 * 1e6) + 6
     assert slow["level"][odd] == pytest.approx(want, abs=0.1)
     assert fast["level"][-2] - slow["level"][-2] > 10
+    edges = rffield.emission(_dipole(), 1.0, {"kind": "clock", "clock": 25e6, "volts": 3.3, "rise": 2e-9, "limit": "fcc-b-radiated-3m"})
+    fine = rffield.emission(_dipole(), 1.0, {"kind": "clock", "clock": 5e6, "volts": 3.3, "rise": 1e-9, "limit": "fcc-b-radiated-3m"})
+    assert fine["level"][-1] < fine["level"][-2] + 0.1               # the 200th harmonic is no stronger than the 199th
+    assert min(edges["level"]) > 0                                  # no harmonic looks silent because it meets 1/rise time
+
+
+def test_the_verdict_says_which_frequencies_it_does_not_cover():
+    wide = {"distance_m": 3.0, "points": [{"frequency_hz": x, "field_v_per_m": 1e-3} for x in (1e8, 9e8, 3e10, 6e10)]}
+    out = rffield.emission(wide, 1.0, {"kind": "level", "dbuv": 0, "limit": "fcc-b-radiated-3m"})
+    assert out["pass"] and out["unjudged"]["at_hz"] > out["unjudged"]["to_hz"]
+
+
+def test_a_power_budget_that_does_not_close_is_said():
+    field = {"frequency_hz": 2.75e9, "accepted_w": 0.0143, "balance": 2.7}
+    assert "not reliable" in rffield._power_notes([field], 1.0)[0]
+    assert rffield._power_notes([{**field, "balance": 1.02}], 1.0) == []
 
 
 def test_a_limit_for_ten_metres_is_moved_to_the_study_distance():

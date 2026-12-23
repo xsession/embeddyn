@@ -94,8 +94,8 @@ A value with **⇄** beside it can become a variable with a slider. The shipped 
 | **Design and study** | pick a CAD design and one of its antenna studies; **Run the field solver**, **Stop**, **Show in Mechanical** |
 | Curves | S11 and S21 of the field solver; dashed, the circuit model's answer when the study was made from the open design |
 | **Result** | best match, gain, directivity, efficiency, heat; **Save Touchstone**, **Compare in Design** |
-| **Emission of a signal** | the field strength of a clock (swing, rise time, duty) or of a constant level at the study's distance, against the FCC class A or B limit |
-| **Heat of the losses** | the heat in each body for the power sent in, and an estimate of the mean temperature in still air; **Use … °C in the RF design** computes the circuit at it; **Add an airflow study** gives the heat to a flow study in SolidCraft |
+| **Emission of a signal** | the field strength of a clock (swing, rise time, duty) or of a constant level at the study's distance, against the FCC class A or B limit. The verdict says which frequencies the limit line covers |
+| **Heat of the losses** | the heat in each body for the power sent in, and an estimate of the mean temperature in still air; **Use … °C in the RF design** writes it to the design's **Temperature** (noise, transistors and copper loss follow it); **Add an airflow study** gives the heat to a flow study in SolidCraft |
 
 The study is saved in the SolidCraft design with its runs, so the same study can be opened, changed and run in
 SolidCraft's Multiphysics workspace. It needs SolidCraft's command line and its field solver; the page shows the two
@@ -122,6 +122,9 @@ The Design mode covers the daily work of a microwave circuit tool, not all of it
 - No circuit envelope or Volterra analysis, no antenna synthesis, no layout-versus-schematic check, no ODB++ or
   IPC-2581 files. Radio systems are budgets, not standard-conforming signal libraries.
 - The automatic layout does not close loops.
+
+A run ends when the field has died away. A line takes seconds; the band-stop example, whose stubs ring, took about six
+minutes, and a closed metal box with a clock inside about two to four.
 
 Limits of the 3-D field study: curved and slanted metal becomes steps; copper thinner than a cell is a sheet without
 thickness; board loss is set at the middle of the band; emission is for free space, with 6 dB added for the floor when

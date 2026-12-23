@@ -382,13 +382,15 @@ class Session:
         companion = solver()
         if companion:
             env["SOLIDCRAFT_CFD_SOLVE"] = companion
-        self.process = subprocess.Popen([program, "mcp", *(["--in", str(path)] if path else ["--headless"])], cwd=folder, env=env,
+        self.process = subprocess.Popen([program, "mcp", "--headless", "--allow-path", str(folder)], cwd=folder, env=env,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                                         encoding="utf-8", errors="replace")
         self.last = 0
         try:
             self._ask("initialize", {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "embeddyn", "version": "1"}})
             self._write({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            if path:                              # not "--in": SolidCraft 0.60 opens that one without its solver
+                self.call("doc.open", {"path": str(path)})
         except BaseException:
             self.close()
             raise
@@ -420,14 +422,14 @@ class Session:
                 if reply.get("error"):
                     raise RuntimeError(f"SolidCraft: {reply['error'].get('message', reply['error'])}")
                 return reply.get("result") or {}
-        raise RuntimeError("SolidCraft ended before it answered" + (f": it cannot open {self.path.name}" if self.path and self.last == 1 else ""))
+        raise RuntimeError("SolidCraft ended before it answered")
 
     def call(self, command: str, params: dict[str, Any] | None = None) -> Any:
         """One engine command; its result."""
         result = self._ask("tools/call", {"name": "call_command", "arguments": {"id": command, "params": params or {}}})
         text = "\n".join(part.get("text", "") for part in result.get("content") or [] if part.get("type") == "text")
         if result.get("isError"):
-            raise RuntimeError(f"SolidCraft, {command}: {text[-600:]}")
+            raise RuntimeError(f"SolidCraft, {command}: {text[:600]}")
         try:
             return json.loads(text)
         except ValueError:

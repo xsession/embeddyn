@@ -12,6 +12,7 @@ const hertz = (v) => { const m = /^\s*([\d.]+(?:e[+-]?\d+)?)\s*([kMG]?)(?:Hz)?\s
 const triple = (v, name) => { const p = String(v).trim().split(/[\s,;]+/).map((x) => metres(x, name)); if (p.length !== 3) throw new Error(`${name}: three numbers, X Y Z`); return p; };
 const slug = (v) => String(v || 'design').replace(/[^\w.-]+/g, '_').replace(/^\.+/, '').slice(0, 50) || 'design';
 
+const clock = (job) => { const g = job.progress?.goals?.[0]; return `${Math.round(job.seconds)} s${g?.value != null ? `, step ${job.progress.step}, field energy at ${num(g.value, 0)} dB` : ''}`; };
 async function refresh() { f.info = await f.kit.api('rffield'); }
 async function pick(design, study = '') {
   f.design = design; f.open = null; f.result = null; f.emission = null; f.heat = null; f.study = '';
@@ -41,7 +42,7 @@ function watch() {
   f.timer = setTimeout(async () => {
     try {
       const was = f.info.job; await refresh(); const now = f.info.job;
-      if (now.state === 'running') { const e = $('rff-time'); if (e) e.textContent = `${Math.round(now.seconds)} s`; return watch(); }
+      if (now.state === 'running') { const e = $('rff-time'); if (e) e.textContent = clock(now); return watch(); }
       if (was.state === 'running') { if (now.state === 'failed') toast(now.error, true); if (now.design === f.design) await pick(f.design, f.study); else draw(); }
     } catch (error) { toast(error.message, true); }
   }, 700);
@@ -74,7 +75,7 @@ function draw() {
       s ? h('p', { class: 'rfd-note' }, s.runs.length ? `${s.runs.length} run${s.runs.length > 1 ? 's' : ''} kept${s.runs.at(-1).stale ? '; the study changed since' : ''}.` : 'Not run yet.') : null,
       h('div', { class: 'go' }, running ? h('button', { onclick: () => f.kit.api('rffield/cancel', {}) }, 'Stop') : h('button', { class: 'primary', disabled: !s || !m.solver, onclick: () => run().catch((x) => toast(x.message, true)) }, 'Run the field solver'),
         h('button', { disabled: !f.design, title: 'See the bodies, the ports and the fields on the model', onclick: () => { localStorage.setItem('embeddynLabMechDesign', f.design); document.querySelector('[data-ws="mechanical"]').click(); } }, 'Show in Mechanical')),
-      running ? h('p', { class: 'rfd-note', role: 'status' }, `Solving ${job.design}: `, h('span', { id: 'rff-time' }, `${Math.round(job.seconds)} s`), '. A small board takes seconds, a finely divided one some minutes.') : f.busy ? h('p', { class: 'rfd-note', role: 'status' }, f.busy) : null)),
+      running ? h('p', { class: 'rfd-note', role: 'status' }, `Solving ${job.design}: `, h('span', { id: 'rff-time' }, clock(job)), '. A run ends when the field has died away: seconds for a small antenna, minutes for a filter or a closed metal box.') : f.busy ? h('p', { class: 'rfd-note', role: 'status' }, f.busy) : null)),
   h('div', { class: 'rfd-out', id: 'rff-out' })));
   if (f.result) results(card, rows); else $('rff-out').append(h('p', { class: 'empty-state' }, 'A study’s S-parameters, gain, heat and field strength appear here after its run.'));
 }
@@ -103,7 +104,7 @@ function emission(out, later) {
     draw();
   };
   const e = f.emission, fig = e && figure(`Field strength at ${e.distance} m`, e.title ? h('span', { style: 'color:var(--err)' }, e.title) : null);
-  const verdict = !e ? null : e.margin == null ? 'The limit does not reach into this band.' : `${e.pass ? 'Under the limit' : 'Over the limit'} by ${num(Math.abs(e.margin), 1)} dB at ${eng(e.worst_hz, 'Hz')}.`;
+  const verdict = !e ? null : e.margin == null ? 'The limit does not reach into this band.' : `${e.pass ? 'Under the limit' : 'Over the limit'} by ${num(Math.abs(e.margin), 1)} dB at ${eng(e.worst_hz, 'Hz')}.${e.unjudged ? ` The limit line covers ${eng(e.unjudged.from_hz, 'Hz')} to ${eng(e.unjudged.to_hz, 'Hz')}; outside it the field reaches ${num(e.unjudged.level, 0)} dBµV/m at ${eng(e.unjudged.at_hz, 'Hz')}, which is not judged.` : ''}`;
   out.append(h('div', { class: 'rfd-split' }, form('field:emission', [{ head: 'Emission of a signal' }, { name: 'kind', label: 'Signal', value: 'clock', options: [['clock', 'Clock'], ['level', 'Level at all frequencies']] }, { name: 'clock', label: 'Clock', value: '25M', when: (v) => v.kind === 'clock' }, { name: 'volts', label: 'Swing', value: '3.3', unit: 'V', when: (v) => v.kind === 'clock' }, { name: 'rise', label: 'Rise time', value: '2', unit: 'ns', when: (v) => v.kind === 'clock' }, { name: 'duty', label: 'Duty', value: '50', unit: '%', when: (v) => v.kind === 'clock' },
     { name: 'dbuv', label: 'Into 50 Ω', value: '60', unit: 'dBµV', when: (v) => v.kind === 'level' }, { name: 'limit', label: 'Limit', value: 'fcc-b-radiated-3m', options: LIMITS }, { name: 'floor', label: 'Floor reflection, +6 dB', value: true, check: true }], [['Compare with the limit', go, true]]),
   h('div', { class: 'rfd-out' }, verdict ? h('p', { role: 'status', style: `margin:0;color:var(--${e.margin == null ? 'muted' : e.pass ? 'ok' : 'err'})` }, verdict) : h('p', { class: 'rfd-note' }, 'An estimate for the strongest direction, not a compliance test: cables, which often radiate most, count only when they are bodies of the design.'), fig?.e || null)));

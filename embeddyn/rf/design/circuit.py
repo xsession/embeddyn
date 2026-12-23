@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 import re
 import tempfile
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
@@ -105,7 +106,12 @@ class Circuit:
             self.z0 = self.num(design.get("z0", 50))
             sub = design.get("substrate") or {}
             self.substrate = lines.Substrate(**{k: self.num(sub[k]) for k in ("er", "h", "t", "tand", "sigma", "rough") if sub.get(k) not in (None, "")})
-            self.temperature = self.num(design.get("temperature", 25)) + 273.15
+            celsius = self.num(design["temperature"]) if design.get("temperature") not in (None, "") else 25.0
+            if not -270 < celsius < 1000:
+                raise ValueError("temperature: degrees Celsius, -270 to 1000")
+            self.temperature = celsius + 273.15
+            # copper conducts 0.39 % less for every degree above the 25 for which the board's value is given
+            self.substrate = replace(self.substrate, sigma=self.substrate.sigma / max(1 + 0.0039 * (celsius - 25), 0.05))
         except (ValueError, TypeError) as error:
             raise DesignError(str(error)) from error
         parts = design.get("parts") or []

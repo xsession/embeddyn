@@ -179,11 +179,15 @@ class Runner:
         self.stop.set()
         return self.status()
 
+    def _progress(self, row: dict[str, Any]) -> None:
+        with self.lock:
+            self.state["progress"] = row
+
     def _work(self, design: str, study: str) -> None:
         began = time.time()
         try:
             with self.mechanical.session(design) as s:
-                run_study(s, study, self.stop.is_set)
+                run_study(s, study, self.stop.is_set, self._progress)
                 s.save(self.mechanical._path(design))
             end = {"state": "done"}
         except Exception as error:                                                       # noqa: BLE001 - shown on the page
@@ -192,7 +196,7 @@ class Runner:
             self.state = {**self.state, **end, "seconds": round(time.time() - began, 1)}
 
 
-def run_study(s: Session, study: str, stopped: Callable[[], bool] = lambda: False) -> None:
+def run_study(s: Session, study: str, stopped: Callable[[], bool] = lambda: False, progress: Callable[[dict[str, Any]], None] = lambda row: None) -> None:
     job = s.call("multiphysics.run.start", {"id": study})
     key = job.get("job_id") or job.get("id")
     asked = False
@@ -201,6 +205,8 @@ def run_study(s: Session, study: str, stopped: Callable[[], bool] = lambda: Fals
         row = next((r for r in rows if (r.get("job_id") or r.get("id")) == key), None)
         if row is None:
             raise RuntimeError("SolidCraft lost the run")
+        if row.get("progress"):
+            progress(row["progress"])
         if row["state"] == "succeeded":
             s.call("multiphysics.run.keep", {"job_id": key})
             return
@@ -239,13 +245,20 @@ def result(mechanical: Mechanical, design: str, study: str, doc: dict[str, Any] 
     out = {"design": design, "study": study, "run": reply["run_id"], "f": f.tolist(), "db": {k: db(v) for k, v in s.items()},
            "s11": [s["s11"].real.round(6).tolist(), s["s11"].imag.round(6).tolist()] if "s11" in s else None,
            "z0": r["ports"][0]["resistance_ohm"], "best": r["best_match"], "fields": r["fields"], "emission": r["emission"], "power": r["power_w"],
-           "grid": r["grid"], "notes": r["notes"], "touchstone": reply.get("touchstone"), "file": f"{design.rsplit('.', 1)[0]}.s{len(r['ports'])}p"}
+           "grid": r["grid"], "notes": [*r["notes"], *_power_notes(r["fields"], r["power_w"])], "touchstone": reply.get("touchstone"), "file": f"{design.rsplit('.', 1)[0]}.s{len(r['ports'])}p"}
     if doc:
         c = Circuit(doc)
         if len(c.ports) == len(r["ports"]):
             answer = c.solve(f, noise=False)
             out["circuit"] = {k: measure(answer, f"{k}_db").round(3).tolist() for k in s}
     return out
+
+
+def _power_notes(fields: list[dict[str, Any]], power: float) -> list[str]:
+    """Where a power figure is the small difference of two large ones, it says little."""
+    return [f"At {x['frequency_hz'] / 1e9:.4g} GHz only {100 * x['accepted_w'] / power:.2g} % of the power enters the design, and the heat and the radiated power "
+            f"add up to {x['balance']:.2g} times that: gain and efficiency are not reliable there."
+            for x in fields if abs(x["balance"] - 1) > 0.15]
 
 
 def _limit_at(points: list[dict[str, Any]], f: np.ndarray) -> np.ndarray:
@@ -278,9 +291,10 @@ def emission(emitted: dict[str, Any], power: float, args: dict[str, Any], z0: fl
         if not len(n):
             raise ValueError("no harmonic of the clock lies in the study's band")
         f = n * clock
-        peak = 2 * swing * duty * np.abs(np.sinc(n * duty)) * np.abs(np.sinc(n * clock * rise))
+        edge = np.minimum(1.0, 1.0 / (np.pi * f * rise))                                                # the envelope: a real edge has no exact nulls
+        peak = 2 * swing * duty * np.abs(np.sinc(n * duty)) * edge
         if abs(duty - 0.5) < 1e-6:                                                                     # a real clock is never exactly even
-            peak = np.maximum(peak, 2 * swing * duty * 0.02 * np.abs(np.sinc(n * clock * rise)))
+            peak = np.maximum(peak, 2 * swing * np.minimum(duty * 0.02, 1 / (np.pi * n)) * edge)
         volts = peak / math.sqrt(2)
     available = volts ** 2 / (4 * z0)
     level = 20 * np.log10(np.maximum(np.interp(f, grid, field) * np.sqrt(available / power), 1e-12) * 1e6) + float(args.get("reflection_db", 6.0))
@@ -297,6 +311,10 @@ def emission(emitted: dict[str, Any], power: float, args: dict[str, Any], z0: fl
         if known.any():
             k = int(np.nanargmin(margin))
             out |= {"margin": round(float(margin[k]), 2), "worst_hz": float(f[k]), "pass": bool(margin[k] >= 0)}
+        if known.any() and (~known).any():                 # the verdict speaks only for the frequencies the line covers
+            rest = np.where(known, -np.inf, level)
+            j = int(np.argmax(rest))
+            out["unjudged"] = {"from_hz": float(f[known].min()), "to_hz": float(f[known].max()), "level": round(float(rest[j]), 2), "at_hz": float(f[j])}
     return out
 
 

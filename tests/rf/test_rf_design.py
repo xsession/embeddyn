@@ -406,3 +406,18 @@ def test_the_lab_keeps_designs(tmp_path, monkeypatch):
     for bad in ("../x", "A b", ""):
         with pytest.raises(ValueError):
             rfdesign.save({"doc": {**doc, "id": bad}})
+
+
+def test_a_warmer_board_loses_more_in_its_copper():
+    import yaml
+    from pathlib import Path
+    from embeddyn.rf.design import circuit
+    text = (Path(circuit.__file__).parent / "examples" / "stub_bandstop.rf.yaml").read_text(encoding="utf-8")
+    loss = {}
+    for t in (None, 25, 125):
+        doc = yaml.safe_load(text) | ({} if t is None else {"temperature": t})
+        c = circuit.Circuit(doc)
+        loss[t] = -float(circuit.measure(c.solve([1.3e9], noise=False), "s21_db")[0])
+    assert loss[None] == loss[25] < loss[125] < 1.5 * loss[25]
+    with pytest.raises(circuit.DesignError, match="temperature"):
+        circuit.Circuit(yaml.safe_load(text) | {"temperature": -300})
