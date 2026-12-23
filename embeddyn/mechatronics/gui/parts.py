@@ -209,6 +209,36 @@ def _plant_part(reference: str, part_id: str, name: str, category: str, domain: 
     }
 
 
+def setup_parts() -> list[dict[str, Any]]:
+    """The sources, instruments and 3-D bodies: parts that are settings, no simulation (the base of partkinds.py's)."""
+    from ..devboards import MICROPHONE_SETTINGS
+    parts: list[dict[str, Any]] = [
+        {"id": "slider", "name": "Slider / potentiometer", "category": "Sources", "kind": "source", "icon": "slider",
+         "description": "Live control: drag it while the simulation runs.",
+         "ports": [{"name": "value", "direction": "out", "unit": ""}],
+         "settings": {"minimum": 0.0, "maximum": 1.0, "value": 0.0, "unit": "", "step": 0.0}},
+        {"id": "switch", "name": "Switch / push button", "category": "Sources", "kind": "source", "icon": "switch",
+         "description": "Live two-state control (off value / on value).",
+         "ports": [{"name": "value", "direction": "out", "unit": ""}],
+         "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": False, "unit": ""}},
+        {"id": "microphone", "name": "Microphone", "category": "Sources", "kind": "source", "icon": "mic",
+         "description": "The computer's microphone, a tone, noise or a WAV file, as volts (bias + swing * sound) on an ADC "
+                        "channel of a Renode MCU, or one value per step for any other signal.",
+         "ports": [{"name": "value", "direction": "out", "unit": ""}],
+         "settings": {**MICROPHONE_SETTINGS, "bias": 1.65, "swing": 1.65}},
+    ]
+    for part_id, name, icon, channels, description, settings in _INSTRUMENTS:
+        letters = "ABCDEFGH"
+        parts.append({"id": part_id, "name": name, "category": "Instruments", "kind": "instrument", "icon": icon,
+                      "description": description, "settings": settings,
+                      "ports": [{"name": letters[i], "direction": "in", "unit": ""} for i in range(channels)]})
+    for part_id, name, icon, inputs, description, settings in _SCENE:
+        parts.append({"id": part_id, "name": name, "category": "3-D bodies", "kind": "scene", "icon": icon,
+                      "description": description, "settings": {"x": 0.0, "z": 0.0, "yaw": 0.0, **settings},
+                      "ports": [{"name": p, "direction": "in", "unit": ""} for p in inputs]})
+    return parts
+
+
 def part_library() -> list[dict[str, Any]]:
     parts = [_plant_part(*spec) for spec in _PLANTS]
     parts += [_plant_part(ref, pid, name, category, "firmware" if category != "Buses" else "electrical", icon, text, topics)
@@ -255,36 +285,19 @@ def part_library() -> list[dict[str, Any]]:
          "icon": "table", "description": "Plays recorded columns back as signals (time column first).",
          "template": {"domain": "environment", "model": "", "options": {"backend": "replay", "columns": {}}}},
     ]
-    from ..devboards import MICROPHONE_SETTINGS, parts as devboard_parts
-    parts += [
-        {"id": "slider", "name": "Slider / potentiometer", "category": "Sources", "kind": "source", "icon": "slider",
-         "description": "Live control: drag it while the simulation runs.",
-         "ports": [{"name": "value", "direction": "out", "unit": ""}],
-         "settings": {"minimum": 0.0, "maximum": 1.0, "value": 0.0, "unit": "", "step": 0.0}},
-        {"id": "switch", "name": "Switch / push button", "category": "Sources", "kind": "source", "icon": "switch",
-         "description": "Live two-state control (off value / on value).",
-         "ports": [{"name": "value", "direction": "out", "unit": ""}],
-         "settings": {"off": 0.0, "on": 1.0, "value": 0.0, "momentary": False, "unit": ""}},
-        {"id": "microphone", "name": "Microphone", "category": "Sources", "kind": "source", "icon": "mic",
-         "description": "The computer's microphone, a tone, noise or a WAV file, as volts (bias + swing * sound) on an ADC "
-                        "channel of a Renode MCU, or one value per step for any other signal.",
-         "ports": [{"name": "value", "direction": "out", "unit": ""}],
-         "settings": {**MICROPHONE_SETTINGS, "bias": 1.65, "swing": 1.65}},
-    ]
+    from ..devboards import parts as devboard_parts
+    parts += [p for p in setup_parts() if p["kind"] == "source"]
     parts += devboard_parts()
-    for part_id, name, icon, channels, description, settings in _INSTRUMENTS:
-        letters = "ABCDEFGH"
-        parts.append({"id": part_id, "name": name, "category": "Instruments", "kind": "instrument", "icon": icon,
-                      "description": description, "settings": settings,
-                      "ports": [{"name": letters[i], "direction": "in", "unit": ""} for i in range(channels)]})
-    for part_id, name, icon, inputs, description, settings in _SCENE:
-        parts.append({"id": part_id, "name": name, "category": "3-D bodies", "kind": "scene", "icon": icon,
-                      "description": description, "settings": {"x": 0.0, "z": 0.0, "yaw": 0.0, **settings},
-                      "ports": [{"name": p, "direction": "in", "unit": ""} for p in inputs]})
+    parts += [p for p in setup_parts() if p["kind"] != "source"]
     try:                                               # the component builder's parts (My parts)
         from .builder import library_parts
         parts += library_parts()
     except Exception:                                  # noqa: BLE001 - the library must load without them
+        pass
+    try:                                               # and those of the specialised editors
+        from .partkinds import library_parts as made_parts
+        parts += made_parts()
+    except Exception:                                  # noqa: BLE001
         pass
     parts += display_module_parts()
     parts += actuator_parts()
@@ -494,6 +507,7 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
         if part_id not in parts:
             raise LookupError(_why_missing(part_id))
         part = parts[part_id]
+    part_id = part.get("base", part_id)              # a set-up instrument is that instrument, with its settings
     new_signals: dict[str, Any] = {}
     node: dict[str, Any] = {"id": node_id, "kind": part["kind"], "part": part_id, "label": node_id,
                             "icon": part.get("icon", "box"), "x": 0, "y": 0}
@@ -527,6 +541,12 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
                 inward = emulations.WHATS[item["what"]]["direction"] == "input"
                 new_signals[f"{node_id}.{item['name']}"] = {"domain": "environment" if inward else "firmware",
                                                             "unit": units.get(item["name"], ""), "initial": 0.0}
+        if part.get("made") == "electrical":     # a circuit of the electrical editor: its pins, named after the node
+            from .partkinds import bindings as circuit_bindings
+            options["inline_bindings"] = circuit_bindings(part["pins"], node_id)
+            for pin in part["pins"]:
+                new_signals[f"{node_id}.{pin['name']}"] = {"domain": "environment" if pin["direction"] == "in" else "electrical",
+                                                           "unit": pin["unit"], "initial": 0.0}
         if part_id == "state_machine":
             options["events"] = {"trace": f"{node_id}.trace"}
             new_signals[f"{node_id}.trace"] = {"domain": spec["domain"], "kind": "event"}

@@ -529,6 +529,11 @@ def make_handler(state: LabState):
                     from . import builder
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.all_saved(),
                                        "folder": str(builder.parts_dir()), "libraries": _library_list(), "domains": list(builder.DOMAINS)})
+                if url.path == "/api/partkinds":             # the specialised part editors (partkinds.py)
+                    from . import partkinds
+                    from .parts import setup_parts
+                    return self._json({"saved": partkinds.all_saved(), "libraries": _library_list(), "bases": setup_parts(),
+                                       "folder": str(partkinds.builder.parts_dir())})
                 if url.path == "/api/boards":
                     from . import boards
                     return self._json(boards.status())
@@ -625,7 +630,9 @@ def make_handler(state: LabState):
                 if url.path == "/api/stream":
                     return self._stream(state.session(query.get("session", "")), int(query.get("from", 0)))
                 if url.path == "/api/instance":             # this Lab and the others that run (instances.py)
-                    return self._json(state.instance.info() if state.instance else {"name": "Lab", "number": 1, "others": []})
+                    from .boardlink import boards_stamp
+                    return self._json({**(state.instance.info() if state.instance else {"name": "Lab", "number": 1, "others": []}),
+                                       "boards": boards_stamp()})
                 if url.path == "/api/state":
                     return self._json({"examples": _examples(), "designs": _designs(), "libraries": _library_list(), "parts": part_library(), "cwd": os.getcwd(),
                                        "startup": str(state.startup) if state.startup else None,
@@ -1445,6 +1452,22 @@ def make_handler(state: LabState):
         def _post_builder_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder
             return {"deleted": builder.delete(str(body["id"]), builder.home(str(body.get("library") or ""))), "parts": part_library()}
+
+        def _post_partkind_check(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import partkinds
+            return partkinds.check(dict(body["doc"]))
+
+        def _post_partkind_test(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import partkinds
+            return partkinds.test(dict(body["doc"]), dict(body.get("inputs") or {}), float(body.get("duration") or 1.0))
+
+        def _post_partkind_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import partkinds
+            return {**partkinds.save(dict(body["doc"]), partkinds.builder.home(body.get("library"))), "parts": part_library()}
+
+        def _post_partkind_delete(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import partkinds
+            return {"deleted": partkinds.delete(str(body["id"]), partkinds.builder.home(str(body.get("library") or ""))), "parts": part_library()}
 
         def _post_builder_catalog(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder

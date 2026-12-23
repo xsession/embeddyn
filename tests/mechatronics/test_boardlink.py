@@ -238,3 +238,30 @@ def test_every_known_sensor_chip_can_be_put_on_a_board():
         parts_.append({"id": f"s{n}", "kind": "sensor", "chip": chip, "pins": {"bus": f"{bus}1", **({"cs": "PA4"} if bus == "spi" else {})}})
     built = library.spec.build(library.spec.arrange({"id": "b", "name": "b", "mcu": "STM32F411", "parts": parts_}), Path("/nonexistent"))
     assert not [e["message"] for e in built.errors if "argument" in e["message"]]
+
+
+def test_a_board_is_made_without_the_lab(own_boards, monkeypatch, capsys):
+    """`python -m embeddyn.mechatronics.gui.boardlink`: what the configurator's button runs in a window of its own."""
+    import io
+
+    from embeddyn.mechatronics.gui import labsettings
+    monkeypatch.setattr(labsettings, "apply", lambda values=None: [])
+    before = boardlink.boards_stamp()
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"document": weather(), "path": ""})))
+    assert boardlink.main() == 0
+    done = json.loads(capsys.readouterr().out)
+    assert done["ok"] and done["made"] and done["name"] == "Weather station"
+    assert (own_boards / done["board"] / "board.yaml").is_file() and Path(done["plan"]).is_file()
+    assert boardlink.boards_stamp() != before                # a Lab that runs notices
+    again = json.loads(Path(done["plan"]).read_text())
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"document": again, "path": done["plan"]})))
+    assert boardlink.main() == 0
+    second = json.loads(capsys.readouterr().out)
+    assert second["board"] == done["board"] and not second["made"]      # brought up to date, not made twice
+
+
+def test_what_cannot_be_read_is_said(monkeypatch, capsys):
+    import io
+    monkeypatch.setattr("sys.stdin", io.StringIO("nonsense"))
+    assert boardlink.main() == 1
+    assert json.loads(capsys.readouterr().out)["ok"] is False

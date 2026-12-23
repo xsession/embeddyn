@@ -137,7 +137,7 @@ board new writes a description to fill in: the microcontroller, the size, and th
 It came with an LED and a button to start from. The Lab's plus Board editor works on the same file.
 
 ---
-# Five ways in: ＋ Board…
+# Five ways in: Add component, Board
 
 | You have | You get |
 |---|---|

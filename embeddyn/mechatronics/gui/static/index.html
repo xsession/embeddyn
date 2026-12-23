@@ -102,11 +102,7 @@
 <main id="layout">
   <aside id="library">
     <input id="part-search" type="search" placeholder="Search parts…">
-    <button id="btn-component" title="Create a custom schematic symbol">＋ Component…</button>
-    <button id="btn-board" title="Bring in a development or production board: from KiCad, CubeMX, Renode, a photo or from scratch">＋ Board…</button>
-    <button id="btn-display" title="Describe a display module by hand: its controller chip, touch panel and other parts, connector pins and 3-D model">＋ Display…</button>
-    <button id="btn-actuator" title="Design an actuator from its datasheet values (servo, gearmotor, stepper, linear actuator, solenoid, or a BLDC, synchronous, induction, vibration or ultrasonic motor): a schematic part with its physics, and a board part the firmware drives">＋ Actuator…</button>
-    <button id="btn-emulation" title="Assign a Renode emulation: a chip or board Renode knows (or a .repl / .resc of your own), the firmware it runs, and which pins, analog inputs, variables and consoles are the component's signals: a schematic part">＋ Emulation…</button>
+    <button id="btn-add" class="primary" title="Everything that can go on the schematic: ready parts, and builders for your own (equations, actuator, board, display, emulation, symbol)">＋ Add component…</button>
     <div id="part-list"></div>
     <div class="hint">Drag a part onto the schematic. Wire an output pin (right) to an input pin (left).
       Instruments and 3-D bodies only observe signals.</div>
@@ -1234,6 +1230,7 @@
 <script type="module" src="/labsettings.js"></script>
 <script type="module" src="/actuatorbuilder.js"></script>
 <script type="module" src="/emulationbuilder.js"></script>
+<script type="module" src="/partstudio.js"></script>
 <script type="module" src="/pins.js"></script>
 <script type="module" src="/hdl.js"></script>
 <script type="module" src="/harness.js"></script>

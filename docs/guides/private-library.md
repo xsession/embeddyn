@@ -16,7 +16,7 @@ acme-boards/
 
 ## Make one
 
-In the Lab: **＋ Board…**, *Private libraries*: enter a folder and a name, **Make a new one**. Or
+In the Lab: **＋ Add component…**, **Board**, *Private libraries*: enter a folder and a name, **Make a new one**. Or
 
 ```bash
 embeddyn mechatronics library new ~/acme-boards --name "Acme boards" --default

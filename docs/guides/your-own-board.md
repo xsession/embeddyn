@@ -2,7 +2,7 @@
 
 A development or production board with its LEDs, buttons, displays, sensors and actuators becomes a part of the Lab: it
 looks like the board, its controls work, and its real firmware runs on it in Renode. There are five ways in, all behind
-**＋ Board…** in the Design workspace.
+**＋ Add component…**, **Board** in the Design workspace.
 
 | You have | Take | You get |
 | --- | --- | --- |

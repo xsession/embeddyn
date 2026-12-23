@@ -1595,7 +1595,6 @@ function openInProgrammer(component, tool) {
 
 function buildFromComponent(component) {
   if (!component) return;
-  showWorkspace('builder');
   document.dispatchEvent(new CustomEvent('builder:catalog', { detail: component }));
 }
 

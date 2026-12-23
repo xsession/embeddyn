@@ -8,7 +8,6 @@ import { draw as drawScene } from './scene3d.js';
 import { onFrame as analyzerFrame, runStarted as analyzerRunStarted, setVisible as setAnalyzer } from './analyzer.js';
 import { fit as fitBreadboard, projectSaved, setActive as setBreadboard, updateLive as updateBreadboard, bb } from './breadboard.js';
 import { fit as fitScan, setActive as setScan } from './scan.js';
-import { editComponent } from './components.js';
 import { designFolder, designRows } from './libraries.js';
 import { askSure, askText, pickPath } from './browse.js';
 import { installSelects } from './selects.js';
@@ -390,13 +389,6 @@ function showDock(name) {
 // -- wiring up ----------------------------------------------------------------------------------
 function bind() {
   $('part-search').addEventListener('input', renderLibrary);
-  $('btn-component').onclick = () => {
-    if (!state.graph) return;
-    if (!['view-schematic', 'view-split'].some((c) => $('views').classList.contains(c))) {
-      document.querySelector('#view-tabs [data-view="schematic"]').click();
-    }
-    editComponent();
-  };
   $('btn-new').onclick = async () => {
     if (state.dirty && !await askSure('Discard unsaved changes?')) return;
     const name = (await askText({ title: 'New project', label: 'Project name', value: 'my-system', ok: 'Create' }))?.trim();

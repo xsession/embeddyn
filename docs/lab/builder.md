@@ -1,27 +1,76 @@
-# Builder
+# Builder: Add component
 
-Make a reusable schematic part from pins, parameters and a few equations, without writing a model by hand.
+One window for getting a part onto the schematic: take a ready one from the library, or make your own. Every category
+has an editor made for it.
 
 | | |
 |---|---|
-| **Open it** | the plus button of the activity bar, or **Alt+7** |
-| **Needs** | nothing |
-| **Works on** | `<id>.json` (the part's description) and `<id>.py` (the generated model) in your parts folder: `$EMBEDDYN_PARTS_DIR`, else `parts/` in the Studio data folder |
+| **Open it** | **＋ Add component…** above the parts list in [Design](design.md), or the plus button of the activity bar (**Alt+7**), where the same window fills the tab |
+| **Needs** | nothing; circuits need ngspice, boards and emulations need Renode |
+| **Works on** | your parts folder: `$EMBEDDYN_PARTS_DIR`, else `parts/` in the Studio data folder |
 
-![The component builder](../images/lab-builder.png)
+## Which editor
 
-## When to use it
+Choose by what you have in hand. The rail on the left says the same.
+
+| You… | Editor | What it makes |
+|---|---|---|
+| have its circuit | **Electrical** | a circuit, **drawn** or as a **SPICE script**, run by ngspice |
+| know what it weighs | **Mechanical** | inertias or masses on shafts, springs, dampers and gears |
+| have its datasheet | **Actuator** | a servo, motor, stepper, linear actuator or solenoid |
+| see something get warm | **Thermal** | bodies with a heat capacity, and the ways their heat takes |
+| know what acts from outside | **Environment** | signals over the time: points to drag, sine, step, ramp, pulse, noise |
+| know how it behaves | **Equation part** | inputs, parameters, states and outputs as equations |
+| have a board, a screen, a firmware file | **Board**, **Display module**, **Emulation** | hardware that runs firmware, or belongs to it |
+| set it by hand, watch it, see it move | **Source**, **Instrument**, **3-D body** | one of the Lab's own, set up, tried and named |
+| let parts talk to each other | **Bus** | a named line or radio channel, with the parts that speak on it |
+| only want to draw it | **Symbol only** | a box with pins; it is not simulated |
+
+Going from one editor to another keeps what you began; a dot on the rail marks what is not saved. The steps at the top
+(choose, describe, check, add) say how far you are.
+
+## What the colours mean
+
+- A **square** is the colour the part's box has on the schematic: purple firmware, orange electrical, blue mechanical,
+  red thermal, green environment, as in the drawing's own legend.
+- A **bar beside a heading** is what the fields are about, the same in every editor: what it is, how it connects, how
+  it behaves, how it looks, is it right.
+
+## The electrical editor
+
+**Drawing:** click an element to put it on the sheet; click a pin, then another pin, to wire them (or drag from one to
+the other). ++r++ turns, ++f++ mirrors, ++delete++ removes, ++ctrl+z++ undoes. Every circuit needs a **Ground**. The
+**Input voltage**, **Input current** and **Output voltage** elements are the part's pins; an ammeter with a name is a
+pin for its current.
+
+**SPICE script:** write or paste a netlist, or press **Take it from the drawing**. Under **Pins of the part**, an input
+*drives* a voltage or current source of the script, an output *reads* `V(node)`, `V(a,b)` or `i(Vsource)`. Leave out
+`.tran` and `.end`. `.include` and `.control` are refused: a part must carry everything itself.
+
+The **test run** switches the inputs on after a tenth of the time, so that a filter shows how it responds. In a project
+with several circuits each one after the first runs in a process of its own.
+
+## Your first thermal part
+
+1. **Thermal**, **Chip on a heat sink**. Two bodies, a path between them, and one to the surroundings.
+2. The test run shows both temperatures for 10 W. Double the resistance to the air: the end temperature rises.
+3. Drag from a body's ○ to another body, or to the bar at the foot, for a further heat path.
+4. **Add to the schematic** saves it under **My parts** and places it. Wire a power in W to `chip_heat`.
+
+## The equation part
+
+### When to use it
 
 - The library has no part for your sensor, filter or load, and its behaviour fits in a few equations.
 - You want to try an idea quickly: a first-order lag, a gain with an offset, a body that heats up.
 - You want a part with the interface of a real component from the [Catalog](catalog.md).
 
-The Builder makes *equation* parts. It does not run a firmware file: for that, use a dev board or **＋ Emulation…**
+The Builder makes *equation* parts. It does not run a firmware file: for that, use a dev board or **Emulation**
 in [Design](design.md).
 
-## Your first five minutes
+### Your first five minutes
 
-1. Press **Alt+7**. On the left, under **Templates**, click **First-order lag**. The form fills in: an input pin,
+1. Press **Alt+7** and choose **Equation part**. On the left, under **Templates**, click **First-order lag**. The form fills in: an input pin,
    an output pin, the parameters `tau` and `k`, one state and one output equation.
 2. Read the **States** row: a state has a derivative, written as an expression, here `(k * u - x) / tau`. The Lab
    integrates it for you. The **Output equations** say how each output pin follows from pins, parameters and states.

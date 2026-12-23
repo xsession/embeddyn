@@ -670,7 +670,7 @@ the one that knows `ASTRO_UI_DESIGNER_EMBED_ORIGINS` refuses every frame; the wo
 
 ## Display modules on the schematic
 
-A display module made in **＋ Display…** is a part of its own in the schematic's library, under **Displays**: drop it
+A display module made in **＋ Add component…**, **Display module** is a part of its own in the schematic's library, under **Displays**: drop it
 and it shows a screen card. Its controller and pins belong to a microcontroller, so the screen comes alive on a board.
 Select it and press **Put on a board…** (the display editor has the same button, beside Save and on every module):
 choose one of your boards, a board Renode knows or a new one; the board editor opens with the module added. Wire its
@@ -699,7 +699,7 @@ page shows it as set by the environment.
 
 ## Renode emulations of your own
 
-**＋ Emulation…** (above the parts list) makes a schematic component out of a Renode emulation. You choose:
+**＋ Add component…**, **Emulation** (above the parts list) makes a schematic component out of a Renode emulation. You choose:
 
 - **What Renode runs:** a chip or board of Renode's tree (type to search, e.g. `cpus/st/stm32l476`), a `.repl` of your
   own (it may `using` Renode's), or a `.resc` script of your own. Plus the machine's name, the quantum and monitor lines
@@ -732,7 +732,7 @@ fault LED and setpoint.
 
 ## Actuators of your own
 
-**＋ Actuator…** (above the parts list) designs an actuator from its datasheet values: a servo, a DC gearmotor, a
+**＋ Add component…**, **Actuator** (above the parts list) designs an actuator from its datasheet values: a servo, a DC gearmotor, a
 stepper, a linear actuator, a push-pull solenoid, or one of the [motors](#motors): a BLDC, a synchronous motor (PMSM),
 an induction motor, a vibration motor (ERM or LRA) or an ultrasonic motor. Start from the closest of those and change
 the values:
@@ -1193,7 +1193,7 @@ demo, plus an LED instrument per LED, a push button per user button and a serial
 wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boards in the Lab](../guides/dev-boards.md).
 
 * **Add a part:** drag it from the library onto the schematic, or double-click it.
-* **Create a component:** click **＋ Component…** in the parts library. Give the
+* **Create a component:** click **＋ Add component…** in the parts library and choose **Symbol only**. Give the
   symbol a name and add its input and output pins with optional units. Select
   the symbol and use **Edit component…** in the inspector to change it later.
   Custom components and their dashed schematic wires are saved in the project

@@ -107,8 +107,17 @@ function orBlink(target, call) {
   }, 450);
 }
 
+/** A board was made or changed outside this page (the pin configurator in its own window, another Lab): the library has it. */
+async function newBoards() {
+  const had = new Set(state.parts.map((p) => p.id)), { parts } = await api('state');
+  state.parts = parts;
+  document.dispatchEvent(new CustomEvent('parts-changed'));
+  const fresh = parts.filter((p) => !had.has(p.id));
+  if (fresh.length) toast(`New in the library: ${fresh.map((p) => p.name).join(', ')}`);
+}
+
 async function loadLab() {
-  try { lab = { ...lab, ...(await api('instance')) }; showLab(); } catch { /* an older server: the Lab stays "Lab" */ }
+  try { const before = lab.boards; lab = { ...lab, ...(await api('instance')) }; showLab(); if (before !== undefined && lab.boards !== before) await newBoards(); } catch { /* an older server: the Lab stays "Lab" */ }
 }
 
 // -- a workspace's own window: this is one -----------------------------------------------------------------------------
@@ -406,6 +415,7 @@ function asLab() {
   on('graph-loaded', () => { tell(); setTimeout(loadLab, 300); });      // and whether another Lab has this project open
   on('graph-changed', tell);
   tell();
+  window.addEventListener('focus', loadLab);
   setInterval(loadLab, 20000);                                   // a Lab that started or stopped meanwhile
 }
 

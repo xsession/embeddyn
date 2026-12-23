@@ -54,7 +54,11 @@ function rgb(hex) {
 }
 
 // -- bodies ---------------------------------------------------------------------------
+let forced = null;               // the value every pin has while a body is drawn for its editor (partforms.js)
+/** The bodies of a node that is not on the schematic, as they stand at `value`. */
+export function previewBodies(node, value) { forced = value; try { return bodies(node); } finally { forced = null; } }
 function angleOf(node, portName) {
+  if (forced !== null) return portName === 'heading' ? 0 : forced;
   const port = node.ports.find((p) => p.name === portName);
   if (!port?.signal) return 0;
   const v = Number(signalValue(port.signal) ?? 0);
@@ -62,6 +66,7 @@ function angleOf(node, portName) {
   return unit === 'deg' ? (v * Math.PI) / 180 : v;
 }
 function valueOf(node, portName) {
+  if (forced !== null) return forced;
   const port = node.ports.find((p) => p.name === portName);
   return port?.signal ? Number(signalValue(port.signal) ?? 0) : 0;
 }
@@ -169,7 +174,7 @@ function bodies(node) {
       if (!table) { loadShapes().then(draw).catch(() => undefined); break; }
       const part = mechPart(matrixPart(table[s.component], s), s);   // a matrix wired, sized and built by its settings (ledfx.js, ledmech.js)
       if (!part) break;
-      const wired = node.ports.find((p) => p.name === 'value')?.signal;
+      const wired = forced !== null || node.ports.find((p) => p.name === 'value')?.signal;
       const slides = part.shape.some((p) => p.m && p.a === 'slide'), moves = part.shape.some((p) => p.m);
       const value = !wired ? 0 : slides ? valueOf(node, 'value') : angleOf(node, 'value');
       const low = Math.min(0, ...part.shape.map((p) => p.p[1] - p.s[1] / 2)), k = 0.001 * Number(s.scale || 1);

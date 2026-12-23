@@ -341,6 +341,14 @@ def to_lab(body: dict[str, Any], designer: Any = None) -> dict[str, Any]:
     return answer
 
 
+def boards_stamp() -> str:
+    """Changes when a board of the user's folder is made, changed or removed, by whatever program."""
+    try:
+        return ";".join(f"{f.parent.name}:{f.stat().st_mtime_ns}" for f in sorted(library.home().glob("*/board.y*ml")))
+    except OSError:
+        return ""
+
+
 def saved_plan(path: str) -> dict[str, Any]:
     """The configurator saved a plan: its board follows. {"linked": False} for a plan without a board."""
     file = Path(path).expanduser()
@@ -414,3 +422,25 @@ def use_firmware(board_id: str, part: str, firmware: str) -> dict[str, Any]:
     raw["firmware"] = name
     library.save(raw, {name: elf}, folder=folder)
     return {"board": board_id, "part": f"devboard_{board_id}", "firmware": name}
+
+
+def main() -> int:
+    """``python -m embeddyn.mechatronics.gui.boardlink``: {"document", "path"} on stdin, the made board on stdout. For the
+    pin configurator outside the Lab ("Generate embeddyn board"); a Lab that runs sees the board by itself."""
+    import contextlib
+    import sys
+
+    from . import labsettings
+    try:
+        with contextlib.redirect_stdout(sys.stderr):        # what the libraries print is not the answer
+            labsettings.apply()                             # the folders chosen in the Lab's settings
+            done = to_lab(json.load(sys.stdin))
+        answer = {"ok": True, **{k: done.get(k) for k in ("board", "name", "part", "plan", "made", "notes")}}
+    except Exception as error:                              # noqa: BLE001 - the page shows it
+        answer = {"ok": False, "error": str(error)}
+    json.dump(answer, sys.stdout)
+    return 0 if answer["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

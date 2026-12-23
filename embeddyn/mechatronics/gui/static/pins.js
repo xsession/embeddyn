@@ -137,7 +137,7 @@ export async function openBoard(board, mcu) {
 // brought to the other (gui/boardlink.py).
 let link = null, linking = Promise.resolve();
 function showLink() {
-  $('pins-board').innerHTML = !link ? '<div class="bd-empty">Draw a board in Board, then press <b>In the Lab</b> there: it becomes a board of the Lab, and both stay the same.</div>' : `
+  $('pins-board').innerHTML = !link ? '<div class="bd-empty">Draw a board in Board, then press <b>Generate embeddyn board</b> there: it becomes a board of the Lab, and both stay the same.</div>' : `
     <div class="pins-node">
       <div class="pins-node-head"><b>${esc(link.name)}</b> <span class="small">in step with <code title="${esc(link.plan)}">${esc(link.plan.split(/[\\/]/).pop())}</code></span></div>
       ${link.notes.length ? `<ul class="small pins-notes">${link.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<div class="small">Both have the same parts on the same pins.</div>'}
@@ -153,11 +153,12 @@ async function applied(done) {
   await boardChanged(done.board);
   return refreshPlaced([done.board], done.part);
 }
-async function toLab({ project, document: drawing, part }) {
+async function toLab({ project, document: drawing, part, place: onSheet }) {
   try {
     const done = await api('pins/board', { path: project || '', document: drawing, part: part || '' });
     const updated = await applied(done);
     if (!project) await openPlan({ project: done.plan, tab: 'board-editor' });          // it has a file now: in step from here
+    if (onSheet) { showWorkspace('design'); return await place(done.part); }
     if (done.screen) return await openDisplay(done.screen.folder, { board: done.board });
     toast(`${done.name} is ${done.made ? 'a board of the Lab now, under Dev boards' : 'up to date in the Lab'}${updated.length ? `; ${updated.join(', ')} updated` : ''}`);
   } catch (error) { toast(error.message, true); }

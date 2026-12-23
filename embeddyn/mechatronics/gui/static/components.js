@@ -3,7 +3,8 @@ import { uniqueNodeId } from './ops.js';
 import { fit, nodeSize } from './schematic.js';
 import { markDirty, showModal, state, toast } from './store.js';
 
-export function editComponent(node = null) {
+/** `host`: the element the form goes to (Add component, partstudio.js) in place of a small window; `done`: what follows. */
+export function editComponent(node = null, { host = null, done = null } = {}) {
   const graph = state.graph;
   const form = document.createElement('form');
   form.className = 'component-editor';
@@ -91,8 +92,8 @@ export function editComponent(node = null) {
     }
     state.selection = { type: 'node', id: node.id };
     markDirty();
-    document.getElementById('modal-close').click();
+    if (host) done?.(); else document.getElementById('modal-close').click();
   };
-  showModal(node ? 'Edit schematic component' : 'New schematic component', form);
+  if (host) host.replaceChildren(form); else showModal(node ? 'Edit schematic component' : 'New schematic component', form);
   label.focus();
 }

@@ -2,14 +2,14 @@
 // style classes of the drawing itself, so they cannot differ from it. It lists what is in the drawing, or everything.
 import { DOMAIN_COLORS, KIND_COLORS, nodeColor } from './store.js';
 
-const DOMAINS = {
+export const DOMAINS = {
   firmware: ['Firmware', 'a controller: its program runs in an emulator or as a model'],
   electrical: ['Electrical', 'a circuit or an electrical model'],
   mechanical: ['Mechanical', 'motors, gears, bodies'],
   thermal: ['Thermal', 'heat and temperature'],
   environment: ['Environment', 'what acts on the system from outside'],
 };
-const KINDS = {
+export const KINDS = {
   source: ['Source', 'you set its value: slider, switch, signal generator'],
   instrument: ['Instrument', 'shows signals: scope, meter, gauge'],
   scene: ['3-D body', 'moves in the 3-D view'],

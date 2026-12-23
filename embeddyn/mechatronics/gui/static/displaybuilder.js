@@ -57,9 +57,9 @@ function build() {
           h('button', { id: 'de-text', title: 'The module as its .display.yaml', onclick: showText }, 'As text'),
           h('button', { id: 'de-save', onclick: save }, 'Save'),
           h('button', { id: 'de-board', class: 'primary', title: 'Save it, then choose a board for it (one of yours, a board Renode knows or a new one): the board editor adds it there, you wire its pins, and the board goes to the schematic', onclick: putOnBoard }, 'Put on a board…'),
-          h('button', { title: 'Close', onclick: () => leave(close) }, '✕'))),
+          h('button', { class: 'be-x', title: 'Close', onclick: () => leave(close) }, '✕'))),
       h('div', { id: 'de-body' })));
-  document.body.append(root);
+  (document.getElementById('ps-stage') || document.body).append(root);      // the stage of Add component (partstudio.js)
   root.addEventListener('keydown', (e) => {
     e.stopPropagation();                                  // the schematic's shortcuts stay out of it
     if (e.key === 'Escape' && !e.target.matches('input, select, textarea')) leave(close);
@@ -72,6 +72,10 @@ async function leave(then) {
   then();
 }
 
+/** What the window around it asks (partstudio.js): is something begun, is it not saved, and may it be left. */
+export const session = { element: 'display-editor', editing: () => Boolean(d.doc), dirty: () => Boolean(d.doc && d.dirty), leave };
+const reveal = () => document.dispatchEvent(new CustomEvent('part-studio', { detail: 'display' }));
+
 function close() {
   d.view?.dispose(); d.view = null;
   $('display-editor').classList.add('hidden');
@@ -79,7 +83,13 @@ function close() {
 
 export async function openDisplayEditor(id = '', controller = '') {
   build();
+  if (session.dirty() && !await askSure('Discard the changes to this display?')) {      // begun earlier and kept
+    $('display-editor').classList.remove('hidden');
+    return reveal();
+  }
+  d.dirty = false;
   $('display-editor').classList.remove('hidden');
+  reveal();
   $('display-editor').tabIndex = -1;
   $('display-editor').focus();
   $('de-body').replaceChildren(h('div', { class: 'be-wait' }, 'Reading the display modules…'));
@@ -493,5 +503,4 @@ function changedOutside() {
     .catch(() => undefined);
 }
 
-document.addEventListener('click', (e) => { if (e.target.closest('#btn-display')) openDisplayEditor(); });
 document.addEventListener('display-editor', (e) => openDisplayEditor(e.detail?.id || '', e.detail?.controller || ''));

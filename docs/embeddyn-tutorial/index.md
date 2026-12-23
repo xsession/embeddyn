@@ -120,7 +120,7 @@ A board's fabrication files (X2 Gerbers, drill, placement, assembly PDF) read in
 
 ### 5 · Your own board, a new sensor and a chip
 
-`target find` and `target check` for a microcontroller, a board from scratch in **＋ Board…** (STM32L476RG, four LEDs, a button, the chaser firmware), `sensor new` and `sensor try` for a sensor embeddyn lacks (MAX31875), and the board running in the Lab and checked with `board check`.
+`target find` and `target check` for a microcontroller, a board from scratch in **＋ Add component…**, **Board** (STM32L476RG, four LEDs, a button, the chaser firmware), `sensor new` and `sensor try` for a sensor embeddyn lacks (MAX31875), and the board running in the Lab and checked with `board check`.
 
 <figure class="video" markdown="span">
 <video id="vid-z2h-5" controls preload="metadata" poster="images/embeddyn-zero-to-hero-5-own-board-and-chip-poster.png">

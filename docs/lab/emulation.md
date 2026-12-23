@@ -17,7 +17,7 @@ Start a firmware alone in Renode (or OpenOCD, or a native program), talk to it i
 - You want a session for the [Monitor](monitor.md) to plot, or a GDB port to connect a debugger to.
 
 This workspace runs the firmware *alone*. To run it together with motors, circuits and sensors, put it on the
-schematic in [Design](design.md) (a dev board, or **＋ Emulation…**).
+schematic in [Design](design.md) (a dev board, or **＋ Add component…**, **Emulation**).
 
 ## Your first five minutes
 

@@ -101,7 +101,7 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 #layout { position: absolute; top: 0; bottom: 300px; left: 0; right: 0; display: flex; }
 #library { width: 240px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 #part-search { margin: 6px 6px 4px; }
-#btn-component { margin: 0 6px 4px; }
+#btn-add { margin: 0 6px 6px; height: 28px; font-weight: 600; }
 #part-list { flex: 1; overflow: auto; padding: 0 6px; }
 .cat { margin-bottom: 6px; }
 .cat-title { color: var(--muted); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 6px 4px 2px; cursor: pointer;

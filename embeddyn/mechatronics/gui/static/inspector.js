@@ -198,7 +198,7 @@ export function openInBuilder(node) {
   if (options.emulation) return editor('emulation-editor', options.emulation);
   if (node.part?.startsWith('actuatormod_')) return editor('actuator-editor', node.part.slice('actuatormod_'.length));
   if (node.part?.startsWith('displaymod_')) return editor('display-editor', node.settings?.module || node.part.slice('displaymod_'.length));
-  document.querySelector('#workspace-bar [data-ws="builder"], [data-ws="builder"]')?.click();
+  if (node.part?.startsWith('made_')) return editor('part-made', node.part.slice('made_'.length));      // a specialised editor's (partforms.js)
   document.dispatchEvent(new CustomEvent('builder:node', { detail: node }));
 }
 const builderButton = (node) => editableBoard(node.spec?.options?.board) ? '' : h('button', { title: 'Open this part in the Component builder: its pins, parameters and equations', onclick: () => openInBuilder(node) }, 'Component builder…');

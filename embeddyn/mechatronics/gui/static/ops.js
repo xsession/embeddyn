@@ -36,10 +36,11 @@ export async function regraph() {
 
 const busId = (topic) => 'bus_' + topic.replace(/[^A-Za-z0-9_]/g, '_');
 
-async function addBus(x, y) {
+async function addBus(x, y, wanted = '') {
   let n = 1;                                     // named bus1, bus2…: rename it in the inspector (can, uart, eth…)
   while (findNode(busId(`bus${n}`))) n++;
-  const topic = `bus${n}`;
+  if (wanted && findNode(busId(wanted))) throw new Error(`The bus ${wanted} is on the schematic already`);
+  const topic = wanted || `bus${n}`;
   state.graph.nodes.push({ id: busId(topic), kind: 'bus', part: 'bus', label: topic, topic, icon: 'bus',
     x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10, ports: [] });
   await regraph();
@@ -106,6 +107,7 @@ async function connectEvent(src, dst) {
 export async function addPart(partId, x, y) {
   if (partId === 'bus') return addBus(x, y);
   const part = state.partsById[partId];
+  if (part?.kind === 'bus') return addBus(x, y, part.topic);
   const base = partId.startsWith('devboard_') ? part?.template?.options?.machine : part?.module || part?.actuator || part?.emulation || part?.nodeBase || PART_BASE[partId];   // module: a display module (parts.py)
   const id = uniqueNodeId(base || partId.replace(/^scene_/, ''));
   const result = await api('instantiate', { part: partId, id, root: state.graph.root, signals: state.graph.signals });

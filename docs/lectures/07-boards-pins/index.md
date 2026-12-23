@@ -16,7 +16,7 @@ from a pin plan, and a private library for company boards.
 - what a dev board part brings into a project: the Renode machine, a demo, LED, button and console bindings;
 - how `gpio_state` and `gpio` bindings read and drive pins, and how `invert` handles active-low parts;
 - how a board of your own is described in a `board.yaml` (`embeddyn mechatronics board new | import | check`) and
-  the five ways into the Lab's **＋ Board…** editor;
+  the five ways into the Lab's **＋ Add component…**, **Board** editor;
 - what the **Pins** workspace and the pin configurator do, and how `bindings-from-pinplan` writes bindings from a pin
   plan;
 - how a **private library** keeps company boards, parts and designs outside embeddyn.

@@ -39,7 +39,7 @@ function renderList() {
       <span class="bd-name">${esc(spec.name)}<small>${esc(spec.id)} · ${spec.inputs.length} in / ${spec.outputs.length} out${spec.states.length ? ` · ${spec.states.length} states` : ''}</small></span></div>`;
   $('bd-parts').innerHTML = b.parts.map((s) => row(s, 'part')).join('') || '<div class="bd-empty">No saved parts yet.</div>';
   $('bd-templates').innerHTML = b.templates.map((s) => row(s, 'template')).join('');
-  for (const item of document.querySelectorAll('#ws-builder .bd-item')) item.onclick = async () => {
+  for (const item of document.querySelectorAll('#part-editor .bd-item')) item.onclick = async () => {
     if (b.dirty && !await askSure('Discard the unsaved changes of this part?')) return;
     const pool = item.dataset.kind === 'part' ? b.parts : b.templates;
     const spec = clone(pool.find((s) => s.id === item.dataset.id));
@@ -318,6 +318,25 @@ function importSpec(file) {
   reader.readAsText(file);
 }
 
+/** On the screen: in the window over the schematic or in the Builder tab. */
+const shown = () => Boolean($('part-editor')?.offsetParent);
+async function leave(then) {
+  if (b.dirty && !await askSure('Discard the unsaved changes of this part?')) return;
+  if (b.dirty) { const saved = b.parts.find((p) => p.id === b.spec.id); edit(clone(saved || b.templates[1] || blank()), false); }
+  then();
+}
+export const session = { element: 'part-editor', editing: () => Boolean(b.spec), dirty: () => b.dirty, tested: () => Boolean(b.result), leave };
+function reveal() {
+  $('part-editor').classList.remove('hidden');
+  document.dispatchEvent(new CustomEvent('part-studio', { detail: 'part' }));
+  requestAnimationFrame(drawResult);
+}
+export async function openPart() {
+  reveal();
+  try { if (!b.loaded) await load(); } catch (error) { toast(`Builder: ${error.message}`, true); }
+  requestAnimationFrame(drawResult);
+}
+
 function init() {
   $('bd-new').onclick = async () => { if (!b.dirty || await askSure('Discard the unsaved changes?')) edit(blank()); };
   $('bd-duplicate').onclick = () => { readIdentity(); const s = clone(b.spec); s.id = uniqueId(`${s.id}_copy`); s.name += ' (copy)'; edit(s); };
@@ -329,15 +348,11 @@ function init() {
   $('bd-export').onclick = exportSpec;
   $('bd-import').onchange = (e) => { if (e.target.files[0]) importSpec(e.target.files[0]); e.target.value = ''; };
   for (const key of ['id', 'name', 'category', 'domain', 'icon', 'description']) $(`bd-${key}`).oninput = () => { readIdentity(); changed(); renderList(); };
-  document.addEventListener('workspace', (e) => {
-    if (e.detail !== 'builder') return;
-    if (!b.loaded) load().catch((error) => toast(`Builder: ${error.message}`, true));
-    requestAnimationFrame(drawResult);
-  });
   // a part from the schematic (inspector "Component builder…"): a part saved here opens as itself; any other becomes a
   // new part with its pins, numeric options as parameters and outputs to shape
   document.addEventListener('builder:node', async (e) => {
     const node = e.detail;
+    reveal();
     try {
       if (!b.loaded) await load();
       if (b.dirty && !await askSure('Discard the unsaved changes of this part?')) return;
@@ -349,8 +364,10 @@ function init() {
     } catch (error) { toast(error.message, true); }
   });
   document.addEventListener('builder:catalog', async (e) => {
+    reveal();
     try {
       if (!b.loaded) await load();
+      if (b.dirty && !await askSure('Discard the unsaved changes of this part?')) return;
       const spec = await api('builder/catalog', { component: e.detail });
       const pins = spec.bus_pins || [];
       delete spec.bus_pins;
@@ -359,9 +376,9 @@ function init() {
       if (pins.length) toast(`${e.detail.model} on ${String(e.detail.bus).toUpperCase()} (${pins.join(', ')}): shape its behaviour, test and save`);
     } catch (error) { toast(error.message, true); }
   });
-  window.addEventListener('resize', () => { if (document.body.dataset.workspace === 'builder') drawResult(); });
+  window.addEventListener('resize', () => { if (shown()) drawResult(); });
   document.addEventListener('keydown', (e) => {
-    if (document.body.dataset.workspace !== 'builder') return;
+    if (!shown()) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); e.stopPropagation(); save(); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runTest(); }
   }, true);

@@ -179,7 +179,7 @@ before anything is exported.
 
 ![The GIGA Display Shield in the 3-D view, showing the firmware's frame](../../images/lab-display-glass.png)
 
-- **＋ Display…** makes a display module a part; **Put on a board…** wires it to a microcontroller
+- **＋ Add component…**, **Display module** makes a display module a part; **Put on a board…** wires it to a microcontroller
 - **Design the screen (LVGL)…**: the canvas is the glass in pixels; **Save** writes `ui.c` / `ui.h`
 - **Build & run on the board**: STM32F4 with ILI9341, ST7789, SSD1306, SH1106; LVGL is not shipped (`EMBEDDYN_LVGL`)
 

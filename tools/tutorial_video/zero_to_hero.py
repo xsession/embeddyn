@@ -529,7 +529,8 @@ class ZeroToHero(Tutorial):
         r.chapter("2 · An Uno in the board editor")
         self.ws("design")
         r.click_el("#btn-new", settle=1.0)
-        self.say("In Design, <b>＋ Board…</b> brings a board into the Lab. Start from a board Renode knows: the Arduino Uno.")
+        self.say("In Design, <b>＋ Add component…</b>, <b>Board</b> brings a board into the Lab. Start from a board Renode knows: the Arduino Uno.")
+        r.click_el("#btn-add", settle=1.0)
         r.click_el("#btn-board", settle=1.0)
         r.wait_for("return !!document.getElementById('be-known')", 60)
         r.hold_live(0.5)
@@ -1136,8 +1137,9 @@ class ZeroToHero(Tutorial):
         out = self.sh(f"cp -r ../embeddyn/tools/tutorial_video/assets/l476-chaser/* my-board/ && make -C my-board -s")
         self.ws("design")
         r.click_el("#btn-new", settle=1.0)
-        self.say("Our board has an STM32L476RG, four LEDs and a button. <b>＋ Board…</b>, <b>From scratch</b>: name the "
+        self.say("Our board has an STM32L476RG, four LEDs and a button. <b>＋ Add component…</b>, <b>Board</b>, <b>From scratch</b>: name the "
                  "microcontroller.")
+        r.click_el("#btn-add", settle=1.0)
         r.click_el("#btn-board", settle=1.0)
         r.wait_for("return !!document.getElementById('be-new-chip')", 60)
         r.pad_to_voice()

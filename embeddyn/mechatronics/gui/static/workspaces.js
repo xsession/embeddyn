@@ -31,7 +31,7 @@ export const PRESETS = [
 const ABOUT = {
   design: 'the system as a schematic: parts, wires and firmware; run it, look at the results, compare runs',
   catalog: 'the parts, boards and models that can be placed in a design',
-  builder: 'make a part of your own: its ports, parameters, model and symbol',
+  builder: 'Add component: ready parts, and an editor for every kind of part of your own',
   logs: 'what the Lab and its tools wrote: runs, builds, errors',
   rf: 'design a filter, a match or an amplifier; analyse an antenna or a noise spectrum against EMC limits',
   settings: 'tool paths, the look of the Lab, shortcuts',

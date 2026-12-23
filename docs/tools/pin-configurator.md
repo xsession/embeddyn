@@ -46,7 +46,7 @@ the parts around it, and what is wrong is listed on the right.
 It is one board in three places:
 
 - **Pins** has the same assignment at once, in both directions. The generated overlay has the parts with their pins.
-- **In the Lab** (shown when the page runs in the Lab) makes a board of the Lab out of it, `board.yaml` with the plan
+- **Generate embeddyn board** makes a board of the Lab out of it, `board.yaml` with the plan
   `pins.zpinproj` beside it. From then on, with **keep in step** ticked, a wire moved in the Lab's board editor moves here
   and the other way round. When both sides changed the same pin, you are asked.
 - **Design the screens (LVGL)** at a display opens the UI designer with a screen of exactly that display's pixels. The Lab

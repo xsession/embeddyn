@@ -44,10 +44,10 @@ function build() {
           h('button', { id: 'be-pins', title: 'Save, and open this board in the pin configurator: chip, wires, clocks, devicetree. Both stay the same from then on', onclick: toPins }, 'Pins'),
           h('button', { id: 'be-save', onclick: () => save(false) }, 'Save'),
           h('button', { id: 'be-insert', class: 'primary', onclick: () => save(true) }, 'Save and add to the schematic'),
-          h('button', { id: 'be-close', title: 'Close', onclick: () => leave(close) }, '✕'))),
+          h('button', { id: 'be-close', class: 'be-x', title: 'Close', onclick: () => leave(close) }, '✕'))),
       h('div', { id: 'be-body' })),
     h('datalist', { id: 'be-pins' }), h('datalist', { id: 'be-chips' }));
-  document.body.append(root);
+  (document.getElementById('ps-stage') || document.body).append(root);      // the stage of Add component (partstudio.js)
   root.addEventListener('keydown', (e) => {
     e.stopPropagation();                                  // the schematic's shortcuts stay out of it
     if (e.target.matches('input, select, textarea')) return;
@@ -64,17 +64,27 @@ async function leave(then) {
   then();
 }
 
-function close() { $('board-editor').classList.add('hidden'); }
+/** What the window around it asks (partstudio.js): is something begun, is it not saved, and may it be left. */
+export const session = { element: 'board-editor', editing: () => Boolean(b.board), dirty: () => Boolean(b.board && b.dirty), leave };
+const reveal = () => document.dispatchEvent(new CustomEvent('part-studio', { detail: 'board' }));
+
+function close() { $('board-editor')?.classList.add('hidden'); }          // not there yet when a board is placed from the pin plan
 
 // `add`: a part kind put on the board as soon as one is open (the display editor's "Put on a board…")
 // `screen`: the schematic node of that display module, which then shows the frames of the placed board
 // `node`: the placed board this was opened from (inspector "Edit the board"): saving updates it instead of adding one
 export async function openBoardEditor(id = '', { add = '', screen = '', node = '' } = {}) {
   build();
+  if (session.dirty() && !await askSure('Discard the changes to this board?')) {      // begun earlier and kept
+    $('board-editor').classList.remove('hidden');
+    return reveal();
+  }
+  b.dirty = false;
   b.pending = add;
   b.screen = add ? screen : '';
   b.node = id ? node : '';
   $('board-editor').classList.remove('hidden');
+  reveal();
   $('board-editor').tabIndex = -1;
   $('board-editor').focus();
   $('be-body').replaceChildren(h('div', { class: 'be-wait' }, 'Reading the chips and boards of Renode…'));
@@ -697,6 +707,7 @@ document.addEventListener('screen-done', (e) => {
     toast(`${name} is the board's firmware now: Try in Renode runs it, Save keeps it with the board`);
   }
   $('board-editor').classList.remove('hidden');
+  reveal();
   $('board-editor').focus();
   renderBoard();
   renderPart();
@@ -914,7 +925,6 @@ async function showOn(board) {
   toast(`${screen.id} shows ${part.label || part.id} of ${board.id}`);
 }
 
-document.addEventListener('click', (e) => { if (e.target.closest('#btn-board')) openBoardEditor(); });
 // a display module saved or deleted (displaybuilder.js): its part kind comes or goes
 document.addEventListener('displays-changed', async () => {
   if (!b.info || $('board-editor')?.classList.contains('hidden')) return;

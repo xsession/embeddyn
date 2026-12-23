@@ -87,9 +87,9 @@ function build() {
           h('button', { id: 'ae-save', onclick: save }, 'Save'),
           h('button', { id: 'ae-schematic', title: 'Save it and drop it on the schematic: its physics model, driven by a signal (no board needed)', onclick: toSchematic }, 'Add to the schematic'),
           h('button', { id: 'ae-board', class: 'primary', title: 'Save it, then choose a board for it: the board editor adds it there (actuator:<id>), you wire its pins, and the firmware drives it', onclick: putOnBoard }, 'Put on a board…'),
-          h('button', { title: 'Close', onclick: () => leave(close) }, '✕'))),
+          h('button', { class: 'be-x', title: 'Close', onclick: () => leave(close) }, '✕'))),
       h('div', { id: 'ae-body' })));
-  document.body.append(root);
+  (document.getElementById('ps-stage') || document.body).append(root);      // the stage of Add component (partstudio.js)
   root.addEventListener('keydown', (e) => {
     e.stopPropagation();                                  // the schematic's shortcuts stay out of it
     if (e.key === 'Escape' && !e.target.matches('input, select, textarea')) leave(close);
@@ -102,11 +102,21 @@ async function leave(then) {
   then();
 }
 
+/** What the window around it asks (partstudio.js): is something begun, is it not saved, and may it be left. */
+export const session = { element: 'actuator-editor', editing: () => Boolean(a.doc), dirty: () => Boolean(a.doc && a.dirty), leave };
+const reveal = () => document.dispatchEvent(new CustomEvent('part-studio', { detail: 'actuator' }));
+
 function close() { $('actuator-editor').classList.add('hidden'); }
 
 export async function openActuatorEditor(id = '') {
   build();
+  if (session.dirty() && !await askSure('Discard the changes to this actuator?')) {      // begun earlier and kept
+    $('actuator-editor').classList.remove('hidden');
+    return reveal();
+  }
+  a.dirty = false;
   $('actuator-editor').classList.remove('hidden');
+  reveal();
   $('actuator-editor').tabIndex = -1;
   $('actuator-editor').focus();
   $('ae-body').replaceChildren(h('div', { class: 'be-wait' }, 'Reading the actuators…'));
@@ -397,5 +407,4 @@ function changedOutside() {
   api('state').then((info) => { lab.parts = info.parts; document.dispatchEvent(new CustomEvent('parts-changed')); }).catch(() => undefined);
 }
 
-document.addEventListener('click', (e) => { if (e.target.closest('#btn-actuator')) openActuatorEditor(); });
 document.addEventListener('actuator-editor', (e) => openActuatorEditor(e.detail?.id || ''));

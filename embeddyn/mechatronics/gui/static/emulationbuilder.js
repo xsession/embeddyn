@@ -49,9 +49,9 @@ function build() {
           h('button', { id: 'ee-try', title: 'Load the platform and the firmware in Renode, run half a second and read the variables (Renode only, no Lab)', onclick: tryIt }, 'Try in Renode'),
           h('button', { id: 'ee-save', onclick: save }, 'Save'),
           h('button', { id: 'ee-schematic', class: 'primary', title: 'Save it and drop it on the schematic: Renode runs the firmware, its signals are the part\'s pins', onclick: toSchematic }, 'Add to the schematic'),
-          h('button', { title: 'Close', onclick: () => leave(close) }, '✕'))),
+          h('button', { class: 'be-x', title: 'Close', onclick: () => leave(close) }, '✕'))),
       h('div', { id: 'ee-body' })));
-  document.body.append(root);
+  (document.getElementById('ps-stage') || document.body).append(root);      // the stage of Add component (partstudio.js)
   root.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Escape' && !e.target.matches('input, select, textarea')) leave(close);
@@ -64,11 +64,21 @@ async function leave(then) {
   then();
 }
 
+/** What the window around it asks (partstudio.js): is something begun, is it not saved, and may it be left. */
+export const session = { element: 'emulation-editor', editing: () => Boolean(m.doc), dirty: () => Boolean(m.doc && m.dirty), leave };
+const reveal = () => document.dispatchEvent(new CustomEvent('part-studio', { detail: 'emulation' }));
+
 function close() { $('emulation-editor').classList.add('hidden'); }
 
 export async function openEmulationEditor(id = '') {
   build();
+  if (session.dirty() && !await askSure('Discard the changes to this emulation?')) {      // begun earlier and kept
+    $('emulation-editor').classList.remove('hidden');
+    return reveal();
+  }
+  m.dirty = false;
   $('emulation-editor').classList.remove('hidden');
+  reveal();
   $('emulation-editor').tabIndex = -1;
   $('emulation-editor').focus();
   $('ee-body').replaceChildren(h('div', { class: 'be-wait' }, 'Reading the emulations…'));
@@ -369,5 +379,4 @@ async function refreshNodes(id) {
   if (nodes.length) { markDirty(); emit('graph-changed'); toast(`${nodes.map((n) => n.id).join(', ')} now ${nodes.length > 1 ? 'have' : 'has'} the saved signals`); }
 }
 
-document.addEventListener('click', (e) => { if (e.target.closest?.('#btn-emulation')) openEmulationEditor(); });
 document.addEventListener('emulation-editor', (e) => openEmulationEditor(e.detail?.id || ''));
