@@ -2,6 +2,7 @@
 import json
 import socket
 import threading
+import urllib.error
 import urllib.request
 
 import pytest
@@ -103,3 +104,57 @@ def test_the_page_has_what_opens_a_workspace_in_its_own_window(labs):
         assert needed in script
     store = urllib.request.urlopen(base + "/store.js", timeout=30).read().decode()
     assert "export const detachedWs" in store and "window.opener?.embeddynLab" in store
+
+
+def test_labs_started_at_the_same_instant_get_different_numbers(tmp_path):
+    made, gate = [], threading.Barrier(8)
+
+    def start(port):
+        gate.wait()
+        made.append(instances.Instance(port).register())
+
+    threads = [threading.Thread(target=start, args=(40000 + n,)) for n in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    try:
+        assert sorted(lab.number for lab in made) == list(range(1, 9))
+        assert len({lab.name for lab in made}) == 8 and len({lab.color for lab in made}) == 8
+        assert not (instances.folder() / ".taking-a-number").exists()
+    finally:
+        for lab in made:
+            lab.close()
+
+
+def test_a_lock_left_by_a_lab_that_died_does_not_stop_the_next(tmp_path):
+    import os
+    import time
+    instances.folder().mkdir(parents=True)
+    lock = instances.folder() / ".taking-a-number"
+    lock.write_text("")
+    os.utime(lock, (time.time() - 60, time.time() - 60))
+    lab = instances.Instance(40100).register()
+    assert lab.file is not None and lab.file.is_file() and not lock.exists()
+    lab.close()
+
+
+def test_saving_over_a_file_another_lab_wrote_is_asked_first(labs, tmp_path):
+    import os
+    import shutil
+    from pathlib import Path
+    project = tmp_path / "motor.yaml"
+    shutil.copy(Path(__file__).parents[2] / "examples" / "mechatronics" / "rc-servo-lab.yaml", project)
+    for folder in ("bindings", "controllers", "actuators", "models", "firmware"):
+        source = Path(__file__).parents[2] / "examples" / "mechatronics" / folder
+        if source.is_dir():
+            shutil.copytree(source, tmp_path / folder)
+    first, second = labs(), labs()
+    mine, theirs = _post(first, "/api/open", {"path": str(project)}), _post(second, "/api/open", {"path": str(project)})
+    assert _post(second, "/api/save", {"graph": theirs, "path": str(project)})["path"] == str(project)
+    os.utime(project, ns=(project.stat().st_atime_ns, project.stat().st_mtime_ns + 5_000_000))     # coarse clocks
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        _post(first, "/api/save", {"graph": mine, "path": str(project)})
+    assert "changed on disk" in json.loads(refused.value.read())["error"]
+    assert _post(first, "/api/save", {"graph": mine, "path": str(project), "overwrite": True})["path"] == str(project)
+    assert _post(first, "/api/save", {"graph": mine, "path": str(project)})["path"] == str(project)      # its own writing is known

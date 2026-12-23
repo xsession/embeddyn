@@ -122,6 +122,7 @@ class LabState:
         self.service_log: list[str] = []             # automatic workspace-service starts (the desktop app)
         self._services_started = False
         self.instance: Any = None                    # this Lab among the Labs that run (instances.py)
+        self.project_stamps: dict[str, int] = {}     # project file -> its time on disk when this Lab read or wrote it
 
     @property
     def live_circuit(self) -> Any:
@@ -1345,7 +1346,15 @@ def make_handler(state: LabState):
                 raise ValueError("open a .yaml project file")
             from ..boardkit import library
             library.use_project(path.parent)               # its own boards/ folder
-            return load_graph(path)
+            graph = load_graph(path)
+            self._stamp(path)
+            return graph
+
+        def _stamp(self, path: Path) -> None:
+            try:
+                state.project_stamps[str(path.resolve())] = path.stat().st_mtime_ns
+            except OSError:
+                pass
 
         def _post_emusetup(self, body: dict[str, Any]) -> dict[str, Any]:
             """Emulation environment of a firmware project (emusetup.setup): env.sh, debug.sh, gdb.sh, VS Code
@@ -1518,9 +1527,17 @@ def make_handler(state: LabState):
                 metadata.pop("system", None)
             text = to_yaml(raw_from_graph(graph))
             project_from_graph(graph)                     # refuse to write an invalid project
+            known = state.project_stamps.get(str(path))
+            if known is not None and not body.get("overwrite") and path.is_file() and path.stat().st_mtime_ns != known:
+                # another Lab (or an editor) wrote the file since this Lab read it: saving would drop that work
+                where = [o["name"] for o in (state.instance.info()["others"] if state.instance else [])
+                         if o.get("project") and Path(o["project"]).resolve() == path]
+                raise ValueError("changed on disk: " + path.name + " was written since this Lab opened it"
+                                 + (f' (it is also open in the Lab "{where[0]}")' if where else ""))
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.\n" + text,
                             encoding="utf-8")
+            self._stamp(path)
             return {"path": str(path), "graph": load_graph(path), "designs": _designs()}
 
         # breadboard view -----------------------------------------------------

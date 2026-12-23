@@ -98,14 +98,54 @@ def free_port(host: str = "127.0.0.1", first: int = DEFAULT_PORT, tries: int = 4
     return 0                                                # the system picks one
 
 
+class _Turn:
+    """One Lab at a time reads the cards and writes its own, so that two Labs started together do not take the same
+    number. A lock file made with O_EXCL; one left by a Lab that died is taken over after a few seconds."""
+
+    def __init__(self, patience: float = 8.0, stale: float = 5.0) -> None:
+        self.file = folder() / ".taking-a-number"
+        self.patience, self.stale, self.held = patience, stale, False
+
+    def __enter__(self) -> "_Turn":
+        until = time.monotonic() + self.patience
+        while True:
+            try:
+                os.close(os.open(self.file, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                self.held = True
+                return self
+            except FileExistsError:
+                try:
+                    if time.time() - self.file.stat().st_mtime > self.stale:
+                        self.file.unlink()
+                        continue
+                except OSError:
+                    continue                                # gone meanwhile: try again
+                if time.monotonic() > until:
+                    return self                             # rather a doubled number than a Lab that does not start
+                time.sleep(0.02)
+            except OSError:
+                return self                                 # a folder that cannot be written: no card either
+
+    def __exit__(self, *exc: object) -> None:
+        if self.held:
+            try:
+                self.file.unlink()
+            except OSError:
+                pass
+
+
 class Instance:
-    """This Lab's card. `register` writes it, `close` removes it."""
+    """This Lab's card. `register` takes a number and writes the card, `close` removes it."""
 
     def __init__(self, port: int, host: str = "127.0.0.1", name: str | None = None, project: Path | str | None = None) -> None:
         self.port, self.host, self.pid = int(port), host, os.getpid()
         self.started = time.time()
         self.project = str(project) if project else ""
         self.file: Path | None = None
+        self._wanted = name
+        self._number_name(name)
+
+    def _number_name(self, name: str | None) -> None:
         others = [card for card in running() if not (card["pid"] == self.pid and card["port"] == self.port)]   # a card left by an earlier run on this port is not another Lab
         taken = {card["number"] for card in others}
         self.number = next(n for n in range(1, len(taken) + 2) if n not in taken)
@@ -126,8 +166,10 @@ class Instance:
     def register(self) -> "Instance":
         try:
             folder().mkdir(parents=True, exist_ok=True)
-            self.file = folder() / f"{self.pid}-{self.port}.json"
-            self._write()
+            with _Turn():                                   # number and card in one go: see _Turn
+                self._number_name(self._wanted)
+                self.file = folder() / f"{self.pid}-{self.port}.json"
+                self._write()
         except OSError:                                     # a read-only data folder: the Lab runs, unlisted
             self.file = None
         return self

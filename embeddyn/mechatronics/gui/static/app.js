@@ -198,7 +198,13 @@ async function save(as = false) {
     if (!path) return;
   }
   try {
-    const result = await api('save', { graph: g, path });
+    let result;
+    try { result = await api('save', { graph: g, path }); } catch (error) {
+      if (!/changed on disk/.test(error.message)) throw error;      // another Lab or an editor wrote the file meanwhile
+      const what = error.message.replace(/^.*changed on disk: /, '');
+      if (!await askSure(`${what}. Saving now replaces what was written there.`, { ok: 'Save over it' })) return;
+      result = await api('save', { graph: g, path, overwrite: true });
+    }
     const selection = state.selection;
     state.graph = result.graph;
     state.selection = selection;

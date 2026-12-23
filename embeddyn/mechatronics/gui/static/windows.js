@@ -5,7 +5,9 @@
 // workspace and works on the project of the Lab window that opened it (the same project in memory, not a second copy).
 // In the Lab window the workspace's place says where it went; "Collect all windows here" in the Windows menu closes the
 // windows and the workspaces are back in the one window. A window can also be sent back by itself ("Back to the Lab
-// window"), and closing the Lab window closes its windows.
+// window"). What was typed into a workspace's fields goes along, to the window and back. When the Lab window is loaded
+// again its windows stay and join it; when it is closed they stay too, and one of them carries on as the Lab window
+// while a Lab window takes the others over.
 //
 // Several Labs can run side by side (each `embeddyn lab` takes a port of its own). Each has a number, a name and a
 // colour (instances.py); every window carries them in its toolbar, its status bar and its title, so a workspace's
@@ -26,6 +28,38 @@ const nameOf = (ws) => ((bar.querySelector(`button[data-ws="${ws}"]`)?.title || 
 const current = () => document.body.dataset.workspace;
 const ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="12" height="12" rx="1.5"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.500 4H18.500A1.500 1.500 0 0 1 20 5.500V13.500A1.500 1.500 0 0 1 18.500 15H16"/></svg>';
 
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel('embeddyn-lab-windows') : null;      // the windows of this Lab (one origin)
+const detachUrl = (ws) => { const url = new URL(location.pathname, location.origin); url.searchParams.set('detach', ws); return url.href; };
+
+// -- what is typed into a workspace goes along with it ---------------------------------------------------------------
+// The project is shared by the windows; what a workspace holds in its fields is not. So the fields' values are taken
+// from the window the workspace leaves and set in the one it arrives in, as if typed there (input and change events).
+const SKIP = new Set(['file', 'password', 'button', 'submit', 'reset', 'image', 'hidden']);
+const fieldsOf = (ws) => ws === 'design' ? [] : [...(document.getElementById(`ws-${ws}`)?.querySelectorAll('input, select, textarea') || [])].filter((el) => !SKIP.has(el.type));
+function takeFields(ws) {
+  return JSON.stringify(fieldsOf(ws).map((el, index) => [el.id ? `#${el.id}` : `@${index}`, el.tagName + (el.type || '') + (el.name || ''),
+    el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.multiple ? [...el.selectedOptions].map((o) => o.value) : el.value]));
+}
+function giveFields(ws, json, tries = 16) {
+  let list;
+  try { list = JSON.parse(json || '[]'); } catch { return; }
+  const all = fieldsOf(ws), later = [];
+  for (const [key, kind, value] of list) {
+    const el = key.startsWith('#') ? document.getElementById(key.slice(1)) : all[Number(key.slice(1))];
+    if (!el || el.tagName + (el.type || '') + (el.name || '') !== kind) { if (key.startsWith('#')) later.push([key, kind, value]); continue; }
+    if (typeof value === 'boolean') { if (el.checked === value) continue; el.checked = value; }
+    else if (Array.isArray(value)) { let changed = false; for (const o of el.options) { const on = value.includes(o.value); if (o.selected !== on) { o.selected = on; changed = true; } } if (!changed) continue; }
+    else {
+      if (el.value === value) continue;
+      if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === value)) { later.push([key, kind, value]); continue; }    // its list is still loading
+      el.value = value;
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (later.length && tries > 0) setTimeout(() => giveFields(ws, JSON.stringify(later), tries - 1), 300);
+}
+
 // -- which Lab this is -------------------------------------------------------------------------------------------------
 let lab = { name: 'Lab', number: 1, color: '', port: location.port, others: [] };
 const chip = h('span', { id: 'lab-instance', class: 'lab-chip' });
@@ -36,8 +70,9 @@ function projectName() {
   return graph ? graph.name : '';
 }
 
+let blink = 0;
 function title() {
-  const parts = [detachedWs ? nameOf(detachedWs) : null, projectName(), lab.number > 1 || lab.others.length || detachedWs ? `${lab.name} :${lab.port}` : null, 'embeddyn Lab'];
+  const parts = [blink % 2 ? '◉ HERE ◉' : null, detachedWs ? nameOf(detachedWs) : null, projectName(), lab.number > 1 || lab.others.length || detachedWs ? `${lab.name} :${lab.port}` : null, 'embeddyn Lab'];
   const text = parts.filter(Boolean).join(' · ');
   if (document.title !== text && !document.body.dataset.labWindow) document.title = text;
 }
@@ -55,6 +90,21 @@ function showLab() {
   if (last) { last.textContent = `${lab.name} · ${lab.host || location.hostname}:${lab.port}`; last.title = chip.title; }
   title();
   renderMenu();
+  renderNotes();
+}
+
+/** The browser did not bring this window forward: its title blinks, to be found among the windows and tabs. */
+function attention() {
+  if (blink) return;
+  const timer = setInterval(() => { blink += 1; if (blink > 12) { blink = 0; clearInterval(timer); } title(); }, 450);
+}
+/** After asking for `target` (a window) to come forward: when this one still has the focus, the other one blinks. */
+function orBlink(target, call) {
+  setTimeout(() => {
+    if (!document.hasFocus()) return;
+    try { call(); } catch { return; }
+    toast('The browser keeps this window in front. The other window\'s title is blinking: ◉ HERE ◉');
+  }, 450);
 }
 
 async function loadLab() {
@@ -62,33 +112,95 @@ async function loadLab() {
 }
 
 // -- a workspace's own window: this is one -----------------------------------------------------------------------------
+const KEPT = 'embeddynLabWindowFields';
+// A browser lets windows reach each other only when one opened the other (or the same window opened both). So a window
+// left by a closed Lab window can be taken over by another such window that carries on as the Lab, not by a Lab opened
+// anew in a tab of its own: that one can only close them (and gets what was typed in them).
+const KIN = 'embeddynLabKin';
+function veil(text, ...buttons) {
+  let box = $('lab-veil');
+  if (!box) { box = h('div', { id: 'lab-veil' }); document.body.append(box); }
+  box.replaceChildren(h('div', { class: 'ws-away-box' }, h('b', {}, text[0]), h('p', {}, text[1]), h('div', {}, buttons)));
+}
+
 function asWindow() {
-  document.body.dataset.labDetached = detachedWs;
+  const ws = detachedWs, mine = window.embeddynLab;             // the Lab window's shared object, as it was when this window loaded
+  document.body.dataset.labDetached = ws;
+  window.labFields = () => takeFields(ws);
+  window.labAttention = attention;
+  const hooks = () => window.opener.embeddynLab.windows;
   const back = h('button', { id: 'btn-dock', type: 'button', title: 'Close this window and show the workspace in the Lab window again',
-    onclick: () => { try { window.opener.embeddynLab.windows.dock(detachedWs); } catch { /* the Lab window is gone */ } window.close(); } }, '⇤ Back to the Lab window');
+    onclick: () => { try { hooks().dock(ws, takeFields(ws)); } catch { /* the Lab window is gone */ } window.close(); } }, '⇤ Back to the Lab window');
   const toLab = h('button', { id: 'btn-to-lab', type: 'button', title: 'Bring the Lab window this one belongs to to the front',
     onclick: () => {
-      try { window.opener.embeddynLab.windows.front(); } catch { return toast('The Lab window is closed.', true); }
-      setTimeout(() => {              // some browsers do not let a page bring another window forward
-        if (document.hasFocus()) { let name = ''; try { name = window.opener.document.title; } catch { /* gone */ } toast(`The browser keeps this window in front. The Lab window is "${name}".`); }
-      }, 400);
+      try {
+        const parent = window.opener;
+        hooks().front();
+        if (parent.name) window.open('', parent.name)?.focus();    // a window found by its name comes forward where focus() alone does not
+        orBlink(parent, () => hooks().attention());
+      } catch { toast('The Lab window is closed.', true); }
     } }, 'Show the Lab window');
-  document.addEventListener('workspace-detach', (e) => { try { window.opener.embeddynLab.windows.detach(e.detail); } catch { toast('The Lab window is closed.', true); } });
   chip.after(toLab, back);
-  try { window.opener.embeddynLab.windows.opened(detachedWs, window); } catch { /* shown without its Lab window */ }
-  setInterval(() => { if (!window.opener || window.opener.closed) window.close(); }, 1500);      // the Lab window closes its windows; this is for a crash
+  document.addEventListener('workspace-detach', (e) => { try { hooks().detach(e.detail); } catch { toast('The Lab window is closed.', true); } });
+  try { hooks().opened(ws, window); } catch { /* shown without its Lab window */ }
+
+  // what was typed in the Lab window's copy of the workspace (or here, before this window loaded again) is here too
+  setTimeout(() => {
+    let kept = sessionStorage.getItem(KEPT);
+    sessionStorage.removeItem(KEPT);
+    try { kept = kept || hooks().fields(ws); } catch { /* none */ }
+    giveFields(ws, kept);
+  }, 700);
+  window.addEventListener('pagehide', () => { try { hooks().leaving(ws, takeFields(ws)); } catch { /* the Lab window is gone */ } });
+
+  // the Lab window: still there, loaded again, or closed
+  let missed = 0, away = 0, orphan = false;
+  const watch = setInterval(() => {
+    let now = null, dead = false;
+    try { const parent = window.opener; if (!parent || parent.closed) dead = true; else now = parent.embeddynLab; } catch { dead = true; }
+    if (dead) { if (++missed >= 3) orphaned(); return; }
+    missed = 0;
+    if (now === mine) { away = 0; return; }
+    veil(['The Lab window is loading again', 'This window joins it as soon as it is there.']);
+    if (now?.windows) { sessionStorage.setItem(KEPT, takeFields(ws)); clearInterval(watch); location.reload(); }
+    else if (++away > 40) orphaned();                             // it went to another page
+  }, 400);
+  function orphaned() {
+    if (orphan) return;
+    orphan = true;
+    clearInterval(watch);
+    veil(['The Lab window was closed', `${nameOf(ws)} was working on its project. Carry on here as the Lab window: the project opens as it was last saved, and the other windows that are left can join this one.`],
+      h('button', { type: 'button', class: 'primary', onclick: () => { sessionStorage.setItem(KIN, '1'); const url = new URL(location.pathname, location.origin); url.searchParams.set('ws', ws); location.href = url.href; } }, 'Carry on here as the Lab window'),
+      h('button', { type: 'button', onclick: () => window.close() }, 'Close this window'));
+    if (!window.name) window.name = `embeddyn-lab-${location.port}-orphan-${Math.random().toString(36).slice(2, 8)}`;
+    const say = () => channel?.postMessage({ type: 'orphan', ws, name: window.name });
+    say();
+    setInterval(say, 2000);
+    channel?.addEventListener('message', (e) => {
+      if (e.data?.type === 'who') say();
+      if (e.data?.type === 'close-orphans') { channel.postMessage({ type: 'orphan-fields', ws, fields: takeFields(ws) }); window.close(); }     // what was typed here goes to the Lab window
+    });
+  }
 }
 
 // -- the Lab window: its workspaces' windows --------------------------------------------------------------------------
 const open = new Map();                                         // workspace -> its window
 const away = h('div', { id: 'ws-away', class: 'hidden' });
 const stale = new Set();                                        // framed workspaces that were worked on in a window
+const left = new Map();                                         // workspace -> the fields of its window, as it closed
+const orphans = new Map();                                      // window name -> {ws, seen}: windows of a Lab window that was closed
+const hushed = new Set(JSON.parse(sessionStorage.getItem('embeddynLabHushed') || '[]'));       // notes the user closed
 const page = Math.random().toString(36).slice(2, 8);           // two Lab windows of one Lab must not share window names
 let detachButton = null, menuBox = null;
 
 /** The workspace's window is gone. A framed tool still shows here what it showed before it went: say so, and let the
     user reload it (not by itself: the frame may hold work that was not saved when the window was opened). */
 function gone(ws) {
+  const popup = open.get(ws);
+  let fields = left.get(ws);
+  try { if (popup && !popup.closed && popup.labFields) fields = popup.labFields(); } catch { /* closed meanwhile */ }
+  left.delete(ws);
+  if (fields) giveFields(ws, fields);                           // what was typed there is typed here
   open.delete(ws);
   if ([...(document.getElementById(`ws-${ws}`)?.querySelectorAll('iframe') || [])].some((frame) => frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank')) stale.add(ws);
 }
@@ -110,16 +222,14 @@ function reloadFrames(ws) {
 
 function front(ws) {
   const popup = open.get(ws);
-  try { popup?.focus(); } catch { /* closed meanwhile */ }
+  try { popup?.focus(); orBlink(popup, () => popup.labAttention()); } catch { /* closed meanwhile */ }
 }
 
 export function detach(ws = current()) {
   if (detachedWs) { try { window.opener.embeddynLab.windows.detach(ws); } catch { /* the Lab window is gone */ } return; }
   if (!bar.querySelector(`button[data-ws="${ws}"]`)) return;
   if (alive(ws)) return front(ws);
-  const url = new URL(location.pathname, location.origin);
-  url.searchParams.set('detach', ws);
-  const popup = window.open(url.href, `embeddyn-lab-${location.port}-${page}-${ws}`, `popup,width=${Math.min(1400, screen.availWidth - 80)},height=${Math.min(900, screen.availHeight - 80)}`);
+  const popup = window.open(detachUrl(ws), `embeddyn-lab-${location.port}-${page}-${ws}`, `popup,width=${Math.min(1400, screen.availWidth - 80)},height=${Math.min(900, screen.availHeight - 80)}`);
   if (!popup) return toast('Allow pop-ups for the Lab to open workspaces in their own windows.', true);
   open.set(ws, popup);
   stale.delete(ws);
@@ -146,7 +256,35 @@ export function collect() {
 }
 
 const note = h('div', { id: 'ws-stale', class: 'hidden', role: 'status' });
+const notes = h('div', { id: 'ws-notes' });
+const HARDWARE = { probe: 'a debug probe', loader: 'a programming cable', bench: 'the instruments and the board on the bench', sdr: 'a radio' };
+
+/** What the other Labs mean for this window: the same project open twice, hardware that only one can use, and windows
+    left by a Lab window that was closed. Each note can be closed; it stays closed for this window. */
+function renderNotes() {
+  const hush = (key) => { hushed.add(key); sessionStorage.setItem('embeddynLabHushed', JSON.stringify([...hushed])); renderNotes(); };
+  const line = (key, text, ...buttons) => hushed.has(key) ? null : h('div', { class: 'ws-note', role: 'status' }, h('span', {}, text), buttons,
+    h('button', { type: 'button', title: 'Close this note', onclick: () => hush(key) }, '✕'));
+  const ws = current(), project = state.graph?.path || '';
+  const same = project ? lab.others.filter((o) => o.project === project) : [];
+  const now = Date.now();
+  for (const [name, o] of orphans) if (now - o.seen > 6000) orphans.delete(name);
+  const lost = detachedWs ? [] : [...orphans];
+  notes.replaceChildren(...[
+    detachedWs ? null : note,
+    lost.length ? h('div', { class: 'ws-note', role: 'status' },
+      h('span', {}, `${lost.length === 1 ? 'A window' : `${lost.length} windows`} of a Lab window that was closed ${lost.length === 1 ? 'is' : 'are'} still open: ${lost.map(([, o]) => nameOf(o.ws)).join(', ')}.`),
+      sessionStorage.getItem(KIN) ? h('button', { type: 'button', class: 'primary', title: 'They become windows of this Lab window', onclick: () => {
+        for (const [name, o] of lost) { const popup = window.open(detachUrl(o.ws), name); if (popup) { open.set(o.ws, popup); stale.delete(o.ws); } }
+        orphans.clear(); refresh();
+      } }, 'Take them over') : h('small', {}, 'They cannot join a Lab opened anew.'),
+      h('button', { type: 'button', title: 'What was typed in them is set in this window', onclick: () => { channel?.postMessage({ type: 'close-orphans' }); orphans.clear(); refresh(); } }, 'Close them')) : null,
+    ...same.map((o) => line(`same:${project}:${o.port}`, `This project is also open in the Lab "${o.name}" (:${o.port}). Work on it in one of them: the Lab that saves second is asked before it writes over the other's file.`)),
+    HARDWARE[ws] && lab.others.length ? line(`hw:${ws}`, `${lab.others.length === 1 ? `The Lab "${lab.others[0].name}" runs` : `${lab.others.length} other Labs run`} too. ${HARDWARE[ws][0].toUpperCase()}${HARDWARE[ws].slice(1)} can be used by one Lab at a time: use it here or there, not in both.`) : null,
+  ].filter(Boolean));
+}
 function refresh() {
+  renderNotes();
   if (detachedWs) return;
   for (const ws of [...open.keys()]) alive(ws);
   for (const button of bar.querySelectorAll('button[data-ws]')) button.classList.toggle('act-away', open.has(button.dataset.ws));
@@ -198,12 +336,25 @@ function renderMenu() {
 function asLab() {
   window.embeddynLab.windows = {
     opened(ws, popup) { open.set(ws, popup); stale.delete(ws); refresh(); },
-    dock(ws) { if (open.has(ws)) gone(ws); showWorkspace(ws); refresh(); window.focus(); },
+    dock(ws, fields) { if (fields) left.set(ws, fields); if (open.has(ws)) gone(ws); showWorkspace(ws); refresh(); window.focus(); },
+    fields(ws) { const kept = left.get(ws); left.delete(ws); return kept || takeFields(ws); },     // for a window that opens (or loads again): what is typed
+    leaving(ws, fields) { left.set(ws, fields); },                // from a window that closes: what was typed there
+    attention,
     show(ws) { if (alive(ws)) front(ws); else { showWorkspace(ws); window.focus(); } },
     detach,
     front() { window.focus(); },
   };
-  document.getElementById('workspaces').append(away, note);
+  if (!window.name) window.name = `embeddyn-lab-${location.port}-${page}`;      // its windows find it by this name
+  document.getElementById('workspaces').append(away);
+  channel?.addEventListener('message', (e) => {
+    if (e.data?.type === 'orphan-fields') return giveFields(String(e.data.ws), e.data.fields);
+    if (e.data?.type !== 'orphan' || typeof e.data.name !== 'string') return;
+    const fresh = !orphans.has(e.data.name);
+    orphans.set(e.data.name, { ws: String(e.data.ws), seen: Date.now() });
+    if (fresh) renderNotes();
+  });
+  channel?.postMessage({ type: 'who' });
+  setInterval(() => { if (orphans.size) renderNotes(); }, 3000);
   detachButton = h('button', { id: 'btn-detach', type: 'button', onclick: () => detach() });
   detachButton.innerHTML = ICON;
   $('ws-title').after(detachButton);
@@ -242,7 +393,7 @@ function asLab() {
     if (closed.includes(current())) showWorkspace(current());
     refresh();
   }, 700);
-  window.addEventListener('pagehide', () => { for (const popup of open.values()) { try { popup.close(); } catch { /* gone */ } } open.clear(); });
+  // The windows are not closed with this one: when it loads again they join it, when it is closed they say so (asWindow).
 
   // the other Labs' lists name this Lab's project
   let told = null;
@@ -252,13 +403,15 @@ function asLab() {
     told = project;
     api('instance/project', { project }).catch(() => {});
   };
-  on('graph-loaded', tell);
+  on('graph-loaded', () => { tell(); setTimeout(loadLab, 300); });      // and whether another Lab has this project open
   on('graph-changed', tell);
   tell();
   setInterval(loadLab, 20000);                                   // a Lab that started or stopped meanwhile
 }
 
 if (detachedWs) asWindow(); else if (!secondary) asLab();        // a Design view's window is neither
+document.getElementById('workspaces').append(notes);
+document.addEventListener('workspace', renderNotes);
 on('graph-loaded', title);
 on('graph-changed', title);
 new MutationObserver(title).observe(document.querySelector('title'), { childList: true });

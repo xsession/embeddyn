@@ -68,18 +68,31 @@ its place says where the workspace is, with **Show that window** and **Bring it 
 
 To have everything in one window again, choose **Windows ▾ → Collect all windows here** (or the same from the right
 button on any tab): the windows close, also those of the Design views, and their workspaces are in the Lab window. A
-single window goes back with its **⇤ Back to the Lab window** button. Closing or reloading the Lab window closes its
-windows. The browser must allow pop-ups for the Lab's address.
+single window goes back with its **⇤ Back to the Lab window** button. The browser must allow pop-ups for the Lab's
+address.
+
+What is typed into a workspace's fields goes along: to the window when it opens, and back when it closes (by its
+button, by **Collect**, or by its ✕).
+
+| When the Lab window… | its windows… |
+|---|---|
+| is loaded again (++f5++) | stay, wait, and join it again with what was typed in them |
+| is closed | stay and say so. **Carry on here as the Lab window** turns one of them into the Lab (the project opens as it was last saved); that window then offers to **take over** the others |
+| is closed and the Lab is opened anew in a tab of its own | cannot join it, because a browser keeps windows apart that did not open each other. The new Lab offers to **close** them and gets what was typed in them |
+
+Where the browser does not let one window bring another to the front (Firefox does not by default), the title of the
+window that was asked for blinks **◉ HERE ◉** for a few seconds, so that it is found among the windows and tabs.
 
 !!! note
     A window is a view of its Lab window, so a jump to another workspace made inside it (for example "show on the
     schematic") opens that workspace in the Lab window.
 
-!!! warning "Save before moving a workspace"
-    The project is shared between the windows, but what a workspace holds beside it is not: values typed into a
-    form and not yet applied or saved, or unsaved work inside a framed tool (Pins, HDL, Harness, States, UI, Bench …),
-    stay in the window where they were made. Save in the tool before opening it in a window and before sending it
-    back. When a framed tool returns, the Lab window says that its view is from before and offers **Reload**.
+!!! warning "Framed tools: save before moving them"
+    A framed tool (Pins, HDL, Harness, States, UI, Bench, SDR …) is a page of its own inside the Lab, and a browser
+    cannot move a running page to another window. Its window therefore starts the tool anew: work in the tool that is
+    not saved stays in the window where it was made. Save in the tool before opening it in a window and before sending
+    it back. When a framed tool returns, the Lab window says that its view is from before and offers **Reload**.
+    Also not moved: what a workspace keeps outside its fields and has not saved, such as a drawing in progress.
     A run is started from the Lab window; the Design window shows it but has no Run buttons.
 
 ## Several Labs side by side
@@ -94,8 +107,19 @@ title. A tab opened in a window of its own carries the same chip, as **window of
 at a glance; **Show the Lab window** brings that parent to the front. **Windows ▾ → Labs running** lists the other Labs
 with their projects and opens them.
 
+Labs that start at the same moment still get different numbers.
+
 Each Lab has its own project, runs and tools. What they share is the data folder (parts, settings, run history) and
-the hardware: a debug probe, a serial port or a radio can be used by one Lab at a time.
+the hardware, and the Lab guards both:
+
+- **The same project in two Labs.** Both say so in a note. The Lab that saves second is told that the file was
+  written since it opened it, by which Lab, and asks before it writes over it. The same holds for a file changed by an
+  editor.
+- **Hardware.** A debug probe, a programming cable, the instruments on the bench or a radio serve one program at a
+  time; no software can share them. In the Debug probe, FPGA loader, Bench and SDR tabs a note names the other Labs
+  that run, so that the hardware is used in one of them.
+- **Separate data.** To keep the parts, settings and run history of two Labs apart as well, start one with another
+  data folder: `EMBEDDYN_LOCAL_DATA_DIR=~/lab-b embeddyn lab`. Such Labs do not list each other.
 
 ## Two kinds of tab
 

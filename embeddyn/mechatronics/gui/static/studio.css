@@ -782,3 +782,9 @@ body[data-lab-detached] #toolbar .run { display: none; }         /* a run is sta
 #ws-stale { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 24; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px);
   padding: 5px 6px 5px 12px; border: 1px solid var(--accent); border-radius: 5px; background: var(--panel); box-shadow: 0 6px 20px #0008; font-size: 12px; }
 #ws-stale.hidden { display: none; }
+#lab-veil { position: fixed; inset: var(--bar-h) 0 0 0; z-index: 55; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 88%, transparent); }
+#ws-notes { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 26; display: flex; flex-direction: column; gap: 5px; width: max-content; max-width: calc(100% - 24px); pointer-events: none; }
+#ws-notes:empty { display: none; }
+.ws-note { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border: 1px solid var(--accent); border-radius: 5px; background: var(--panel); box-shadow: 0 6px 20px #0008; font-size: 12px; pointer-events: auto; }
+.ws-note span { flex: 1; }
+#ws-stale { position: static; transform: none; max-width: none; pointer-events: auto; }      /* one of the notes, at the foot: a workspace's own controls are at its top */
