@@ -2,10 +2,11 @@
 // antenna study in SolidCraft's Multiphysics workspace; it runs in the background, and its result comes back here (rffield.py).
 import { askSure } from './browse.js';
 import { COLORS, eng, num, plot, smith } from './rfplot.js';
+import { fieldView, stopView } from './rffield3d.js';
 import { toast } from './store.js';
 
 const LIMITS = [['fcc-b-radiated-3m', 'FCC class B'], ['fcc-a-radiated-10m', 'FCC class A']];
-const f = { info: null, design: '', study: '', open: null, result: null, emission: null, heat: null, timer: 0, kit: null, busy: '' };
+const f = { info: null, design: '', study: '', open: null, result: null, emission: null, heat: null, timer: 0, kit: null, busy: '', turn: 0, lost: false };
 const $ = (id) => document.getElementById(id);
 const metres = (v, name) => { const x = Number(v); if (!Number.isFinite(x)) throw new Error(`${name}: a number in millimetres`); return x; };
 const hertz = (v) => { const m = /^\s*([\d.]+(?:e[+-]?\d+)?)\s*([kMG]?)(?:Hz)?\s*$/i.exec(v); if (!m) throw new Error(`${v}: write a frequency such as 2.4G`); return Number(m[1]) * ({ k: 1e3, m: 1e6, g: 1e9 }[m[2].toLowerCase()] || 1); };
@@ -15,15 +16,19 @@ const slug = (v) => String(v || 'design').replace(/[^\w.-]+/g, '_').replace(/^\.
 const clock = (job) => { const g = job.progress?.goals?.[0]; return `${Math.round(job.seconds)} s${g?.value != null ? `, step ${job.progress.step}, field energy at ${num(g.value, 0)} dB` : ''}`; };
 async function refresh() { f.info = await f.kit.api('rffield'); }
 async function pick(design, study = '') {
+  const turn = ++f.turn;                                                   // a later choice makes this one's answers stale
   f.design = design; f.open = null; f.result = null; f.emission = null; f.heat = null; f.study = '';
-  if (design) { f.open = await f.kit.api(`rffield/open?design=${encodeURIComponent(design)}`); const s = f.open.studies.find((x) => x.id === study) || f.open.studies.at(-1); f.study = s?.id || ''; }
-  await readResult(); draw();
+  if (design) { const open = await f.kit.api(`rffield/open?design=${encodeURIComponent(design)}`); if (turn !== f.turn) return; f.open = open; const s = f.open.studies.find((x) => x.id === study) || f.open.studies.at(-1); f.study = s?.id || ''; }
+  draw(); await readResult(); if (turn === f.turn) draw();
 }
 const study = () => f.open?.studies.find((s) => s.id === f.study);
 const fromDoc = () => f.kit.doc() && f.design === `${slug(f.kit.doc().id || 'rf')}_layout.sc`;
 async function readResult() {
-  f.result = null;
-  if (study()?.runs.length) f.result = await f.kit.api('rffield/result', { design: f.design, study: f.study, doc: fromDoc() ? f.kit.doc() : null });
+  const turn = f.turn, key = f.study; f.result = null;
+  if (!study()?.runs.length) return;
+  f.reading = true;
+  try { const r = await f.kit.api('rffield/result', { design: f.design, study: key, doc: fromDoc() ? f.kit.doc() : null }); if (turn === f.turn && key === f.study) f.result = r; }
+  finally { if (turn === f.turn && key === f.study) f.reading = false; }
 }
 async function make(kind, body) {
   f.busy = 'Building the CAD design…'; draw();
@@ -41,11 +46,11 @@ function watch() {
   clearTimeout(f.timer);
   f.timer = setTimeout(async () => {
     try {
-      const was = f.info.job; await refresh(); const now = f.info.job;
+      const was = f.info.job; await refresh(); f.lost = false; const now = f.info.job;
       if (now.state === 'running') { const e = $('rff-time'); if (e) e.textContent = clock(now); return watch(); }
       if (was.state === 'running') { if (now.state === 'failed') toast(now.error, true); if (now.design === f.design) await pick(f.design, f.study); else draw(); }
-    } catch (error) { toast(error.message, true); }
-  }, 700);
+    } catch (error) { if (!f.lost) toast(`${error.message}. Asking again…`, true); f.lost = true; watch(); }       // the Lab may only be busy or starting again
+  }, f.lost ? 4000 : 700);
 }
 
 function draw() {
@@ -65,19 +70,21 @@ function draw() {
       { name: 'plastic', label: 'Not metal', value: '', hint: 'lid:3.0, board:4.4', text: 'body: εr' }],
     [['Add the study', (v) => { if (!f.design) throw new Error('Choose a design first'); return make('source', { design: f.design, name: v.name, from: triple(v.from, 'From'), to: triple(v.to, 'To'), z: Number(v.z), start: hertz(v.start), stop: hertz(v.stop), dielectric: Object.fromEntries(v.plastic.split(',').filter((x) => x.trim()).map((x) => { const [a, b] = x.split(':'); return [a.trim(), Number(b)]; })) }); }, true]]),
   };
-  const s = study();
+  const s = study(), scrolled = host.scrollTop;
   host.replaceChildren(h('div', { class: 'rfd-split' }, h('div', {},
     missing.length ? h('div', { class: 'rfd-form' }, h('h3', {}, 'SolidCraft'), h('p', { class: 'rfd-note' }, `Not built yet: ${missing.join(' and ')}. In externals/solidcraft run:`), ...m.build.map((b) => h('p', { class: 'rfd-note' }, h('code', {}, b)))) : null,
     h('div', { class: 'rfd-form' }, h('h3', {}, 'Make a study from'), h('div', { class: 'go' }, pickSource)), makers[source](),
-    h('div', { class: 'rfd-form' }, h('h3', {}, 'Design and study'), h('div', { class: 'go' }, h('select', { id: 'rff-design', onchange: (e) => pick(e.target.value).catch((x) => toast(x.message, true)) }, h('option', { value: '' }, 'Choose a CAD design…'), ...list.map((d) => h('option', { value: d.design, selected: d.design === f.design }, d.design))),
-      f.open?.studies.length ? h('select', { onchange: async (e) => { f.study = e.target.value; f.emission = null; f.heat = null; await readResult(); draw(); } }, ...f.open.studies.map((x) => h('option', { value: x.id, selected: x.id === f.study }, x.name))) : null),
+    h('div', { class: 'rfd-form' }, h('h3', {}, 'Design and study'), h('div', { class: 'go' }, h('select', { id: 'rff-design', disabled: !!f.busy, onchange: (e) => pick(e.target.value).catch((x) => toast(x.message, true)) }, h('option', { value: '' }, 'Choose a CAD design…'), ...list.map((d) => h('option', { value: d.design, selected: d.design === f.design }, d.design))),
+      f.open?.studies.length ? h('select', { onchange: (e) => { f.study = e.target.value; f.emission = null; f.heat = null; readResult().then(draw, (x) => { toast(x.message, true); draw(); }); } }, ...f.open.studies.map((x) => h('option', { value: x.id, selected: x.id === f.study }, x.name))) : null),
       f.open && !f.open.studies.length ? h('p', { class: 'rfd-note' }, `${f.open.bodies.length} bodies, no antenna study yet. Add one with “A noise source in a CAD design”, or in SolidCraft: Multiphysics, Project, New Antenna Study.`) : null,
       s ? h('p', { class: 'rfd-note' }, s.runs.length ? `${s.runs.length} run${s.runs.length > 1 ? 's' : ''} kept${s.runs.at(-1).stale ? '; the study changed since' : ''}.` : 'Not run yet.') : null,
-      h('div', { class: 'go' }, running ? h('button', { onclick: () => f.kit.api('rffield/cancel', {}) }, 'Stop') : h('button', { class: 'primary', disabled: !s || !m.solver, onclick: () => run().catch((x) => toast(x.message, true)) }, 'Run the field solver'),
+      h('div', { class: 'go' }, running ? h('button', { onclick: (e) => { e.currentTarget.disabled = true; f.kit.api('rffield/cancel', {}).catch((x) => toast(x.message, true)); } }, 'Stop') : h('button', { class: 'primary', disabled: !s || !m.solver || !!f.busy, onclick: () => run().catch((x) => toast(x.message, true)) }, 'Run the field solver'),
         h('button', { disabled: !f.design, title: 'See the bodies, the ports and the fields on the model', onclick: () => { localStorage.setItem('embeddynLabMechDesign', f.design); document.querySelector('[data-ws="mechanical"]').click(); } }, 'Show in Mechanical')),
-      running ? h('p', { class: 'rfd-note', role: 'status' }, `Solving ${job.design}: `, h('span', { id: 'rff-time' }, clock(job)), '. A run ends when the field has died away: seconds for a small antenna, minutes for a filter or a closed metal box.') : f.busy ? h('p', { class: 'rfd-note', role: 'status' }, f.busy) : null)),
+      running ? h('p', { class: 'rfd-note', role: 'status' }, `Solving ${job.design}: `, h('span', { id: 'rff-time' }, clock(job)), '. A run ends when the field has died away: seconds for a small antenna, minutes for a filter or a closed metal box.') : f.busy ? h('p', { class: 'rfd-note', role: 'status' }, f.busy) : null,
+      !running && job?.state === 'failed' && job.design === f.design && job.study === f.study ? h('p', { class: 'rfd-note bad', role: 'alert' }, `The last run failed: ${job.error}`) : null)),
   h('div', { class: 'rfd-out', id: 'rff-out' })));
-  if (f.result) results(card, rows); else $('rff-out').append(h('p', { class: 'empty-state' }, 'A study’s S-parameters, gain, heat and field strength appear here after its run.'));
+  if (f.result) results(card, rows); else $('rff-out').append(h('p', { class: 'empty-state' }, f.reading ? 'Reading the result…' : 'A study’s S-parameters, gain, heat and field strength appear here after its run.'));
+  host.scrollTop = scrolled;
 }
 
 function results(card, rows) {
@@ -88,9 +95,10 @@ function results(card, rows) {
   const a = figure('Field solver', ...curves.map(key)), b = r.s11 ? figure('S11, field solver') : null;
   later.push(() => plot(a.canvas, { series: curves })); if (b) later.push(() => smith(b.canvas, { curves: [{ re: r.s11[0], im: r.s11[1], f: r.f, name: 'S11', color: COLORS[0] }], z0: r.z0 }));
   out.append(h('div', { class: 'rfd-pair' }, a.e, b?.e || null));
+  if (r.fields.length) { const design = f.design, study = f.study; out.append(fieldView(h, `${design} ${study} ${r.run}`, () => f.kit.api('rffield/field', { design, study }))); }
   const cards = r.fields.map((x) => card(eng(x.frequency_hz, 'Hz'), rows([['Gain', `${num(x.gain_dbi)} dBi`], ['Directivity', `${num(x.directivity_dbi)} dBi`], ['Efficiency', `${num(100 * x.efficiency, 1)} %`], ['Strongest towards', `θ ${num(x.peak_theta_deg, 0)}°, φ ${num(x.peak_phi_deg, 0)}°`], ['Into the port', `${eng(x.accepted_w, 'W', 3)} of ${eng(r.power, 'W', 3)}`], r.fields.length && ['Heat in the bodies', eng(Object.values(x.heat_w).reduce((p, q) => p + q, 0), 'W', 3)]])));
   const save = r.touchstone && h('button', { onclick: () => { const l = h('a', { href: URL.createObjectURL(new Blob([r.touchstone])), download: r.file }); l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000); } }, 'Save Touchstone'), lay = r.touchstone && f.kit.doc() && h('button', { title: 'Lay this result over the curves of the open RF design', onclick: () => f.kit.compare(r.file, r.touchstone) }, 'Compare in Design');
-  out.append(h('div', { class: 'rfd-cards' }, card('Result', rows([['Best match', `${num(r.best.s11_db, 1)} dB at ${eng(r.best.frequency_hz, 'Hz')}`], ['Grid', `${r.grid.cells.join(' × ')} cells`], ['Energy left', r.grid.energy_left_db.map((v) => `${num(v, 0)} dB`).join(', ')]]), h('div', { class: 'go' }, save, lay)), ...cards));
+  out.append(h('div', { class: 'rfd-cards' }, card('Result', rows([['Best match', `${num(r.best.s11_db, 1)} dB at ${eng(r.best.frequency_hz, 'Hz')}`], ['Grid', `${r.grid.cells.join(' × ')} cells`], ['Energy left', r.grid.energy_left_db.map((v) => `${num(v, 0)} dB`).join(', ')], r.resonances.length && ['Resonances', r.resonances.slice(0, 6).map((x) => `${eng(x.frequency_hz, 'Hz')} (Q ${num(x.q, 0)})`).join(', ')], ...r.lumped.map((x) => x.at[0] && [x.name, `${eng(x.at[0].voltage_v, 'V', 3)}, ${eng(x.at[0].current_a, 'A', 3)}, ${eng(x.at[0].heat_w, 'W', 3)}`])]), h('div', { class: 'go' }, save, lay)), ...cards));
   for (const n of r.notes) out.append(h('p', { class: 'rfd-note' }, n));
   if (r.emission.points.length > 1) emission(out, later);
   if (r.fields.length) heat(out);
@@ -126,9 +134,13 @@ export async function openField(kit) {
   f.kit = kit;
   try {
     await refresh();
-    const last = localStorage.getItem('embeddynRffDesign');
-    if (!f.design && f.info.designs.some((d) => d.design === last)) await pick(last); else draw();
+    const last = localStorage.getItem('embeddynRffDesign'), asked = JSON.parse(localStorage.getItem('embeddynRffOpen') || 'null');
+    localStorage.removeItem('embeddynRffOpen');                              // what KiCad's plugin asked for
+    if (asked && f.info.designs.some((d) => d.design === asked[0])) await pick(...asked);
+    else if (!f.design && f.info.designs.some((d) => d.design === last)) await pick(last); else draw();
     if (f.info.job.state === 'running') watch();
   } catch (error) { toast(error.message, true); }
 }
-export function leaveField() { if (f.design) localStorage.setItem('embeddynRffDesign', f.design); }
+export function leaveField() { stopView(); if (f.design) localStorage.setItem('embeddynRffDesign', f.design); }
+/** Build a study another page asked for, once this page is up. */
+export async function buildStudy(kind, body) { try { for (let i = 0; i < 200 && (!f.info || !$('rff')); i++) await new Promise((r) => setTimeout(r, 50)); await make(kind, body); } catch (error) { toast(error.message, true); } }

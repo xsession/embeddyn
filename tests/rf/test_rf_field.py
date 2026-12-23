@@ -90,8 +90,18 @@ def test_the_verdict_says_which_frequencies_it_does_not_cover():
 
 def test_a_power_budget_that_does_not_close_is_said():
     field = {"frequency_hz": 2.75e9, "accepted_w": 0.0143, "balance": 2.7}
-    assert "not reliable" in rffield._power_notes([field], 1.0)[0]
-    assert rffield._power_notes([{**field, "balance": 1.02}], 1.0) == []
+    f, s = np.array([2e9, 3e9]), {"s11": np.array([0.99, 0.99])}
+    assert "not reliable" in rffield._power_notes([field], 1.0, f, s, [])[0]
+    assert rffield._power_notes([{**field, "balance": 1.02}], 1.0, f, s, []) == []
+
+
+def test_power_that_leaves_by_the_other_port_is_not_missing():
+    field, f = {"frequency_hz": 2.5e9, "accepted_w": 0.99, "balance": 0.013}, np.array([2e9, 3e9])
+    line = {"s11": np.array([0.1, 0.1]), "s21": np.array([0.98j, 0.98j]), "s12": np.array([0.98j, 0.98j]), "s22": np.array([0.1, 0.1])}
+    assert rffield._power_notes([field], 1.0, f, line, []) == []
+    half = {**line, "s21": np.array([0.7, 0.7])}
+    assert rffield._power_notes([field], 1.0, f, half, [])
+    assert rffield._power_notes([field], 1.0, f, half, [{"name": "R1", "at": [{"frequency_hz": 2.5e9, "heat_w": 0.49}]}]) == []
 
 
 def test_a_limit_for_ten_metres_is_moved_to_the_study_distance():
@@ -147,3 +157,15 @@ def test_a_noise_source_is_added_to_a_design_that_is_there(designs):
     made = rffield.add_source(designs, designs_path, {"name": "Clock", "from": [5, 0, 0], "to": [5, 0, 1.6], "start": 1e9, "stop": 2e9, "dielectric": {"board": 4.4}})
     names = [s["name"] for s in rffield.open_design(designs, designs_path)["studies"]]
     assert names == ["Patch", "Clock"] and made["study"]
+
+
+@built
+@pytest.mark.parametrize("name", ["lowpass_1ghz", "stub_bandstop"])
+def test_the_solver_takes_the_example(name, designs):
+    """The shipped layouts start: every port and soldered part finds its place on the grid."""
+    file = Path(rffield.__file__).parents[2] / "rf/design/examples" / f"{name}.rf.yaml"
+    study = rffield.build(designs, rffield.layout_model({**yaml.safe_load(file.read_text()), "id": name}), name, name)
+    steps = []
+    with designs.session(study["design"]) as s, pytest.raises(Exception) as stopped:
+        rffield.run_study(s, study["study"], lambda: bool(steps), steps.append)
+    assert steps, stopped.value

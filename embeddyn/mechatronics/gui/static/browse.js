@@ -10,7 +10,7 @@
 //                             input holding the base folder, e.g. "#emu-project")
 //   data-multiple             several files, written comma separated
 // Script use: pickPath({mode, ext, start, title, name}) -> Promise<path | null>.
-// askFields({title, fields: [{label, value}], ok}) -> Promise<string[] | null> and askText({title, label, value}) ->
+// askFields({title, fields: [{label, value, options?}], ok}) -> Promise<string[] | null> and askText({title, label, value}) ->
 // Promise<string | null>: an in-page text dialog. The desktop app (Electron) has no window.prompt; it throws there.
 
 const style = document.createElement('style');
@@ -58,7 +58,11 @@ const isAbsolute = (p) => /^([a-zA-Z]:[\\/]|[\\/]|~)/.test(p);
 /** A small dialog with one text field per entry of ``fields``; resolves with their values, or null on Cancel/Esc. */
 export function askFields({ title = '', fields = [], ok = 'OK' } = {}) {
   return new Promise((resolve) => {
-    const inputs = fields.map((f) => el('input', { type: 'text', value: f.value ?? '', placeholder: f.placeholder || '' }));
+    const inputs = fields.map((f) => {
+      if (!f.options) return el('input', { type: 'text', value: f.value ?? '', placeholder: f.placeholder || '' });
+      const pick = el('select', {}, ...f.options.map((o) => { const [value, text] = Array.isArray(o) ? o : [o, o]; const e = el('option', {}, text); e.value = value; return e; }));
+      pick.value = f.value ?? ''; return pick;
+    });
     let finished = false;
     const done = (value) => {
       if (finished) return;
@@ -80,7 +84,7 @@ export function askFields({ title = '', fields = [], ok = 'OK' } = {}) {
     document.body.append(overlay);
     document.addEventListener('keydown', keys, true);
     inputs[0]?.focus();
-    inputs[0]?.select();
+    inputs[0]?.select?.();
   });
 }
 

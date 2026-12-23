@@ -51,6 +51,7 @@ embeddyn = [
     "mechatronics/peripherals/*",
     "mechatronics/importer/*.yaml",
     "rf/design/examples/*.yaml",
+    "rf/kicad_plugin/*",
     "mechatronics/lvglkit/c/*", "mechatronics/lvglkit/c/libc/*",
 ]
 

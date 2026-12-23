@@ -10,10 +10,15 @@ emission limit, and the heat it leaves in the bodies goes into an airflow study,
 """
 from __future__ import annotations
 
+import base64
+import json
 import math
 import re
+import shutil
 import threading
 import time
+import uuid
+from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
@@ -52,9 +57,9 @@ def patch_model(spec: RectangularPatchSpec) -> dict[str, Any]:
 def layout_model(doc: dict[str, Any]) -> dict[str, Any]:
     """The copper of an RF design made of microstrip, on its board, with its ports at the strips' ends."""
     c = Circuit(doc)
-    other = [p["id"] for p in c.parts if p["type"] not in LINES]
+    other = [p["id"] for p in c.parts if p["type"] not in (*LINES, "R", "L", "C")]
     if other:
-        raise DesignError("the field study takes microstrip only; these parts have no field model: " + ", ".join(other[:8])
+        raise DesignError("the field study takes microstrip, resistors, coils and capacitors; these parts have no field model: " + ", ".join(other[:8])
                           + ". Check the lines around them as designs of their own")
     shape = layout.build(c)
     if len(shape["shapes"]) + len(shape["vias"]) > MAX_COPPER:
@@ -69,26 +74,80 @@ def layout_model(doc: dict[str, Any]) -> dict[str, Any]:
     # the board ends where the strips end, so that a port sits at its edge; elsewhere the ground reaches further
     ys = (y0, y1) if any(sides) and not any(abs(dx) for dx, _ in ends) else (y0 - pad, y1 + pad)
     xs = (x0, x1) if any(abs(dx) for dx, _ in ends) else (x0 - pad, x1 + pad)
-    boxes = [("board", (xs[0], ys[0], 0), (xs[1], ys[1], h)), ("ground", (xs[0], ys[0], -t), (xs[1], ys[1], 0))]
+    boxes, prisms = [("board", (xs[0], ys[0], 0), (xs[1], ys[1], h)), ("ground", (xs[0], ys[0], -t), (xs[1], ys[1], 0))], []
     seen: dict[str, int] = {}
     for s in shape["shapes"]:
         points = np.array(s["points"])
         name = re.sub(r"[^A-Za-z0-9_]", "_", str(s["part"]))
         seen[name] = seen.get(name, 0) + 1
         name = f"cu_{name}" + (f"_{seen[name]}" if seen[name] > 1 else "")
-        boxes.append((name, (*points.min(0), h), (*points.max(0), h + t)))
+        low, high = points.min(0), points.max(0)
+        if _square(points):
+            boxes.append((name, (*low, h), (*high, h + t)))
+        else:
+            prisms.append((name, [tuple(q) for q in s["points"]], h, h + t))
+    lumped, notes = _lumped(c, shape, h), list(shape["notes"])
+    if any(p["type"] == "L" and p.get("srf") for p in c.parts):
+        notes.append("the coils' own resonance is left out")
     ports = []
     for p in shape["ports"]:
-        along_x = abs(round(math.cos(p["turn"]))) == 1
+        along_x = abs(math.cos(p["turn"])) > 0.707
         ports.append({"name": f"port{p['n']}", "from": (p["x"], p["y"], 0), "to": (p["x"], p["y"], h), "z": p["z"],
                       "across": (0, p["w"], 0) if along_x else (p["w"], 0, 0)})
     sweep = c.sweep()
     start, stop = float(sweep[0]), float(sweep[-1])
     if stop / max(start, 1.0) > 12:
         start = stop / 12
-    return {"boxes": boxes, "vias": [(f"via_{i + 1}", v["x"], v["y"], v["d"]) for i, v in enumerate(shape["vias"])], "h": h,
+    return {"boxes": boxes, "prisms": prisms, "lumped": lumped, "vias": [(f"via_{i + 1}", v["x"], v["y"], v["d"]) for i, v in enumerate(shape["vias"])], "h": h,
             "dielectric": {"board": {"er": shape["substrate"]["er"], "tand": shape["substrate"]["tand"]}}, "ports": ports,
-            "start": start, "stop": stop, "field": [], "notes": list(shape["notes"]), "margin": 0.0}
+            "start": start, "stop": stop, "field": [], "notes": notes, "margin": 0.0}
+
+
+def _square(points: np.ndarray) -> bool:
+    """A rectangle along the axes."""
+    return len(points) == 4 and bool(np.all(np.minimum(np.abs(points - points.min(0)), np.abs(points - points.max(0))) < 1e-9))
+
+
+def _lumped(c: Circuit, shape: dict[str, Any], h: float) -> list[dict[str, Any]]:
+    """The soldered parts, each in the gap between its two pads."""
+    middle = 2 * math.pi * float(np.mean(c.sweep()[[0, -1]]))
+    pads: dict[str, list[np.ndarray]] = {}
+    for s in shape["shapes"]:
+        if "lead" in s:
+            continue
+        pads.setdefault(s["part"], []).append(np.array(s["points"]))
+    out = []
+    for p in c.parts:
+        if p["type"] not in ("R", "L", "C") or p["id"] not in pads:
+            continue
+        if len(pads[p["id"]]) != 2:
+            raise DesignError(f"the field study needs two pads at {p['id']}")
+        (a, b), (low, high) = pads[p["id"]], ([q.min(0) for q in pads[p["id"]]], [q.max(0) for q in pads[p["id"]]])
+        way = b.mean(0) - a.mean(0)
+        k = int(abs(way[1]) > abs(way[0]))
+        if abs(way[1 - k]) > 1e-3 * abs(way[k]) or not (_square(a) and _square(b)):
+            raise DesignError(f"the field study needs {p['id']} along X or Y: turn it to a right angle in the layout")
+        ends = (high[0][k], low[1][k]) if way[k] > 0 else (low[0][k], high[1][k])
+        if (ends[1] - ends[0]) * way[k] <= 0:
+            raise DesignError(f"the pads of {p['id']} touch")
+        mid = a.mean(0)
+        start, stop, across = [*mid, h], [*mid, h], [0.0, 0.0, 0.0]
+        start[k], stop[k] = ends
+        across[1 - k] = float(min(high[i][1 - k] - low[i][1 - k] for i in (0, 1)))
+        part: dict[str, Any] = {"name": p["id"], "from": tuple(map(float, start)), "to": tuple(map(float, stop)), "across": tuple(across)}
+        loss = 0.0
+        if p["type"] == "R":
+            part["resistance_ohm"] = max(p["r"], 1e-3)
+        elif p["type"] == "L":
+            part["inductance_h"], loss = p["l"], middle * p["l"] / p["q"] if p.get("q") else 0.0
+        else:
+            part["capacitance_f"], loss = p["c"], 1 / (middle * p["c"] * p["q"]) if p.get("q") else 0.0
+            if p.get("srf"):
+                part["inductance_h"] = 1 / ((2 * math.pi * p["srf"]) ** 2 * p["c"])
+        if loss:
+            part["resistance_ohm"] = loss
+        out.append(part)
+    return out
 
 
 def _revision(reply: dict[str, Any]) -> tuple[str, int]:
@@ -104,6 +163,12 @@ def build(mechanical: Mechanical, model: dict[str, Any], name: str, study: str, 
         for body, low, high in model["boxes"]:
             size = _mm(b - a for a, b in zip(low, high))
             s.call("solid.box", {"length": size[0], "width": size[1], "height": size[2], "corner": _mm(low), "body_name": body, "operation": "new"})
+        for body, points, low, high, *holes in model.get("prisms") or ():
+            s.call("sketch.create", {"plane": {"origin": [0, 0, round(low * 1e3, 6)], "x_dir": [1, 0, 0], "y_dir": [0, 1, 0]}, "name": body})
+            for loop in (points, *(holes[0] if holes else ())):
+                s.call("sketch.line", {"points": [_mm(p) for p in loop], "closed": True, "infer": False})
+            s.call("sketch.finish", {})
+            s.call("solid.extrude", {"distance": round((high - low) * 1e3, 6), "operation": "new", "body_name": body})
         for body, x, y, d in model["vias"]:
             s.call("solid.cylinder", {"diameter": round(d * 1e3, 6), "height": round(model["h"] * 1e3, 6), "base": _mm((x, y, 0)), "body_name": body, "operation": "new"})
         key, revision = _revision(s.call("multiphysics.antenna.create", {"name": study, "start_hz": model["start"], "stop_hz": model["stop"], "margin_mm": 1e3 * model["margin"]}))
@@ -112,6 +177,10 @@ def build(mechanical: Mechanical, model: dict[str, Any], name: str, study: str, 
                                              "material": {"kind": "dielectric", "relative_permittivity": d["er"], "loss_tangent": d["tand"]}}))
         for p in model["ports"]:
             key, revision = _port(s, key, revision, p)
+        for p in model.get("lumped") or ():
+            key, revision = _revision(s.call("multiphysics.antenna.lumped", {"id": key, "expected_revision": revision, "name": p["name"], "from_mm": _mm(p["from"]),
+                                             "to_mm": _mm(p["to"]), **({"across_mm": _mm(p["across"])} if any(p.get("across") or ()) else {}),
+                                             **{k: p[k] for k in ("resistance_ohm", "inductance_h", "capacitance_f", "parallel") if p.get(k)}}))
         reply = s.call("multiphysics.antenna.set", {"id": key, "expected_revision": revision, "field_hz": model["field"]})
         issues = list(reply.get("issues") or [])
         s.save(target)
@@ -197,7 +266,13 @@ class Runner:
 
 
 def run_study(s: Session, study: str, stopped: Callable[[], bool] = lambda: False, progress: Callable[[dict[str, Any]], None] = lambda row: None) -> None:
-    job = s.call("multiphysics.run.start", {"id": study})
+    try:
+        job = s.call("multiphysics.run.start", {"id": study})
+    except RuntimeError as error:
+        if "multiphysics.model.build" not in str(error):
+            raise
+        s.call("multiphysics.model.build", {"id": study})          # the model was edited since: its case is made anew
+        job = s.call("multiphysics.run.start", {"id": study})
     key = job.get("job_id") or job.get("id")
     asked = False
     while True:
@@ -245,7 +320,7 @@ def result(mechanical: Mechanical, design: str, study: str, doc: dict[str, Any] 
     out = {"design": design, "study": study, "run": reply["run_id"], "f": f.tolist(), "db": {k: db(v) for k, v in s.items()},
            "s11": [s["s11"].real.round(6).tolist(), s["s11"].imag.round(6).tolist()] if "s11" in s else None,
            "z0": r["ports"][0]["resistance_ohm"], "best": r["best_match"], "fields": r["fields"], "emission": r["emission"], "power": r["power_w"],
-           "grid": r["grid"], "notes": [*r["notes"], *_power_notes(r["fields"], r["power_w"])], "touchstone": reply.get("touchstone"), "file": f"{design.rsplit('.', 1)[0]}.s{len(r['ports'])}p"}
+           "grid": r["grid"], "resonances": r.get("resonances") or [], "lumped": r.get("lumped") or [], "notes": [*r["notes"], *_power_notes(r["fields"], r["power_w"], f, s, r.get("lumped") or [])], "touchstone": reply.get("touchstone"), "file": f"{design.rsplit('.', 1)[0]}.s{len(r['ports'])}p"}
     if doc:
         c = Circuit(doc)
         if len(c.ports) == len(r["ports"]):
@@ -254,11 +329,77 @@ def result(mechanical: Mechanical, design: str, study: str, doc: dict[str, Any] 
     return out
 
 
-def _power_notes(fields: list[dict[str, Any]], power: float) -> list[str]:
-    """Where a power figure is the small difference of two large ones, it says little."""
-    return [f"At {x['frequency_hz'] / 1e9:.4g} GHz only {100 * x['accepted_w'] / power:.2g} % of the power enters the design, and the heat and the radiated power "
-            f"add up to {x['balance']:.2g} times that: gain and efficiency are not reliable there."
-            for x in fields if abs(x["balance"] - 1) > 0.15]
+def _packed(values: np.ndarray) -> dict[str, Any]:
+    """Numbers for the page: 16-bit steps of the largest, as base64."""
+    top = float(np.max(np.abs(values), initial=0.0)) or 1.0
+    return {"k": top / 32767, "d": base64.b64encode(np.rint(values / top * 32767).astype("<i2").tobytes()).decode()}
+
+
+def read_vti(path: Path) -> dict[str, Any]:
+    """A field map of even cells: ``count``, ``low`` and ``step`` along x, y, z, and its arrays (x runs fastest, then y)."""
+    text = path.read_text(encoding="utf-8")
+    head = re.search(r'<ImageData WholeExtent="0 (\d+) 0 (\d+) 0 (\d+)" Origin="([^"]+)" Spacing="([^"]+)"', text)
+    if not head:
+        raise ValueError(f"{path.name} is not a field map of even cells")
+    count = [int(head[i]) for i in (1, 2, 3)]
+    arrays = {}
+    for m in re.finditer(r'<DataArray type="Float32" Name="([^"]+)"(?: NumberOfComponents="(\d+)")? format="ascii">([^<]*)<', text):
+        values = np.array(m[3].split(), dtype=np.float32)
+        if len(values) != math.prod(count) * int(m[2] or 1):
+            raise ValueError(f"{path.name}: {m[1]} is not complete")
+        arrays[m[1]] = values
+    return {"count": count, "low": [float(v) for v in head[4].split()], "step": [float(v) for v in head[5].split()], "arrays": arrays}
+
+
+def _beam(text: str) -> dict[str, dict[str, Any]]:
+    """The radiation pattern by frequency: gain (dBi) by theta, then phi, in even steps."""
+    rows = np.array([[float(v) for v in line.split(",")[:4]] for line in text.splitlines()[1:] if line])
+    out = {}
+    for hz in dict.fromkeys(rows[:, 0]):
+        part = rows[rows[:, 0] == hz]
+        theta, phi = np.unique(part[:, 1]), np.unique(part[:, 2])
+        gain = part[np.lexsort((part[:, 2], part[:, 1])), 3]
+        out[f"{hz / 1e6:.0f}mhz"] = {"theta": len(theta), "phi": len(phi), "gain": gain.round(2).tolist()}
+    return out
+
+
+def field(mechanical: Mechanical, design: str, study: str) -> dict[str, Any]:
+    """What the page draws in 3-D: the bodies and ports of a study's latest run, its field maps and its radiation pattern."""
+    run = mechanical.execute(design, "multiphysics.antenna.result", {"id": study})["run_id"]
+    folder = data_dir() / f".field-{uuid.uuid4().hex[:12]}"
+    try:
+        mechanical.execute(design, "multiphysics.result.export", {"id": study, "run_id": run, "directory": str(folder)})
+        found = {p.name: p for p in folder.rglob("*") if p.is_file()}
+        case = next((json.loads(p.read_text(encoding="utf-8")) for n, p in found.items() if n.endswith("case.json")), None)
+        if case is None or "antenna.vti" not in found:
+            raise ValueError("the run holds no field maps")
+        maps = {"space": read_vti(found["antenna.vti"])}
+        if "antenna_layer.vti" in found:
+            maps["layer"] = read_vti(found["antenna_layer.vti"])
+        beam = _beam(found["pattern.csv"].read_text(encoding="utf-8")) if "pattern.csv" in found else {}
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    names = [n[len("e_v_per_m_"):] for n in maps["space"]["arrays"] if n.startswith("e_v_per_m_")]
+    metal = {n for n, m in case["materials"].items() if m["kind"] == "conductor"}
+    return {"run": run, "power": case.get("power_w", 1.0), "frequencies": names, "phase": "layer" in maps,
+            "bodies": [{"name": b["name"], "metal": b["name"] in metal, "v": b["vertices"], "t": b["triangles"]} for b in case["bodies"]],
+            "marks": [{"name": p["name"], "from": p["from_m"], "to": p["to_m"], "port": kind == "ports"} for kind in ("ports", "lumped") for p in case.get(kind) or []],
+            "maps": {k: {**{x: m[x] for x in ("count", "low", "step")}, "arrays": {n: _packed(v) for n, v in m["arrays"].items()}} for k, m in maps.items()},
+            "beam": beam}
+
+
+def _power_notes(fields: list[dict[str, Any]], power: float, f: np.ndarray, s: dict[str, np.ndarray], lumped: list[dict[str, Any]]) -> list[str]:
+    """Where a power figure is the small difference of two large ones, it says little. What leaves by the other ports and heats resistors counts too."""
+    out = []
+    for x in fields:
+        hz, enters = x["frequency_hz"], max(x["accepted_w"], 1e-300)
+        ports = power * sum(float(np.interp(hz, f, np.abs(v) ** 2)) for k, v in s.items() if k[2:] == "1" and k != "s11")
+        parts = sum(a["heat_w"] for p in lumped for a in p.get("at") or [] if abs(a["frequency_hz"] - hz) < 1)
+        found = x["balance"] + (ports + parts) / enters
+        if abs(found - 1) > 0.15:
+            out.append(f"At {hz / 1e9:.4g} GHz {100 * enters / power:.2g} % of the power enters the design, but the heat, the radiated power and what leaves by other ports "
+                       f"add up to {found:.2g} times that: gain and efficiency are not reliable there.")
+    return out
 
 
 def _limit_at(points: list[dict[str, Any]], f: np.ndarray) -> np.ndarray:
@@ -367,9 +508,13 @@ def airflow(mechanical: Mechanical, design: str, study: str) -> dict[str, Any]:
         key, revision = _revision(s.call("multiphysics.model.create", {"name": "Heat of the radio losses", "analysis": "external", "margin_mm": 20}))
         key, revision = _revision(s.call("multiphysics.model.heat", {"id": key, "expected_revision": revision, "enabled": True, "buoyancy": True}))
         key, revision = _revision(s.call("multiphysics.model.surroundings", {"id": key, "expected_revision": revision, "breeze_m_per_s": 0}))
+        boxes = [b["bbox"] for b in s.call("inspect.measure", {})["bodies"]]
+        long = max(max(b["max"][i] for b in boxes) - min(b["min"][i] for b in boxes) for i in range(3))
+        cell = float(f"{long / 10:.2g}")                                                            # the automatic cells follow the copper: an hour instead of a minute
+        key, revision = _revision(s.call("multiphysics.model.set", {"id": key, "expected_revision": revision, "cell_mm": cell}))
         reply = s.call("multiphysics.model.light_heat", {"id": key, "expected_revision": revision, "from": study})
         s.save(path)
-    return {"design": path.name, "study": key, "notes": list(reply.get("issues") or [])}
+    return {"design": path.name, "study": key, "notes": [*(reply.get("issues") or []), f"Its cells are {cell:g} mm for a first look: make them smaller for the final answer."]}
 
 
-__all__ = ["airflow", "heat", "still_air", "RFAnalysisError", "Runner", "add_source", "build", "emission", "layout_model", "open_design", "patch_model", "result", "run_study", "studies"]
+__all__ = ["airflow", "field", "heat", "read_vti", "still_air", "RFAnalysisError", "Runner", "add_source", "build", "emission", "layout_model", "open_design", "patch_model", "result", "run_study", "studies"]

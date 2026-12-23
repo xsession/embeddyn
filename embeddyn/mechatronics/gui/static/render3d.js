@@ -286,6 +286,7 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
       if (dot(n, sub(e, center)) < 0) faces.push({ pts, center, texture: body.texture, bias: 2e-4, under: body.under, cells: body.cells });
       continue;
     }
+    if (!body.mesh) continue;                     // a textured mesh without a stand-in
     // a mesh of its own (exact3d.js): small ones face by face, large ones as their box (the painter sorts faces)
     const mesh = body.mesh.raw ? (body.mesh.index.length <= 1200 ? facesOf(body.mesh) : boxOf(body.mesh.box)) : body.mesh;
     for (const face of mesh.f) {

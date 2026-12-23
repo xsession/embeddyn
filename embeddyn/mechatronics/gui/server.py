@@ -239,6 +239,8 @@ class LabState:
                         self.mechanical = Mechanical()
                 if not self.mechanical.prepare():
                     self._service_note("mechanical: SolidCraft is not built, and could not be built here")
+                if not self.mechanical.prepare_web():
+                    self._service_note(f"mechanical: SolidCraft is not in the tab: {self.mechanical.web_error or 'its browser edition is not built'}")
             except Exception as error:                 # noqa: BLE001
                 self._service_note(f"mechanical: not set up: {type(error).__name__}: {error}")
 
@@ -500,7 +502,15 @@ def make_handler(state: LabState):
                 if url.path in ("/api/probe", "/api/loader"):
                     return self._json(self._programmer(url.path[5:]).status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/mechanical":
-                    return self._json(self._mechanical().status())
+                    return self._json({**self._mechanical().status(), "job": self._rffield().status()})
+                if url.path == "/api/mechanical/file":           # a design, for SolidCraft in the tab
+                    try:
+                        body, tag = self._mechanical().read(query.get("name", ""))
+                    except (ValueError, OSError) as error:
+                        return self._json({"error": str(error)}, 404)
+                    return self._send(200, body, "application/octet-stream", {"ETag": tag, "X-Content-Type-Options": "nosniff"})
+                if url.path == "/cad" or url.path.startswith("/cad/"):
+                    return self._cad(url.path)
                 if url.path == "/api/mechanical/preview":
                     try:
                         picture = self._mechanical().preview(query.get("name", ""))
@@ -534,8 +544,17 @@ def make_handler(state: LabState):
                 if url.path == "/api/rfdesign":
                     from . import rfdesign
                     return self._json(rfdesign.open_design(query.get("id", "")))
+                if url.path == "/api/rfdesign/part":
+                    from . import rfdesign
+                    return self._json(rfdesign.part_file(query.get("name", "")))
                 if url.path == "/api/rffield":               # RF studies in SolidCraft (rffield.py)
                     return self._json(self._rffield_status())
+                if url.path == "/api/rfkicad":
+                    from ...rf import kicad
+                    return self._json(kicad.status())
+                if url.path == "/api/rfkicad/layout":
+                    from ...rf import kicad
+                    return self._json(kicad.layout())
                 if url.path == "/api/rffield/open":
                     from . import rffield
                     try:
@@ -670,6 +689,8 @@ def make_handler(state: LabState):
                 return self._studio("POST")
             if url.path.startswith("/chsm/api/"):
                 return self._states_post(url.path.removeprefix("/chsm/api/"))
+            if url.path == "/api/mechanical/file":
+                return self._mechanical_save({k: v[-1] for k, v in parse_qs(url.query).items()}.get("name", ""))
             try:
                 body = self._body()
                 handler = getattr(self, "_post_" + url.path.removeprefix("/api/").replace("/", "_"), None)
@@ -883,6 +904,68 @@ def make_handler(state: LabState):
                 raise ValueError(str(error)) from error
             except (FileNotFoundError, RuntimeError, TimeoutError, OSError, subprocess.SubprocessError) as error:
                 raise ValueError(str(error)) from error
+
+        def _mechanical_save(self, name: str) -> None:
+            """A design saved by SolidCraft in the tab: the file as it is, with the version it was made from."""
+            from .mechanical import Changed
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > 512 * 1024 * 1024:
+                self.close_connection = True
+                return self._json({"error": "the design is too large to save from the tab"}, 413)
+            data = self.rfile.read(length)
+            job = state.rffield.status() if state.rffield is not None else {}
+            if job.get("state") == "running" and job.get("design") == name:
+                return self._json({"error": f"a study of {name} is running and will write its results into it: save when it has finished, or use Save As"}, 409)
+            try:
+                if len(data) != length:
+                    raise ValueError("the design did not arrive whole: nothing was saved")
+                tag = self._mechanical().write(name, data, self.headers.get("If-Match") or "")
+            except Changed as error:
+                return self._json({"error": str(error)}, 409)
+            except (ValueError, OSError) as error:
+                return self._json({"error": str(error)}, 400)
+            self._send(200, b"{}", "application/json", {"ETag": tag})
+
+        def _cad(self, path: str) -> None:
+            """SolidCraft's browser edition (solidcraft_web.py). Its program is large: the browser keeps it, with what
+            it compiled of it, and only asks whether it is still the same."""
+            from . import solidcraft_web
+            if path == "/cad":
+                self.send_response(302)
+                self.send_header("Location", "/cad/")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            try:
+                file, kind, tag = solidcraft_web.asset(path.removeprefix("/cad/"))
+            except OSError as error:
+                return self._json({"error": str(error)}, 404)
+            same = self.headers.get("If-None-Match") == tag
+            self.send_response(304 if same else 200)
+            self.send_header("ETag", tag)
+            self.send_header("Cache-Control", "no-cache")
+            if not same:
+                body = file.read_bytes()
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if not same:
+                self.wfile.write(body)
+
+        def _post_mechanical_web(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Build SolidCraft for the tab, in the background (the status says how far it is)."""
+            mechanical = self._mechanical()
+            if not mechanical.status()["setup"]:
+                threading.Thread(target=mechanical.prepare_web, name="mechanical-web", daemon=True).start()
+            return mechanical.status()
+
+        def _post_mechanical_browser(self, body: dict[str, Any]) -> dict[str, Any]:
+            """Open this workspace in the computer's own web browser: from a browser pane that cannot draw 3-D."""
+            import webbrowser
+            from urllib.parse import quote
+            key = f"token={quote(state.token)}&" if state.token else ""
+            if not webbrowser.open(f"http://127.0.0.1:{self.server.server_address[1]}/?{key}detach=mechanical"):
+                raise ValueError("no web browser could be opened on this computer: open the Lab's address in one yourself")
+            return {"opened": True}
 
         def _post_mechanical_new(self, body: dict[str, Any]) -> dict[str, Any]:
             created = self._mechanical_do(lambda: self._mechanical().create(str(body.get("name") or "")))
@@ -1204,6 +1287,13 @@ def make_handler(state: LabState):
             return self._mechanical_do(lambda: rffield.build(self._mechanical(), rffield.patch_model(spec), str(body.get("name") or "patch_antenna"),
                                                              "Patch antenna", bool(body.get("replace"))))
 
+        def _post_rffield_antenna(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ...rf.design import antennas, service
+            from . import rffield
+            kind = str(body.get("kind") or "")
+            model = {"h": 0.0, **antennas.model(kind, service.antenna_args(body))}
+            return self._mechanical_do(lambda: rffield.build(self._mechanical(), model, str(body.get("name") or f"{kind}_antenna"), "Antenna", bool(body.get("replace"))))
+
         def _post_rffield_source(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import rffield
             return self._mechanical_do(lambda: rffield.add_source(self._mechanical(), str(body.get("design") or ""), body))
@@ -1217,6 +1307,30 @@ def make_handler(state: LabState):
         def _post_rffield_result(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import rffield
             return self._mechanical_do(lambda: rffield.result(self._mechanical(), str(body.get("design") or ""), str(body.get("study") or ""), body.get("doc")))
+
+        def _post_rffield_field(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rffield
+            return self._mechanical_do(lambda: rffield.field(self._mechanical(), str(body.get("design") or ""), str(body.get("study") or "")))
+
+        # KiCad's plugin (rf/kicad_plugin) and what the page does with it ----------------------------------------
+        def _post_rfkicad_install(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ...rf import kicad
+            return kicad.install(str(body.get("version") or ""))
+
+        def _post_rfkicad_send(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ...rf import kicad
+            return kicad.send(body.get("doc") or {})
+
+        def _post_rfkicad_placed(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ...rf import kicad
+            return kicad.placed(body)
+
+        def _post_rfkicad_study(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ...rf import kicad
+            from . import mechanical, rffield
+            model = kicad.board_model(body)
+            made = self._mechanical_do(lambda: rffield.build(self._mechanical(), model, kicad.free_name(kicad.study_name(body), mechanical.data_dir()), "Copper from KiCad"))
+            return {**made, "ports": len(model["ports"])}
 
         def _post_rffield_emission(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import rffield
@@ -1245,6 +1359,10 @@ def make_handler(state: LabState):
         def _post_rfdesign_save(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import rfdesign
             return rfdesign.save(body)
+
+        def _post_rfdesign_keep(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rfdesign
+            return rfdesign.keep(body)
 
         def _post_rfdesign_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import rfdesign

@@ -45,12 +45,12 @@ body[data-lab-window] #workspaces { left: 0; bottom: 0; }
 /* -- shared workspace pieces ---------------------------------------------------------------------------------- */
 .ws-toolbar { display: flex; align-items: center; gap: 6px; padding: 0 6px; height: 30px; min-height: 30px;
   background: var(--panel); border-bottom: 1px solid var(--line); }
+.ws-toolbar .spacer { flex: 1; }
 /* a narrow window: the tools of a workspace wrap to a second line, none is pushed out of sight (Start, Stop) */
 .ws-toolbar { height: auto; flex-wrap: wrap; row-gap: 3px; padding-block: 3px; }
 .ws-toolbar > * { flex-shrink: 0; }
 /* RF: its pages are placed under a toolbar of one line (inset: 31px), so there the line scrolls instead of wrapping */
 #ws-rf .ws-toolbar { height: 30px; flex-wrap: nowrap; padding-block: 0; overflow-x: auto; overflow-y: hidden; }
-.ws-toolbar .spacer { flex: 1; }
 .ws-toolbar input[type=search] { width: 280px; }
 .ws-toolbar input[type=file] { max-width: 200px; font-size: 11px; }
 .ws-card { background: var(--panel); border: 1px solid var(--line); padding: 8px 10px; min-width: 0; }
@@ -342,15 +342,19 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .mech-list button:hover { background: rgba(127,127,127,.12); }
 .mech-list button.active { border-color: var(--accent); background: rgba(127,127,127,.16); }
 .mech-list .small { display: block; opacity: .7; }
-.mech-main { overflow: auto; background: var(--bg); }
-.mech-detail { display: grid; grid-template-columns: minmax(320px, 1.4fr) minmax(300px, 1fr); gap: 16px; padding: 16px; align-items: start; }
-.mech-detail.hidden { display: none; }
-.mech-preview { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); min-height: 240px; display: flex; align-items: center; justify-content: center; }
-.mech-preview img { max-width: 100%; display: block; border-radius: 6px; }
-.mech-facts h3 { margin: 0 0 8px; }
-.mech-facts table { width: 100%; margin-bottom: 10px; }
+.mech-body .mech-list { max-height: 38vh; overflow: auto; }
+.mech-body .mech-list button { flex: none; }
+.mech-main { overflow: hidden; background: var(--bg); }
+.mech-main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.mech-main .pins-empty { flex-direction: column; gap: 14px; overflow: auto; }
+#mech-picture { max-width: min(100%, 720px); max-height: 50%; border: 1px solid var(--line); border-radius: 6px; }
+.mech-body.wide { grid-template-columns: minmax(0, 1fr); }
+.mech-body.wide .pins-side { display: none; }
+.mech-facts > div:not(.bd-group) { padding: 0 8px; overflow-wrap: anywhere; }
+.mech-facts > .bd-group { text-transform: none; }
+.mech-facts table { width: 100%; margin-bottom: 8px; }
+.mech-facts td:last-child button { height: 20px; padding: 0 6px; }
 .mech-exports { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-@media (max-width: 1000px) { .mech-detail { grid-template-columns: 1fr; } }
 #componentShape { width: 100%; height: 220px; display: block; border: 1px solid var(--line); border-radius: 3px; margin: 0 0 6px; cursor: grab; }
 
 /* -- resizable, foldable sidebars (panels.js) ------------------------------------------------------------------- */
@@ -573,7 +577,7 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 /* RF / EMC workspace: its Design page (rfdesign.js, rfsheet.js, rfplot.js) */
 #ws-rf .panel-view { inset: 31px 0 0 0; }
 #ws-rf:not([data-mode="check"]) #rf, #ws-rf:not([data-mode="design"]) :is(#rfd, #rfd-tools), #ws-rf:not([data-mode="field"]) #rff { display: none; }
-.rff { flex: 1 1 0; min-height: 0; overflow: auto; padding: 8px; } .rff .rfd-split > div:first-child { display: grid; gap: 8px; } .rff .rfd-form .go select { flex: 1 1 100%; }
+.rff { position: absolute; inset: 31px 0 0 0; overflow: auto; padding: 8px; } .rff .rfd-split > div:first-child { display: grid; gap: 8px; } .rff .rfd-form .go select { flex: 1 1 100%; }
 .rfd-tools { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
 .rfd-tools label.small { display: inline-flex; align-items: center; gap: 4px; }
 .rfd-seg { display: inline-flex; gap: 2px; }
@@ -592,7 +596,7 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 .rfd-goal { display: grid; grid-template-columns: 78px 46px 58px 1fr 1fr 24px; gap: 3px; align-items: center; padding: 2px 8px; }
 .rfd-goal.met input, .rfd-goal.met select { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); } .rfd-goal.missed input, .rfd-goal.missed select { border-color: var(--err); }
 .rfd-side button.x { padding: 0 6px; }
-.rfd-note { margin: 0; padding: 3px 8px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.rfd-note { margin: 0; padding: 3px 8px; color: var(--muted); font-size: 11px; line-height: 1.45; } .rfd-note.bad { color: var(--text); border-left: 3px solid var(--err); overflow-wrap: anywhere; }
 .rfd-main { display: grid; grid-template-rows: minmax(150px, 38%) auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 .rfd-sheet { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg); }
 .rfd-sheet-bar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; }
@@ -616,6 +620,9 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 .rfd-key { display: inline-block; width: 12px; height: 3px; border-radius: 1px; }
 .rfd-cards { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 8px; align-items: start; }
 .rfd-cards .ct-card, .rfd-form { font-size: 12px; } .rfd-cards .ct-card { overflow-x: auto; }
+.rfd-out .rfd-plot.rff-3d-box { display: block; height: max-content; min-height: 0; } .rfd-out .rff-3d-box canvas.rff-3d { display: block; width: 100%; height: 480px; min-height: 480px; cursor: grab; } .rff-3d:active { cursor: grabbing; }
+.rff-3d-bar, .rff-3d-scale { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 8px; font-size: 12px; } .rff-3d-bar label { white-space: nowrap; display: inline-flex; gap: 3px; align-items: center; } .rff-3d-bar input[type=range] { width: 110px; }
+.rff-3d-scale { color: var(--muted); font-family: var(--mono); font-size: 11px; } .rff-3d-scale i { width: 200px; height: 10px; border-radius: 2px; }
 .rfd-split { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 8px; align-items: start; }
 .rfd-form { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding-bottom: 8px; }
 .rfd-form .go { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 8px 0; }
@@ -623,7 +630,20 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 .rfd-goal select { padding: 2px; }
 .rfd-table { width: 100%; border-collapse: collapse; font: 11.5px var(--mono); } .rfd-table th { text-align: left; color: var(--muted); font-weight: 500; } .rfd-table td, .rfd-table th { padding: 2px 6px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
 .rfd-table input { width: 72px; font: 12px var(--mono); } .rfd-table input.name { width: 110px; } .rfd-table tr.want td { color: var(--ok); }
-.rfd-copper { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; width: 100%; height: 320px; } .rfd-copper polygon { fill: var(--accent); fill-opacity: .8; } .rfd-copper circle { fill: var(--bg); stroke: var(--accent); }
+.rfd-section td, .rfd-section th { padding: 2px 3px; } .rfd-section input:not([type=checkbox]) { width: 62px; min-width: 62px; } .rfd-section input[type=checkbox] { width: auto; } .rfd-section select { width: 42px; min-width: 42px; }
+.rfd-main.tall { grid-template-rows: 0 auto minmax(0, 1fr); } .rfd-main.tall .rfd-sheet { visibility: hidden; overflow: hidden; }
+.rfl { height: 100%; align-items: stretch; } .rfl-side { overflow: auto; display: grid; gap: 8px; align-content: start; min-height: 0; } .rfl-main { display: flex; flex-direction: column; min-width: 0; min-height: 260px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.rfl-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 6px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; } .rfl-bar button.active { border-color: var(--accent); color: var(--text); background: var(--panel2); } .rfl-bar label { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); }
+.rfl-where { padding: 3px 8px; font: 11px var(--mono); color: var(--muted); background: var(--panel); border-top: 1px solid var(--line); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.rfd-copper { flex: 1 1 0; min-height: 0; width: 100%; display: block; outline: none; touch-action: none; user-select: none; } .rfd-copper:focus-visible { box-shadow: inset 0 0 0 1px var(--accent2); } .rfd-copper:not([data-tool=select]) { cursor: crosshair; }
+.rfd-copper * { vector-effect: non-scaling-stroke; } .rfd-copper .grid { stroke: var(--line-soft); stroke-width: .6; } .rfd-copper .axes { stroke: var(--line); }
+.rfd-copper .cu { fill: var(--accent); fill-opacity: .72; stroke: var(--accent); stroke-width: .8; cursor: move; } .rfd-copper .cu.copper { fill-opacity: .5; stroke-dasharray: 3 2; } .rfd-copper .cu:hover { fill-opacity: .9; } .rfd-copper .cu.bad { stroke: var(--err); stroke-width: 1.8; } .rfd-copper .cu.sel, .rfd-copper .ring.sel { fill: var(--accent2); stroke: var(--text); fill-opacity: .75; }
+.rfd-copper .ring { fill: var(--accent); cursor: pointer; } .rfd-copper .hole { fill: var(--bg); pointer-events: none; } .rfd-copper .port { fill: var(--accent2); pointer-events: none; } .rfd-copper text { font-family: var(--mono); pointer-events: none; } .rfd-copper .port-name { fill: var(--accent2); text-anchor: middle; }
+.rfd-copper .name { fill: var(--text); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 2.5px; } .rfd-copper .open { stroke: var(--err); stroke-width: 1.4; stroke-dasharray: 4 3; fill: none; pointer-events: none; }
+.rfd-copper .arm { stroke: var(--text); stroke-width: 1; pointer-events: none; } .rfd-copper .grip { fill: var(--bg); stroke: var(--text); stroke-width: 1.5; cursor: grab; } .rfd-copper .grip.turn { fill: var(--accent2); } .rfd-copper .grip.corner { fill: var(--warn); }
+.rfd-copper .draft { fill: color-mix(in srgb, var(--accent2) 30%, transparent); stroke: var(--accent2); stroke-width: 1.4; pointer-events: none; } .rfd-copper .ruler { stroke: var(--warn); stroke-width: 1.4; } .rfd-copper .ruler-text { fill: var(--warn); }
+.rfl-row { display: grid; grid-template-columns: 1fr 22px 1fr 22px 24px; gap: 4px; align-items: center; padding: 2px 8px; } .rfl-row small { color: var(--muted); } .rfl-pads { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr 22px; gap: 3px; padding: 2px 8px; align-items: center; } .rfl-pads small { color: var(--muted); font-size: 10.5px; } .rfl-side button.x { padding: 0 5px; }
+.rfl-check { display: flex; gap: 6px; align-items: start; justify-content: space-between; padding: 2px 8px; } .rfl-check button.link { flex: 1; height: auto; min-height: 0; border: 0; background: none; padding: 1px 0 1px 8px; text-align: left; color: var(--text); border-left: 3px solid var(--warn); white-space: normal; line-height: 1.35; } .rfl-check.short button.link, .rfl-check.open button.link { border-color: var(--err); } .rfl-check button.link:hover { text-decoration: underline; }
 .rfd-warn { color: var(--warn); margin: 2px 0; }
 @media (max-width: 1100px) { .rfd-body { grid-template-columns: 270px minmax(0, 1fr); } .rfd-cols, .rfd-split { grid-template-columns: minmax(0, 1fr); } }
 

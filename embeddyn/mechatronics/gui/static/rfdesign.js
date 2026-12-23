@@ -4,7 +4,8 @@ import { askFields as askList, askSure } from './browse.js';
 import { open as openMenu, onRightClick } from './contextmenu.js';
 import { draw as drawSheet } from './rfsheet.js';
 import { COLORS, eng, num, plot, smith, tip } from './rfplot.js';
-import { leaveField, openField } from './rffield.js';
+import { buildStudy, leaveField, openField } from './rffield.js';
+import { layoutRefresh, layoutSelect, openLayout } from './rflayout.js';
 import { api as call, toast } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +40,7 @@ function change(work, what = 'all') {
   sheet();
   bar();
   simulate(what === 'value' ? 70 : 0);
+  if (ui.tab === 'layout') layoutRefresh();
 }
 function remember() {
   clearTimeout(ui.keep);
@@ -53,6 +55,8 @@ function step(from, to) {
   ui.doc = JSON.parse(from.pop());
   all();
 }
+/** A change of the layout alone: nothing electrical, so nothing is simulated. While something is dragged `done` is false: one step to undo. */
+function placed(work, done) { if (!before) before = text(); clearTimeout(ui.keep); work(); if (done) remember(); else bar(); }
 function all() { side(); sheet(); bar(); page(); simulate(0); }
 function bar() {
   const dirty = ui.saved !== text();
@@ -118,8 +122,8 @@ function side() {
     listed('rfd-nodes', ['0', ...nodeNames()]),
     head('Sweep'), row('From', field(sw.start, (t) => { sw.start = t; }), 'Hz'), row('To', field(sw.stop, (t) => { sw.stop = t; }), 'Hz'), row('Points', field(sw.points, (t) => { sw.points = t; })),
     row('Logarithmic', h('input', { type: 'checkbox', checked: !!sw.log, onchange: (e) => change(() => { sw.log = e.target.checked; }) })), row('Impedance', field(d.z0, (t) => { d.z0 = t; }), 'Ω'),
-    head('Board'), row('εr', field(sub.er, (t) => { sub.er = t; })), row('Height', field(sub.h, (t) => { sub.h = t; }), 'm', 'Between the line and its ground, with unit: 0.508mm'), row('Copper', field(sub.t, (t) => { sub.t = t; }), 'm', '35um is one ounce'),
-    row('Loss tangent', field(sub.tand, (t) => { sub.tand = t; })), row('Roughness', field(sub.rough, (t) => { if (t) sub.rough = t; else delete sub.rough; }, { placeholder: '0' }), 'm', 'RMS roughness of the copper, e.g. 2um'),
+    head('Board'), row('εr', field(sub.er, (t) => { sub.er = t; }, { placeholder: '4.3' })), row('Height', field(sub.h, (t) => { sub.h = t; }, { placeholder: '1.6mm' }), 'm', 'Between the line and its ground, with unit: 0.508mm'), row('Copper', field(sub.t, (t) => { sub.t = t; }, { placeholder: '35um' }), 'm', '35um is one ounce'),
+    row('Loss tangent', field(sub.tand, (t) => { sub.tand = t; }, { placeholder: '0.02' })), row('Roughness', field(sub.rough, (t) => { if (t) sub.rough = t; else delete sub.rough; }, { placeholder: '0' }), 'm', 'RMS roughness of the copper, e.g. 2um'),
     head('Design'), row('Temperature', field(d.temperature ?? 25, (t) => { d.temperature = t; }), '°C', 'Of the parts and the copper: noise, transistors, line loss'), row('Id', field(d.id, (t) => { d.id = t; }), '', 'The file is <id>.rf.yaml'), row('Name', field(d.name, (t) => { d.name = t; })), row('Note', field(d.text, (t) => { d.text = t; })),
   ].flat(3).filter(Boolean));
   box.scrollTop = top;
@@ -133,10 +137,10 @@ function partForm(p) {
   const s = spec(p.type), names = p.type === 'SNP' ? p.nodes.map((_, i) => `port ${i + 1}`) : s.nodes, d = ui.doc;
   const files = Object.keys(d.files || {});
   return [head(`${s.title} ${p.id}`, h('button', { onclick: () => change(() => { p.off = !p.off || undefined; }), title: 'Leave it out of the circuit without deleting it' }, p.off ? 'Turn on' : 'Turn off'), h('button', { onclick: () => remove(p) }, 'Delete')),
-    row('Name', h('input', { value: p.id, onchange: (e) => { const t = e.target.value.trim(); if (!t || d.parts.some((q) => q !== p && q.id === t)) { toast(`${t || 'an empty name'} cannot be used`, true); e.target.value = p.id; return; } change(() => { p.id = t; ui.sel = t; }); } })),
+    row('Name', h('input', { value: p.id, onchange: (e) => { const t = e.target.value.trim(); if (!t || d.parts.some((q) => q !== p && q.id === t)) { toast(`${t || 'an empty name'} cannot be used`, true); e.target.value = p.id; return; } change(() => { const placed = d.layout?.parts; if (placed?.[p.id]) { placed[t] = placed[p.id]; delete placed[p.id]; } p.id = t; ui.sel = t; }); } })),
     names.map((n, i) => row(`Node ${n}`, field(p.nodes[i], (t) => { p.nodes[i] = t; }, { list: 'rfd-nodes' }), '', '0 is ground')),
     s.params.map((q) => (q.kind === 'file'
-      ? row(q.label, h('select', { onchange: (e) => (e.target.value === '+' ? addFile(p) : change(() => { p.file = e.target.value; ports(p); })) }, h('option', { value: '' }, 'choose…'), ...files.map((f) => h('option', { selected: f === p.file }, f)), h('option', { value: '+' }, 'Add a file…')), '', q.text)
+      ? row(q.label, h('select', { onchange: (e) => (e.target.value === '+' ? addFile(p) : e.target.value[0] === '*' ? fromLibrary(p, e.target.value.slice(1)) : change(() => { p.file = e.target.value; ports(p); })) }, h('option', { value: '' }, 'choose…'), ...files.map((f) => h('option', { selected: f === p.file }, f)), ui.info.library.length ? h('optgroup', { label: 'Your parts' }, ...ui.info.library.filter((f) => !files.includes(f)).map((f) => h('option', { value: `*${f}` }, f))) : null, h('option', { value: '+' }, 'Add a file…')), p.file && !ui.info.library.includes(p.file) ? h('button', { title: 'Keeps this file in your parts folder, for every design', onclick: () => keepPart(p.file) }, 'Keep') : '', q.text)
       : row(q.label, field(p[q.name] ?? q.default, (t) => { p[q.name] = t; }), h('button', { class: 'x', title: 'Give this value a slider: it becomes a variable', onclick: () => tuneValue(p, q) }, `${q.unit || ''} ⇄`), q.text))),
     ['R', 'L', 'C'].includes(p.type) ? row('Tolerance', field(p.tol, (t) => { if (t) p.tol = t; else delete p.tol; }, { placeholder: String(d.tolerance?.[p.type] ?? 'none') }), '%', 'For the yield') : null];
 }
@@ -163,6 +167,20 @@ function readFile(accept, then) {
 }
 const addFile = (p) => readFile('.s1p,.s2p,.s3p,.s4p,.s5p,.s6p,.s7p,.s8p', async (name, body) => { await api('rfdesign/tool', { tool: 'file', args: { name, text: body } }); change(() => { (ui.doc.files ||= {})[name] = body; p.file = name; ports(p); }); });
 
+async function fromLibrary(p, name) { try { const r = await api(`rfdesign/part?name=${encodeURIComponent(name)}`); change(() => { (ui.doc.files ||= {})[name] = r.text; p.file = name; ports(p); }); } catch (error) { toast(error.message, true); side(); } }
+async function keepPart(name) {
+  try {
+    const body = { name, text: ui.doc.files[name] }; let r = await api('rfdesign/keep', body);
+    if (r.exists) { if (!await askSure(`Your parts hold another ${name}. Replace it?`, { ok: 'Replace' })) return; r = await api('rfdesign/keep', { ...body, replace: true }); }
+    ui.info.library = r.library; side(); toast(`${name} is among your parts`);
+  } catch (error) { toast(error.message, true); }
+}
+/** Ideal coils and capacitors become chips that can be bought: Q, self-resonance, a standard value. */
+async function realise() {
+  const got = await askFields({ title: 'Real chip parts', ok: 'Replace', fields: [{ name: 'size', label: 'Size', value: '0402', options: ui.info.chips }, { name: 'coils', label: 'Coils', value: 'wound', options: [['wound', 'wire-wound'], ['multilayer', 'multilayer']] }, { name: 'series', label: 'Values', value: 'E24', options: [['', 'keep'], 'E12', 'E24', 'E96'] }] }); if (!got) return;
+  try { const r = await act('realise', { ...got, f: ui.f || '' }); change(() => { ui.doc.parts = r.parts; }); toast(r.notes[0] || `${r.rows.length} parts have typical ${got.size} losses and self-resonance now. For one maker’s part add its S-parameter file.`, !!r.notes.length); } catch (error) { toast(error.message, true); }
+}
+
 // -- the schematic ---------------------------------------------------------------------------------------------------------------
 function sheet() {
   const groups = {};
@@ -173,15 +191,18 @@ function sheet() {
     h('select', { 'aria-label': 'Add a part', onchange: (e) => { const t = e.target.value; e.target.value = ''; if (t) add(t, where.value); } }, h('option', { value: '' }, '+ Add a part'), ...Object.entries(groups).map(([g, list]) => h('optgroup', { label: g }, ...list.map(([k, t]) => h('option', { value: k }, t))))),
     ...['L', 'C', 'R', 'TLIN', 'MLIN'].map((t) => h('button', { onclick: () => add(t, where.value), title: `Add: ${spec(t).title}` }, t)), where,
     h('button', { onclick: microstrip, title: 'Every ideal line becomes microstrip on this board', disabled: !ui.doc.parts.some((p) => /^(TL|CLIN)/.test(p.type)) }, 'Lines to microstrip'),
+    h('button', { onclick: realise, title: 'Ideal coils and capacitors get the losses and the self-resonance of chip parts', disabled: !ui.doc.parts.some((p) => /^[LC]$/.test(p.type) && !p.q && !p.srf) }, 'Real chips…'),
     h('span', { class: 'muted' }, `${ui.doc.parts.length} parts`));
   drawSheet($('rfd-drawing'), ui.doc, { selected: part(), onselect: select, onmenu: menu });
 }
-function select(p) { ui.sel = p?.id || ''; side(); if (p) $('rfd-side').scrollTop = 0; drawSheet($('rfd-drawing'), ui.doc, { selected: part(), onselect: select, onmenu: menu }); }
-function remove(p) { change(() => { ui.doc.parts.splice(ui.doc.parts.indexOf(p), 1); ui.sel = ''; }); }
+function select(p) { ui.sel = p?.id || ''; if (ui.tab === 'layout') layoutSelect(ui.sel); side(); if (p) $('rfd-side').scrollTop = 0; drawSheet($('rfd-drawing'), ui.doc, { selected: part(), onselect: select, onmenu: menu }); }
+/** Its place in the layout goes with a part: a new one of the same name starts where the circuit puts it. */
+const unplace = (id) => { const l = ui.doc.layout; if (!l?.parts?.[id]) return; delete l.parts[id]; if (!Object.keys(l.parts).length) delete l.parts; if (!Object.keys(l).length) delete ui.doc.layout; };
+function remove(p) { change(() => { unplace(p.id); ui.doc.parts.splice(ui.doc.parts.indexOf(p), 1); ui.sel = ''; }); }
 /** Takes a part out and joins its two nodes. */
 function bridge(p) {
   const [a, b] = p.nodes;
-  change(() => { ui.doc.parts.splice(ui.doc.parts.indexOf(p), 1); ui.sel = ''; const named = ui.doc.ports.some((q) => q.node === b); const [keep, lose] = named ? [b, a] : [a, b]; for (const q of [...ui.doc.parts]) q.nodes = q.nodes.map((n) => (n === lose ? keep : n)); for (const q of ui.doc.ports) if (q.node === lose) q.node = keep; });
+  change(() => { unplace(p.id); ui.doc.parts.splice(ui.doc.parts.indexOf(p), 1); ui.sel = ''; const named = ui.doc.ports.some((q) => q.node === b); const [keep, lose] = named ? [b, a] : [a, b]; for (const q of [...ui.doc.parts]) q.nodes = q.nodes.map((n) => (n === lose ? keep : n)); for (const q of ui.doc.ports) if (q.node === lose) q.node = keep; });
 }
 function menu(e, p) {
   const two = p.nodes.length === 2 && !p.nodes.includes('0');
@@ -218,6 +239,7 @@ async function microstrip() { try { const r = await api('rfdesign/act', { action
 // -- pages ------------------------------------------------------------------------------------------------------------------------------
 const TABS = { sim: 'S-parameters', synth: 'Synthesis', power: 'Power and load pull', yield: 'Yield', layout: 'Layout and files', system: 'Radio system' };
 function page() {
+  document.querySelector('.rfd-main').classList.toggle('tall', ui.tab === 'layout' && !!ui.tall);
   $('rfd-tabs').replaceChildren(...Object.entries(TABS).map(([k, t]) => h('button', { class: k === ui.tab ? 'active' : '', role: 'tab', 'aria-selected': k === ui.tab, onclick: () => { ui.tab = k; store('embeddynRfTab', k); page(); } }, t)));
   $('rfd-page').replaceChildren();
   tip('');
@@ -313,7 +335,7 @@ function tools(kind, list) {
 const NEW_ID = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 function useDesign(r, name) {
   const sw = r.sweep || {};
-  change(() => { ui.doc = { ...ui.doc, id: NEW_ID(name), name, text: (r.notes || []).join(' '), parts: r.parts, ports: r.ports, variables: {}, goals: [], sweep: { start: written(sw.start, ''), stop: written(sw.stop, ''), points: sw.points || 201 } }; ui.sel = ''; ui.f = 0; ui.id = ''; ui.mine = false; });
+  change(() => { ui.doc = { ...ui.doc, layout: undefined, id: NEW_ID(name), name, text: (r.notes || []).join(' '), parts: r.parts, ports: r.ports, variables: {}, goals: [], sweep: { start: written(sw.start, ''), stop: written(sw.stop, ''), points: sw.points || 201 } }; ui.sel = ''; ui.f = 0; ui.id = ''; ui.mine = false; });
   ui.tab = 'sim'; page(); $('rfd-pick').value = ''; toast(`${name}: now the design. Undo brings the old one back.`);
 }
 /** Puts a matching network between a port and the circuit. */
@@ -371,10 +393,48 @@ function synthPage() {
       ['Width', mm(r.w)], r.gap != null && ['Gap', mm(r.gap)], r.z != null && ['Impedance', `${num(r.z)} Ω`], r.ze != null && ['Even, odd', `${num(r.ze)} Ω, ${num(r.zo)} Ω`], r.zdiff != null && ['Differential, common', `${num(r.zdiff)} Ω, ${num(r.zcommon)} Ω`], r.coupling_db != null && ['Coupling', `${num(r.coupling_db, 1)} dB`],
       r.eeff != null && ['Effective εr', num(r.eeff, 3)], r.loss_db_per_m != null && ['Loss', `${num(r.loss_db_per_m / 100, 4)} dB/cm`], r.length != null && ['Length', mm(r.length)], r.quarter != null && ['Quarter wave', mm(r.quarter)], r.delay_ps_per_mm != null && ['Delay', `${num(r.delay_ps_per_mm, 3)} ps/mm`],
       r.cutoff_hz != null && ['Cut-off, next mode', `${eng(r.cutoff_hz, 'Hz')}, ${eng(r.next_mode_hz, 'Hz')}`], r.guide_wavelength != null && ['Wavelength inside', mm(r.guide_wavelength)], r.z_te != null && ['Wave impedance', `${num(r.z_te, 1)} Ω`]])), h('p', { class: 'rfd-note' }, 'Closed formulas, good to a few percent. The board comes from the left side.')) },
+    section: { title: 'Cross-section, several lines', text: 'A finite-element solution for strips side by side or in different layers: impedances, crosstalk, losses.', form: sectionForm, show: sectionShow },
+    antenna: { title: 'Antenna', text: 'Dimensions to start from. Dipole, inverted-F and round patch go on to the 3-D field study.', fields: [
+      { name: 'kind', label: 'Antenna', value: 'ifa', options: [['dipole', 'strip dipole'], ['monopole', 'monopole over ground'], ['ifa', 'inverted-F at a board’s edge'], ['round', 'round patch'], ['helix', 'helix, axial'], ['horn', 'pyramidal horn'], ['yagi', 'Yagi, 3 rods']] },
+      { name: 'f', label: 'Frequency', value: '2.45G', unit: 'Hz' }, { name: 'w', label: 'Strip width, rod', value: '1mm', unit: 'm', when: (v) => ['dipole', 'monopole', 'ifa'].includes(v.kind) }, { name: 'height', label: 'Height above the edge', value: '6mm', unit: 'm', when: (v) => v.kind === 'ifa' },
+      { name: 'board_w', label: 'Board width', value: '40mm', unit: 'm', when: (v) => v.kind === 'ifa' }, { name: 'board_l', label: 'Ground length', value: '80mm', unit: 'm', when: (v) => v.kind === 'ifa' },
+      { name: 'er', label: 'Board εr', value: String(ui.doc.substrate.er ?? 4.3), when: (v) => ['ifa', 'round'].includes(v.kind) }, { name: 'h', label: 'Board height', value: String(ui.doc.substrate.h ?? '1.6mm'), unit: 'm', when: (v) => ['ifa', 'round'].includes(v.kind) }, { name: 'tand', label: 'Loss tangent', value: String(ui.doc.substrate.tand ?? 0.02), when: (v) => ['ifa', 'round'].includes(v.kind) },
+      { name: 'turns', label: 'Turns', value: 8, when: (v) => v.kind === 'helix' }, { name: 'gain', label: 'Gain', value: 15, unit: 'dBi', when: (v) => v.kind === 'horn' }, { name: 'a', label: 'Waveguide, wide', value: '86.4mm', unit: 'm', when: (v) => v.kind === 'horn' }, { name: 'b', label: 'Waveguide, high', value: '43.2mm', unit: 'm', when: (v) => v.kind === 'horn' }],
+    run: async (v) => ({ ...await tool('antenna', v), asked: { ...v } }), show: (r, out) => out.append(card('Dimensions', rows(r.rows)), ...notes(r.notes), r.study ? h('div', { class: 'go' }, h('button', { class: 'primary', onclick: () => { mode('field'); buildStudy('antenna', { ...r.asked, name: `${r.kind}_antenna` }); } }, '3-D field study')) : '') },
     passive: { title: 'Dividers, couplers, pads', text: 'Ideal parts; “Lines to microstrip” then makes them real.', fields: [{ name: 'kind', label: 'Kind', value: 'wilkinson', options: [['wilkinson', 'Wilkinson divider'], ['branchline', 'branch-line coupler, 3 dB 90°'], ['ratrace', 'rat-race, 3 dB 180°'], ['coupler', 'coupled-line coupler'], ['pi_pad', 'attenuator, Pi'], ['t_pad', 'attenuator, T']] },
       { name: 'f', label: 'Frequency', value: '2.4G', unit: 'Hz', when: (v) => !v.kind.endsWith('pad') }, { name: 'value', label: 'Coupling, loss', value: 10, unit: 'dB', when: (v) => /pad|coupler/.test(v.kind) }, { name: 'z0', label: 'Impedance', value: 50, unit: 'Ω' }], run: (v) => tool('passive', v), show: (r, out, v) => preview(r, out, `${v.kind.replace('_', ' ')} ${v.f}`) },
     transformer: { title: 'Quarter-wave transformer', text: 'Sections between two resistances: maximally flat, or wider with a small reflection.', fields: [{ name: 'z1', label: 'From', value: 50, unit: 'Ω' }, { name: 'z2', label: 'To', value: 100, unit: 'Ω' }, { name: 'f', label: 'Centre', value: '2.4G', unit: 'Hz' }, { name: 'sections', label: 'Sections', value: 3 }, { name: 'ripple', label: 'Largest reflection', value: '', hint: 'maximally flat', text: '0.05, say' }], run: (v) => tool('transformer', v), show: (r, out, v) => preview(r, out, `Transformer ${v.z1} to ${v.z2} ohm`) },
   });
+}
+
+/** The section's own form: a table of layers and one of strips, with a picture of them. */
+function sectionForm(show) {
+  const s = ui.doc.substrate, v = (ui.forms['synth:section'] ||= { layers: [{ h: s.h ?? '1.6mm', er: s.er ?? 4.3, tand: s.tand ?? 0.02 }], strips: [{ w: '0.3mm', layer: 1 }, { w: '0.3mm', gap: '0.2mm', layer: 1 }], f: '1G', t: s.t ?? '35um', cover: '', length: '50mm' });
+  const e = h('div', { class: 'rfd-form' });
+  const put = (o, k, hint) => h('input', { value: o[k] ?? '', placeholder: hint || '', spellcheck: false, 'aria-label': k, oninput: (x) => { o[k] = x.target.value; } });
+  const grid = (title, names, list, make, fresh, most) => h('div', { style: 'overflow-x:auto;padding:6px' }, h('table', { class: 'rfd-table rfd-section' }, h('tr', {}, h('th', {}, ''), ...names.map((n) => h('th', {}, n)), h('th')), ...list.map((q, i) => h('tr', {}, h('td', {}, String(i + 1)), ...make(q, i).map((c) => h('td', {}, c)), h('td', {}, h('button', { class: 'x', title: 'Remove', disabled: list.length < 2, onclick: () => { list.splice(i, 1); view(); } }, '×'))))), h('button', { disabled: list.length >= most, onclick: () => { list.push(fresh()); view(); } }, `+ ${title}`));
+  const view = () => {
+    for (const q of v.strips) q.layer = Math.min(Number(q.layer) || 1, v.layers.length);
+    e.replaceChildren(h('h3', {}, 'Plastics, from the ground up'), grid('Layer', ['height', 'εr', 'tan δ'], v.layers, (q) => [put(q, 'h'), put(q, 'er'), put(q, 'tand')], () => ({ ...v.layers.at(-1) }), 12),
+      h('h3', {}, 'Strips, from the left'), grid('Strip', ['width', 'gap', 'layer', 'GND'], v.strips, (q, i) => [put(q, 'w'), v.strips.slice(0, i).some((o) => o.layer === q.layer) ? put(q, 'gap', '0.2mm') : put(q, 'x', 'starts at 0'), h('select', { 'aria-label': 'layer', onchange: (x) => { q.layer = Number(x.target.value); view(); } }, ...v.layers.map((_, k) => h('option', { value: k + 1, selected: q.layer === k + 1 }, String(k + 1)))), h('input', { type: 'checkbox', 'aria-label': 'ground', checked: !!q.ground, onchange: (x) => { q.ground = x.target.checked; } })], () => ({ w: v.strips.at(-1).w, gap: v.strips.at(-1).gap || '0.2mm', layer: v.strips.at(-1).layer }), 8),
+      row('Copper', put(v, 't'), 'm'), row('Lid above', put(v, 'cover', 'open'), 'm', 'A ground plane this far above the top layer, for a stripline'), row('Frequency', put(v, 'f'), 'Hz'), row('Length', put(v, 'length'), 'm', 'For the far-end crosstalk'),
+      h('div', { class: 'go' }, h('button', { class: 'primary', onclick: async (x) => { const b = x.currentTarget; b.disabled = true; try { show(await tool('section', v)); } catch (error) { toast(error.message, true); } finally { b.disabled = false; } } }, 'Calculate')));
+  };
+  view();
+  e.addEventListener('keydown', (x) => { if (x.key === 'Enter' && x.target.tagName === 'INPUT') e.querySelector('.go .primary')?.click(); });
+  return e;
+}
+function sectionShow(r, out) {
+  const f = figure('Cross-section'), M = (m, k, d = 1) => table(['', ...m.map((_, i) => String(i + 1))], m.map((q, i) => [String(i + 1), ...q.map((x) => num(x * k, d))]));
+  out.append(f.e, h('div', { class: 'rfd-cards' }, card(r.n === 1 ? 'Line' : r.n === 2 ? 'Pair' : 'Lines', rows([r.z != null && ['Impedance', `${num(r.z)} Ω`], r.eeff != null && ['Effective εr', num(r.eeff, 3)], r.loss_db_m != null && ['Loss', `${num(r.loss_db_m / 100, 4)} dB/cm`], r.zdiff != null && ['Differential, common', `${num(r.zdiff)} Ω, ${num(r.zcommon)} Ω`], r.ze != null && ['Even, odd', `${num(r.ze)} Ω, ${num(r.zo)} Ω`],
+    r.next != null && ['Near-end crosstalk', `${num(100 * r.next)} % (${num(20 * Math.log10(Math.max(r.next, 1e-6)), 1)} dB)`], r.fext_ps != null && ['Far-end crosstalk', `${num(r.fext_ps, 2)} ps × the edge’s slope`], ['Uncertainty', `about ${num(100 * r.accuracy, 1)} %`]])),
+  card('Impedance matrix, Ω', M(r.zc, 1)), card('C, pF/m', M(r.c, 1e12)), card('L, nH/m', M(r.l, 1e9)), card('Modes', table(['voltages', 'εr eff', 'copper dB/cm', 'plastic dB/cm'], r.modes.map((m) => [m.v.map((x) => num(x, 2)).join(', '), num(m.eeff, 3), num(m.loss_copper_db_m / 100, 4), num(m.loss_dielectric_db_m / 100, 4)])))), h('p', { class: 'rfd-note' }, 'Quasi-static: right while the section is small against the wavelength. Near-end crosstalk holds for lines longer than half the edge.'));
+  const c = f.canvas, b = c.getBoundingClientRect(), k = devicePixelRatio || 1, g = c.getContext('2d'); c.width = b.width * k; c.height = b.height * k; g.scale(k, k);
+  const tall = r.layers.reduce((a, q) => a + q.h, 0), x0 = Math.min(...r.strips.map((s) => s.x)), x1 = Math.max(...r.strips.map((s) => s.x + s.w)), pad = Math.max(tall, (x1 - x0) * .2), z = Math.min((b.width - 20) / (x1 - x0 + 2 * pad), (b.height - 50) / (tall * 1.3)), X = (x) => b.width / 2 + (x - (x0 + x1) / 2) * z, Y = (y) => b.height - 24 - y * z;
+  const tops = []; let y = 0; g.font = '11px sans-serif';
+  r.layers.forEach((q, i) => { g.fillStyle = i % 2 ? '#2f6b4a' : '#3c7f59'; g.fillRect(10, Y(y + q.h), b.width - 20, q.h * z); g.fillStyle = '#e8f3ec'; g.fillText(`εr ${num(q.er, 2)}, ${mm(q.h)}`, 16, Y(y + q.h / 2) + 4); y += q.h; tops.push(y); });
+  g.fillStyle = '#e3a12f'; g.fillRect(10, Y(0), b.width - 20, 4); let n = 0;
+  for (const s of r.strips) { const at = Y(tops[s.layer - 1]); g.fillStyle = s.ground ? '#9a7430' : '#e3a12f'; g.fillRect(X(s.x), at - 4, Math.max(s.w * z, 2), 4); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(s.ground ? '⏚' : String(++n), X(s.x + s.w / 2), at - 8); g.textAlign = 'left'; }
 }
 
 // -- large signals ----------------------------------------------------------------------------------------------------------------------------------
@@ -395,6 +455,14 @@ function powerPage() {
       const figs = shown.map((k) => [k, figure(title[k], ...r.contours[k].map((c, i) => h('span', {}, key(COLORS[i]), ` ${num(c.level, 1)}`)))]);
       out.append(h('div', { class: 'rfd-pair' }, ...figs.map(([, f]) => f.e)), card('Best terminations', table(['', 'value', r.side, ''], Object.entries(r.best).map(([k, b]) => [title[k], `${num(b.value)} ${units[k]}`, zText(b.z), h('button', { onclick: () => toMatch(r.side === 'load' ? Number(ui.forms['power:pull'].load) - 1 : Number(ui.forms['power:pull'].source) - 1, b.z, r.f) }, 'Match to it…')]))), r.failed ? h('p', { class: 'rfd-warn' }, `${r.failed} terminations did not converge`) : '', ...notes(r.warnings));
       for (const [k, f] of figs) smith(f.canvas, { z0: r.z0, contours: r.contours[k].map((c, i) => ({ lines: c.lines, color: COLORS[i], wide: i === 0 })), points: [{ g: r.best[k].gamma, color: '#4caf6a', name: num(r.best[k].value, 1) }] }); } },
+    envelope: { title: 'Envelope: pulses and modulation', text: 'The carrier’s amplitude over time, with the bias network and the lines at every side frequency: droop behind a pulse, memory of a modulated signal.', go: 'Run', fields: [{ name: 'signal', label: 'Signal', value: 'pulse', options: ['pulse', ['two tones', 'two tones'], ['qpsk', 'QPSK'], ['16qam', '16-QAM'], ['64qam', '64-QAM']] }, { name: 'f', label: 'Carrier', value: mid, unit: 'Hz' }, { name: 'pin', label: 'Drive', value: -10, unit: 'dBm', text: 'A pulse’s top, a modulated signal’s mean, each of two tones' }, { name: 'rate', label: 'Rate', value: '1M', unit: 'Hz', text: 'Pulses or symbols a second; two tones lie this far to either side' }, { name: 'duty', label: 'Pulse on for', value: 50, unit: '%', when: (v) => v.signal === 'pulse' }, { name: 'symbols', label: 'Symbols', value: 32, when: (v) => /q/.test(v.signal) }, { name: 'order', label: 'Harmonics', value: 5 }, ...io], run: (v) => act('envelope', v), show: (r, out) => {
+      const a = figure('Power over time', ...['in', 'out', 'gain dB'].map((t, i) => h('span', {}, key(COLORS[i]), ` ${t}`))), slow = { ...r.bias_v }, names = Object.keys(slow), b = figure('Bias over time', ...names.map((n, i) => h('span', {}, key(COLORS[i % 8]), ` ${n}`))), c = r.points ? figure('Constellation') : null, d = r.spectrum ? figure('Spectrum') : null, t = r.two_tone;
+      out.append(names.length ? h('div', { class: 'rfd-pair' }, a.e, b.e) : a.e, c ? h('div', { class: 'rfd-pair' }, d.e, c.e) : d ? d.e : '', h('div', { class: 'rfd-cards' }, card('Signal', rows([['Mean output', `${num(r.mean.pout_dbm)} dBm`], r.mean.efficiency != null && ['Efficiency', `${num(r.mean.efficiency, 1)} %`], r.droop_db != null && ['Gain, end against start of the pulse', `${num(r.droop_db, 2)} dB`], r.evm_percent != null && ['EVM', `${num(r.evm_percent)} %`], t && ['IM3, low and high', `${num(t.im3_low_dbc, 1)}, ${num(t.im3_high_dbc, 1)} dBc`], ['Memory', `${num(r.memory_percent, 1)} % of the output`]]), h('p', { class: 'rfd-note' }, 'Memory: what the output’s amplitude and phase do that does not follow from the input at that moment.'))), ...notes(r.warnings));
+      plot(a.canvas, { xunit: 's', xname: 'time', ylabel: 'dBm', y2label: 'dB', ylo: Math.max(...r.pin_dbm) - 50, series: [{ x: r.t, y: r.pin_dbm, color: COLORS[0], name: 'in dBm' }, { x: r.t, y: r.pout_dbm, color: COLORS[1], name: 'out dBm' }, { x: r.t, y: r.gain_db, color: COLORS[2], name: 'gain dB', right: true }] });
+      if (names.length) plot(b.canvas, { xunit: 's', xname: 'time', ylabel: 'V', series: names.map((n, i) => ({ x: r.t, y: slow[n], color: COLORS[i % 8], name: n })) });
+      if (d) plot(d.canvas, { xunit: 'Hz', xname: 'from the carrier', ylabel: 'dBm per line', ylo: Math.max(...r.spectrum.dbm) - 90, series: [{ x: r.spectrum.f, y: r.spectrum.dbm, color: COLORS[1], name: 'dBm' }] }); if (c) dots(c.canvas, r.points, 1.25 * Math.max(...r.points.map((p) => Math.max(Math.abs(p[0]), Math.abs(p[1]))))); } },
+    volterra: { title: 'Where distortion comes from (Volterra)', text: 'Small signals at the operating point, to the third order: quick, and it names the part that makes the intermodulation.', go: 'Run', fields: [{ name: 'f', label: 'Frequency', value: mid, unit: 'Hz' }, { name: 'spacing', label: 'Spacing', value: '1M', unit: 'Hz' }, { name: 'pin', label: 'Each tone', value: -40, unit: 'dBm' }, ...io], run: (v) => act('volterra', v), show: (r, out) => out.append(h('div', { class: 'rfd-cards' }, card('Intermodulation', rows([['Each tone out', `${num(r.tone_dbm, 1)} dBm`], ['IM3', `${num(r.im3_dbc, 1)} dBc`], ['OIP3, IIP3', `${num(r.oip3, 1)}, ${num(r.iip3, 1)} dBm`], ['OIP2', `${num(r.oip2, 1)} dBm`], ['Sum, difference', `${num(r.second.sum, 1)}, ${num(r.second.difference, 1)} dBm`]])),
+      card('IM3 comes from', table(['device', 'its', 'share', 'dBm'], r.shares.map((s) => [s.device, s.kind === 'current' ? 'current (transconductance, diode law)' : 'charge (junction capacitance)', `${num(s.percent, 0)} %`, num(s.dbm, 1)])), h('p', { class: 'rfd-note' }, 'A negative share cancels part of the others.'))), r.small ? '' : h('p', { class: 'rfd-warn' }, 'This drive is not small: use the power sweep with two tones, or a lower level.'), ...notes(r.warnings)) },
     mixer: { title: 'Mixer', text: 'A design with three ports: LO, RF and IF.', go: 'Run', fields: [{ name: 'lo', label: 'LO', value: '2.3G', unit: 'Hz' }, { name: 'rf', label: 'RF', value: '2.4G', unit: 'Hz' }, { name: 'lo_dbm', label: 'LO power', value: 7, unit: 'dBm' }, { name: 'rf_dbm', label: 'RF power', value: -30, unit: 'dBm' }, { name: 'order', label: 'Order', value: 7 }, { name: 'lo_port', label: 'LO port', value: 1 }, { name: 'rf_port', label: 'RF port', value: 2 }, { name: 'if_port', label: 'IF port', value: 3 }], run: (v) => act('mixer', v),
       show: (r, out) => out.append(h('div', { class: 'rfd-cards' }, card('Conversion', rows([['Difference', `${eng(r.if_down, 'Hz')}: ${num(r.gain_down, 1)} dB`], ['Sum', `${eng(r.if_up, 'Hz')}: ${num(r.gain_up, 1)} dB`], ['LO at the IF port', `${num(r.lo_to_if, 1)} dB`], ['RF at the IF port', `${num(r.rf_to_if, 1)} dB`], ['LO at the RF port', `${num(r.lo_to_rf, 1)} dB`]])), spectrumTable(r.spectrum))) },
   });
@@ -426,21 +494,24 @@ function yieldPage() {
 }
 
 // -- layout and files -------------------------------------------------------------------------------------------------------------------------------------
-async function layoutPage() {
-  const host = $('rfd-page'), out = h('div', { class: 'rfd-out' });
-  const file = (format, name, title) => h('button', { title, onclick: async () => { try { const r = await act('export', { format }); const a = h('a', { href: URL.createObjectURL(new Blob([r.text])), download: r.file }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast(`${r.file}${r.notes.length ? `: ${r.notes[0]}` : ''}`); } catch (error) { toast(error.message, true); } } }, name);
-  host.replaceChildren(h('div', { class: 'rfd-split' }, h('div', { class: 'rfd-form' }, h('h3', {}, 'The circuit'), h('div', { class: 'go' }, file('touchstone', 'Touchstone', 'S-parameters over the sweep'), file('spice', 'SPICE', 'Netlist with an AC analysis; lines are lossless')),
-    h('h3', {}, 'The copper'), h('div', { class: 'go' }, file('kicad', 'KiCad footprint', 'Copper, ports as pads, vias'), file('dxf', 'DXF', 'Millimetres'), file('gerber', 'Gerber', 'Top copper, RS-274X'), file('drill', 'Drill file', 'Vias, Excellon')),
-    h('h3', {}, 'Field simulation'), h('div', { class: 'go' }, h('button', { class: 'primary', title: 'The copper as a CAD design with an antenna study in SolidCraft', onclick: () => { localStorage.setItem('embeddynRffSource', 'layout'); mode('field'); } }, '3-D field study…'), file('openems', 'openEMS model', 'A Python script that solves the copper and writes a Touchstone file')), h('p', { class: 'rfd-note' }, 'The circuit model leaves out steps, junctions and the coupling between neighbours. The 3-D field study includes them and shows both answers together. The openEMS model does the same with a program of its own: lay its file over the curves with “Compare with a file…”.')), out));
-  try {
-    const r = await act('layout', {}), [x0, y0, x1, y1] = r.box, pad = Math.max(x1 - x0, y1 - y0) * .06 + 1e-3, k = 1e3, NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'rfd-copper'); svg.setAttribute('viewBox', `${(x0 - pad) * k} ${(-y1 - pad) * k} ${(x1 - x0 + 2 * pad) * k} ${(y1 - y0 + 2 * pad) * k}`);
-    const put = (tag, attrs, name) => { const e = document.createElementNS(NS, tag); for (const [a, v] of Object.entries(attrs)) e.setAttribute(a, v); if (name) { const t = document.createElementNS(NS, 'title'); t.textContent = name; e.append(t); } svg.append(e); };
-    for (const s of r.shapes) put('polygon', { points: s.points.map(([x, y]) => `${x * k},${-y * k}`).join(' ') }, s.part);
-    for (const v of r.vias) put('circle', { cx: v.x * k, cy: -v.y * k, r: v.d * k / 2, 'stroke-width': .1 }, 'via');
-    for (const p of r.ports) put('circle', { cx: p.x * k, cy: -p.y * k, r: Math.max(p.w * k / 3, .2), style: 'fill:var(--accent2);stroke:none' }, `port ${p.n}`);
-    out.replaceChildren(svg, h('p', { class: 'rfd-note' }, `${num((x1 - x0) * k, 1)} × ${num((y1 - y0) * k, 1)} mm, ${r.vias.length} vias. Blue: the ports.`), ...notes(r.notes));
-  } catch (error) { out.replaceChildren(h('p', { class: 'empty-state' }, error.message)); }
+/** The way to KiCad: the plugin takes the copper from the Lab and puts it on the open board. */
+function kicadForm() {
+  const say = h('p', { class: 'rfd-note', role: 'status' }, 'The plugin for KiCad 9 and 10 puts this copper on a board, and sends a board’s copper here for a field study.');
+  const button = h('button', { title: 'Copies the plugin into KiCad’s plugin folder' }, 'Install the plugin');
+  const tell = (r) => { const v = r.versions[0]; button.textContent = !v.installed ? 'Install the plugin' : v.current ? 'Plugin installed' : 'Update the plugin'; button.disabled = v.current; button.title = v.folder; return v; };
+  button.onclick = async () => { try { const v = await api('rfkicad').then((r) => r.versions[0]); if (!await askSure(`Install the plugin for KiCad ${v.version}? It goes to ${v.folder}. KiCad then downloads kicad-python for it at its next start.`)) return; tell(await api('rfkicad/install', { version: v.version })); say.textContent = 'Installed. In KiCad: Preferences > Plugins > Enable KiCad API, then start KiCad again. Two buttons appear in the PCB editor.'; } catch (error) { toast(error.message, true); } };
+  api('rfkicad').then(tell).catch(() => {});
+  return [h('h3', {}, 'KiCad'), h('div', { class: 'go' }, h('button', { class: 'primary', title: 'Keeps this copper for the plugin’s button “Place the RF layout”', onclick: async () => { try { const r = await api('rfkicad/send', { doc: ui.doc }); tell(r); say.textContent = `${r.shapes} pieces of copper and ${r.vias} via${r.vias === 1 ? '' : 's'} are ready. In KiCad’s PCB editor press “Place the RF layout from embeddyn”${r.placed.length ? '; what is on the board is brought up to date where it lies' : ''}.`; } catch (error) { toast(error.message, true); } } }, 'To KiCad'), button), say];
+}
+function layoutPage() {
+  const host = $('rfd-page');
+  const file = (format, name, title) => h('button', { title, onclick: async () => { try { const r = await act('export', { format }); const a = h('a', { href: URL.createObjectURL(new Blob([r.base64 ? Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0)) : r.text])), download: r.file }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast(`${r.file}${r.notes.length ? `: ${r.notes[0]}` : ''}`); } catch (error) { toast(error.message, true); } } }, name);
+  const files = h('div', { class: 'rfd-form' }, h('h3', {}, 'The circuit'), h('div', { class: 'go' }, file('touchstone', 'Touchstone', 'S-parameters over the sweep'), file('spice', 'SPICE', 'Netlist with an AC analysis; lines are lossless')),
+    h('h3', {}, 'The copper'), h('div', { class: 'go' }, file('kicad', 'KiCad footprint', 'Copper, ports as pads, vias'), file('dxf', 'DXF', 'Millimetres'), file('gerber', 'Gerber', 'Top copper, RS-274X'), file('drill', 'Drill file', 'Vias, Excellon'), file('ipc2581', 'IPC-2581', 'Copper, stackup, holes and nets in one XML file'), file('odb', 'ODB++', 'The same as an ODB++ archive')),
+    h('h3', {}, 'Field simulation'), h('div', { class: 'go' }, h('button', { class: 'primary', title: 'The copper as a CAD design with an antenna study in SolidCraft', onclick: () => { localStorage.setItem('embeddynRffSource', 'layout'); mode('field'); } }, '3-D field study…'), file('openems', 'openEMS model', 'A Python script that solves the copper and writes a Touchstone file')), h('p', { class: 'rfd-note' }, 'The circuit model leaves out steps, junctions and the coupling between neighbours. The 3-D field study includes them and shows both answers together. The openEMS model does the same with a program of its own: lay its file over the curves with “Compare with a file…”.'));
+  files.append(...kicadForm());
+  openLayout(host, { h, row, files, act, parse, toast, spec, doc: () => ui.doc, selected: () => ui.sel, edit: placed, valued: () => { side(); sheet(); simulate(0); },
+    select: (id) => { if (id !== ui.sel) select(ui.doc.parts.find((p) => p.id === id)); }, isTall: () => !!ui.tall, tall: () => { ui.tall = !ui.tall; page(); } });
 }
 
 // -- radio systems -------------------------------------------------------------------------------------------------------------------------------------------
@@ -476,6 +547,10 @@ function systemPage() {
       const a = figure('Spectrum'), b = figure('Constellation'), m = 1.25 * Math.max(...r.points.map((p) => Math.max(Math.abs(p[0]), Math.abs(p[1]))));
       out.append(h('div', { class: 'rfd-pair' }, a.e, b.e), h('div', { class: 'rfd-cards' }, card('Signal', rows([['Output', `${num(r.pout)} dBm`], ['Peak to average', `${num(r.papr, 1)} dB`], ['EVM', `${num(r.evm_percent)} % (${num(r.evm_db, 1)} dB)`], ['of it, the amplifier', `${num(r.evm_amplifier_percent)} %`], r.acpr && ['Adjacent channels', `${num(r.acpr.low, 1)}, ${num(r.acpr.high, 1)} dBc`], ['Bit errors', `${r.errors} of ${r.bits}`]]), r.beyond_curve > 0 ? h('p', { class: 'rfd-warn' }, `${num(100 * r.beyond_curve, 1)} % of the samples lie beyond the simulated powers`) : '')), h('p', { class: 'rfd-note' }, 'The amplifier has no memory: bias and matching that change within the signal’s bandwidth are not in it.'));
       plot(a.canvas, { ylabel: 'dBm per bin', series: [{ x: r.spectrum.f, y: r.spectrum.dbm, color: COLORS[1], name: 'dBm' }], ylo: Math.max(...r.spectrum.dbm) - 100 }); dots(b.canvas, r.points, m); } },
+    standard: { title: 'Against a radio standard', text: 'A transmitter against the limits of Wi-Fi, LTE or IEEE 802.15.4: this design’s own compression, or a model.', go: 'Check', fields: [F('standard', 'Standard', 'wifi-16qam', '', { options: Object.entries(ui.info.standards).map(([k, s]) => [k, s.name]) }), F('pin', 'Mean input', -10, 'dBm'), F('circuit', 'This design', false, '', { check: true }), F('f', 'Carrier', '', 'Hz', { when: (v) => v.circuit, hint: 'middle of the band' }), F('gain', 'Gain', 25, 'dB', { when: (v) => !v.circuit }), F('op1db', 'Output P1dB', 26, 'dBm', { when: (v) => !v.circuit, hint: 'ideal' })], run: (v) => act('standard', v), show: (r, out) => {
+      const s = r.standard, a = figure('Spectrum');
+      out.append(card(s.name, table(['', 'value', 'limit', ''], r.checks.map((q) => [q.what, `${num(q.value, 2)} ${q.unit}`, `${num(q.limit, 2)} ${q.unit}`, h('span', { style: `color:var(--${q.met ? 'ok' : 'err'})` }, q.met ? 'met' : 'missed')])), rows([['Band', `${eng(s.low, 'Hz', 5)} – ${eng(s.high, 'Hz', 5)}`], ['Receiver must reach', `${s.sensitivity_dbm} dBm`]]), h('p', { class: 'rfd-note' }, `${s.source}. The output limit is the usual one; your country’s rules decide. This is a design check, not a certification test.`)), a.e, r.beyond_curve > 0 ? h('p', { class: 'rfd-warn' }, `${num(100 * r.beyond_curve, 1)} % of the samples lie beyond the simulated powers`) : '');
+      plot(a.canvas, { ylabel: 'dBm per bin', series: [{ x: r.spectrum.f, y: r.spectrum.dbm, color: COLORS[1], name: 'dBm' }], ylo: Math.max(...r.spectrum.dbm) - 100 }); } },
     array: { title: 'Phased array', text: 'Pattern and directivity of a flat array; spacing in wavelengths. Elements do not couple.', fields: [F('nx', 'Elements across', 8), F('ny', 'Elements up', 1), F('dx', 'Spacing across', 0.5, 'λ'), F('dy', 'Spacing up', 0.5, 'λ'), F('theta', 'Steer to', 0, '°'), F('phi', 'in the plane', 0, '°'), F('taper', 'Taper', 'uniform', '', { options: ['uniform', 'cosine', 'chebyshev', 'taylor'] }), F('sidelobe', 'Side lobes', 25, 'dB', { when: (v) => ['chebyshev', 'taylor'].includes(v.taper) }), F('bits', 'Phase shifter bits', '', '', { hint: 'exact' }), F('failed', 'Failed elements', 0, '%'), F('element', 'Element cos^q', 1, '', { text: '0: equal in all directions' })], run: (v) => tool('array', v), show: (r, out) => {
       const f = figure('Pattern in the steering plane');
       out.append(f.e, h('div', { class: 'rfd-cards' }, card('Array', rows([['Directivity', `${num(r.directivity_db, 1)} dBi`], ['Beam', `${num(r.peak_theta, 1)}°, ${num(r.beam_width, 1)}° wide`], ['Highest side lobe', r.sidelobe_db == null ? '–' : `${num(r.sidelobe_db, 1)} dB`], ['Taper efficiency', `${num(100 * r.taper_efficiency, 0)} %`], ['Grating lobes', r.grating.length ? r.grating.slice(0, 4).map((g) => `${num(g.theta, 0)}° in ${num(g.phi, 0)}°`).join('; ') : 'none']]))));
@@ -554,6 +629,8 @@ function init() {
     else if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) { e.preventDefault(); e.stopImmediatePropagation(); if (k === 'y' || e.shiftKey) step(ui.future, ui.past); else step(ui.past, ui.future); }
     else if (e.key === 'Delete' && part()) { e.preventDefault(); e.stopImmediatePropagation(); remove(part()); }
   }, true);
+  const asked = new URLSearchParams(location.search);                    // KiCad's plugin opens the Lab at a page: ?detach=rf&rf=field&design=…
+  if (asked.get('rf')) { store('embeddynRfMode', asked.get('rf') === 'field' ? 'field' : 'design'); if (TABS[asked.get('tab')]) store('embeddynRfTab', asked.get('tab')); if (asked.get('design')) store('embeddynRffOpen', JSON.stringify([asked.get('design'), asked.get('study') || ''])); }
   document.addEventListener('workspace', (e) => { if (e.detail === 'rf') mode($('ws-rf').dataset.mode || store('embeddynRfMode') || 'design'); });
   let wait = 0; const again = () => { clearTimeout(wait); wait = setTimeout(() => { if (ui.doc && $('ws-rf').classList.contains('active') && $('ws-rf').dataset.mode === 'design') page(); }, 120); };
   let was = ''; new ResizeObserver(([e]) => { const now = `${Math.round(e.contentRect.width)} ${Math.round(e.contentRect.height)}`; if (now !== was) { was = now; again(); } }).observe($('rfd-page'));

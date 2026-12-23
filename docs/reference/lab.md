@@ -68,7 +68,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 |---|---|
 | **Design** | the schematic editor, breadboard, scan and 3-D views, inspector, instruments and analyzer (everything below) |
 | **Monitor** | telemetry of an emulation session, live: zoom, two cursors, trigger with history, measurements ([Monitor](#monitor)); also as a bar plot, histogram, spectrum or logic view; filter expression and filter pipeline; test injection |
-| **RF / EMC** | three modes. **Design**: draw an RF circuit, simulate its S-parameters, tune it against goals, synthesise filters and matching networks, power and load pull, yield, layout and files, radio system budgets (designs are `<id>.rf.yaml`; see [the RF / EMC tab](../lab/rf.md) and [Tutorial 14](../tutorials/rf-filter.md)). **Antenna and EMC**: microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder; [measured spectra and the FCC limit lines](#limit-lines-and-measured-spectra); noise-source hints from the open project. **3-D field**: an RF layout, a patch or a noise source in a CAD design as an antenna study of [SolidCraft](../guides/mechanical-multiphysics.md) |
+| **RF / EMC** | three modes. **Design**: draw an RF circuit, simulate its S-parameters, tune it against goals, synthesise filters and matching networks, power and load pull, envelope and Volterra, yield, a layout editor and files (with a KiCad plugin), radio system budgets (designs are `<id>.rf.yaml`; see [the RF / EMC tab](../lab/rf.md) and [Tutorial 14](../tutorials/rf-filter.md)). **Antenna and EMC**: microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder; [measured spectra and the FCC limit lines](#limit-lines-and-measured-spectra); noise-source hints from the open project. **3-D field**: an RF layout, a patch or a noise source in a CAD design as an antenna study of [SolidCraft](../guides/mechanical-multiphysics.md) |
 | **Firmware RE** | ELF (`.elf`, `.out`, `.axf`), TI COFF (`.out`), Intel HEX, UF2 and raw images: summary with facts and findings, memory map, sections, symbols, strings, disassembly, hex. See [Firmware RE workspace](#firmware-re-workspace) |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets; a [console](#session-console) to pause, reset and type commands |
 | **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 397 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
@@ -78,7 +78,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 | **Harness** | RouteCore (`externals/route_core`): a wiring-harness editor; the schematic's parts and wires become a harness project. See [Harness workspace](#harness-workspace) |
 | **Debug probe** | OpenOCD Studio (`externals/openocd/gui`): adapters, targets, flash, memory, registers, run control. See [Debug probe and FPGA loader workspaces](#debug-probe-and-fpga-loader-workspaces) |
 | **FPGA loader** | openFPGALoader Control Center (`externals/openFPGALoader/gui`): programmers, chain detection, SRAM and flash loads. Same section |
-| **Mechanical** | SolidCraft (`externals/solidcraft`): parametric 3-D CAD with assemblies and a Multiphysics workspace; designs, their mass and studies, exports for the other engines. See [Mechanical workspace](#mechanical-workspace) |
+| **Mechanical** | SolidCraft (`externals/solidcraft`): parametric 3-D CAD with assemblies and a Multiphysics workspace; the whole program in the tab; designs, their mass and studies, exports for the other engines. See [Mechanical workspace](#mechanical-workspace) |
 | **States** | CHSM (`externals/chsm`): state machines as a drawing and a linear statechart, with checks, simulation, code and a live view of the run. See [States workspace](#states-workspace) |
 | **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
 | **LEDs** | a controller for addressable LED chains (WS2812, SK6812, APA102, SK9822): effects, palettes, segments, presets and playlists, live on the project's chains, the firmware's frames, export as an Arduino sketch. See [LEDs workspace](#leds-workspace) |
@@ -596,20 +596,26 @@ own, pyontrust keeps its own look.
 
 SolidCraft (the `externals/solidcraft` submodule, a Rust application of its own) is a parametric 3-D CAD program:
 sketches and features on a timeline, assemblies with joints and motion studies, sheet metal, STEP and mesh exchange.
-This fork adds a **Multiphysics** workspace whose studies are saved in the design file. It is a native program with
-its own window, so the Lab does not show it in a frame; the workspace is the Lab's side of it. The guide
+This fork adds a **Multiphysics** workspace whose studies are saved in the design file. The workspace holds the whole
+program, compiled for the browser (WebGPU, or WebGL 2), with a side panel of the Lab's own beside it; the native
+window is there too. The guide
 [Mechanical design and physical simulation](../guides/mechanical-multiphysics.md) walks through it.
 
-![The Mechanical workspace with a design, its mass and its exports](../images/lab-mechanical.png)
+![SolidCraft in the Mechanical workspace, with the designs and the measures beside it](../images/lab-mechanical.png)
 
 | Control | What it does |
 |---|---|
-| **Designs** | the `.sc` designs and STEP files of the designs folder; picking one shows its preview, bodies, volume, surface, mass, parameters and Multiphysics studies with their runs |
+| **Designs** | the `.sc` designs and STEP files of the designs folder; picking one opens it in SolidCraft in the tab and shows its bodies, volume, surface, mass, parameters and Multiphysics studies with their runs; **●** marks unsaved changes. **Open**, **Save** and **Save As** in SolidCraft work on this folder |
+| **Run**, **Stop** | solves a study of the design on this computer and keeps the results in it (save first) |
+| **Side panel** | shows or hides the Lab's panel |
 | **＋ New design**, **Add file…** | an empty design, or a copy of a design or STEP file from this computer |
-| **▶ Open in SolidCraft** | starts the SolidCraft window on the design, with the companion flow solver named so that studies run; **■ Close window** stops it |
+| **Own window** | starts SolidCraft's native window on the design, with the companion flow solver named so that studies run; **■ Close window** stops it |
 | **Export for the other engines** | STEP, GLB and STL (geometry and meshes), URDF, SDF and MJCF (links and joints for Webots, Gazebo and MuJoCo), and the analysis snapshot (a welded mesh per body with named faces, materials and parameters) into `exports/<design>/` |
 
-Everything the workspace reads comes from the headless `solidcraft-cli`, so it works without the window. While the
+The program in the tab is served under `/cad/` and reads and writes designs through `GET` and `POST
+/api/mechanical/file?name=`: the file's version travels as `ETag` and `If-Match`, and a save made from an older version
+is refused (409), so a change made elsewhere is never written over. What the side panel shows comes from the headless
+`solidcraft-cli`. While the native
 window is open the Lab can also talk to it over SolidCraft's control channel (JSON lines on localhost, a token per
 launch): `POST /api/mechanical/request` with `{method, params}`, for example `document.inspect` or
 `engine.execute` with a command.
@@ -618,14 +624,18 @@ launch): `POST /api/mechanical/request` with `{method, params}`, for example `do
 |---|---|
 | `SOLIDCRAFT_HOME` | `externals/solidcraft` of this checkout, built there |
 | `SOLIDCRAFT_APP`, `SOLIDCRAFT_CLI`, `SOLIDCRAFT_CFD_SOLVE` | the programs in that tree's `target/release` (the solver in `companion/cfd-solvers-rs/target/release`), else from the path |
+| `SOLIDCRAFT_WEB` | the browser edition the Lab builds in `build/tools/solidcraft-web/site` |
 | `EMBEDDYN_MECHANICAL_HOME` | `~/.local/share/embeddyn/mechanical` (the designs and their exports) |
 
-Build it once in its folder with Rust 1.95 or newer: `cargo build --release -p solidcraft -p solidcraft-cli`, and
+The Lab builds what is missing by itself: the native programs, then the browser edition (`gui/solidcraft_web.py`). The
+latter needs `wasm-bindgen` in the version of SolidCraft's `Cargo.lock`; when it is not on the path, its release (12 MB,
+from its GitHub page) is fetched once into the Lab's own tool folder and checked against its SHA-256. By hand, the native
+part is built in its folder with Rust 1.95 or newer: `cargo build --release -p solidcraft -p solidcraft-cli`, and
 for the solver `cd companion/cfd-solvers-rs && cargo build --release --locked --target-dir target`. The submodule
 is large (about 20,000 files); a checkout elsewhere works as well when `SOLIDCRAFT_HOME` names it.
 
 The API: `GET /api/mechanical` (status and designs), `GET /api/mechanical/preview?name=`, and `POST
-/api/mechanical/new`, `add`, `inspect`, `export`, `open`, `close` and `request`. From Python:
+/api/mechanical/new`, `add`, `inspect`, `export`, `open`, `close`, `web` (build the browser edition) and `request`. From Python:
 `embeddyn.mechatronics.gui.mechanical.Mechanical`.
 
 ## UI workspace

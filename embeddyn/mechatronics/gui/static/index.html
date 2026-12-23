@@ -991,12 +991,21 @@
     <button id="mech-new" disabled title="A new, empty design in the designs folder">＋ New design</button>
     <button id="mech-add" disabled title="Copy a design (.sc) or a STEP file from this computer into the designs folder">Add file…</button>
     <button id="mech-check" title="Look for SolidCraft and the designs again">Check again</button>
-    <button id="mech-open" class="primary" disabled title="Open the selected design in the SolidCraft window: model there, and run flow and heat studies in its Multiphysics workspace">▶ Open in SolidCraft</button>
+    <button id="mech-side" title="Show or hide the panel with the designs, their measures and exports">Side panel</button>
+    <button id="mech-open" disabled title="Open the selected design in SolidCraft's own window">Own window</button>
     <button id="mech-close" disabled title="Close the SolidCraft window (unsaved changes are lost: save there first)">■ Close window</button>
   </div>
   <div class="pins-body mech-body">
     <aside class="pins-side">
       <div class="bd-group">Designs</div><div id="mech-list" class="mech-list"></div>
+      <div id="mech-detail" class="mech-facts hidden">
+        <div class="bd-group" id="mech-name"></div>
+        <div id="mech-measures"></div>
+        <div class="bd-group">Multiphysics studies</div><div id="mech-studies"></div>
+        <div class="bd-group">Export for the other engines</div>
+        <div id="mech-exports" class="mech-exports"></div>
+        <div id="mech-exported" class="small"></div>
+      </div>
       <div class="bd-group">Setup</div><div id="mech-setup" class="pins-setup"></div>
       <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="mech-log"></pre></details>
     </aside>
@@ -1004,20 +1013,11 @@
       <div id="mech-empty" class="pins-empty"><div>SolidCraft (<code>externals/solidcraft</code>): parametric 3-D CAD.
         Sketches and features on a timeline, assemblies with joints and motion studies, sheet metal, STEP and mesh
         exchange, and a <b>Multiphysics</b> workspace for flow, heat and antenna studies saved in the design.<br><br>
-        Pick a design on the left, or make one. <b>Open in SolidCraft</b> starts its window on this computer; the Lab
-        shows the design's bodies, mass and studies here and exports it for the 3-D view, the robot simulators and
-        the field solvers.</div></div>
-      <div id="mech-detail" class="mech-detail hidden">
-        <div class="mech-preview"><img id="mech-picture" alt="Preview of the design"></div>
-        <div class="mech-facts">
-          <h3 id="mech-name"></h3>
-          <div id="mech-measures"></div>
-          <div class="bd-group">Multiphysics studies</div><div id="mech-studies"></div>
-          <div class="bd-group">Export for the other engines</div>
-          <div id="mech-exports" class="mech-exports"></div>
-          <div id="mech-exported" class="small"></div>
-        </div>
-      </div>
+        <span id="mech-why"></span><br><br><button id="mech-web" class="hidden">Set it up now</button>
+        <span id="mech-else" class="hidden"><button id="mech-browser" class="primary" title="Opens this workspace in the browser this computer uses for web pages">Open in my web browser</button>
+          <button id="mech-native">Open SolidCraft's own window</button></span></div>
+        <img id="mech-picture" class="hidden" alt="Preview of the design"></div>
+      <iframe id="mech-frame" class="hidden" title="SolidCraft" src="about:blank" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
     </section>
   </div>
 </div>

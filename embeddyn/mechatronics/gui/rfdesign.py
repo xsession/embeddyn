@@ -9,13 +9,14 @@ from typing import Any
 
 import yaml
 
-from ...rf.design import service, synth
+from ...rf.design import library, service, synth
 from ...rf.design import system as rfsystem
 
 SUFFIX = ".rf.yaml"
 EXAMPLES = Path(service.__file__).parent / "examples"
 _ID = re.compile(r"^[a-z0-9][a-z0-9_]*$")
-KEEP = ("name", "text", "z0", "temperature", "substrate", "sweep", "variables", "tolerance", "distribution", "ports", "parts", "goals", "files", "budget")
+_FILE = re.compile(r"^[^/\\\x00-\x1f.][^/\\\x00-\x1f]*\.s[1-8]p$", re.I)
+KEEP = ("name", "text", "z0", "temperature", "substrate", "sweep", "variables", "tolerance", "distribution", "ports", "parts", "goals", "files", "budget", "layout")
 
 
 def folder() -> Path:
@@ -49,6 +50,33 @@ def read(path: Path) -> dict[str, Any]:
     return {**doc, "id": path.name[: -len(SUFFIX)]}
 
 
+def shelf() -> Path:
+    """Your own S-parameter files of parts, for every design."""
+    return folder() / "parts"
+
+
+def kept() -> list[str]:
+    return sorted(p.name for p in shelf().iterdir() if p.is_file() and _FILE.match(p.name)) if shelf().is_dir() else []
+
+
+def part_file(name: str) -> dict[str, Any]:
+    if name not in kept():
+        raise ValueError(f"no part file {name!r}")
+    return {"name": name, "text": (shelf() / name).read_text(encoding="utf-8", errors="replace")}
+
+
+def keep(body: dict[str, Any]) -> dict[str, Any]:
+    name, text = str(body.get("name") or ""), str(body.get("text") or "")
+    if not _FILE.match(name):
+        raise ValueError(f"{name!r}: a part file ends with .s1p to .s8p and has no folder in its name")
+    service.tool("file", {"name": name, "text": text})                    # refuse what cannot be read back
+    if name in kept() and not body.get("replace") and part_file(name)["text"] != text:
+        return {"exists": name}
+    shelf().mkdir(parents=True, exist_ok=True)
+    (shelf() / name).write_text(text, encoding="utf-8")
+    return {"library": kept()}
+
+
 def status() -> dict[str, Any]:
     rows = []
     for key, path in files().items():
@@ -59,7 +87,7 @@ def status() -> dict[str, Any]:
             row["error"] = str(error)
         rows.append(row)
     return {"designs": rows, "folder": str(folder()), "parts": service.PARTS, "shapes": list(synth.SHAPES), "bands": list(synth.BANDS),
-            "series": list(synth.E_SERIES), "schemes": list(rfsystem.CONSTELLATIONS)}
+            "series": list(synth.E_SERIES), "schemes": list(rfsystem.CONSTELLATIONS), "chips": list(library.CHIPS), "standards": library.STANDARDS, "library": kept()}
 
 
 def open_design(key: str) -> dict[str, Any]:

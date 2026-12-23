@@ -51,14 +51,16 @@ The submodule is large (about 20,000 files) and declared shallow in `.gitmodules
 ```mermaid
 flowchart LR
   Lab[Lab: Mechanical workspace<br>gui/mechanical.py] -- "run, exec, eval, snapshot" --> CLI[solidcraft-cli]
+  WEB[SolidCraft in the tab<br>WebAssembly] -- "open and save<br>/api/mechanical/file" --> Lab
   Lab -- "start with --control" --> APP[SolidCraft window]
   Lab -- "JSON lines + token<br>engine.execute" --> APP
   APP -- "child process" --> CFD[cfd-solve]
 ```
 
-- Everything the workspace shows (preview, bodies, volume, mass, parameters, studies and their runs) comes from
-  `solidcraft-cli`, so it works without the window.
-- **▶ Open in SolidCraft** starts the window with a control port and the companion's path set. While it is open
+- The tab holds the whole program, compiled for the browser from `apps/solidcraft-web` and opened with
+  `?host=/api/mechanical/file`: its Open and Save work on the Lab's designs folder.
+- What the side panel shows (bodies, volume, mass, parameters, studies and their runs) comes from `solidcraft-cli`.
+- **Own window** starts the native window with a control port and the companion's path set. While it is open
   the Lab sends commands over the control channel: JSON, one request per line, on `127.0.0.1`, with a token made
   for each launch.
 - Every action in SolidCraft is an engine command with a JSON schema; the same commands are reached by the

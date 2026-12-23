@@ -34,7 +34,10 @@ Embeddyn combines all implemented Phase 1-6 capabilities into one engineering pl
 - dBV/dBuV/dBm spectral metrics with configurable reference impedance
 - sample-rate/Nyquist/timing-jitter diagnostics and custom engineering limit masks
 - optional scikit-rf network analysis dependency
-- 3-D field studies of RF layouts, patch antennas and noise sources in CAD designs with SolidCraft: S-parameters beside the circuit model, gain, efficiency, emission against FCC limits, heat
+- 3-D field studies of RF layouts, patch antennas and noise sources in CAD designs with SolidCraft: S-parameters beside the circuit model, gain, efficiency, emission against FCC limits, heat; the field drawn in 3-D, in the board, on a cut plane, as a surface of equal strength or as a radiation lobe
+- RF layout editor: parts and copper by mouse, bends, footprints and own pads, a running check against the circuit, export to KiCad, Gerber, DXF, IPC-2581 and ODB++
+- KiCad 9 and 10 plugin: places an RF layout on the board, and sends selected copper to a 3-D field study
+- circuit envelope and Volterra analysis, a finite-element cross-section tool, antenna sizes from a frequency, checks against radio standards
 - version-managed recursive openEMS source integration, CLI build helper, generated trusted model workflow, and safe native XML solver runner
 
 ## Engineering integrations

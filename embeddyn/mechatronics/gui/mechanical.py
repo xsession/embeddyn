@@ -3,7 +3,9 @@
 SolidCraft is a parametric 3-D CAD application in Rust: sketches, features, assemblies with joints and motion
 studies, sheet metal, STEP/STL/glTF/URDF exchange. This fork adds a **Multiphysics** workspace whose studies (flow
 and heat today, through the ``cfd-solve`` companion) are saved in the design file. It is a native program with its
-own window, so the Lab does not frame it. The Lab keeps the designs of the mechanical side in one folder and
+own window; compiled for the browser (solidcraft_web.py) the same program runs whole inside the Mechanical tab, where
+its Open and Save work on the Lab's designs (:meth:`Mechanical.read`, :meth:`Mechanical.write`). The Lab keeps the
+designs of the mechanical side in one folder and
 
 * opens a design in the SolidCraft window (``solidcraft --control PORT design.sc``), with the companion solver
   named in ``SOLIDCRAFT_CFD_SOLVE`` so Multiphysics studies run, and talks to the open window over its control
@@ -120,11 +122,17 @@ def _safe_name(name: str) -> str:
     return name
 
 
+class Changed(ValueError):
+    """The design's file is not the one this save was made from."""
+
+
 class Mechanical:
     """The designs folder, the headless CLI and at most one SolidCraft window."""
 
     def __init__(self, host: str = "127.0.0.1") -> None:
         self._preparing = threading.Lock()               # one build of SolidCraft at a time
+        self._writing = threading.Lock()
+        self.web_error = ""                              # why the browser edition could not be built
         self.host = host
         self.process: subprocess.Popen | None = None
         self.port: int | None = None
@@ -144,10 +152,11 @@ class Mechanical:
         for path in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
             if path.is_file() and path.suffix.lower() in DESIGN_SUFFIXES:
                 stat = path.stat()
-                found.append({"name": path.name, "bytes": stat.st_size, "modified": stat.st_mtime})
+                found.append({"name": path.name, "bytes": stat.st_size, "modified": stat.st_mtime, "version": self._version(path)})
         return found
 
     def status(self) -> dict[str, Any]:
+        from . import solidcraft_web
         path = home()
         programs = {"app": app(), "cli": cli(), "solver": solver()}
         missing = [name for name, program in programs.items() if not program and name != "solver"]
@@ -155,6 +164,7 @@ class Mechanical:
                 "path": str(path) if path else None, "version": version(path), **programs, "missing": missing,
                 "display": bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY") or os.name == "nt"
                                 or os.uname().sysname == "Darwin"),
+                "web": solidcraft_web.site() is not None, "web_error": self.web_error,
                 "running": self.running(), "port": self.port if self.running() else None,
                 "design": self.design if self.running() else "", "data": str(data_dir()),
                 "designs": self.designs(), "formats": [*MESH_FORMATS, *COMMAND_FORMATS, "snapshot"],
@@ -186,6 +196,62 @@ class Mechanical:
         if path is not None and missing and not self.running():
             provision.run("mechanical", "SolidCraft", provision.cargo_build(path, [PACKAGES[name] for name in missing]), self.log)
         return bool(app() and cli())
+
+    def prepare_web(self) -> bool:
+        """Build the browser edition, when there is none or it is of another state of the source. A page that is
+        there stays in use until the new one is finished, and when the build fails."""
+        from . import solidcraft_web
+        provision = self._provision()
+        with self._preparing:
+            source = home()
+            if solidcraft_web.current(source) or source is None or not provision.enabled():
+                return solidcraft_web.site() is not None
+            steps = solidcraft_web.steps(source)
+            self.web_error = "" if steps else "it needs Rust (cargo) on this computer"
+            try:
+                provision.run("mechanical", "SolidCraft in the tab", steps, self.log)
+            except provision.SetupFailed as error:
+                self.web_error = str(error)
+        return solidcraft_web.site() is not None
+
+    # ---- the files, for the program in the tab ---------------------------------------------------------------
+    @staticmethod
+    def _version(path: Path) -> str:
+        info = path.stat()
+        return f'"{info.st_mtime_ns:x}-{info.st_size:x}"'
+
+    def read(self, name: str) -> tuple[bytes, str]:
+        """A design's file and its version."""
+        path = self._path(name)
+        with self._writing:
+            return path.read_bytes(), self._version(path)
+
+    def write(self, name: str, data: bytes, version: str) -> str:
+        """Keep a design saved in the tab; its new version. ``version`` is the one it was read with, empty for a new
+        design: a file that has changed since, or that is there already, is not written over (:class:`Changed`)."""
+        name = _safe_name(name)
+        if Path(name).suffix.lower() not in (".sc", ".solidcraft"):
+            raise ValueError("a design is saved as a .sc file; use Export for other formats")
+        if not data:
+            raise ValueError("an empty file is not a design")
+        path = data_dir() / name
+        with self._writing:
+            if path.is_file():
+                if not version:
+                    raise Changed(f"there is already a design named {name}: choose another name")
+                if version != self._version(path):
+                    raise Changed("the design was changed outside this tab since it was opened here: keep yours with Save As under another name")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            part = path.with_name(f".{name}.part")
+            try:
+                with part.open("wb") as out:
+                    out.write(data)
+                    out.flush()
+                    os.fsync(out.fileno())
+                os.replace(part, path)
+            finally:
+                part.unlink(missing_ok=True)
+            return self._version(path)
 
     def _path(self, name: str) -> Path:
         path = data_dir() / _safe_name(name)

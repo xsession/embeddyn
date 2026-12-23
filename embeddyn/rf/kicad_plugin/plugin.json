@@ -1,0 +1,27 @@
+{
+  "$schema": "https://go.kicad.org/api/schemas/v1",
+  "identifier": "org.embeddyn.rf",
+  "name": "embeddyn RF",
+  "description": "RF layouts from embeddyn on the board, and field studies of the board's copper in the embeddyn Lab",
+  "runtime": {"type": "python", "min_version": "3.9"},
+  "actions": [
+    {
+      "identifier": "study", "name": "RF field study of the selection",
+      "description": "Sends the selected copper to the embeddyn Lab, which solves its S-parameters, losses, radiation and field in 3-D",
+      "show-button": true, "scopes": ["pcb"], "entrypoint": "study.py",
+      "icons-light": ["study-24.png", "study-48.png"], "icons-dark": ["study-24.png", "study-48.png"]
+    },
+    {
+      "identifier": "place", "name": "Place the RF layout from embeddyn",
+      "description": "Puts the layout that was sent from the embeddyn Lab on the board, or brings the one that is there up to date",
+      "show-button": true, "scopes": ["pcb"], "entrypoint": "place.py",
+      "icons-light": ["place-24.png", "place-48.png"], "icons-dark": ["place-24.png", "place-48.png"]
+    },
+    {
+      "identifier": "edit", "name": "Open the RF layout editor",
+      "description": "Opens the RF design in the embeddyn Lab",
+      "show-button": false, "scopes": ["pcb"], "entrypoint": "edit.py",
+      "icons-light": ["place-24.png", "place-48.png"], "icons-dark": ["place-24.png", "place-48.png"]
+    }
+  ]
+}

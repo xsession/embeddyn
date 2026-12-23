@@ -1,13 +1,15 @@
 """What the Lab, the command line and scripts call: one function for each kind of work, with plain dictionaries in and out."""
 from __future__ import annotations
 
+import base64
 import math
 import re
 from typing import Any, Mapping
 
 import numpy as np
 
-from . import amplifier, layout, lines, nonlinear, synth, system, tune
+from . import amplifier, antennas, fabrication, layout, library, lines, nonlinear, section, synth, system, tune
+from . import envelope as slow
 from .circuit import PARTS, Circuit, DesignError, measure, touchstone
 from .units import engineering, value
 
@@ -224,10 +226,12 @@ def _export(design: Mapping[str, Any], a: Mapping[str, Any]) -> dict[str, Any]:
     if kind == "spice":
         return {"file": f"{base}.cir", "text": layout.spice(c, name), "notes": []}
     shape = layout.build(c)
-    makers = {"kicad": (".kicad_mod", lambda: layout.kicad_footprint(shape, name)), "dxf": (".dxf", lambda: layout.dxf(shape)), "gerber": ("-F_Cu.gbr", lambda: layout.gerber(shape)),
+    if kind == "odb":
+        return {"file": f"{base}_odb.tgz", "base64": base64.b64encode(fabrication.odb(shape, name)).decode(), "notes": shape["notes"]}
+    makers = {"ipc2581": ("_ipc2581.xml", lambda: fabrication.ipc2581(shape, base)), "kicad": (".kicad_mod", lambda: layout.kicad_footprint(shape, name)), "dxf": (".dxf", lambda: layout.dxf(shape)), "gerber": ("-F_Cu.gbr", lambda: layout.gerber(shape)),
               "drill": (".drl", lambda: layout.drill(shape)), "openems": ("_openems.py", lambda: layout.openems(c, shape, name))}
     if kind not in makers:
-        raise DesignError("a file is touchstone, spice, kicad, dxf, gerber, drill or openems")
+        raise DesignError("a file is touchstone, spice, kicad, dxf, gerber, drill, ipc2581, odb or openems")
     return {"file": base + makers[kind][0], "text": makers[kind][1](), "notes": shape["notes"]}
 
 
@@ -253,17 +257,58 @@ def _to_microstrip(design: Mapping[str, Any], a: Mapping[str, Any]) -> dict[str,
     return {"parts": synth.to_microstrip(parts, c.substrate)}
 
 
+def _envelope(design: Mapping[str, Any], a: Mapping[str, Any]) -> dict[str, Any]:
+    c = Circuit(design)
+    src, load = _ports(c, a)
+    out = slow.envelope(c, _get(a, "f"), _get(a, "pin", 0), str(a.get("signal") or "pulse"), _get(a, "rate", "1M"), int(_get(a, "symbols", 32)), _get(a, "duty", 50) / 100, int(_get(a, "order", 5)), src, load)
+    return out | {"warnings": c.warnings}
+
+
+def _volterra(design: Mapping[str, Any], a: Mapping[str, Any]) -> dict[str, Any]:
+    c = Circuit(design)
+    src, load = _ports(c, a)
+    f = _get(a, "f")
+    return slow.volterra(c, f, f + _get(a, "spacing", "1M"), _get(a, "pin", -40), src, load) | {"warnings": c.warnings}
+
+
+def _realise(design: Mapping[str, Any], a: Mapping[str, Any]) -> dict[str, Any]:
+    f = _get(a, "f", 0) or float(np.median(Circuit(design).sweep()))
+    return library.realise(design, str(a.get("size") or "0402"), str(a.get("coils") or "wound"), str(a.get("series") or ""), f)
+
+
+def _section(a: Mapping[str, Any]) -> dict[str, Any]:
+    """``layers``: h, er, tand from the ground up; ``strips``: w, gap to the one before, layer, ground."""
+    layers = [{k: _get(q, k, d) for k, d in (("h", None), ("er", 4.3), ("tand", 0.02))} for q in a.get("layers") or []]
+    x, strips = {}, []
+    t = _get(a, "t", "35u")
+    for i, s in enumerate(a.get("strips") or []):
+        k, w = int(_get(s, "layer", len(layers))), _get(s, "w")
+        left = (x[k] + _get(s, "gap", "0.2m")) if k in x else _get(s, "x", 0)
+        strips.append({"x": left, "w": w, "layer": k, "t": t, "ground": bool(s.get("ground"))})
+        x[k] = left + w
+    out = section.analyse(layers, strips, _get(a, "f", "1G"), _get(a, "cover", 0), _get(a, "length", 0), _get(a, "sigma", 5.8e7))
+    return out | {"layers": layers, "strips": strips}
+
+
+def _antenna(a: Mapping[str, Any]) -> dict[str, Any]:
+    return antennas.design(str(a.get("kind") or "dipole"), antenna_args(a))
+
+
+def antenna_args(a: Mapping[str, Any]) -> dict[str, float]:
+    return {k: _get(a, k, d) for k, d in (("f", None), ("w", "1m"), ("er", 4.3), ("h", "1.6m"), ("tand", 0.02), ("height", "6m"), ("turns", 8), ("gain", 15), ("a", "86.4m"), ("b", "43.2m"), ("board_w", "40m"), ("board_l", "80m"))}
+
+
 #: Work on a design: name → function(design, arguments)
 ACTIONS = {
     "optimise": lambda d, a: tune.optimise(d, int(_get(a, "effort", 1))),
     "yield": lambda d, a: tune.yield_analysis(d, int(_get(a, "runs", 200)), int(_get(a, "seed", 1)), str(a.get("plot") or "s21_db")),
     "sensitivity": lambda d, a: {"rows": tune.sensitivity(d, str(a.get("measure") or "s21_db"), _get(a, "f"))},
-    "power": _power, "loadpull": _load_pull, "mixer": _mixer, "modulated": _modulated,
+    "power": _power, "loadpull": _load_pull, "mixer": _mixer, "modulated": _modulated, "envelope": _envelope, "volterra": _volterra, "realise": _realise, "standard": lambda d, a: library.check(d, a, _modulated),
     "layout": lambda d, a: layout.build(Circuit(d)), "export": _export, "microstrip": _to_microstrip,
 }
 #: Calculators and synthesis: name → function(arguments)
 TOOLS = {
-    "filter": _filter, "match": _match, "line": _line,
+    "filter": _filter, "match": _match, "line": _line, "section": _section, "antenna": _antenna,
     "passive": lambda a: synth.passive(str(a.get("kind")), _get(a, "f", "1G"), _get(a, "z0", 50), _get(a, "value", 3)),
     "transformer": lambda a: synth.transformer(_get(a, "z1", 50), _get(a, "z2"), _get(a, "f"), int(_get(a, "sections", 2)), _get(a, "ripple", 0)),
     "file": _file, "budget": system.budget, "link": system.link, "radar": system.radar, "array": system.array,
@@ -288,7 +333,9 @@ def _guard(work: Any) -> Any:
         return work()
     except DesignError:
         raise
-    except (ValueError, TypeError, OverflowError, ZeroDivisionError, np.linalg.LinAlgError) as error:
+    except (KeyError, IndexError, AttributeError) as error:
+        raise DesignError(f"something is missing or of the wrong kind in the input: {error}") from error
+    except (ValueError, TypeError, OverflowError, ZeroDivisionError, RuntimeError, np.linalg.LinAlgError) as error:
         raise DesignError(str(error)) from error
 
 

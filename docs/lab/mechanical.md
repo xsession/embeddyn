@@ -1,22 +1,23 @@
 # Mechanical
 
-Keep the 3-D designs of your product, read their mass, and export them for the simulators.
+Model the 3-D side of your product in SolidCraft, inside the Lab, and export it for the simulators.
 
 | | |
 |---|---|
 | **Open it** | the **Mechanical** button of the activity bar (no keyboard shortcut) |
-| **Needs** | the `externals/solidcraft` submodule, built once with Rust 1.95 or newer (`cargo build --release -p solidcraft -p solidcraft-cli`). Multiphysics studies also need the companion flow solver. The side panel shows the exact commands |
+| **Needs** | the `externals/solidcraft` submodule and Rust: the Lab builds SolidCraft by itself, once. A browser with WebGPU or WebGL 2. Multiphysics studies also need the companion solver; the side panel shows its command |
 | **Works on** | `.sc` designs and STEP files in the designs folder (`EMBEDDYN_MECHANICAL_HOME`, by default `~/.local/share/embeddyn/mechanical`); exports go to `exports/<design>/` there |
 
-![The Mechanical workspace with a design, its mass and its exports](../images/lab-mechanical.png)
+![SolidCraft in the Mechanical workspace, with the designs and the measures beside it](../images/lab-mechanical.png)
 
-The tool behind this tab is [SolidCraft](../tools/solidcraft.md), a parametric 3-D CAD program. Unlike the other
-tool tabs, it is **not** shown in a frame: SolidCraft is a native program with its own window. This tab is the
-Lab's side of it. It lists your designs, shows what is in them and exports them. Everything it shows comes from the
-headless `solidcraft-cli`, so it works while the window is closed.
+The tab holds [SolidCraft](../tools/solidcraft.md) itself, a parametric 3-D CAD program: the ribbon, sketches, features,
+the timeline, assemblies, drawings and the Multiphysics workspace, compiled to run in the browser. **Open** and
+**Save** there work on the Lab's designs folder. The side panel lists the designs, shows their mass and studies, runs
+the studies and writes the exports; it reads the saved file through the headless `solidcraft-cli`.
 
 ## When to use it
 
+- You design an enclosure, a bracket or a mechanism for your board.
 - You need the mass of an enclosure or a mechanism for a plant model.
 - You modelled a mechanism and want firmware to drive it in MuJoCo, Webots or Gazebo.
 - You want to check the airflow and heat of an enclosure with a Multiphysics study.
@@ -24,30 +25,35 @@ headless `solidcraft-cli`, so it works while the window is closed.
 
 ## Your first five minutes
 
-The example is `externals/solidcraft/examples/electronics-enclosure-airflow.sc`, which comes with the submodule.
-
-1. Open the Lab and click **Mechanical**. The pill says `ready`. With `not built yet`, the Lab is building SolidCraft itself
-   (a first build takes several minutes; the pill says *setting up…*); it needs Rust on the computer.
-2. Press **Add file…** and choose the example. It is copied into the designs folder and appears under **Designs**.
-3. Click it. You see a preview picture and a table: Bodies, Features, Volume, Surface, Mass and Parameters, then
+1. Open the Lab and click **Mechanical**. The first time, the Lab builds SolidCraft (the pill says *setting up…*). This
+   takes many minutes, for the program's own window and again for the tab; later it starts in some seconds.
+2. Press **＋ New design**, type a name and press Enter. The empty design opens in SolidCraft.
+3. Press **New Sketch** and click the horizontal plane at the origin. Press **Rectangle**, click the origin and then a
+   second corner, and press **Finish Sketch**.
+4. Press **Extrude**, type `5` and press Enter. You have a plate 5 mm thick. The design has a **●** in the list now: it is
+   not saved.
+5. Press **Ctrl+S**. The side panel follows the saved file: Bodies, Features, Volume, Surface, Mass and Parameters, then
    the mass and material of each body.
-4. Look at **Multiphysics studies**: each study saved in the design, and how many of its runs are complete.
-5. Under **Export for the other engines**, press **STEP**. A line below says where the file was written.
-6. Press **▶ Open in SolidCraft**. The SolidCraft window opens on the design, and the pill says `window open`.
-   Model there, save there, then come back to this tab. **■ Close window** closes it; unsaved changes are lost.
+6. Under **Export for the other engines**, press **STEP**. A line below says where the file was written.
+7. For a study, press **Add file…** and choose `externals/solidcraft/examples/electronics-enclosure-airflow.sc`. Under
+   **Multiphysics studies** press **Run**: it is solved on this computer, the results are written into the design, and
+   SolidCraft shows the new file.
 
 ## What is on the screen
 
 | Control | What it does |
 |---|---|
-| **Designs** | the designs and STEP files of the designs folder; click one to inspect it |
+| **Designs** | the designs and STEP files of the designs folder; click one to open it. Each opens as a tab of its own in SolidCraft, so changes in another one are not lost |
 | **＋ New design** | a new, empty design in the designs folder |
 | **Add file…** | copies a design (`.sc`) or a STEP file from this computer into the designs folder |
-| **▶ Open in SolidCraft** | opens the selected design in the SolidCraft window |
-| **■ Close window** | closes the SolidCraft window |
+| **Side panel** | shows or hides the panel, to give SolidCraft the whole width |
+| **Own window** | opens the selected design in SolidCraft's native window; **■ Close window** closes it |
 | **Check again** | looks for SolidCraft and the designs again |
-| **Setup** | where SolidCraft is, whether the Window, the CLI and the Flow solver are built, and the designs folder |
+| **Run**, **Stop** | solves a study of the selected design with the companion solver, or ends it |
+| **Setup** | where SolidCraft is, what of it is built, and the designs folder |
 | **Export for the other engines** | one button per format, see below |
+
+A STEP file opens as a new design; **Save** then asks for a name.
 
 | Export | For |
 |---|---|
@@ -59,6 +65,23 @@ The example is `externals/solidcraft/examples/electronics-enclosure-airflow.sc`,
 | **SDF** | links and joints for Gazebo |
 | **Analysis snapshot** | a welded mesh per body with named faces, materials and parameters, for an FEM, EM or RF solver |
 
+## Good to know
+
+- **Two places, one file.** A save never writes over a change made elsewhere (the own window, a study, another browser
+  tab). SolidCraft then says so and keeps your changes; use **Save As** under another name. A design without unsaved
+  changes is simply shown anew.
+- **Solving.** A browser cannot start the native solver, so studies are run with **Run** in the side panel, not with the
+  Run button inside SolidCraft's Multiphysics workspace.
+- **"This browser cannot draw 3-D".** SolidCraft needs WebGL 2 or WebGPU. The browser panes of some editors and apps have
+  neither, and a browser with graphics acceleration switched off has none. The tab then shows the design's picture and two
+  buttons: **Open in my web browser** and **Open SolidCraft's own window**.
+- **Large models.** The tab has at most 4 GB of memory and is slower than the native program. For large assemblies use
+  **Own window**.
+- **Not in the tab:** plugins, the AI assistant and other parts that start programs on the computer. They are in the own
+  window.
+- Closing the browser with unsaved changes asks first; SolidCraft also keeps an automatic copy in the browser and offers
+  it at the next start.
+
 ## How it connects to the rest
 
 - **To the co-simulation.** Export **MJCF** and name the file as the model of a
@@ -67,7 +90,7 @@ The example is `externals/solidcraft/examples/electronics-enclosure-airflow.sc`,
 - **To a plant's numbers.** The mass in the table is what a hand-written plant needs.
 - **From the harness.** The **3-D** link of a BOM line in [Harness](harness.md) opens this tab.
 - **Without the GUI.** `embeddyn.mechatronics.gui.mechanical.Mechanical` in Python, or `GET /api/mechanical` and
-  `POST /api/mechanical/new`, `add`, `inspect`, `export`, `open`, `close`.
+  `POST /api/mechanical/new`, `add`, `inspect`, `export`, `open`, `close`, `web`.
 
 ## Go deeper
 

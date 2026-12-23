@@ -177,3 +177,96 @@ def test_api_reports_status_and_refuses_bad_names(tmp_path, monkeypatch):
     finally:
         server.shutdown()
         server.server_close()
+
+
+# -- SolidCraft in the tab ---------------------------------------------------------------------------------------------
+def test_a_design_saved_in_the_tab_never_writes_over_a_newer_one(tmp_path, monkeypatch):
+    monkeypatch.setenv("EMBEDDYN_MECHANICAL_HOME", str(tmp_path / "designs"))
+    studio = mechanical.Mechanical()
+    first = studio.write("Bracket v2.sc", b"one", "")                     # a new design has no version
+    assert studio.read("Bracket v2.sc") == (b"one", first)
+    second = studio.write("Bracket v2.sc", b"two!", first)
+    assert second != first and studio.read("Bracket v2.sc") == (b"two!", second)
+    with pytest.raises(mechanical.Changed, match="changed outside"):      # made from the first one
+        studio.write("Bracket v2.sc", b"three", first)
+    with pytest.raises(mechanical.Changed, match="already a design"):
+        studio.write("Bracket v2.sc", b"other", "")
+    for name, data in (("../x.sc", b""), ("x.step", b"a"), (".hidden.sc", b"a"), ("", b"a")):
+        with pytest.raises(ValueError):
+            studio.write(name, data, "")
+    assert studio.read("Bracket v2.sc")[0] == b"two!"
+    assert [p.name for p in (tmp_path / "designs").iterdir()] == ["Bracket v2.sc"]      # no half-written file left
+
+
+def test_the_tabs_page_is_solidcrafts_own_with_what_it_asks_for():
+    from embeddyn.mechatronics.gui import solidcraft_web
+    source = mechanical.home()
+    if source is None or not (source / "apps" / "solidcraft-web" / "index.html").is_file():
+        pytest.skip("no SolidCraft source")
+    text, copies = solidcraft_web.page((source / "apps" / "solidcraft-web" / "index.html").read_text(encoding="utf-8"))
+    assert "data-trunk" not in text and '"serviceWorker" in navigator' not in text
+    assert "solidcraft-web_bg.wasm" in text and 'rel="stylesheet" href="loading.css"' in text
+    assert "compute-worker.js" in {end for _, end in copies}
+    assert all((source / "apps" / "solidcraft-web" / start).is_file() for start, _ in copies)
+    assert solidcraft_web.bindgen_version(source).count(".") == 2
+
+
+def test_a_tool_that_is_not_the_published_one_is_not_kept(tmp_path):
+    import hashlib
+    import io
+    import tarfile
+    from embeddyn.mechatronics.gui import solidcraft_web
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as archive:
+        member = tarfile.TarInfo("wasm-bindgen-1/wasm-bindgen")
+        member.size = 4
+        archive.addfile(member, io.BytesIO(b"tool"))
+    data, target = packed.getvalue(), tmp_path / "bin" / "wasm-bindgen"
+    with pytest.raises(RuntimeError, match="not what was published"):
+        solidcraft_web.unpack(data, "0" * 64, target)
+    assert not target.exists()
+    solidcraft_web.unpack(data, hashlib.sha256(data).hexdigest(), target)
+    assert target.read_bytes() == b"tool"
+
+
+def test_the_lab_serves_the_program_and_keeps_its_designs(tmp_path, monkeypatch):
+    from embeddyn.mechatronics.gui import provision
+    from embeddyn.mechatronics.gui.server import serve
+    monkeypatch.setenv("EMBEDDYN_AUTO_SETUP", "0")
+    monkeypatch.setenv("EMBEDDYN_MECHANICAL_HOME", str(tmp_path / "designs"))
+    monkeypatch.setenv("SOLIDCRAFT_WEB", str(tmp_path / "web"))
+    assert not provision.enabled()
+    server = serve(None, "127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+
+    def ask(path, data=None, **headers):
+        request = urllib.request.Request(base + path, data=data, headers={k.replace("_", "-"): v for k, v in headers.items()})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                return answer.status, answer.headers, answer.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.headers, error.read()
+
+    try:
+        assert ask("/cad/")[0] == 404 and json.loads(ask("/api/mechanical")[2])["web"] is False
+        (tmp_path / "web").mkdir()
+        (tmp_path / "web" / "index.html").write_text("<p>cad")
+        (tmp_path / "web" / "a.wasm").write_bytes(b"\0asm")
+        (tmp_path / "secret").write_text("no")
+        assert ask("/cad/")[2] == b"<p>cad" and json.loads(ask("/api/mechanical")[2])["web"] is True
+        status, headers, body = ask("/cad/a.wasm")
+        assert (status, headers["Content-Type"], body) == (200, "application/wasm", b"\0asm")
+        assert ask("/cad/a.wasm", If_None_Match=headers["ETag"])[0] == 304
+        assert ask("/cad/../secret")[0] == 404 and ask("/cad/%2e%2e/secret")[0] == 404
+
+        status, headers, _ = ask("/api/mechanical/file?name=Part+1.sc", b"design", If_Match="")
+        assert status == 200
+        assert ask("/api/mechanical/file?name=Part+1.sc")[2] == b"design"
+        assert ask("/api/mechanical/file?name=Part+1.sc", b"mine", If_Match='"old"')[0] == 409
+        assert ask("/api/mechanical/file?name=Part+1.sc", b"design 2", If_Match=headers["ETag"])[0] == 200
+        assert ask("/api/mechanical/file?name=Part+1.sc", b"x", Origin="http://evil.example")[0] == 403
+        assert ask("/api/mechanical/file?name=nothing.sc")[0] == 404
+    finally:
+        server.shutdown()
+        server.server_close()
