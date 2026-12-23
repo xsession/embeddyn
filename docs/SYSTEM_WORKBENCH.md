@@ -20,7 +20,7 @@ Found by reading the code (paths are in the [inventory](#appendix-where-things-a
 | Tools | Pins, Harness, HDL, Mechanical, UI, States, Debug probe each keep their own store; hand-over is one-way (a netlist export, a URL parameter, a module-global variable for the FPGA design) | A pin moved in the pin configurator does not reach the emulation until `bindings-from-pinplan` is run by hand |
 | Buses | CAN members in `instances.*.options.can`, the same nodes and PDOs again in `metadata.analyzer.canopen` | Two places to keep in step for every node |
 | Catalogs | At least six: `catalog.py`, `library/` (SQLite), `local/store.py` (SQLite), Lab parts, builder parts, devboards and the JSON part lists | A part added in one is missing in the others |
-| Runs | Lab `RunSession` (memory, last 4), Studio emulation sessions (SQLite), stored mechatronics runs; telemetry stored twice | No single history of "what ran, with which files, with what result" |
+| Runs | Lab runs (`gui/runs.py`: every run with project, file hashes, versions and signals; two can be compared), Studio emulation sessions (SQLite), runs of `embeddyn mechatronics run`; telemetry stored twice | The Lab has a history; the emulation sessions and the command line keep their own |
 | APIs | Lab: RPC-style POST, `{"error"}`; Studio: REST, `{"detail"}` with 422; pin configurator: Flask, mixed naming; CHSM: its own | Every client and agent learns four conventions |
 | Hardware in the loop | `hil/` has a protocol and a mock; nothing drives real hardware from a run | A subsystem cannot be swapped from emulated to real |
 

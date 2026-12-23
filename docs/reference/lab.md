@@ -35,7 +35,7 @@ the built-in mocks.
 │⌁ │ Electrical     │                                                      │ pins, transforms           │
 │▣ │ Mechanical …   │                                                      │                            │
 │▷ ├────────────────┴──────────────────────────────────────────────────────┴────────────────────────────┤
-│☰ │ Instruments │ Console │ Metrics │ Analyzer       ⟲ replay ───── time cursor ───── follow · CSV       │
+│☰ │ Instruments │ Console │ Metrics │ Runs │ Analyzer ⟲ replay ───── time cursor ───── follow · CSV       │
 │＋│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                              │
 │≣ │                                                                                                      │
 ├──┴──────────────────────────────────────────────────────────────────────────────────────────────────────┤
@@ -1230,6 +1230,7 @@ and a saved project behaves the same from the CLI.
 * **After a run:** drag the time cursor, or press **⟲ replay**, to scrub or replay the
   recording. Every instrument and the 3-D view follow the cursor. **CSV** downloads the run.
   **Metrics** shows the project's `metrics:` results.
+* **Runs** (dock tab): every run is kept, see [Run history](#run-history).
 * **Analyzer** (dock tab): decoded CAN/CANopen, BLE and 802.11 traffic of the run, with
   protocol toggles, a filter, one lane per sender, a field tree with a linked hex dump, and
   pcap export. Clicking a packet moves the time cursor there. Its **Changes** view shows
@@ -1251,6 +1252,30 @@ and a saved project behaves the same from the CLI.
   go down and displays show their frames on the top of the display. See
   [the exact 3-D board](../guides/pcb-files.md#the-exact-3-d-board): what makes it exact, where the KiCad models come
   from and their licence, limits.
+
+### Run history
+
+Every run of the Lab is kept, also one that was stopped or failed. The dock tab **Runs** lists those of the open project;
+**runs of every project** shows all.
+
+Click a run to compare it with the reference of its project (★), or with the run before it when there is none; the list at
+the top chooses another one. The comparison shows:
+
+- each signal of both runs: how far they are apart at most and when, on average (RMS), and when they first part by more
+  than 1 % of the range. The signal that differs most comes first; a click plots both;
+- the metrics side by side;
+- what changed in the project, in the files it uses (firmware, netlists and models, by their hash), in the versions, and in
+  the sliders and switches.
+
+The second run is read at the sample times of the first, only where both ran. It says so when a control was moved or a
+message was sent by hand during a run: such a run cannot be repeated exactly.
+
+**Show in the instruments** fills the oscilloscopes, meters and the 3-D view with a kept run. Events, such as serial text
+and bus frames, are not kept.
+
+The last 200 runs stay, up to 1 GB; older ones are removed by themselves. A run with a name or the star stays until you
+delete it. They are in `runs` of the Lab's data folder. `EMBEDDYN_RUNS_DIR` names another folder; `off` keeps nothing.
+`embeddyn mechatronics run` on the command line has a store of its own (`.embeddyn/runs`), which this tab does not show.
 
 ## Arduino bench
 

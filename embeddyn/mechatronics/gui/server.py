@@ -25,6 +25,7 @@ import yaml
 from . import bench, breadboard
 from .document import graph_from_raw, instance_ports, load_graph, project_from_graph, raw_from_graph, to_yaml
 from .parts import EXAMPLES, instantiate_part, part_library
+from .runs import RunHistory
 from .session import CaptureSession, RunSession
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -101,6 +102,7 @@ class LabState:
     def __init__(self, startup: Path | None = None) -> None:
         self.startup = startup
         self.sessions: dict[str, RunSession] = {}
+        self.history = RunHistory()                  # every run, kept on disk (runs.py)
         self.lock = threading.Lock()
         self.scan_images: set[str] = set()          # overlay pictures the Scan view may fetch
         self.boards: dict[str, Any] = {}             # board-photo reads kept for marking edits
@@ -235,7 +237,15 @@ class LabState:
             for key in finished[:-4]:
                 self.sessions.pop(key, None)
             self.sessions[session.id] = session
+        if self.history.place is not None:
+            session.history = self.history
         return session.start()
+
+    def runs(self) -> dict[str, Any]:
+        for session in list(self.sessions.values()):     # one that has just ended is still being written
+            if session.finished:
+                session.join(10)
+        return self.history.listing()
 
     def stop_all(self) -> None:
         for session in self.sessions.values():
@@ -555,6 +565,12 @@ def make_handler(state: LabState):
                     wav = state.session(query.get("session", "")).audio_wav(query.get("signal", ""),
                                                                             float(query.get("gain", 1.0)))
                     return self._send(200, wav, "audio/wav", {"Content-Disposition": 'attachment; filename="speaker.wav"'})
+                if url.path == "/api/runs":
+                    return self._json(state.runs())
+                if url.path == "/api/runs/csv":
+                    run = query.get("id", "")
+                    return self._send(200, state.history.csv(run).encode(), "text/csv",
+                                      {"Content-Disposition": f'attachment; filename="run-{run}.csv"'})
                 if url.path == "/api/csv":
                     session = state.session(query.get("session", ""))
                     return self._send(200, session.csv().encode(), "text/csv",
@@ -1584,6 +1600,20 @@ def make_handler(state: LabState):
                                  speed=float(body.get("speed") or 1.0), duration=body.get("duration"))
             state.new_session(session)
             return session.info()
+
+        def _post_runs(self, body: dict[str, Any]) -> dict[str, Any]:
+            history, do = state.history, body.get("do")
+            if do == "compare":
+                return history.compare(str(body["a"]), str(body["b"]))
+            if do == "curves":
+                return history.curves(str(body["a"]), str(body["b"]), str(body["signal"]))
+            if do == "rows":
+                return history.table(str(body["id"]))
+            if do == "change":
+                return history.change(str(body["id"]), **{k: body[k] for k in ("name", "note", "reference") if k in body})
+            if do == "delete":
+                return history.delete(str(body["id"]))
+            raise ValueError(f"unknown action {do!r}")
 
         def _post_control(self, body: dict[str, Any]) -> dict[str, Any]:
             session = state.session(str(body["session"]))

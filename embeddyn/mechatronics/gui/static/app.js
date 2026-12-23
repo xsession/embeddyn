@@ -12,6 +12,7 @@ import { editComponent } from './components.js';
 import { designFolder, designRows } from './libraries.js';
 import { askSure, askText, pickPath } from './browse.js';
 import { installSelects } from './selects.js';
+import { open as openRuns } from './runs.js';
 import { check as designCheck, gate as designGate } from './drc.js';
 
 installSelects();
@@ -22,7 +23,7 @@ let frameDirty = true;
 let replayTimer = null;
 const WINDOW_LABELS = { schematic: 'Schematic', scene: '3-D model', analysis: 'Analysis' };
 const popouts = new Map();
-const DOCK_PAGES = ['instruments', 'console', 'drc', 'metrics', 'analyzer'];
+const DOCK_PAGES = ['instruments', 'console', 'drc', 'metrics', 'runs', 'analyzer'];
 
 function openWindow(view) {
   const existing = popouts.get(view);
@@ -300,6 +301,7 @@ function openStream(session) {
     api(`session?session=${session}`).then((info) => {
       setStatus(info);
       log(`run ${info.status}: ${data.length} rows, ${info.wall_seconds} s wall time`, info.status === 'error' ? 'err' : 'ok');
+      emit('run-ended', session);
     }).catch(() => {});
   });
   stream.onerror = () => { if (stream && stream.readyState === EventSource.CLOSED) stream = null; };
@@ -374,6 +376,8 @@ function showDock(name) {
   document.querySelectorAll('#dock-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.dock === name));
   for (const page of DOCK_PAGES) $('dock-' + page).classList.toggle('hidden', page !== name);
   setAnalyzer(name === 'analyzer');
+  if (name === 'runs') openRuns();
+  if (name === 'instruments') emit('frame');            // their screens had no size while they were hidden
   if (name === 'console') $('console-badge').classList.add('hidden'), ($('console-badge').textContent = '0');
 }
 

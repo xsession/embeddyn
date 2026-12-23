@@ -6,6 +6,8 @@ import os
 # A Lab started by a test must not launch the real workspace tools (node servers); the tests that check autostart
 # call it themselves with fakes.
 os.environ.setdefault("EMBEDDYN_AUTOSTART_SERVICES", "0")
+# Runs of a test's Lab must not go into the run history of the person who tests.
+os.environ.setdefault("EMBEDDYN_RUNS_DIR", "off")
 
 # Tests gate on RENODE_BIN; when it is unset, point it at the embeddyn Renode
 # fork built in externals/renode (stock Renode lacks the custom platform files

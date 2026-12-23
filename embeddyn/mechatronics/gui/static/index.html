@@ -251,6 +251,7 @@
       <button data-dock="console">Console <span id="console-badge" class="badge hidden">0</span></button>
       <button data-dock="drc" title="Design rule check: connections and collisions">DRC <span id="drc-badge" class="badge hidden">0</span></button>
       <button data-dock="metrics">Metrics</button>
+      <button data-dock="runs" title="Every run is kept: compare two of them">Runs</button>
       <button data-dock="analyzer" title="Decoded CAN/CANopen, BLE and Wi-Fi traffic">Analyzer</button>
     </nav>
     <div class="timeline">
@@ -266,6 +267,7 @@
   <div id="dock-console" class="dock-page hidden"><pre id="console"></pre></div>
   <div id="dock-drc" class="dock-page hidden"></div>
   <div id="dock-metrics" class="dock-page hidden"><div id="metrics"></div></div>
+  <div id="dock-runs" class="dock-page hidden"></div>
   <div id="dock-analyzer" class="dock-page hidden">
     <div id="an-bar">
       <span class="an-modes"><button id="an-mode-list" class="active" title="Packet list, field tree and bytes">Packets</button><button id="an-mode-diff" title="One row per message; changed bytes highlighted (reverse engineering)">Changes</button></span>

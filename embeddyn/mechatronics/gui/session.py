@@ -42,6 +42,7 @@ class RunSession:
         self._resume.set()
         self._stop = threading.Event()
         self._orchestrator = None
+        self.history = None                            # keeps the run when it has ended (runs.py)
         self._sound = None
         self._watches: dict[int, tuple] = {}
         self._watch_count = 0
@@ -256,7 +257,12 @@ class RunSession:
         from ..factory import build_adapters
         from ..orchestrator import CoSimulationOrchestrator
         started = time.monotonic()
-        generator = None
+        generator = begun = None
+        if self.history is not None:
+            try:
+                begun = self.history.begin(self)
+            except Exception as error:       # noqa: BLE001 - the run matters more than its record
+                self.log.append(f"this run is not kept: {error}")
         try:
             project = project_from_graph(self.graph)
             if self.duration:
@@ -323,6 +329,11 @@ class RunSession:
                     pass
             self.wall_seconds = time.monotonic() - started
             self.log.append(f"{self.status} after {self.wall_seconds:.2f} s wall time")
+            if begun is not None:
+                try:
+                    self.history.keep(self, begun)
+                except Exception as error:   # noqa: BLE001 - a full disk must not hide the result
+                    self.log.append(f"this run is not kept: {error}")
 
     def csv(self) -> str:
         lines = [",".join(["time", *self.names])]
