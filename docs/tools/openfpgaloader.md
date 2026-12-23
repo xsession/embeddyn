@@ -122,7 +122,7 @@ the tool's tables.
 
 Programming is three steps on one page: programmer, bitstream, operation.
 
-- **Programmer.** **Find connected programmers** lists the USB probes, picks the likely cable profile of each and
+- **Programmer.** **Find connected** lists the USB probes, picks the likely cable profile of each and
   asks each one which FPGA it sees with `--detect` (a read-only JTAG IDCODE scan). When one programmer answers, the
   form gets its cable or board, its serial (else bus:device), the chain index, and `--fpga-part` when the boards
   with that FPGA agree on one. The probe's card then offers only the boards that carry the detected FPGA.

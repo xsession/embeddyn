@@ -414,3 +414,16 @@ def test_bus_activity_counts_frames_rate_and_damage():
     session.events.append({"topic": "can", "time_seconds": 0.5, "payload": {"proto": "can", "error": "bit error"}})
     again = _bus_activity(session)["topics"]                 # incremental: only the new event is read
     assert again["can"]["frames"] == 202 and again["can"]["errors"] == 1 and again["can"]["rate_hz"] == 10.0
+
+
+def test_theme_and_settings_buttons_of_the_top_bar() -> None:
+    """The theme is set before the stylesheets load (no flash of the other theme); the buttons and the light colours exist."""
+    static = Path(__file__).resolve().parents[2] / "embeddyn" / "mechatronics" / "gui" / "static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    assert html.index('<script src="/theme.js"></script>') < html.index('<link rel="stylesheet"')
+    assert 'id="btn-theme"' in html and 'id="btn-settings"' in html
+    assert html.index('id="project-name"') < html.index('id="btn-theme"') < html.index('id="btn-settings"') < html.index("</header>")
+    assert ":root[data-theme=light]" in (static / "style.css").read_text(encoding="utf-8")
+    assert "embeddynLabTheme" in (static / "theme.js").read_text(encoding="utf-8")
+    script = (static / "studio.js").read_text(encoding="utf-8")
+    assert "installThemeButton" in script and "showWorkspace('settings')" in script

@@ -98,8 +98,10 @@ function render() {
     h('div', { class: 'ls-head' }, h('h2', {}, 'Lab settings'),
       h('button', { id: 'ls-save', class: 'primary', disabled: !Object.keys(edits).length, onclick: save }, 'Save settings')),
     h('p', { class: 'note' }, 'Kept in ', h('code', {}, info.file), '. Empty means the default. Folders and tools apply to what starts next; a tool or service already running keeps what it had.'),
-    ...groups.map((group) => h('section', { class: 'ls-group' }, h('h3', {}, group),
-      ...info.fields.filter((f) => f.group === group).map(row))));
+    h('div', { class: 'ls-groups' }, ...groups.map((group) => {
+      const fields = info.fields.filter((f) => f.group === group);
+      return h('section', { class: fields.length > 8 ? 'ls-group long' : 'ls-group' }, h('h3', {}, group), ...fields.map(row));
+    })));
 }
 
 document.addEventListener('keydown', (e) => {

@@ -1,7 +1,7 @@
 // embeddyn Lab: the Studio workspaces (Monitor, RF / EMC, Firmware RE, Emulation, Catalog, Logs, Settings) and the
 // workspace shell (activity bar, status bar). The workspace code comes from the Local Studio (embeddyn.local); its API
 // is served by the Lab under /api/studio (see gui/studio.py).
-import { detachedWs, formatValue, state as lab, toast } from './store.js';
+import { detachedWs, formatValue, labTheme, setTheme, state as lab, toast } from './store.js';
 import * as monitor from './monitor.js';
 import * as watch from './watch.js';
 import { sc as scan } from './scan.js';
@@ -213,7 +213,30 @@ async function loadRFCapabilities() {
   }
 }
 
+/** The theme button of the top bar. The choice is kept in the browser (theme.js applies it before the page is drawn),
+ *  the framed tools follow it (setTheme), and so do the Lab's other windows. */
+function installThemeButton() {
+  const button = $('#btn-theme');
+  const show = () => { button.title = labTheme() === 'light' ? 'Dark theme' : 'Light theme'; button.setAttribute('aria-pressed', String(labTheme() === 'light')); };
+  const apply = (theme) => { setTheme(theme); show(); window.dispatchEvent(new Event('resize')); };   // plots are drawn again in the new colours
+  button.addEventListener('click', () => {
+    const theme = labTheme() === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('embeddynLabTheme', theme); } catch { /* a private window: for this visit only */ }
+    apply(theme);
+  });
+  window.addEventListener('storage', (e) => { if (e.key === 'embeddynLabTheme' && (e.newValue === 'light' || e.newValue === 'dark') && e.newValue !== labTheme()) apply(e.newValue); });
+  show();
+}
+
 function installRFEvents() {
+  const part = (name) => {
+    $('#rf').dataset.part = name;
+    for (const b of document.querySelectorAll('#rfParts button')) { b.classList.toggle('active', b.dataset.part === name); b.setAttribute('aria-selected', String(b.dataset.part === name)); }
+    try { localStorage.setItem('embeddynRfPart', name); } catch { /* private window */ }
+    window.dispatchEvent(new Event('resize'));       // a plot that was hidden had no size to be drawn at
+  };
+  $('#rfParts').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) part(b.dataset.part); });
+  { const last = localStorage.getItem('embeddynRfPart'); part(['match', 'noise', 'patch'].includes(last) ? last : 'match'); }
   $('#rfStoreAsset').addEventListener('click', storeRFAsset);
   $('#rfAnalyzeTouchstone').addEventListener('click', analyzeRFTouchstone);
   $('#rfPatchSeed').addEventListener('click', generateRFPatchSeed);
@@ -526,7 +549,7 @@ function renderRFDashboard() {
     ['◇', 'Construction confidence', construction],
   ];
   $('#rfOverviewStats').innerHTML = cards.map(([icon, title, assessment]) => `
-    <article class="rf-kpi-card ${rfStatusClass(assessment.level)}"><span class="rf-kpi-icon">${icon}</span><div><small>${escapeHtml(title)}</small><strong>${escapeHtml(assessment.label)}</strong><p>${escapeHtml(assessment.detail)}</p></div></article>`).join('');
+    <article class="rf-kpi-card ${rfStatusClass(assessment.level)}" title="${escapeHtml(assessment.detail)}"><span class="rf-kpi-icon">${icon}</span><div><small>${escapeHtml(title)}</small><strong>${escapeHtml(assessment.label)}</strong><p>${escapeHtml(assessment.detail)}</p></div></article>`).join('');
 
   rfSetBadge('#rfMatchBadge', match.label, match.level);
   rfSetBadge('#rfNoiseBadge', noise.label, noise.level);
@@ -551,12 +574,6 @@ function renderRFDashboard() {
     ['3', noise.level, noise.label, noiseText],
     ['4', sourceInfo.level, sourceInfo.title, sourceInfo.detail],
   ].map(([number, level, title, detail]) => `<div class="rf-guidance-item ${rfStatusClass(level)}"><span>${number}</span><div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(detail)}</p></div></div>`).join('');
-
-  const setFlow = (selector, level) => { const el = $(selector); if (el) el.className = `rf-workflow-step ${rfStatusClass(level)}`; };
-  setFlow('#rfFlowConstruction', state.rfPatch ? construction.level : 'neutral');
-  setFlow('#rfFlowMatch', state.rfTouchstone ? (match.level === 'danger' ? 'danger' : resonance.level) : 'neutral');
-  setFlow('#rfFlowNoise', state.rfNoise ? noise.level : 'neutral');
-  setFlow('#rfFlowDecision', state.rfPatch && state.rfTouchstone && state.rfNoise ? overall : 'neutral');
 }
 
 function rfSystemRisk(node) {
@@ -1624,6 +1641,8 @@ function bootstrap() {
     const index = event.key === '0' ? 9 : Number(event.key) - 1;     // Alt+1 … Alt+9, Alt+0
     if (/^[0-9]$/.test(event.key) && index >= 0 && index < WORKSPACES.length) { event.preventDefault(); showWorkspace(WORKSPACES[index]); }
   });
+  installThemeButton();
+  $('#btn-settings').addEventListener('click', () => showWorkspace('settings'));
   installMonitorEvents();
   installRFEvents();
   installFirmwareEvents();

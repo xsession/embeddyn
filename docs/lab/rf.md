@@ -81,7 +81,7 @@ A value with **⇄** beside it can become a variable with a slider. The shipped 
 
 | Area | What it does |
 |---|---|
-| Status cards and the four steps | Construction → Match → Noise → Decision: what is still waiting for data |
+| **Match**, **Noise and EMC**, **Patch antenna** | the three parts of the mode, one on screen at a time: its inputs on the left, its plots in the rest. Each tab carries its verdict, and the four cards beside them (target match, resonance, EMI headroom, construction) stay in view |
 | **Patch / PCB stack-up** | **Calculate seed** gives a starting patch geometry from εr and thickness; **Export openEMS model**; **Apply S11 length correction** |
 | **S-parameter measurement / simulation** | **RF file** + **Store locally**, then **Analyze S11** against **Target (MHz)** and **Return loss target (dB)**: S11 plot and Smith chart |
 | **Spectral risk** | **FFT asset** or **FFT session** (a telemetry channel of a session), **Measured spectrum** (a trace of an analyzer), **Limit line**, **Correction (dB)**, **Custom limit mask JSON** |

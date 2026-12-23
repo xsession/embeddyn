@@ -63,11 +63,19 @@ def test_rf_cockpit_styles_are_responsive_and_status_driven() -> None:
     for selector in (
         ".rf-overview-grid",
         ".rf-construction-layout",
-        ".rf-analysis-grid",
+        ".rf-page",
+        ".rf-inputs",
         ".rf-chart-grid",
         ".rf-status-badge.good",
         ".rf-status-badge.warning",
         ".rf-status-badge.danger",
     ):
         assert selector in css
-    assert "@media (max-width: 1300px) { .rf-analysis-grid, .rf-construction-layout, .rf-chart-grid { grid-template-columns: 1fr; } }" in css
+    assert "@media (max-width: 1100px) { .rf-page {" in css
+
+
+def test_each_part_of_the_page_has_a_tab_and_its_own_inputs() -> None:
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    for part in ("match", "noise", "patch"):
+        assert f'<button data-part="{part}" role="tab"' in html
+        assert f'<div class="rf-page" data-part="{part}">' in html

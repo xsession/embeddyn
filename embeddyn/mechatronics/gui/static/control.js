@@ -44,7 +44,7 @@ function newDoc() {
 // -- the side panel -----------------------------------------------------------------------------------------------------
 const num = (get, set, props = {}) => h('input', { type: 'number', step: 'any', value: get() ?? '', ...props,
   oninput: (e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (e.target.value === '' || Number.isFinite(v)) { set(v); changed(); } } });
-const row = (label, input, unit = '', title = '') => h('label', { class: 'ct-row', title }, h('span', {}, label), input, h('small', {}, unit));
+const row = (label, input, unit = '', title = '') => h('label', { class: 'ct-row', title: title || label }, h('span', {}, label), input, h('small', {}, unit));
 const group = (text) => h('div', { class: 'bd-group' }, text);
 const note = (text) => h('div', { class: 'ct-note' }, text);
 const select = (options, value, set, props = {}) => h('select', { ...props, onchange: (e) => { set(e.target.value); changed(true); } },

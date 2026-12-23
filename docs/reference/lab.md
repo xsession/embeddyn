@@ -49,7 +49,8 @@ the others (HDL, Debug probe, FPGA loader, Harness, Mechanical, States, UI, LEDs
 Each workspace also has an introduction of its own: [The Lab, tab by tab](../lab/index.md). Every sidebar
 can be resized (drag its inner edge) and folded to a thin strip (the ‹ › button on that edge, or a double-click on
 it); the bottom dock folds to its tab row. Sizes and folds are kept per panel in the browser. The status bar shows the run, the tools
-the Emulation workspace finds, the component catalog and the Studio data folder. The theme is dark, flat and dense
+the Emulation workspace finds, the component catalog and the Studio data folder. At the right end of the top bar, the **sun / moon** button switches between the dark and the light theme (kept in the
+browser; the framed tools and the Lab's other windows follow; plot areas stay dark) and the **gear** opens Settings. The theme is dark by default, flat and dense
 (12 px text, monospace for values, one amber accent for focus and selection), for long sessions at a workstation.
 
 Use **Windows** in the Lab toolbar to open **Schematic**, **3-D model**, or

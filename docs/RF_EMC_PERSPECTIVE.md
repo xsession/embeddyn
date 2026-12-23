@@ -60,7 +60,7 @@ embeddyn studio run
 
 The RF perspective is intentionally organized for fast visual diagnosis rather than forcing the engineer to correlate unrelated tables. The top of the workspace now provides:
 
-- a four-step **Construction → Match → Noise → Decision** workflow strip;
+- three parts, one on screen at a time: **Match**, **Noise and EMC** and **Patch antenna**, each tab with its verdict;
 - status cards for target match, resonance placement, EMI headroom and construction confidence;
 - a scale-proportional top view of the rectangular patch plus an RF stack-up cross-section, feed location, keepout/margin and resonant-current-path cue;
 - a heuristic system-context list that highlights loaded project nodes likely to deserve RF attention, such as clocks, PWM/switching power, motors and fast digital buses;
@@ -73,7 +73,7 @@ If stack-up, target, matching assumptions or the EMI mask are edited after analy
 
 ![RF / EMC engineering cockpit](images/rf-emc-cockpit.png)
 
-The detailed antenna and noise controls remain collapsible underneath the visual overview, keeping the common interpretation path dense while preserving full engineering inputs.
+Each part fits one screen: its inputs stand in a column on the left and its plots take the rest of the window, so nothing has to be scrolled to between entering a value and reading the result.
 
 ### Antenna workflow
 
