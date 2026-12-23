@@ -1,3 +1,4 @@
 # shell scripts must keep LF, also in a Windows checkout
 *.sh text eol=lf
 tools/renode/windows-portable.patch text eol=lf
+externals/ngspice/** -text

@@ -283,4 +283,9 @@ def build_adapters(project: MechatronicProject, mock: bool = False, isolate: boo
             timeout = float(cfg.options.get("worker_timeout", 30.0))
             isolated[name] = ProcessAdapterProxy(worker_spec(project, cfg, adapter), timeout_seconds=timeout)
         return isolated
+    # libngspice holds one circuit per process: the first stays here, every further one gets a process of its own
+    for name in [name for name, adapter in adapters.items() if isinstance(adapter, NgspiceSharedAdapter)][1:]:
+        from .runtime import ProcessAdapterProxy
+        adapters[name] = ProcessAdapterProxy(worker_spec(project, configs[name], adapters[name]),
+                                             timeout_seconds=float(configs[name].options.get("worker_timeout", 30.0)))
     return adapters

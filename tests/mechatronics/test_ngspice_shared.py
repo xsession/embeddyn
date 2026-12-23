@@ -251,3 +251,32 @@ def test_mosfet_bridge_dead_time_prevents_shoot_through():
     last = late[-1]
     motor = last["electrical.motor_voltage"] * last["electrical.motor_current"]
     assert last["electrical.input_power"] == pytest.approx(motor + last["electrical.bridge_loss"], rel=0.05)
+
+
+def test_the_copy_in_the_checkout_is_the_one_its_checksum_names():
+    import hashlib
+    folder = Path(__file__).resolve().parents[2] / "externals" / "ngspice" / "linux-x86_64"
+    digest, name = (folder / "SHA256SUMS").read_text().split()
+    assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest
+
+
+def test_the_copy_in_the_checkout_comes_last(monkeypatch, tmp_path):
+    from embeddyn.mechatronics.adapters import ngspice_shared
+    copy = tmp_path / "libngspice.so.0"
+    copy.write_text("")
+    monkeypatch.delenv("NGSPICE_LIBRARY", raising=False)
+    monkeypatch.delenv("NGSPICE_HOME", raising=False)
+    monkeypatch.setattr(ngspice_shared, "bundled_library", lambda: copy)
+    monkeypatch.setattr(ngspice_shared, "_windows_candidates", lambda: [])
+    monkeypatch.setattr(ngspice_shared.shutil, "which", lambda name: None)
+    monkeypatch.setattr(ngspice_shared.ctypes.util, "find_library", lambda name: None)
+    assert ngspice_shared.find_library() == str(copy)
+    monkeypatch.setattr(ngspice_shared.ctypes.util, "find_library", lambda name: "libngspice.so.0")
+    assert ngspice_shared.find_library() == "libngspice.so.0"
+
+
+def test_an_older_linux_passes_the_copy_over(monkeypatch):
+    from embeddyn.mechatronics.adapters import ngspice_shared
+    monkeypatch.setattr(ngspice_shared.sys, "platform", "linux")
+    monkeypatch.setattr(ngspice_shared.os, "confstr", lambda name: "glibc 2.35", raising=False)
+    assert ngspice_shared.bundled_library() is None

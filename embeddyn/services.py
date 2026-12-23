@@ -395,11 +395,31 @@ def apply_env() -> dict[str, str]:
         if variable not in os.environ:
             os.environ[variable] = value
             _provided[variable] = value
+    _find_renode()
     paths = os.environ.get("PATH", "").split(os.pathsep)
     extra = [f for f in folders if f not in paths]
     if extra:
         os.environ["PATH"] = os.pathsep.join([*filter(None, paths), *extra])
     return dict(_provided)
+
+
+def _find_renode() -> None:
+    """RENODE_BIN for whoever reads it (the run adapter, Emulation sessions, the Lab's own check): the fork built in this
+    checkout (tools/renode/build-embeddyn.sh), or the computer's Renode. ``run.sh`` used to be the only one to look, so a
+    Lab started any other way had no Renode although it was there. A variable that names a missing file counts as unset;
+    EMBEDDYN_RENODE=0 leaves it alone."""
+    if os.environ.get("EMBEDDYN_RENODE", "1").strip() == "0":
+        return
+    current = os.environ.get("RENODE_BIN")
+    if current and (Path(current).expanduser().is_file() or shutil.which(current)):
+        return
+    try:
+        from embeddyn.mechatronics.devboards import renode_executable
+    except ImportError:                                     # a slim installation without the boards
+        return
+    found = renode_executable()
+    if found:
+        os.environ["RENODE_BIN"] = _provided["RENODE_BIN"] = found
 
 
 def provided() -> dict[str, str]:

@@ -33,6 +33,7 @@ import math
 import os
 import re
 import shutil
+import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -106,13 +107,34 @@ def _windows_candidates() -> list[Path]:
     return candidates
 
 
+def bundled_library() -> Path | None:
+    """The copy in the checkout (externals/ngspice), where this computer can load it."""
+    import platform
+    if sys.platform != "linux" or platform.machine().lower() not in {"x86_64", "amd64"}:
+        return None
+    try:                                                     # it is built against glibc 2.38
+        name, version = str(os.confstr("CS_GNU_LIBC_VERSION")).split()
+        if name != "glibc" or tuple(int(n) for n in version.split(".")[:2]) < (2, 38):
+            return None
+    except (ValueError, OSError, AttributeError):
+        return None
+    path = Path(__file__).resolve().parents[3] / "externals" / "ngspice" / "linux-x86_64" / "libngspice.so.0"
+    return path if path.is_file() else None
+
+
 def find_library(explicit: str | os.PathLike[str] | None = None) -> str:
-    """Locate libngspice: explicit path, $NGSPICE_LIBRARY, then the system and per-user installs."""
+    """Locate libngspice: explicit path, $NGSPICE_LIBRARY, the system and per-user installs, then the copy in the checkout."""
     for candidate in (explicit, os.environ.get("NGSPICE_LIBRARY")):
         if candidate:
             found = _as_library_file(candidate)
             if found is None:
                 raise NgspiceError(f"libngspice not found at {candidate}")
+            return str(found)
+    home = os.environ.get("NGSPICE_HOME")                    # Settings, Tools: the folder ngspice was unpacked in
+    if home and os.name != "nt" and Path(home).expanduser().is_dir():
+        found = next((p for pattern in ("libngspice*", "lib*/libngspice*", "lib/*/libngspice*", "usr/lib*/libngspice*", "usr/lib/*/libngspice*")
+                      for p in sorted(Path(home).expanduser().glob(pattern)) if p.is_file()), None)
+        if found:
             return str(found)
     for name in ("ngspice", "libngspice-0", "libngspice"):
         found = ctypes.util.find_library(name)
@@ -126,8 +148,11 @@ def find_library(explicit: str | os.PathLike[str] | None = None) -> str:
         for candidate in _windows_candidates():
             if candidate.is_file():
                 return str(candidate)
+    bundled = bundled_library()
+    if bundled:
+        return str(bundled)
     raise NgspiceError("libngspice not found: install libngspice0 (Debian/Ubuntu), let starter-electron.bat fetch "
-                       "the Windows shared library, or set NGSPICE_LIBRARY")
+                       "the Windows shared library, or choose its folder in Settings, Tools, ngspice folder")
 
 
 def _load_library(path: str) -> ctypes.CDLL:
