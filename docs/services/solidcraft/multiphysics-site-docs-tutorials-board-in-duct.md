@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/solidcraft/docs/multiphysics-site/docs/tutorials/board-in-duct.md. Do not edit here. -->
 !!! info "This page belongs to SolidCraft CAD"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/multiphysics-site/docs/tutorials/board-in-duct.md`](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/tutorials/board-in-duct.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/multiphysics-site/docs/tutorials/board-in-duct.md`](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/tutorials/board-in-duct.md). To change it, change it there.
 
 
 You will draw a small duct with a board inside it, make a study of the model, give it air and
@@ -25,7 +25,7 @@ lowest corner):
 | C1, C2, R1 | 3 × 1.6 × 1.6 (R1: 0.8 high) | on the board |
 
 Name each body as in the table (the names are reference designators, which
-[tutorial 5](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/tutorials/imported-assemblies.md) uses).
+[tutorial 5](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/tutorials/imported-assemblies.md) uses).
 
 !!! note "Why the parts are at least 4 mm tall"
     The study's grid has 4 mm cells. A part thinner than a cell holds no cell centre and is
@@ -102,7 +102,7 @@ grid is made finer, they can come back.
 
 !!! note "What happens without this step"
     With heat on, the passives are **lumped**: each one's power goes into the cells it lies in
-    and its temperature is read there (see [partial cells](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/theory/design-to-case.md#partial-cells)).
+    and its temperature is read there (see [partial cells](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/theory/design-to-case.md#partial-cells)).
     That keeps their power in the study, but a 1 mm part's temperature is then that of a 4 mm
     cell of air and board around it. Leaving them out says plainly that they are not modelled.
 
@@ -124,4 +124,4 @@ it is only in this session's history. The example's run at 1.0 m/s took about tw
     `multiphysics.run.start {"id": "…"}`, then `multiphysics.run.status {}` until the job
     says `succeeded`, then `multiphysics.run.keep {"job_id": "…"}`.
 
-Save the design. Next, [read the results](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/tutorials/reading-results.md).
+Save the design. Next, [read the results](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/tutorials/reading-results.md).

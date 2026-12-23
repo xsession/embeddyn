@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/solidcraft/docs/README.md. Do not edit here. -->
 !!! info "This page belongs to SolidCraft CAD"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/README.md`](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/README.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/README.md`](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/README.md). To change it, change it there.
 
 
 SolidCraft is an open-source parametric 3-D CAD program written in Rust. You draw sketches,
@@ -29,11 +29,11 @@ ones a user needs in reading order.
 - **One command set** behind everything: the desktop app, the browser app, the headless
   `solidcraft-cli`, JSON scripts, the control channel and the MCP server for AI agents.
 
-The full list is in [capabilities.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/capabilities.md) and [features.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/features.md).
+The full list is in [capabilities.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/capabilities.md) and [features.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/features.md).
 
 ## Install and start
 
-Installers for Windows, macOS and Linux are listed in [downloads.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/downloads.md). To build
+Installers for Windows, macOS and Linux are listed in [downloads.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/downloads.md). To build
 from source you need [rustup](https://rustup.rs/). The repository pins Rust 1.99.1 in
 `rust-toolchain.toml`, and rustup installs it the first time you run `cargo` here. The oldest
 Rust the code builds on is 1.95. You also need the usual linker and GUI development libraries
@@ -59,7 +59,7 @@ SolidCraft opens no network port unless you ask. The control channel is off by d
 `solidcraft --control PORT` opens it on `127.0.0.1` for one run.
 
 More build options (Windows cross-build, browser build, the manual) are in
-[building.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/building.md).
+[building.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/building.md).
 
 ## Read in this order
 
@@ -68,18 +68,18 @@ More build options (Windows cross-build, browser build, the manual) are in
 | 1 | [Quick start](quick-start.md) | build it, open the sample, make a bracket from a script, look at a finished airflow study |
 | 2 | [Getting started](book-src-guide-getting-started.md) | installing on each system, the start page, the web app, the command line |
 | 3 | [A tour of the window](book-src-guide-ui-tour.md) | every area of the screen and what it is for |
-| 4 | [How a design is built](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/design-approach.md) | sketch, feature, timeline, body, component: the ideas behind the tools |
+| 4 | [How a design is built](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/design-approach.md) | sketch, feature, timeline, body, component: the ideas behind the tools |
 | 5 | [Sketching and constraints](book-src-guide-sketching.md) | your first sketch, step by step |
-| 6 | [Solid features](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/features.md) | turning the sketch into a solid part |
-| 7 | [Parameters and expressions](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/parameters.md) | named dimensions that drive the model |
-| 8 | [Components and joints](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/assemblies.md) | assemblies and mechanisms |
-| 9 | [Import and export](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/files.md) | every file format, saving, designs in Git |
+| 6 | [Solid features](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/features.md) | turning the sketch into a solid part |
+| 7 | [Parameters and expressions](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/parameters.md) | named dimensions that drive the model |
+| 8 | [Components and joints](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/assemblies.md) | assemblies and mechanisms |
+| 9 | [Import and export](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/files.md) | every file format, saving, designs in Git |
 | 10 | [Multiphysics: getting started](multiphysics-site-docs-getting-started.md) | the solver companion and the workspace |
-| 11 | [Multiphysics tutorials](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/tutorials/index.md) | one example from an empty design to a report |
+| 11 | [Multiphysics tutorials](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/tutorials/index.md) | one example from an empty design to a report |
 
-Also useful: [sheet metal](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/sheet-metal.md),
-[keyboard shortcuts](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/shortcuts.md) and the
-[glossary](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/reference/glossary.md).
+Also useful: [sheet metal](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/sheet-metal.md),
+[keyboard shortcuts](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/shortcuts.md) and the
+[glossary](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/reference/glossary.md).
 
 The pages under `book/` are the user manual. `cargo xtask book` builds it with pictures and a
 generated command reference (it needs `mdbook`). The pages under `multiphysics-site/` are a
@@ -90,9 +90,9 @@ MkDocs site: run `mkdocs serve` in that folder.
 | Workspace | What it is for |
 |---|---|
 | Design | sketches, solid features, components and joints: where a part is modelled |
-| Drawing | 2-D sheets with views, dimensions and tolerances; see [drawing-workspace-ui.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/drawing-workspace-ui.md) |
-| Render | pictures of the design with materials and lighting; see [render-workspace.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/render-workspace.md) |
-| Multiphysics | studies of the design: airflow, heat, dust, sound, light, vibration; see [multiphysics-workspace.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-workspace.md) |
+| Drawing | 2-D sheets with views, dimensions and tolerances; see [drawing-workspace-ui.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/drawing-workspace-ui.md) |
+| Render | pictures of the design with materials and lighting; see [render-workspace.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/render-workspace.md) |
+| Multiphysics | studies of the design: airflow, heat, dust, sound, light, vibration; see [multiphysics-workspace.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-workspace.md) |
 
 The [tour of the window](book-src-guide-ui-tour.md) describes the screen itself.
 
@@ -125,24 +125,24 @@ The source of truth is the usage text in `apps/solidcraft-cli/src/lib.rs`.
 
 | File | What it is | Page |
 |---|---|---|
-| `.sc` | a SolidCraft design (`.solidcraft` files from earlier releases still open) | [design-container.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/design-container.md) |
-| `.json` command script | a list of commands that `solidcraft-cli run` replays | [scripts.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/scripts.md) |
-| STEP | exact geometry in and out | [step-import.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/step-import.md) |
-| KiCad board | a circuit board brought in as bodies | [kicad-import.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/kicad-import.md) |
-| URDF, SDF, MJCF | a mechanism for a robot simulator | [urdf.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/urdf.md), [sdf.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/sdf.md), [mjcf.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/mjcf.md) |
-| DXF | 2-D views and profiles | [view-dxf.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/view-dxf.md), [formats/dxf-profiles.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/formats/dxf-profiles.md) |
-| exchange snapshot | JSON for analysis tools: a mesh per body with named faces | [formats/exchange-snapshot.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/formats/exchange-snapshot.md) |
+| `.sc` | a SolidCraft design (`.solidcraft` files from earlier releases still open) | [design-container.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/design-container.md) |
+| `.json` command script | a list of commands that `solidcraft-cli run` replays | [scripts.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/scripts.md) |
+| STEP | exact geometry in and out | [step-import.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/step-import.md) |
+| KiCad board | a circuit board brought in as bodies | [kicad-import.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/kicad-import.md) |
+| URDF, SDF, MJCF | a mechanism for a robot simulator | [urdf.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/urdf.md), [sdf.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/sdf.md), [mjcf.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/mjcf.md) |
+| DXF | 2-D views and profiles | [view-dxf.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/view-dxf.md), [formats/dxf-profiles.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/formats/dxf-profiles.md) |
+| exchange snapshot | JSON for analysis tools: a mesh per body with named faces | [formats/exchange-snapshot.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/formats/exchange-snapshot.md) |
 
 ### Driving it from a program
 
 | Way | For | Page |
 |---|---|---|
-| command scripts | repeatable builds without a window | [scripts.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/scripts.md) |
-| control channel | JSON lines to the running app on `127.0.0.1`, with a token made at each start | [control-protocol.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/control-protocol.md) |
-| MCP server | AI agents | [mcp.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/mcp.md) |
-| Python client | typed calls from Python | [python-api.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/python-api.md) |
-| browser API | the web app, from the page's own JavaScript | [browser-api.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/browser-api.md) |
-| plugins | separately distributed WebAssembly components | [plugin-runtime.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/plugin-runtime.md) |
+| command scripts | repeatable builds without a window | [scripts.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/scripts.md) |
+| control channel | JSON lines to the running app on `127.0.0.1`, with a token made at each start | [control-protocol.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/control-protocol.md) |
+| MCP server | AI agents | [mcp.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/mcp.md) |
+| Python client | typed calls from Python | [python-api.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/python-api.md) |
+| browser API | the web app, from the page's own JavaScript | [browser-api.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/browser-api.md) |
+| plugins | separately distributed WebAssembly components | [plugin-runtime.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/plugin-runtime.md) |
 
 ### Environment variables
 
@@ -155,10 +155,10 @@ The source of truth is the usage text in `apps/solidcraft-cli/src/lib.rs`.
 ## When something goes wrong
 
 - The app does not start, the window misbehaves, a design does not open:
-  [Troubleshooting](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/troubleshooting.md).
+  [Troubleshooting](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/troubleshooting.md).
 - A Multiphysics run does not start or fails:
   [Multiphysics troubleshooting](multiphysics-site-docs-troubleshooting.md).
-- A script stops at a step: [scripts.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/scripts.md#a-step-that-fails).
+- A script stops at a step: [scripts.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/scripts.md#a-step-that-fails).
 
 ## Licence
 

@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/solidcraft/docs/multiphysics-site/docs/getting-started.md. Do not edit here. -->
 !!! info "This page belongs to SolidCraft CAD"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/multiphysics-site/docs/getting-started.md`](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/getting-started.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/multiphysics-site/docs/getting-started.md`](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/getting-started.md). To change it, change it there.
 
 
 ## What you need
@@ -58,7 +58,7 @@ the 3-D view picks it in all three.
 ## Try the example
 
 The example design used by the tutorials is
-[`board-in-duct.sc`](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/examples/board-in-duct.sc). Open it with **File › Open**, switch to
+[`board-in-duct.sc`](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/examples/board-in-duct.sc). Open it with **File › Open**, switch to
 Multiphysics and pick **Parts** in the tree. It already holds two runs, so every results page
 works without the solver.
 

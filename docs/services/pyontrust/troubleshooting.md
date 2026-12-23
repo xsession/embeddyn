@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/troubleshooting.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/troubleshooting.md`](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/troubleshooting.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/troubleshooting.md`](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/troubleshooting.md). To change it, change it there.
 
 
 Find the message you see in the left column. The messages are quoted as the
@@ -106,7 +106,7 @@ state `error`.
 
 | Symptom | Fix |
 |---|---|
-| USB device: access denied (Linux) | Add your user to the right group or install the vendor's udev rules; see [Getting Started](getting-started.md) and [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/hardware/seek-thermal-integration.md). |
+| USB device: access denied (Linux) | Add your user to the right group or install the vendor's udev rules; see [Getting Started](getting-started.md) and [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/hardware/seek-thermal-integration.md). |
 | No device in Docker | Pass the USB bus and the cameras through, as described in [Getting Started](getting-started.md). |
 | Analog Discovery gives wrong values | Check the wiring with the [AD3 Wiring Guide](hardware-ad3-wiring-guide.md). |
 

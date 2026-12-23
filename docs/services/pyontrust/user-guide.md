@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/user-guide.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/user-guide.md`](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/user-guide.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/user-guide.md`](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/user-guide.md). To change it, change it there.
 
 
 The gateway serves one web application at `http://127.0.0.1:5200`. A sidebar
@@ -32,6 +32,7 @@ the tool after `#`, for example `http://127.0.0.1:5200/#hil`.
 | **3D Scan** | `/scan3d/` | Depth, disparity and point clouds from stereo pictures. |
 | **Spectroscopy** | `/spec/` | A slit-image spectrometer: calibrated spectra and detection of emission lines. |
 | **Waveforms** | `/waveforms/` | Oscilloscope, spectrum analyser and signal generator for Digilent WaveForms hardware such as the Analog Discovery. |
+| **SDR** | `/sdr/` | HackRF One: live spectrum and waterfall, sweeps, IQ recordings, FM / AM reception. See [SDR](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/sdr-hackrf.md). |
 
 ## Analyse & design
 
@@ -121,12 +122,12 @@ the `pip install` command. `GET /api/health` lists these pages under
 | Topic | Page |
 |---|---|
 | Wiring an Analog Discovery 3 | [AD3 Wiring Guide](hardware-ad3-wiring-guide.md) |
-| Seek Thermal cameras | [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/hardware/seek-thermal-integration.md) |
-| Optical inspection | [AOI Machine Vision](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/aoi-machine-vision.md) |
-| Focus stacking and depth | [Focus Stacking & Depth](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/focus-stacking-depth.md) |
-| Spectroscopy | [Mobile Spectroscopy](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/mobile-spectroscopy.md) |
-| Phones as sensors | [Phone Subsystems & Automation](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/phone-subsystems.md) |
-| Tools for a local AI model | [LM Studio MCP Bridge](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/lm-studio-mcp.md) |
+| Seek Thermal cameras | [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/hardware/seek-thermal-integration.md) |
+| Optical inspection | [AOI Machine Vision](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/aoi-machine-vision.md) |
+| Focus stacking and depth | [Focus Stacking & Depth](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/focus-stacking-depth.md) |
+| Spectroscopy | [Mobile Spectroscopy](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/mobile-spectroscopy.md) |
+| Phones as sensors | [Phone Subsystems & Automation](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/phone-subsystems.md) |
+| Tools for a local AI model | [LM Studio MCP Bridge](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/lm-studio-mcp.md) |
 
 ## Inside embeddyn
 

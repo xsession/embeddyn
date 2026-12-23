@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/solidcraft/docs/book/src/guide/sketching.md. Do not edit here. -->
 !!! info "This page belongs to SolidCraft CAD"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/book/src/guide/sketching.md`](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/sketching.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/book/src/guide/sketching.md`](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/sketching.md). To change it, change it there.
 
 
 A sketch lies on a plane: an origin plane, a construction plane or a planar face. Start one with
@@ -38,7 +38,7 @@ is fully constrained and its curves turn white.
 <video src="assets/docs-book-src-media-sketching-dimension.mp4" autoplay loop muted playsinline controls width="100%" aria-label="Dimensioning the circle's centre 20 mm from the left side and 20 mm from the bottom side; the sketch becomes fully constrained"></video>
 
 **4. Finish.** Click **Finish Sketch** to go back to the model; the shaded region is a profile
-that Extrude can use ([Solid features](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/features.md)).
+that Extrude can use ([Solid features](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/features.md)).
 
 <img class="dark-ui" src="assets/docs-book-src-media-sketching-parts.png" alt="The finished sketch, numbered 1 to 5">
 <img class="light-ui" src="assets/docs-book-src-media-sketching-parts.light.png" alt="The finished sketch, numbered 1 to 5">
@@ -172,7 +172,7 @@ Tools with several variants (line and midpoint line; two-point, three-point, cen
 rectangle; the circle, arc, slot, polygon and spline variants) share one toolbar button with a
 drop-down. The button and the family's shortcut start the variant you picked last, so a
 shortcut such as L can start a Midpoint Line; pick the variant you want from the drop-down to
-change it ([Keyboard shortcuts](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/shortcuts.md)).
+change it ([Keyboard shortcuts](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/shortcuts.md)).
 
 While you draw a spline in a flat sketch, a second click on the point just placed is ignored.
 
@@ -180,11 +180,11 @@ Once a shape's first point is down, value boxes (a line's length and angle, a re
 and height, a circle's diameter, an ellipse's major and minor radius…) follow the cursor. Typing goes into the first box, Tab moves to
 the next and Enter places the shape; each typed value becomes a dimension. A value is an
 expression (`25`, `1 in`, `d1 * 2`), or `width = 20` (also `#width = 20`), which also adds the
-user parameter `width` and dimensions with it, as when [placing a dimension](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/parameters.md). A
+user parameter `width` and dimensions with it, as when [placing a dimension](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/parameters.md). A
 box that does not become a dimension (a polygon's sides, a rounded rectangle's corner radius)
 takes a value only.
 
-To move or resize [imported SVG or DXF curves](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/files.md), edit their sketch and box-select
+To move or resize [imported SVG or DXF curves](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/files.md), edit their sketch and box-select
 the curves. Choose **Sketch tab → Modify → Move/Copy Sketch Entities** (`sketch.move`) to
 move or copy them, or **Sketch Scale** (`sketch.scale`) in the same panel to resize them.
 The Model tab's Move/Copy moves bodies. In scripts, `sketch.insert_svg` and
@@ -499,7 +499,7 @@ even 500 spline points cannot reach the tolerance it refuses, naming the deviati
 the points may be too rough for a smooth spline, or the tolerance too tight.
 
 **Equation Curve** draws a curve from formulas instead of clicks: x(t) and y(t) over a range of
-t, or y = f(x) over a range of x, using the design's parameters. [Equation curves](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/equation-curves.md)
+t, or y = f(x) over a range of x, using the design's parameters. [Equation curves](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/equation-curves.md)
 walks through it step by step, with pictures and examples (a line, a parabola, a wave, a circle,
 a spiral, a gear tooth's involute). Right-click the curve and choose **Edit Equation Curve** to
 change the formulas (`sketch.equation_curve` and `sketch.equation_curve.edit` from scripts and agents).
@@ -529,7 +529,7 @@ point it lined up with, in the shape's undo step, unless the sketch already sets
 preference off, drawing lines up only with the previous point, one axis at a time.
 
 Enable **3D Sketch** in the Sketch Palette to draw lines, arcs, splines and points off the plane.
-An [equation curve](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/equation-curves.md) takes a third rule, **z(t)**, there too.
+An [equation curve](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/equation-curves.md) takes a third rule, **z(t)**, there too.
 
 A 3D sketch has two kinds of spline. **3D Spline** passes through every point you click.
 **3D Control Point Spline** starts on the first point you click and ends on the last; the points

@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/solidcraft/docs/multiphysics-site/docs/troubleshooting.md. Do not edit here. -->
 !!! info "This page belongs to SolidCraft CAD"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/multiphysics-site/docs/troubleshooting.md`](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/troubleshooting.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/multiphysics-site/docs/troubleshooting.md`](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/troubleshooting.md). To change it, change it there.
 
 
 The messages below are the ones SolidCraft shows when a run cannot start or does not finish.
@@ -39,7 +39,7 @@ own troubleshooting chapter.
 - **A part has no temperature of its own, or its power is missing.** The part is smaller than
   a cell. Open **Tools › Check**: it lists each part's cells and warns below two cells of
   thickness. Refine around the part, or leave tiny parts out
-  ([From design to case](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/theory/design-to-case.md)).
+  ([From design to case](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/theory/design-to-case.md)).
 - **The check refuses the study.** A powered part with no cell, or an inlet with no outlet
   behind it, stops a run before it starts. The checklist names the part or the opening.
 - **The cells are larger than you asked for.** The solver accepts at most 32 768 cells. When
@@ -49,7 +49,7 @@ own troubleshooting chapter.
   input case, so its numbers still mean what they meant. Run again for the design as it is now.
 - **The result disappeared after closing SolidCraft.** Only runs stored with **Keep result**
   are saved in the design, and only when you save the `.sc` file.
-- **Temperatures seem too high or too low.** Read [What it does not do](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/multiphysics-site/docs/theory/limits.md): the
+- **Temperatures seem too high or too low.** Read [What it does not do](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/multiphysics-site/docs/theory/limits.md): the
   flow is laminar, there is no radiation, and a coarse grid is only a first answer.
 
 ## Check the solver by itself

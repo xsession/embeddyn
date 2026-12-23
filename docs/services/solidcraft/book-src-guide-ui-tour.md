@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/solidcraft/docs/book/src/guide/ui-tour.md. Do not edit here. -->
 !!! info "This page belongs to SolidCraft CAD"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/book/src/guide/ui-tour.md`](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/ui-tour.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/book/src/guide/ui-tour.md`](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/ui-tour.md). To change it, change it there.
 
 
 <img class="dark-ui" src="assets/docs-book-src-media-ui-tour-window.png" alt="The SolidCraft window with the sample plate open, its parts numbered 1 to 8">
@@ -37,7 +37,7 @@ view.
   Help (?), Preferences (which hold the theme) and the window's buttons. On Linux, to have your
   desktop's own title bar and window buttons instead, set
   `SOLIDCRAFT_TITLEBAR=system` or put `"titlebar": "system"` in `graphics.json` in the settings
-  folder (see [Troubleshooting](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/troubleshooting.md#reset-the-settings)) and restart; `app` (the
+  folder (see [Troubleshooting](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/troubleshooting.md#reset-the-settings)) and restart; `app` (the
   default) puts the application bar back.
   The operating system's window title automatically shows the active design, such as
   `Bracket — SolidCraft`. Unsaved changes add an asterisk: `Bracket * — SolidCraft`.
@@ -103,7 +103,7 @@ view.
   trackpad, pinch zooms and two-finger scroll pans (Navigation › Two-finger scroll pans;
   off: scroll zooms like the wheel); mouse wheels zoom and the thumb wheel pans sideways.
   On Linux, pinch needs the native Wayland window system
-  (see [Troubleshooting](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/troubleshooting.md)).
+  (see [Troubleshooting](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/troubleshooting.md)).
   In the web app, a pen tap adds an item to the selection or removes it. A pen double-tap
   selects the item's whole body, or its whole sketch. A pen tap on empty space clears the
   selection. These pen gestures work with **Pencil mode** on or off. Turn on **Pencil mode**
@@ -233,7 +233,7 @@ view.
   component matrix view that maps features across their owning components, visualizes cross-component actions
   with vertical connectors, highlights topological dependency corridors `[ ... ]` for safe reordering,
   and supports folder grouping and cascading suppression (the 2D Timeline applies only to bottom placement;
-  placing History at the left or in the browser activates the 1D view). See [2D Timeline](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/timeline-2d.md).
+  placing History at the left or in the browser activates the 1D view). See [2D Timeline](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/timeline-2d.md).
 - **Status bar** (off by default: Preferences › Interface › **Status bar**). A thin bar along
   the window's bottom edge, below the timeline. From the right: the design's units (click them
   to change the design's units, one undo step), the open sketch's state in its colour (under
@@ -382,7 +382,7 @@ text. Model keeps `accent`, `selected_ink`, `accent_soft`. The older
 `surface_accent`, `mesh_accent`, `form_accent` and `render_accent` keys retain their
 existing roles and values. `tab_on_fill_dark` is the dark text fallback for tab
 pills when `on_accent` has less than 4.5:1 contrast with the fill. See the
-[per-tab token reference](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/dev/ui-kit.md#per-tab-accent-tokens) for all pairs.
+[per-tab token reference](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/dev/ui-kit.md#per-tab-accent-tokens) for all pairs.
 
 - **Import…** adds a theme file and turns it on. Importing a file with the same name again updates
   that theme. A file with an unknown colour name or a malformed colour is refused, and the message
@@ -531,7 +531,7 @@ and tints keep their own tokens. For example, save this original theme as a JSON
 }
 ```
 
-The [imported light/dark fixtures](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/crates/ui-egui/tests/fixtures/theme-tabs.json)
+The [imported light/dark fixtures](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/crates/ui-egui/tests/fixtures/theme-tabs.json)
 also provide Model surfaces. No built-in theme declares tab surfaces. With `tab_colours`
 off or absent, every tab keeps the base palette. With it on, `tab_fade_ms` blends panel and
 viewport surfaces together in Oklab with an ease-out cubic curve; zero switches instantly.

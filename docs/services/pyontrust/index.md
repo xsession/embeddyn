@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/index.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/index.md`](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/index.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/index.md`](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/index.md). To change it, change it there.
 
 
 **Enterprise embedded test & measurement platform.**
@@ -54,14 +54,14 @@ simulated instruments. Licence: MIT.
 | Profile, limits and bench file formats, verdicts | [Test profiles and limits](test-profiles.md) |
 | Commands, environment variables, HTTP API | [Reference](reference.md) |
 | Error messages and their fixes | [Troubleshooting](troubleshooting.md) |
-| System design | [Enterprise Architecture](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/architecture/ENTERPRISE_ARCHITECTURE.md) |
-| Spectroscopy pipeline | [Mobile Spectroscopy](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/mobile-spectroscopy.md) |
-| Stereo3D phone tracking | [Mobile Stereo3D Tracking](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/mobile-stereo3d-tracking.md) |
-| Acoustic noise localization | [Acoustic Noise Localization](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/mobile-acoustics-noise-localization.md) |
-| AOI / machine vision | [AOI Machine Vision](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/aoi-machine-vision.md) |
-| Local LLM tool bridge | [LM Studio MCP](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/lm-studio-mcp.md) |
+| System design | [Enterprise Architecture](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/architecture/ENTERPRISE_ARCHITECTURE.md) |
+| Spectroscopy pipeline | [Mobile Spectroscopy](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/mobile-spectroscopy.md) |
+| Stereo3D phone tracking | [Mobile Stereo3D Tracking](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/mobile-stereo3d-tracking.md) |
+| Acoustic noise localization | [Acoustic Noise Localization](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/mobile-acoustics-noise-localization.md) |
+| AOI / machine vision | [AOI Machine Vision](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/aoi-machine-vision.md) |
+| Local LLM tool bridge | [LM Studio MCP](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/lm-studio-mcp.md) |
 | Bench wiring | [AD3 Wiring Guide](hardware-ad3-wiring-guide.md) |
-| Thermal camera driver | [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/hardware/seek-thermal-integration.md) |
+| Thermal camera driver | [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/hardware/seek-thermal-integration.md) |
 
 ## Repository layout
 

@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/getting-started.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/getting-started.md`](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/getting-started.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/getting-started.md`](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/getting-started.md). To change it, change it there.
 
 
 ## Prerequisites
@@ -78,7 +78,7 @@ list in `docker-compose.yml`.
 > sudo usermod -aG plugdev $USER        # or install vendor udev rules
 > ```
 > Vendor-specific devices (e.g. Seek Thermal) may need a per-VID rule — see
-> [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/hardware/seek-thermal-integration.md).
+> [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/hardware/seek-thermal-integration.md).
 
 ## Smoke test
 

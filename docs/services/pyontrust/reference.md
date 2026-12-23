@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/reference.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference.md`](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/reference.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference.md`](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/reference.md). To change it, change it there.
 
 
 Short tables of what a user needs. Each section names the file that is the
@@ -21,7 +21,7 @@ Run them from the repository root.
 | `python scripts/run_gateway.py` | Starts the gateway from a checkout that is not installed. |
 | `python scripts/run_profile_new.py <profile.json>` | Runs one [test profile](test-profiles.md) without the web UI and prints the result folder. |
 | `python scripts/discover_hardware.py` | Prints the registered instrument types. |
-| `pyontrust-mcp` | Starts the MCP server for AI tools; see [LM Studio MCP Bridge](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/modules/lm-studio-mcp.md). Needs the extra `mcp`. |
+| `pyontrust-mcp` | Starts the MCP server for AI tools; see [LM Studio MCP Bridge](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/modules/lm-studio-mcp.md). Needs the extra `mcp`. |
 
 ### Options of the gateway
 

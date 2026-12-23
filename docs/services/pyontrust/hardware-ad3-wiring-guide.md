@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/hardware/ad3-wiring-guide.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/hardware/ad3-wiring-guide.md`](https://github.com/xsession/pyontrust/blob/1b98cd42be1383dcd4c5b81ee7f37582d2cc7bb7/docs/hardware/ad3-wiring-guide.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/hardware/ad3-wiring-guide.md`](https://github.com/xsession/pyontrust/blob/fd4e02aca6e7e30d1a31fe26a4f2db7a8585bc0a/docs/hardware/ad3-wiring-guide.md). To change it, change it there.
 
 
 This document describes how to wire the Codelayer Locator Base board to an

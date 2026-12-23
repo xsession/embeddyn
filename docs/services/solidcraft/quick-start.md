@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/solidcraft/docs/quick-start.md. Do not edit here. -->
 !!! info "This page belongs to SolidCraft CAD"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/quick-start.md`](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/quick-start.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/quick-start.md`](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/quick-start.md). To change it, change it there.
 
 
 This page takes you from a fresh checkout to a part you built, in six steps. Every file it
@@ -52,7 +52,7 @@ cargo run --release -p solidcraft-cli -- run examples/bracket.json --out bracket
 `bracket.sc`, the SolidCraft design with its timeline and parameters.
 
 If a step fails, the run stops there, exits with 1 and writes nothing.
-[scripts.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/scripts.md#a-step-that-fails) explains how to read the error.
+[scripts.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/scripts.md#a-step-that-fails) explains how to read the error.
 
 ## 4. Measure it and take a picture
 
@@ -83,7 +83,7 @@ cargo run --release -p solidcraft -- bracket.sc
 ```
 
 Find `width` in **Parameters**, type a new value, and watch the model rebuild.
-[Parameters and expressions](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/parameters.md) explains what an expression may
+[Parameters and expressions](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/parameters.md) explains what an expression may
 hold.
 
 ## 6. Look at a finished airflow study
@@ -117,8 +117,8 @@ sh scripts/run-multiphysics.sh
 | You want to | Read |
 |---|---|
 | draw your own first sketch | [Sketching and constraints](book-src-guide-sketching.md) |
-| turn it into a solid | [Solid features](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/book/src/guide/features.md) |
+| turn it into a solid | [Solid features](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/book/src/guide/features.md) |
 | build the airflow study from nothing | [Tutorial 1: a board in a duct](multiphysics-site-docs-tutorials-board-in-duct.md) |
-| write scripts | [scripts.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/scripts.md), and `solidcraft-cli commands` for the command list |
-| let an AI agent model | [mcp.md](https://github.com/xsession/solidcraft/blob/45470fdaaa2477389fdf9387b5fe25f912825b9c/docs/mcp.md) |
+| write scripts | [scripts.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/scripts.md), and `solidcraft-cli commands` for the command list |
+| let an AI agent model | [mcp.md](https://github.com/xsession/solidcraft/blob/b5530220c62fdc530b2382be88d96bd451a92417/docs/mcp.md) |
 | see every page in order | [the documentation index](overview.md) |

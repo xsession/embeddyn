@@ -55,6 +55,29 @@ Read the [system overview](https://github.com/xsession/astro_ui_designer/blob/92
 
 The designer is a project of its own and runs without any other tool. The embeddyn Lab can also show it in its **UI** workspace: the Lab starts the designer's host and frames it, with the Lab's origin named in `ASTRO_UI_DESIGNER_EMBED_ORIGINS`. When the Lab opens a folder that holds an `embeddyn-display.json` file, the designer starts in display mode: the canvas is the glass of that display at its size in pixels, the palette gains LVGL widgets, and **Save** writes the design (`screen.astro-ui.json`) and generates `ui.c` and `ui.h`.
 
+### Pixel view
+
+A small display has few pixels, and each one is seen. In display mode the glass is therefore drawn as the panel shows it, not as the browser's smooth drawing:
+
+- the screen is drawn at the display's own resolution, one pixel for one panel pixel;
+- each pixel is reduced to what the panel can show: lit or unlit on a mono panel, RGB565 on a colour panel;
+- the picture is magnified without smoothing, and from 300 % up the dark gap between neighbouring pixels is drawn in.
+
+This shows what a vector drawing hides: a hairline that falls between two pixels, grey edge pixels that a 1-bit panel turns fully on or off, text whose strokes merge, a gradient that bands. The label above the canvas counts the pixels that changed (for example `1 bit · 874 grey pixels forced on or off`).
+
+The widgets stay editable under the pixel view; it follows a widget while it is dragged. **px** in the zoom group of the toolbar (or **Toggle Display Pixel View** in the command palette) turns it off and on. An arrow key moves the selected widget by one panel pixel (Alt for the large step). Zoom goes up to 3200 % in whole steps, so every panel pixel is a whole number of screen pixels; **Fit** picks the largest step that shows the whole glass.
+
+The profile (`embeddyn-display.json`) can describe the panel further. All four keys are optional:
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| `color` | Colour of a lit pixel of a mono panel, for example `#7fd4ff` for a blue OLED | white |
+| `depth` | Bits a pixel of a colour panel: 8, 12, 15, 16, 18 or 24 | 16 |
+| `pixelGap` | Share of the pixel pitch that is the gap, 0 to 0.5 | 0.15 |
+| `threshold` | Brightness (1 to 255) from which a mono pixel is lit | 128 |
+
+The widgets on the canvas are the browser's approximation of LVGL's: fonts and rounding are exactly LVGL's only in the Lab, which runs the generated `ui.c`. The pixel view shows whether a layout survives the pixel grid; the Lab shows the final picture.
+
 ## Licence
 
 Universal UI Designer is distributed under the MIT License; see `LICENSE` and `LICENSE-NOTICE.md` in the repository root.
