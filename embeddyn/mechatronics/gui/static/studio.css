@@ -897,3 +897,4 @@ body[data-lab-detached] #toolbar .run { display: none; }         /* a run is sta
 .pf-diff { padding: 14px 16px; overflow: auto; } .pf-diff table { border-collapse: collapse; } .pf-diff td { padding: 4px 14px 4px 0; border-bottom: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; } .pf-diff td:nth-child(2) { color: var(--muted); }
 .ws-old { border-color: var(--err); }
 .pf [hidden] { display: none !important; }
+#lab-gone { position: fixed; z-index: 90; bottom: 34px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding-block: 9px; }

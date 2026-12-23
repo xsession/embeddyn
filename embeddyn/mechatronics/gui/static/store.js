@@ -53,9 +53,15 @@ export function nodeColor(node) {
 }
 
 export async function api(path, body) {
-  const response = await fetch('/api/' + path, body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
+  let response;
+  try {
+    response = await fetch('/api/' + path, body === undefined ? {} : {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+  } catch {                                            // no answer at all ("Failed to fetch"): the program behind the page is gone
+    document.dispatchEvent(new CustomEvent('lab-gone'));      // windows.js says so, and looks for it again
+    throw new Error('The Lab does not answer: its program was closed or has stopped');
+  }
   const data = await response.json().catch(() => ({ error: response.statusText }));
   if (!response.ok || data.error) throw new Error(data.error || response.statusText);
   return data;

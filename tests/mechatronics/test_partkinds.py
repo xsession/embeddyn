@@ -216,3 +216,27 @@ def test_a_ready_board_can_be_taken_over():
         pytest.skip("Renode is not there")
     raw = importers.from_devboard("devboard_ek_lm3s2965").raw
     assert raw["name"].startswith("My ") and sum(p["kind"] == "button" for p in raw["parts"]) >= 5      # Renode's file has one
+
+
+@pytest.mark.parametrize("part", ["encoder", "encoder_hall_bldc_4pp", "encoder_resolver_1x", "motor_erm_coin_10mm_3v", "motor_lra_coin_175hz", "motor_bldc_fan_12v", "rc_servo"])
+def test_a_ready_part_runs_alone_as_it_is(part):
+    """An encoder's sample that falls due a rounding error after the step; motors that ask for a finer step than the test's."""
+    result = partkinds.test({"kind": "version", "id": "v", "name": "V", "base": part, "values": {}}, {"duty": 1, "supply": 3, "speed": 50}, 0.12)
+    assert result["time"][-1] == pytest.approx(0.12) and all(math.isfinite(v) for values in result["outputs"].values() for v in values)
+
+
+def test_a_test_run_that_would_take_minutes_is_refused():
+    with pytest.raises(builder.BuilderError, match="at most"):
+        partkinds.test({"kind": "version", "id": "v", "name": "V", "base": "motor_bldc", "values": {}}, {}, 60)
+
+
+def test_the_emulation_templates_name_platforms_renode_has():
+    import re
+    from embeddyn.mechatronics.boardkit import chips
+    if chips.platforms_root() is None:
+        pytest.skip("Renode is not there")
+    page = (Path(partkinds.__file__).parent / "static" / "emulationbuilder.js").read_text(encoding="utf-8")
+    named = [name for name in re.findall(r"platform: '([^']+)'", page)]
+    assert len(named) >= 3
+    for name in named:
+        assert (chips.platforms_root() / f"{name}.repl").is_file(), name

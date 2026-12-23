@@ -175,6 +175,8 @@ function reveal(id) {
   $('ps-library').hidden = true;
   describe();
 }
+// the Lab answers again after a break: what could not be read then is read now
+document.addEventListener('lab-back', () => { const now = top(); if (!isOpen()) return; if (now && elementOf(now)?.querySelector('.be-wait')) now.open(); else if (mode === 'library') { lib.nodes.clear(); drawDetail(); } });
 document.addEventListener('part-show', async (e) => { lib.part = e.detail; await go('library'); drawDetail(); document.querySelector(`.ps-card[data-part="${CSS.escape(e.detail)}"]`)?.scrollIntoView({ block: 'center' }); });
 document.addEventListener('part-made', (e) => { const p = state.partsById[`made_${e.detail.id}`]; if (p) EDITORS[p.made].open(e.detail.id); else toast('This part is no longer in the library', true); });
 document.addEventListener('part-studio', (e) => { if (root) reveal(e.detail); });
@@ -323,6 +325,7 @@ async function drawDetail() {
     values.length ? h('table', { class: 'ps-values' }, values.slice(0, 14).map(([k, v]) => h('tr', {}, h('td', {}, k.replace(/_/g, ' ')), h('td', {}, typeof v === 'number' ? String(Number(v.toPrecision(5))) : String(v))))) : null,
     values.length > 14 ? h('p', { class: 'ps-soft' }, `and ${values.length - 14} more, in the inspector once it is on the schematic`) : null,
     own ? null : h('p', { class: 'ps-soft' }, fixed(part))].filter(Boolean));
+  if (part.kind === 'bus') { pins.replaceChildren(h('p', { class: 'ps-soft' }, 'Wire the ⇄ pins of the parts that share it. Parts that use the same name meet on it.')); return; }
   try {
     if (!lib.nodes.has(part.id)) lib.nodes.set(part.id, (await api('instantiate', { part: part.id, id: 'preview', root: state.graph?.root || '', signals: {} })).node);
     if (lib.part === part.id) pins.replaceChildren(...drawPins(lib.nodes.get(part.id).ports || [], part));

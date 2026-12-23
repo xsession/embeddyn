@@ -108,6 +108,26 @@ function orBlink(target, call) {
   }, 450);
 }
 
+let gone_ = false;
+/** No answer from the Lab: said above everything, an open window too, and looked for every second until it is back. */
+async function lost() {
+  if (gone_) return;
+  try { if ((await fetch('/api/health')).ok) return; } catch { /* gone indeed */ }
+  if (gone_) return;
+  gone_ = true;
+  const note = h('div', { id: 'lab-gone', class: 'ws-note ws-old', role: 'alert' }, h('span', {}, h('b', {}, 'The Lab does not answer. '), 'Its program was closed or has stopped, so nothing can be read or saved. Start it again and leave this page open: it carries on by itself, with your project.'));
+  document.body.append(note);
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 1000));
+    try { if ((await fetch('/api/health')).ok) break; } catch { /* not yet */ }
+  }
+  gone_ = false; note.remove();
+  toast('The Lab is back');
+  document.dispatchEvent(new CustomEvent('lab-back'));
+  loadLab();
+}
+document.addEventListener('lab-gone', lost);
+
 let arrived = [];
 /** A board was made or changed outside this page (the pin configurator in its own window, another Lab): the library has it. */
 async function newBoards() {

@@ -15,8 +15,8 @@ const m = { info: null, doc: null, folder: '', loadedId: '', library: null, dirt
 // starting points
 const STARTS = [
   { label: 'STM32L476 (Renode chip)', doc: { name: 'My controller', platform: 'cpus/st/stm32l476', signals: [{ name: 'led', what: 'digital_out', pin: 'PA5' }, { name: 'button', what: 'digital_in', pin: 'PC13', invert: true }], uarts: [{ name: 'console', peripheral: 'usart2' }] } },
-  { label: 'STM32F4 Discovery (Renode board)', doc: { name: 'F4 controller', platform: 'boards/stm32f4_discovery', signals: [{ name: 'led', what: 'digital_out', pin: 'PD12' }], uarts: [{ name: 'console', peripheral: 'usart2' }] } },
-  { label: 'Nordic nRF52840', doc: { name: 'nRF52 node', platform: 'cpus/nrf52840', signals: [{ name: 'led', what: 'digital_out', pin: 'P0.13' }], uarts: [{ name: 'console', peripheral: 'uart0' }] } },
+  { label: 'STM32F4 Discovery (Renode board)', doc: { name: 'F4 controller', platform: 'boards/st/stm32f4_discovery', signals: [{ name: 'led', what: 'digital_out', pin: 'PD12' }], uarts: [{ name: 'console', peripheral: 'usart2' }] } },
+  { label: 'Nordic nRF52840', doc: { name: 'nRF52 node', platform: 'cpus/nordic/nrf52840', signals: [{ name: 'led', what: 'digital_out', pin: 'P0.13' }], uarts: [{ name: 'console', peripheral: 'uart0' }] } },
   { label: 'Empty: choose everything', doc: { name: 'My emulation', platform: '', signals: [], uarts: [] } },
 ];
 

@@ -560,7 +560,8 @@ def test(doc: dict[str, Any], inputs: dict[str, float], duration: float) -> dict
         held = {p["name"]: float(inputs.get(p["name"]) or 0.0) for p in ports if p["direction"] != "out"}
         held = {**{name: 0.0 for name in getattr(plant, "inputs", ())}, **held}
         names = [p["name"] for p in ports if p["direction"] == "out"]
-        times, series = builder.integrate(plant, held, names, duration, duration / 20000)
+        finest = float((base["template"].get("options") or {}).get("max_step") or 1e-4)
+        times, series = builder.integrate(plant, held, names, duration, min(duration / 2000, finest))
         return {"time": times, "outputs": series, "units": {p["name"]: p["unit"] for p in ports if p["direction"] == "out"}}
     if doc["kind"] != "electrical":
         raise BuilderError("this kind of part has nothing to run")

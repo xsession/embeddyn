@@ -571,7 +571,7 @@ class MotorEncoder:
         while self.next_sample <= t + 1e-12:            # the reader's samples inside this step, the angle in between linear
             ts = self.next_sample
             f = (ts - t0) / (t - t0) if t > t0 else 1.0
-            reading = self.encoder.read(a0 + (angle - a0) * f, max(ts, t0))
+            reading = self.encoder.read(a0 + (angle - a0) * f, min(max(ts, t0), t))      # a sample due a rounding error later is due now
             self.values["speed_estimate"] = self.encoder.speed(reading, ts, self.period)
             self.next_sample += self.period
         reading = self.encoder.read(angle, t)

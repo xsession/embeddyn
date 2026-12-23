@@ -219,8 +219,17 @@ def simulate(spec: dict[str, Any], inputs: dict[str, float] | None = None, durat
     return {"time": times, "outputs": series, "units": {p["name"]: p["unit"] for p in spec["outputs"]}}
 
 
+MOST_STEPS = 400_000                                    # of a test run: some seconds of work
+
+
 def integrate(plant: Any, u: dict[str, float], outputs: list[str], duration: float, step: float, points: int = 400) -> tuple[list[float], dict[str, list[float]]]:
-    """A plant alone (RK4), its inputs held: (times, {output: values})."""
+    """A plant alone (RK4), its inputs held: (times, {output: values}). As in a project (adapters/python_model.py) a model may
+    ask for a finer step (``step_limit``) or bring a step of its own (``integrate``)."""
+    step = min(step, float(getattr(plant, "step_limit", None) or step))
+    if duration / step > MOST_STEPS:
+        raise BuilderError(f"this part needs steps of {step:g} s: test it over {step * MOST_STEPS:g} s at most")
+    own = getattr(plant, "integrate", None)
+    own = own if callable(own) else None
     x = [float(v) for v in plant.initial_state()]
     n = int(math.ceil(duration / step))
     every = max(1, n // points)
@@ -238,7 +247,9 @@ def integrate(plant: Any, u: dict[str, float], outputs: list[str], duration: flo
     try:
         for i in range(n):
             h = min(step, duration - t)
-            if x:
+            if own is not None:
+                x = [float(v) for v in own(t, x, h, u)]
+            elif x:
                 k1 = plant.derivatives(t, x, u)
                 k2 = plant.derivatives(t + h / 2, [a + h / 2 * b for a, b in zip(x, k1)], u)
                 k3 = plant.derivatives(t + h / 2, [a + h / 2 * b for a, b in zip(x, k2)], u)

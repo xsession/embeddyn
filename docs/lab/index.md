@@ -101,6 +101,9 @@ The Lab reads its pages from the disk at every visit, but its program once, at t
 the Lab runs, a note at the foot says so. **Start it again now** restarts the program under the open window: the project
 stays, unsaved changes too; a run that is going on ends. On Windows, close the Lab and open it.
 
+When the Lab's program was closed or has stopped while its page is open, the page says **The Lab does not answer** (before,
+only "Failed to fetch" stood there). Start the Lab again on the same port and leave the page open: it carries on by itself.
+
 ## Several Labs side by side
 
 `embeddyn lab` can be started as often as needed, for example one Lab per project. Each takes a port of its own:

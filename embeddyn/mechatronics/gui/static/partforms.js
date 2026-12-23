@@ -72,6 +72,7 @@ function editor(kind, d) {
     if (ed.doc && ed.dirty && !await askSure(`Discard the changes to this ${d.title.toLowerCase()}?`)) return show();
     ed.dirty = false; ed.target = ask?.target || '';
     show();
+    for (const key of ['start', 'save', 'add', 'apply']) put(key).hidden = true;      // until there is something to save
     put('body').replaceChildren(h('div', { class: 'be-wait' }, 'Reading the parts…'));
     try { await load(); } catch (error) { put('body').replaceChildren(h('div', { class: 'be-wait' }, error.message)); return; }
     const found = partId && info.saved.find((p) => p.id === partId && p.kind === kind);
@@ -627,7 +628,7 @@ function driven(part) {
 /** A ready dev board that the board editor can take over. */
 const takenOver = (p) => p.id.startsWith('devboard_') && !p.board_file && p.template?.options?.board && p.id !== 'devboard_artix7_riscv';
 const boardFrom = async (part) => { const { openBoardEditor } = await import('./boardbuilder.js'); return openBoardEditor('', { from: part.id }); };
-function versionOf(part, values = {}, firmware = '') { return { name: `My ${part.name}`, base: part.id, values: { ...values }, firmware, test: { inputs: driven(part), duration: 1 } }; }
+function versionOf(part, values = {}, firmware = '') { return { name: `My ${part.name}`, base: part.id, values: { ...values }, firmware, test: { inputs: driven(part), duration: Math.min(1, Number(((part.template?.options?.max_step || 1e-4) * 20000).toPrecision(2))) } }; }
 
 export const EDITORS = { electrical, thermal, mechanical, environment, source, instrument, scene, bus, version };
 
