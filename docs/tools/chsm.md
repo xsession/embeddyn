@@ -16,7 +16,7 @@ outline in which each state is a rail and each transition an arrow at its side.
 | **Draw** | states in states, initial states, guards, entry and exit actions, internal events; undo, automatic layout; on a phone too |
 | **Check** | states that are never reached, missing initial states, transitions without a signal, undeclared functions |
 | **Simulate** | runs the C written in the drawing. **Click on a transition to take it**; what can be taken stands out |
-| **Generate** | C, CRF C, C++, Python, Rust, C#, TypeScript, JavaScript, Verilog, VHDL; one Jinja template each |
+| **Generate** | C as a simple machine or on the CRF library (the drawing says which), C++, Python, Rust, C#, TypeScript, JavaScript, Verilog, VHDL; one Jinja template each |
 | **Live** | the state, the movement and a heat map of a real or emulated system |
 | **Exchange** | QModel files of QP/QM, both ways |
 

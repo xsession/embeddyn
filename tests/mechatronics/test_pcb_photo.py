@@ -249,6 +249,10 @@ def test_lab_board_photos(tmp_path):
         part = next(p for p in again["parts"] if p["ref"] == soic["ref"])
         assert part["marking"] == "LM358" and part["value"]
         assert not any(k.startswith(soic["ref"] + ".") for k in again["guessed"])
+        crops = post("scan/crops", {"out": result["out"]})
+        assert crops["crops"][0]["ref"] == soic["ref"] and crops["left_out"] == 1            # C1, beige
+        with urllib.request.urlopen(f"{base}/api/scan/image?path={crops['crops'][0]['image']}", timeout=10) as r:
+            assert r.read(2) == b"\xff\xd8"
         decoded = post("smd/decode", {"text": "A7", "package": "SOT-23", "size": "2.9x1.3x3"})
         assert decoded["decoded"]["readings"][0]["part"] == "BAV99"
         assert decoded["packages"][0]["package"] == "SOT-23"
@@ -258,6 +262,41 @@ def test_lab_board_photos(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_marking_crops_and_the_direction_they_were_turned_to(tmp_path):
+    from embeddyn.mechatronics.importer.pcb_photo import read_board, set_marking
+    from embeddyn.mechatronics.importer.pcb_photo.crops import marking_crops
+
+    photo = tmp_path / "board.jpg"
+    draw_board(photo)
+    result = read_board(photo, board_mm=(W_MM, H_MM))
+    rows = marking_crops(result, tmp_path / "markings")
+    soic, resistor = rows[0], rows[1]
+    assert result.part(soic["ref"]).package == "SOIC-8" and resistor["ref"].startswith("R")
+    picture = np.asarray(Image.open(resistor["image"]).convert("L"), float)
+    assert picture.shape[1] == 480 and picture.shape[1] > picture.shape[0]              # along the body
+    assert picture.std() > 40                                                            # its text and caps, over the whole range
+    # turned: the letters' up direction is the picture's, and pin 1 follows it round
+    seen = {}
+    for name, up in (("as cut", soic["up"]), ("turned half", [-v for v in soic["up"]])):
+        part = set_marking(result, soic["ref"], "LM358", None, "shown", tuple(up))
+        seen[name] = [result.top.pads[p].pin for p in part.pads]
+    assert [str((int(p) + 3) % 8 + 1) for p in seen["as cut"]] == seen["turned half"]
+
+
+def test_a_bottom_part_counts_as_seen_from_below():
+    from embeddyn.mechatronics.importer.pcb_photo.crops import directions
+    from embeddyn.mechatronics.importer.pcb_photo.parts import Pad, Part, number
+
+    pads = {k: Pad(k, x, y, 1.0) for k, (x, y) in enumerate((x, y) for y in (10.0, -10.0) for x in (-15.0, -5.0, 5.0, 15.0))}
+    part = Part(0, "U1", "dark", 0, 0, 0.0, 40, 16, list(pads), "SOIC-8", marking="LM358")
+    number(part, pads)
+    assert [pads[k].pin for k in range(4)] == ["1", "2", "3", "4"]                        # lower left, rightwards
+    part.side = "bottom"
+    number(part, pads)
+    assert [pads[k].pin for k in range(4)] == ["4", "3", "2", "1"]                        # the photo is kept mirrored
+    assert directions(part)[0] == (-1.0, 0.0)                                              # so its text reads right to left in it
 
 
 # --- marking OCR ------------------------------------------------------------------------------------------------

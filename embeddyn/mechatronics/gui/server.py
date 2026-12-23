@@ -939,6 +939,30 @@ def make_handler(state: LabState):
             chosen = package or planned or entry["package"] or (fitting[0] if fitting else "")
             return entry, fitting, chosen, self._pins().pinout(chosen) if chosen else [], file
 
+        def _post_pins_board(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The board builder's drawing as a board of the Lab ({document, path, part})."""
+            from . import boardlink
+            return {**boardlink.to_lab(body, self._uidesign() if body.get("part") else None), "parts": part_library()}
+
+        def _post_pins_sync(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boardlink
+            done = boardlink.saved_plan(str(body["path"]))
+            return {**done, "parts": part_library()} if done.get("board_changed") else done
+
+        def _post_pins_of_board(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The pin plan of a Lab board, made when it has none."""
+            from . import boardlink
+            from .pins import board_matches
+            if not self._pins().running():
+                self._pins().start()
+            mcu = str(body.get("mcu") or "")
+            fitting = board_matches([mcu], [str(b.get("id") or b.get("name", "")) for b in self._pins().boards()])[mcu] if mcu else []
+            return boardlink.open_plan(str(body["board"]), fitting[0] if fitting else "")
+
+        def _post_pins_firmware(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import boardlink
+            return {**boardlink.use_firmware(str(body["board"]), str(body["display"]), str(body["firmware"])), "parts": part_library()}
+
         def _post_pins_link(self, body: dict[str, Any]) -> dict[str, Any]:
             """The project's firmware instances, each compared with its pin plan (pinlink.py). Works without the
             configurator too: then only the instances and what they ask for."""
@@ -1015,7 +1039,13 @@ def make_handler(state: LabState):
 
         def _post_board_save(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import boards
-            return {**boards.save(body), "parts": part_library()}
+            from . import boardlink
+            saved = boards.save(body)
+            try:
+                plan = boardlink.saved_board(saved["folder"])          # its pin plan follows
+            except (OSError, ValueError, KeyError) as error:
+                plan = {"problem": f"the pin plan could not follow: {error}"}
+            return {**saved, "plan": plan, "parts": part_library()}
 
         def _post_libraries(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import boards
@@ -1425,6 +1455,13 @@ def make_handler(state: LabState):
             from .pcbview import marking
             result = marking(body, state.boards)
             self._allow_images(result)
+            return result
+
+        def _post_scan_crops(self, body: dict[str, Any]) -> dict[str, Any]:
+            from .pcbview import crops
+            result = crops(body, state.boards)
+            with state.lock:
+                state.scan_images.update(str(Path(crop["image"]).resolve()) for crop in result["crops"])
             return result
 
         def _post_smd_decode(self, body: dict[str, Any]) -> dict[str, Any]:

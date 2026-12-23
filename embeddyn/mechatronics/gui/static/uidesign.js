@@ -1,6 +1,6 @@
 // embeddyn Lab: the UI workspace. The Universal UI Designer (externals/astro_ui_designer) runs as a child process
 // of the Lab (gui/uidesign.py) and shows here in a frame, opened with the token the Lab made for this launch.
-import { api, themed, toast } from './store.js';
+import { api, state as lab, themed, toast } from './store.js';
 import { showWorkspace } from './studio.js';
 import { pickPath } from './browse.js';
 
@@ -93,10 +93,10 @@ async function run(action, body, done) {
 // the panel at its real size (?display), and this column shows what LVGL draws of it and what the emulated board shows.
 const screenUrl = (url) => (screen && url ? `${url}${url.includes('?') ? '&' : '?'}display=1` : url);
 
-export async function openDisplay(folder, { fromEditor = false } = {}) {
+export async function openDisplay(folder, { fromEditor = false, board = '' } = {}) {
   showWorkspace('uidesign');
   try {
-    screen = { ...(await api('lvgl/screen', { folder })), fromEditor, problem: '', notes: [] };
+    screen = { ...(await api('lvgl/screen', { folder })), fromEditor, fromPins: board, problem: '', notes: [] };
     status = sameSite(await api('uidesign'));
   } catch (error) { toast(error.message, true); return; }
   const frame = $('ui-frame');
@@ -154,6 +154,8 @@ function renderScreen() {
       <button data-act="render" ${screenBusy || missing.length ? 'disabled' : ''} title="Compile ui.c with LVGL on this computer and draw it (the designer's Save does this too)">${screenBusy === 'draw' ? 'Drawing…' : 'Draw with LVGL'}</button>
       <button data-act="run" class="primary" ${screenBusy || missing.length || (set.firmware || []).length ? 'disabled' : ''} title="Build the firmware for the board's chip (LVGL, panel and touch drivers, ui.c), run the board in Renode and take the display's picture">${screenBusy === 'run' ? 'Building and running…' : 'Build & run on the board'}</button>
       ${screen.fromEditor ? `<button data-act="back" title="Back to the board editor; with a firmware built, it becomes the board's firmware">${screen.firmware ? 'Use on the board' : 'Back to the board'}</button>` : ''}
+      ${screen.fromPins ? `<button data-act="use" ${screen.firmware ? '' : 'disabled'} title="The firmware with this screen becomes the firmware of the board ${esc(screen.fromPins)}">Use on the board</button>
+      <button data-act="pins" title="Back to the board builder">Back to the board</button>` : ''}
       <button data-act="close" title="Close the screen: the designer opens its folder as a plain workspace">Close</button>
     </div>
     ${missing.length ? `<div class="problem">To draw and build it the Lab needs ${esc(missing.join(', '))}.</div>` : ''}
@@ -167,6 +169,21 @@ function renderScreen() {
   box.querySelector('[data-act="render"]').onclick = () => screenAction('render', 'draw');
   box.querySelector('[data-act="run"]').onclick = () => screenAction('run', 'run');
   box.querySelector('[data-act="close"]').onclick = closeScreen;
+  const toPins = box.querySelector('[data-act="pins"]');
+  if (toPins) {
+    toPins.onclick = () => showWorkspace('pins');
+    box.querySelector('[data-act="use"]').onclick = async () => {
+      try {
+        const done = await api('pins/firmware', { board: screen.fromPins, display: screen.part || screen.setup.part, firmware: screen.firmware });
+        lab.parts = done.parts;
+        document.dispatchEvent(new CustomEvent('parts-changed'));
+        const { boardChanged, refreshPlaced } = await import('./boardbuilder.js');
+        await boardChanged(done.board);
+        const updated = await refreshPlaced([done.board], done.part);
+        toast(`${done.firmware} is the firmware of ${done.board} now${updated.length ? `; ${updated.join(', ')} on the schematic runs it` : ''}`);
+      } catch (error) { toast(error.message, true); }
+    };
+  }
   const back = box.querySelector('[data-act="back"]');
   if (back) back.onclick = () => document.dispatchEvent(new CustomEvent('screen-done', { detail: { part: screen.part, firmware: screen.firmware || '' } }));
 }

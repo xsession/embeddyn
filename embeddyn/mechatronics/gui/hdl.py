@@ -144,6 +144,9 @@ class HdlDesigner:
             pilot = Path(__file__).resolve().parents[3] / "externals" / "renode" / "tools" / "fpga_emulator" / "FPGA-Emulation-Pilot"
             emulator = {"FPGA_EMULATOR_HOME": str(pilot)} if (pilot / "lattice").is_dir() else {}   # ECP5 image reader
             emulator.setdefault("OPENHDL_PYTHON", sys.executable)      # the image readers need Python 3.12
+            from .pins import home as pin_configurator
+            if (folder := pin_configurator()) is not None:             # the designer's Pins page is its FPGA pins page
+                emulator.setdefault("OPENHDL_PIN_CONFIGURATOR", str(folder))
             env = {**emulator, **os.environ, "OPENHDL_HOST": self.host, "OPENHDL_PORT": str(self.port), "OPENHDL_DATA": str(data),
                    "OPENHDL_WEB": str(path / PAGE.parent), "OPENHDL_LOG": "0"}
             self.log = []

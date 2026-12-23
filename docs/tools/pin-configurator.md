@@ -14,9 +14,11 @@ embeddyn; embeddyn runs it inside the Lab and uses its board packages.
 | **Pins** | interactive pin assignment on the package, conflict detection, pin functions per peripheral |
 | **Zephyr** | devicetree overlay and `prj.conf`; import of an existing overlay or Zephyr project; driver scaffolding |
 | **Other targets** | Arduino, PlatformIO, bare-metal and TI SysConfig (MSPM0) exports; MPLAB-style bare-metal code (MCC-like `mcc_generated_files/`, an MPLAB X project and a make file) for dsPIC30F, dsPIC33F/E/C and PIC24 (XC16) and for PIC12F, PIC16F and PIC18F (XC8); bare-metal code with a CMake project and an avrdude target for Microchip AVR (avr-gcc) |
-| **Clocks and peripherals** | clock tree, peripheral settings, Kconfig modules |
+| **Clocks and peripherals** | one Clock workspace for the clocks of an imported firmware project and for a Zephyr overlay; peripheral settings, Kconfig modules (Zephyr only: marked with a violet dot) |
 | **Board packages** | generated from MCU datasheets (PDF parsing) or vendor data; 28 packages ship in `boards/` (STM32F411/F427/F429/L476 in many packages, MSPM0C1104 and G3507, nRF52840, RP2040); the Microchip PIC parts and 162 AVR parts (ATmega, AT90CAN, ATtiny) come from the MPLAB X device packs, served by the Python backend |
 | **CANopen** | object dictionary, PDO mapping with payload budgets, EDS/DCF import and export, CANopenNode/Zephyr starter bundles |
+| **Board builder** | displays, sensors and other parts around the chip, wired with the mouse; the same board as in Pins and in the Lab; reads KiCad schematics and writes changes back |
+| **FPGA pins** | which signal is on which pin of an FPGA package, I/O standards, clocks; QSF, SDC, XDC, PCF, LPF, UCF, CST and PDC files. OpenHDL Designer's Pins page is this one |
 | **FPGA bring-up** | programmer detection, configuration image inspection, [openFPGALoader](openfpgaloader.md) command plans, a smoke-test HDL bundle with constraints for the major vendors; SRAM first, flash only by explicit action |
 | **Test benches** | Renode and Robot Framework integration (`testbench/`) |
 
@@ -29,6 +31,55 @@ right switches between dark and light.
 State machines and display screens are no longer edited here: they are designed in the Lab's
 [States](../reference/lab.md#states-workspace) and [UI](ui-designer.md) workspaces. A project file with an old
 `chsm_workspace` or `lvgl_layout` keeps it when saved.
+
+## Board builder
+
+A part from the list on the left comes onto the board wired to free pins of a fitting bus. Drag a wire's end to another
+pin, or drag from a part's pin to a pin of the chip; pins that fit light up. **New** takes another chip, **Arrange** puts
+the parts around it, and what is wrong is listed on the right.
+
+It is one board in three places:
+
+- **Pins** has the same assignment at once, in both directions. The generated overlay has the parts with their pins.
+- **In the Lab** (shown when the page runs in the Lab) makes a board of the Lab out of it, `board.yaml` with the plan
+  `pins.zpinproj` beside it. From then on, with **keep in step** ticked, a wire moved in the Lab's board editor moves here
+  and the other way round. When both sides changed the same pin, you are asked.
+- **Design the screens (LVGL)** at a display opens the UI designer with a screen of exactly that display's pixels. The Lab
+  can render the screen, build it into a firmware for the board, and **Use on the board** makes it the board's firmware.
+
+### KiCad
+
+**KiCad** opens a `.kicad_pro` or `.kicad_sch` (KiCad 6 and later), with all its sheets. Choose the microcontroller when
+there are several, and its package; when none of the known packages fits, the chip is made of the symbol's own pins and
+kept in the project file. The parts at the chip's pins come into the drawing, also those behind a series resistor.
+Resistors, capacitors and what has no wire to the chip stay in KiCad only.
+
+The button counts what the schematic does not have yet. It lists the changes, and **Write** puts them into the schematic:
+
+- Wires that moved, parts that were added or removed. A new part gets a plain symbol with its pins; give it a footprint in
+  KiCad.
+- The files are edited in place; everything else in them stays as it is. The result is read again before it is written, and
+  nothing is written when any other connection would change.
+- The files as they were are kept in `embeddyn-backups/<time>/` beside them.
+- It asks before it writes a file that KiCad has open. Changes made in KiCad meanwhile are read in and brought together
+  with yours, pin by pin.
+- The PCB is not touched: in KiCad, open the schematic again and use **Update PCB from Schematic** (F8).
+
+Some changes are refused with the reason, for example a pin at a supply, or a sheet that is used several times.
+
+## FPGA pins
+
+Choose the family, device and package; choose a signal, then click a pin. The next signal without a pin is chosen by itself,
+so a bus is placed with one click a bit. Drag a used pin to move it, onto another used one to swap the two. Told
+are double use, pins that the package does not have, a bank with two supply voltages, and a clock that is on no clock pin.
+
+**Open** reads a project of OpenHDL Designer (`project.ohdl.json`), and **Save into the project** writes the pins and clocks
+back into it. **Import** and **Export** are for constraint files; **Signals** takes the ports out of a Verilog or VHDL
+file. **Use in bring-up** hands device, clock and LED pin to FPGA Bring-up. The assignment is saved with the project file.
+
+[OpenHDL Designer](openhdl-designer.md) shows the same page as its **Pins** view, so there is one editor and one set of
+device tables (`web/fpga-parts`: iCE40, ECP5, MachXO, Spartan-6, Artix-7, Spartan-7; made by `tools/fpga_parts.py`). Other
+devices are drawn from a shape such as `BGA 16x16` or `QFP 144`, without banks and functions.
 
 ## Running it
 

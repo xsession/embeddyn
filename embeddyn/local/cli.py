@@ -114,6 +114,35 @@ def analyze(
         typer.echo(encoded)
 
 
+@studio_app.command("compare")
+def compare_command(
+    first: Path = typer.Argument(..., exists=True, dir_okay=False, help="For example the released ELF, HEX or BIN."),
+    second: Path = typer.Argument(..., exists=True, dir_okay=False, help="For example the image read from the chip."),
+    base_first: Optional[str] = typer.Option(None, "--base-a", help="Load address of the first file when it is raw (0x08000000)."),
+    base_second: Optional[str] = typer.Option(None, "--base-b", help="Load address of the second file when it is raw."),
+    as_json: bool = typer.Option(False, "--json", help="The whole report as JSON."),
+) -> None:
+    """Compare two firmware files by address. Exit code 0: the same contents; 1: they differ; 2: not comparable."""
+    from .firmware_compare import compare
+
+    try:
+        report = compare(first, second, *(int(base, 0) if base else None for base in (base_first, base_second)))
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(2) from error
+    if as_json:
+        typer.echo(json.dumps(report, indent=2))
+    else:
+        for line in [report["text"], *report["notes"]]:
+            typer.echo(line)
+        for row in report["ranges"][:50]:
+            typer.echo(f"  0x{row['address']:08X} {row['size']:>7} bytes  {row['kind'].replace('_', ' '):8} {row['where']}")
+        if report["range_count"] > 50:
+            typer.echo(f"  … {report['range_count'] - 50} more (--json lists them)")
+    if report["verdict"] != "same":
+        raise typer.Exit(1)
+
+
 @studio_app.command("catalog")
 def catalog(
     query: str = typer.Argument(""),

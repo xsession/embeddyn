@@ -39,11 +39,44 @@ def design(body: dict[str, Any], designer: Any) -> dict[str, Any]:
     from . import boards
     raw = boards._described(body)
     part = str(body.get("part") or "")
-    setup = lvglkit.setup_of(raw, part)
-    folder = folder_of(raw, part, body.get("folder"))
-    made = lvglkit.create(folder, setup)
+    return open_screen(raw, part, body.get("folder"), body.get("files") or {}, lvglkit.setup_of(raw, part), designer)
+
+
+def _resized(folder: Path, setup: dict[str, Any]) -> bool:
+    """The display has other pixels than the last time: the glass of an existing design gets them, its widgets stay
+    where they are. Whether the folder still has only the starter, which is then written anew."""
+    size = (setup["width"], setup["height"])
+    try:
+        before = lvglkit.profile(folder)
+    except (OSError, ValueError, lvglkit.LvglError):
+        return False
+    if (before.get("width"), before.get("height")) == size:
+        return False
+    file = folder / lvglkit.DESIGN
+    if not file.is_file():
+        return True
+
+    def glass(node: Any) -> None:
+        if isinstance(node, dict):
+            base = (node.get("style") or {}).get("base") if node.get("type") == "freeform" and node.get("name") == "screen" else None
+            if isinstance(base, dict):
+                base.update(width=f"{size[0]}px", height=f"{size[1]}px", minHeight=f"{size[1]}px")
+            for child in node.values():
+                glass(child)
+        elif isinstance(node, list):
+            for child in node:
+                glass(child)
+    design_ = json.loads(file.read_text(encoding="utf-8"))
+    glass(design_)
+    file.write_text(json.dumps(design_, indent=2) + "\n", encoding="utf-8")
+    return False
+
+
+def open_screen(raw: dict[str, Any], part: str, board_folder: str | None, files: dict[str, Any], setup: dict[str, Any], designer: Any) -> dict[str, Any]:
+    folder = folder_of(raw, part, board_folder)
+    made = lvglkit.create(folder, setup, keep=not _resized(folder, setup))
     (folder / BOARD).parent.mkdir(parents=True, exist_ok=True)
-    (folder / BOARD).write_text(json.dumps({"board": raw, "files": body.get("files") or {}, "folder": body.get("folder") or "",
+    (folder / BOARD).write_text(json.dumps({"board": raw, "files": files, "folder": board_folder or "",
                                             "part": part}, indent=1), encoding="utf-8")
     if not designer.running():
         designer.start(str(folder))

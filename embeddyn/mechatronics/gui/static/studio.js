@@ -70,7 +70,7 @@ function formatBytes(value) {
 async function loadAssets() {
   state.assets = await api('/api/assets?limit=1000');
   const options = '<option value="">None</option>' + state.assets.map(asset => `<option value="${asset.id}">${escapeHtml(asset.name)} (${formatBytes(asset.size)})</option>`).join('');
-  ['#firmwareAsset', '#logFirmware', '#sessionFirmware', '#sessionPlatform', '#sessionScript', '#rfTouchstoneAsset', '#rfWaveformAsset'].forEach(selector => { const list = $(selector), kept = list.value; list.innerHTML = options; if ([...list.options].some((o) => o.value === kept)) list.value = kept; });      // what was chosen stays chosen
+  ['#firmwareAsset', '#compareAsset', '#logFirmware', '#sessionFirmware', '#sessionPlatform', '#sessionScript', '#rfTouchstoneAsset', '#rfWaveformAsset'].forEach(selector => { const list = $(selector), kept = list.value; list.innerHTML = options; if ([...list.options].some((o) => o.value === kept)) list.value = kept; });      // what was chosen stays chosen
 }
 
 function installMonitorEvents() {
@@ -957,6 +957,7 @@ function drawRFTrace(selector, rows, xKey, yKey, yLabel, logX) {
 function installFirmwareEvents() {
   $('#uploadFirmware').addEventListener('click', uploadFirmware);
   $('#analyzeFirmware').addEventListener('click', analyzeFirmware);
+  $('#compareFirmware').addEventListener('click', compareFirmware);
   $$('.report-tabs button').forEach(button => button.addEventListener('click', () => {
     state.reportTab = button.dataset.report;
     $$('.report-tabs button').forEach(item => item.classList.toggle('active', item === button));
@@ -987,6 +988,42 @@ async function analyzeFirmware() {
     $$('.report-tabs button').forEach(button => button.classList.toggle('active', button.dataset.report === 'summary'));
     renderFirmwareReport(); $('#firmwareProgress').textContent = `Analysis ${response.id}`;
   } catch (error) { $('#firmwareProgress').textContent = ''; toast(error.message, true); }
+}
+
+async function compareFirmware() {
+  const [a, b] = [Number($('#firmwareAsset').value), Number($('#compareAsset').value)];
+  if (!a || !b) return toast('Select the firmware asset and the one to compare it with', true);
+  try {
+    $('#firmwareProgress').textContent = 'Comparing…';
+    state.firmwareCompare = await api('/api/firmware/compare', { method: 'POST', body: JSON.stringify({ asset_a: a, asset_b: b, base_a: $('#firmwareBase').value.trim() || null, base_b: $('#compareBase').value.trim() || null }) });
+    state.reportTab = 'compare';
+    $$('.report-tabs button').forEach(button => button.classList.toggle('active', button.dataset.report === 'compare'));
+    renderFirmwareReport(); $('#firmwareProgress').textContent = '';
+  } catch (error) { $('#firmwareProgress').textContent = ''; toast(error.message, true); }
+}
+
+const DIFF_KINDS = { changed: 'changed', only_a: 'only in A', only_b: 'only in B' };
+
+// The verdict first, then a bar per memory area with the differences where they are, then both lists.
+function compareHtml(report) {
+  if (!report) return '<div class="empty-state">Choose two stored files on the left and press Compare by address.</div>';
+  const spans = [];
+  for (const [start, size] of [...report.a.blocks, ...report.b.blocks].sort((x, y) => x[0] - y[0])) {
+    const last = spans.at(-1);
+    if (last && start <= last[1] + 4096) last[1] = Math.max(last[1], start + size); else spans.push([start, start + size]);
+  }
+  const bars = spans.map(([start, end]) => `<div class="mm-region"><div><code>${hex(start)} – ${hex(end)}</code> <span class="muted">${formatBytes(end - start)}</span></div>
+    <div class="cmp-bar">${report.ranges.filter((r) => r.address >= start && r.address < end).map((r) => `<i class="cmp-${r.kind}" style="left:${(r.address - start) / (end - start) * 100}%;width:${r.size / (end - start) * 100}%" title="${hex(r.address)}: ${DIFF_KINDS[r.kind]}, ${r.size} bytes ${escapeHtml(r.where)}"></i>`).join('')}</div></div>`).join('');
+  const files = ['a', 'b'].map((key) => `<tr><td><b>${key.toUpperCase()}</b></td><td>${escapeHtml(report[key].name)}</td><td>${escapeHtml(report[key].format)}${report[key].base === null ? '' : ` at ${hex(report[key].base)}`}</td><td>${formatBytes(report[key].content)} not erased</td></tr>`).join('');
+  const good = ['same', 'a_in_b', 'b_in_a'].includes(report.verdict);
+  const bytes = (text, size) => `<code>${text.replace(/../g, '$& ').trim()}${size > 16 ? ' …' : ''}</code>`;
+  const functions = report.functions?.length ? `<h3>Functions (${report.functions.length})</h3><table><thead><tr><th>change</th><th>name</th><th>in A</th><th>in B</th></tr></thead><tbody>${report.functions.slice(0, 1000).map((f) => `<tr><td>${f.change}</td><td>${escapeHtml(f.name)}</td>${['a', 'b'].map((key) => `<td>${f[`address_${key}`] === null ? '' : `<code>${hex(f[`address_${key}`])}</code> ${f[`size_${key}`]} B`}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  return `<p class="cmp-verdict ${good ? 'good' : 'bad'}">${escapeHtml(report.text)}</p>${report.notes.map((note) => `<p class="muted">${escapeHtml(note)}</p>`).join('')}
+    <table>${files}</table>
+    <div class="mm-legend">${Object.entries(DIFF_KINDS).map(([kind, label]) => `<span><i class="cmp-${kind}"></i>${label} · ${report.bytes[kind]} bytes</span>`).join('')}<span>the same · ${report.bytes.same} bytes</span></div>
+    ${bars}
+    ${report.ranges.length ? `<h3>Differences (${report.range_count})</h3><table><thead><tr><th>address</th><th>size</th><th></th><th>where</th><th>A</th><th>B</th></tr></thead><tbody>${report.ranges.map((r) => `<tr><td><code>${hex(r.address)}</code></td><td>${r.size}</td><td>${DIFF_KINDS[r.kind]}</td><td>${escapeHtml(r.where)}</td><td>${bytes(r.a, r.size)}</td><td>${bytes(r.b, r.size)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${functions}`;
 }
 
 const hex = (value) => (value === null || value === undefined ? '' : '0x' + Number(value).toString(16).padStart(8, '0'));
@@ -1046,7 +1083,12 @@ function memoryMapHtml(image) {
 
 function renderFirmwareReport() {
   const report = state.firmwareReport; const output = $('#firmwareReport');
-  if (!report) return;
+  if (state.reportTab === 'compare') {
+    output.classList.remove('empty-state');
+    output.innerHTML = compareHtml(state.firmwareCompare);
+    return;
+  }
+  if (!report) { output.innerHTML = '<div class="empty-state">Upload and analyze a firmware image.</div>'; return; }
   output.classList.remove('empty-state');
   const tab = state.reportTab;
   if (tab === 'summary') {

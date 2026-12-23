@@ -82,6 +82,7 @@ CLI form:
 embeddyn studio analyze firmware.elf
 embeddyn studio analyze firmware.hex --architecture arm
 embeddyn studio analyze firmware.uf2 --output analysis.json
+embeddyn studio compare firmware.elf readback.bin      # by address; exit code 1 when they differ
 ```
 
 The analyzer can identify or inspect ELF, Intel HEX, UF2, and raw binary content. Depending on file type and installed optional libraries, results may include:

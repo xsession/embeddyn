@@ -203,7 +203,9 @@ def _inside(part: Part, x: float, y: float, margin: float) -> bool:
 
 
 def _bodies_on(part: Part, readers: list, px_per_mm: float):
-    """(reader, body, its centre on the board) of every marking body that lies on ``part``."""
+    """(reader, its transform to the board, body) of every marking body that lies on ``part``."""
+    if part.side != "top":                  # the readers hold the top photo and the close-ups placed on it
+        return
     for reader, m in readers:
         for body in reader.bodies:
             x, y = _to_board(m, body.cx, body.cy)
@@ -258,12 +260,13 @@ def assign_markings(parts: list[Part], readers: list, px_per_mm: float) -> int:
 
 
 def set_marking(result: BoardResult, ref: str, text: str, package: str | None = None,
-                pin1: str | None = None) -> Part:
+                pin1: str | None = None, up: tuple[float, float] | None = None) -> Part:
     """A marking typed in by hand (or corrected): decode it, update the part, renumber its pins.
 
     ``pin1`` says how the marking sits in the (straightened) photo, which fixes pin 1: "upright", "upside_down",
     "reads_up" (turned a quarter left: read from bottom to top) or "reads_down"; "auto" keeps the direction OCR found,
-    or the body axis."""
+    or the body axis. ``up``, the up direction of the letters on the board (from a marking picture, ``crops``), is taken
+    instead: as it is with "shown", with "auto" only while no learned character says otherwise."""
     from ...smd import decode
     part = result.part(ref)
     if part is None:
@@ -291,7 +294,10 @@ def set_marking(result: BoardResult, ref: str, text: str, package: str | None = 
     # the "up" of the letters, in image coordinates (y down)
     directions = {"upright": (0.0, -1.0), "upside_down": (0.0, 1.0), "reads_up": (-1.0, 0.0), "reads_down": (1.0, 0.0)}
     if pin1 in directions:
-        part.up = directions[pin1]
+        x, y = directions[pin1]
+        part.up = (x if part.side == "top" else -x, y)      # the bottom photo is kept mirrored
+    elif up is not None and math.hypot(*up) > 1e-6:
+        part.up = (up[0] / math.hypot(*up), up[1] / math.hypot(*up))
     # teach the marking readers this board's font: the characters of the typed marking, from the sharpest photo
     # of the part, then read every part again with them
     learned, orientation = 0, None

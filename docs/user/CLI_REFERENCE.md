@@ -78,6 +78,15 @@ embeddyn studio analyze FIRMWARE [--architecture ARCH] [--output FILE]
 
 Supports ELF/HEX/UF2/raw analysis.
 
+### `studio compare`
+
+```bash
+embeddyn studio compare A B [--base-a ADDRESS] [--base-b ADDRESS] [--json]
+```
+
+Compares two firmware images address by address, also of different formats. Exit code 0: the same; 1: they differ;
+2: they cannot be compared. `--base-a` and `--base-b` are the load addresses of raw files.
+
 ### `studio catalog`
 
 ```bash

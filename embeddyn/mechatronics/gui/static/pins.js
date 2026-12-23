@@ -3,7 +3,9 @@
 // and shows here in a frame; the side panel compares the pins the schematic uses with the plan of each chip.
 import { refreshPorts } from './ops.js';
 import { api, markDirty, on, state as lab, themed, toast } from './store.js';
+import { boardChanged, openBoardEditor, place, refreshPlaced } from './boardbuilder.js';
 import { showWorkspace } from './studio.js';
+import { openDisplay } from './uidesign.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -117,6 +119,71 @@ export async function showNode(node, pin = '') {
   if (item.planned) await openPlan({ project: item.plan, pin });
 }
 
+/** The pin plan of one of the user's boards, in the configurator's board builder. */
+export async function openBoard(board, mcu) {
+  showWorkspace('pins');
+  if (!status?.running) await start();
+  if (!status?.running) return;
+  try {
+    const made = await api('pins/of_board', { board, mcu });
+    if (made.made) toast(`${board} has a pin plan now: they stay the same from here on`);
+    await openPlan({ project: made.plan, tab: 'board-editor' });
+  } catch (error) { toast(error.message, true); }
+}
+
+// The board builder's board in the Lab. A plan and its board stay the same from then on: each save on one side is
+// brought to the other (gui/boardlink.py).
+let link = null, linking = Promise.resolve();
+function showLink() {
+  $('pins-board').innerHTML = !link ? '<div class="bd-empty">Draw a board in Board, then press <b>In the Lab</b> there: it becomes a board of the Lab, and both stay the same.</div>' : `
+    <div class="pins-node">
+      <div class="pins-node-head"><b>${esc(link.name)}</b> <span class="small">in step with <code title="${esc(link.plan)}">${esc(link.plan.split(/[\\/]/).pop())}</code></span></div>
+      ${link.notes.length ? `<ul class="small pins-notes">${link.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<div class="small">Both have the same parts on the same pins.</div>'}
+      <div class="pins-node-buttons"><button data-act="place" ${lab.graph ? '' : 'disabled title="Open or create a project first"'}>Place on the schematic</button>
+        <button data-act="edit">Edit the board</button></div>
+    </div>`;
+}
+async function applied(done) {
+  if (done.parts) { lab.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); }
+  link = done;
+  showLink();
+  if (!done.parts) return [];
+  await boardChanged(done.board);
+  return refreshPlaced([done.board], done.part);
+}
+async function toLab({ project, document: drawing, part }) {
+  try {
+    const done = await api('pins/board', { path: project || '', document: drawing, part: part || '' });
+    const updated = await applied(done);
+    if (!project) await openPlan({ project: done.plan, tab: 'board-editor' });          // it has a file now: in step from here
+    if (done.screen) return await openDisplay(done.screen.folder, { board: done.board });
+    toast(`${done.name} is ${done.made ? 'a board of the Lab now, under Dev boards' : 'up to date in the Lab'}${updated.length ? `; ${updated.join(', ')} updated` : ''}`);
+  } catch (error) { toast(error.message, true); }
+}
+async function planSaved(path) {
+  try {
+    const done = await api('pins/sync', { path });
+    if (done.linked) await applied(done); else if (link && link.plan !== path) { link = null; showLink(); }
+  } catch (error) { toast(`The Lab's board could not follow: ${error.message}`, true); }
+  await compare();
+  if ($('pins-keep').checked) await follow();
+}
+
+// A chip of the schematic that is no board: its bindings and its plan keep each other up to date when that is ticked.
+const KEEP = 'embeddyn-pins-keep';
+let following = false;
+async function follow() {
+  if (following || !lab.graph) return;
+  following = true;
+  try {
+    for (const item of linked.nodes.filter((n) => n.planned && n.rows?.length)) {
+      const moved = item.rows.filter((r) => r.movable), open_ = item.rows.some((r) => r.state === 'open');
+      for (const row of moved) await takeOver(item, row, true);
+      if (open_) await writePlan(item, {}, true);
+    }
+  } finally { following = false; }
+}
+
 async function openPlan(what) {
   if (!status?.running) await start();
   if (!status?.running) return;
@@ -132,17 +199,17 @@ function keepPlan(node, saved) {
   markDirty();
 }
 
-async function writePlan(item, more = {}) {
+async function writePlan(item, more = {}, quiet = false) {
   try {
     const made = await api('pins/plan', { graph: lab.graph, node: item.node, package: item.package, ...more });
     keepPlan(item.node, made.saved);
-    toast(made.added.length ? `${made.added.join(', ')} added to the plan` : 'The plan already has what can be added');
-    await openPlan({ project: made.path });
+    if (made.added.length || !quiet) toast(made.added.length ? `${made.added.join(', ')} added to the plan` : 'The plan already has what can be added');
+    if (!quiet) await openPlan({ project: made.path });
   } catch (error) { toast(error.message, true); }
   await compare();
 }
 
-async function takeOver(item, row) {
+async function takeOver(item, row, quiet = false) {
   try {
     const now = await api('pins/moved', { graph: lab.graph, node: item.node, signal: row.signal });
     const node = lab.graph.nodes.find((n) => n.id === item.node);
@@ -152,7 +219,7 @@ async function takeOver(item, row) {
     end.pin = now.pin;
     markDirty();
     await refreshPorts(node);
-    toast(`${row.name} is on ${row.plan} in the schematic too. The firmware must use that pin as well.`);
+    toast(`${quiet ? `${item.label}: ` : ''}${row.name} is on ${row.plan} in the schematic too. The firmware must use that pin as well.`);
   } catch (error) { toast(error.message, true); }
   await compare();
 }
@@ -215,7 +282,9 @@ window.addEventListener('message', (event) => {
     frame.dataset.ready = status.url;
     if (waiting) { const what = waiting; waiting = null; openPlan(what); }
   }
-  if (event.data.type === 'pinconfig:saved') compare();
+  const { project } = event.data;
+  if (['pinconfig:saved', 'pinconfig:opened'].includes(event.data.type)) linking = linking.then(() => planSaved(project));
+  if (event.data.type === 'pinconfig:to-lab') linking = linking.then(() => toLab(event.data));
 });
 
 // --- emulation setup of a firmware project (embeddyn/mechatronics/emusetup.py) ---------------------------------
@@ -262,7 +331,21 @@ function init() {
   $('pins-open').onclick = () => status?.url && window.open(themed(status.url), '_blank', 'noopener');
   $('pins-compare').onclick = compare;
   for (const type of ['click', 'change']) $('pins-match').addEventListener(type, onChips);
-  on('graph-loaded', () => { if ($('ws-pins').classList.contains('active')) compare(); });
+  $('pins-board').addEventListener('click', async (event) => {
+    const act = event.target.dataset.act;
+    if (act === 'edit') await openBoardEditor(link.board);
+    if (act === 'place') { showWorkspace('design'); await place(link.part); }
+  });
+  $('pins-keep').checked = localStorage.getItem(KEEP) === '1';
+  $('pins-keep').onchange = (event) => { localStorage.setItem(KEEP, event.target.checked ? '1' : '0'); if (event.target.checked) compare().then(follow); };
+  let soon = 0;
+  on('graph-changed', () => {
+    if (!$('pins-keep').checked || !status?.running || following) return;
+    clearTimeout(soon);
+    soon = setTimeout(() => { linking = linking.then(compare).then(follow); }, 1200);
+  });
+  showLink();
+  on('graph-loaded', () => { showLink(); if ($('ws-pins').classList.contains('active')) compare(); });
   $('emu-run').onclick = emuSetup;
   $('emu-open').onclick = emuOpenLab;
   for (const type of ['mousedown', 'focus']) $('emu-board').addEventListener(type, emuFill);   // parts may load after Pins opened

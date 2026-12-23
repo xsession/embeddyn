@@ -157,10 +157,17 @@ COFF (`.out`), UF2 (its block magics), Intel HEX
 `http://` URL, `telnet`, the word `debug`, and a high entropy. They point at something to look at, not a
 vulnerability; a debug build's symbol names alone set the debug marker.
 
+**Compare by address** puts a second asset (**Compare with**) beside the first, whatever the two formats are: an ELF and
+the raw image read back from the chip, a hex file and an older build. The tab **Compare** says whether they are the same
+at every address, one is part of the other, or how many bytes differ. It shows where on a map, lists the differing ranges
+with the function or section they lie in, and, for two ELFs, which functions changed, moved, came or went. Erased flash
+(0xFF) counts as empty. A raw image without a load address is placed where the other one starts. API: `POST /api/studio/firmware/compare`.
+
 The same report without the Lab, as JSON:
 
 ```bash
 embeddyn studio analyze firmware.elf [--architecture cortex_m4] [--output report.json]
+embeddyn studio compare firmware.elf readback.bin [--base-b 0x08000000] [--json]
 ```
 
 The workspace needs the `studio` extra (`pyelftools` for ELF metadata, `capstone` for disassembly); without them
@@ -225,6 +232,14 @@ absolute `/api/...` paths, so it is framed rather than proxied.
 
 ![The Pins workspace: the pin configurator in the Lab](../images/lab-pins.png)
 
+A violet dot marks everything that is **for Zephyr only**: whole workspaces (Peripherals, Interrupts, Modules, Protocols, the
+catalog) and single buttons, such as *Write to Zephyr Project* and the `.overlay` and `prj.conf` tabs. What has no dot also
+serves bare metal, Arduino and vendor projects. The title bar says it for the open workspace.
+
+**Clock** is the one place for clocks. *Firmware project* draws the clock settings of an imported STM32CubeMX, MPLAB X or
+C2000 project, and changes go back into its own files; *Zephyr overlay* makes a devicetree overlay and Kconfig lines. A
+project that brings clock settings opens with them.
+
 Below them, **Firmware project: emulation setup** runs the setup builder (`emusetup.py`, also
 `python -m embeddyn.mechatronics.devboards setup`) for a firmware folder: Renode debug scripts, VS Code tasks and the
 cortex-debug launch, and `lab.yaml`, which **Open lab.yaml** opens here
@@ -278,7 +293,7 @@ moved pin; the page applies it).
 
 OpenHDL Designer (the `externals/openhdl-designer` submodule, a Node application of its own) is an FPGA design
 workbench: a library of components with bus interfaces, memory maps and registers, hierarchical designs wired bus to
-bus, IP-XACT import and export, HDL and register bank generation, a pin planner that reads and writes the vendors'
+bus, IP-XACT import and export, HDL and register bank generation, a pin planner (the [FPGA pins page](../tools/pin-configurator.md#fpga-pins) of the pin configurator) that reads and writes the vendors'
 constraint files, simulation with a wave window, and a build flow (Yosys, nextpnr) with flow summary and netlist
 viewer. Its **Debug** view runs a design on an emulator (the built bitstream decoded to a model) or on the
 physical FPGA (openFPGALoader, with a generated probe to read and force pins); one switch changes the target. The
@@ -313,6 +328,10 @@ API: `GET /api/hdl[?refresh=1]` (status; `refresh` looks for Node and the build 
 
 **Lint** in the designer's message panel checks the generated sources with Verilator (widths, latches, unused and
 undriven signals) and VHDL with GHDL (syntax only); **on save** does it at every save.
+
+**Clock crossings** (Build workspace) lists every path from one clock to another in the synthesised design, with what
+protects it: two registers, a reset synchroniser, a held bus, a memory; or a problem, such as logic or a single register
+between two clocks. It judges the structure only and does not know your timing constraints.
 
 ## Harness workspace
 
@@ -1009,6 +1028,9 @@ was started in are in the file dialog too, and so are the open project's folder 
 
 ![The States workspace follows emulated firmware, with the heat map](../images/lab-states.png)
 
+A drawing is one of two kinds of machine in C, chosen in the tab **Code** and saved with it: **Simple**, plain C without
+a library, or **CRF-based**, an active object with an event queue on the CRF library of `externals/chsm`.
+
 **Follow the run** shows where the firmware of the latest run is: the active states, each transition as a moving dot, and
 a heat map of recent or average activity, in simulated time. A new run is followed by itself. Two sources on the **Live**
 tab belong to the Lab:
@@ -1457,6 +1479,11 @@ the alternatives), body size, marking and how it decodes; typing the marking and
 decodes it, numbers its pins from the marking's direction and rewrites the netlist. The
 **SMD decoder** box decodes any marking (`472`, `A7` + `SOT-23`, `74HC595D`) or finds the
 package for a body size. See [Reverse engineer a board from photos](../guides/pcb-photo.md).
+
+**Markings** (beside Parts and Nets) shows a picture of every part that can carry a marking, cut from the original photo or
+from the close-up that matches, parts with many pins first. Type what you read, `/` between the lines, and press Enter for
+the next one. ↻ turns a picture by a quarter; with the text upright, pin 1 is known too. The pictures are in `markings/` of the
+scan folder (`POST /api/scan/crops`).
 
 Photos dropped here are checked at once, before the scan of several minutes: pixels, focus (how much detail the
 picture really holds) and glare. The log says what is wrong; the scan can be started all the same.

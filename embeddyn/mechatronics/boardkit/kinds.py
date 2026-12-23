@@ -236,7 +236,7 @@ def _screen(b: Wiring, p: PartView, source: str, color: str | None = None) -> No
                             bezel=True))
 
 
-def _on_bus(b: Wiring, p: PartView, model: str, buses: tuple[str, ...], dc: bool = True, **arguments: Any) -> None:
+def _on_bus(b: Wiring, p: PartView, model: str, buses: tuple[str, ...], /, dc: bool = True, **arguments: Any) -> None:
     """A part on I2C (with an address) or SPI (with a chip select, and D/C on the model's input 0)."""
     named = p.text("bus").lower()
     kind = buses[0] if len(buses) == 1 else "i2c" if "i2c" in named or "twi" in named else "spi" if "spi" in named \

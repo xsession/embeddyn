@@ -54,6 +54,16 @@ def _number(value: Any, name: str, *, minimum: float | None = None, exclusive: b
     return number
 
 
+def _address(value: Any, name: str) -> int | None:
+    """A load address as a number, or as typed in the page: 0x08004000 or decimal; empty is None."""
+    if isinstance(value, str):
+        try:
+            value = int(value, 0) if value.strip() else None
+        except ValueError as error:
+            raise StudioError(422, f"{name}: {value!r} is no number (0x08000000)") from error
+    return None if value is None else _integer(value, name, 0, 0, 0xFFFFFFFF)
+
+
 def _integer(value: Any, name: str, default: int, low: int, high: int) -> int:
     if value is None or value == "":
         return default
@@ -151,6 +161,7 @@ class Studio:
             ("GET", "projects"): self.store.list_projects,
             ("POST", "projects"): lambda: self.save_project(json_body()),
             ("POST", "firmware", "analyze"): lambda: self.analyze_firmware(json_body()),
+            ("POST", "firmware", "compare"): lambda: self.compare_firmware(json_body()),
             ("GET", "rf", "capabilities"): self.rf_capabilities,
             ("POST", "rf", "patch", "seed"): lambda: self.rf_patch_seed(json_body()),
             ("POST", "rf", "patch", "openems-script"): lambda: self.rf_patch_script(json_body()),
@@ -267,18 +278,25 @@ class Studio:
         if not asset:
             raise StudioError(404, "Firmware asset not found")
         architecture = data.get("architecture") or None
-        base = data.get("base_address")
-        if isinstance(base, str):                         # typed in the page: 0x08004000 or decimal
-            try:
-                base = int(base, 0) if base.strip() else None
-            except ValueError as error:
-                raise StudioError(422, f"base_address: {base!r} is no number (0x08000000)") from error
-        if base is not None:
-            base = _integer(base, "base_address", 0, 0, 0xFFFFFFFF)
+        base = _address(data.get("base_address"), "base_address")
         report = self.analyzer.analyze(asset.stored_path, architecture, base)
         report["name"] = asset.name                       # the store keeps the bytes under their hash
         analysis_id = self.store.save_analysis(asset.id, architecture, report)
         return {"id": analysis_id, "asset_id": asset.id, "report": report}
+
+    def compare_firmware(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Two stored files by address (``asset_a``, ``asset_b``; ``base_a``, ``base_b`` for raw files)."""
+        from embeddyn.local.firmware_compare import compare
+        assets = [self.store.get_asset(_integer(data.get(key), key, -1, 0, 2**62)) for key in ("asset_a", "asset_b")]
+        if not all(assets):
+            raise StudioError(404, "Firmware asset not found")
+        try:
+            report = compare(assets[0].stored_path, assets[1].stored_path, *(_address(data.get(key), key) for key in ("base_a", "base_b")))
+        except ValueError as error:
+            raise StudioError(422, str(error)) from error
+        for key, asset in zip("ab", assets):
+            report[key]["name"] = asset.name
+        return report
 
     def rf_capabilities(self) -> dict[str, Any]:
         from embeddyn.rf import solver_capabilities

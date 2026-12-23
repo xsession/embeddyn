@@ -48,7 +48,7 @@ A command palette (Ctrl+K) with search over tabs, parts, signals and runs is a n
 
 ## 2. Fix these defects first
 
-**Update, 22 December 2026:** all 12 defects are fixed in the working tree. Eleven have automated tests; the RF margin colour (10) was checked in the browser. The two OpenOCD command fixes have not been run against a real probe. Of the improvements in Section 4 these are built: DBG-1 and LOG-1 (crash report), LOG-2 (live reading, first error), RF-1 and RF-2 (limit lines, measured spectra), FPG-1 and FPG-2 (image check, start-up doctor), EMU-1 (session console), HDL-1 (lint, without the clock-crossing report), SCN-3 (photo check, without the marking crops), HAR-1, and the raw-image part of FRE-1. Of the first wave, DES-4 (KiCad results) and STA-1 (saved test sequences) are still open.
+**Update, 22 December 2026:** all 12 defects are fixed in the working tree. Eleven have automated tests; the RF margin colour (10) was checked in the browser. The two OpenOCD command fixes have not been run against a real probe. Of the improvements in Section 4 these are built: DBG-1 and LOG-1 (crash report), LOG-2 (live reading, first error), RF-1 and RF-2 (limit lines, measured spectra), FPG-1 and FPG-2 (image check, start-up doctor), EMU-1 (session console), HDL-1 (lint and the clock-crossing report), SCN-3 (photo check and marking crops), HAR-1, and of FRE-1 the raw images and the comparison of two images by address. Of the first wave, DES-4 (KiCad results) and STA-1 (saved test sequences) are still open.
 
 The coordinator's check file was used as the final word for items 1 to 10. Items 11 and 12 were found by the researchers, and their source lines were read again for this report.
 

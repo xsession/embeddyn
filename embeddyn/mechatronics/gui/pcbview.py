@@ -76,10 +76,22 @@ def marking(body: dict[str, Any], store: dict[str, Any]) -> dict[str, Any]:
     result = store.get(out)
     if result is None:
         raise LookupError("read the board again: its result is no longer in memory")
+    up = body.get("up")
     set_marking(result, str(body["ref"]), str(body.get("text") or ""), body.get("package") or None,
-                body.get("pin1") or None)
+                body.get("pin1") or None, (float(up[0]), float(up[1])) if up else None)
     write_all(result, Path(out), result.top.image.source)
     return payload(result, Path(out))
+
+
+def crops(body: dict[str, Any], store: dict[str, Any]) -> dict[str, Any]:
+    """A picture of every part that may carry a marking, in the order to type them: controllers first."""
+    from ..importer.pcb_photo.crops import expects_marking, marking_crops
+    out = Path(str(body.get("out") or "")).expanduser().resolve()
+    result = store.get(str(out))
+    if result is None:
+        raise LookupError("read the board again: its result is no longer in memory")
+    return {"out": str(out), "crops": marking_crops(result, out / "markings"),
+            "left_out": sum(not expects_marking(part) for part in result.parts)}
 
 
 def decode_marking(body: dict[str, Any]) -> dict[str, Any]:

@@ -41,6 +41,7 @@ function build() {
         h('span', { class: 'be-actions' },
           h('button', { id: 'be-start', onclick: () => leave(start) }, 'Start over'),
           h('button', { id: 'be-check', title: 'Load the board in Renode and ask every part for an answer', onclick: check }, 'Try in Renode'),
+          h('button', { id: 'be-pins', title: 'Save, and open this board in the pin configurator: chip, wires, clocks, devicetree. Both stay the same from then on', onclick: toPins }, 'Pins'),
           h('button', { id: 'be-save', onclick: () => save(false) }, 'Save'),
           h('button', { id: 'be-insert', class: 'primary', onclick: () => save(true) }, 'Save and add to the schematic'),
           h('button', { id: 'be-close', title: 'Close', onclick: () => leave(close) }, '✕'))),
@@ -86,7 +87,7 @@ export async function openBoardEditor(id = '', { add = '', screen = '', node = '
 function start() {
   b.board = null;
   b.node = '';
-  for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = true;
+  for (const id of ['be-start', 'be-check', 'be-pins', 'be-save', 'be-insert']) $(id).hidden = true;
   $('be-title').textContent = 'Bring a board into the Lab';
   const pending = b.pending && kindOf(b.pending);
   const note = pending ? h('p', { class: 'be-finding ok be-wide' }, `Choose the board for ${pending.title}: one of yours below, a board Renode knows, or a new one. `
@@ -180,7 +181,7 @@ async function edit(found, dirty) {
   Object.assign(b, { board: found.board, files: found.files || {}, folder: found.folder || '', loadedId: '', library: found.folder && found.mine ? found.library : (b.info.libraries || []).find((l) => l.default)?.id || '', imported: found.findings || [], findings: [], selected: '',
     undoPlace: null, dirty, photo: true, answers: null, documents: found.documents || (found.board.documents || []).map((d) => ({ ...d, href: d.url })), solid: null });
   b.board.parts ||= [];
-  for (const id of ['be-start', 'be-check', 'be-save', 'be-insert']) $(id).hidden = false;
+  for (const id of ['be-start', 'be-check', 'be-pins', 'be-save', 'be-insert']) $(id).hidden = false;
   $('be-title').textContent = `Board: ${b.board.name || b.board.id}`;
   $('be-insert').textContent = placedFrom() ? 'Save and update the schematic' : 'Save and add to the schematic';
   $('be-body').replaceChildren(h('div', { class: 'be-edit' },
@@ -826,8 +827,8 @@ async function save(insert) {
     document.dispatchEvent(new CustomEvent('parts-changed'));
     Object.assign(b, { dirty: false, folder: done.folder, loadedId: b.board.id });
     const updated = await refreshPlaced([...new Set([before, b.board.id].filter(Boolean))], done.id);
-    toast(`Saved in ${done.folder}${updated.length ? `; ${updated.join(', ')} on the schematic ${updated.length > 1 ? 'are' : 'is'} updated` : ''}`);
-    if (!insert) return;
+    toast(`Saved in ${done.folder}${updated.length ? `; ${updated.join(', ')} on the schematic ${updated.length > 1 ? 'are' : 'is'} updated` : ''}${done.plan ? done.plan.problem ? `; ${done.plan.problem}` : done.plan.plan_changed ? '; its pin plan too' : '' : ''}`, Boolean(done.plan?.problem));
+    if (!insert) return true;
     if (!lab.graph) { toast('Saved. Open or create a project, then drag the board from "Dev boards".'); return close(); }
     if (from && placedFrom()) { close(); lab.selection = { type: 'node', id: from.id }; emit('selection'); return; }
     await place(done.id);
@@ -839,7 +840,7 @@ const FROM_BOARD = new Set(['backend', 'launch', 'machine', 'script', 'board', '
 
 // The boards of the schematic made from this board take its saved parts: their pins, and the LEDs, buttons and
 // monitors beside them (a new part gets its companion, a removed one loses it). Their place, wires and firmware stay.
-async function refreshPlaced(ids, partId) {
+export async function refreshPlaced(ids, partId) {
   const graph = lab.graph;
   if (!graph) return [];
   const nodes = graph.nodes.filter((n) => n.kind === 'instance' && ids.includes(n.spec?.options?.board));
@@ -870,7 +871,22 @@ async function refreshPlaced(ids, partId) {
   return done;
 }
 
-async function place(partId) {
+async function toPins() {
+  if ((b.dirty || !b.loadedId) && !await save(false)) return;
+  const { id, mcu } = b.board;
+  close();
+  const { openBoard } = await import('./pins.js');
+  await openBoard(id, mcu);
+}
+
+/** The board was changed from its pin plan while the editor may have it open. */
+export async function boardChanged(id) {
+  if (b.loadedId !== id || $('board-editor')?.classList.contains('hidden')) return;
+  if (b.dirty) toast(`${id} was changed in the pin configurator while you edit it here: what you save here counts where both changed`, true);
+  else await openBoardEditor(id, { node: b.node });
+}
+
+export async function place(partId) {
   if (!lab.graph) return toast('Open or create a project first', true);
   const { addPart } = await import('./ops.js');
   const nodes = lab.graph.nodes;

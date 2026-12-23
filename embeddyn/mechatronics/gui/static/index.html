@@ -215,7 +215,7 @@
           </div>
           <div id="sc-side">
             <div id="sc-summary"></div>
-            <div id="sc-listtabs"><button data-list="parts" class="active">Parts</button><button data-list="nets">Nets</button>
+            <div id="sc-listtabs"><button data-list="parts" class="active">Parts</button><button data-list="nets">Nets</button><button data-list="markings" id="sc-markings-tab" class="hidden" title="A picture of every marking, the largest parts first: read and type">Markings</button>
               <input id="sc-filter" type="search" placeholder="filter"></div>
             <div id="sc-list"></div>
             <div id="sc-part" class="hidden"></div>
@@ -586,6 +586,9 @@
         <label>Architecture<input id="firmwareArch" placeholder="cortex_m4, arm, riscv32, x86_64 …" title="ELF files name theirs, and a Cortex-M image is told by its vector table"></label>
         <label>Load address (raw files)<input id="firmwareBase" placeholder="from the vectors, or 0x08000000" spellcheck="false"></label>
         <button id="analyzeFirmware" class="primary">Analyze</button>
+        <label>Compare with<select id="compareAsset" title="Any format against any other: a chip dump against the ELF or HEX of the release"></select></label>
+        <label>Its load address (raw files)<input id="compareBase" placeholder="from the vectors, or where the other starts" spellcheck="false"></label>
+        <button id="compareFirmware" title="Byte by byte at the same addresses; erased flash counts as empty">Compare by address</button>
         <div id="firmwareProgress" class="muted"></div>
       </div>
       <div class="ws-card report-card">
@@ -597,6 +600,7 @@
           <button data-report="strings">Strings</button>
           <button data-report="disassembly">Disassembly</button>
           <button data-report="hexdump">Hex</button>
+          <button data-report="compare">Compare</button>
         </div>
         <div id="firmwareReport" class="report-output empty-state">Upload and analyze a firmware image.</div>
       </div>
@@ -720,7 +724,8 @@
   </div>
   <div class="pins-body">
     <aside class="pins-side">
-      <div class="bd-group">This project's chips <button id="pins-compare" class="link" title="Compare the schematic with the pin plans again">⟳</button></div><div id="pins-match"></div>
+      <div class="bd-group">The board builder's board</div><div id="pins-board"></div>
+      <div class="bd-group">This project's chips <label class="small" title="Chips that are no board: a pin moved in the plan moves on the schematic, a signal added on the schematic comes into the plan. Differences on both sides are left to you."><input type="checkbox" id="pins-keep"> keep in step</label> <button id="pins-compare" class="link" title="Compare the schematic with the pin plans again">⟳</button></div><div id="pins-match"></div>
       <div class="bd-group">Firmware project: emulation setup</div>
       <div class="pins-emu">
         <label>Board<select id="emu-board"></select></label>

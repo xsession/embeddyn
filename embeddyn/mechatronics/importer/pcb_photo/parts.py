@@ -268,7 +268,8 @@ def number(part: Part, pads: dict[int, Pad], layout: str | None = None) -> None:
     known = bool(part.marking)
     if not known:
         up = (math.sin(part.angle), -math.cos(part.angle)) if layout != "two-terminal" else (0.0, -1.0)
-    numbers = number_pins(pts, layout, up, (part.cx, part.cy))
+    side = 1 if part.side == "top" else -1          # the bottom photo is kept mirrored: count as seen from below
+    numbers = number_pins([(side * x, y) for x, y in pts], layout, (side * up[0], up[1]), (side * part.cx, part.cy))
     for pid, n in zip(part.pads, numbers):
         pads[pid].pin = str(n)
         pads[pid].guessed = not known or layout == "two-terminal"

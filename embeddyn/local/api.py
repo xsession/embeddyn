@@ -20,6 +20,7 @@ from .config import LocalConfig
 from .emulation import EmulationManager
 from .filtering import UnsafeFilterExpression, apply_filter, apply_pipeline, build_plot_data
 from .firmware import FirmwareAnalyzer
+from .firmware_compare import compare
 from .models import TelemetryPoint
 from .store import LocalStore
 from .telemetry import TelemetryHub
@@ -47,6 +48,13 @@ class FirmwareAnalyzePayload(BaseModel):
     asset_id: int
     architecture: str | None = None
     base_address: int | None = Field(default=None, ge=0, le=0xFFFFFFFF)
+
+
+class FirmwareComparePayload(BaseModel):
+    asset_a: int
+    asset_b: int
+    base_a: int | None = Field(default=None, ge=0, le=0xFFFFFFFF)
+    base_b: int | None = Field(default=None, ge=0, le=0xFFFFFFFF)
 
 
 class SessionStartPayload(BaseModel):
@@ -437,6 +445,18 @@ def create_app(config: LocalConfig | None = None) -> FastAPI:
         report = await asyncio.to_thread(analyzer.analyze, asset.stored_path, payload.architecture, payload.base_address)
         analysis_id = store.save_analysis(asset.id, payload.architecture, report)
         return {"id": analysis_id, "asset_id": asset.id, "report": report}
+
+    @app.post("/api/firmware/compare", dependencies=[Depends(require_token)])
+    async def compare_firmware(payload: FirmwareComparePayload) -> dict[str, Any]:
+        first, second = store.get_asset(payload.asset_a), store.get_asset(payload.asset_b)
+        if not first or not second:
+            raise HTTPException(status_code=404, detail="Firmware asset not found")
+        try:
+            report = await asyncio.to_thread(compare, first.stored_path, second.stored_path, payload.base_a, payload.base_b)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        report["a"]["name"], report["b"]["name"] = first.name, second.name
+        return report
 
 
 

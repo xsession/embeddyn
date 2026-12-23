@@ -16,7 +16,7 @@ and register maps, a hierarchical design, pin constraints, a simulation setup an
 | **Component** | ports, parameters, bus interfaces with port maps, memory maps with registers and bit fields, file sets, implementation as text, state machine or truth table |
 | **Design** | hierarchical block diagram; a bus interface connects with one line, single wires as ad hoc nets |
 | **Memory** | the address spaces of the masters and the register maps they reach |
-| **Pins** | package view and assignment table (location, I/O standard, pull, drive, slew), clocks; reads and writes QSF, SDC, XDC, PCF, LPF, UCF and CST |
+| **Pins** | package view and assignment table (location, I/O standard, pull, drive, slew), clocks; reads and writes QSF, SDC, XDC, PCF, LPF, UCF, CST and PDC. This is the [FPGA pins page of the pin configurator](pin-configurator.md#fpga-pins); the Lab passes its folder as `OPENHDL_PIN_CONFIGURATOR`. On its own, the designer looks for `pin_configurator` beside it |
 | **HDL** | the generated SystemVerilog, Verilog or VHDL, register banks (APB4, AXI4-Lite, Wishbone, Avalon-MM), C headers, register pages, constraints, IP-XACT |
 | **Simulation** | generated testbench, Icarus Verilog or Verilator, wave window with cursors, markers, radix and edge stepping |
 | **Build** | Yosys synthesis, place and route with nextpnr for iCE40 and ECP5 and with nextpnr-xilinx for Artix-7 and Spartan-7, bitstream; resource use, Fmax, netlist viewer |
@@ -47,11 +47,10 @@ constraint and two pins, `dbg_rx` and `dbg_tx`; the host reads a snapshot of the
 baud. The **SPI** tab is an SPI master on four pins of the design, so an SPI slave can be tried before the
 microcontroller's firmware exists.
 
-Spartan-6 parts (xc6slx4 to xc6slx45) have their packages, pins and banks built in; for them the open flow stops
+For Spartan-6 parts (xc6slx4 to xc6slx45) the open flow stops
 at the netlist and the constraints are exported for ISE.
 
-Artix-7 and Spartan-7 parts (xc7a35t to xc7a200t, xc7s50) have theirs built in too, from the Project X-Ray
-database. **Compile** makes a `.bit` for them when the server finds nextpnr-xilinx and the X-Ray tools: `OPENXC7`
+For Artix-7 and Spartan-7 parts (xc7a35t to xc7a200t, xc7s50) **Compile** makes a `.bit` when the server finds nextpnr-xilinx and the X-Ray tools: `OPENXC7`
 names the unpacked openXC7 package and `XRAY_DB` the database. Every port needs a pad. `examples/artix7-spi-bridge`
 is such a design for an XC7A100T.
 

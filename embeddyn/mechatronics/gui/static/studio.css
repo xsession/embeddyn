@@ -97,6 +97,9 @@ body[data-lab-window] #workspaces { left: 0; bottom: 0; }
 .mm-bar i { flex: 1 1 0; min-width: 1px; }
 .mm-code-data { background: #4f8fd9; } .mm-text { background: #5fb878; } .mm-sparse { background: #5d6b7c; }
 .mm-packed { background: #d9774f; } .mm-zero { background: #333d49; } .mm-erased { background: #232a33; box-shadow: inset 0 0 0 1px #3a4552; }
+.cmp-bar { position: relative; height: 22px; margin-top: 3px; border-radius: 3px; overflow: hidden; background: #2f3a47; } .cmp-bar i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.cmp-changed { background: #e0655a; } .cmp-only_a { background: #d9a94f; } .cmp-only_b { background: #4f8fd9; }
+.cmp-verdict { font-size: 14px; font-weight: 600; padding: 8px 10px; border-left: 4px solid; border-radius: 3px; background: var(--panel2); } .cmp-verdict.good { border-color: #5fb878; } .cmp-verdict.bad { border-color: #e0655a; }
 .report-output pre { font: 11px/1.45 var(--mono); margin: 0; }
 .log-output { flex: 1; min-height: 200px; max-height: calc(100vh - 120px); overflow: auto; background: #0d0f12; border: 1px solid var(--line); font: 11px/1.5 var(--mono); }
 .log-line { display: grid; grid-template-columns: 170px 70px 100px 1fr; gap: 8px; padding: 1px 8px; border-bottom: 1px solid #1b1e22; }
@@ -494,3 +497,6 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 .drc-view .case { fill: #9aa3ad; } .drc-view .room { fill: var(--sheet); } .drc-view .thing { cursor: move; } .drc-view .shape { opacity: .75; } .drc-view polygon { fill: #8cc7ab; stroke: #14532d; stroke-width: 1; vector-effect: non-scaling-stroke; } .drc-view .error polygon { fill: #ee9a9a; stroke: #8b1a1a; } .drc-view .warning polygon { fill: #efbb85; stroke: #8a4d10; } .drc-view .sel polygon { stroke-width: 2; } .drc-view text { fill: #111; font-weight: 700; paint-order: stroke; stroke: #fffffff0; stroke-width: .8px; pointer-events: none; }
 .drc-place .drc-params input { width: 74px; } .drc-bodies input { width: 66px; margin-right: 3px; } .drc-bodies th { text-align: left; font-weight: 400; color: var(--muted); } .drc-bodies tr.error b, .drc-found .error { color: var(--err); } .drc-bodies tr.warning b, .drc-found .warning { color: var(--warn); } .drc-found { margin: 6px 0; padding-left: 18px; } .drc-found .waived { color: var(--muted); } .drc-good { color: var(--ok); }
 @media (max-width: 900px) { .drc-views { grid-template-columns: 1fr; } }
+
+.pins-notes{margin:4px 0;padding-left:16px}.pins-notes li{margin:2px 0}
+.pins-side .bd-group label{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px}

@@ -107,6 +107,7 @@ async function runBoard() {
     sc.result = await api('scan/board', body);
     sc.page = 1;
     sc.selected = null;
+    sc.crops = null;
     $('sc-out').placeholder = sc.result.out;
     const r = sc.result;
     const marked = r.parts.filter((p) => p.marking).length;
@@ -306,8 +307,12 @@ function renderLists() {
     <div class="small">netlist: <code>${esc(r.netlist)}</code></div>`;
   const query = $('sc-filter').value.trim().toLowerCase();
   const list = $('sc-list');
-  list.innerHTML = '';
+  $('sc-markings-tab').classList.toggle('hidden', r.mode !== 'board');
+  if (r.mode !== 'board' && sc.list === 'markings') sc.list = 'parts';
   document.querySelectorAll('#sc-listtabs button').forEach((b) => b.classList.toggle('active', b.dataset.list === sc.list));
+  document.getElementById('sc-side').classList.toggle('markings', sc.list === 'markings');       // the pictures need the room
+  if (sc.list === 'markings') { renderMarkings(list, query); return; }
+  list.innerHTML = '';
   if (sc.list === 'parts') {
     for (const part of r.parts) {
       if (query && !`${part.ref} ${part.value} ${part.package || ''} ${part.marking || ''}`.toLowerCase().includes(query)) continue;
@@ -317,11 +322,7 @@ function renderLists() {
       row.innerHTML = `<b>${esc(part.ref)}</b><span>${esc(part.value) || '<i class="small">no value</i>'}</span><span class="small">${part.pins} pins · ${where}</span>`;
       row.onclick = () => {
         sc.selected = { kind: 'part', ref: part.ref };
-        const box = r.boxes[part.ref];
-        // on an assembly drawing stay with the drawings: the part's place on the board
-        const place = r.places?.[part.ref];
-        if (place && (!box || Object.values(r.places).some((p) => p[0] === sc.page))) centreOn(place[0], place[1], place[2]);
-        else if (box) centreOn(box[0], (box[1] + box[3]) / 2, (box[2] + box[4]) / 2);
+        centrePart(part.ref);
         drawMarks(); renderLists(); renderPart();
       };
       list.appendChild(row);
@@ -344,6 +345,85 @@ function renderLists() {
       list.appendChild(row);
     });
   }
+}
+
+function centrePart(ref) {
+  const r = sc.result;
+  const box = r.boxes[ref];
+  // on an assembly drawing stay with the drawings: the part's place on the board
+  const place = r.places?.[ref];
+  if (place && (!box || Object.values(r.places).some((p) => p[0] === sc.page))) centreOn(place[0], place[1], place[2]);
+  else if (box) centreOn(box[0], (box[1] + box[3]) / 2, (box[2] + box[4]) / 2);
+}
+
+// -- the markings as pictures: read, type, Enter, next -----------------------------------------------------
+async function loadCrops() {
+  const out = sc.result.out;
+  sc.crops = { out, loading: true };
+  try {
+    const answer = await api('scan/crops', { out });
+    if (sc.crops.out === out) sc.crops = { ...answer, turns: {}, typed: {}, stamp: Date.now() };
+  } catch (error) { sc.crops = { out, error: error.message }; }
+  if (sc.list === 'markings') renderLists();
+}
+
+// The picture's up direction on the board after the quarter turns to the right a person gave it.
+export function shownUp(crop, turns) {
+  const flip = (v) => v.map((x) => -x);
+  return [crop.up, flip(crop.right), flip(crop.up), crop.right][turns % 4];
+}
+
+function renderMarkings(list, query) {
+  if (sc.crops?.out !== sc.result.out) loadCrops();
+  if (!sc.crops.crops) { list.innerHTML = `<div class="small">${esc(sc.crops.error || 'cutting the pictures…')}</div>`; return; }
+  const scroll = list.scrollTop, focused = document.activeElement?.closest?.('.sc-crop')?.dataset.ref;
+  list.innerHTML = `<div class="small">Type what you read, lines with /, and press Enter for the next one. Turn a picture until its text is upright: that sets pin 1.${
+    sc.crops.left_out ? ` ${sc.crops.left_out} small light parts, such as ceramic capacitors, carry no marking and are left out.` : ''}</div>`;
+  for (const crop of sc.crops.crops) {
+    const part = sc.result.parts.find((p) => p.ref === crop.ref);
+    if (!part || (query && !`${part.ref} ${part.value} ${part.package || ''} ${part.marking || ''}`.toLowerCase().includes(query))) continue;
+    const turns = sc.crops.turns[crop.ref] || 0;
+    const typed = part.notes.includes('marking entered by hand');
+    const row = document.createElement('div');
+    row.className = 'sc-crop' + (typed ? ' done' : '') + (sc.selected?.ref === crop.ref ? ' sel' : '');
+    row.dataset.ref = crop.ref;
+    row.innerHTML = `<div class="sc-crop-head"><b>${esc(part.ref)}</b><span>${esc(part.value || '')}</span><span class="small">${part.pins} pins · ${esc(part.package || part.kind || '?')}</span></div>
+      <div class="sc-crop-pic" title="${esc(crop.photo)}, ${crop.px_per_mm} px/mm"><img alt="marking of ${esc(crop.ref)}" src="/api/scan/image?path=${encodeURIComponent(crop.image)}&v=${sc.crops.stamp}"></div>
+      <div class="sc-mark-row"><input spellcheck="false" autocomplete="off" aria-label="marking of ${esc(crop.ref)}" placeholder="not read" value="${esc(sc.crops.typed[crop.ref] ?? (part.marking || '').replace(/\n/g, ' / '))}">
+        <button title="Turn the picture a quarter to the right" aria-label="turn ${esc(crop.ref)}">↻</button></div>`;
+    const input = row.querySelector('input'), image = row.querySelector('img');
+    const turn = (n) => {
+      // turned a quarter, the picture's width has to fit the frame's height
+      const wide = n % 2 === 0, frame = [250, 120], size = wide ? [crop.width, crop.height] : [crop.height, crop.width];
+      const scale = Math.min(frame[0] / size[0], frame[1] / size[1]);
+      Object.assign(image.style, { width: `${crop.width * scale}px`, height: `${crop.height * scale}px`, transform: `translate(-50%, -50%) rotate(${n * 90}deg)` });
+    };
+    turn(turns);
+    row.querySelector('button').onclick = () => { turn(sc.crops.turns[crop.ref] = ((sc.crops.turns[crop.ref] || 0) + 1) % 4); input.focus(); };
+    row.querySelector('.sc-crop-pic').onclick = () => input.focus();
+    input.oninput = () => { sc.crops.typed[crop.ref] = input.value; };
+    input.onfocus = () => {
+      if (sc.selected?.ref === crop.ref) return;
+      sc.selected = { kind: 'part', ref: crop.ref };
+      list.querySelectorAll('.sc-crop').forEach((el) => el.classList.toggle('sel', el === row));
+      centrePart(crop.ref); drawMarks(); renderPart();
+    };
+    input.onkeydown = async (e) => {
+      if (e.key !== 'Enter' || input.readOnly) return;
+      if (!input.value.trim()) return;
+      const next = row.nextElementSibling?.dataset.ref;
+      const n = sc.crops.turns[crop.ref] || 0;
+      input.readOnly = true;                              // the answer takes a moment: the parts are read again with it
+      if (await applyMarking(crop.ref, input.value, { pin1: n ? 'shown' : 'auto', up: shownUp(crop, n) })) {
+        delete sc.crops.typed[crop.ref];
+        renderLists();
+        $('sc-list').querySelector(`.sc-crop[data-ref="${next}"] input`)?.focus();
+      } else input.readOnly = false;
+    };
+    list.appendChild(row);
+  }
+  list.scrollTop = scroll;
+  if (focused) list.querySelector(`.sc-crop[data-ref="${focused}"] input`)?.focus({ preventScroll: true });
 }
 
 // -- a board part: what was read, and the marking typed in by hand -----------------------------------------
@@ -383,21 +463,23 @@ function renderPart() {
         <option value="reads_up">reads upward</option><option value="reads_down">reads downward</option></select>
       <button id="sc-mark-go" class="primary">Apply</button></div>
     ${(part.notes || []).map((n) => `<div class="small">${esc(n)}</div>`).join('')}`;
-  $('sc-mark-go').onclick = () => applyMarking(part.ref);
-  $('sc-mark').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyMarking(part.ref); });
+  const go = () => applyMarking(part.ref, $('sc-mark').value, { pin1: $('sc-pin1').value });
+  $('sc-mark-go').onclick = go;
+  $('sc-mark').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
 }
 
-async function applyMarking(ref) {
-  const text = $('sc-mark').value.split('/').map((t) => t.trim()).join('\n');
+async function applyMarking(ref, typed, how) {
+  const text = typed.split('/').map((t) => t.trim()).join('\n');
   try {
     const page = sc.page;
-    sc.result = await api('scan/marking', { out: sc.result.out, ref, text, pin1: $('sc-pin1').value });
+    sc.result = await api('scan/marking', { out: sc.result.out, ref, text, ...how });
     sc.page = page;
     log(`${ref}: marking "${text.replace(/\n/g, ' / ')}" → ${sc.result.parts.find((p) => p.ref === ref)?.value || 'no reading'}`, 'ok');
     const keep = { zoom: sc.zoom, x: sc.x, y: sc.y };
     render();
     Object.assign(sc, keep); applyView();
-  } catch (error) { toast(error.message, true); }
+    return true;
+  } catch (error) { toast(error.message, true); return false; }
 }
 
 async function decodeSmd() {
