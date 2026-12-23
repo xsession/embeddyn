@@ -413,6 +413,24 @@ def make_handler(state: LabState):
             try:
                 if url.path == "/api/health":
                     return self._json({"ok": True, "app": "embeddyn-lab", "version": _version()})
+                if url.path.startswith(("/api/help/", "/help/files/")):   # the documentation in the Lab (helpdocs.py)
+                    from urllib.parse import unquote
+
+                    from . import helpdocs
+                    try:
+                        if url.path == "/api/help/index":
+                            return self._json(helpdocs.index(query.get("refresh") == "1"))
+                        if url.path == "/api/help/page":
+                            return self._json(helpdocs.page(query.get("path", "")))
+                        if url.path.startswith("/help/files/"):
+                            body, kind = helpdocs.asset(unquote(url.path.removeprefix("/help/files/")))
+                            return self._send(200, body, kind, {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+                                                                "X-Content-Type-Options": "nosniff"})
+                        return self._json({"error": "no such help request"}, 404)
+                    except ValueError as error:
+                        return self._json({"error": str(error)}, 400)
+                    except FileNotFoundError as error:
+                        return self._json({"error": str(error)}, 404)
                 if url.path == "/api/fs":                  # the Browse buttons' folder listings
                     if not self._same_origin():
                         return self._refuse_origin()

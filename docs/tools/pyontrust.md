@@ -20,6 +20,7 @@ bench says what does.
 | FlowLab | builds a test from blocks and wires |
 | CAN Bus | capture, send, decode, replay |
 | Waveforms | oscilloscope and generator of an Analog Discovery |
+| SDR | live spectrum, sweeps, recordings and FM / AM reception with a HackRF One; the same as blocks in FlowLab |
 | Thermal, Microscopy, 3D Scan, Spectroscopy | camera measurements (need OpenCV) |
 | CSV Plotter | recorded data (needs pandas) |
 | Diagnostic | lists what is plugged in. **It looks at every instrument and phone as soon as it is opened** |
@@ -75,6 +76,23 @@ Flask and NumPy; the workspace lists what the other packages would add. The Pyth
 API: `GET /api/bench[?refresh=1]` (status and measurements), `POST /api/bench/start`, `POST /api/bench/stop`,
 `POST /api/bench/measured {"id"}` or `{"csv", "name"}` (what is in it); with `{"graph", "signals", "start"}` it goes
 into the run history.
+
+## The packages it needs
+
+Every tool of the bench brings its own Python packages (OpenCV for the cameras, pandas for the CSV Plotter, python-can
+for CAN adapters). The bench installs the missing ones itself when it starts, into the Python that runs it; the first
+start therefore takes longer, and the Bench workspace says *installing packages…* meanwhile. Installing only adds:
+every package that is already there keeps its version.
+
+```bash
+python -m pyontrust.deps                 # what is there and what is missing, tool by tool
+python -m pyontrust.deps --install       # install the missing standard packages now
+python -m pyontrust.deps --install --all # also those of use only with a device (J-Link, GenICam cameras, MCP)
+```
+
+Set `PYONTRUST_AUTO_INSTALL=0`, or start the gateway with `--no-install`, to start without it. What pip cannot install
+(the Seek SDK, SoapySDR, the J-Link and nRF command line tools) is listed with what to do. A failed attempt, for
+example without a network, is not repeated at every start but after six hours, or with `--install`.
 
 ## Known limits
 

@@ -38,7 +38,8 @@ function render() {
   if (!s) return;
   busy = acting || s.starting;
   const blocked = !s.available || s.missing.length > 0;
-  $('tb-state').textContent = busy ? 'starting…' : !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
+  const installing = busy && (s.log || []).some((line) => line.startsWith('[deps] installing')) && !(s.log || []).some((line) => /^\[deps\] (installed|could not)/.test(line));
+  $('tb-state').textContent = installing ? 'installing packages…' : busy ? 'starting…' : !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
   $('tb-state').className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
   $('tb-version').textContent = s.version ? `v${s.version}` : '';
   $('tb-start').disabled = busy || s.running || blocked;

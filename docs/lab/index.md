@@ -37,6 +37,20 @@ Both open the Lab at `http://127.0.0.1:8710`.
 | flash and debug a real chip | [Debug probe](probe.md) | |
 | load a real FPGA | [FPGA loader](loader.md) | |
 | measure the real board and compare it with the emulation | [Bench](bench.md) | |
+| see the radio spectrum, record it, test a transmitter (HackRF One) | [SDR](sdr.md) | |
+
+## Finding your way
+
+The bar orders the tabs by the kind of work, with a small caption above each group: **PROJ** (Design, Catalog,
+Builder), **FW** (Pins, States, UI, LEDs, Control, Firmware RE), **RUN** (Emulation, Monitor, Debug probe, Logs),
+**FPGA** (HDL, FPGA loader), **HW** (Harness, Mechanical, RF / EMC) and **TEST** (Bench, SDR).
+
+| I want to… | Do this |
+|---|---|
+| see every tab with what it is for | the grid button at the foot of the bar, or ++ctrl+shift+k++ |
+| have only the tabs of today's work in the bar | in that window, choose a kind of work (**Firmware**, **FPGA**, **Electronics**, …) or untick **in bar** on single tabs. A tab taken out is still there: it opens from that window and from the search |
+| find a function without knowing its tab | **Search** in the toolbar, or ++ctrl+k++. It looks at the buttons, tabs and fields of every workspace by their names and explanations, at the pages of the test bench, and at the documentation. Choosing a function opens its tab and marks it; it is not pressed for you |
+| read the documentation without leaving the Lab | **Help** in the toolbar. ++f1++ opens the page of the tab you are in |
 
 ## Two kinds of tab
 

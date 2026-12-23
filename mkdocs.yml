@@ -169,6 +169,7 @@ nav:
           - Debug probe: lab/probe.md
           - FPGA loader: lab/loader.md
           - Bench: lab/bench.md
+          - SDR: lab/sdr.md
       - Settings: lab/settings.md
   - How-to guides:
       - guides/index.md

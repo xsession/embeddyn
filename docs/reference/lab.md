@@ -554,6 +554,15 @@ measurements of the real board are listed on the left. **To Runs…** gives thei
 signals and puts them into **Runs**, beside the emulated runs; **From a CSV file…** does so for other instruments.
 Variables, API and test profiles are on the tool's page.
 
+The left panel starts with the path **from the bench to a comparison**: set up, start the bench, measure, bring it into
+Runs, compare. Steps that are done are ticked, and the next one says what to do. Before the bench is started, the page
+shows how the measured and the emulated board meet in Runs, and what each of the bench's tools is for; a tool whose
+optional Python module is not installed is marked with the module it needs.
+
+Inside the Lab the bench is drawn with the Lab's colours, corners and control sizes
+(`gateway/web/shell/host-theme.css` in pyontrust, switched on by the `theme` the Lab gives every tool it frames). On its
+own, pyontrust keeps its own look.
+
 ## Mechanical workspace
 
 !!! info "The tool itself"

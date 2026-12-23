@@ -143,6 +143,8 @@ class TestBench:
             place.mkdir(parents=True, exist_ok=True)
             if (path / "data").is_dir() and not (place / "data").exists():
                 shutil.copytree(path / "data", place / "data")          # its examples; from here on they are the user's
+            if self._modules and self._modules[1]:           # it installs what is missing first: that takes its time
+                timeout = max(timeout, 900.0)
             self.port = _free_port(self.host)
             env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1", "MPLBACKEND": "Agg",
                    "PYTHONPATH": os.pathsep.join(filter(None, [str(path / "src"), str(path / "tools"), os.environ.get("PYTHONPATH")])),
