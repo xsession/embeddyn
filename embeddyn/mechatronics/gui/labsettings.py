@@ -71,6 +71,11 @@ FIELDS: list[dict[str, Any]] = [
      "hint": "replace Renode, ngspice and the other backends with built-in mocks"},
     {"key": "autostart", "group": "Running", "title": "Start workspace services with the Lab", "kind": "bool", "default": True,
      "env": "EMBEDDYN_AUTOSTART_SERVICES", "hint": "takes effect at the next start of the Lab"},
+    {"key": "toolbuilds", "group": "Saving locations", "title": "Builds of the workspace tools", "kind": "folder", "default": "",
+     "env": "EMBEDDYN_TOOL_BUILDS", "hint": "where the Lab builds the tools it frames; empty: build/tools in the checkout"},
+    {"key": "autosetup", "group": "Running", "title": "Set up workspace tools by itself", "kind": "bool", "default": True,
+     "env": "EMBEDDYN_AUTO_SETUP",
+     "hint": "fetch, install and build a tool that is not ready when it is started; off: the Lab only says what is missing"},
 
     {"key": "renode", "group": "Tools", "title": "Renode", "kind": "file", "env": "RENODE_BIN", "default": _which("renode")},
     {"key": "openocd", "group": "Tools", "title": "OpenOCD", "kind": "file", "env": "OPENOCD_BIN", "default": _which("openocd")},

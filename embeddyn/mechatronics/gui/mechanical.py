@@ -159,7 +159,28 @@ class Mechanical:
                 "designs": self.designs(), "formats": [*MESH_FORMATS, *COMMAND_FORMATS, "snapshot"],
                 "log": self.log[-40:],
                 # only what is missing: an open window locks its program on Windows, and building that again fails
-                "build": "cargo build --release " + " ".join(f"-p {PACKAGES[name]}" for name in missing or PACKAGES), "build_solver": BUILD_SOLVER}
+                "build": "cargo build --release " + " ".join(f"-p {PACKAGES[name]}" for name in missing or PACKAGES), "build_solver": BUILD_SOLVER,
+                "setup": self._provision().state("mechanical"), "auto_setup": self._provision().enabled()}
+
+    @staticmethod
+    def _provision() -> Any:
+        from . import provision
+        return provision
+
+    def prepare(self) -> bool:
+        """Build what is missing of SolidCraft (its window, its command line) so that nobody has to: fetch the
+        submodule if it is not there, then ``cargo build`` only the missing programs. True when all is there."""
+        provision = self._provision()
+        if not provision.enabled():
+            return bool(app() and cli())
+        path = home()
+        if path is None and not os.environ.get("SOLIDCRAFT_HOME") and not (app() or cli()):
+            provision.run("mechanical", "SolidCraft", provision.fetch_submodule("externals/solidcraft"), self.log)
+            path = home()
+        missing = [name for name, found in (("app", app()), ("cli", cli())) if not found]
+        if path is not None and missing and not self.running():
+            provision.run("mechanical", "SolidCraft", provision.cargo_build(path, [PACKAGES[name] for name in missing]), self.log)
+        return bool(app() and cli())
 
     def _path(self, name: str) -> Path:
         path = data_dir() / _safe_name(name)
@@ -294,6 +315,9 @@ class Mechanical:
                 raise RuntimeError(f"SolidCraft is already open{' with ' + self.design if self.design else ''}: "
                                    "close its window first")
             program = app()
+            if not program:                                   # not built yet: the Lab builds it
+                self.prepare()
+                program = app()
             if not program:
                 raise FileNotFoundError("SolidCraft not found: build it (`" + BUILD + "`) or set SOLIDCRAFT_APP")
             design = self._path(name) if name else None

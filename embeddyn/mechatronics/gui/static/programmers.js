@@ -3,6 +3,7 @@
 // (gui/programmers.py) and show here in a frame. The component catalog opens them with a part chosen:
 // document.dispatchEvent(new CustomEvent('programmer:open', { detail: { tool: 'probe', choice: { target: 'stm32f4x.cfg' } } })).
 import { api, themed, toast } from './store.js';
+import { autoStart, following, setupNote, setupText, userStopped } from './setup.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -29,9 +30,10 @@ function workspace(key) {
   function render() {
     const s = status;
     if (!s) return;
-    const blocked = !s.available || s.missing.length > 0;
+    // only a missing toolchain blocks a start: what else is missing the Lab fetches and builds when it starts
+    const blocked = (s.missing || []).some((m) => m.startsWith('node')) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
     const pill = $(`${key}-state`);
-    pill.textContent = !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
+    pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
     pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
     $(`${key}-version`).textContent = s.version ? `v${s.version}` : '';
     $(`${key}-tool`).textContent = s.tool.version ? `· ${s.tool.version}` : `· ${NAMES[key]} not found`;
@@ -52,11 +54,7 @@ function workspace(key) {
         <tr><td>Tool</td><td>${s.tool.path ? `<code>${esc(s.tool.path)}</code>` : `<span class="danger-text">${esc(NAMES[key])} not found</span>`}</td></tr>
         ${s.running ? `<tr><td>Address</td><td><code>${esc(s.url)}</code></td></tr>` : ''}
       </table>
-      ${!s.available ? `<p class="note">Fetch it: <code>git submodule update --init ${esc(s.submodule)}</code>, or set
-        <code>${esc(s.home_variable)}</code> to a built <code>gui</code> folder.</p>` : ''}
-      ${s.available && s.missing.length ? `<p class="note">The GUI needs Node 20 or newer and its build. In
-        <code>${esc(s.path)}</code>: <code>${esc(s.build)}</code>, then <b>Check again</b>. A build made elsewhere
-        works too: point <code>${esc(s.home_variable)}</code> at it.</p>` : ''}
+      ${setupNote(s, { manual: s.build })}
       ${!s.tool.path ? `<p class="note">The GUI starts without ${esc(NAMES[key])}, but it cannot reach hardware until
         the tool is on the path${key === 'probe' ? ' or <code>OPENOCD_BIN</code> names it' : ', in the OSS CAD Suite (<code>OSS_CAD_SUITE_ROOT</code>) or named by <code>OPENFPGALOADER_EXECUTABLE</code>'}.</p>` : ''}`;
     $(`${key}-log`).textContent = (s.log || []).join('\n');
@@ -73,8 +71,11 @@ function workspace(key) {
 
   async function run(action, body = {}) {
     busy = true;
+    if (action === 'stop') userStopped(key);
+    if (action === 'start') userStopped(key, false);
     render();
-    if (action === 'start') $(`${key}-state`).textContent = 'starting…';
+    // a start may first build the tool, for minutes: the step and the output are shown as they go
+    const done = action === 'start' ? following(key, (now) => { if (busy) { status = now; render(); } }) : () => {};
     try {
       status = await api(`${key}/${action}`, body);
       if (status.link) show(status.link);
@@ -82,6 +83,7 @@ function workspace(key) {
       toast(error.message, true);
       await refresh(true);
     }
+    done();
     busy = false;
     render();
   }
@@ -94,6 +96,7 @@ function workspace(key) {
   $(`${key}-open`).onclick = () => shown && window.open(themed(shown), '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === key) refresh(); });
   if ($(`ws-${key}`).classList.contains('active')) refresh();
+  autoStart(key, () => status && !status.running && !busy && !(status.missing || []).some((m) => m.startsWith('node')), () => run('start'));
   return { open: (choice) => run('start', { choice }) };
 }
 

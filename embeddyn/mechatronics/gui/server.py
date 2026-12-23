@@ -202,9 +202,10 @@ class LabState:
         command line, the desktop app, the VS Code extension, the local studio); EMBEDDYN_AUTOSTART_SERVICES=0
         or ``--no-services`` turns it off.
 
-        A missing or not-yet-built tool is only noted: the Lab must open regardless, and the workspace's usual
-        Start button still reports that same problem. SolidCraft is deliberately not here: it is a CAD window,
-        not a background service.
+        A tool that is not ready is made ready first (provision.py): its submodule fetched, its packages installed,
+        its page built; one tool at a time, in the background, so the Lab opens at once. What cannot be set up here
+        is noted, and the workspace shows the reason. SolidCraft is a CAD window, not a service: it is not started,
+        but its programs are built when they are missing.
         """
         with self.lock:
             if self._services_started:
@@ -225,6 +226,19 @@ class LabState:
             threading.Thread(target=launch, args=(name, service), name=f"{name}-autostart", daemon=True).start()
 
     def latest_session(self) -> RunSession | None:
+        def build_cad() -> None:                       # no service to start, but its programs are built if they are not
+            try:
+                from .mechanical import Mechanical
+                with self.lock:
+                    if self.mechanical is None:
+                        self.mechanical = Mechanical()
+                if not self.mechanical.prepare():
+                    self._service_note("mechanical: SolidCraft is not built, and could not be built here")
+            except Exception as error:                 # noqa: BLE001
+                self._service_note(f"mechanical: not set up: {type(error).__name__}: {error}")
+
+        threading.Thread(target=build_cad, name="mechanical-setup", daemon=True).start()
+
         runs = [s for s in list(self.sessions.values()) if isinstance(s, RunSession)]
         return runs[-1] if runs else None
 

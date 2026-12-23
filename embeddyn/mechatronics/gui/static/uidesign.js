@@ -1,6 +1,7 @@
 // embeddyn Lab: the UI workspace. The Universal UI Designer (externals/astro_ui_designer) runs as a child process
 // of the Lab (gui/uidesign.py) and shows here in a frame, opened with the token the Lab made for this launch.
 import { api, state as lab, themed, toast } from './store.js';
+import { autoStart, following, setupNote, setupText, userStopped } from './setup.js';
 import { showWorkspace } from './studio.js';
 import { pickPath } from './browse.js';
 
@@ -22,9 +23,9 @@ function sameSite(s) {
 function render() {
   const s = status;
   if (!s) return;
-  const blocked = !s.available || s.missing.length > 0;
+  const blocked = (s.missing || []).some((m) => /^(node|python)/.test(m)) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
   const pill = $('ui-state');
-  pill.textContent = !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
+  pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
   $('ui-version').textContent = s.version ? `v${s.version}` : '';
   $('ui-workspace').textContent = s.running && s.workspace ? `· ${s.workspace}` : '';
@@ -58,9 +59,7 @@ function render() {
       <tr><td>Folder</td><td><code>${esc(s.workspace || s.data)}</code></td></tr>
       ${s.running ? `<tr><td>Address</td><td><code>${esc(s.address)}</code></td></tr>` : ''}
     </table>
-    ${!s.available ? `<p class="note">Fetch it: <code>git submodule update --init externals/astro_ui_designer</code>, or set
-      <code>ASTRO_UI_DESIGNER_HOME</code>.</p>` : ''}
-    ${s.available && s.missing.length ? `<p class="note">The designer needs ${esc(s.missing.join(', '))}.</p>` : ''}`;
+    ${setupNote(s, { toolchain: 'Node 22 or newer' })}`;
   $('ui-log').textContent = (s.log || []).join('\n');
 }
 
@@ -75,8 +74,11 @@ async function refresh(full = false) {
 
 async function run(action, body, done) {
   busy = true;
+  if (action === 'stop') userStopped('uidesign');
+  if (action === 'start') userStopped('uidesign', false);
   render();
-  if (action === 'start') $('ui-state').textContent = 'starting…';
+  // a start may first set the tool up, for minutes: the step and the output are shown as they go
+  const followed = action === 'start' ? following('uidesign', (now) => { if (busy) { status = now; render(); } }) : () => {};
   try {
     status = sameSite(await api(`uidesign/${action}`, body || {}));
     if (done) done();
@@ -84,6 +86,7 @@ async function run(action, body, done) {
     toast(error.message, true);
     await refresh(true);
   }
+  followed();
   busy = false;
   render();
 }
@@ -206,6 +209,7 @@ function init() {
     if (folder) { screen = null; run('open', { folder: folder.trim() }, () => { $('ui-frame').src = themed(status.url); toast('Folder opened'); }); }
   };
   document.addEventListener('workspace', (e) => { if (e.detail === 'uidesign') refresh(); });
+  autoStart('uidesign', () => status && !status.running && !busy && !(status.missing || []).some((m) => /^(node|python)/.test(m)), () => run('start'));
   if ($('ws-uidesign').classList.contains('active')) refresh();
 }
 

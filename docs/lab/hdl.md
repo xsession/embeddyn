@@ -5,7 +5,7 @@ Design the FPGA of your product, then make that design the FPGA of the emulated 
 | | |
 |---|---|
 | **Open it** | the **HDL** button of the activity bar (no keyboard shortcut) |
-| **Needs** | the `externals/openhdl-designer` submodule, built once in its folder (`corepack pnpm install && corepack pnpm build`), and Node 20 or newer. Simulation and the build flow use Yosys, nextpnr and Verilator from the path or from `OSS_CAD_SUITE_ROOT` |
+| **Needs** | the `externals/openhdl-designer` submodule, built once (the Lab does that itself at the first start), and Node 20 or newer. Simulation and the build flow use Yosys, nextpnr and Verilator from the path or from `OSS_CAD_SUITE_ROOT` |
 | **Works on** | the designer's projects in `~/.local/share/embeddyn/openhdl` (`OPENHDL_DATA`); **⇢ Use in the Lab** writes into `emulation/` next to your Lab project |
 
 ![The HDL workspace: OpenHDL Designer with a design's block diagram](../images/lab-hdl.png)

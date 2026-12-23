@@ -1,8 +1,9 @@
 // embeddyn Lab: the Bench workspace. The test bench (externals/pyontrust) runs as a child process of the Lab
 // (gui/testbench.py) and shows here in a frame. A measurement of the real board, from the bench or any CSV, goes into the
 // run history under the names of the project's signals, where it is compared with the emulated runs (runs.js).
-import { api, emit, showModal, state as lab, themed, toast } from './store.js';
+import { api, emit, showModal, state as lab, themed, toast, on } from './store.js';
 import { showWorkspace } from './studio.js';
+import { autoStart, setupNote, setupText, userStopped } from './setup.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, attrs = {}, ...children) => {
@@ -11,7 +12,7 @@ const h = (tag, attrs = {}, ...children) => {
   node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 };
-let status = null, acting = false, busy = false, brought = false;
+let status = null, acting = false, busy = false, brought = false, compared = false;
 // What the bench holds, by what one wants to do. The last entry is the optional Python module the tool needs.
 const TOOLS = [
   ['Measure and test', [
@@ -37,9 +38,10 @@ function render() {
   const s = status;
   if (!s) return;
   busy = acting || s.starting;
-  const blocked = !s.available || s.missing.length > 0;
+  // only a missing Python blocks a start: what else is missing the Lab fetches and installs when it starts
+  const blocked = (s.missing || []).some((m) => m.startsWith('python')) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
   const installing = busy && (s.log || []).some((line) => line.startsWith('[deps] installing')) && !(s.log || []).some((line) => /^\[deps\] (installed|could not)/.test(line));
-  $('tb-state').textContent = installing ? 'installing packages…' : busy ? 'starting…' : !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
+  $('tb-state').textContent = setupText(s) || (installing ? 'installing packages…' : busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   $('tb-state').className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
   $('tb-version').textContent = s.version ? `v${s.version}` : '';
   $('tb-start').disabled = busy || s.running || blocked;
@@ -62,8 +64,8 @@ function render() {
     row('Source', h('code', {}, s.path || 'not found')), row('Python', h('code', {}, s.python)), row('Results', h('code', {}, s.data)),
     row('Modules', s.missing.length ? h('span', { class: 'danger-text' }, `missing ${s.missing.join(', ')}`) : 'complete'),
     ...Object.entries(s.optional || {}).map(([name, use]) => row('Optional', h('code', {}, name), ` is not installed: ${use}`))),
-  ...(!s.available ? [h('p', { class: 'note' }, 'Fetch it: ', h('code', {}, 'git submodule update --init externals/pyontrust'), ', or set ', h('code', {}, 'PYONTRUST_HOME'), '.')] : []),
-  ...(s.missing.length || Object.keys(s.optional || {}).length ? [h('p', { class: 'note' }, 'Install them into this Python: ', h('code', {}, s.install), ', or name another one in ', h('code', {}, 'PYONTRUST_PYTHON'), '.')] : []));
+  ...(() => { const box = document.createElement('div'); box.innerHTML = setupNote(s, { toolchain: 'Python', manual: s.install }); return [...box.children]; })(),
+  ...(Object.keys(s.optional || {}).length ? [h('p', { class: 'note' }, 'The bench installs these itself when it starts; a start after that has them.')] : []));
   $('tb-log').textContent = (s.log || []).join('\n');
   const list = s.measurements || [];
   $('tb-measured').replaceChildren(list.length ? h('table', { class: 'tb-list' }, list.map((m) => h('tr', { title: m.error || m.id },
@@ -78,10 +80,10 @@ function render() {
     ['Start the bench', 'Press ▶ Start above: it runs next to the Lab', s.running || list.length > 0],
     ['Measure', 'HIL Dashboard: name a profile, press Start run. Or load a CSV from an oscilloscope', list.length > 0 || brought],
     ['Bring it into Runs', 'Press To Runs… and give each column the name of the project\'s signal', brought],
-    ['Compare', 'Design › Runs: pick the measured and an emulated run to overlay them', false]];
+    ['Compare', compared ? 'Done: the measured run is beside an emulated one in Design › Runs' : 'Design › Runs: pick the measured and an emulated run to overlay them', compared]];
   const next = steps.findIndex((step) => !step[2]);
   $('tb-path').replaceChildren(...steps.map(([name, how, done], i) => h('li', { class: done ? 'done' : i === next ? 'next' : '', 'aria-current': i === next ? 'step' : null },
-    h('b', {}, name), (i === next || (i === 4 && brought)) && h('span', {}, how))));
+    h('b', {}, name), (i === next || (i === 4 && (brought || compared))) && h('span', {}, how))));
 }
 
 async function refresh(full = false) {
@@ -91,6 +93,7 @@ async function refresh(full = false) {
 
 async function act(action) {
   acting = true;
+  userStopped('bench', action === 'stop');
   render();
   try { await api(`bench/${action}`, {}); } catch (error) { toast(error.message, true); }
   acting = false;
@@ -148,7 +151,9 @@ $('tb-csv').onchange = async (e) => {
   e.target.value = '';
   if (file) await bring({ name: file.name, csv: await file.text() });
 };
+on('runs-compared', (what) => { if (what?.measured && !compared) { compared = brought = true; render(); } });
 document.addEventListener('workspace', (e) => { if (e.detail === 'bench') refresh(); });
+autoStart('bench', () => status && !status.running && !status.starting && !acting && !(status.missing || []).some((m) => m.startsWith('python')), () => act('start'));
 let ticks = 0;
-setInterval(() => { if ($('ws-bench').classList.contains('active') && !acting && !document.hidden && (status?.starting || (status?.running && ++ticks % 4 === 0))) refresh(); }, 1200);
+setInterval(() => { if ($('ws-bench').classList.contains('active') && (!acting || status?.setup) && !document.hidden && (status?.starting || status?.setup || (status?.running && ++ticks % 4 === 0))) refresh(); }, 1200);
 if ($('ws-bench').classList.contains('active')) refresh();

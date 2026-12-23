@@ -5,7 +5,7 @@ Flash and debug a real microcontroller over JTAG or SWD, from inside the Lab.
 | | |
 |---|---|
 | **Open it** | the **Debug probe** button of the activity bar (no keyboard shortcut) |
-| **Needs** | the `externals/openocd` submodule, the GUI's build in its `gui/` folder (`npm ci && npm run build`, Node 20 or newer), an `openocd` program, and a debug probe on USB for real work |
+| **Needs** | the `externals/openocd` submodule, the GUI's build (the Lab makes it itself at the first start; Node 20 or newer), an `openocd` program, and a debug probe on USB for real work |
 | **Works on** | the chip on your probe: its flash, memory and registers. It reads firmware images and SVD files that you name. It does not change your Lab project |
 
 ![OpenOCD Studio in the Debug probe workspace, opened from a catalog target](../images/lab-probe.png)

@@ -25,6 +25,18 @@ from pathlib import Path
 from typing import Any
 
 REQUIRED_MODULES = ("flask", "werkzeug", "pdfplumber", "requests", "yaml")
+PACKAGES = {"flask": "flask>=3.0", "werkzeug": "werkzeug>=3.0", "pdfplumber": "pdfplumber>=0.10", "requests": "requests>=2.31",
+            "yaml": "pyyaml>=6"}                              # what pip is asked for, by the module that is missing
+
+
+def _setup_state(key: str) -> Any:
+    from . import provision                               # late: provision knows nothing of the tools, the tools know it
+    return provision.state(key)
+
+
+def _setup_enabled() -> bool:
+    from . import provision
+    return provision.enabled()
 
 
 def home() -> Path | None:
@@ -126,18 +138,27 @@ class PinConfigurator:
         return {"available": path is not None, "path": str(path) if path else None, "version": version,
                 "python": python(), "missing": self._missing, "running": self.running(),
                 "url": self.url if self.running() else None, "log": self.log[-40:],
-                "install": "pip install -e '.[pins]'  (or: python bootstrap.py bootstrap --profile studio)"}
+                "install": "pip install -e '.[pins]'  (or: python bootstrap.py bootstrap --profile studio)",
+                "setup": _setup_state("pins"), "auto_setup": _setup_enabled()}
 
     def start(self, timeout: float = 120.0) -> dict[str, Any]:
         # 120 s: on a busy NTFS drive (model_store) importing Flask and pdfplumber alone took 40-60 s
         with self.lock:
             if self.running():
                 return self.status()
+            from . import provision
             path = home()
+            if path is None and provision.enabled() and not os.environ.get("PIN_CONFIGURATOR_HOME"):
+                provision.run("pins", "Pin configurator", provision.fetch_submodule("externals/pin_configurator"), self.log)
+                path = home()
             if path is None:
                 raise FileNotFoundError("pin_configurator not found: run `git submodule update --init "
                                         "externals/pin_configurator` or set PIN_CONFIGURATOR_HOME")
             missing = missing_modules()
+            if missing and all(m in PACKAGES for m in missing) and provision.enabled() and not getattr(sys, "frozen", False):
+                self._missing = missing                      # its packages are not there: the Lab installs them
+                provision.run("pins", "Pin configurator", provision.pip_install(python(), [PACKAGES[m] for m in missing]), self.log)
+                missing = missing_modules()
             self._missing = missing
             if missing:
                 raise RuntimeError(f"the pin configurator needs {', '.join(missing)}: pip install -e '.[pins]'")

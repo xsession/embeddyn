@@ -46,6 +46,9 @@ body[data-lab-window] #workspaces { left: 0; bottom: 0; }
 /* -- shared workspace pieces ---------------------------------------------------------------------------------- */
 .ws-toolbar { display: flex; align-items: center; gap: 6px; padding: 0 6px; height: 30px; min-height: 30px;
   background: var(--panel); border-bottom: 1px solid var(--line); }
+/* a narrow window: the tools of a workspace wrap to a second line, none is pushed out of sight (Start, Stop) */
+.ws-toolbar { height: auto; flex-wrap: wrap; row-gap: 3px; padding-block: 3px; }
+.ws-toolbar > * { flex-shrink: 0; }
 .ws-toolbar .spacer { flex: 1; }
 .ws-toolbar input[type=search] { width: 280px; }
 .ws-toolbar input[type=file] { max-width: 200px; font-size: 11px; }

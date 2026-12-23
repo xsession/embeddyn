@@ -93,6 +93,32 @@ These were the Local Studio's pages (`embeddyn.local`). The Lab serves their API
 the installed `embeddyn-lab`, the desktop app, the service and the container all run the Lab
 ([deployment guide](../DEPLOYMENT_LOCAL.md)); `embeddyn studio run` still opens it too.
 
+## Tools that set themselves up
+
+The workspaces that frame another program (Pins, HDL, Harness, UI, Debug probe, FPGA loader, Bench, Mechanical) need
+that program to be there: its submodule fetched, its packages installed, its page built. The Lab does this itself
+(`gui/provision.py`); nobody is asked to run a command.
+
+- **When.** With the Lab: every tool is started in the background when the Lab opens, and one that is not ready is
+  set up first. Also when a workspace is opened and its tool is not running, and on **Start**. A tool you stopped
+  with **Stop** stays stopped until you press **Start**.
+- **What.** A missing submodule is fetched (`git submodule update --init`). A Node GUI is copied into a build folder
+  of the Lab's own, its packages are installed as its lock file says, and it is built there; the checkout stays
+  clean. It is built again when its source has changed. Python tools get their missing packages with `pip`, and
+  what is already installed keeps its version. The FPGA loader also needs `openFPGALoader` itself: when it is
+  nowhere on the computer, the Lab builds it with CMake. SolidCraft is built with `cargo` when its programs are
+  missing.
+- **Where.** `build/tools` in the checkout, or the folder in Settings › Saving locations › *Builds of the workspace
+  tools* (`EMBEDDYN_TOOL_BUILDS`). A GUI named by its own variable (`OPENOCD_GUI_HOME`, `OPENHDL_DESIGNER_HOME`, …)
+  is yours: the Lab runs it as it is and builds nothing.
+- **What you see.** The workspace's state says *setting up: build it (3/4)…*, and the commands with their output are
+  under **Process output**. One tool is set up at a time; the others say *waiting for another set-up…*. A first
+  build takes a few minutes; later starts take seconds.
+- **What it cannot do.** Install Node, Rust, CMake or Git themselves. When one is missing the Setup box names it;
+  install it and press **Check again**.
+- **Off.** Settings › Running › *Set up workspace tools by itself* (`EMBEDDYN_AUTO_SETUP=0`): the Lab then only says
+  what is missing, with the command to run by hand.
+
 ## Component builder
 
 Make a reusable part without writing a model by hand:
@@ -345,7 +371,7 @@ walks through it.
 under `OPENHDL_DATA`: `<project>/<Output directory>`, where *Output directory* is a setting of the designer's Project
 workspace (`generated` when empty) that cannot leave the project folder.
 
-It has to be built once, in its folder: `corepack pnpm install && corepack pnpm build` (Node 20 or newer). The side
+It has to be built once (Node 20 or newer); [the Lab does that itself](#tools-that-set-themselves-up) the first time it is started. By hand, in its folder: `corepack pnpm install && corepack pnpm build`. The side
 panel says what is missing.
 
 | Variable | Default |
@@ -519,7 +545,7 @@ After updating a submodule, run it again; `--check` (and the test suite) fails w
 **Open in FPGA loader**, which fills in the part (the family name: add the package for a flash write, since the
 bridge image depends on it).
 
-Each GUI needs its build, which is not in the submodule: in its `gui/` folder, `npm ci && npm run build` (Node 20
+Each GUI needs its build, which is not in the submodule; [the Lab makes it itself](#tools-that-set-themselves-up) the first time the tool is started. By hand, in its `gui/` folder: `npm ci && npm run build` (Node 20
 or newer). A build made elsewhere works too.
 
 | Variable | Default |

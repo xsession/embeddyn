@@ -37,6 +37,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from . import provision
 from .pins import _free_port
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -95,16 +96,33 @@ class Tool:
         self._missing: list[str] | None = None
         self._node = ""
         self._tool: dict[str, str] | None = None
+        self._tried_tool = False                # whether the Lab has tried to build the program the GUI drives
+
+    def tool_setup(self) -> list[provision.Step]:
+        """How the Lab gets the program the GUI drives when it is nowhere on this computer; nothing by default."""
+        return []
 
     # --- where things are ----------------------------------------------------------
+    def source(self) -> Path | None:
+        """The GUI's source in this checkout (the submodule), which the Lab builds in a folder of its own."""
+        path = ROOT / self.submodule / "gui"
+        return path.resolve() if (path / "package.json").is_file() else None
+
+    def _built(self, path: Path) -> bool:
+        return (path / self.server).is_file() and (path / self.page).is_file()
+
     def home(self) -> Path | None:
+        """The GUI that is run: the one the environment names; else the Lab's own build of the submodule
+        (provision.built), else the submodule itself when it was built in place; else the source, built or not."""
         configured = os.environ.get(self.home_variable)
-        candidates = [Path(configured).expanduser()] if configured else []
-        candidates.append(ROOT / self.submodule / "gui")
-        for path in candidates:
+        if configured:
+            path = Path(configured).expanduser()
             if (path / "package.json").is_file():
                 return path.resolve()
-        return None
+        own, source = provision.built(self.key), self.source()
+        if source is not None and (own / "package.json").is_file() and self._built(own):
+            return own.resolve()
+        return source
 
     def missing(self, path: Path | None) -> list[str]:
         problems = []
@@ -120,6 +138,13 @@ class Tool:
             if not (path / self.page).is_file():
                 problems.append("page build")
         return problems
+
+    def setup(self, path: Path, problems: list[str]) -> list[provision.Step]:
+        """What the Lab does itself so that it can start: install the GUI's packages and build it."""
+        source = self.source()
+        if source is None or any(problem.startswith("node") for problem in problems):
+            return []                                       # nothing to build from, or no Node to build with
+        return provision.build_copy(self.key, source, "npm", node())[1]
 
     def executable(self) -> dict[str, str]:
         """The tool the GUI drives: {"path": …, "version": …}; empty strings when it is not found."""
@@ -165,6 +190,7 @@ class Tool:
                 "version": version, "node": self._node, "missing": self._missing, "running": self.running(),
                 "url": self.url if self.running() else None, "tool": self._tool or {"path": "", "version": ""},
                 "presets": list(self.presets), "log": self.log[-60:], "build": BUILD,
+                "setup": provision.state(self.key), "auto_setup": provision.enabled(),
                 "home_variable": self.home_variable, "submodule": str(self.submodule)}
 
     def start(self, timeout: float = 30.0) -> dict[str, Any]:
@@ -172,15 +198,33 @@ class Tool:
             if self.running():
                 return self.status()
             path = self.home()
+            if path is None and provision.enabled() and not os.environ.get(self.home_variable):
+                provision.run(self.key, self.title, provision.fetch_submodule(self.submodule), self.log)
+                path = self.home()
             if path is None:
                 raise FileNotFoundError(f"{self.title} not found: run `git submodule update --init {self.submodule}` "
                                         f"or set {self.home_variable}")
             problems = self.missing(path)
+            ours = not os.environ.get(self.home_variable)   # a GUI the environment names is the user's to build
+            outdated = ours and path == provision.built(self.key).resolve() and provision.stale(self.key, self.source())
+            if ours and provision.enabled() and (any("build" in p for p in problems) or outdated):
+                # not built yet, or built from an older source: the Lab builds it, the user does not have to
+                self._missing, self._node, self._tool = problems or ["a build of the present source"], node_version(), self.executable()
+                provision.run(self.key, self.title, self.setup(path, problems), self.log)
+                path = self.home() or path
+                problems = self.missing(path)
+            if provision.enabled() and not self._tried_tool and not self.executable()["path"]:
+                # the program the GUI drives is not on this computer: the Lab builds it where it can (once a session)
+                self._tried_tool = True
+                steps = self.tool_setup()
+                if steps:
+                    self._missing, self._node = problems, node_version()
+                    provision.run(self.key, self.title, steps, self.log)
             self._missing, self._node, self._tool = problems, node_version(), self.executable()
             if problems:
                 raise RuntimeError(f"{self.title} needs {', '.join(problems)}: in {path} run `{BUILD}`")
             self.port = _free_port(self.host)
-            self.log = []
+            self.log = [line for line in self.log if line.startswith("[setup]")]      # what was set up stays readable
             self.process = subprocess.Popen([node() or "node", str(path / self.server)], cwd=path,
                                             env={**os.environ, **self.environment(path)}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
@@ -290,6 +334,7 @@ class FpgaLoaderCenter(Tool):
         gui = repo / "gui"
         suite = os.environ.get("OSS_CAD_SUITE_ROOT")
         fixed = [os.environ.get("OPENFPGALOADER_EXECUTABLE"), str(gui / "runtime" / "openFPGALoader"),
+                 str(provision.built("openFPGALoader-bin") / "openFPGALoader"),          # the Lab's own build of it
                  str(repo / "build" / "openFPGALoader"), str(repo / "build" / "src" / "openFPGALoader"),
                  str(Path(suite) / "bin" / "openFPGALoader") if suite else None, shutil.which("openFPGALoader")]
         candidates = [value for value in fixed if value]
@@ -298,6 +343,19 @@ class FpgaLoaderCenter(Tool):
             if tree.is_dir():
                 candidates.extend(str(child / "openFPGALoader") for child in sorted(tree.iterdir()) if child.is_dir())
         return candidates
+
+    def tool_setup(self) -> list[provision.Step]:
+        """openFPGALoader itself, built from the submodule with CMake into the Lab's build folder. It needs a C++
+        compiler and the libftdi and libusb development files; where they are missing the step fails and says so,
+        and the GUI still starts (without access to hardware)."""
+        cmake, repo = shutil.which("cmake"), ROOT / self.submodule
+        if not cmake or not (repo / "CMakeLists.txt").is_file():
+            return []
+        out = provision.built("openFPGALoader-bin")
+        out.mkdir(parents=True, exist_ok=True)
+        jobs = str(max(1, (os.cpu_count() or 2) - 1))
+        return [provision.Step("configure openFPGALoader", (cmake, "-S", str(repo), "-B", str(out), "-DCMAKE_BUILD_TYPE=Release"), repo, optional=True),
+                provision.Step("build openFPGALoader", (cmake, "--build", str(out), "--parallel", jobs), repo, optional=True)]
 
     def executable(self) -> dict[str, str]:
         for candidate in self._candidates():

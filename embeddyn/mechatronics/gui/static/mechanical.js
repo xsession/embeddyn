@@ -28,7 +28,7 @@ function render() {
   if (!s) return;
   const usable = s.available && !s.missing.includes('cli');
   const pill = $('mech-state');
-  pill.textContent = !s.available ? 'not found' : s.missing.length ? 'build needed' : s.running ? 'window open' : 'ready';
+  pill.textContent = s.setup ? (s.setup.waiting ? 'waiting for another set-up…' : `setting up: ${s.setup.step}…`) : !s.available ? 'not found' : s.missing.length ? 'not built yet' : s.running ? 'window open' : 'ready';
   pill.className = `pill ${s.running ? 'ok' : !usable ? 'err' : ''}`;
   $('mech-version').textContent = s.version ? `v${s.version}` : '';
   $('mech-window').textContent = s.running ? `· ${s.design || 'empty design'}` : '';
@@ -50,9 +50,10 @@ function render() {
       <tr><td>Designs</td><td><code>${esc(s.data)}</code></td></tr>
       ${s.running ? `<tr><td>Control port</td><td><code>${esc(s.port)}</code></td></tr>` : ''}
     </table>
-    ${!s.available ? `<p class="note">Fetch it: <code>git submodule update --init externals/solidcraft</code>, or set
-      <code>SOLIDCRAFT_HOME</code> to a checkout.</p>` : ''}
-    ${s.available && s.missing.length ? `<p class="note">Build it in its folder: <code>${esc(s.build)}</code>, then <b>Check again</b>.</p>` : ''}
+    ${s.setup ? `<p class="note">The Lab is building it: <b>${esc(s.setup.step)}</b>. Its output is under <b>Process output</b>; a first build takes several minutes.</p>`
+      : !s.available || s.missing.length ? (s.auto_setup === false
+        ? `<p class="note">Setting up by itself is switched off (Settings › Running). By hand, in its folder: <code>${esc(s.build)}</code>, then <b>Check again</b>.</p>`
+        : `<p class="note">Not built yet. The Lab fetches and builds it by itself when it starts, and again when you press <b>Open in SolidCraft</b>; it needs Rust (<code>cargo</code>) on this computer.</p>`) : ''}
     ${s.available && !s.solver ? `<p class="note">Multiphysics studies need the companion solver:
       <code>${esc(s.build_solver)}</code>.</p>` : ''}`;
   $('mech-log').textContent = (s.log || []).join('\n');
@@ -162,6 +163,8 @@ function init() {
   };
   document.addEventListener('workspace', (e) => { if (e.detail === 'mechanical') { const asked = localStorage.getItem('embeddynLabMechDesign'); if (asked && asked !== selected) { selected = asked; detail = null; } refresh(); } });
   if ($('ws-mechanical').classList.contains('active')) refresh();
+  // while the Lab builds SolidCraft, the step and the output are shown as they go
+  setInterval(() => { if ($('ws-mechanical').classList.contains('active') && status?.setup && !busy && !document.hidden) refresh(); }, 2000);
 }
 
 init();

@@ -140,6 +140,11 @@ class UiDesigner:
                     self.open(workspace)
                 return self.status()
             path = home()
+            if path is None and not os.environ.get("ASTRO_UI_DESIGNER_HOME"):
+                from . import provision
+                if provision.enabled():
+                    provision.run("uidesign", "UI designer", provision.fetch_submodule("externals/astro_ui_designer"), self.log)
+                    path = home()
             if path is None:
                 raise FileNotFoundError("the UI designer was not found: run `git submodule update --init "
                                         "externals/astro_ui_designer` or set ASTRO_UI_DESIGNER_HOME")

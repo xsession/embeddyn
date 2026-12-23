@@ -9,6 +9,7 @@
 // (selectInHarness) - both ways without copies of the data.
 import { askSure } from './browse.js';
 import { api, emit, markDirty, on, state, themed, toast } from './store.js';
+import { autoStart, following, setupNote, setupText, userStopped } from './setup.js';
 import { showWorkspace } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,9 +27,9 @@ let pendingSelect = '';     // a RouteCore entity to select once the frame has l
 function render() {
   const s = status;
   if (!s) return;
-  const blocked = !s.available || s.missing.length > 0;
+  const blocked = (s.missing || []).some((m) => /^(node|python)/.test(m)) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
   const pill = $('harness-state');
-  pill.textContent = !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
+  pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
   $('harness-version').textContent = s.version ? `v${s.version}` : '';
   $('harness-project').textContent = s.running && s.project ? `· ${s.project}` : '';
@@ -62,10 +63,7 @@ function render() {
       <tr><td>Data</td><td><code>${esc(s.data)}</code></td></tr>
       ${s.running ? `<tr><td>Address</td><td><code>${esc(s.url)}</code></td></tr>` : ''}
     </table>
-    ${!s.available ? `<p class="note">Fetch it: <code>git submodule update --init externals/route_core</code>, or set
-      <code>ROUTECORE_STUDIO_HOME</code>.</p>` : ''}
-    ${s.available && s.missing.length ? `<p class="note">RouteCore needs Node 22.5 or newer and its compiled files. To
-      rebuild them, in its folder: <code>${esc(s.build)}</code>, then <b>Check again</b>.</p>` : ''}`;
+    ${setupNote(s, { toolchain: 'Node 22.5 or newer', manual: s.build })}`;
   $('harness-log').textContent = (s.log || []).join('\n');
   if (tab === 'connectors') renderConnectors();
   if (tab === 'bom') renderBom();
@@ -84,8 +82,11 @@ async function refresh(full = false) {
 
 async function run(action, done) {
   busy = true;
+  if (action === 'stop') userStopped('harness');
+  if (action === 'start') userStopped('harness', false);
   render();
-  if (action === 'start') $('harness-state').textContent = 'starting…';
+  // a start may first set the tool up, for minutes: the step and the output are shown as they go
+  const followed = action === 'start' ? following('harness', (now) => { if (busy) { status = now; render(); } }) : () => {};
   try {
     status = await api(`harness/${action}`, {});
     if (done) toast(done);
@@ -93,6 +94,7 @@ async function run(action, done) {
     toast(error.message, true);
     await refresh(true);
   }
+  followed();
   busy = false;
   render();
 }
@@ -293,7 +295,7 @@ export function selectInHarness(what) {
     frame.contentWindow?.postMessage({ type: 'embeddyn:select', select: what }, '*');
   } else {
     pendingSelect = what;                            // the frame loads with ?select= once RouteCore runs
-    if (status && !status.running && !(status.missing || []).length) run('start');
+    if (status && !status.running) run('start');
   }
 }
 
@@ -398,6 +400,7 @@ function init() {
   $('harness-bom-body').addEventListener('click', onBomClick);
   $('harness-frame').addEventListener('load', () => { pendingSelect = ''; });
   document.addEventListener('workspace', (e) => { if (e.detail === 'harness') refresh(); });
+  autoStart('harness', () => status && !status.running && !busy && !(status.missing || []).some((m) => /^(node|python)/.test(m)), () => run('start'));
   on('graph-loaded', () => { plan = null; bom = null; focus = ''; if (tab !== 'setup') { $('harness-connectors-body').textContent = ''; $('harness-bom-body').textContent = ''; } render(); });
   document.addEventListener('harness:open', (e) => openLabLink(e.detail));
   if ($('ws-harness').classList.contains('active')) refresh();

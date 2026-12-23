@@ -87,6 +87,16 @@ def guarded(path: Path) -> bool:
         return False
 
 
+def _setup_state() -> Any:
+    from . import provision
+    return provision.state("bench")
+
+
+def _setup_enabled() -> bool:
+    from . import provision
+    return provision.enabled()
+
+
 class TestBench:
     """One pyontrust gateway process, started on demand."""
     __test__ = False                                         # not a test case, whatever pytest thinks of the name
@@ -126,17 +136,26 @@ class TestBench:
                 "missing": missing, "optional": {m: OPTIONAL_MODULES[m] for m in optional}, "running": self.running(),
                 "starting": self._alive() and not self.ready,
                 "url": self.url if self.running() else None, "data": str(data_dir()), "log": self.log[-40:],
-                "install": "pip install -e '.[bench]'"}
+                "install": "pip install -e '.[bench]'", "setup": _setup_state(), "auto_setup": _setup_enabled()}
 
     def start(self, timeout: float = 60.0) -> dict[str, Any]:
         with self.lock:
             if self.running():
                 return self.status()
+            from . import provision
             path = home()
+            if path is None and provision.enabled() and not os.environ.get("PYONTRUST_HOME"):
+                provision.run("bench", "Test bench", provision.fetch_submodule("externals/pyontrust"), self.log)
+                path = home()
             if path is None:
                 raise FileNotFoundError("pyontrust not found: run `git submodule update --init externals/pyontrust` or set "
                                         "PYONTRUST_HOME")
             missing = self.status(refresh=True)["missing"]
+            lacking = [m for m in missing if m in REQUIRED_MODULES]
+            if lacking and lacking == missing and provision.enabled() and not getattr(sys, "frozen", False):
+                # without Flask and NumPy it cannot even start to install the rest itself: the Lab installs these two
+                provision.run("bench", "Test bench", provision.pip_install(python(), [{"flask": "flask>=3.1", "numpy": "numpy>=1.24"}[m] for m in lacking]), self.log)
+                missing = self.status(refresh=True)["missing"]
             if missing:
                 raise RuntimeError(f"the test bench needs {', '.join(missing)}: pip install -e '.[bench]'")
             place = data_dir()

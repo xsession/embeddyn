@@ -30,6 +30,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from . import provision
 from .pins import _free_port
 
 MAIN = Path("apps") / "studio" / "server" / "main.mjs"
@@ -263,17 +264,28 @@ class HarnessStudio:
         return {"available": path is not None, "path": str(path) if path else None, "version": version,
                 "node": self._node, "missing": self._missing, "running": self.running(),
                 "url": self.url if self.running() else None, "data": str(data_dir()), "project": project,
-                "log": self.log[-40:], "build": BUILD}
+                "log": self.log[-40:], "build": BUILD, "setup": provision.state("harness"), "auto_setup": provision.enabled()}
 
     def start(self, project: str | Path | None = None, timeout: float = 30.0) -> dict[str, Any]:
         with self.lock:
             if self.running():
                 return self.status()
             path = home()
+            if path is None and provision.enabled() and not os.environ.get("ROUTECORE_STUDIO_HOME"):
+                provision.run("harness", "RouteCore", provision.fetch_submodule("externals/route_core"), self.log)
+                path = home()
             if path is None:
                 raise FileNotFoundError("RouteCore not found: run `git submodule update --init externals/route_core` "
                                         "or set ROUTECORE_STUDIO_HOME")
             problems = missing(path)
+            if any("build" in p for p in problems) and not any(p.startswith("node") for p in problems) and provision.enabled():
+                self._missing = problems                     # not built yet: the Lab builds it
+                steps = provision.npm_build(path, node())
+                git = provision.program("git")
+                if steps and git and (path / ".gitmodules").is_file() and not any((path / "references" / "editor-core").glob("*")):
+                    steps.insert(0, provision.Step("fetch its editor core", (git, "submodule", "update", "--init", "references/editor-core"), path))
+                provision.run("harness", "RouteCore", steps, self.log)
+                problems = missing(path)
             self._missing = problems
             self._node = node_version()
             if problems:

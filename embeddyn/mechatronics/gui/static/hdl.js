@@ -2,6 +2,7 @@
 // registers, HDL generation, pin planner, simulation with waves, FPGA build flow) runs as a child process of the Lab
 // (gui/hdl.py) and shows here in a frame.
 import { api, labTheme, themed, toast } from './store.js';
+import { autoStart, following, setupNote, setupText, userStopped } from './setup.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -17,9 +18,9 @@ const address = (s) => `${s.url}?theme=${labTheme()}&workspace=${encodeURICompon
 function render() {
   const s = status;
   if (!s) return;
-  const blocked = !s.available || s.missing.length > 0;
+  const blocked = (s.missing || []).some((m) => /^(node|python)/.test(m)) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
   const pill = $('hdl-state');
-  pill.textContent = !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
+  pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
   $('hdl-version').textContent = s.version ? `v${s.version}` : '';
   $('hdl-start').disabled = busy || s.running || blocked;
@@ -50,10 +51,8 @@ function render() {
       <tr><td>Tools</td><td><code>${esc(s.suite || 'from the path')}</code></td></tr>
       ${s.running ? `<tr><td>Address</td><td><code>${esc(s.url)}</code></td></tr>` : ''}
     </table>
-    ${!s.available ? `<p class="note">Fetch it: <code>git submodule update --init externals/openhdl-designer</code>, or set
-      <code>OPENHDL_DESIGNER_HOME</code>.</p>` : ''}
-    ${s.available && s.missing.length ? `<p class="note">Build it once in its folder: <code>${esc(s.build)}</code>, then
-      <b>Check again</b>. Simulation and the FPGA flow need OSS CAD Suite (<code>OSS_CAD_SUITE_ROOT</code>).</p>` : ''}`;
+    ${setupNote(s, { manual: s.build })}
+    ${!s.suite ? `<p class="note">Simulation and the FPGA flow need OSS CAD Suite (<code>OSS_CAD_SUITE_ROOT</code>).</p>` : ''}`;
   $('hdl-log').textContent = (s.log || []).join('\n');
 }
 
@@ -97,8 +96,11 @@ async function refresh(full = false) {
 
 async function run(action, done) {
   busy = true;
+  if (action === 'stop') userStopped('hdl');
+  if (action === 'start') userStopped('hdl', false);
   render();
-  if (action === 'start') $('hdl-state').textContent = 'starting…';
+  // a start may first set the tool up, for minutes: the step and the output are shown as they go
+  const followed = action === 'start' ? following('hdl', (now) => { if (busy) { status = now; render(); } }) : () => {};
   try {
     status = await api(`hdl/${action}`, {});
     if (done) toast(done);
@@ -106,6 +108,7 @@ async function run(action, done) {
     toast(error.message, true);
     await refresh(true);
   }
+  followed();
   busy = false;
   render();
 }
@@ -126,11 +129,12 @@ function init() {
   $('hdl-emulate').onclick = emulate;
   $('hdl-open').onclick = () => status?.url && window.open(themed(status.url), '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === 'hdl') refresh(); });
+  autoStart('hdl', () => status && !status.running && !busy && !(status.missing || []).some((m) => m.startsWith('node')), () => run('start'));
   document.addEventListener('hdl:open', async (e) => {          // a link to one of the designer's projects
     chosen = e.detail.project;
     if (!status) await refresh();
     if (status?.running) $('hdl-frame').src = address(status);
-    else if (status && !status.missing.length) await run('start');
+    else if (status) await run('start');
     await projects();
     $('hdl-project').value = chosen;
     render();

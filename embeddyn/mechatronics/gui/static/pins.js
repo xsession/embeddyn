@@ -3,6 +3,7 @@
 // and shows here in a frame; the side panel compares the pins the schematic uses with the plan of each chip.
 import { refreshPorts } from './ops.js';
 import { api, markDirty, on, state as lab, themed, toast } from './store.js';
+import { autoStart, following as followSetup, setupNote, setupText, userStopped } from './setup.js';
 import { boardChanged, openBoardEditor, place, refreshPlaced } from './boardbuilder.js';
 import { showWorkspace } from './studio.js';
 import { openDisplay } from './uidesign.js';
@@ -16,11 +17,11 @@ function render() {
   const s = status;
   const pill = $('pins-state');
   if (!s) return;
-  const state = !s.available ? 'not found' : s.missing.length ? 'setup needed' : s.running ? 'running' : 'stopped';
-  pill.textContent = state;
-  pill.className = `pill ${s.running ? 'ok' : (!s.available || s.missing.length) ? 'err' : ''}`;
+  const blocked = (s.missing || []).some((m) => /^(node|python)/.test(m)) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
+  pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
+  pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
   $('pins-version').textContent = s.version ? `v${s.version}` : '';
-  $('pins-start').disabled = busy || s.running || !s.available || s.missing.length > 0;
+  $('pins-start').disabled = busy || s.running || blocked;
   $('pins-stop').disabled = busy || !s.running;
   $('pins-reload').disabled = !s.running;
   $('pins-open').disabled = !s.running;
@@ -42,10 +43,7 @@ function render() {
       <tr><td>Modules</td><td>${s.missing.length ? `<span class="danger-text">missing ${esc(s.missing.join(', '))}</span>` : 'complete'}</td></tr>
       ${s.running ? `<tr><td>Address</td><td><code>${esc(s.url)}</code></td></tr>` : ''}
     </table>
-    ${!s.available ? `<p class="note">Fetch it: <code>git submodule update --init externals/pin_configurator</code>, or set
-      <code>PIN_CONFIGURATOR_HOME</code>.</p>` : ''}
-    ${s.missing.length ? `<p class="note">Install its modules into the Lab's Python: <code>${esc(s.install)}</code>
-      (or point <code>PIN_CONFIGURATOR_PYTHON</code> at a Python that has them), then <b>Check again</b>.</p>` : ''}`;
+    ${setupNote(s, { toolchain: 'Python', manual: s.install })}`;
   $('pins-log').textContent = (s.log || []).join('\n');
 }
 
@@ -61,8 +59,10 @@ async function refresh(full = false) {
 
 async function start() {
   busy = true;
+  userStopped('pins', false);
   render();
-  $('pins-state').textContent = 'starting…';
+  // a start may first install its Python packages: the step and the output are shown as they go
+  const followed = followSetup('pins', (now) => { if (busy) { status = now; render(); } });
   try {
     status = await api('pins/start', {});
     toast('Pin configurator started');
@@ -70,6 +70,7 @@ async function start() {
     toast(error.message, true);
     await refresh(true);
   }
+  followed();
   busy = false;
   render();
   compare();
@@ -77,6 +78,7 @@ async function start() {
 
 async function stop() {
   busy = true;
+  userStopped('pins');
   render();
   try { status = await api('pins/stop', {}); } catch (error) { toast(error.message, true); }
   busy = false;
@@ -350,6 +352,7 @@ function init() {
   $('emu-open').onclick = emuOpenLab;
   for (const type of ['mousedown', 'focus']) $('emu-board').addEventListener(type, emuFill);   // parts may load after Pins opened
   document.addEventListener('workspace', (e) => { if (e.detail === 'pins') { emuFill(); refresh(); } });
+  autoStart('pins', () => status && !status.running && !busy && !(status.missing || []).some((m) => /^(node|python)/.test(m)), () => start());
   if ($('ws-pins').classList.contains('active')) { emuFill(); refresh(); }     // restored as the last workspace before this loaded
 }
 

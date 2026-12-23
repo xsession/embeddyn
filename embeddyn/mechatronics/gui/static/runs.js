@@ -49,6 +49,8 @@ async function compare() {
     const answer = await api('runs', { do: 'compare', a: against, b: chosen });
     if (my !== loading) return;
     result = answer;
+    // who compares a measured run with an emulated one has walked the Bench's path to its end (testbench.js)
+    emit('runs-compared', { measured: Boolean(run.measured) !== Boolean(find(against)?.measured) });
     if (!result.signals.some((s) => s.name === signal)) signal = result.signals[0]?.name || '';
     if (signal) await plot(my);
   }

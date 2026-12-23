@@ -27,6 +27,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from . import provision
 from .pins import _free_port
 
 SERVER = Path("apps") / "server" / "dist" / "index.js"
@@ -41,6 +42,7 @@ def home() -> Path | None:
     configured = os.environ.get("OPENHDL_DESIGNER_HOME")
     candidates = [Path(configured).expanduser()] if configured else []
     candidates.append(Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "embeddyn" / "openhdl-designer")
+    candidates.append(provision.built("hdl"))             # the Lab's own build of the submodule (provision.py)
     candidates.append(Path(__file__).resolve().parents[3] / "externals" / "openhdl-designer")
     found = [path.resolve() for path in candidates
              if (path / "apps" / "server" / "package.json").is_file() and (path / "pnpm-workspace.yaml").is_file()]
@@ -123,17 +125,30 @@ class HdlDesigner:
         return {"available": path is not None, "path": str(path) if path else None, "version": version,
                 "node": self._node, "missing": self._missing, "running": self.running(),
                 "url": self.url if self.running() else None, "data": str(data_dir()),
-                "suite": os.environ.get("OSS_CAD_SUITE_ROOT") or "", "log": self.log[-40:], "build": BUILD}
+                "suite": os.environ.get("OSS_CAD_SUITE_ROOT") or "", "log": self.log[-40:], "build": BUILD,
+                "setup": provision.state("hdl"), "auto_setup": provision.enabled()}
 
     def start(self, timeout: float = 45.0) -> dict[str, Any]:
         with self.lock:
             if self.running():
                 return self.status()
             path = home()
+            if path is None and provision.enabled() and not os.environ.get("OPENHDL_DESIGNER_HOME"):
+                provision.run("hdl", "OpenHDL Designer", provision.fetch_submodule("externals/openhdl-designer"), self.log)
+                path = home()
             if path is None:
                 raise FileNotFoundError("OpenHDL Designer not found: run `git submodule update --init "
                                         "externals/openhdl-designer` or set OPENHDL_DESIGNER_HOME")
             problems = missing(path)
+            source = Path(__file__).resolve().parents[3] / "externals" / "openhdl-designer"
+            ours = not os.environ.get("OPENHDL_DESIGNER_HOME") and (source / "pnpm-workspace.yaml").is_file()
+            outdated = ours and path == provision.built("hdl").resolve() and provision.stale("hdl", source)
+            if ours and provision.enabled() and not any(p.startswith("node") for p in problems) and (any("build" in p for p in problems) or outdated):
+                # not built yet, or built from an older source: the Lab builds it in a folder of its own
+                self._missing = problems or ["a build of the present source"]
+                provision.run("hdl", "OpenHDL Designer", provision.build_copy("hdl", source, "pnpm", node())[1], self.log)
+                path = home() or path
+                problems = missing(path)
             self._missing = problems
             self._node = node_version()
             if problems:

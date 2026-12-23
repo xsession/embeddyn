@@ -26,8 +26,8 @@ headless `solidcraft-cli`, so it works while the window is closed.
 
 The example is `externals/solidcraft/examples/electronics-enclosure-airflow.sc`, which comes with the submodule.
 
-1. Open the Lab and click **Mechanical**. The pill says `ready`. With `build needed` or `not found`, the **Setup**
-   group on the left says what to build or fetch; press **Check again** afterwards.
+1. Open the Lab and click **Mechanical**. The pill says `ready`. With `not built yet`, the Lab is building SolidCraft itself
+   (a first build takes several minutes; the pill says *setting up…*); it needs Rust on the computer.
 2. Press **Add file…** and choose the example. It is copied into the designs folder and appears under **Designs**.
 3. Click it. You see a preview picture and a table: Bodies, Features, Volume, Surface, Mass and Parameters, then
    the mass and material of each body.

@@ -5,7 +5,7 @@ Program a real FPGA, or its flash, with the bitstream you built.
 | | |
 |---|---|
 | **Open it** | the **FPGA loader** button of the activity bar (no keyboard shortcut) |
-| **Needs** | the `externals/openFPGALoader` submodule, the GUI's build in its `gui/` folder (`npm ci && npm run build`, Node 20 or newer), an `openFPGALoader` program, and a programmer on USB for real work |
+| **Needs** | the `externals/openFPGALoader` submodule, the GUI's build (the Lab makes it itself at the first start; Node 20 or newer), an `openFPGALoader` program, and a programmer on USB for real work |
 | **Works on** | the FPGA on your programmer and the bitstream file you name. Uploaded images and the GUI's settings go to `~/.local/share/embeddyn/openfpgaloader`. It does not change your Lab project |
 
 ![The openFPGALoader Control Center in the FPGA loader workspace](../images/lab-loader.png)

@@ -23,9 +23,9 @@ tool, compares the schematic with the pin plan, and sets up a firmware folder fo
 
 ## Your first five minutes
 
-1. Press **Alt+8**. The top line says whether the configurator was found. If something is missing, the **Setup**
-   list in the side panel names it; install it and press **Check again**.
-2. Press **▶ Start**. After a moment the configurator's page fills the frame. **⧉ Window** opens it in a browser
+1. Press **Alt+8**. The configurator starts by itself; if its Python packages are not there yet, the Lab installs
+   them first and the top line says *setting up…*. Only a missing Python is yours to install.
+2. After a moment the configurator's page fills the frame (**▶ Start** starts it again after a **Stop**). **⧉ Window** opens it in a browser
    window of its own if you want more room.
 3. In the configurator, choose a board package and assign pins; it checks for conflicts as you go. What the tool
    can do on its own is on its [tool page](../tools/pin-configurator.md).
