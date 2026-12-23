@@ -59,6 +59,20 @@ So the fix is mechanical: a tighter backlash spec for the gearbox, or a controll
 
 Narrow the backlash range (e.g. `maximum: 0.005`) and rerun. The yield should rise and the backlash index fall. Because sampling is seeded, the comparison is not muddied by different random draws.
 
+## What you learned
+
+* A tolerance specification gives each uncertain parameter a distribution, and each requirement a limit.
+* The **yield** is a share with an interval; with 200 samples the interval is wide, and it says so.
+* **Sobol indices** name the tolerance that causes the failures, so the money goes to the right part.
+
+## Try it yourself
+
+1. Do step 5: set the backlash `maximum` to `0.005` and compare the yield and its interval with the first run.
+2. Loosen the winding resistance from 5 % to 20 %. Its index for `shaft.peak` was near zero: does the yield change?
+   What does that tell the purchasing department?
+3. Run with `samples: 50`. Look at `yield_ci95`. How many samples would you want before you promise a yield to a
+   customer?
+
 ## Notes
 
 * `failing_samples` in the result lists the first failing parameter sets: rerun one with `--parameter-overrides` to look at it in detail, or open it in the Lab.

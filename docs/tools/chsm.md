@@ -1,5 +1,10 @@
 # CHSM: state machines
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/chsm/getting-started.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/states.md).
+
 **Submodule** `externals/chsm` · **Lab workspace** States · **Language** Python, JavaScript (no build step) ·
 **Licence** see its `LICENSE`
 

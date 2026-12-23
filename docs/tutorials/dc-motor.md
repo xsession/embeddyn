@@ -114,4 +114,25 @@ Read the figure top to bottom: the controller saturates the duty at 1 immediatel
 * Execution order and `delay_steps` define causality in each step.
 * Every run is reproducible and leaves a CSV, telemetry and a manifest.
 
+## Check yourself
+
+??? question "Why do the two feedback couplings carry `delay_steps: 1`, and the forward ones do not?"
+    Inside one step the instances run in the order firmware, electrical, mechanical. A forward coupling passes a
+    value that was just computed in this step. A feedback coupling goes against that order: the value it needs is
+    computed later in the same step, so it reads the one committed at the end of the step before.
+
+??? question "The run reports `speed.rise_time: null`. Is that an error?"
+    No. The speed never reached 90 % of the target inside 0.25 s, so there is no rise time to report. A number would
+    be a lie; `null` says "did not happen".
+
+??? question "Where would you change the motor constant, and how many places need the change?"
+    One place: the parameter `motor.k`. Both the torque coupling and the back-EMF coupling use it.
+
+## Try it yourself
+
+1. Do the three experiments of step 7. Before each run, write down what you expect; then compare.
+2. Add a metric for the supply: `power: {type: stats, signal: electrical.input_power}` and find the peak power.
+3. Run with `--parameter-overrides '{"motor.k": 0.1}'`. Does the motor get faster or slower at the end? Why does a
+   larger torque constant also mean a larger back-EMF?
+
 Next: replace the ideal armature with a switching H-bridge in [Tutorial 2](ngspice.md).

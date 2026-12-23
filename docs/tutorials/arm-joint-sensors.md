@@ -92,6 +92,21 @@ The tests in `tests/mechatronics/test_arm_firmware.py` do exactly this:
 
 Each is a few lines of YAML on top of the same project: firmware fault handling tested without a bench, a burnt motor or a broken encoder.
 
+## What you learned
+
+* An encoder is a coupling with a gain into a timer register; the firmware reads it as on hardware.
+* A sensor on SPI can be a Python model that answers every byte; a sensor Renode already models is fed through a
+  small bridge.
+* Fault handling of real firmware can be tested with a few lines of YAML, and nothing burns.
+
+## Try it yourself
+
+1. Reproduce one row of the table in step 6: multiply the encoder coupling's gain by 1.2 and find the moment the
+   firmware raises `FAULT_ENCODER_MISMATCH`.
+2. Start the winding at 90 °C and read the duty limit from the run. Does it match the linear derating between
+   70 °C and 110 °C?
+3. Count the SPI frames in `mcu.abs_frames` at the end of the run. Does the number fit a 1 kHz sensor loop?
+
 ## Cost
 
 Every SPI byte is a round trip to Python, so the 1 kHz 16-bit sensor read roughly doubles wall time (≈46 s for this 4 s run). Disable the `spi:` entry for long sweeps when the absolute sensor is not under test.

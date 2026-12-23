@@ -66,6 +66,21 @@ Every true value lies inside its interval. The reduced chi-square is **0.96**: t
 
 Look at `correlation` too: resistance and inertia have \(\rho = -0.43\), still well separated. Values near ±1 would mean this experiment cannot distinguish the two, and you would need a different stimulus (a free run-down, a locked-rotor test).
 
+## What you learned
+
+* Estimation replays a recorded input into the model and moves parameters until the model's outputs lie on the
+  measured ones.
+* Every estimate comes with an interval; a reduced chi-square near 1 says the model explains the data.
+* The correlation between two parameters says whether this experiment can tell them apart.
+
+## Try it yourself
+
+1. Remove the speed channel from `fit:` so that only the current is fitted. Which parameters lose their precision,
+   and why those?
+2. State a wrong noise level: `sigma: 0.5` for the current. What happens to the reduced chi-square and to the
+   intervals?
+3. Start the inertia at `initial: 0.2` (ten times too large). Does the fit still converge within 30 iterations?
+
 ## With real data
 
 * Expect reduced chi-square > 1: real motors have effects the model lacks (cogging, temperature drift). The intervals are scaled by it, so they stay honest.

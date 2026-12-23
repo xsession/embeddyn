@@ -46,8 +46,49 @@ debugging protocol and draws the pointer, the captions and the title cards into 
 are shortened in the video. `CAPTURE_HIDE="/home/me/embeddyn=embeddyn,/home/me=~"` rewrites the folders of
 your computer where the Lab shows them (text only, longest first).
 
+## Fetch the tools' own documentation
+
+Every integrated tool documents itself in its own repository (a submodule under `externals/`). The site shows those
+pages under [Tools](../tools/index.md); embeddyn's own page about a tool only says how embeddyn uses it.
+
+![Where a tool's documentation lives](../diagrams/service-docs.drawio.svg)
+
+```bash
+git submodule update --init externals/chsm        # the tools whose pages you want to refresh
+python tools/docs/fetch_service_docs.py           # copies the pages to docs/services/, writes the Tools menu
+python tools/docs/fetch_service_docs.py --check   # exit 1 when a copy is out of date (for CI)
+```
+
+`tools/docs/services.yml` names the pages of each tool. The script copies them to `docs/services/<tool>/`, keeps
+links between fetched pages, copies their pictures, and turns every other link into a link to the tool's repository
+at the fetched revision. The copies are committed, so the site builds without the submodules.
+
+!!! warning "Never edit `docs/services/`"
+    A page there is a copy. When something is missing or wrong in a tool's manual, change it **in the tool's
+    repository**, commit it there, move the submodule and run the script again. That keeps every tool usable and
+    documented by itself.
+
+A tool's manual should answer seven questions: what it is and for whom; how to install and start it alone; a first
+walkthrough with a shipped example; what is on the screen; file formats, commands and API; troubleshooting; the
+licence.
+
+## Diagrams
+
+The diagrams in `docs/diagrams/*.drawio.svg` are draw.io files: each is the picture the page shows **and** its
+editable source. Open one in [draw.io](https://app.diagrams.net) (or the desktop program, or the draw.io extension
+of VS Code), change it and save; nothing has to be exported.
+
+```bash
+python tools/docs/make_diagrams.py            # writes a diagram only when its file does not exist yet
+python tools/docs/make_diagrams.py --force    # writes them all again: hand edits are lost
+```
+
+Small flow charts inside a page may stay Mermaid fences; a diagram that several pages share, or that somebody will
+want to rearrange, is a draw.io file.
+
 ## Writing conventions
 
 * **Tutorials** are step-by-step and end with a result the reader can check. **Theory** pages explain how and why, with equations. **Guides** solve one task. **Reference** pages list every option.
 * Numbers in the text come from the runs that produced the figures; if you rerun with changed models, update both.
-* Equations use `\( … \)` and `\[ … \]` (MathJax); diagrams use Mermaid fences.
+* Equations use `\( … \)` and `\[ … \]` (MathJax); diagrams are draw.io files or Mermaid fences (above).
+* **Lab pages** (`docs/lab/`) introduce one tab each, with a first five minutes. A tutorial states its goal and needs at the top and ends with *What you learned* and *Try it yourself*.

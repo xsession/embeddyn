@@ -1,0 +1,84 @@
+# Test bench (pyontrust)
+
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/pyontrust/index.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/bench.md).
+
+**Submodule** `externals/pyontrust` · **Lab workspace** Bench · **Language** Python (Flask)
+
+pyontrust measures real hardware: power meters and supplies, an Analog Discovery, CAN adapters, cameras, thermal
+cameras and radios. In embeddyn it is the other half of an emulation: the emulated board says what should happen, the
+bench says what does.
+
+## What it does
+
+| Page | For |
+|---|---|
+| HIL Dashboard | runs a test profile: steps with a duration and actions, power measured meanwhile, limits, a verdict |
+| Lab Bench | which instruments there are, and with which settings |
+| FlowLab | builds a test from blocks and wires |
+| CAN Bus | capture, send, decode, replay |
+| Waveforms | oscilloscope and generator of an Analog Discovery |
+| Thermal, Microscopy, 3D Scan, Spectroscopy | camera measurements (need OpenCV) |
+| CSV Plotter | recorded data (needs pandas) |
+| Diagnostic | lists what is plugged in. **It looks at every instrument and phone as soon as it is opened** |
+
+## A test profile
+
+```json
+{
+  "name": "sleep_current",
+  "instruments": {"power_meter": {"type": "ppk2", "mode": "ampere"}},
+  "limits": {"steps": {"idle": {"avg_current_a": {"max": 5e-6}}}},
+  "steps": [{"name": "idle", "duration_s": 10, "actions": [{"type": "mark", "label": "asleep"}]}]
+}
+```
+
+`limits` may also name a file, relative to the profile. The metrics are `avg_current_a`, `max_current_a`,
+`avg_voltage_v`, `avg_power_w`, `charge_c`, `energy_j`, `duration_s` and `samples`, for each step and `overall`.
+
+- The meter is read **while** the step's actions run.
+- A limit that cannot fail (no bound, a misspelt name) is refused before the test starts. A value that was not
+  measured gives `ERROR`, never `PASS`; so does a test that broke off.
+- A run without limits has no verdict.
+- A supply needs its `voltage_v`, and `output_on` must be `true` or `false`.
+- Results made with a simulated instrument say so in `meta.json`, in the report and in the Lab.
+
+## How embeddyn uses it
+
+- The **Bench** workspace runs it as a child process on a free localhost port and shows it in a frame
+  (`embeddyn/mechatronics/gui/testbench.py`). It opens on the HIL Dashboard, which touches no hardware.
+- **To Runs…** puts a measurement into the run history of the open project. Each column gets the name of the
+  project's signal, a factor (1000 makes mA of A) and a unit. In **Runs** it is compared with an emulated run like
+  any two runs: overlaid, with the largest difference.
+- **From a CSV file…** does the same for an oscilloscope or logger: time in the first column; comma, semicolon or
+  tab; decimal commas; any lines before the heading.
+- Only the Lab's page may show it in a frame, and pages of other sites cannot call it: it can run commands and switch
+  supplies, and has no login.
+
+| Variable | Default |
+|---|---|
+| `PYONTRUST_HOME` | `externals/pyontrust` of this checkout |
+| `PYONTRUST_PYTHON` | the Lab's own Python |
+| `EMBEDDYN_BENCH_DIR` | `bench` in embeddyn's data folder: profiles, benches, diagrams, results. The examples are copied there on the first start |
+
+```bash
+git submodule update --init --depth 1 externals/pyontrust
+pip install -e '.[bench]'
+```
+
+The submodule is large (vendor packages and data sheets), so `run.sh` does not fetch it by itself. It starts with
+Flask and NumPy; the workspace lists what the other packages would add. The Python drivers of the instruments
+(`ppk2-api`, the WaveForms runtime, the PCAN driver) come from their makers.
+
+API: `GET /api/bench[?refresh=1]` (status and measurements), `POST /api/bench/start`, `POST /api/bench/stop`,
+`POST /api/bench/measured {"id"}` or `{"csv", "name"}` (what is in it); with `{"graph", "signals", "start"}` it goes
+into the run history.
+
+## Known limits
+
+- The dashboard's live charts stay empty: the runner does not publish its samples yet. The result has them all.
+- FlowLab's PPK2, Analog Discovery, sleep, TX and vision blocks return made-up data. A run with one is marked
+  *simulated*.
+- FlowLab's **Save as HIL** turns limits into text marks: such a profile checks nothing. Write its `limits` by hand.

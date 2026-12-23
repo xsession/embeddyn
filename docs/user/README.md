@@ -2,6 +2,27 @@
 
 Embeddyn is a local-first engineering platform for designing and analyzing embedded systems across firmware, electrical, mechanical, observability, digital-twin, and RF/EMC domains. The same repository can be used as a lightweight firmware-analysis/Studio tool or as a full multi-simulator engineering workstation.
 
+!!! info "Lab or Studio?"
+    The **Lab** is the one window you work in ([tab by tab](../lab/index.md)). **Studio** is the name of the services
+    behind several of its tabs: projects and assets, the component catalog, firmware analysis, emulation sessions,
+    telemetry and RF analysis. They once had a web page of their own; today `embeddyn studio run` opens the Lab, and
+    the `embeddyn studio …` commands use the same services from the command line. If you are new, begin at
+    [Start here](../getting-started/index.md); come back to this section when you install for a team, put the Lab on
+    a server, or connect real hardware.
+
+## Find your page
+
+| You want to… | Page |
+|---|---|
+| install a full workstation with pinned tool versions | [Installation and bootstrap](INSTALLATION.md), [dependency versioning](../BOOTSTRAP_AND_DEPENDENCY_VERSIONING.md) |
+| run the Lab as a desktop app, a service or a container | [Deployment](../DEPLOYMENT_LOCAL.md), [security model](../SECURITY_LOCAL.md) |
+| use the Studio services from the command line | [Studio quick start](QUICKSTART.md), [Studio CLI reference](CLI_REFERENCE.md) |
+| know where projects, assets and runs are stored | [Projects and data](PROJECTS_AND_DATA.md) |
+| analyse antennas and noise | [RF / EMC workflow](RF_EMC.md), and [Tutorial 14](../tutorials/rf-filter.md) for circuit design |
+| queue sweeps, add workers, connect a real board, keep a digital twin | [Distributed runs, HIL and digital twin](MECHATRONICS.md) |
+| generate a Zephyr board from a block diagram | [The classic designer](CLASSIC_DESIGNER.md) |
+| fix something that fails | [Troubleshooting](TROUBLESHOOTING.md) |
+
 ## What Embeddyn can do
 
 Embeddyn currently provides six user-facing capability families:

@@ -1,5 +1,10 @@
 # Universal UI Designer
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/astro_ui_designer/index.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/uidesign.md).
+
 **Submodule** `externals/astro_ui_designer` · **Lab workspace** UI · **Language** JavaScript/TypeScript (Node host,
 browser UI, Electron, VS Code) · **Licence** MIT
 

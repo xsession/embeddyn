@@ -155,6 +155,20 @@ embeddyn mechatronics verify examples/mechatronics/rc-servo-l476.yaml --check sc
 Fault types (stuck, offset, gain, noise, drift, dropout, intermittent) are
 listed in the [fault injection reference](../reference/faults.md).
 
+## What you learned
+
+* A Renode instance runs the ELF you would flash; **bindings** connect its pins, ADC channels and RAM to signals.
+* The serial console is an event signal with time stamps, so a test can read what the firmware said, and when.
+* A **fault** is one command-line option; a **scenario** turns "the firmware must trip" into a check for CI.
+
+## Try it yourself
+
+1. Move the fault to `start: 0.4 s`. When does the firmware trip now? Use the rule from step 7 (25° for 25 frames)
+   to predict it first.
+2. Replace `type: stuck` by `type: noise` with a small amplitude (see the
+   [fault injection reference](../reference/faults.md) for its keys). How much noise does the monitor tolerate?
+3. Open the project in the Lab, let the fault trip, and send `R` in the serial monitor. What does the LED do?
+
 ## Why it is slow, and when it matters
 
 This 2.5 s run takes a few minutes, because Renode emulates every instruction and every 10 µs sync point. Use firmware-in-the-loop for what only the real firmware can show (timing, quantisation, slew limits, fault handling), and a Python controller for wide parameter sweeps. [Tuning](tuning.md) supports both, with parallel workers.

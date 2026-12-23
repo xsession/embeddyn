@@ -1,10 +1,12 @@
 # Project
 
-Plans, design records and history.
+Plans, how to contribute, the architecture, design records and history.
 
 | Page | What it is |
 |---|---|
 | [Roadmap](roadmap.md) | the plan toward whole-system emulation and tuning, with what is done |
+| [Contributing](../contributing/README.md) | development setup, architecture, code organisation, testing, extension recipes, release |
+| [C4 architecture](../c4/README.md) | context, containers, components, dynamic views, deployment, decisions |
 | [Renode 1.17 merge record](renode-1-17-merge.md) | how the custom-cores fork was merged with Renode v1.17.1, conflict by conflict |
 | [Architecture and parameter storage spec](architecture-and-parameter-storage.md) | the long-form design for the model, storage and runtime layers |
 | [Feature set](../EMBEDDYN_FEATURES.md), [Identity](../EMBEDDYN_BRANDING.md), [Migrating from VSD](../EMBEDDYN_MIGRATION.md), [Unified release](../EMBEDDYN_UNIFIED_RELEASE.md) | product-level documents |

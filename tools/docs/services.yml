@@ -1,0 +1,148 @@
+# The services (tools of their own, submodules under externals/) and the pages of their own documentation that the
+# embeddyn site shows. tools/docs/fetch_service_docs.py copies the pages to docs/services/<id>/ and writes the Tools
+# navigation in mkdocs.yml. A page that is missing here is missing in the service: write it there, then name it here.
+groups:
+  - {title: Pins and firmware, services: [pin_configurator, chsm, openocd]}
+  - {title: FPGA, services: [openhdl-designer, openFPGALoader]}
+  - {title: Mechanics and wiring, services: [solidcraft, route_core]}
+  - {title: Screens and the bench, services: [astro_ui_designer, pyontrust]}
+  - {title: The emulator, services: [renode]}
+
+services:
+  pin_configurator:
+    title: Pin configurator
+    path: externals/pin_configurator
+    repo: https://github.com/xsession/pin_configurator
+    embeddyn:
+      - {title: In embeddyn, file: tools/pin-configurator.md}
+    pages:
+      - {src: docs/getting-started.md, title: Getting started}
+      - {src: docs/user-guide.md, title: User guide}
+      - {src: docs/reference.md, title: Reference}
+      - {src: docs/troubleshooting.md, title: Troubleshooting}
+      - {src: testbench/README.md, title: Renode test benches}
+  chsm:
+    title: CHSM state machines
+    path: externals/chsm
+    repo: https://github.com/xsession/chsm
+    embeddyn:
+      - {title: In embeddyn, file: tools/chsm.md}
+    pages:
+      - {src: docs/getting-started.md, title: Getting started}
+      - {src: docs/editor.md, title: The editor}
+      - {src: docs/reference.md, title: Reference}
+      - {src: docs/troubleshooting.md, title: Troubleshooting}
+      - {src: vscode-debug/README.md, title: Debug sessions in VS Code}
+      - {src: README.md, title: "Overview, CRF and the C modules"}
+  openocd:
+    title: OpenOCD and debug extensions
+    path: externals/openocd
+    repo: https://github.com/xsession/openocd
+    embeddyn:
+      - {title: In embeddyn, file: tools/openocd.md}
+    pages:
+      - {src: docs/index.md, title: Overview}
+      - {src: docs/studio/getting_started.md, title: From probe to debug}
+      - {src: docs/studio/pages.md, title: Studio pages and files}
+      - {src: docs/studio/troubleshooting.md, title: Troubleshooting}
+      - {src: docs/usage/first_session.md, title: First session (command line)}
+      - {src: docs/reference/support_matrix.md, title: Support matrix}
+      - {src: docs/usage/vscode_cortex_debug_openocd_mcus.md, title: Debugging in VS Code}
+      - {src: examples/README.md, title: Example configurations}
+  openhdl-designer:
+    title: OpenHDL Designer
+    path: externals/openhdl-designer
+    repo: https://github.com/xsession/openhdl-designer
+    embeddyn:
+      - {title: In embeddyn, file: tools/openhdl-designer.md}
+    pages:
+      - {src: docs/getting-started.md, title: Getting started}
+      - {src: docs/user-guide.md, title: User guide}
+      - {src: docs/reference.md, title: Reference}
+      - {src: docs/troubleshooting.md, title: Troubleshooting}
+      - {src: docs/OSS_CAD_SUITE.md, title: OSS CAD Suite}
+      - {src: docs/FEATURE_MATRIX.md, title: Features and limits}
+  openFPGALoader:
+    title: openFPGALoader
+    path: externals/openFPGALoader
+    repo: https://github.com/xsession/openFPGALoader
+    embeddyn:
+      - {title: In embeddyn, file: tools/openfpgaloader.md}
+    pages:
+      - {src: docs/index.md, title: Overview}
+      - {src: docs/guide/install.md, title: Install}
+      - {src: docs/guide/quickstart.md, title: Quick start (command line)}
+      - {src: docs/guide/gui.md, title: Control Center GUI}
+      - {src: docs/guide/gui-first-steps.md, title: GUI first steps}
+      - {src: docs/guide/gui-reference.md, title: GUI reference}
+      - {src: docs/guide/cli-reference.md, title: Command line reference}
+      - {src: docs/guide/troubleshooting.md, title: Troubleshooting}
+  solidcraft:
+    title: SolidCraft CAD
+    path: externals/solidcraft
+    repo: https://github.com/xsession/solidcraft
+    embeddyn:
+      - {title: In embeddyn, file: tools/solidcraft.md}
+      - {title: Multiphysics in embeddyn, file: tools/solidcraft-multiphysics.md}
+    pages:
+      - {src: docs/README.md, title: Overview}
+      - {src: docs/quick-start.md, title: Quick start}
+      - {src: docs/book/src/guide/getting-started.md, title: Install and command line}
+      - {src: docs/book/src/guide/ui-tour.md, title: Tour of the window}
+      - {src: docs/book/src/guide/sketching.md, title: Sketching}
+      - {src: docs/multiphysics-site/docs/getting-started.md, title: 'Multiphysics: getting started'}
+      - {src: docs/multiphysics-site/docs/tutorials/board-in-duct.md, title: 'Multiphysics: a board in a duct'}
+      - {src: docs/multiphysics-site/docs/troubleshooting.md, title: 'Multiphysics: troubleshooting'}
+  route_core:
+    title: RouteCore harness studio
+    path: externals/route_core
+    repo: https://github.com/xsession/route_core
+    embeddyn:
+      - {title: In embeddyn, file: tools/routecore.md}
+    pages:
+      - {src: docs/USER_GUIDE.md, title: User guide}
+      - {src: docs/TUTORIAL.md, title: Tutorial}
+      - {src: docs/AUTOMATION.md, title: Rules, import and export, automation}
+      - {src: docs/TROUBLESHOOTING.md, title: Troubleshooting}
+      - {src: docs/FILE_FORMAT_SPECIFICATION.md, title: File format}
+  astro_ui_designer:
+    title: Universal UI Designer
+    path: externals/astro_ui_designer
+    repo: https://github.com/xsession/astro_ui_designer
+    embeddyn:
+      - {title: In embeddyn, file: tools/ui-designer.md}
+    pages:
+      - {src: docs/index.md, title: Overview}
+      - {src: docs/tutorials/getting_started.md, title: Install and start}
+      - {src: docs/tutorials/first_design.md, title: Your first edit}
+      - {src: docs/tutorials/screen_tour.md, title: A tour of the screen}
+      - {src: docs/tutorials/import_project.md, title: Import a project}
+      - {src: docs/tutorials/export_and_simulate.md, title: Export and simulate}
+      - {src: docs/reference/files_and_exports.md, title: Files, export targets, settings}
+      - {src: docs/how_to/troubleshooting.md, title: Troubleshooting}
+  pyontrust:
+    title: Test bench (pyontrust)
+    path: externals/pyontrust
+    repo: https://github.com/xsession/pyontrust
+    embeddyn:
+      - {title: In embeddyn, file: tools/pyontrust.md}
+    pages:
+      - {src: docs/index.md, title: Overview}
+      - {src: docs/getting-started.md, title: Install and start}
+      - {src: docs/first-steps.md, title: First steps}
+      - {src: docs/user-guide.md, title: User guide}
+      - {src: docs/test-profiles.md, title: Test profiles and limits}
+      - {src: docs/reference.md, title: Reference}
+      - {src: docs/troubleshooting.md, title: Troubleshooting}
+      - {src: docs/hardware/ad3-wiring-guide.md, title: Analog Discovery 3 wiring}
+  renode:
+    title: Renode (embeddyn fork)
+    path: externals/renode
+    repo: https://github.com/xsession/renode
+    embeddyn:
+      - {title: FPGA emulator in embeddyn, file: tools/fpga-emulator.md}
+    pages:
+      - {src: README.md, title: Overview}
+      - {src: docs/new-peripheral-tutorial.md, title: 'Tutorial: a new peripheral'}
+      - {src: docs/new-core-tutorial.md, title: 'Tutorial: a new core'}
+      - {src: docs/ADDING_CPU_ARCHITECTURE.md, title: Adding a CPU architecture}

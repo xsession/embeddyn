@@ -1,5 +1,10 @@
 # OpenHDL Designer
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/openhdl-designer/getting-started.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/hdl.md).
+
 **Submodule** `externals/openhdl-designer` · **Lab workspace** HDL · **Language** TypeScript (Node server, web UI,
 VS Code extension) · **Licence** MIT
 

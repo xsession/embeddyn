@@ -105,6 +105,16 @@ def firmware(driver, path: Path, architecture: str = "", tab: str = "summary") -
     time.sleep(1.2)
 
 
+def rf_design(driver):
+    """The RF / EMC workspace in its Design mode, with the low-pass example and its curves."""
+    workspace(driver, "rf")
+    driver.execute_script("document.querySelector('#rfd-mode button[data-mode=\"design\"]').click()")
+    time.sleep(1.0)
+    if not choose(driver, "lowpass_1ghz"):
+        raise RuntimeError("no design select offering lowpass_1ghz")
+    time.sleep(4.0)
+
+
 def simple(ws: str, settle: float = 2.5):
     return lambda driver: workspace(driver, ws, settle)
 
@@ -118,6 +128,11 @@ SHOTS = {
     "leds": simple("leds"),
     "settings": simple("settings"),
     "catalog": simple("catalog"),
+    "monitor": simple("monitor"),
+    "emulation": simple("emulation"),
+    "builder": simple("builder"),
+    "logs": simple("logs"),
+    "rf-design": rf_design,
     "harness": simple("harness", 8),
     "ui": simple("uidesign", 8),
     "states": simple("states", 8),

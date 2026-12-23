@@ -1,5 +1,10 @@
 # Pin configurator
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/pin_configurator/getting-started.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/pins.md).
+
 **Submodule** `externals/pin_configurator` · **Lab workspace** Pins · **Language** Python (Flask), TypeScript (web
 UI, VS Code backend) · **Licence** Apache-2.0
 

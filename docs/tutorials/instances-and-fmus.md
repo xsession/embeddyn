@@ -119,6 +119,20 @@ scenarios:
     expect: [{metric: left_speed.final_value, min: 9.5}, {metric: right_speed.final_value, min: 5.7}]
 ```
 
+## What you learned
+
+* The same plant class can be used as often as you like; each instance has its own name, parameters and wiring.
+* `"@name"` refers to a project parameter, so a tool can change a value without knowing who uses it.
+* An instance `step` smaller than the macro step makes the project multi-rate.
+* An FMU is wired exactly like a Python plant.
+
+## Try it yourself
+
+1. Give the left controller the gains of the right one (`left.kp`, `left.ki`) with `--parameter-overrides` and
+   compare the two wheel speeds. Why are they still not equal?
+2. Set the `backlash` of the right wheel to `0` and run. Which part of the speed curve disappears?
+3. Change `right.gear_ratio` to `10`. You change one number: which two places in the project use it?
+
 ## Exporting a plant as an FMU
 
 The reverse direction works too:

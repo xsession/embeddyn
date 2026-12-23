@@ -1,5 +1,10 @@
 # SolidCraft
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/solidcraft/overview.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/mechanical.md).
+
 **Submodule** `externals/solidcraft` · **Lab workspace** Mechanical · **Language** Rust · **Licence** MIT or
 Apache-2.0
 
@@ -23,7 +28,7 @@ it is described on its own page:
 
 ## Building
 
-SolidCraft needs Rust 1.95 or newer and the usual native GUI libraries of the platform.
+SolidCraft needs Rust 1.95 or newer (its repository pins 1.99.1 in `rust-toolchain.toml`, which `rustup` installs by itself) and the usual native GUI libraries of the platform.
 
 ```bash
 git submodule update --init externals/solidcraft

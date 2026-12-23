@@ -1,5 +1,10 @@
 # openFPGALoader (xsession fork)
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/openFPGALoader/index.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/loader.md).
+
 **Submodule** `externals/openFPGALoader` · **Lab workspace** FPGA loader (Control Center) · **Used by** the HDL workspace (OpenHDL Designer's hardware target), the
 pin configurator's FPGA bring-up · **Language** C++, TypeScript (GUI) · **Licence** Apache-2.0
 
@@ -148,7 +153,7 @@ OSS CAD Suite (`OSS_CAD_SUITE_ROOT`) or the path. What the Control Center gained
   (`POST /api/browse`: PowerShell on Windows, `osascript` on macOS, `zenity` or else `kdialog` on Linux), starting
   at the path in the field. In **Read flash to file** mode the bitstream field is the output, and Browse opens a
   **Save** dialog where a new name can be typed.
-- The form survives a reload (it is kept in the browser; **Reset form** clears it). Board and cable fields suggest
+- The form survives a reload (it is kept in the browser; **Clear form** clears it). Board and cable fields suggest
   the names from `--list-boards` and `--list-cables` and say when a name is not one of them. The Catalogs tab has a
   line filter.
 

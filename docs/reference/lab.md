@@ -29,13 +29,13 @@ the built-in mocks.
 
 ```text
 ┌ ◈ embeddyn Lab · WORKSPACE │ New · Open ▾ · Save · Save as · YAML · Check │ ▶ Run ❚❚ ■ · mock · real-time × │ t · status ┐
-├──┬─ parts library ┬─ Schematic │ Breadboard │ Scan │ 3-D view │ Split ──┬ inspector ─────────────────┤
+├──┬─ parts library ┬ Schematic│Breadboard│Circuit│Scan│3-D view│Split ───┬ inspector ─────────────────┤
 │◫ │ Dev boards     │                                                      │ project / part / wire      │
 │∿ │ My parts       │   parts with pins, wires, live values on the pins    │ parameters, options,       │
 │⌁ │ Electrical     │                                                      │ pins, transforms           │
 │▣ │ Mechanical …   │                                                      │                            │
 │▷ ├────────────────┴──────────────────────────────────────────────────────┴────────────────────────────┤
-│☰ │ Instruments │ Console │ Metrics │ Runs │ Analyzer ⟲ replay ───── time cursor ───── follow · CSV       │
+│☰ │ Instruments │ Console │ Metrics │ DRC │ Runs │ Analyzer ⟲ replay ─── time cursor ─── follow · CSV       │
 │＋│ [scope] [multimeter] [logic analyser] [gauge] [LED] [slider] [switch] …                              │
 │≣ │                                                                                                      │
 ├──┴──────────────────────────────────────────────────────────────────────────────────────────────────────┤
@@ -45,7 +45,8 @@ the built-in mocks.
 
 The activity bar on the left switches **workspaces**. The first ten have keys: Alt+1 Design, Alt+2 Monitor, Alt+3
 RF / EMC, Alt+4 Firmware RE, Alt+5 Emulation, Alt+6 Catalog, Alt+7 Builder, Alt+8 Pins, Alt+9 Logs and Alt+0 Settings;
-the others (HDL, Debug probe, FPGA loader, Harness, Mechanical, States, UI, LEDs, Control) are a click. Every sidebar
+the others (HDL, Debug probe, FPGA loader, Harness, Mechanical, States, UI, LEDs, Control, Bench) are a click.
+Each workspace also has an introduction of its own: [The Lab, tab by tab](../lab/index.md). Every sidebar
 can be resized (drag its inner edge) and folded to a thin strip (the ‹ › button on that edge, or a double-click on
 it); the bottom dock folds to its tab row. Sizes and folds are kept per panel in the browser. The status bar shows the run, the tools
 the Emulation workspace finds, the component catalog and the Studio data folder. The theme is dark, flat and dense
@@ -67,7 +68,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 |---|---|
 | **Design** | the schematic editor, breadboard, scan and 3-D views, inspector, instruments and analyzer (everything below) |
 | **Monitor** | telemetry of an emulation session, live: zoom, two cursors, trigger with history, measurements ([Monitor](#monitor)); also as a bar plot, histogram, spectrum or logic view; filter expression and filter pipeline; test injection |
-| **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder; [measured spectra and the FCC limit lines](#limit-lines-and-measured-spectra); noise-source hints from the open project |
+| **RF / EMC** | two modes. **Design**: draw an RF circuit, simulate its S-parameters, tune it against goals, synthesise filters and matching networks, power and load pull, yield, layout and files, radio system budgets (designs are `<id>.rf.yaml`; see [the RF / EMC tab](../lab/rf.md) and [Tutorial 14](../tutorials/rf-filter.md)). **Antenna and EMC**: microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder; [measured spectra and the FCC limit lines](#limit-lines-and-measured-spectra); noise-source hints from the open project |
 | **Firmware RE** | ELF (`.elf`, `.out`, `.axf`), TI COFF (`.out`), Intel HEX, UF2 and raw images: summary with facts and findings, memory map, sections, symbols, strings, disassembly, hex. See [Firmware RE workspace](#firmware-re-workspace) |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets; a [console](#session-console) to pause, reset and type commands |
 | **Catalog** | the component catalog: 500 displays, sensors and actuators (bus, tier, Renode class) 1,200 programming targets (the FPGAs, memory chips and microcontrollers that openFPGALoader and OpenOCD know) and the 397 parts of the [Arduino bench](#arduino-bench) with their 3-D shapes; library import; double-click a component to build a part from it, or open a programming target in its tool |
@@ -82,6 +83,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 | **UI** | Universal UI Designer (`externals/astro_ui_designer`): a visual editor for operator panels and display screens. See [UI workspace](#ui-workspace) |
 | **LEDs** | a controller for addressable LED chains (WS2812, SK6812, APA102, SK9822): effects, palettes, segments, presets and playlists, live on the project's chains, the firmware's frames, export as an Arduino sketch. See [LEDs workspace](#leds-workspace) |
 | **Control** | design a controller for a plant (a template, a transfer function, a state space, a [motor](#motors) or one of your actuators): PID with IMC tuning, LQR, LQI, pole placement and a Kalman estimator; step response, margins and poles; code in Rust, TypeScript or C. See [Control workspace](#control-workspace) |
+| **Bench** | the test bench (`externals/pyontrust`): measurements of the real board, put beside the emulated runs. See [Bench workspace](#bench-workspace) |
 | **Logs** | session logs filtered by session, level, source and text; live reading, the first error, [why a Cortex-M crashed](#logs-workspace); CSV export |
 | **Settings** | [Lab settings](#settings) (saving locations, new projects, running, tools), "Local only", the Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 
@@ -123,7 +125,7 @@ example and a graded homework.
 2. Pick the **Firmware asset** and, for a raw image only, a **Load address** (left empty, the best supported candidate is taken, see [below](#load-address-chip-and-register-names)) and an **Architecture**: `cortex_m0`, `cortex_m3`, `cortex_m4`,
    `cortex_m7` or `thumb` for any Cortex-M, `arm`, `arm64`, `riscv32`, `riscv64`, `x86`, `x86_64`, `x86_16`, `mips`, `ppc`, `avr` (vector table
    only). An ELF names its own machine.
-3. **Analyze** stores the report next to the asset and shows it in eight tabs.
+3. **Analyze** stores the report next to the asset and shows it in nine tabs.
 
 | Tab | What it shows |
 |---|---|
@@ -255,7 +257,7 @@ measurement with the prescribed detector, bandwidth and site.
 
 The pin configurator (the `externals/pin_configurator` submodule, a Flask application of its own) assigns pins with
 conflict checks and generates the devicetree overlay, `prj.conf`, clock trees, peripheral and Kconfig settings and
-Zephyr / Arduino / PlatformIO projects. The Lab runs it as a child process (`gui/pins.py`): **Start** picks a free
+Zephyr / Arduino / PlatformIO projects. The Lab runs it as a child process (`gui/pins.py`): it starts when the Lab starts (`--no-services` turns that off; **Start** then starts it) and picks a free
 localhost port, runs its `run.py`, waits until `/api/boards` answers and shows it in the workspace's frame
 (**⧉ Window** opens it in a browser window of its own). It stops with **Stop** or with the Lab. Its page calls
 absolute `/api/...` paths, so it is framed rather than proxied.
@@ -327,7 +329,7 @@ bus, IP-XACT import and export, HDL and register bank generation, a pin planner 
 constraint files, simulation with a wave window, and a build flow (Yosys, nextpnr) with flow summary and netlist
 viewer. Its **Debug** view runs a design on an emulator (the built bitstream decoded to a model) or on the
 physical FPGA (openFPGALoader, with a generated probe to read and force pins); one switch changes the target. The
-ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when that is checked out. The Lab runs its built server as a child process (`gui/hdl.py`): **Start** picks a free localhost port and
+ECP5 image reader comes from `externals/renode/tools/fpga_emulator` when that is checked out. The Lab runs its built server as a child process (`gui/hdl.py`): it starts when the Lab starts (`--no-services` turns that off; **Start** then starts it) and picks a free localhost port and
 shows the designer in the workspace; it stops with the Lab. **Open in** chooses the view it starts in, **Project**
 opens one of the designer's saved projects, **Setup** shows the setup panel again.
 
@@ -371,7 +373,7 @@ between two clocks. It judges the structure only and does not know your timing c
 RouteCore Offline Studio (the `externals/route_core` submodule, a Node application of its own) is a wiring-harness
 editor: connectors and devices with pin banks, wires and cables with routing patterns and colours, bundles, a 3-D
 spatial view, BOM, formboard, revisions and exports, with a project in one SQLite `.routecore` file. The Lab runs
-its server as a child process (`gui/harness.py`): **Start** picks a free localhost port and shows the studio in the
+its server as a child process (`gui/harness.py`): it starts when the Lab starts (`--no-services` turns that off; **Start** then starts it) and picks a free localhost port and shows the studio in the
 workspace; it stops with the Lab. RouteCore lets only the Lab's own page show it in a frame. Its **New** and
 **Open** project dialogs have a **Browse…** panel that lists the folders of this computer (RouteCore's own
 `GET /api/fs`, which answers only its own page).
@@ -544,6 +546,13 @@ The loader reads the image file before a load: part, design, date, IDCODE, wheth
 the SHA-256, for Xilinx (`.bit`, `.bin`, `.mcs`), Lattice ECP5 and Gowin files. When step 1 found a chip and the image
 was built for another one, **Run** is blocked. **Why did it not start?** (Diagnostics) reads the status register of a
 Xilinx 7-series FPGA and says why DONE is low: wrong chip, damaged image, mode pins, empty flash, a held `INIT_B`.
+
+## Bench workspace
+
+The test bench ([pyontrust](../tools/pyontrust.md)) runs as a child process of the Lab and shows in a frame. Its
+measurements of the real board are listed on the left. **To Runs…** gives their columns the names of the project's
+signals and puts them into **Runs**, beside the emulated runs; **From a CSV file…** does so for other instruments.
+Variables, API and test profiles are on the tool's page.
 
 ## Mechanical workspace
 

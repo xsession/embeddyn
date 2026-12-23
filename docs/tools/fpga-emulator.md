@@ -1,5 +1,10 @@
 # FPGA emulator
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/renode/index.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/hdl.md).
+
 **Submodule** `externals/renode/tools/fpga_emulator` (inside the Renode submodule) · **Lab workspace** HDL (Debug →
 Emulator), the [FPGA + MCU on SPI](../guides/fpga-mcu-spi.md) guide · **Language** Python, Verilog, C++ (runtime) ·
 **Runs on** Renode 1.17.1 with Verilator, Yosys and Icarus Verilog (the OSS CAD Suite)

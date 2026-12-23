@@ -92,4 +92,18 @@ embeddyn mechatronics verify examples/mechatronics/dc-motor.yaml --mock --update
 
 and commit the new `golden/dc-motor.csv` with the change, so the review shows the waveform difference.
 
+## What you learned
+
+* **Energy** balance finds missing or wrong physics; **convergence** shows the error of the coupling scheme;
+  **golden** files catch any unintended change; **scenarios** are the requirements.
+* A tolerance set just above the residual of the good model makes a check sensitive.
+* `verify` exits with status 1 on a failure, so one line in CI protects the model.
+
+## Try it yourself
+
+1. Do step 4: remove the `viscous` sink and run with `tolerance: 0.002`.
+2. Add a scenario of your own: a supply of 30 V with a limit on `current.peak`. Does the model pass?
+3. Change `motor.k` slightly and run without `--update-golden`. Read the report: at which time does the first
+   deviation appear?
+
 Theory: [Model verification](../theory/verification.md).

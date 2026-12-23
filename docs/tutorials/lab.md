@@ -17,11 +17,11 @@ The server listens on `http://127.0.0.1:8710`. The window has these areas:
 | Area | What it holds |
 |---|---|
 | toolbar | New · Open ▾ (examples, files, a Wokwi project) · Save · Save as… · YAML · Check · Run/Pause/Stop · mock hardware · real-time × speed · Windows ▾ |
-| activity bar (far left) | the workspaces: Design, Monitor, RF/EMC, Firmware RE, Emulation, Catalog, Builder, Pins, HDL, Debug probe, FPGA loader, Harness, Mechanical, States, UI, LEDs, Control, Logs, Settings |
+| activity bar (far left) | the workspaces: Design, Monitor, RF/EMC, Firmware RE, Emulation, Catalog, Builder, Pins, HDL, Debug probe, FPGA loader, Harness, Mechanical, States, UI, LEDs, Control, Bench, Logs, Settings. Each has [a page of its own](../lab/index.md) |
 | parts library (left) | dev boards, my parts, controllers, electrical, mechanical, motors, actuators, sensors, displays, sources, instruments, 3-D bodies …, with **＋ Component…**, **＋ Board…**, **＋ Display…**, **＋ Actuator…**, **＋ Emulation…** above |
-| canvas (centre) | **Schematic**, **Breadboard**, **Scan**, **3-D view** or **Split** |
+| canvas (centre) | **Schematic**, **Breadboard**, **Circuit**, **Scan**, **3-D view** or **Split** |
 | inspector (right) | project, part or wire properties; signal table with live values |
-| dock (bottom) | instruments, console, metrics, analyzer, replay cursor, CSV export |
+| dock (bottom) | instruments, console, metrics, design rule check, runs, analyzer, replay cursor, CSV export |
 | status bar | run state and time, the tools found (Renode, OpenOCD, GDB …), the catalog, the data folder |
 
 ## Step 2 — read the schematic
@@ -65,6 +65,21 @@ Drag the **replay** cursor to scrub through the recorded run; instruments and th
 3. Drop a **Function generator** on the controller's `target` and an **Oscilloscope** on the speed and current.
 4. **Check** validates the project; **Run**.
 5. **Save as…** writes an ordinary project YAML that `embeddyn mechatronics run` accepts unchanged.
+
+## What you learned
+
+* The Lab edits and runs the same project file as the command line; nothing is hidden in the browser.
+* A wire's colour says what it becomes in the file: an input, a coupling or a probe.
+* Instruments, the 3-D view and the replay cursor all read the same recorded rows.
+
+## Try it yourself
+
+1. Add a second oscilloscope and wire it to the servo current. Run, then drag the replay cursor to the moment of the
+   largest current. What is the command doing at that moment?
+2. Open the **Runs** tab of the dock after two runs with different load settings. Which signal differs most?
+3. Press **YAML** after step 6 and find your wires in the text. Which of them became `couplings:`?
+
+Every other tab of the activity bar has a page of its own: [The Lab, tab by tab](../lab/index.md).
 
 ## Firmware in the Lab
 

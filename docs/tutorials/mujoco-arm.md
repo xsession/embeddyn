@@ -98,4 +98,13 @@ Drag the **load** slider while it runs to push on the joint and watch the PI loo
 * Python plants are wired with `inputs`/`outputs`; MuJoCo with model addresses.
 * The macro step (1 ms) must be a multiple of the MuJoCo timestep.
 
+## Try it yourself
+
+1. The arm overshoots by 4.9 %. Lower `kp` of the controller to `1.2` in a copy of the project and run again. What
+   happens to the overshoot and to the time the move takes?
+2. Change `gear.ratio` from `20.0` to `10.0`. The coupling and the motor plant both use the parameter. Can the motor
+   still hold the arm when it is horizontal (0.86 N·m at the joint)?
+3. In the Lab, drag the **load** slider during a move. Watch `arm.joint_torque` on the scope: the controller answers
+   only after the angle has moved. Why can a PI controller not do better?
+
 Next: replace the Python controller with real firmware in [Tutorial 4](rc-servo-firmware.md).

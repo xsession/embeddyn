@@ -106,6 +106,19 @@ Two lessons from this spec:
 
 Here the simpler method wins: few gains settle fast enough without drawing too much current, and six generations are too few for CMA-ES to learn where they are.
 
+## What you learned
+
+* A tuning specification names parameters to vary, an **objective** to minimise and **constraints** that must hold.
+* The optimiser only knows what you wrote down: without a limit on the current it will find gains that draw 20 A.
+* The same specification works for a Python controller in seconds and for real firmware in minutes.
+
+## Try it yourself
+
+1. Remove the `shaft.peak` term from the objective of `servo-pi.yaml` (in a copy) and tune again. What happens to the
+   peak shaft torque of the best run? This is "buying speed with gearbox shock".
+2. Tighten the overshoot constraint to `max: 1.0`. Is the best run still feasible (`feasible` in the result)?
+3. Run both methods with `--max-evaluations 20`. Which one copes better with a small budget on this problem?
+
 ## Tips
 
 * Start with the method that fits: Nelder–Mead for ≤ 3 parameters, CMA-ES beyond, or when you have many workers.

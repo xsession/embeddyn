@@ -99,146 +99,286 @@ exclude_docs: |                       # chat logs (kept in the repository), the 
 
 nav:
   - Home: index.md
-  - Getting started:
+  - Start here:
       - getting-started/index.md
       - Installation: getting-started/installation.md
       - Standalone program: getting-started/standalone.md
       - Your first simulation: getting-started/first-simulation.md
       - Core concepts: getting-started/concepts.md
-  - Tutorials:
+      - Choose your learning path: getting-started/learning-paths.md
+      - Glossary: getting-started/glossary.md
+  - Learn:
       - tutorials/index.md
+      - "Stage 1 · Foundations (no tools needed)":
+          - 1 · DC motor speed loop: tutorials/dc-motor.md
+          - 6 · Several instances and FMUs: tutorials/instances-and-fmus.md
+          - 11 · Building and running in the Lab: tutorials/lab.md
+      - "Stage 2 · Real simulators":
+          - 2 · A switching bridge in ngspice: tutorials/ngspice.md
+          - 3 · A robot arm in MuJoCo: tutorials/mujoco-arm.md
+          - 4 · Firmware in the loop — RC servo: tutorials/rc-servo-firmware.md
+          - 5 · Arm joint with SPI and I²C sensors: tutorials/arm-joint-sensors.md
+      - "Stage 3 · Engineering with runs":
+          - 7 · Tuning controller gains: tutorials/tuning.md
+          - 8 · Tolerances and yield: tutorials/tolerance.md
+          - 9 · Estimating parameters from a bench test: tutorials/estimation.md
+          - 10 · Verifying a model: tutorials/verification.md
+      - "Stage 4 · Your own hardware":
+          - 12 · Adding a new MCU to the Lab: tutorials/add_new_mcu.md
+          - 13 · From pinout to debugger (MSPM0C1104): tutorials/mspm0c1104-pinout-debug.md
+          - 14 · An RF filter from specification to copper: tutorials/rf-filter.md
       - Video tutorials: embeddyn-tutorial/index.md
-      - 1 · DC motor speed loop: tutorials/dc-motor.md
-      - 2 · A switching bridge in ngspice: tutorials/ngspice.md
-      - 3 · A robot arm in MuJoCo: tutorials/mujoco-arm.md
-      - 4 · Firmware in the loop — RC servo: tutorials/rc-servo-firmware.md
-      - 5 · Arm joint with SPI and I²C sensors: tutorials/arm-joint-sensors.md
-      - 6 · Several instances and FMUs: tutorials/instances-and-fmus.md
-      - 7 · Tuning controller gains: tutorials/tuning.md
-      - 8 · Tolerances and yield: tutorials/tolerance.md
-      - 9 · Estimating parameters from a bench test: tutorials/estimation.md
-      - 10 · Verifying a model: tutorials/verification.md
-      - 11 · Building and running in the Lab: tutorials/lab.md
-      - 12 · Adding a new MCU to the Lab: tutorials/add_new_mcu.md
-      - 13 · From pinout to debugger (MSPM0C1104): tutorials/mspm0c1104-pinout-debug.md
-  - Lectures:
-      - lectures/index.md
-      - "1 · Co-simulation and the Lab": lectures/01-cosimulation/index.md
-      - "2 · Python plants": lectures/02-python-plants/index.md
-      - "3 · Motors and actuators": lectures/03-motors/index.md
-      - "4 · Control design": lectures/04-control/index.md
-      - "5 · Firmware in the loop": lectures/05-firmware-in-the-loop/index.md
-      - "6 · Sensors, encoders and buses": lectures/06-sensors-buses/index.md
-      - "7 · Boards, parts and pins": lectures/07-boards-pins/index.md
-      - "8 · Electronics with ngspice": lectures/08-electronics/index.md
-      - "9 · Mechanics: MuJoCo and SolidCraft": lectures/09-mechanics/index.md
-      - "10 · State machines, HMI and displays": lectures/10-states-hmi/index.md
-      - "11 · FPGA and HDL co-emulation": lectures/11-fpga/index.md
-      - "12 · Verification, tuning and deployment": lectures/12-verification/index.md
-      - "23 · Firmware RE": lectures/23-firmware-re/index.md
-  - Theory of operation:
-      - theory/index.md
-      - System model: theory/system-model.md
-      - Master algorithm: theory/master-algorithm.md
-      - Firmware emulation: theory/firmware.md
-      - Electronics: theory/electronics.md
-      - Mechanics and plants: theory/mechanics.md
-      - FMI co-simulation: theory/fmi.md
-      - Metrics: theory/metrics.md
-      - Optimisation: theory/optimisation.md
-      - Uncertainty and sensitivity: theory/uncertainty.md
-      - Parameter estimation: theory/estimation.md
-      - Model verification: theory/verification.md
-      - The Lab: theory/lab.md
+      - Lectures:
+          - lectures/index.md
+          - "1 · Co-simulation and the Lab": lectures/01-cosimulation/index.md
+          - "2 · Python plants": lectures/02-python-plants/index.md
+          - "3 · Motors and actuators": lectures/03-motors/index.md
+          - "4 · Control design": lectures/04-control/index.md
+          - "5 · Firmware in the loop": lectures/05-firmware-in-the-loop/index.md
+          - "6 · Sensors, encoders and buses": lectures/06-sensors-buses/index.md
+          - "7 · Boards, parts and pins": lectures/07-boards-pins/index.md
+          - "8 · Electronics with ngspice": lectures/08-electronics/index.md
+          - "9 · Mechanics: MuJoCo and SolidCraft": lectures/09-mechanics/index.md
+          - "10 · State machines, HMI and displays": lectures/10-states-hmi/index.md
+          - "11 · FPGA and HDL co-emulation": lectures/11-fpga/index.md
+          - "12 · Verification, tuning and deployment": lectures/12-verification/index.md
+          - "23 · Firmware RE": lectures/23-firmware-re/index.md
+  - The Lab:
+      - lab/index.md
+      - Design and run:
+          - Design: lab/design.md
+          - Emulation: lab/emulation.md
+          - Monitor: lab/monitor.md
+          - Logs: lab/logs.md
+          - Firmware RE: lab/firmware.md
+      - Describe the hardware:
+          - Catalog: lab/catalog.md
+          - Builder: lab/builder.md
+          - Pins: lab/pins.md
+          - Harness: lab/harness.md
+      - Design the product's parts:
+          - HDL: lab/hdl.md
+          - Mechanical: lab/mechanical.md
+          - States: lab/states.md
+          - UI: lab/uidesign.md
+      - Design the behaviour:
+          - Control: lab/control.md
+          - LEDs: lab/leds.md
+          - RF / EMC: lab/rf.md
+      - Reach the real hardware:
+          - Debug probe: lab/probe.md
+          - FPGA loader: lab/loader.md
+          - Bench: lab/bench.md
+      - Settings: lab/settings.md
   - How-to guides:
       - guides/index.md
-      - Write a Python plant: guides/python-plant.md
-      - Add an SPI sensor model: guides/spi-device.md
-      - Bind firmware variables: guides/firmware-bindings.md
-      - Check a design against rules: guides/design-rules.md
-      - Run many simulations in parallel: guides/parallel-runs.md
-      - One system across servers and GPUs: guides/cluster.md
-      - Build Renode with custom cores: guides/build-renode.md
-      - Debug emulated firmware with cortex-debug: guides/debug-firmware-cortex-debug.md
-      - Emulate a UART network of many MCUs: guides/uart-network.md
-      - Dev boards in the Lab: guides/dev-boards.md
-      - Build a circuit on a breadboard: guides/breadboard.md
-      - Analyse a circuit: guides/circuit-analysis.md
-      - Light shows on addressable LEDs: guides/leds.md
-      - Your own board in the Lab: guides/your-own-board.md
-      - A private library for your company: guides/private-library.md
-      - An FPGA beside an MCU on SPI: guides/fpga-mcu-spi.md
-      - A processor inside the FPGA: guides/soft-mcu-in-fpga.md
-      - Mechanical design and physical simulation: guides/mechanical-multiphysics.md
-      - Reverse engineer a board from photos: guides/pcb-photo.md
-      - Read a board from its manufacturing files: guides/pcb-files.md
-      - Import a printed schematic: guides/schematic-scan.md
-      - Emulate a real product end to end: guides/emulate-a-product.md
-      - 'Agent kit: full MCU emulation with Hermes': guides/agent-kit-mcu-emulation.md
-      - Import a board project (KiCad + CubeMX): guides/import-a-board.md
-      - Export a KiCad schematic to SPICE: guides/kicad.md
-      - Rebuild these docs and figures: guides/docs.md
+      - Models and plants:
+          - Write a Python plant: guides/python-plant.md
+          - Add an SPI sensor model: guides/spi-device.md
+          - Mechanical design and physical simulation: guides/mechanical-multiphysics.md
+      - Firmware and debugging:
+          - Bind firmware variables: guides/firmware-bindings.md
+          - Debug emulated firmware with cortex-debug: guides/debug-firmware-cortex-debug.md
+          - Emulate a UART network of many MCUs: guides/uart-network.md
+          - Build Renode with custom cores: guides/build-renode.md
+      - Boards and parts:
+          - Dev boards in the Lab: guides/dev-boards.md
+          - Your own board in the Lab: guides/your-own-board.md
+          - Import a board project (KiCad + CubeMX): guides/import-a-board.md
+          - A private library for your company: guides/private-library.md
+          - Light shows on addressable LEDs: guides/leds.md
+      - Circuits:
+          - Build a circuit on a breadboard: guides/breadboard.md
+          - Analyse a circuit: guides/circuit-analysis.md
+          - Export a KiCad schematic to SPICE: guides/kicad.md
+          - Check a design against rules: guides/design-rules.md
+      - FPGA:
+          - An FPGA beside an MCU on SPI: guides/fpga-mcu-spi.md
+          - A processor inside the FPGA: guides/soft-mcu-in-fpga.md
+      - From an existing product:
+          - Emulate a real product end to end: guides/emulate-a-product.md
+          - Reverse engineer a board from photos: guides/pcb-photo.md
+          - Read a board from its manufacturing files: guides/pcb-files.md
+          - Import a printed schematic: guides/schematic-scan.md
+      - Scale and automation:
+          - Run many simulations in parallel: guides/parallel-runs.md
+          - One system across servers and GPUs: guides/cluster.md
+          - 'Agent kit: full MCU emulation with Hermes': guides/agent-kit-mcu-emulation.md
+          - Rebuild these docs and figures: guides/docs.md
+  - How it works:
+      - theory/index.md
+      - The engine:
+          - System model: theory/system-model.md
+          - Master algorithm: theory/master-algorithm.md
+      - The simulators:
+          - Firmware emulation: theory/firmware.md
+          - Electronics: theory/electronics.md
+          - Mechanics and plants: theory/mechanics.md
+          - FMI co-simulation: theory/fmi.md
+      - The analysis methods:
+          - Metrics: theory/metrics.md
+          - Optimisation: theory/optimisation.md
+          - Uncertainty and sensitivity: theory/uncertainty.md
+          - Parameter estimation: theory/estimation.md
+          - Model verification: theory/verification.md
+      - The Lab: theory/lab.md
   - Reference:
       - reference/index.md
-      - Project file: reference/project-file.md
-      - Command line: reference/cli.md
-      - Renode adapter: reference/renode.md
-      - ngspice adapter: reference/ngspice.md
-      - MuJoCo adapter: reference/mujoco.md
-      - Light-curtain bench and Webots: reference/light-curtain-bench.md
-      - Multi-board buses, radios and analyzer: reference/multiboard-comms.md
-      - Instances and FMI: reference/instances-and-fmi.md
-      - Metrics and tuning: reference/tuning.md
-      - Tolerance analysis: reference/tolerance.md
-      - Parameter estimation: reference/estimation.md
-      - Verification: reference/verification.md
-      - Fault injection: reference/faults.md
-      - The Lab: reference/lab.md
-      - Sensor chips: reference/sensor-chips.md
-      - The 1000 most popular parts: reference/popular-parts.md
-      - "Popular parts: what was added": reference/parts-added.md
-      - "Example: STM32L476 RC servo": reference/rc-servo-l476.md
-      - Examples catalogue: reference/examples.md
+      - Files and commands:
+          - Project file: reference/project-file.md
+          - Command line: reference/cli.md
+          - The Lab: reference/lab.md
+          - Examples catalogue: reference/examples.md
+      - Simulator adapters:
+          - Renode adapter: reference/renode.md
+          - ngspice adapter: reference/ngspice.md
+          - MuJoCo adapter: reference/mujoco.md
+          - Instances and FMI: reference/instances-and-fmi.md
+          - Multi-board buses, radios and analyzer: reference/multiboard-comms.md
+          - Light-curtain bench and Webots: reference/light-curtain-bench.md
+      - Analysis:
+          - Metrics and tuning: reference/tuning.md
+          - Tolerance analysis: reference/tolerance.md
+          - Parameter estimation: reference/estimation.md
+          - Verification: reference/verification.md
+          - Fault injection: reference/faults.md
+      - Parts and chips:
+          - Sensor chips: reference/sensor-chips.md
+          - The 1000 most popular parts: reference/popular-parts.md
+          - "Popular parts: what was added": reference/parts-added.md
+          - "Example: STM32L476 RC servo": reference/rc-servo-l476.md
   - Tools:
       - tools/index.md
-      - Pin configurator: tools/pin-configurator.md
-      - OpenHDL Designer: tools/openhdl-designer.md
-      - openFPGALoader: tools/openfpgaloader.md
-      - FPGA emulator: tools/fpga-emulator.md
-      - RouteCore harness studio: tools/routecore.md
-      - SolidCraft CAD: tools/solidcraft.md
-      - SolidCraft Multiphysics: tools/solidcraft-multiphysics.md
-      - Universal UI Designer: tools/ui-designer.md
-      - CHSM state machines: tools/chsm.md
-      - OpenOCD and debug extensions: tools/openocd.md
+      # BEGIN services (tools/docs/fetch_service_docs.py)
+      - "Pins and firmware":
+          - "Pin configurator":
+              - "In embeddyn": tools/pin-configurator.md
+              - "Getting started": services/pin_configurator/getting-started.md
+              - "User guide": services/pin_configurator/user-guide.md
+              - "Reference": services/pin_configurator/reference.md
+              - "Troubleshooting": services/pin_configurator/troubleshooting.md
+              - "Renode test benches": services/pin_configurator/testbench-overview.md
+          - "CHSM state machines":
+              - "In embeddyn": tools/chsm.md
+              - "Getting started": services/chsm/getting-started.md
+              - "The editor": services/chsm/editor.md
+              - "Reference": services/chsm/reference.md
+              - "Troubleshooting": services/chsm/troubleshooting.md
+              - "Debug sessions in VS Code": services/chsm/vscode-debug-overview.md
+              - "Overview, CRF and the C modules": services/chsm/index.md
+          - "OpenOCD and debug extensions":
+              - "In embeddyn": tools/openocd.md
+              - "Overview": services/openocd/index.md
+              - "From probe to debug": services/openocd/studio-getting-started.md
+              - "Studio pages and files": services/openocd/studio-pages.md
+              - "Troubleshooting": services/openocd/studio-troubleshooting.md
+              - "First session (command line)": services/openocd/usage-first-session.md
+              - "Support matrix": services/openocd/reference-support-matrix.md
+              - "Debugging in VS Code": services/openocd/usage-vscode-cortex-debug-openocd-mcus.md
+              - "Example configurations": services/openocd/examples-overview.md
+      - "FPGA":
+          - "OpenHDL Designer":
+              - "In embeddyn": tools/openhdl-designer.md
+              - "Getting started": services/openhdl-designer/getting-started.md
+              - "User guide": services/openhdl-designer/user-guide.md
+              - "Reference": services/openhdl-designer/reference.md
+              - "Troubleshooting": services/openhdl-designer/troubleshooting.md
+              - "OSS CAD Suite": services/openhdl-designer/oss-cad-suite.md
+              - "Features and limits": services/openhdl-designer/feature-matrix.md
+          - "openFPGALoader":
+              - "In embeddyn": tools/openfpgaloader.md
+              - "Overview": services/openFPGALoader/index.md
+              - "Install": services/openFPGALoader/guide-install.md
+              - "Quick start (command line)": services/openFPGALoader/guide-quickstart.md
+              - "Control Center GUI": services/openFPGALoader/guide-gui.md
+              - "GUI first steps": services/openFPGALoader/guide-gui-first-steps.md
+              - "GUI reference": services/openFPGALoader/guide-gui-reference.md
+              - "Command line reference": services/openFPGALoader/guide-cli-reference.md
+              - "Troubleshooting": services/openFPGALoader/guide-troubleshooting.md
+      - "Mechanics and wiring":
+          - "SolidCraft CAD":
+              - "In embeddyn": tools/solidcraft.md
+              - "Multiphysics in embeddyn": tools/solidcraft-multiphysics.md
+              - "Overview": services/solidcraft/overview.md
+              - "Quick start": services/solidcraft/quick-start.md
+              - "Install and command line": services/solidcraft/book-src-guide-getting-started.md
+              - "Tour of the window": services/solidcraft/book-src-guide-ui-tour.md
+              - "Sketching": services/solidcraft/book-src-guide-sketching.md
+              - "Multiphysics: getting started": services/solidcraft/multiphysics-site-docs-getting-started.md
+              - "Multiphysics: a board in a duct": services/solidcraft/multiphysics-site-docs-tutorials-board-in-duct.md
+              - "Multiphysics: troubleshooting": services/solidcraft/multiphysics-site-docs-troubleshooting.md
+          - "RouteCore harness studio":
+              - "In embeddyn": tools/routecore.md
+              - "User guide": services/route_core/user-guide.md
+              - "Tutorial": services/route_core/tutorial.md
+              - "Rules": services/route_core/automation.md
+              - "Troubleshooting": services/route_core/troubleshooting.md
+              - "File format": services/route_core/file-format-specification.md
+      - "Screens and the bench":
+          - "Universal UI Designer":
+              - "In embeddyn": tools/ui-designer.md
+              - "Overview": services/astro_ui_designer/index.md
+              - "Install and start": services/astro_ui_designer/tutorials-getting-started.md
+              - "Your first edit": services/astro_ui_designer/tutorials-first-design.md
+              - "A tour of the screen": services/astro_ui_designer/tutorials-screen-tour.md
+              - "Import a project": services/astro_ui_designer/tutorials-import-project.md
+              - "Export and simulate": services/astro_ui_designer/tutorials-export-and-simulate.md
+              - "Files": services/astro_ui_designer/reference-files-and-exports.md
+              - "Troubleshooting": services/astro_ui_designer/how-to-troubleshooting.md
+          - "Test bench (pyontrust)":
+              - "In embeddyn": tools/pyontrust.md
+              - "Overview": services/pyontrust/index.md
+              - "Install and start": services/pyontrust/getting-started.md
+              - "First steps": services/pyontrust/first-steps.md
+              - "User guide": services/pyontrust/user-guide.md
+              - "Test profiles and limits": services/pyontrust/test-profiles.md
+              - "Reference": services/pyontrust/reference.md
+              - "Troubleshooting": services/pyontrust/troubleshooting.md
+              - "Analog Discovery 3 wiring": services/pyontrust/hardware-ad3-wiring-guide.md
+      - "The emulator":
+          - "Renode (embeddyn fork)":
+              - "FPGA emulator in embeddyn": tools/fpga-emulator.md
+              - "Overview": services/renode/index.md
+              - "Tutorial: a new peripheral": services/renode/new-peripheral-tutorial.md
+              - "Tutorial: a new core": services/renode/new-core-tutorial.md
+              - "Adding a CPU architecture": services/renode/adding-cpu-architecture.md
+      # END services
   - Platform:
       - user/README.md
-      - Installation and bootstrap: user/INSTALLATION.md
-      - Studio quick start: user/QUICKSTART.md
-      - Local Studio: user/STUDIO.md
-      - Studio CLI reference: user/CLI_REFERENCE.md
-      - Projects and data: user/PROJECTS_AND_DATA.md
-      - Distributed runs, HIL and digital twin: user/MECHATRONICS.md
-      - RF / EMC workflow: user/RF_EMC.md
-      - RF / EMC perspective: RF_EMC_PERSPECTIVE.md
-      - Bootstrap and dependency versioning: BOOTSTRAP_AND_DEPENDENCY_VERSIONING.md
-      - Local Studio architecture: LOCAL_STUDIO_ARCHITECTURE.md
-      - System workbench (design): SYSTEM_WORKBENCH.md
-      - Observability: OBSERVABILITY.md
-      - Reverse engineering: REVERSE_ENGINEERING.md
-      - Security model: SECURITY_LOCAL.md
-      - Deployment: DEPLOYMENT_LOCAL.md
-      - Troubleshooting: user/TROUBLESHOOTING.md
-  - Contributing:
-      - contributing/README.md
-      - Development setup: contributing/DEVELOPMENT_SETUP.md
-      - Architecture: contributing/ARCHITECTURE.md
-      - Code organization: contributing/CODE_ORGANIZATION.md
-      - Testing: contributing/TESTING.md
-      - Extension recipes: contributing/EXTENDING.md
-      - Data and migrations: contributing/DATA_AND_MIGRATIONS.md
-      - Security: contributing/SECURITY.md
-      - Release: contributing/RELEASE.md
+      - Set up and operate:
+          - Installation and bootstrap: user/INSTALLATION.md
+          - Bootstrap and dependency versioning: BOOTSTRAP_AND_DEPENDENCY_VERSIONING.md
+          - Deployment: DEPLOYMENT_LOCAL.md
+          - Security model: SECURITY_LOCAL.md
+          - Troubleshooting: user/TROUBLESHOOTING.md
+      - Studio services:
+          - Studio quick start: user/QUICKSTART.md
+          - Local Studio: user/STUDIO.md
+          - Studio CLI reference: user/CLI_REFERENCE.md
+          - Projects and data: user/PROJECTS_AND_DATA.md
+          - Observability: OBSERVABILITY.md
+          - Reverse engineering: REVERSE_ENGINEERING.md
+          - Local Studio architecture: LOCAL_STUDIO_ARCHITECTURE.md
+          - The classic designer (Zephyr from a block diagram): user/CLASSIC_DESIGNER.md
+      - RF / EMC:
+          - RF / EMC workflow: user/RF_EMC.md
+          - RF / EMC perspective: RF_EMC_PERSPECTIVE.md
+      - Beyond one computer:
+          - Distributed runs, HIL and digital twin: user/MECHATRONICS.md
+          - System workbench (design): SYSTEM_WORKBENCH.md
+  - Project:
+      - project/index.md
+      - Roadmap: project/roadmap.md
+      - Contributing:
+          - contributing/README.md
+          - Development setup: contributing/DEVELOPMENT_SETUP.md
+          - Architecture: contributing/ARCHITECTURE.md
+          - Code organization: contributing/CODE_ORGANIZATION.md
+          - Testing: contributing/TESTING.md
+          - Extension recipes: contributing/EXTENDING.md
+          - Data and migrations: contributing/DATA_AND_MIGRATIONS.md
+          - Security: contributing/SECURITY.md
+          - Release: contributing/RELEASE.md
       - C4 architecture:
           - c4/README.md
           - C1 · Context: c4/C1_CONTEXT.md
@@ -247,17 +387,15 @@ nav:
           - Dynamic views: c4/DYNAMIC_VIEWS.md
           - Deployment: c4/DEPLOYMENT.md
           - Decisions and boundaries: c4/DECISIONS_AND_BOUNDARIES.md
-  - Project:
-      - project/index.md
-      - Roadmap: project/roadmap.md
-      - Renode 1.17 merge record: project/renode-1-17-merge.md
-      - "Design: body contour on dsPIC30F5011": project/body-contour-dspic.md
-      - Architecture and parameter storage spec: project/architecture-and-parameter-storage.md
-      - Feature set: EMBEDDYN_FEATURES.md
-      - Identity: EMBEDDYN_BRANDING.md
-      - Migrating from VSD: EMBEDDYN_MIGRATION.md
-      - Unified release: EMBEDDYN_UNIFIED_RELEASE.md
-      - Deep review (2026-08): DEEP_REVIEW_2026-08-26.md
+      - Design records:
+          - Renode 1.17 merge record: project/renode-1-17-merge.md
+          - "Design: body contour on dsPIC30F5011": project/body-contour-dspic.md
+          - Architecture and parameter storage spec: project/architecture-and-parameter-storage.md
+          - Feature set: EMBEDDYN_FEATURES.md
+          - Identity: EMBEDDYN_BRANDING.md
+          - Migrating from VSD: EMBEDDYN_MIGRATION.md
+          - Unified release: EMBEDDYN_UNIFIED_RELEASE.md
+          - Deep review (2026-08): DEEP_REVIEW_2026-08-26.md
       - Research:
           - Integration candidates: project/research/integration-candidates.md
           - "Notes: firmware and digital HW emulation": project/research/notes/firmware-and-digital-hw-emulation.md

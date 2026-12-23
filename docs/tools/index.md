@@ -18,6 +18,7 @@ flowchart TB
     EMU[Emulation]
     PRB[Debug probe]
     LDR[FPGA loader]
+    BEN[Bench]
   end
   PINS --- PC[pin_configurator]
   HDL --- OH[openhdl-designer]
@@ -35,6 +36,7 @@ flowchart TB
   OCD --- CD[cortex-debug and debug views]
   EMU --- RN[renode]
   ST --- CH[chsm]
+  BEN --- PY[pyontrust]
 ```
 
 | Tool | Submodule | Lab workspace | What it is for | Runs on |
@@ -49,9 +51,31 @@ flowchart TB
 | [Universal UI Designer](ui-designer.md) | `externals/astro_ui_designer` | UI | operator panels and display screens (web, Qt, Python, LVGL) | Node 22+ |
 | [CHSM](chsm.md) | `externals/chsm` | States | hierarchical state machines: drawing and linear view, checks, simulation, code in ten languages, live view, cortex-debug | Python |
 | [OpenOCD](openocd.md) | `externals/openocd` (with its own submodules) | Debug probe; Emulation for debug launches | hardware debug and programming, TI C2000/MSPM0, Microchip PICkit/ICD, dsPIC30F, AVR8; OpenOCD Studio GUI | C, TypeScript GUI |
+| [Test bench](pyontrust.md) | `externals/pyontrust` | Bench | measuring real boards: power, oscilloscope, CAN, cameras; test profiles with limits; results beside the emulated runs | Python (Flask) |
 
 Renode, the emulator itself, is the `externals/renode` submodule; see [Build Renode with custom
 cores](../guides/build-renode.md) and the [Renode adapter](../reference/renode.md).
+
+## Where each tool's manual is
+
+Each tool is a project of its own and documents itself in its own repository. This site fetches those pages and shows
+them in the menu on the left, under the tool's name; the page called *In embeddyn* says only how embeddyn starts the
+tool and what passes between them. See [Fetch the tools' own documentation](../guides/docs.md#fetch-the-tools-own-documentation).
+
+![Where a tool's documentation lives](../diagrams/service-docs.drawio.svg)
+
+| Tool | Its own manual starts at | The Lab tab |
+|---|---|---|
+| Pin configurator | [Getting started](../services/pin_configurator/getting-started.md) | [Pins](../lab/pins.md) |
+| CHSM | [Getting started](../services/chsm/getting-started.md) | [States](../lab/states.md) |
+| OpenOCD and OpenOCD Studio | [From probe to debug](../services/openocd/studio-getting-started.md) | [Debug probe](../lab/probe.md) |
+| OpenHDL Designer | [Getting started](../services/openhdl-designer/getting-started.md) | [HDL](../lab/hdl.md) |
+| openFPGALoader | [Overview](../services/openFPGALoader/index.md) | [FPGA loader](../lab/loader.md) |
+| SolidCraft | [Overview](../services/solidcraft/overview.md) | [Mechanical](../lab/mechanical.md) |
+| RouteCore | [User guide](../services/route_core/user-guide.md) | [Harness](../lab/harness.md) |
+| Universal UI Designer | [Overview](../services/astro_ui_designer/index.md) | [UI](../lab/uidesign.md) |
+| Test bench (pyontrust) | [Overview](../services/pyontrust/index.md) | [Bench](../lab/bench.md) |
+| Renode (the embeddyn fork) | [Overview](../services/renode/index.md) | [Emulation](../lab/emulation.md) |
 
 ## Fetching them
 
@@ -77,7 +101,7 @@ new submodule revision is qualified and committed.
 Every tool is a separate program; the Lab never links it in.
 
 - **Web tools** (pin configurator, OpenHDL Designer, RouteCore, UI designer, OpenOCD Studio, openFPGALoader
-  Control Center) are started by the Lab as child processes on a free localhost port and shown in the workspace's
+  Control Center, the test bench) are started with the Lab (`EMBEDDYN_AUTOSTART_SERVICES=0` or `--no-services` turns that off), as child processes on a free localhost port and shown in the workspace's
   frame; they stop with the Lab. Each has a `…_HOME` variable naming its checkout (`OPENOCD_GUI_HOME` and
   `OPENFPGALOADER_GUI_HOME` for the two programmer GUIs) and, for Node tools, a `…_NODE` variable naming the Node to
   use (`EMBEDDYN_NODE` for the two programmer GUIs, also a Lab setting).

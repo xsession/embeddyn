@@ -1,5 +1,10 @@
 # SolidCraft Multiphysics workspace
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/solidcraft/multiphysics-site-docs-getting-started.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/mechanical.md).
+
 The Multiphysics workspace is SolidCraft's place for **airflow, heat and the things the air carries** in the
 design you are drawing. It is the part of the mechanical toolchain that answers questions like *does this board
 stay under its limits in this enclosure with this fan?*, *what happens when the inlet is half blocked?*, or

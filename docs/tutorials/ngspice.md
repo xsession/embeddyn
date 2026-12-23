@@ -75,4 +75,19 @@ The switching bridge delivers slightly less current than the ideal model: at ful
 * Keep the carrier inside 0…1 by more than the switch hysteresis, so duty 0 and 1 hold a switch fully off or on.
 * One `ngspice-shared` instance per process (libngspice is global).
 
+## What you learned
+
+* One line in the project swaps a whole domain for a real simulator; signals and couplings stay as they are.
+* A netlist source that the co-simulation drives is declared `dc 0 external`; a binding ties it to a signal.
+* Outputs are taken as the **mean** over the macro step, so that the 20 kHz ripple does not fold into the mechanics.
+
+## Try it yourself
+
+1. Plot `electrical.motor_current` of Tutorial 1 (`dc-motor.csv`) and of this run (`hbridge.csv`) in one figure.
+   Where do they differ, and which part of the circuit explains it?
+2. In a copy of `motor-hbridge.cir`, raise the source resistance `Rsrc` from `0.05` to `0.5`. Predict what the bus
+   voltage does when the motor starts, then run and look.
+3. Give the current output binding `mode: last` instead of `mode: mean` (the modes are listed in the
+   [ngspice adapter](../reference/ngspice.md)) and compare the speed curve. This is the aliasing the mean avoids.
+
 Next: multibody mechanics in [Tutorial 3](mujoco-arm.md).

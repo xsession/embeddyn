@@ -1,5 +1,10 @@
 # OpenOCD (xsession fork)
 
+!!! tip "Where to read what"
+    This page says how **embeddyn uses** the tool. The tool's **own manual** (install, first steps, every screen,
+    troubleshooting) comes from its repository: [start here](../services/openocd/studio-getting-started.md). For the Lab tab that shows it, see
+    [the tab's page](../lab/probe.md).
+
 **Submodule** `externals/openocd` · **Lab workspace** Debug probe (OpenOCD Studio), Emulation (sessions), debug launches · **Language** C, Tcl,
 TypeScript (GUI) · **Licence** GPL-2.0-or-later
 

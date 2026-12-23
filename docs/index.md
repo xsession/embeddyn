@@ -36,33 +36,36 @@ or are [drawn by hand](guides/your-own-board.md); they run their firmware with t
 microcontrollers, sensors, displays and actuators embeddyn emulates, and [what was added](reference/parts-added.md)
 from it and how each part is proven.
 
-```mermaid
-flowchart LR
-  subgraph Project["project.yaml"]
-    S[signals] --- C[couplings] --- I[instances]
-  end
-  Project --> M[Co-simulation master<br/>fixed step · deterministic]
-  M <--> R[Renode<br/>firmware.elf]
-  M <--> N[ngspice<br/>H-bridge netlist]
-  M <--> J[MuJoCo<br/>arm.xml]
-  M <--> P[Python / FMU<br/>plants]
-  M --> O[(CSV · telemetry ·<br/>checkpoints)]
-  O --> A[metrics · tuning ·<br/>tolerance · estimation · verification]
-```
+![One project file, every domain in step, one run to analyse](diagrams/overview.drawio.svg)
 
 ## Where to start
 
+Pick the line that sounds like you. Each one is a path with a first step you can do today.
+
+| You are… | Start with | Then |
+|---|---|---|
+| new to embeddyn | [Your first simulation](getting-started/first-simulation.md) (10 minutes, nothing to install) | [the learning path](tutorials/index.md) |
+| a firmware engineer | [Tutorial 4: firmware in the loop](tutorials/rc-servo-firmware.md) | [debug it with cortex-debug](guides/debug-firmware-cortex-debug.md) |
+| a control or mechatronics engineer | [Tutorial 1: DC motor speed loop](tutorials/dc-motor.md) | [tuning](tutorials/tuning.md), [tolerances](tutorials/tolerance.md) |
+| an electronics engineer | [Build a circuit on a breadboard](guides/breadboard.md) | [your own board in the Lab](guides/your-own-board.md) |
+| a student or a teacher | [the lecture series](lectures/index.md) | the homework of each lecture |
+| someone who prefers to watch | [the video tutorials](embeddyn-tutorial/index.md) | [the Lab, tab by tab](lab/index.md) |
+
+All paths, with what each one needs, are on [Choose your learning path](getting-started/learning-paths.md).
+
+## The documentation at a glance
+
 <div class="grid cards" markdown>
 
-- :material-rocket-launch: **[Getting started](getting-started/index.md)** — install, run the first example, learn the five concepts everything else builds on.
-- :material-school: **[Tutorials](tutorials/index.md)** — thirteen step-by-step lessons from a DC motor loop to an STM32 arm joint with SPI and I²C sensors, tuning, tolerance analysis, a new MCU and a pinout-to-debugger walk.
-- :material-presentation: **[Lecture series](lectures/index.md)** — twelve lectures with slides, a video, an example project and a homework each, from co-simulation basics to deployment.
-- :material-cog-outline: **[Theory of operation](theory/index.md)** — how the master algorithm, the adapters and the analysis methods work, with the equations.
-- :material-tools: **[How-to guides](guides/index.md)** — short recipes: a new plant, a new SPI sensor, firmware bindings, parallel runs.
-- :material-book-open-variant: **[Reference](reference/index.md)** — every project-file key, CLI command and adapter option.
-- :material-puzzle: **[Integrated tools](tools/index.md)** — the pin configurator, FPGA designer and loader, harness studio, SolidCraft CAD and Multiphysics, UI designer and OpenOCD that ship as submodules.
-- :material-monitor-dashboard: **[The Lab](reference/lab.md)** — the browser workbench: schematic, breadboard and 3-D views, instruments, and workspaces for pins, HDL, harness, CAD, state machines, UI screens, LEDs, control design, debug probes and FPGA loaders.
-- :material-view-dashboard: **[Platform](user/README.md)** — the wider embeddyn Studio: Zephyr builds, RF/EMC, HIL, digital twin.
+- :material-rocket-launch: **[Start here](getting-started/index.md)** — install, run the first example, learn the five ideas everything else builds on, and a glossary.
+- :material-school: **[Learn](tutorials/index.md)** — fourteen tutorials in four stages, video tutorials, and a lecture series with slides, videos and homework.
+- :material-monitor-dashboard: **[The Lab](lab/index.md)** — one page for each of the twenty tabs of the browser workbench.
+- :material-tools: **[How-to guides](guides/index.md)** — recipes by topic: models, firmware, boards, circuits, FPGA, existing products, scale.
+- :material-cog-outline: **[How it works](theory/index.md)** — the master algorithm, the adapters and the analysis methods, with the equations.
+- :material-book-open-variant: **[Reference](reference/index.md)** — every project-file key, command, adapter option and emulated part.
+- :material-puzzle: **[Tools](tools/index.md)** — the integrated tools, each with its own manual from its own repository.
+- :material-view-dashboard: **[Platform](user/README.md)** — installing for a team, deployment, security, RF / EMC, distributed runs, HIL and digital twin.
+- :material-source-branch: **[Project](project/index.md)** — roadmap, contributing, architecture and design records.
 
 </div>
 
