@@ -50,6 +50,7 @@ embeddyn = [
     "mechatronics/boardkit/*.json",
     "mechatronics/peripherals/*",
     "mechatronics/importer/*.yaml",
+    "rf/design/examples/*.yaml",
     "mechatronics/lvglkit/c/*", "mechatronics/lvglkit/c/libc/*",
 ]
 
@@ -83,6 +84,16 @@ pins = [                     # the pin configurator (externals/pin_configurator)
     "requests>=2.31",
     "pyyaml>=6",
 ]
+bench = [                    # the test bench (externals/pyontrust) in the Lab's Bench workspace
+    "flask>=3.1",
+    "numpy>=1.24",
+    "scipy>=1.13",
+    "matplotlib>=3.8",
+    "pandas>=2.2",            # its CSV plotter
+    "pyserial>=3.5",
+    "python-can>=4.4",
+    "opencv-python-headless>=4.10",
+]
 boards = [                   # dev boards by name and from photos (embeddyn mechatronics board): manuals and pictures
     "pdfplumber>=0.10",
     "numpy>=1.24",
@@ -104,7 +115,9 @@ cluster = [                  # one co-simulation across machines: gRPC nodes (em
     "protobuf>=4.25",
     "numpy>=1.24",
 ]
-rf = [
+rf = [                       # the RF / EMC workspace; circuit design needs NumPy and SciPy only
+    "numpy>=1.24",
+    "scipy>=1.10",
     "scikit-rf>=1.9,<3",
 ]
 comms = [

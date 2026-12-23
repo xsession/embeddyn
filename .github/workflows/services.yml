@@ -84,6 +84,7 @@ jobs:
           - {name: gdb-mcu, submodule: '', recursive: false, optional: false}
           - {name: openfpgaloader, submodule: externals/openFPGALoader, recursive: false, optional: false}
           - {name: pin-configurator, submodule: externals/pin_configurator, recursive: false, optional: false}
+          - {name: pyontrust, submodule: externals/pyontrust, recursive: false, optional: true}
           - {name: openhdl, submodule: externals/openhdl-designer, recursive: false, optional: false}
           - {name: routecore, submodule: externals/route_core, recursive: false, optional: false}
           - {name: uidesigner, submodule: externals/astro_ui_designer, recursive: false, optional: false}
@@ -149,6 +150,7 @@ jobs:
           - {name: gdb-mcu, submodule: '', recursive: false, msys: true, optional: false}
           - {name: openfpgaloader, submodule: externals/openFPGALoader, recursive: false, msys: true, optional: false}
           - {name: pin-configurator, submodule: externals/pin_configurator, recursive: false, msys: false, optional: false}
+          - {name: pyontrust, submodule: externals/pyontrust, recursive: false, msys: false, optional: true}
           - {name: openhdl, submodule: externals/openhdl-designer, recursive: false, msys: false, optional: false}
           - {name: routecore, submodule: externals/route_core, recursive: false, msys: false, optional: false}
           - {name: uidesigner, submodule: externals/astro_ui_designer, recursive: false, msys: false, optional: false}

@@ -168,9 +168,10 @@ def parse_touchstone(path: Path, *, filename_hint: str | None = None) -> Touchst
             raise RFAnalysisError("Touchstone frequency values must be finite and non-negative")
         matrix = [[0j for _ in range(nports)] for _ in range(nports)]
         pair_index = 1
-        # Touchstone ordering is S11,S21,...,SN1,S12,S22,...,SNN.
-        for input_port in range(nports):
-            for output_port in range(nports):
+        # Two-port files list S11, S21, S12, S22; files with more ports go row by row: S11, S12, S13, ...
+        for outer in range(nports):
+            for inner in range(nports):
+                output_port, input_port = (inner, outer) if nports == 2 else (outer, inner)
                 first = record[pair_index]
                 second = record[pair_index + 1]
                 pair_index += 2

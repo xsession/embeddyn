@@ -1,0 +1,19 @@
+name: Microstrip band-stop, 2.4 GHz
+text: Three open stubs on a 0.508 mm board; the layout goes to KiCad, DXF, Gerber or openEMS.
+z0: 50
+substrate: {er: 3.66, h: 0.508mm, t: 35um, tand: 0.0037}
+tolerance: {er: 2, h: 5, etch_um: 25}
+sweep: {start: 0.5G, stop: 5G, points: 301}
+variables:
+  Lst: {value: 18.6mm, min: 15mm, max: 23mm}
+ports: [{node: in}, {node: out}]
+parts:
+  - {id: TL0, type: MLIN, nodes: [in, a], w: 1.08mm, l: 8mm}
+  - {id: ST1, type: MLOC, nodes: [a], w: 0.4mm, l: Lst}
+  - {id: TL1, type: MLIN, nodes: [a, b], w: 1.08mm, l: 18.6mm}
+  - {id: ST2, type: MLOC, nodes: [b], w: 0.7mm, l: Lst}
+  - {id: TL2, type: MLIN, nodes: [b, c], w: 1.08mm, l: 18.6mm}
+  - {id: ST3, type: MLOC, nodes: [c], w: 0.4mm, l: Lst}
+  - {id: TL3, type: MLIN, nodes: [c, out], w: 1.08mm, l: 8mm}
+goals:
+  - {measure: s21_db, op: '<', from: 2.4G, to: 2.48G, value: -30}

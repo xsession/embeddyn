@@ -112,8 +112,10 @@ class LabState:
         self.pins: Any = None                        # the pin configurator process (Pins workspace)
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
         self.harness: Any = None                     # the RouteCore process (Harness workspace)
+        self.rffield: Any = None                     # antenna studies run for the RF workspace (rffield.py)
         self.mechanical: Any = None                  # SolidCraft: designs, CLI and window (Mechanical workspace)
         self.uidesign: Any = None                    # the UI designer process (UI workspace)
+        self.bench: Any = None                       # the test bench process, pyontrust (Bench workspace)
         self._states: Any = None                     # CHSM's editor (States workspace), in this process
         self.programmers: dict[str, Any] = {}        # OpenOCD Studio and openFPGALoader Control Center processes
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
@@ -157,6 +159,7 @@ class LabState:
 
     def workspace_services(self, port: int) -> dict[str, Any]:
         """The frameable workspace tools, with this Lab's origins filled in."""
+        from .testbench import TestBench
         from .harness import HarnessStudio
         from .hdl import HdlDesigner
         from .pins import PinConfigurator
@@ -174,7 +177,10 @@ class LabState:
             if self.uidesign is None:
                 self.uidesign = UiDesigner()
             self.uidesign.embedders = origins
-            return {"pins": self.pins, "hdl": self.hdl, "harness": self.harness, "uidesign": self.uidesign}
+            if self.bench is None:
+                self.bench = TestBench()
+            self.bench.embedders = origins
+            return {"pins": self.pins, "hdl": self.hdl, "harness": self.harness, "uidesign": self.uidesign, "bench": self.bench}
 
     def _service_note(self, text: str) -> None:
         with self.lock:
@@ -192,7 +198,7 @@ class LabState:
 
     def autostart_workspace_services(self, port: int) -> None:
         """Start every workspace tool in the background: pin configurator, HDL designer, harness, UI designer,
-        OpenOCD Studio and the openFPGALoader Control Center. Every way of starting the Lab calls this (the
+        OpenOCD Studio, the openFPGALoader Control Center and the test bench. Every way of starting the Lab calls this (the
         command line, the desktop app, the VS Code extension, the local studio); EMBEDDYN_AUTOSTART_SERVICES=0
         or ``--no-services`` turns it off.
 
@@ -264,10 +270,14 @@ class LabState:
             self.hdl.stop()
         if self.harness is not None:
             self.harness.stop()
+        if self.rffield is not None:
+            self.rffield.cancel()
         if self.mechanical is not None:
             self.mechanical.stop()
         if self.uidesign is not None:
             self.uidesign.stop()
+        if self.bench is not None:
+            self.bench.stop()
         for tool in self.programmers.values():
             tool.stop()
 
@@ -451,6 +461,9 @@ def make_handler(state: LabState):
                     return self._send(200, picture.read_bytes(), "image/png", {"Cache-Control": "no-store"})
                 if url.path == "/api/uidesign":
                     return self._json(self._uidesign().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/bench":
+                    from .testbench import measurements
+                    return self._json({**self._bench().status(refresh=query.get("refresh") == "1"), "measurements": measurements()})
                 if url.path == "/api/leds":                  # the LEDs workspace: presets and playlists (leds.py)
                     from . import leds
                     return self._json(leds.load())
@@ -467,6 +480,20 @@ def make_handler(state: LabState):
                 if url.path == "/api/labsettings":           # the Settings workspace (labsettings.py)
                     from . import labsettings
                     return self._json(labsettings.status())
+                if url.path == "/api/rfdesigns":             # the RF design page (rfdesign.py)
+                    from . import rfdesign
+                    return self._json(rfdesign.status())
+                if url.path == "/api/rfdesign":
+                    from . import rfdesign
+                    return self._json(rfdesign.open_design(query.get("id", "")))
+                if url.path == "/api/rffield":               # RF studies in SolidCraft (rffield.py)
+                    return self._json(self._rffield_status())
+                if url.path == "/api/rffield/open":
+                    from . import rffield
+                    try:
+                        return self._json(self._mechanical_do(lambda: rffield.open_design(self._mechanical(), query.get("design", ""))))
+                    except ValueError as error:
+                        return self._json({"error": str(error)}, 400)
                 if url.path == "/api/controls":              # the Control workspace (control.py)
                     from . import control
                     return self._json(control.status())
@@ -611,7 +638,8 @@ def make_handler(state: LabState):
             """The status of a framed tool by its manifest id (tools.py)."""
             if tool in ("probe", "loader"):
                 return self._programmer(tool).status()
-            return {"pins": self._pins, "hdl": self._hdl, "harness": self._harness, "uidesign": self._uidesign}[tool]().status()
+            return {"pins": self._pins, "hdl": self._hdl, "harness": self._harness, "uidesign": self._uidesign,
+                    "bench": self._bench}[tool]().status()
 
         def _pins(self) -> Any:
             from .pins import PinConfigurator
@@ -628,6 +656,33 @@ def make_handler(state: LabState):
 
         def _post_pins_stop(self, body: dict[str, Any]) -> dict[str, Any]:
             return {"stopped": self._pins().stop(), **self._pins().status()}
+
+        def _bench(self) -> Any:
+            return state.workspace_services(self.server.server_address[1])["bench"]
+
+        def _post_bench_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return self._bench().start()
+            except (FileNotFoundError, RuntimeError, TimeoutError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_bench_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._bench().stop(), **self._bench().status()}
+
+        def _post_bench_measured(self, body: dict[str, Any]) -> dict[str, Any]:
+            """A measurement (``id`` of the bench's, or the text of a ``csv``): what is in it, or with ``signals`` into the
+            run history of the open project."""
+            from . import testbench
+            table = (testbench.measurement(str(body["id"])) if body.get("id") else
+                     {**testbench.read_table(str(body["csv"])), "title": str(body.get("name") or "Measurement"),
+                      "source": f"file: {body.get('name') or 'CSV'}"})
+            if "signals" not in body:
+                rows = table["rows"]
+                return {**{k: table[k] for k in ("title", "names", "units")}, "rows": len(rows),
+                        "from": float(rows[0, 0]), "to": float(rows[-1, 0]), "note": table.get("note", ""),
+                        "error": table.get("error", "")}
+            placed = testbench.arrange(table, dict(body["signals"]), float(body.get("start") or 0))
+            return {"run": state.history.keep_measured(body["graph"], placed), **state.history.listing()}
 
         def _post_leds_save(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import leds
@@ -1070,6 +1125,80 @@ def make_handler(state: LabState):
         def _post_board_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from ..boardkit import library
             return {"deleted": library.delete(str(body["id"]), str(body.get("library") or "")), "parts": part_library()}
+
+        # the RF / EMC workspace and SolidCraft's antenna studies (rffield.py) -----------------------------------
+        def _rffield(self) -> Any:
+            from .rffield import Runner
+            mechanical = self._mechanical()
+            with state.lock:
+                if state.rffield is None:
+                    state.rffield = Runner(mechanical)
+                return state.rffield
+
+        def _rffield_status(self) -> dict[str, Any]:
+            from . import mechanical, rffield
+            return {"cli": bool(mechanical.cli()), "solver": bool(mechanical.solver()), "job": self._rffield().status(),
+                    "designs": rffield.studies(self._mechanical()), "build": [mechanical.BUILD, mechanical.BUILD_SOLVER]}
+
+        def _post_rffield_layout(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rffield
+            doc = body.get("doc") or {}
+            return self._mechanical_do(lambda: rffield.build(self._mechanical(), rffield.layout_model(doc), str(body.get("name") or "rf_layout"),
+                                                             str(doc.get("name") or "RF layout"), bool(body.get("replace"))))
+
+        def _post_rffield_patch(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ...rf.models import RectangularPatchSpec
+            from . import rffield
+            keys = ("target_frequency_hz", "dielectric_constant", "substrate_thickness_m", "loss_tangent", "reference_impedance_ohms", "width_m", "length_m", "feed_offset_m", "sweep_span_hz")
+            spec = RectangularPatchSpec(**{k: float(body[k]) for k in keys if body.get(k) is not None})
+            return self._mechanical_do(lambda: rffield.build(self._mechanical(), rffield.patch_model(spec), str(body.get("name") or "patch_antenna"),
+                                                             "Patch antenna", bool(body.get("replace"))))
+
+        def _post_rffield_source(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rffield
+            return self._mechanical_do(lambda: rffield.add_source(self._mechanical(), str(body.get("design") or ""), body))
+
+        def _post_rffield_run(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._mechanical_do(lambda: self._rffield().start(str(body.get("design") or ""), str(body.get("study") or "")))
+
+        def _post_rffield_cancel(self, body: dict[str, Any]) -> dict[str, Any]:
+            return self._rffield().cancel()
+
+        def _post_rffield_result(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rffield
+            return self._mechanical_do(lambda: rffield.result(self._mechanical(), str(body.get("design") or ""), str(body.get("study") or ""), body.get("doc")))
+
+        def _post_rffield_emission(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rffield
+            return rffield.emission(body.get("emission") or {}, float(body.get("power") or 1), body.get("args") or {}, float(body.get("z0") or 50))
+
+        def _post_rffield_heat(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rffield
+            return self._mechanical_do(lambda: rffield.heat(self._mechanical(), body))
+
+        def _post_rffield_airflow(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rffield
+            return self._mechanical_do(lambda: rffield.airflow(self._mechanical(), str(body.get("design") or ""), str(body.get("study") or "")))
+
+        def _post_rfdesign_run(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rfdesign
+            return rfdesign.run(body)
+
+        def _post_rfdesign_act(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rfdesign
+            return rfdesign.act(body)
+
+        def _post_rfdesign_tool(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rfdesign
+            return rfdesign.tool(body)
+
+        def _post_rfdesign_save(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rfdesign
+            return rfdesign.save(body)
+
+        def _post_rfdesign_delete(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import rfdesign
+            return rfdesign.delete(body)
 
         def _post_control_compute(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import control

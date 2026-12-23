@@ -67,7 +67,7 @@ def test_the_catalog_names_what_the_lab_reads():
     source = "".join((ROOT / "embeddyn").joinpath(*p.split("/")).read_text(encoding="utf-8") for p in (
         "mechatronics/gui/labsettings.py", "mechatronics/gui/hdl.py", "mechatronics/gui/harness.py",
         "mechatronics/gui/uidesign.py", "mechatronics/gui/programmers.py", "mechatronics/gui/pins.py",
-        "mechatronics/gui/mechanical.py", "mechatronics/adapters/ngspice_shared.py", "mechatronics/fpga/__init__.py"))
+        "mechatronics/gui/mechanical.py", "mechatronics/gui/testbench.py", "mechatronics/adapters/ngspice_shared.py", "mechatronics/fpga/__init__.py"))
     unread = sorted(v for v in variables - {"SPICE_SCRIPTS"} if v not in source)   # SPICE_SCRIPTS: ngspice's own
     assert unread == []                                        # every variable a service sets is one the Lab reads
     assert services.resolve(["openocd-studio"]) == ["openocd", "node", "openocd-studio"]

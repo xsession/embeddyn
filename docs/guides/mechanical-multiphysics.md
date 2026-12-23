@@ -21,7 +21,10 @@ flowchart LR
   CLI[solidcraft-cli]
   M -- "open, control channel" --> SC
   M -- "preview, mass, studies" --> CLI
-  SC -- "flow and heat study" --> CFD[cfd-solve companion]
+  SC -- "flow, heat and antenna studies" --> CFD[cfd-solve companion]
+  RF -- "copper, patch, noise source" --> CLI
+  CLI -- "antenna study" --> CFD
+  CFD -- "S-parameters, field, heat" --> RF
   CLI -- "MJCF" --> MJ[MuJoCo plant]
   CLI -- "URDF / SDF" --> WB[Webots, Gazebo]
   CLI -- "STEP, snapshot" --> EXT[FEM and field solvers]
@@ -38,12 +41,12 @@ flowchart LR
 | Dust and climate | the same: particles followed through the settled flow to where they deposit; a year of weather as one study per condition | works |
 | Rigid bodies, joints, contacts | SolidCraft assemblies and motion studies; exported as MJCF to the Lab's MuJoCo plant or as URDF to Webots, where firmware and circuits act on it | works |
 | Circuits and firmware | the Lab: ngspice, Renode | works, independent of the CAD |
-| RF and EMC | the Lab's RF / EMC workspace (antenna construction, matching, interference estimates) | works on its own models; it does not read the CAD geometry yet |
+| Full-wave electromagnetics: antennas, microstrip copper, emission of a noise source | SolidCraft's antenna study with the `cfd-solve` companion, set up from the Lab's RF / EMC workspace (**3-D field**) or in SolidCraft | works: box grid of at most 4 million cells, no lumped parts |
+| RF circuits, matching, measured spectra | the Lab's RF / EMC workspace | works on its own models |
 | Structural FEM (stress, modes) | no solver in either tool | not available; the STEP file and the analysis snapshot are the hand-over to an external solver |
-| Full-wave EM | no solver in either tool | not available; same hand-over |
 
 SolidCraft's Multiphysics catalogue lists more method families than a study of the model can run. The companion
-has further solvers (FEM, FDTD, acoustics, RANS with prescribed velocity) reachable from template cases or its own
+has further solvers (FEM, RANS with prescribed velocity) reachable from template cases or its own
 command line, but not from CAD geometry; see
 [Beyond airflow](../tools/solidcraft-multiphysics.md#beyond-airflow-the-companion-library).
 
@@ -68,6 +71,17 @@ command line, but not from CAD geometry; see
 
 Exports land in `exports/<design>/` of the designs folder.
 
+## An RF design as a 3-D model
+
+1. In **RF / EMC**, **Design**, open a microstrip design such as the 2.4 GHz band-stop example. Under **Layout and
+   files** press **3-D field study…**, then **Build the CAD design**.
+2. **Run the field solver**. The circuit's curves appear dashed beside the field solver's.
+3. **Show in Mechanical** opens the same design in the Mechanical workspace; **Open in SolidCraft** shows its bodies,
+   ports and fields in 3-D.
+
+For an enclosure, choose **A noise source in a CAD design**, give the two points the source sits between, run the study
+and compare a clock with a limit. [RF / EMC](../lab/rf.md) lists every control and the limits of the method.
+
 ## Without the GUI
 
 ```python
@@ -85,6 +99,6 @@ runs any SolidCraft command in it.
 ## What is not connected yet
 
 - A Lab project does not name a design: the link from an exported MJCF or URDF to a plant is made by hand.
-- Studies are started in the SolidCraft window, not from the Lab.
-- Results of a study do not flow back into a Lab run (a temperature into a component model, for one).
-- The RF / EMC workspace and SolidCraft do not share geometry.
+- Flow and heat studies are started in the SolidCraft window, not from the Lab. Antenna studies run from both.
+- Results of a flow study do not flow back into a Lab run (a temperature into a component model, for one). An antenna
+  study's results do: its S-parameters and the estimated temperature go back into the RF design.

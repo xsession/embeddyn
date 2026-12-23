@@ -1,0 +1,14 @@
+name: Power amplifier, 1 GHz
+text: A FET with ideal feeds, for the power sweep, two tones and load pull.
+z0: 50
+sweep: {start: 500M, stop: 2G, points: 201}
+ports: [{node: in}, {node: out}]
+parts:
+  - {id: Vg, type: VDC, nodes: [vg], v: -0.7}
+  - {id: Lg, type: L, nodes: [vg, g], l: 150n}
+  - {id: Rg, type: R, nodes: [g, '0'], r: 200}
+  - {id: Cin, type: C, nodes: [in, g], c: 100p}
+  - {id: Vd, type: VDC, nodes: [vd], v: 5}
+  - {id: Ld, type: L, nodes: [vd, d], l: 150n}
+  - {id: Q1, type: FET, nodes: [d, g, '0'], beta: 0.15, vto: -1, alpha: 2, cgs: 1.2p, cgd: 0.08p, cds: 0.4p}
+  - {id: Cout, type: C, nodes: [d, out], c: 100p}

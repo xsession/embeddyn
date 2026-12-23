@@ -70,7 +70,7 @@ function row(run) {
     h('td', {}, h('button', { class: `runs-star ${run.reference ? 'on' : ''}`, title: run.reference ? 'The reference of its project: the others are compared with it' : 'Make it the reference of its project', 'aria-pressed': String(run.reference),
       onclick: (e) => { e.stopPropagation(); change(run, { reference: !run.reference })(); } }, run.reference ? '★' : '☆')),
     h('td', {}, run.name ? [h('b', {}, run.name), ' ', h('small', {}, when(run))] : when(run)), every && h('td', {}, run.title),
-    h('td', { class: run.status }, run.status), h('td', { class: 'num' }, `${say(run.seconds)} s`), h('td', {}, run.mock ? 'mock' : ''));
+    h('td', { class: run.status }, run.status), h('td', { class: 'num' }, `${say(run.seconds)} s`), h('td', { title: run.measured || '' }, run.mock ? 'mock' : run.measured ? 'bench' : ''));
 }
 
 function buttons(run) {
@@ -162,6 +162,7 @@ function render() {
 
 /** The dock shows this page. */
 export const open = safely(() => refresh(chosen || (runs.length ? '' : state.session?.session)));
+on('run-kept', (id) => safely(() => refresh(id))());
 on('run-ended', (id) => safely(() => refresh(id))());
 on('graph-loaded', () => { chosen = against = ''; result = null; if (!page.classList.contains('hidden')) open(); });
 window.addEventListener('resize', () => { const c = page.querySelector('.runs-plot'); if (c) draw(c); });

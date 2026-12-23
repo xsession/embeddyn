@@ -188,6 +188,10 @@ class Mechanical:
         arguments += [command, json.dumps(params or {})]
         return json.loads(self._cli(arguments).stdout or "null")
 
+    def session(self, name: str | None = None) -> "Session":
+        """A headless session that stays open, on a design or on an empty one: for studies, which run in the background."""
+        return Session(self._path(name) if name else None)
+
     def create(self, name: str, script: str | Path | None = None) -> dict[str, Any]:
         """A new design in the folder: empty, or built by a command script (SolidCraft's docs/scripts.md)."""
         target = data_dir() / _safe_name(name if Path(name).suffix else f"{name}.sc")
@@ -361,3 +365,87 @@ class Mechanical:
         except subprocess.TimeoutExpired:
             process.kill()
         return True
+
+
+class Session:
+    """One headless SolidCraft that keeps its design open between commands (``solidcraft-cli mcp --headless``: JSON-RPC
+    lines on its standard input and output). A context manager; nothing is saved but by :meth:`save`."""
+
+    def __init__(self, path: Path | None = None) -> None:
+        program = cli()
+        if not program:
+            raise FileNotFoundError("solidcraft-cli not found: build SolidCraft (`" + BUILD + "`) or set SOLIDCRAFT_CLI")
+        self.path = path
+        folder = data_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        env = dict(os.environ)
+        companion = solver()
+        if companion:
+            env["SOLIDCRAFT_CFD_SOLVE"] = companion
+        self.process = subprocess.Popen([program, "mcp", *(["--in", str(path)] if path else ["--headless"])], cwd=folder, env=env,
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                        encoding="utf-8", errors="replace")
+        self.last = 0
+        try:
+            self._ask("initialize", {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "embeddyn", "version": "1"}})
+            self._write({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        except BaseException:
+            self.close()
+            raise
+
+    def __enter__(self) -> "Session":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.close()
+
+    def _write(self, message: dict[str, Any]) -> None:
+        assert self.process.stdin is not None
+        try:
+            self.process.stdin.write(json.dumps(message) + "\n")
+            self.process.stdin.flush()
+        except OSError as error:
+            raise RuntimeError("SolidCraft ended before it answered") from error
+
+    def _ask(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        assert self.process.stdout is not None
+        self.last += 1
+        self._write({"jsonrpc": "2.0", "id": self.last, "method": method, "params": params})
+        for line in self.process.stdout:
+            try:
+                reply = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(reply, dict) and reply.get("id") == self.last:
+                if reply.get("error"):
+                    raise RuntimeError(f"SolidCraft: {reply['error'].get('message', reply['error'])}")
+                return reply.get("result") or {}
+        raise RuntimeError("SolidCraft ended before it answered" + (f": it cannot open {self.path.name}" if self.path and self.last == 1 else ""))
+
+    def call(self, command: str, params: dict[str, Any] | None = None) -> Any:
+        """One engine command; its result."""
+        result = self._ask("tools/call", {"name": "call_command", "arguments": {"id": command, "params": params or {}}})
+        text = "\n".join(part.get("text", "") for part in result.get("content") or [] if part.get("type") == "text")
+        if result.get("isError"):
+            raise RuntimeError(f"SolidCraft, {command}: {text[-600:]}")
+        try:
+            return json.loads(text)
+        except ValueError:
+            return text
+
+    def save(self, path: Path) -> None:
+        self.call("file.save_as", {"path": str(path)})
+        self.path = path
+
+    def close(self) -> None:
+        for stream in (self.process.stdin, self.process.stdout):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+        try:
+            self.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()

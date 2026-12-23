@@ -1,0 +1,11 @@
+name: Diode mixer, 2.4 GHz
+text: One Schottky diode. Ports LO, RF and IF, for the Mixer part.
+z0: 50
+sweep: {start: 50M, stop: 3G, points: 201}
+ports: [{node: lo}, {node: rf}, {node: if}]
+parts:
+  - {id: Clo, type: C, nodes: [lo, a], c: 0.5p}
+  - {id: Crf, type: C, nodes: [rf, a], c: 5p}
+  - {id: Lret, type: L, nodes: [a, '0'], l: 50n}
+  - {id: D1, type: D, nodes: [a, if]}
+  - {id: Cif, type: C, nodes: [if, '0'], c: 3p}

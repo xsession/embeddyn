@@ -12,7 +12,7 @@ import { api, on, showModal, state, toast } from './store.js';
 import { showWorkspace } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
-export const FRAMES = { pins: 'pins-frame', hdl: 'hdl-frame', harness: 'harness-frame', uidesign: 'ui-frame', probe: 'probe-frame', loader: 'loader-frame' };
+export const FRAMES = { pins: 'pins-frame', hdl: 'hdl-frame', harness: 'harness-frame', uidesign: 'ui-frame', probe: 'probe-frame', loader: 'loader-frame', bench: 'tb-frame' };
 const FIELDS = ['app', 'ws', 'node', 'connector', 'pin', 'file', 'part', 'board', 'project', 'mcu', 'label'];
 
 /** The tool a message comes from, or '' when it is not one the Lab shows. */

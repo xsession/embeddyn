@@ -70,6 +70,7 @@ Name: "tools\uidesigner"; Description: "Universal UI Designer: the UI workspace"
 Name: "tools\openocd_studio"; Description: "OpenOCD Studio: the Debug probe workspace"; Types: full custom
 Name: "tools\openfpgaloader"; Description: "openFPGALoader and its Control Center: programs FPGAs; the FPGA loader workspace"; Types: full custom
 Name: "tools\ngspice"; Description: "ngspice 47: the circuit simulator behind the analog parts"; Types: full custom
+Name: "tools\pyontrust"; Description: "Test bench: the Bench workspace, measures real boards"; Types: custom; Flags: dontinheritcheck
 Name: "tools\solidcraft"; Description: "SolidCraft: the Mechanical workspace: CAD and the flow solver"; Types: custom; Flags: dontinheritcheck
 Name: "tools\fpga_tools"; Description: "OSS CAD Suite: Yosys, nextpnr and the FPGA build flow (about 1.5 GB unpacked)"; Types: custom; Flags: dontinheritcheck
 
@@ -118,6 +119,7 @@ begin
   if WizardIsComponentSelected('tools\openocd_studio') then Result := Result + ' openocd-studio';
   if WizardIsComponentSelected('tools\openfpgaloader') then Result := Result + ' openfpgaloader';
   if WizardIsComponentSelected('tools\ngspice') then Result := Result + ' ngspice';
+  if WizardIsComponentSelected('tools\pyontrust') then Result := Result + ' pyontrust';
   if WizardIsComponentSelected('tools\solidcraft') then Result := Result + ' solidcraft';
   if WizardIsComponentSelected('tools\fpga_tools') then Result := Result + ' fpga-tools';
   Result := Trim(Result);

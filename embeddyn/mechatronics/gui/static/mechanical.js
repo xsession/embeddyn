@@ -86,7 +86,7 @@ function renderDetail() {
       return `<tr><td>${esc(study.name)}</td><td>${esc(study.solver || study.profile || '')} · ${runs.length
         ? `${done} of ${runs.length} run${runs.length > 1 ? 's' : ''} complete${stale ? ', results out of date' : ''}` : 'not run yet'}</td></tr>`;
     }).join('')}</table>`
-    : '<p class="note">None saved in this design. Open it in SolidCraft and use its <b>Multiphysics</b> workspace: the wizard sets up a flow and heat study, Run solves it, and the results are kept in the design.</p>';
+    : '<p class="note">None saved in this design. Open it in SolidCraft and use its <b>Multiphysics</b> workspace: the wizard sets up a flow and heat study, Run solves it, and the results are kept in the design. Antenna and emission studies are also made and run from <b>RF / EMC, 3-D field</b>.</p>';
   $('mech-exports').innerHTML = EXPORTS.filter(([id]) => status.formats.includes(id))
     .map(([id, label, title]) => `<button data-format="${id}" title="${esc(title)}" ${busy || !d.bodies.length ? 'disabled' : ''}>${label}</button>`).join('');
 }
@@ -160,7 +160,7 @@ function init() {
         + (r.warnings.length ? `<br>${r.warnings.length} warning${r.warnings.length > 1 ? 's' : ''}: ${esc(r.warnings[0])}` : '');
     });
   };
-  document.addEventListener('workspace', (e) => { if (e.detail === 'mechanical') refresh(); });
+  document.addEventListener('workspace', (e) => { if (e.detail === 'mechanical') { const asked = localStorage.getItem('embeddynLabMechDesign'); if (asked && asked !== selected) { selected = asked; detail = null; } refresh(); } });
   if ($('ws-mechanical').classList.contains('active')) refresh();
 }
 

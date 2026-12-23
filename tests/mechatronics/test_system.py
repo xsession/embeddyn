@@ -161,7 +161,7 @@ def test_smd_decoder_and_pins_share_one_pin_letter_table():
 def test_tool_manifests_match_their_classes():
     import importlib
     from embeddyn.mechatronics.gui.tools import MANIFESTS
-    assert [m.id for m in MANIFESTS] == ["pins", "hdl", "harness", "uidesign", "probe", "loader"]
+    assert [m.id for m in MANIFESTS] == ["pins", "hdl", "harness", "uidesign", "probe", "loader", "bench"]
     for manifest in MANIFESTS:
         module, name = manifest.module.split(":")
         cls = getattr(importlib.import_module(module), name)

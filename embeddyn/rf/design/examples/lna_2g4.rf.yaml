@@ -1,0 +1,27 @@
+name: Low-noise amplifier, 2.4 GHz
+text: A biased bipolar transistor with its matching. The circles at 2.4 GHz show what the matching has to do.
+z0: 50
+sweep: {start: 1G, stop: 4G, points: 301}
+variables:
+  Lb: {value: 2.7n, min: 1n, max: 10n}
+  Lc: {value: 3.3n, min: 1n, max: 10n}
+  Cc: {value: 0.7p, min: 0.3p, max: 5p}
+  Le: {value: 0.3n, min: 0.05n, max: 1n}
+ports: [{node: in}, {node: out}]
+parts:
+  - {id: V1, type: VDC, nodes: [vcc], v: 3}
+  - {id: Rb, type: R, nodes: [vcc, bias], r: 33k}
+  - {id: Lchoke, type: L, nodes: [bias, b], l: 39n, q: 30}
+  - {id: Cb, type: C, nodes: [bias, '0'], c: 100p}
+  - {id: Cin, type: C, nodes: [in, n1], c: 22p}
+  - {id: Lin, type: L, nodes: [n1, b], l: Lb, q: 40}
+  - {id: Q1, type: NPN, nodes: [c, b, e]}
+  - {id: Lem, type: L, nodes: [e, '0'], l: Le}
+  - {id: Lout, type: L, nodes: [vd, c], l: Lc, q: 40}
+  - {id: Rs, type: R, nodes: [vcc, vd], r: 10}
+  - {id: Cd, type: C, nodes: [vd, '0'], c: 47p}
+  - {id: Cout, type: C, nodes: [c, out], c: Cc}
+goals:
+  - {measure: nf_db, op: '<', from: 2.4G, to: 2.5G, value: 1.6}
+  - {measure: s21_db, op: '>', from: 2.4G, to: 2.5G, value: 15}
+  - {measure: s11_db, op: '<', from: 2.4G, to: 2.5G, value: -8}

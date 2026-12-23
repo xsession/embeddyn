@@ -1,7 +1,7 @@
 """Manifests of the tools the Lab runs as child processes and shows in a frame (docs/SYSTEM_WORKBENCH.md, step P0).
 
 Each framed tool (the pin configurator, OpenHDL Designer, RouteCore, the UI designer, OpenOCD Studio, the
-openFPGALoader Control Center) was known to the Lab only through its own Python class. A manifest says the same
+openFPGALoader Control Center, the test bench) was known to the Lab only through its own Python class. A manifest says the same
 things in one shape, so a client (the Lab page, the CLI, an agent) can list the tools, see which facet of a system
 each one edits, and start, check or stop any of them the same way:
 
@@ -58,6 +58,9 @@ MANIFESTS: tuple[Manifest, ...] = (
     Manifest("loader", "openFPGALoader Control Center", "loader", ("fpga-programming", "flash"),
              "embeddyn.mechatronics.gui.programmers:FpgaLoaderCenter", "openFPGALoader GUI web server", "/api/health",
              30.0, "externals/openFPGALoader/gui ($OPENFPGALOADER_GUI_HOME)"),
+    Manifest("bench", "Test bench", "bench", ("measurement", "hil", "production-test"),
+             "embeddyn.mechatronics.gui.testbench:TestBench", "python -m pyontrust.gateway.app --host --port", "/api/health", 60.0,
+             "externals/pyontrust ($PYONTRUST_HOME)"),
 )
 BY_ID = {m.id: m for m in MANIFESTS}
 

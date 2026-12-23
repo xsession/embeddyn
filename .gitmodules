@@ -30,4 +30,4 @@
 	branch = merge-upstream
 [submodule "externals/pyontrust"]
 	path = externals/pyontrust
-	url = https://github.com/xsession/pyontrust.git
+	url = ../pyontrust.git

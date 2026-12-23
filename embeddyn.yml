@@ -29,6 +29,7 @@
           "classic",
           "studio",
           "pins",
+          "bench",
           "boards",
           "mechatronics-storage",
           "rf"
@@ -44,6 +45,7 @@
           "classic",
           "studio",
           "pins",
+          "bench",
           "boards",
           "mechatronics-storage",
           "test",
@@ -144,6 +146,16 @@
         "name": "pin_configurator",
         "path": "externals/pin_configurator",
         "url": "https://github.com/xsession/pin_configurator.git",
+        "revision": "HEAD",
+        "groups": [
+          "tools"
+        ],
+        "submodule": true
+      },
+      {
+        "name": "pyontrust",
+        "path": "externals/pyontrust",
+        "url": "https://github.com/xsession/pyontrust.git",
         "revision": "HEAD",
         "groups": [
           "tools"

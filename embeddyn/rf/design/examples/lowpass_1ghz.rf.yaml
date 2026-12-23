@@ -1,0 +1,22 @@
+name: Low-pass filter, 1 GHz
+text: Fifth-order elliptic filter with real parts. Move a slider, or press Optimise.
+z0: 50
+sweep: {start: 50M, stop: 4G, points: 301}
+tolerance: {L: 5, C: 5}
+variables:
+  Cend: {value: 3.3p, min: 1p, max: 8p}
+  Cmid: {value: 6p, min: 2p, max: 12p}
+  Lser: {value: 7.5n, min: 3n, max: 15n}
+ports: [{node: in}, {node: out}]
+parts:
+  - {id: C1, type: C, nodes: [in, '0'], c: Cend, q: 300}
+  - {id: L1, type: L, nodes: [in, mid], l: Lser, q: 45}
+  - {id: Ct1, type: C, nodes: [in, mid], c: 0.6p, q: 300}
+  - {id: C2, type: C, nodes: [mid, '0'], c: Cmid, q: 300}
+  - {id: L2, type: L, nodes: [mid, out], l: Lser, q: 45}
+  - {id: Ct2, type: C, nodes: [mid, out], c: 1.2p, q: 300}
+  - {id: C3, type: C, nodes: [out, '0'], c: Cend, q: 300}
+goals:
+  - {measure: s21_db, op: '>', from: 50M, to: 0.9G, value: -1.2}
+  - {measure: s11_db, op: '<', from: 50M, to: 0.9G, value: -12}
+  - {measure: s21_db, op: '<', from: 1.8G, to: 3G, value: -30}

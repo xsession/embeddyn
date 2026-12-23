@@ -86,6 +86,8 @@ CATALOG: tuple[Service, ...] = (
     Service("openfpgaloader", "openFPGALoader and its Control Center", "programs FPGAs; the FPGA loader workspace",
             {"OPENFPGALOADER_EXECUTABLE": "bin/openFPGALoader{exe}", "OPENFPGALOADER_GUI_HOME": "gui"}, ("bin",),
             needs=("node",)),
+    Service("pyontrust", "Test bench", "the Bench workspace: measures real boards, with a Python of its own (OpenCV, SciPy)",
+            {"PYONTRUST_HOME": "app", "PYONTRUST_PYTHON": PYTHON}, recommended=False),
     # Linux: the distribution's libngspice0 (apt install libngspice0), which finds its scripts in /usr/share
     Service("ngspice", "ngspice 47", "the circuit simulator behind the analog parts",
             {"NGSPICE_LIBRARY": "Spice64_dll/dll-vs/ngspice.dll", "SPICE_SCRIPTS": "Spice64_dll/share/ngspice/scripts"},

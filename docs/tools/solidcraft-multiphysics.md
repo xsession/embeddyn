@@ -261,7 +261,7 @@ available through template studies, its JSON command line or as a Rust library:
 | Other | lattice Boltzmann D2Q9, ray optics, chemical kinetics, a small SPICE-like circuit solver, 1-D THM column |
 
 Treat these as building blocks: they are verified against reference cases in `VERIFICATION.md` of the companion.
-Acoustics, ray optics and vibration modes are now also reached from studies of the model (below); the rest are not
+Acoustics, ray optics, vibration modes and antennas are now also reached from studies of the model (below); the rest are not
 wired to CAD geometry.
 
 ### Other studies of the model
@@ -272,6 +272,7 @@ results panel; SolidCraft's `docs/multiphysics-workspace.md` describes them in f
 | Study | Command | What it gives |
 |---|---|---|
 | **Acoustics** | `multiphysics.acoustics.create` | linear sound on a cubic grid around or inside the bodies; sources, up to 32 microphones, levels, spectra with resonance peaks, WAV files, sound-level maps |
+| **Antennas and emission** | `multiphysics.antenna.create` | Maxwell's equations around the bodies: 1 to 8 ports, S-parameters with a Touchstone file, gain, efficiency, field strength at a distance, heat per body for a flow study; also made and run from the Lab's [RF / EMC tab](../lab/rf.md) |
 | **Optics** | `multiphysics.optics.create` | rays from LEDs through mirrors, diffuse reflectors and clear bodies (Fresnel); receivers and light curtains with crosstalk, detector planes in irradiance or lux, far-field beam angles; room light leaking in, dispersion, gratings, spectrum meters, camera pictures; the absorbed light as heat for a flow study |
 | **X-ray scintillator** | `multiphysics.scintillator.create` | X-rays in the crystal pixels of a CT detector and the light they make at the photodiodes; room light on the detector |
 | **X-ray tube beam steering** | `multiphysics.xray_tube.create` | an electromagnet moving the focal spot on the anode, and the X-rays through the tube's opening |

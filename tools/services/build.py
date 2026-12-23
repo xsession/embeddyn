@@ -231,22 +231,45 @@ def ngspice(stage: Path, platform: str, work: Path) -> str:
     return f"ngspice {version} ({file})"
 
 
-def pin_configurator(stage: Path, platform: str, work: Path) -> str:
+def own_python(stage: Path, platform: str, work: Path) -> tuple[Path, str]:
+    """A Python of the service's own in stage/python, and its version."""
     release, version = PYTHON
     triple = "x86_64-pc-windows-msvc" if platform.startswith("windows") else "x86_64-unknown-linux-gnu"
     file = f"cpython-{version}+{release}-{triple}-install_only.tar.gz"
     url = f"https://github.com/astral-sh/python-build-standalone/releases/download/{release}/{file}"
     archive = checked(fetch(url, work / file), github_digest("astral-sh/python-build-standalone", release, file))
     unpack(archive, stage)                                       # → stage/python
-    python = stage / ("python/python.exe" if platform.startswith("windows") else "python/bin/python3")
-    source = EXTERNALS / "pin_configurator"
-    run([str(python), "-m", "pip", "install", "--no-warn-script-location", "--disable-pip-version-check",
-         "-r", str(source / "requirements.txt")])
-    tar = work / "pins.tar"
-    run(["git", "-C", str(source), "archive", "--format=tar", "-o", str(tar), "HEAD"])
+    return stage / ("python/python.exe" if platform.startswith("windows") else "python/bin/python3"), f"Python {version} ({release})"
+
+
+def pip_install(python: Path, *what: str) -> None:
+    run([str(python), "-m", "pip", "install", "--no-warn-script-location", "--disable-pip-version-check", *what])
+
+
+def committed(source: Path, target: Path, work: Path, *paths: str) -> None:
+    """The committed files of a submodule (only ``paths``, when given) in ``target``."""
+    tar = work / "source.tar"
+    run(["git", "-C", str(source), "archive", "--format=tar", "-o", str(tar), "HEAD", *paths])
     with tarfile.open(tar) as t:
-        t.extractall(stage / "app", **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
-    return f"pin_configurator {commit(source)}, Python {version} ({release})"
+        t.extractall(target, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+
+
+def pin_configurator(stage: Path, platform: str, work: Path) -> str:
+    python, version = own_python(stage, platform, work)
+    source = EXTERNALS / "pin_configurator"
+    pip_install(python, "-r", str(source / "requirements.txt"))
+    committed(source, stage / "app", work)
+    return f"pin_configurator {commit(source)}, {version}"
+
+
+def pyontrust(stage: Path, platform: str, work: Path) -> str:
+    python, version = own_python(stage, platform, work)
+    source = EXTERNALS / "pyontrust"
+    pip_install(python, "flask>=3.1", "numpy>=2.0", "scipy>=1.13", "pandas>=2.2", "matplotlib>=3.9", "pyserial>=3.5",
+                "python-can>=4.4", "opencv-python-headless>=4.10", "scikit-image>=0.24")
+    # not its vendor packages (WaveForms, datasheets): 200 MB that are not ours to pass on
+    committed(source, stage / "app", work, "src", "tools/lab_bench", "data", "pyproject.toml", "README.md")
+    return f"pyontrust {commit(source)}, {version}"
 
 
 def renode(stage: Path, platform: str, work: Path) -> str:
@@ -343,7 +366,7 @@ def solidcraft(stage: Path, platform: str, work: Path) -> str:
 
 
 RECIPES = {"node": node, "arm-gcc": arm_gcc, "fpga-tools": fpga_tools, "ngspice": ngspice,
-           "pin-configurator": pin_configurator, "renode": renode, "openocd": openocd, "gdb-mcu": gdb_mcu,
+           "pin-configurator": pin_configurator, "pyontrust": pyontrust, "renode": renode, "openocd": openocd, "gdb-mcu": gdb_mcu,
            "openfpgaloader": openfpgaloader, "openhdl": openhdl, "routecore": routecore, "uidesigner": uidesigner,
            "openocd-studio": openocd_studio, "solidcraft": solidcraft}
 CROSS = {"node", "arm-gcc", "fpga-tools", "ngspice"}            # downloaded: any host can pack them for any platform

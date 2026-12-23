@@ -12,6 +12,7 @@ import os
 import platform
 import re
 import threading
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -119,6 +120,31 @@ class RunHistory:
             self._write(record)
             self._tidy()
 
+    def keep_measured(self, graph: dict[str, Any], measured: dict[str, Any]) -> str:
+        """A measurement of the real thing (testbench.py) as a run of the open project, so that it can be compared."""
+        if self.place is None:
+            raise ValueError("the run history is switched off (EMBEDDYN_RUNS_DIR=off)")
+        rows = np.asarray(measured["rows"], dtype=float)
+        if not len(rows):
+            raise ValueError("this measurement has no samples in this time")
+        project, run = _project(graph), uuid.uuid4().hex[:12]
+        record = {"id": run, "started": datetime.now(timezone.utc).isoformat(timespec="microseconds"), "project": project,
+                  "project_hash": hashlib.sha256(json.dumps(project, sort_keys=True).encode()).hexdigest()[:16],
+                  "title": graph.get("name") or "untitled", "path": graph.get("path") or "",
+                  "files": used_files(project, graph.get("root") or "."), "versions": versions(), "mock": False, "controls": {},
+                  "status": "measured", "error": measured.get("error") or "", "metrics": measured.get("metrics") or {},
+                  "names": measured["names"], "units": measured["units"], "steps": [], "rows": len(rows),
+                  "seconds": float(rows[-1, 0]), "wall_seconds": 0.0, "moved": False, "injected": False,
+                  "measured": measured.get("source") or "file", "name": str(measured.get("title") or "Measurement")[:500],
+                  "note": str(measured.get("note") or "")[:500], "reference": False}
+        with self._lock:
+            self.place.mkdir(parents=True, exist_ok=True)
+            part = self.place / f"{run}.part.npz"
+            np.savez_compressed(part, rows=rows)
+            part.replace(self.place / f"{run}.npz")
+            self._write(record)
+        return run
+
     def _write(self, record: dict[str, Any]) -> None:
         path = self.place / f"{record['id']}.json"
         part = path.with_suffix(".part")
@@ -164,7 +190,7 @@ class RunHistory:
 
     def listing(self) -> dict[str, Any]:
         brief = ("id", "started", "title", "path", "project_hash", "status", "error", "rows", "seconds", "wall_seconds", "metrics", "mock",
-                 "moved", "injected", "name", "note", "reference")
+                 "moved", "injected", "measured", "name", "note", "reference")
         return {"runs": [{k: r.get(k) for k in brief} for r in self._all()], "folder": str(self.place or ""), "keep": KEEP}
 
     def table(self, run: str) -> dict[str, Any]:
@@ -217,7 +243,7 @@ class RunHistory:
                 "project": changes(a["project"], b["project"])[:300], "files": changes(a["files"], b["files"]),
                 "versions": changes(a["versions"], b["versions"]), "settings": changes(*({**{k: r.get(k) for k in ("mock", "status", "seconds")}, "sliders and switches": r["controls"]} for r in (a, b))),
                 "notes": [f"{which}: {text}" for which, r in (("first run", a), ("second run", b)) for key, text in (
-                    ("moved", "a slider or switch was moved while it ran"), ("injected", "messages were sent into it by hand")) if r.get(key)]}
+                    ("moved", "a slider or switch was moved while it ran"), ("injected", "messages were sent into it by hand"), ("measured", "measured on the real thing")) if r.get(key)]}
 
     def curves(self, first: str, second: str, signal: str) -> dict[str, Any]:
         out = {}

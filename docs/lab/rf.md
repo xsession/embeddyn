@@ -19,12 +19,13 @@ The other mode, **Antenna and EMC**:
 
 ![The Antenna and EMC mode of the workspace](../images/rf-emc-cockpit.png)
 
-The workspace has two modes, chosen at the top left:
+The workspace has three modes, chosen at the top left:
 
 | Mode | What it is for |
 |---|---|
 | **Design** | draw an RF circuit, simulate, tune, synthesise filters and matching, amplifiers, layout, radio systems |
 | **Antenna and EMC** | a measured or simulated S11, a patch antenna, and spectra against EMC limits |
+| **3-D field** | the copper of a design, a patch antenna or a noise source inside a CAD design, solved in 3-D by [SolidCraft](mechanical.md) |
 
 ## When to use it
 
@@ -70,7 +71,7 @@ An example cannot be overwritten: **Save** asks for a name and an id and writes 
 | **Synthesis** | tools that make a circuit for you: **Filter**, **Impedance matching**, **Line calculator**, **Dividers, couplers, pads**, **Quarter-wave transformer**. **Use as the design** takes the result |
 | **Power and load pull** | for designs with diodes or transistors: **Power sweep, two tones**, **Load pull, source pull**, **Mixer** |
 | **Yield** | **Yield** (random parts and boards against the goals) and **Sensitivity** (what moves when one value rises by 1 %) |
-| **Layout and files** | the copper drawn, and the exports; **openEMS model** writes a field-simulation script |
+| **Layout and files** | the copper drawn, and the exports; **3-D field study…** takes the copper to the **3-D field** mode; **openEMS model** writes a field-simulation script |
 | **Radio system** | **Cascade budget**, **Mixer spurs**, **Radio link**, **Radar**, **Modulated signal**, **Phased array** |
 
 A value with **⇄** beside it can become a variable with a slider. The shipped examples are a 1 GHz low-pass filter, a
@@ -85,6 +86,21 @@ A value with **⇄** beside it can become a variable with a slider. The shipped 
 | **S-parameter measurement / simulation** | **RF file** + **Store locally**, then **Analyze S11** against **Target (MHz)** and **Return loss target (dB)**: S11 plot and Smith chart |
 | **Spectral risk** | **FFT asset** or **FFT session** (a telemetry channel of a session), **Measured spectrum** (a trace of an analyzer), **Limit line**, **Correction (dB)**, **Custom limit mask JSON** |
 
+**3-D field mode**
+
+| Area | What it does |
+|---|---|
+| **Make a study from** | **The copper of the RF design** (microstrip lines, stubs and vias; each strip becomes a body, with a port at each end), **A patch antenna**, or **A noise source in a CAD design** (a port between two points of a design that is there already) |
+| **Design and study** | pick a CAD design and one of its antenna studies; **Run the field solver**, **Stop**, **Show in Mechanical** |
+| Curves | S11 and S21 of the field solver; dashed, the circuit model's answer when the study was made from the open design |
+| **Result** | best match, gain, directivity, efficiency, heat; **Save Touchstone**, **Compare in Design** |
+| **Emission of a signal** | the field strength of a clock (swing, rise time, duty) or of a constant level at the study's distance, against the FCC class A or B limit |
+| **Heat of the losses** | the heat in each body for the power sent in, and an estimate of the mean temperature in still air; **Use … °C in the RF design** computes the circuit at it; **Add an airflow study** gives the heat to a flow study in SolidCraft |
+
+The study is saved in the SolidCraft design with its runs, so the same study can be opened, changed and run in
+SolidCraft's Multiphysics workspace. It needs SolidCraft's command line and its field solver; the page shows the two
+build commands when they are missing.
+
 A spectrum from a simulation or a bench is a pre-check. It does not replace a measurement at a test house.
 
 ## How it connects to the rest
@@ -95,6 +111,22 @@ A spectrum from a simulation or a bench is a pre-check. It does not replace a me
 - A footprint or Gerber from **Layout and files** goes into your PCB tool; the **openEMS model** comes back as a
   Touchstone file for **Compare with a file…**.
 - On the command line: `embeddyn rf status` and the other `embeddyn rf` commands.
+
+## What it does not do
+
+The Design mode covers the daily work of a microwave circuit tool, not all of it. Left out:
+
+- Junctions, steps, bends and the coupling between neighbouring lines are not in the circuit model. A 3-D field study
+  includes them. It takes no lumped parts or transistors.
+- Transistor models are simplified, and there are no foundry kits or vendor part libraries.
+- No circuit envelope or Volterra analysis, no antenna synthesis, no layout-versus-schematic check, no ODB++ or
+  IPC-2581 files. Radio systems are budgets, not standard-conforming signal libraries.
+- The automatic layout does not close loops.
+
+Limits of the 3-D field study: curved and slanted metal becomes steps; copper thinner than a cell is a sheet without
+thickness; board loss is set at the middle of the band; emission is for free space, with 6 dB added for the floor when
+you ask for it. An emission result is an estimate, not a compliance test: cables, which often radiate most, count only
+when they are bodies of the design.
 
 ## Go deeper
 

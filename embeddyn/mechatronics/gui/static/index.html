@@ -77,6 +77,7 @@
   <button data-ws="hdl" title="HDL: FPGA designer, registers, simulation, build"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3v8H3"/><path d="M6 12h4"/><rect x="10" y="7" width="6" height="10"/><path d="M16 10h5M16 14h5"/></svg></button>
   <button data-ws="probe" title="Debug probe: flash and debug microcontrollers over JTAG or SWD (OpenOCD Studio)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5a3 3 0 0 1 6 0"/><rect x="7.5" y="7.5" width="9" height="11" rx="4.5"/><path d="M12 10.5v8M3.5 10h4M16.5 10h4M3.5 14h4M16.5 14h4M4.5 19l3.5-2M19.5 19l-3.5-2M9.5 5L8 3M14.5 5L16 3"/></svg></button>
   <button data-ws="loader" title="FPGA loader: program FPGAs and their flash (openFPGALoader Control Center)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="14" height="11"/><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M8 16h2M14 16h2"/></svg></button>
+  <button data-ws="bench" title="Bench: measure and test the real board, and compare it with the emulated one (pyontrust)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M6 11c1.5-5 3-5 4 0s2.5 5 4 0"/><circle cx="17.5" cy="8" r="1"/><circle cx="17.5" cy="12" r="1"/><path d="M7 16v3M17 16v3M4 20h16"/></svg></button>
   <button data-ws="harness" title="Harness: wiring harness editor (RouteCore)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="5" height="14"/><rect x="17" y="8" width="5" height="8"/><path d="M7 8h4c2 0 2 2 4 2h2M7 12h10M7 16h4c2 0 2-2 4-2h2"/></svg></button>
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
   <button data-ws="states" title="States: state machines as a drawing and a linear statechart; checks, simulation, code, live from a run or a board (CHSM)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="8" height="6" rx="1.6"/><rect x="13" y="14.5" width="8" height="6" rx="1.6"/><path d="M7 9.5v8h6M11 6.5h6v8"/><path d="m11.2 15.7 1.8 1.8-1.8 1.8M15.2 12.7l1.8 1.8 1.8-1.8"/></svg></button>
@@ -447,6 +448,34 @@
 
 </div>
 <div class="workspace ws-studio" id="ws-rf" aria-label="RF / EMC">
+  <div class="ws-toolbar rfd-bar">
+    <span class="rfd-seg" id="rfd-mode" role="tablist">
+      <button data-mode="design" role="tab" title="Draw an RF circuit, simulate, tune, synthesise filters and matching, amplifiers, layout, radio systems">Design</button>
+      <button data-mode="check" role="tab" title="A measured or simulated S11, a patch antenna, and spectra against EMC limits">Antenna and EMC</button>
+      <button data-mode="field" role="tab" title="An RF layout, a patch antenna or a noise source in a CAD design, solved in 3-D by SolidCraft's Multiphysics workspace">3-D field</button>
+    </span>
+    <span id="rfd-tools" class="rfd-tools">
+      <label class="small">Design <select id="rfd-pick" title="Your RF designs (*.rf.yaml) and the examples"></select></label>
+      <button id="rfd-new" title="An empty design with two ports">New</button>
+      <button id="rfd-save" class="primary">Save</button>
+      <button id="rfd-saveas" title="Save it under another id">Save as…</button>
+      <button id="rfd-delete" title="Delete this design (yours only)">Delete</button>
+      <span class="spacer"></span>
+      <span id="rfd-state" class="small muted" role="status"></span>
+      <button id="rfd-undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="rfd-redo" title="Redo (Ctrl+Y)">Redo</button>
+    </span>
+  </div>
+  <div id="rfd" class="rfd-body">
+    <aside id="rfd-side" class="rfd-side"></aside>
+    <main class="rfd-main">
+      <section class="rfd-sheet"><div class="rfd-sheet-bar" id="rfd-sheet-bar"></div><div class="rfd-drawing" id="rfd-drawing" tabindex="0" aria-label="Schematic"></div></section>
+      <nav class="rfd-seg rfd-tabs" id="rfd-tabs" role="tablist"></nav>
+      <section id="rfd-page" class="rfd-page"></section>
+    </main>
+    <div id="rfd-tip" class="ct-tip hidden"></div>
+  </div>
+  <div id="rff" class="rff" aria-label="3-D field studies"></div>
     <section id="rf" class="panel-view active stack-view rf-view">
       <div class="rf-header">
         <div>
@@ -815,6 +844,50 @@
     </section>
   </div>
 </div>
+<div class="workspace" id="ws-bench" aria-label="Test bench">
+  <div class="ws-toolbar">
+    <b>Bench</b><span id="tb-state" class="pill">—</span><span id="tb-version" class="small"></span>
+    <span class="spacer"></span>
+    <button id="tb-check" title="Look for pyontrust and its Python packages again">Check again</button>
+    <button id="tb-start" class="primary" disabled title="Start the test bench (a child process of the Lab, localhost only)">▶ Start</button>
+    <button id="tb-stop" disabled title="Stop the test bench. A test that runs is cut off">■ Stop</button>
+    <button id="tb-reload" disabled title="Reload its page">⟳</button>
+    <button id="tb-open" disabled title="Open it in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="pins-body">
+    <aside class="pins-side">
+      <div class="bd-group">From the bench to a comparison</div>
+      <ol id="tb-path" class="tb-path" aria-label="The steps from a measurement of the real board to its comparison with the emulated one"></ol>
+      <div class="bd-group">Measurements</div>
+      <div class="pins-setup"><p class="note">Bring one into <b>Runs</b> to compare the real board with the emulated one.</p>
+        <button id="tb-file" title="A CSV from an oscilloscope, a logger or the plotter: time in the first column">From a CSV file…</button>
+        <input type="file" id="tb-csv" accept=".csv,.txt,.tsv" hidden></div>
+      <div id="tb-measured"></div>
+      <details id="tb-setup-box" class="pins-logbox"><summary class="bd-group">Setup <span id="tb-setup-state" class="tb-setup-state"></span></summary>
+        <div id="tb-setup" class="pins-setup"></div></details>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="tb-log"></pre></details>
+    </aside>
+    <section class="pins-main">
+      <iframe id="tb-frame" title="Test bench" src="about:blank"></iframe>
+      <div id="tb-empty" class="pins-empty"><div class="tb-intro">
+        <p class="tb-lead">The <b>Bench</b> measures the real board; the Lab emulates it. Both end as a run in <b>Runs</b>,
+          under the same signal names, so they are compared signal by signal.</p>
+        <div class="tb-flow" role="img" aria-label="The real board is measured by instruments and the bench; the project is emulated by the Lab; both become runs that are compared">
+          <span class="tb-box tb-real"><b>Real board</b><small>on your desk</small></span><i>→</i>
+          <span class="tb-box tb-real"><b>Instruments</b><small>supply, meter, oscilloscope, CAN, camera</small></span><i>→</i>
+          <span class="tb-box tb-real"><b>Bench</b><small>a test profile with limits: PASS or FAIL</small></span><i>↘</i>
+          <span class="tb-box tb-both"><b>Runs</b><small>measured beside emulated, overlaid, with the differences</small></span>
+          <span class="tb-box tb-model"><b>Project</b><small>the same board as a model</small></span><i>→</i>
+          <span class="tb-box tb-model"><b>Firmware + parts</b><small>emulated processor, circuit, mechanics</small></span><i>→</i>
+          <span class="tb-box tb-model"><b>Run</b><small>the Design workspace</small></span><i>↗</i>
+        </div>
+        <p class="note">The bench is <code>externals/pyontrust</code>. Press <b>Start</b>: it runs on this computer next to the Lab and
+          stops with it. No instrument at hand? Its simulated meter makes a trace, so the whole path can be tried.</p>
+        <div id="tb-tools" class="tb-tools"></div>
+      </div></div>
+    </section>
+  </div>
+</div>
 <div class="workspace" id="ws-loader" aria-label="openFPGALoader Control Center">
   <div class="ws-toolbar">
     <b>FPGA loader</b><span id="loader-state" class="pill">—</span><span id="loader-version" class="small"></span>
@@ -905,7 +978,7 @@
     <section class="pins-main mech-main">
       <div id="mech-empty" class="pins-empty"><div>SolidCraft (<code>externals/solidcraft</code>): parametric 3-D CAD.
         Sketches and features on a timeline, assemblies with joints and motion studies, sheet metal, STEP and mesh
-        exchange, and a <b>Multiphysics</b> workspace for flow and heat studies saved in the design.<br><br>
+        exchange, and a <b>Multiphysics</b> workspace for flow, heat and antenna studies saved in the design.<br><br>
         Pick a design on the left, or make one. <b>Open in SolidCraft</b> starts its window on this computer; the Lab
         shows the design's bodies, mass and studies here and exports it for the 3-D view, the robot simulators and
         the field solvers.</div></div>
@@ -1184,8 +1257,10 @@
 <script type="module" src="/mechanical.js"></script>
 <script type="module" src="/states.js"></script>
 <script type="module" src="/uidesign.js"></script>
+<script type="module" src="/testbench.js"></script>
 <script type="module" src="/leds.js"></script>
 <script type="module" src="/control.js"></script>
+<script type="module" src="/rfdesign.js"></script>
 <script type="module" src="/panels.js"></script>
 </body>
 </html>
