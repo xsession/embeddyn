@@ -410,6 +410,20 @@
           <div id="plotLegend" class="plot-legend"></div>
         </div>
       </div>
+      <div class="ws-card" id="watchCard">
+        <div class="watch-bar">
+          <h2>Firmware variables</h2>
+          <label class="watch-find">Watch<input id="watchFind" placeholder="name of a variable: speed, pid.kp, table[2]" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="watchFound"><div id="watchFound" role="listbox" hidden></div></label>
+          <label title="How often every variable is read. What the connection really reaches is shown beside it">Readings per second<input id="watchRate" type="number" value="20" min="0.1" max="1000" step="any"></label>
+          <label title="The ELF file that has the names. It must be the program that runs">Names from<select id="watchFirmware"></select></label>
+          <label id="watchMachineBox" hidden>Machine<select id="watchMachine"></select></label>
+          <button id="watchLast" title="The variables that were watched last" hidden></button>
+          <button id="watchAttach" title="Watch a chip through an OpenOCD that runs already, e.g. one started in the Debug probe workspace">Attach to OpenOCD…</button>
+          <span id="watchAttachForm" class="mon-trigger hidden"><label title="Its log says: Listening on port 6666 for tcl connections">Its Tcl port<input id="watchPort" type="number" value="6666" min="1" max="65535"></label><button id="watchAttachGo" class="primary" title="A new session; choose the program of the chip under Names from">Attach</button></span>
+        </div>
+        <div id="watchState" class="small" role="status"></div>
+        <div id="watchRows"></div>
+      </div>
       <div id="plotStats"></div>
       <details>
         <summary>Filter the points before they are drawn</summary>

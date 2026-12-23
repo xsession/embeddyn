@@ -3,6 +3,7 @@
 // is served by the Lab under /api/studio (see gui/studio.py).
 import { formatValue, state as lab, toast } from './store.js';
 import * as monitor from './monitor.js';
+import * as watch from './watch.js';
 import { cameraFor, orbit, paint, patternFor, primBodies } from './render3d.js';
 
 const state = {
@@ -75,6 +76,8 @@ async function loadAssets() {
 function installMonitorEvents() {
   $('#injectPoint').addEventListener('click', injectPoint);
   monitor.install({ api, active: () => $('#ws-monitor').classList.contains('active'), drawOther: drawPlot });
+  watch.install({ api, active: () => $('#ws-monitor').classList.contains('active'), assets: () => state.assets,
+    attached: async (id) => { await loadSessions(); $('#monitorSession').value = id; monitor.reload(); } });
 }
 
 /** The Monitor opens on a session that runs, when none is chosen. */

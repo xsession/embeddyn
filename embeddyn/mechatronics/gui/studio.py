@@ -123,11 +123,14 @@ class Studio:
             return telemetry, EmulationManager(self.store, telemetry)
 
         self.telemetry, self.emulation = self._run(make())
+        from .variablewatch import Watches
+        self.watches = Watches(self)
 
     def _run(self, coroutine: Any, timeout: float = 120.0) -> Any:
         return asyncio.run_coroutine_threadsafe(coroutine, self.loop).result(timeout)
 
     def close(self) -> None:
+        self.watches.close()
         try:
             self._run(self.emulation.stop_all(), timeout=15.0)
         finally:
@@ -198,13 +201,25 @@ class Studio:
                 return {"deleted": self.store.delete_project(parts[1])}
         if len(parts) == 3 and parts[0] == "sessions":
             if parts[2] == "stop" and method == "POST":
-                return {"stopped": self._run(self.emulation.stop(parts[1]))}
+                return {"stopped": self.watches.end(parts[1]) or self._run(self.emulation.stop(parts[1]))}
             if parts[2] == "input" and method == "POST":
                 return self.send_input(parts[1], json_body())
             if parts[2] == "telemetry" and method == "POST":
                 return self.ingest_telemetry(parts[1], json_body())
             if parts[2] == "telemetry" and method == "GET":
                 return self.query_telemetry(parts[1], query)
+        if parts == ["sessions", "attach"] and method == "POST":
+            return self.watches.attach(json_body())
+        if len(parts) in (3, 4) and parts[0] == "sessions" and parts[2] in ("variables", "watch"):
+            try:
+                if parts[2:] == ["variables"] and method == "GET":
+                    return self.watches.variables(parts[1], query)
+                if parts[2:] == ["watch"]:
+                    return self.watches.choose(parts[1], json_body()) if method == "POST" else self.watches.status(parts[1])
+                if parts[2:] == ["watch", "write"] and method == "POST":
+                    return self.watches.write(parts[1], json_body())
+            except ValueError as error:
+                raise StudioError(400, str(error)) from error
         if len(parts) == 4 and parts[0] == "sessions" and parts[2] == "telemetry" and method == "GET":
             return self.read_traces(parts[1], parts[3], query)
         raise StudioError(404, "not found")

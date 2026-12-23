@@ -247,7 +247,7 @@ export function draw() {
   const c = canvas.getContext('2d'); c.scale(ratio, ratio);
   c.fillStyle = '#0c0e11'; c.fillRect(0, 0, w, high); c.font = '10px system-ui, sans-serif'; c.fillStyle = '#8b949e'; c.textAlign = 'center';
   scales = [];
-  const say = !session ? 'Choose a session. Emulation starts one, and any program can send points to it.' : !channels.size ? 'No telemetry yet. The firmware prints a line such as  Embeddyn:temperature=21.5' : !names.length ? 'No channel is ticked in the list.' : '';
+  const say = !session ? 'Choose a session. Emulation starts one, and any program can send points to it.' : !channels.size ? 'No telemetry yet. Watch a firmware variable (below), or let the firmware print a line such as  Embeddyn:temperature=21.5' : !names.length ? 'No channel is ticked in the list.' : '';
   if (say) { c.font = '12px system-ui, sans-serif'; c.fillText(say, w / 2, high / 2); return note(); }
   if (!lined()) return note();
   const [a, b] = range(), logic = mode() === 'logic', lanes = logic || $('monitorLanes').checked ? names.map((n) => [n]) : [names];

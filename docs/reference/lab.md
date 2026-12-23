@@ -1310,6 +1310,31 @@ signal must go that far beyond the level before the next trigger counts. After a
 later. **Triggers** lists the last 200, found in the whole record; a click shows one. For an analog signal the time lies on
 the line between the two points; for a logic signal it is that of the point that changed.
 
+**Firmware variables** reads variables by name while the firmware runs, and writes them. No line has to be printed for it. Type
+a part of a name and choose one: `speed`, a member (`pid.kp`), an element (`table[2]`), a static variable of a function
+(`main.count`). It becomes a channel like the others, so cursors, trigger and CSV work with it.
+
+* **The names** come from the ELF file of the session, or from the one chosen under **Names from**; build it with `-g`. Without
+  debug information only names and sizes are known. The Lab compares some of the code in memory with the file and says so
+  when it is another program: the variables of another build lie elsewhere.
+* **Writing:** type a value (also `0x1F`, `true`, or the name of an enum value) and press Enter. The value shown afterwards has
+  been read back; the firmware may already have changed it. A bit field is written with the bits beside it: if the
+  firmware changes one of those in the same moment, that change is lost. Constants are not written.
+* **Readings per second** is what you ask for, up to 1000; the line below shows what is really reached and the longest gap. A
+  signal that changes faster than half the real rate looks slower than it is, or like another signal. At most 32 variables and
+  10 000 points a second; every point is stored.
+* **Renode:** works with every session that runs, also with a script (`.resc`). With the first variable the Lab makes an External
+  Control server in the emulation. It listens on a free port, on all network interfaces, only until the Lab has connected.
+  With several machines, choose one. The points carry the time of this computer, as printed lines do; the line below the
+  names shows how fast the simulation runs against it. While the emulation is paused there are no new points.
+* **A real chip:** through the Tcl port of OpenOCD, either of a session of the Emulation workspace or, with **Attach to OpenOCD…**, of
+  one that already runs (OpenOCD Studio in the Debug probe workspace uses port 6666). The chip must allow its memory to be
+  read while it runs: Cortex-M does, others may have to be halted. Several variables are read one after the other, not in the same instant.
+* Not for C2000 and AVR, whose data addresses are not those of the bus, nor for programs of this computer.
+
+The same over HTTP, below `/api/studio/sessions/<id>`: `GET variables?query=`, `POST watch` with `{"variables": ["speed"], "rate": 100}`,
+`GET watch`, `POST watch/write` with `{"variable": "pid.kp", "value": 2.5}`.
+
 **Filter the points before they are drawn** has an expression and a pipeline of filters. The measurements then use the filtered
 points, the newest 100 000 of the part shown; the trigger always uses the unfiltered signal.
 
