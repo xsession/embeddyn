@@ -1,18 +1,29 @@
 // Shared state, event bus, API helpers and the run data buffer.
 
 const requestedView = new URLSearchParams(location.search).get('window');
+const requestedWorkspace = new URLSearchParams(location.search).get('detach');      // a workspace in a window of its own (windows.js)
 let workspace;
-if (['schematic', 'scene', 'analysis'].includes(requestedView)) {
+if (['schematic', 'scene', 'analysis'].includes(requestedView) || requestedWorkspace) {
   try { workspace = window.opener?.embeddynLab; } catch { /* an unrelated opener */ }
 }
-export const windowView = workspace ? requestedView : null;
+export const windowView = workspace && !requestedWorkspace ? requestedView : null;
+/** The workspace this window shows for the Lab window that opened it, or null. It works on that window's project. */
+export const detachedWs = workspace && requestedWorkspace ? requestedWorkspace : null;
+/** A window of another Lab window (a Design view or a workspace): the project, its history and the run are the opener's. */
+export const secondary = Boolean(workspace);
 export const bus = workspace?.bus ?? new EventTarget();
 const localBus = new EventTarget();
 const listeners = new AbortController();
 const eventBus = (name) => name === 'error' ? localBus : bus;
 export const emit = (name, detail) => eventBus(name).dispatchEvent(new CustomEvent(name, { detail }));
-export const on = (name, fn) => eventBus(name).addEventListener(name, (e) => fn(e.detail), { signal: listeners.signal });
-if (windowView) {
+const own = new Map();                                          // this window's listeners, for emitLocal
+export const on = (name, fn) => {
+  own.set(name, [...(own.get(name) || []), fn]);
+  eventBus(name).addEventListener(name, (e) => fn(e.detail), { signal: listeners.signal });
+};
+/** Tell only this window (a window that opens on a project the others already show). */
+export const emitLocal = (name, detail) => { for (const fn of own.get(name) || []) fn(detail); };
+if (secondary) {
   window.addEventListener('pagehide', () => listeners.abort());
   window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 }
@@ -102,9 +113,9 @@ export function batch(work) {
 const history = workspace?.history ?? { undo: [], redo: [], now: '' }, DEEP = 40;
 /** The next change belongs to the last one (the copies that follow an edit): one step back undoes both. */
 export function amend(work) { history.amend = true; try { return work(); } finally { history.amend = false; } }
-on('graph-loaded', () => { if (windowView) return; Object.assign(history, { undo: [], redo: [], now: state.graph ? JSON.stringify(state.graph) : '' }); });
+on('graph-loaded', () => { if (secondary) return; Object.assign(history, { undo: [], redo: [], now: state.graph ? JSON.stringify(state.graph) : '' }); });
 on('graph-changed', () => {
-  if (windowView || !state.graph || history.moving) return;
+  if (secondary || !state.graph || history.moving) return;
   const now = JSON.stringify(state.graph);
   if (now === history.now) return;
   if (!history.amend && history.now) { history.undo.push(history.now); if (history.undo.length > DEEP) history.undo.shift(); history.redo = []; }
@@ -180,7 +191,7 @@ export const data = workspace?.data ?? {
     return lo;
   },
 };
-if (!workspace) window.embeddynLab = { state, data, bus, consoleLines };
+window.embeddynLab = workspace ?? { state, data, bus, consoleLines };
 
 // Value of a signal: recorded value at the cursor, else a live control, else the initial value.
 export function signalValue(name) {

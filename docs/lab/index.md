@@ -51,6 +51,51 @@ Builder), **FW** (Pins, States, UI, LEDs, Control, Firmware RE), **RUN** (Emulat
 | have only the tabs of today's work in the bar | in that window, choose a kind of work (**Firmware**, **FPGA**, **Electronics**, …) or untick **in bar** on single tabs. A tab taken out is still there: it opens from that window and from the search |
 | find a function without knowing its tab | **Search** in the toolbar, or ++ctrl+k++. It looks at the buttons, tabs and fields of every workspace by their names and explanations, at the pages of the test bench, and at the documentation. Choosing a function opens its tab and marks it; it is not pressed for you |
 | read the documentation without leaving the Lab | **Help** in the toolbar. ++f1++ opens the page of the tab you are in |
+| put a tab on another screen | open it in a window of its own, see below |
+
+## A tab in a window of its own
+
+Every tab opens in its own window, for a second screen or to see two workspaces at once:
+
+- ++shift++ + click (or the middle button) on the tab in the bar, or the right button and **Open in a window of its own**,
+- the ⧉ button next to the workspace's name in the toolbar, or ++ctrl+shift+o++,
+- the ⧉ on the tab's card in **All workspaces**,
+- **Windows ▾ → … in a window of its own**.
+
+The window shows that one workspace and works on the project of the Lab window it came from: it is the same project,
+not a copy, so what is changed in one window is changed in the other. In the Lab window the tab is marked with ⧉ and
+its place says where the workspace is, with **Show that window** and **Bring it back here**.
+
+To have everything in one window again, choose **Windows ▾ → Collect all windows here** (or the same from the right
+button on any tab): the windows close, also those of the Design views, and their workspaces are in the Lab window. A
+single window goes back with its **⇤ Back to the Lab window** button. Closing or reloading the Lab window closes its
+windows. The browser must allow pop-ups for the Lab's address.
+
+!!! note
+    A window is a view of its Lab window, so a jump to another workspace made inside it (for example "show on the
+    schematic") opens that workspace in the Lab window.
+
+!!! warning "Save before moving a workspace"
+    The project is shared between the windows, but what a workspace holds beside it is not: values typed into a
+    form and not yet applied or saved, or unsaved work inside a framed tool (Pins, HDL, Harness, States, UI, Bench …),
+    stay in the window where they were made. Save in the tool before opening it in a window and before sending it
+    back. When a framed tool returns, the Lab window says that its view is from before and offers **Reload**.
+    A run is started from the Lab window; the Design window shows it but has no Run buttons.
+
+## Several Labs side by side
+
+`embeddyn lab` can be started as often as needed, for example one Lab per project. Each takes a port of its own:
+the first `8710`, the next the next free port (`8711`, …), unless `--port` names one. Each Lab also gets a number, a
+name and a colour: **Lab**, **Lab 2**, **Lab 3** …, or the name given with `--name "Servo rig"`.
+
+As soon as more than one Lab runs, every window says which Lab it belongs to: a chip with the colour and the name next
+to the logo, a line in that colour along the top, and the name and the port in the status bar and in the window's
+title. A tab opened in a window of its own carries the same chip, as **window of** *name*, so its parent Lab is seen
+at a glance; **Show the Lab window** brings that parent to the front. **Windows ▾ → Labs running** lists the other Labs
+with their projects and opens them.
+
+Each Lab has its own project, runs and tools. What they share is the data folder (parts, settings, run history) and
+the hardware: a debug probe, a serial port or a radio can be used by one Lab at a time.
 
 ## Two kinds of tab
 

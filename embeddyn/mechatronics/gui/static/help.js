@@ -163,7 +163,7 @@ export async function helpForWorkspace() {
 
 function shortcuts() {
   const rows = [
-    ['Ctrl+K', 'Search: functions, workspaces, documentation'], ['Ctrl+Shift+K', 'All workspaces, and which are in the bar'],
+    ['Ctrl+K', 'Search: functions, workspaces, documentation'], ['Ctrl+Shift+K', 'All workspaces, and which are in the bar'], ['Ctrl+Shift+O', 'This workspace in a window of its own (Shift+click on any tab)'],
     ['F1', 'Help for the workspace that is open'], ['Alt+1 … Alt+9, Alt+0', 'Switch workspace'],
     ['F5', 'Run'], ['F8', 'Check the design'], ['Ctrl+S', 'Save'], ['Esc', 'Close a window or a menu']];
   showModal('Keyboard shortcuts', h('table', { class: 'kv' }, rows.map(([keys, what]) => h('tr', {}, h('td', {}, h('kbd', {}, keys)), h('td', {}, what)))));

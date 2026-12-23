@@ -115,7 +115,9 @@ function card(item, off) {
   const open = h('button', { type: 'button', class: 'wl-open', 'data-ws': item.ws, onclick: () => { closeLauncher(); showWorkspace(item.ws); } },
     icon, h('span', { class: 'wl-text' }, h('b', {}, item.name), h('small', {}, item.about || item.name)));
   return h('div', { class: `wl-card${off.has(item.ws) ? ' wl-off' : ''}${document.body.dataset.workspace === item.ws ? ' wl-current' : ''}`, 'data-find': `${item.name} ${item.about} ${item.groupName}`.toLowerCase() },
-    open, h('label', { class: 'wl-pin', title: ALWAYS.includes(item.ws) ? 'Always in the bar' : 'Show this workspace in the bar' }, inBar, 'in bar'));
+    open, h('button', { type: 'button', class: 'wl-detach', title: `Open ${item.name} in a window of its own`, 'aria-label': `Open ${item.name} in a window of its own`,
+      onclick: () => { closeLauncher(); document.dispatchEvent(new CustomEvent('workspace-detach', { detail: item.ws })); } }, '⧉'),
+    h('label', { class: 'wl-pin', title: ALWAYS.includes(item.ws) ? 'Always in the bar' : 'Show this workspace in the bar' }, inBar, 'in bar'));
 }
 
 function renderLauncher(keepFilter = true) {

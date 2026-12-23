@@ -241,7 +241,8 @@ embeddyn lab [PROJECT_FILE] [OPTIONS]          # the same
 | Option | Default | Description |
 |---|---|---|
 | `--host` | `127.0.0.1` | Interface to bind (keep it local: the API runs simulators). |
-| `--port` | `8710` |  |
+| `--port` | `8710`, or the next free port when another Lab runs there | With a port given, the Lab does not start when it is taken |
+| `--name` | `Lab`, `Lab 2`, … | What this Lab is called in its windows, to tell several apart. Also `EMBEDDYN_LAB_NAME` |
 | `--open` | `False` | Open the Lab in the default browser. |
 | `--allow-remote` | `False` | Allow a non-loopback `--host` (a server or container); needs a token. |
 | `--token` | `$EMBEDDYN_LAB_TOKEN` | Access token every request must carry (generated with `--allow-remote` when none is given). |

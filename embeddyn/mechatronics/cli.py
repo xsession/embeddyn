@@ -411,7 +411,11 @@ def replay(
 def gui_command(
     project_file: Optional[Path] = typer.Argument(None, dir_okay=False, help="Project to open at start."),
     host: str = typer.Option("127.0.0.1", "--host", help="Interface to bind (keep it local: the API runs simulators)."),
-    port: int = typer.Option(8710, "--port"),
+    port: Optional[int] = typer.Option(None, "--port", help="Port to listen on. Without it: 8710, or the next free port "
+                                                             "when another Lab already runs there."),
+    name: Optional[str] = typer.Option(None, "--name", envvar="EMBEDDYN_LAB_NAME",
+                                       help="What this Lab is called in its windows, to tell several apart "
+                                            "(default: Lab, Lab 2, Lab 3 …)."),
     open_browser: bool = typer.Option(False, "--open", help="Open the Lab in the default browser."),
     allow_remote: bool = typer.Option(False, "--allow-remote",
                                       help="Allow a non-loopback --host (a server or container); needs a token."),
@@ -439,7 +443,21 @@ def gui_command(
             token_file.touch(mode=0o600)
             token_file.write_text(token + "\n", encoding="utf-8")
         typer.echo(f"access token: {token}" + (f"  (kept in {token_file})" if token_file else ""))
-    server = serve(project_file.resolve() if project_file else None, host, port, token=token)
+    from .gui import instances
+    if port is None:                                    # several Labs side by side: each takes a port of its own
+        port = instances.free_port(host)
+        if port != instances.DEFAULT_PORT:
+            typer.echo(f"port {instances.DEFAULT_PORT} is taken (another Lab?): this one uses {port or 'a free port'}")
+    try:
+        server = serve(project_file.resolve() if project_file else None, host, port, token=token, name=name)
+    except OSError as error:
+        there = next((card for card in instances.running() if card["port"] == port), None)
+        raise typer.BadParameter(f"port {port} is in use" + (f" by the Lab \"{there['name']}\" (process {there['pid']})" if there else f" ({error})")
+                                 + ": leave --port out and the Lab takes a free one", param_hint="--port") from error
+    me = server.lab_state.instance
+    if me.number > 1:
+        typer.echo(f"this Lab is \"{me.name}\"; also running: "
+                   + ", ".join(f"\"{o['name']}\" on port {o['port']}" for o in me.info()["others"]))
     shown = "127.0.0.1" if host in {"0.0.0.0", "::"} else host
     url = f"http://{shown}:{server.server_address[1]}/" + (f"?token={token}" if token else "")
     if project_file:

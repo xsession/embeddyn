@@ -121,6 +121,7 @@ class LabState:
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
         self.service_log: list[str] = []             # automatic workspace-service starts (the desktop app)
         self._services_started = False
+        self.instance: Any = None                    # this Lab among the Labs that run (instances.py)
 
     @property
     def live_circuit(self) -> Any:
@@ -268,6 +269,8 @@ class LabState:
         return self.history.listing()
 
     def stop_all(self) -> None:
+        if self.instance is not None:
+            self.instance.close()
         for session in self.sessions.values():
             session.stop()
         for session in self.sessions.values():
@@ -351,9 +354,15 @@ def make_handler(state: LabState):
                 return True
             for item in self.headers.get("Cookie", "").split(";"):
                 name, _, value = item.strip().partition("=")
-                if name == COOKIE and hmac.compare_digest(value, token):
+                if name in (self._cookie(), COOKIE) and hmac.compare_digest(value, token):   # COOKIE: set before the name had the port
                     return True
             return False
+
+        def _cookie(self) -> str:
+            """The cookie's name carries the port the browser uses: cookies are shared by every port of a host, and
+            two Labs side by side, each with a token of its own, must not overwrite each other's."""
+            port = self.headers.get("Host", "").rpartition(":")[2]
+            return f"{COOKIE}_{port}" if port.isdigit() else COOKIE
 
         def _discard_body(self) -> None:
             try:
@@ -375,7 +384,7 @@ def make_handler(state: LabState):
                 target = url.path + (f"?{urlencode(query)}" if query else "")
                 return self._send(303, b"", "text/plain", {
                     "Location": target or "/",
-                    "Set-Cookie": f"{COOKIE}={state.token}; Path=/; HttpOnly; SameSite=Strict"})
+                    "Set-Cookie": f"{self._cookie()}={state.token}; Path=/; HttpOnly; SameSite=Strict"})
             if self.command == "GET" and not url.path.startswith("/api/"):
                 return self._send(401, LOGIN_PAGE, "text/html; charset=utf-8")
             self._json({"error": "this Lab needs its access token (open it as /?token=...)"}, 401)
@@ -589,6 +598,8 @@ def make_handler(state: LabState):
                     return self._send(200, picture.read_bytes(), mimetypes.guess_type(picture)[0] or "image/jpeg")
                 if url.path == "/api/stream":
                     return self._stream(state.session(query.get("session", "")), int(query.get("from", 0)))
+                if url.path == "/api/instance":             # this Lab and the others that run (instances.py)
+                    return self._json(state.instance.info() if state.instance else {"name": "Lab", "number": 1, "others": []})
                 if url.path == "/api/state":
                     return self._json({"examples": _examples(), "designs": _designs(), "libraries": _library_list(), "parts": part_library(), "cwd": os.getcwd(),
                                        "startup": str(state.startup) if state.startup else None,
@@ -1314,6 +1325,12 @@ def make_handler(state: LabState):
             from . import builder
             return builder.from_catalog(dict(body["component"]))
 
+        def _post_instance_project(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The page says which project it has open, for the other Labs' list."""
+            if state.instance is not None:
+                state.instance.set_project(str(body.get("project") or ""))
+            return {"ok": True}
+
         def _post_open(self, body: dict[str, Any]) -> dict[str, Any]:
             path = Path(str(body["path"])).expanduser()
             if not path.is_absolute():
@@ -1974,7 +1991,7 @@ def autostart_enabled() -> bool:
 
 
 def serve(project: Path | None = None, host: str = "127.0.0.1", port: int = 8710,
-          token: str | None = None) -> ThreadingHTTPServer:
+          token: str | None = None, name: str | None = None) -> ThreadingHTTPServer:
     """Create the server (not yet serving). `serve_forever()` runs it. With `token` every request must carry it
     (see ``_authorized``): give one whenever the Lab listens beyond localhost."""
     from . import labsettings
@@ -1986,4 +2003,6 @@ def serve(project: Path | None = None, host: str = "127.0.0.1", port: int = 8710
     state.token = token or None
     server = LabServer((host, port), make_handler(state))
     server.lab_state = state                     # type: ignore[attr-defined]
+    from . import instances
+    state.instance = instances.Instance(server.server_address[1], host, name, project).register()
     return server

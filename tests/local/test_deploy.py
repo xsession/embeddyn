@@ -62,9 +62,11 @@ def test_opening_with_the_token_sets_a_cookie(lab):
     status, headers, _ = _get(lab + "/?token=s3cret&x=1")
     assert status == 303 and headers["Location"] == "/?x=1"
     cookie = headers["Set-Cookie"]
-    assert cookie.startswith("embeddyn_lab=s3cret;") and "HttpOnly" in cookie and "SameSite=Strict" in cookie
-    assert _get(lab + "/api/state", {"Cookie": "other=1; embeddyn_lab=s3cret"})[0] == 200
-    assert _get(lab + "/", {"Cookie": "embeddyn_lab=s3cret"})[0] == 200
+    name = "embeddyn_lab_" + lab.rsplit(":", 1)[1]                      # per port: two Labs side by side keep their own
+    assert cookie.startswith(f"{name}=s3cret;") and "HttpOnly" in cookie and "SameSite=Strict" in cookie
+    assert _get(lab + "/api/state", {"Cookie": f"other=1; {name}=s3cret"})[0] == 200
+    assert _get(lab + "/", {"Cookie": f"{name}=s3cret"})[0] == 200
+    assert _get(lab + "/api/state", {"Cookie": "embeddyn_lab_1=s3cret"})[0] == 401      # another Lab's cookie
 
 
 def test_the_lab_refuses_a_public_bind_without_allow_remote():

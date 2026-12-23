@@ -14,8 +14,7 @@
 .workspace.active { display: block; }
 .ws-title { color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; white-space: nowrap;
   padding: 0 8px; border-left: 1px solid var(--line); }
-body:not([data-workspace="design"]) #toolbar .run,
-body:not([data-workspace="design"]) #window-picker { opacity: .55; }
+body:not([data-workspace="design"]) #toolbar .run { opacity: .55; }
 
 #statusbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--status-h); background: var(--chrome);
   border-top: 1px solid var(--line); display: flex; align-items: center; font: 11px/1 var(--mono); color: var(--muted); z-index: 20; }
@@ -731,3 +730,53 @@ kbd { font: 10px var(--mono); padding: 0 4px; border: 1px solid var(--line); bor
 @media (max-width: 800px) { .hv-main { grid-template-columns: 1fr; } .hv-nav { display: none; } .sr-list li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 @media (max-width: 1280px) { #btn-search kbd { display: none; } }
 @media (max-width: 1080px) { #btn-search { font-size: 0; gap: 0; } }
+
+/* -- windows.js: a workspace in a window of its own, and which Lab a window belongs to --------------------------- */
+.lab-chip { margin-left: 14px; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 11px; white-space: nowrap; color: var(--muted); flex-shrink: 0; }
+.lab-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--lab-color, var(--accent)); }
+.lab-chip b { color: var(--text, inherit); font-weight: 600; }
+.lab-chip small { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+body:not(.lab-several):not([data-lab-detached]) .lab-chip { display: none; }      /* one Lab, one window: nothing to tell apart */
+body.lab-several #toolbar, body[data-lab-detached] #toolbar { box-shadow: inset 0 2px 0 var(--lab-color, var(--accent)); }
+body.lab-several .lab-chip, body[data-lab-detached] .lab-chip { border-color: var(--lab-color, var(--line)); }
+body.lab-several #statusbar .sb-item:last-child, body[data-lab-detached] #statusbar .sb-item:last-child { color: var(--lab-color, inherit); }
+#btn-detach { display: inline-flex; align-items: center; height: 22px; padding: 0 5px; border: 0; background: transparent; color: var(--muted); }
+#btn-detach:hover, #btn-detach[aria-pressed="true"] { color: var(--accent); }
+body[data-lab-window] #btn-detach, body[data-lab-window] .lab-chip { display: none; }
+#activity button.act-away { position: relative; opacity: .55; }
+#activity button.act-away::after { content: "⧉"; position: absolute; right: 3px; bottom: 1px; font-size: 10px; line-height: 1; color: var(--accent); }
+#ws-away { position: absolute; inset: 0; z-index: 25; display: grid; place-items: center; background: var(--bg, #14171b); }
+#ws-away.hidden { display: none; }
+.ws-away-box { max-width: 460px; padding: 22px 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); text-align: center; }
+.ws-away-box b { font-size: 14px; }
+.ws-away-box p { margin: 8px 0 14px; color: var(--muted); }
+.ws-away-box div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+body[data-lab-detached] #activity, body[data-lab-detached] #window-picker, body[data-lab-detached] #btn-search { display: none; }
+body[data-lab-detached] #workspaces { left: 0; }
+body[data-lab-detached]:not([data-lab-detached="design"]) #toolbar .project, body[data-lab-detached]:not([data-lab-detached="design"]) #toolbar .run,
+body[data-lab-detached]:not([data-lab-detached="design"]) #toolbar .status { display: none; }
+#window-menu-lab hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+#window-menu-lab .menu-head { padding: 3px 10px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+#window-menu-lab .menu-row { display: flex; }
+#window-menu-lab .menu-row button:first-child { flex: 1; }
+#window-menu-lab .menu-row button:last-child { width: auto; color: var(--muted); }
+#window-menu-lab .menu-lab { display: flex; align-items: center; gap: 7px; padding: 4px 10px; color: inherit; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#window-menu-lab a.menu-lab:hover { background: #ffffff12; }
+#window-menu-lab .menu-lab i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+#window-menu-lab .menu-lab span, #window-menu-lab .menu-note { color: var(--muted); }
+#window-menu-lab .menu-note { padding: 3px 10px 6px; font-size: 11px; white-space: normal; }
+.wl-detach { width: 30px; height: auto; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--muted); }
+.wl-detach:hover { color: var(--accent); background: #ffffff0d; }
+#window-menu-lab { display: grid; gap: 4px; min-width: 250px; max-width: 340px; }
+#window-menu-lab button { text-align: left; }
+@media (max-width: 1260px) {                                   /* a narrow window: the Lab's dot and name are enough */
+  .lab-chip { margin-left: 8px; padding: 0 6px; }
+  .lab-chip span { display: none; }
+}
+/* the project's name gives way before the Run buttons do (its full text is in the tooltip and the window's title) */
+@media (max-width: 1260px) { .project-name { max-width: 180px; } }
+@media (max-width: 1100px) { .project-name { max-width: 80px; } }
+body[data-lab-detached] #toolbar .run { display: none; }         /* a run is started in the Lab window: it must not end with a closed window */
+#ws-stale { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 24; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px);
+  padding: 5px 6px 5px 12px; border: 1px solid var(--accent); border-radius: 5px; background: var(--panel); box-shadow: 0 6px 20px #0008; font-size: 12px; }
+#ws-stale.hidden { display: none; }

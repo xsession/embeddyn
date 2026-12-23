@@ -1,6 +1,6 @@
 // embeddyn Lab: application shell (toolbar, library, run control, streaming, timeline).
 import { pullApart } from './clusters.js';
-import { api, data, emit, GLYPHS, KIND_COLORS, DOMAIN_COLORS, log, on, showModal, state, toast, windowView } from './store.js';
+import { api, data, emit, GLYPHS, KIND_COLORS, DOMAIN_COLORS, detachedWs, emitLocal, log, on, secondary, showModal, state, toast, windowView } from './store.js';
 import { nodeSize, fit, render as renderSchematic, setShowValues, showNode, updateValues } from './schematic.js';
 import { rebuild as rebuildInstruments, redrawAll, reveal } from './instruments.js';
 import { render as renderInspector, updateNow } from './inspector.js';
@@ -465,12 +465,16 @@ function bind() {
     if ((!windowView || windowView === 'schematic') && (e.ctrlKey || e.metaKey) && e.key === 's') {
       e.preventDefault(); if (state.graph) save(false);
     }
-    if (!windowView && e.key === 'F8') { e.preventDefault(); $('btn-validate').click(); }
-    if (!windowView && e.key === 'F5') { e.preventDefault(); if (!$('btn-run').disabled) run(); }
+    if (!secondary && e.key === 'F8') { e.preventDefault(); $('btn-validate').click(); }
+    if (!secondary && e.key === 'F5') { e.preventDefault(); if (!$('btn-run').disabled) run(); }
     if (e.key === 'Escape') $('modal').classList.add('hidden');
   });
-  if (!windowView) {
+  if (!secondary) {
     bindWindowMenu();
+    on('collect-windows', () => {                     // "Collect all windows here" (windows.js)
+      for (const popup of popouts.values()) if (!popup.closed) popup.close();
+      popouts.clear();
+    });
     window.addEventListener('hashchange', () => {
       const path = new URLSearchParams(location.hash.slice(1)).get('open');
       if (path && path !== state.graph?.path) openPath(path);
@@ -561,6 +565,10 @@ async function init() {
     list.appendChild(item);
   }
   if (!info.renode) log('RENODE_BIN is not set: Renode parts need it (or tick "mock hardware").', 'warn');
+  if (detachedWs) {                 // a workspace in its own window works on the project its Lab window has open
+    if (state.graph) { renderProjectTitle(); emitLocal('graph-changed'); emitLocal('graph-loaded'); }
+    return;
+  }
   const hash = new URLSearchParams(location.hash.slice(1));
   const startup = hash.get('open') || info.startup || localStorage.getItem('embeddyn-lab-last');
   if (startup) {

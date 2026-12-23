@@ -1,7 +1,7 @@
 // embeddyn Lab: the Studio workspaces (Monitor, RF / EMC, Firmware RE, Emulation, Catalog, Logs, Settings) and the
 // workspace shell (activity bar, status bar). The workspace code comes from the Local Studio (embeddyn.local); its API
 // is served by the Lab under /api/studio (see gui/studio.py).
-import { formatValue, state as lab, toast } from './store.js';
+import { detachedWs, formatValue, state as lab, toast } from './store.js';
 import * as monitor from './monitor.js';
 import * as watch from './watch.js';
 import { sc as scan } from './scan.js';
@@ -1411,12 +1411,17 @@ async function downloadBundledAsset(name) {
 // -- workspace shell ------------------------------------------------------------------------------------------------
 const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'pins', 'logs', 'settings', 'hdl', 'harness', 'probe', 'loader', 'mechanical', 'states', 'uidesign', 'leds', 'control', 'bench', 'sdr'];
 
+let fixed = null;                    // in a workspace's own window: the workspace it shows
 export function showWorkspace(name) {
   if (!WORKSPACES.includes(name)) name = 'design';
+  if (fixed && name !== fixed) {       // another workspace is asked for: it opens in the Lab window this one belongs to
+    try { window.opener?.embeddynLab?.windows?.show(name); } catch { /* the Lab window is gone */ }
+    return;
+  }
   $$('#activity [data-ws]').forEach((button) => button.classList.toggle('active', button.dataset.ws === name));
   $$('.workspace').forEach((panel) => panel.classList.toggle('active', panel.id === `ws-${name}`));
   document.body.dataset.workspace = name;
-  localStorage.setItem('embeddynLabWorkspace', name);
+  if (!detachedWs) localStorage.setItem('embeddynLabWorkspace', name);
   const title = ($(`#activity [data-ws="${name}"]`)?.title || '').replace(/ \(Alt\+\d\)$/, '');
   $('#ws-title').textContent = title.split(':')[0];
   $('#sb-ws').textContent = title;
@@ -1636,7 +1641,8 @@ function bootstrap() {
       renderRFConstruction();
     }
   });
-  showWorkspace(new URLSearchParams(location.search).get('ws') || localStorage.getItem('embeddynLabWorkspace') || 'design');
+  showWorkspace(detachedWs || new URLSearchParams(location.search).get('detach') || new URLSearchParams(location.search).get('ws') || localStorage.getItem('embeddynLabWorkspace') || 'design');
+  if (detachedWs && WORKSPACES.includes(detachedWs)) fixed = detachedWs;
   setTimeout(ensureStudio, 400);                    // the status bar's tool and catalog state
 }
 
