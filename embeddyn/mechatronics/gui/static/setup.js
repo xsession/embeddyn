@@ -6,7 +6,8 @@
 //   setupNote(status, what)        the sentence for the Setup box, in place of "run this, then Check again"
 //   following(name, onStatus)      while a start runs (it may take minutes): the status every 1.5 s, so the step and
 //                                  the output are seen to move; returns the function that ends it
-//   autoStart(workspace, ready, start)   opening the workspace starts its tool, unless the user stopped it here
+//   autoStart(workspace, {status, busy, start, refresh})   opening the workspace starts its tool (see there)
+//   startable(status)              whether Start can lead anywhere
 import { api } from './store.js';
 
 export function setupText(status) {
@@ -26,7 +27,7 @@ export function setupNote(status, { toolchain = 'Node 20 or newer', manual = '' 
   const lacksToolchain = missing.some((m) => /^(node|python|cargo)/.test(m));
   if (lacksToolchain) return `<p class="note"><span class="danger-text">${esc(toolchain)} is not installed on this computer</span>, and the Lab does not install that. Install it, then press <b>Check again</b>: the rest the Lab does itself.</p>`;
   if (status.auto_setup === false) return `<p class="note">Setting up by itself is switched off (Settings › Running). ${manual ? `By hand: <code>${esc(manual)}</code>, then <b>Check again</b>.` : ''}</p>`;
-  return `<p class="note">Not ready yet${missing.length ? ` (${esc(missing.join(', '))})` : ''}. Press <b>Start</b>: the Lab fetches, installs and builds what is missing, then starts it. The first time takes a few minutes.</p>`;
+  return `<p class="note">Not ready yet${missing.length ? ` (${esc(missing.join(', '))})` : ''}. Press <b>Start</b>: the Lab fetches, installs and builds what is missing, then starts it. The first time takes a few minutes. If that cannot be done on this computer, the message says what is missing${manual ? `; by hand it is <code>${esc(manual)}</code>` : ''}.</p>`;
 }
 
 export function following(name, onStatus, every = 1500) {
@@ -37,19 +38,46 @@ export function following(name, onStatus, every = 1500) {
   return () => { over = true; clearInterval(timer); };
 }
 
-const stopped = new Set();                 // tools the user stopped in this page: those stay stopped
-export const userStopped = (workspace, value = true) => { if (value) stopped.add(workspace); else stopped.delete(workspace); };
+// Tools the user stopped stay stopped: also after a reload and in another window of this Lab, so it is kept in the
+// browser's storage (per address, so two Labs do not share it).
+const KEY = 'embeddynLabStopped';
+const stoppedNow = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { return new Set(); } };
+export const userStopped = (workspace, value = true) => {
+  const all = stoppedNow();
+  if (value) all.add(workspace); else all.delete(workspace);
+  try { localStorage.setItem(KEY, JSON.stringify([...all])); } catch { /* private mode: then for this page only */ }
+};
 
-/** Opening a workspace starts its tool. `ready()` says whether a start makes sense now (known status, not running,
- *  not busy); a tool the user stopped by hand is left alone until Start is pressed. */
-export function autoStart(workspace, ready, start) {
-  const tried = { at: 0 };
+/** Whether pressing Start can lead anywhere: not when a toolchain is missing (the Lab does not install Node or
+ *  Python), and not when setting up is switched off and something is still to be set up. */
+export function startable(status) {
+  if (!status) return false;
+  const missing = status.missing || [];
+  if (missing.some((m) => /^(node|python|a pyontrust)/.test(m))) return false;
+  return !(status.auto_setup === false && (status.available === false || missing.length > 0));
+}
+
+/** Opening a workspace starts its tool, unless: it runs or is being set up already, the user stopped it, starting
+ *  cannot work (startable), or the Lab was told not to start tools by itself (Settings › Running, --no-services).
+ *  It is tried once: a tool that cannot start says why in its panel, and is not started again with the same error at
+ *  every visit; after it has run, a later visit may start it again.
+ *  While a set-up runs that someone else began (the Lab's own start), the panel is refreshed so the step is seen. */
+export function autoStart(workspace, { status, busy, start, refresh }) {
+  let tried = false;
   document.addEventListener('workspace', (event) => {
     if (event.detail !== workspace) return;
     setTimeout(() => {                       // after the panel's own refresh has the status
-      if (stopped.has(workspace) || !ready() || Date.now() - tried.at < 60000) return;
-      tried.at = Date.now();
+      const now = status();
+      if (!now) return;
+      if (now.running) { tried = false; return; }
+      if (now.setup || now.starting || busy()) return;
+      if (tried || now.auto_start === false || stoppedNow().has(workspace) || !startable(now)) return;
+      tried = true;
       start();
     }, 700);
   });
+  setInterval(() => {
+    const now = status();
+    if (now?.setup && !busy() && !document.hidden && document.getElementById(`ws-${workspace === 'uidesign' ? 'ui' : workspace}`)?.classList.contains('active')) refresh();
+  }, 2000);
 }

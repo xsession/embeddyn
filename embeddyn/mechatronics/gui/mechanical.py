@@ -124,6 +124,7 @@ class Mechanical:
     """The designs folder, the headless CLI and at most one SolidCraft window."""
 
     def __init__(self, host: str = "127.0.0.1") -> None:
+        self._preparing = threading.Lock()               # one build of SolidCraft at a time
         self.host = host
         self.process: subprocess.Popen | None = None
         self.port: int | None = None
@@ -173,6 +174,10 @@ class Mechanical:
         provision = self._provision()
         if not provision.enabled():
             return bool(app() and cli())
+        with self._preparing:                                # the Lab's start and the Open button may both ask
+            return self._prepare(provision)
+
+    def _prepare(self, provision: Any) -> bool:
         path = home()
         if path is None and not os.environ.get("SOLIDCRAFT_HOME") and not (app() or cli()):
             provision.run("mechanical", "SolidCraft", provision.fetch_submodule("externals/solidcraft"), self.log)

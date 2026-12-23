@@ -9,7 +9,7 @@
 // (selectInHarness) - both ways without copies of the data.
 import { askSure } from './browse.js';
 import { api, emit, markDirty, on, state, themed, toast } from './store.js';
-import { autoStart, following, setupNote, setupText, userStopped } from './setup.js';
+import { autoStart, following, setupNote, setupText, startable, userStopped } from './setup.js';
 import { showWorkspace } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,7 +27,7 @@ let pendingSelect = '';     // a RouteCore entity to select once the frame has l
 function render() {
   const s = status;
   if (!s) return;
-  const blocked = (s.missing || []).some((m) => /^(node|python)/.test(m)) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
+  const blocked = !startable(s);
   const pill = $('harness-state');
   pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
@@ -400,7 +400,7 @@ function init() {
   $('harness-bom-body').addEventListener('click', onBomClick);
   $('harness-frame').addEventListener('load', () => { pendingSelect = ''; });
   document.addEventListener('workspace', (e) => { if (e.detail === 'harness') refresh(); });
-  autoStart('harness', () => status && !status.running && !busy && !(status.missing || []).some((m) => /^(node|python)/.test(m)), () => run('start'));
+  autoStart('harness', { status: () => status, busy: () => busy, start: () => run('start'), refresh });
   on('graph-loaded', () => { plan = null; bom = null; focus = ''; if (tab !== 'setup') { $('harness-connectors-body').textContent = ''; $('harness-bom-body').textContent = ''; } render(); });
   document.addEventListener('harness:open', (e) => openLabLink(e.detail));
   if ($('ws-harness').classList.contains('active')) refresh();

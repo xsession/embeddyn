@@ -34,7 +34,8 @@ function render() {
   $('mech-window').textContent = s.running ? `· ${s.design || 'empty design'}` : '';
   $('mech-new').disabled = busy || !usable;
   $('mech-add').disabled = busy || !usable;
-  $('mech-open').disabled = busy || s.running || !s.app || !s.display;
+  // without the program the button builds it first (the Lab does that itself), unless that is switched off or there is no source
+  $('mech-open').disabled = busy || s.running || !s.display || Boolean(s.setup) || (!s.app && (s.auto_setup === false || !s.path));
   $('mech-open').title = !s.display ? 'This computer shows no desktop to the Lab, so the SolidCraft window cannot open here'
     : 'Open the selected design in the SolidCraft window: model there, and run flow and heat studies in its Multiphysics workspace';
   $('mech-close').disabled = busy || !s.running;

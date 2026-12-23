@@ -2,7 +2,7 @@
 // registers, HDL generation, pin planner, simulation with waves, FPGA build flow) runs as a child process of the Lab
 // (gui/hdl.py) and shows here in a frame.
 import { api, labTheme, themed, toast } from './store.js';
-import { autoStart, following, setupNote, setupText, userStopped } from './setup.js';
+import { autoStart, following, setupNote, setupText, startable, userStopped } from './setup.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -18,7 +18,7 @@ const address = (s) => `${s.url}?theme=${labTheme()}&workspace=${encodeURICompon
 function render() {
   const s = status;
   if (!s) return;
-  const blocked = (s.missing || []).some((m) => /^(node|python)/.test(m)) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
+  const blocked = !startable(s);
   const pill = $('hdl-state');
   pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
@@ -129,7 +129,7 @@ function init() {
   $('hdl-emulate').onclick = emulate;
   $('hdl-open').onclick = () => status?.url && window.open(themed(status.url), '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === 'hdl') refresh(); });
-  autoStart('hdl', () => status && !status.running && !busy && !(status.missing || []).some((m) => m.startsWith('node')), () => run('start'));
+  autoStart('hdl', { status: () => status, busy: () => busy, start: () => run('start'), refresh });
   document.addEventListener('hdl:open', async (e) => {          // a link to one of the designer's projects
     chosen = e.detail.project;
     if (!status) await refresh();

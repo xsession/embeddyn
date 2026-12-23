@@ -126,7 +126,7 @@ class HdlDesigner:
                 "node": self._node, "missing": self._missing, "running": self.running(),
                 "url": self.url if self.running() else None, "data": str(data_dir()),
                 "suite": os.environ.get("OSS_CAD_SUITE_ROOT") or "", "log": self.log[-40:], "build": BUILD,
-                "setup": provision.state("hdl"), "auto_setup": provision.enabled()}
+                "setup": provision.state("hdl"), "auto_setup": provision.enabled(), "auto_start": provision.autostart()}
 
     def start(self, timeout: float = 45.0) -> dict[str, Any]:
         with self.lock:
@@ -143,10 +143,18 @@ class HdlDesigner:
             source = Path(__file__).resolve().parents[3] / "externals" / "openhdl-designer"
             ours = not os.environ.get("OPENHDL_DESIGNER_HOME") and (source / "pnpm-workspace.yaml").is_file()
             outdated = ours and path == provision.built("hdl").resolve() and provision.stale("hdl", source)
-            if ours and provision.enabled() and not any(p.startswith("node") for p in problems) and (any("build" in p for p in problems) or outdated):
+            unbuilt = any("build" in p for p in problems)
+            if (ours and provision.enabled() and not any(p.startswith("node") for p in problems) and (unbuilt or outdated)
+                    and not provision.failed_before("hdl", source)):
                 # not built yet, or built from an older source: the Lab builds it in a folder of its own
                 self._missing = problems or ["a build of the present source"]
-                provision.run("hdl", "OpenHDL Designer", provision.build_copy("hdl", source, "pnpm", node())[1], self.log)
+                try:
+                    provision.run("hdl", "OpenHDL Designer", provision.build_copy("hdl", source, "pnpm", node())[1], self.log)
+                except provision.SetupFailed as error:
+                    provision.note_failure("hdl", source)
+                    if unbuilt:
+                        raise
+                    self.log.append(f"[setup] OpenHDL Designer: could not be brought up to date ({error}); started as it was built before")
                 path = home() or path
                 problems = missing(path)
             self._missing = problems
@@ -164,7 +172,7 @@ class HdlDesigner:
                 emulator.setdefault("OPENHDL_PIN_CONFIGURATOR", str(folder))
             env = {**emulator, **os.environ, "OPENHDL_HOST": self.host, "OPENHDL_PORT": str(self.port), "OPENHDL_DATA": str(data),
                    "OPENHDL_WEB": str(path / PAGE.parent), "OPENHDL_LOG": "0"}
-            self.log = []
+            self.log = [line for line in self.log if line.startswith("[setup]")]      # what was set up stays readable
             self.process = subprocess.Popen(
                 [node() or "node", str(SERVER)], cwd=path, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, start_new_session=True)
@@ -214,6 +222,7 @@ class HdlDesigner:
             del self.log[:-400]
 
     def stop(self) -> bool:
+        provision.cancel("hdl")                    # a set-up that runs is called off: Stop means stop
         process = self.process
         self.process = None
         if process is None or process.poll() is not None:

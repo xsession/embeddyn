@@ -11,6 +11,12 @@ from embeddyn.mechatronics.gui import provision
 from embeddyn.mechatronics.gui.provision import Step
 
 
+@pytest.fixture(autouse=True)
+def setting_up_is_on(monkeypatch):
+    """The suite switches it off for every other test (conftest): here it is the subject."""
+    monkeypatch.setenv("EMBEDDYN_AUTO_SETUP", "1")
+
+
 def test_steps_run_in_order_with_their_output_in_the_log(tmp_path):
     log: list[str] = []
     said: list[str] = []
@@ -66,7 +72,7 @@ def test_a_tool_is_built_in_a_folder_of_the_labs_own(tmp_path, monkeypatch):
 
     assert provision.stale("demo", source)
     dest, steps = provision.build_copy("demo", source, "npm", str(node))
-    assert [step.title for step in steps] == ["copy its source", "install the packages", "build it", "note the build"]
+    assert [step.title for step in steps] == ["copy its source", "install the packages", "note the packages", "build it", "note the build"]
     log: list[str] = []
     provision.run("demo", "Demo", steps, log)
     assert (dest / "src" / "main.ts").read_text() == "1" and not (dest / "node_modules" / "x").exists()
@@ -78,6 +84,61 @@ def test_a_tool_is_built_in_a_folder_of_the_labs_own(tmp_path, monkeypatch):
     assert [step.title for step in provision.build_copy("demo", source, "npm", str(node))[1]] == ["copy its source", "build it", "note the build"]
     (source / "src" / "more.ts").write_text("2")
     assert provision.stale("demo", source)
+
+    # a file that left the source leaves the copy; what the build made stays
+    (dest / "dist").mkdir()
+    (dest / "dist" / "out.js").write_text("built")
+    (source / "src" / "main.ts").unlink()
+    provision.run("demo", "Demo", provision.build_copy("demo", source, "npm", str(node))[1], [])
+    assert not (dest / "src" / "main.ts").exists() and (dest / "src" / "more.ts").is_file()
+    assert (dest / "dist" / "out.js").is_file() and (dest / provision.STAMP).is_file()
+
+    # an install that was cut off leaves node_modules but no note: the packages are installed again
+    (dest / provision.INSTALLED).unlink()
+    assert "install the packages" in [step.title for step in provision.build_copy("demo", source, "npm", str(node))[1]]
+
+
+def test_a_submodules_git_file_is_not_copied_or_counted(tmp_path, monkeypatch):
+    monkeypatch.setenv("EMBEDDYN_TOOL_BUILDS", str(tmp_path / "builds"))
+    source = tmp_path / "gui"
+    source.mkdir()
+    (source / "package.json").write_text("{}")
+    before = provision.fingerprint(source)
+    (source / ".git").write_text("gitdir: ../../.git/modules/x")
+    assert provision.fingerprint(source) == before
+    node = tmp_path / "bin" / "node"
+    node.parent.mkdir()
+    for name in ("node", "npm"):
+        (node.parent / name).write_text("#!/bin/sh\nmkdir -p node_modules\n")
+        (node.parent / name).chmod(0o755)
+    dest, steps = provision.build_copy("demo", source, "npm", str(node))
+    provision.run("demo", "Demo", steps, [])
+    assert (dest / "package.json").is_file() and not (dest / ".git").exists()
+
+
+def test_windows_gets_the_launcher_it_can_start(tmp_path, monkeypatch):
+    folder = tmp_path / "nodejs"
+    folder.mkdir()
+    for name in ("node.exe", "npm", "npm.cmd"):
+        (folder / name).write_text("")
+    monkeypatch.setattr(provision.sys, "platform", "win32")
+    assert provision.beside(str(folder / "node.exe"), "npm").endswith("npm.cmd")
+    monkeypatch.setattr(provision.sys, "platform", "linux")
+    assert provision.beside(str(folder / "node.exe"), "npm").endswith("npm")
+
+
+def test_a_build_that_failed_is_not_tried_again_at_once(tmp_path):
+    source = tmp_path / "gui"
+    source.mkdir()
+    (source / "a.ts").write_text("1")
+    assert not provision.failed_before("demo", source)
+    provision.note_failure("demo", source)
+    assert provision.failed_before("demo", source)
+    (source / "b.ts").write_text("2")                                        # the source changed: worth another try
+    assert not provision.failed_before("demo", source)
+    provision.note_failure("demo", source)
+    provision.forget_failure("demo")                                         # "Check again"
+    assert not provision.failed_before("demo", source)
 
 
 def test_python_packages_are_added_without_moving_what_is_there():
@@ -91,6 +152,8 @@ def test_it_can_be_switched_off(monkeypatch):
     assert not provision.enabled()
     monkeypatch.delenv("EMBEDDYN_AUTO_SETUP")
     assert provision.enabled()
+    monkeypatch.setenv("EMBEDDYN_AUTOSTART_SERVICES", "0")
+    assert not provision.autostart()
 
 
 def test_a_gui_tool_that_is_not_built_builds_itself_on_start(tmp_path, monkeypatch):
@@ -123,3 +186,80 @@ def test_a_gui_tool_that_is_not_built_builds_itself_on_start(tmp_path, monkeypat
         tool.start()
     assert ran and "build it" in ran[0] and "copy its source" in ran[0]
     assert tool.home() == provision.built("probe").resolve() and tool.missing(tool.home()) == []
+
+
+def test_a_setup_can_be_called_off_and_takes_its_children_with_it(tmp_path):
+    """Stop, or the Lab closing: the step that runs ends (with what it started), the steps after it never begin."""
+    import threading
+    import time
+
+    log: list[str] = []
+    marker = tmp_path / "second-step-ran"
+    steps = [Step("wait", (sys.executable, "-c", "import time; print('started', flush=True); time.sleep(60)"), tmp_path),
+             Step("never", (sys.executable, "-c", f"open({str(marker)!r}, 'w').close()"), tmp_path)]
+    failure: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            provision.run("demo", "Demo", steps, log)
+        except provision.SetupFailed as error:
+            failure.append(error)
+
+    thread = threading.Thread(target=work)
+    began = time.time()
+    thread.start()
+    while "started" not in log and time.time() - began < 20:
+        time.sleep(0.05)
+    assert provision.cancel("demo") == ["demo"]
+    thread.join(20)
+    assert not thread.is_alive() and time.time() - began < 30
+    assert failure and "called off" in str(failure[0]) and not marker.exists()
+    assert provision.state("demo") is None and provision.cancel("demo") == []
+
+
+def test_the_log_is_for_a_person(tmp_path):
+    log: list[str] = []
+    provision.run("demo", "Demo", [Step("colour", (sys.executable, "-c", "print('\\x1b[32mgreen\\x1b[39m done')\nprint('two')"), tmp_path)], log)
+    assert "green done" in log and not any("\x1b" in line for line in log)
+    assert any(line.startswith("[setup] 1/1 colour: $ ") and "print(" not in line for line in log)     # no script in the log
+
+
+def test_a_submodule_that_is_not_there_is_fetched(tmp_path, monkeypatch):
+    """With real Git: a checkout whose tool folder is empty gets it by itself."""
+    import shutil
+    import subprocess
+
+    git = shutil.which("git")
+    if not git:
+        pytest.skip("no git here")
+    for number, (key, value) in enumerate({"protocol.file.allow": "always", "user.name": "t", "user.email": "t@example.org",
+                                           "init.defaultBranch": "main"}.items()):
+        monkeypatch.setenv(f"GIT_CONFIG_KEY_{number}", key)
+        monkeypatch.setenv(f"GIT_CONFIG_VALUE_{number}", value)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "4")
+
+    def run(*command: str, cwd: Path) -> None:
+        subprocess.run([git, *command], cwd=cwd, check=True, capture_output=True)
+
+    tool = tmp_path / "tool"
+    tool.mkdir()
+    run("init", "-q", cwd=tool)
+    (tool / "package.json").write_text("{}")
+    run("add", ".", cwd=tool)
+    run("commit", "-qm", "tool", cwd=tool)
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    run("init", "-q", cwd=upstream)
+    run("submodule", "add", "-q", str(tool), "externals/tool", cwd=upstream)
+    run("commit", "-qm", "with the tool", cwd=upstream)
+    checkout = tmp_path / "checkout"
+    run("clone", "-q", str(upstream), str(checkout), cwd=tmp_path)             # as a plain `git clone` leaves it
+    assert not (checkout / "externals" / "tool" / "package.json").exists()
+
+    monkeypatch.setattr(provision, "ROOT", checkout)
+    steps = provision.fetch_submodule("externals/tool")
+    assert [step.title for step in steps] == ["fetch tool"]
+    provision.run("demo", "Demo", steps, [])
+    assert (checkout / "externals" / "tool" / "package.json").is_file()
+    monkeypatch.setattr(provision, "ROOT", tmp_path / "no-checkout")
+    assert provision.fetch_submodule("externals/tool") == []                 # not a Git checkout: nothing to fetch with

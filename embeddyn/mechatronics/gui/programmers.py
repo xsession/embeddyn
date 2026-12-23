@@ -176,6 +176,8 @@ class Tool:
 
     def status(self, refresh: bool = False) -> dict[str, Any]:
         path = self.home()
+        if refresh:
+            provision.forget_failure(self.key)              # "Check again": what failed may be tried anew
         if refresh or self._missing is None:
             self._missing = self.missing(path)
             self._node = node_version()
@@ -190,7 +192,7 @@ class Tool:
                 "version": version, "node": self._node, "missing": self._missing, "running": self.running(),
                 "url": self.url if self.running() else None, "tool": self._tool or {"path": "", "version": ""},
                 "presets": list(self.presets), "log": self.log[-60:], "build": BUILD,
-                "setup": provision.state(self.key), "auto_setup": provision.enabled(),
+                "setup": provision.state(self.key), "auto_setup": provision.enabled(), "auto_start": provision.autostart(),
                 "home_variable": self.home_variable, "submodule": str(self.submodule)}
 
     def start(self, timeout: float = 30.0) -> dict[str, Any]:
@@ -206,11 +208,21 @@ class Tool:
                                         f"or set {self.home_variable}")
             problems = self.missing(path)
             ours = not os.environ.get(self.home_variable)   # a GUI the environment names is the user's to build
-            outdated = ours and path == provision.built(self.key).resolve() and provision.stale(self.key, self.source())
-            if ours and provision.enabled() and (any("build" in p for p in problems) or outdated):
+            source = self.source()
+            outdated = ours and path == provision.built(self.key).resolve() and provision.stale(self.key, source)
+            unbuilt = any("build" in p for p in problems)
+            if ours and provision.enabled() and (unbuilt or outdated) and not provision.failed_before(self.key, source):
                 # not built yet, or built from an older source: the Lab builds it, the user does not have to
                 self._missing, self._node, self._tool = problems or ["a build of the present source"], node_version(), self.executable()
-                provision.run(self.key, self.title, self.setup(path, problems), self.log)
+                try:
+                    provision.run(self.key, self.title, self.setup(path, problems), self.log)
+                except provision.SetupFailed as error:
+                    provision.note_failure(self.key, source)    # the same source would fail the same way: not again at once
+                    if unbuilt:
+                        raise
+                    # A build was there and worked; only bringing it up to date failed (no network, a source that
+                    # does not compile just now). The tool is started as it was, and the log says so.
+                    self.log.append(f"[setup] {self.title}: could not be brought up to date ({error}); started as it was built before")
                 path = self.home() or path
                 problems = self.missing(path)
             if provision.enabled() and not self._tried_tool and not self.executable()["path"]:
@@ -248,6 +260,7 @@ class Tool:
             del self.log[:-400]
 
     def stop(self) -> bool:
+        provision.cancel(self.key)                 # a set-up that runs is called off: Stop means stop
         process = self.process
         self.process = None
         if process is None or process.poll() is not None:
@@ -334,15 +347,15 @@ class FpgaLoaderCenter(Tool):
         gui = repo / "gui"
         suite = os.environ.get("OSS_CAD_SUITE_ROOT")
         fixed = [os.environ.get("OPENFPGALOADER_EXECUTABLE"), str(gui / "runtime" / "openFPGALoader"),
-                 str(provision.built("openFPGALoader-bin") / "openFPGALoader"),          # the Lab's own build of it
                  str(repo / "build" / "openFPGALoader"), str(repo / "build" / "src" / "openFPGALoader"),
                  str(Path(suite) / "bin" / "openFPGALoader") if suite else None, shutil.which("openFPGALoader")]
         candidates = [value for value in fixed if value]
+        own = str(provision.built("openFPGALoader-bin") / "openFPGALoader")    # the Lab's own build: the last resort
         # Nested cmake build trees (out/build/<preset>/…), like the server's own search.
         for tree in (repo / "build", repo / "out" / "build"):
             if tree.is_dir():
                 candidates.extend(str(child / "openFPGALoader") for child in sorted(tree.iterdir()) if child.is_dir())
-        return candidates
+        return [*candidates, own]
 
     def tool_setup(self) -> list[provision.Step]:
         """openFPGALoader itself, built from the submodule with CMake into the Lab's build folder. It needs a C++
@@ -352,7 +365,10 @@ class FpgaLoaderCenter(Tool):
         if not cmake or not (repo / "CMakeLists.txt").is_file():
             return []
         out = provision.built("openFPGALoader-bin")
-        out.mkdir(parents=True, exist_ok=True)
+        try:
+            out.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return []                                       # nowhere to build it: the GUI starts without the program
         jobs = str(max(1, (os.cpu_count() or 2) - 1))
         return [provision.Step("configure openFPGALoader", (cmake, "-S", str(repo), "-B", str(out), "-DCMAKE_BUILD_TYPE=Release"), repo, optional=True),
                 provision.Step("build openFPGALoader", (cmake, "--build", str(out), "--parallel", jobs), repo, optional=True)]

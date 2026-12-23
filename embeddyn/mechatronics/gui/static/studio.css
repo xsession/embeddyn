@@ -48,6 +48,8 @@ body[data-lab-window] #workspaces { left: 0; bottom: 0; }
 /* a narrow window: the tools of a workspace wrap to a second line, none is pushed out of sight (Start, Stop) */
 .ws-toolbar { height: auto; flex-wrap: wrap; row-gap: 3px; padding-block: 3px; }
 .ws-toolbar > * { flex-shrink: 0; }
+/* RF: its pages are placed under a toolbar of one line (inset: 31px), so there the line scrolls instead of wrapping */
+#ws-rf .ws-toolbar { height: 30px; flex-wrap: nowrap; padding-block: 0; overflow-x: auto; overflow-y: hidden; }
 .ws-toolbar .spacer { flex: 1; }
 .ws-toolbar input[type=search] { width: 280px; }
 .ws-toolbar input[type=file] { max-width: 200px; font-size: 11px; }

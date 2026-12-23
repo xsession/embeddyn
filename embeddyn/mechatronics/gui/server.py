@@ -223,11 +223,14 @@ class LabState:
                 return
             self._service_note(f"{name}: started{(' at ' + status['url']) if status.get('url') else ''}")
 
-        for name, service in services.items():
-            threading.Thread(target=launch, args=(name, service), name=f"{name}-autostart", daemon=True).start()
+        starting = [threading.Thread(target=launch, args=(name, service), name=f"{name}-autostart", daemon=True)
+                    for name, service in services.items()]
+        for thread in starting:
+            thread.start()
 
-    def latest_session(self) -> RunSession | None:
         def build_cad() -> None:                       # no service to start, but its programs are built if they are not
+            for thread in starting:                    # last: a cold Rust build takes long, and set-ups go one at a time
+                thread.join()
             try:
                 from .mechanical import Mechanical
                 with self.lock:
@@ -240,6 +243,7 @@ class LabState:
 
         threading.Thread(target=build_cad, name="mechanical-setup", daemon=True).start()
 
+    def latest_session(self) -> RunSession | None:
         runs = [s for s in list(self.sessions.values()) if isinstance(s, RunSession)]
         return runs[-1] if runs else None
 
@@ -269,6 +273,8 @@ class LabState:
         return self.history.listing()
 
     def stop_all(self) -> None:
+        from . import provision
+        provision.cancel()                               # a build that runs must not outlive the Lab
         if self.instance is not None:
             self.instance.close()
         for session in self.sessions.values():

@@ -5,7 +5,7 @@ Measure and test the real board, and put the measurement beside the emulated run
 | | |
 |---|---|
 | **Open it** | the **Bench** button of the activity bar (no keyboard shortcut) |
-| **Needs** | the `externals/pyontrust` submodule (`git submodule update --init --depth 1 externals/pyontrust`) and its Python packages (`pip install -e '.[bench]'`). It starts with Flask and NumPy. Real instruments need their makers' drivers |
+| **Needs** | the `externals/pyontrust` submodule (`git submodule update --init --depth 1 externals/pyontrust`) and its Python packages. The Lab fetches the submodule and installs Flask and NumPy itself when they are missing, and the bench installs the packages of its tools (OpenCV, pandas, python-can) at its first start; by hand: `pip install -e '.[bench]'`. Real instruments need their makers' drivers |
 | **Works on** | profiles, benches, diagrams and results in `bench` of embeddyn's data folder (`EMBEDDYN_BENCH_DIR`). **To Runs…** writes into the run history of the open project |
 
 This tab is a frame around another program: the test bench, [pyontrust](../tools/pyontrust.md). The Lab starts it
@@ -28,10 +28,13 @@ You need no instrument for this. The example project is `examples/mechatronics/d
 
 1. Start the Lab on it, `embeddyn lab examples/mechatronics/dc-motor.yaml`, and run it once, so there is an
    emulated run to compare with.
-2. Click **Bench**. The pill says `running`. If it says `stopped`, press **▶ Start**. With `setup needed` or
-   `not found`, the **Setup** group on the left says what to fetch or install.
-3. The frame opens on the bench's HIL Dashboard. That page touches no hardware. Run the example profile
-   `sleep_current` there: it uses a simulated meter.
+2. Click **Bench**. It starts by itself and the pill says `running`. At the very first start the pill says
+   `setting up…` or `installing packages…` for a minute or two: the Lab and the bench install what is missing.
+   The list **From the bench to a comparison** at the top left ticks each step you have done and says what to do next.
+3. The frame opens on the bench's HIL Dashboard. That page touches no hardware. Click the **Test profile** field,
+   choose `sleep_current` (the line under the field says what a profile does: its steps, their time, and that this
+   one uses a simulated meter) and press **▶ Start run**. The trace, the steps and the result with each limit fill in
+   as the run goes.
 4. The result appears on the left under **Measurements**, with its date, its length and the word `simulated`.
    Press **To Runs…** beside it.
 5. A dialog lists the measured columns. Give each one the name of the project's signal it is to be compared with,
@@ -42,17 +45,19 @@ You need no instrument for this. The example project is `examples/mechatronics/d
 
 A simulated current is not your motor's current, of course. The steps are the same with a real meter.
 
-To bring in a file from another instrument, press **From a CSV file…**. The time must be in the first column.
+The bench's own oscilloscope page (**Waveforms**) has **Save CSV**, which writes such a file. To bring in a file
+from that or from another instrument, press **From a CSV file…**. The time must be in the first column.
 Comma, semicolon or tab, and decimal commas, are understood.
 
 ## What is on the screen
 
 | Control | What it does |
 |---|---|
+| **From the bench to a comparison** | the five steps (set up, start the bench, measure, bring it into Runs, compare); done ones are ticked, the next one says what to do. *Compare* is ticked when a measured run has been compared with an emulated one in Runs |
 | **Measurements** | the bench's results, the newest first, each with its verdict when the test had limits |
 | **To Runs…** | puts that measurement into the run history of the open project |
 | **From a CSV file…** | does the same for a CSV from an oscilloscope, a logger or the plotter |
-| **Setup** | the Source, the Python, the Results folder and the Modules that are missing or optional |
+| **Setup** | folded to one line when all is well; open it for the Source, the Python, the Results folder and the Modules that are missing or optional |
 | **Check again** | looks for pyontrust and its Python packages again |
 | **▶ Start**, **■ Stop** | start and stop the test bench. Stop cuts off a test that runs |
 | **⟳**, **⧉ Window** | reload its page, or open it in a browser window of its own |

@@ -3,7 +3,7 @@
 // run history under the names of the project's signals, where it is compared with the emulated runs (runs.js).
 import { api, emit, showModal, state as lab, themed, toast, on } from './store.js';
 import { showWorkspace } from './studio.js';
-import { autoStart, setupNote, setupText, userStopped } from './setup.js';
+import { autoStart, following, setupNote, setupText, startable, userStopped } from './setup.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, attrs = {}, ...children) => {
@@ -12,7 +12,7 @@ const h = (tag, attrs = {}, ...children) => {
   node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 };
-let status = null, acting = false, busy = false, brought = false, compared = false;
+let status = null, acting = false, busy = false, brought = false, compared = false, project = '';
 // What the bench holds, by what one wants to do. The last entry is the optional Python module the tool needs.
 const TOOLS = [
   ['Measure and test', [
@@ -39,7 +39,7 @@ function render() {
   if (!s) return;
   busy = acting || s.starting;
   // only a missing Python blocks a start: what else is missing the Lab fetches and installs when it starts
-  const blocked = (s.missing || []).some((m) => m.startsWith('python')) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
+  const blocked = !startable(s);
   const installing = busy && (s.log || []).some((line) => line.startsWith('[deps] installing')) && !(s.log || []).some((line) => /^\[deps\] (installed|could not)/.test(line));
   $('tb-state').textContent = setupText(s) || (installing ? 'installing packages…' : busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   $('tb-state').className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
@@ -74,6 +74,9 @@ function render() {
     (m.verdict || m.error) && h('span', { class: `pill ${m.verdict === 'PASS' && !m.error ? 'ok' : 'err'}` }, m.error ? 'error' : m.verdict)),
     h('td', {}, h('button', { title: 'Put it into the run history of the open project', onclick: () => bring({ id: m.id }) }, 'To Runs…')))))
     : h('p', { class: 'note', style: 'padding: 0 8px' }, 'None yet. Run a profile on the HIL Dashboard.'));
+  // Another project has a path of its own: what was brought and compared belongs to the one before.
+  const open = lab.graph?.path || lab.graph?.name || '';
+  if (open !== project) { project = open; brought = compared = false; }
   // The path: every step with what to do, the one that is next marked.
   const steps = [
     ['Set up', blocked ? 'Something is missing: open Setup below' : 'pyontrust and its Python modules are there', !blocked],
@@ -95,7 +98,10 @@ async function act(action) {
   acting = true;
   userStopped('bench', action === 'stop');
   render();
+  // a start may first install packages, for minutes: the step and the output are shown as they go
+  const followed = action === 'start' ? following('bench', (now) => { if (acting) { status = now; render(); } }) : () => {};
   try { await api(`bench/${action}`, {}); } catch (error) { toast(error.message, true); }
+  followed();
   acting = false;
   await refresh();
 }
@@ -153,7 +159,7 @@ $('tb-csv').onchange = async (e) => {
 };
 on('runs-compared', (what) => { if (what?.measured && !compared) { compared = brought = true; render(); } });
 document.addEventListener('workspace', (e) => { if (e.detail === 'bench') refresh(); });
-autoStart('bench', () => status && !status.running && !status.starting && !acting && !(status.missing || []).some((m) => m.startsWith('python')), () => act('start'));
+autoStart('bench', { status: () => status, busy: () => acting, start: () => act('start'), refresh });
 let ticks = 0;
 setInterval(() => { if ($('ws-bench').classList.contains('active') && (!acting || status?.setup) && !document.hidden && (status?.starting || status?.setup || (status?.running && ++ticks % 4 === 0))) refresh(); }, 1200);
 if ($('ws-bench').classList.contains('active')) refresh();

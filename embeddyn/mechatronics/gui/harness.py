@@ -264,7 +264,7 @@ class HarnessStudio:
         return {"available": path is not None, "path": str(path) if path else None, "version": version,
                 "node": self._node, "missing": self._missing, "running": self.running(),
                 "url": self.url if self.running() else None, "data": str(data_dir()), "project": project,
-                "log": self.log[-40:], "build": BUILD, "setup": provision.state("harness"), "auto_setup": provision.enabled()}
+                "log": self.log[-40:], "build": BUILD, "setup": provision.state("harness"), "auto_setup": provision.enabled(), "auto_start": provision.autostart()}
 
     def start(self, project: str | Path | None = None, timeout: float = 30.0) -> dict[str, Any]:
         with self.lock:
@@ -278,13 +278,20 @@ class HarnessStudio:
                 raise FileNotFoundError("RouteCore not found: run `git submodule update --init externals/route_core` "
                                         "or set ROUTECORE_STUDIO_HOME")
             problems = missing(path)
-            if any("build" in p for p in problems) and not any(p.startswith("node") for p in problems) and provision.enabled():
+            # RouteCore's built files are in its repository; only a damaged checkout lacks them. A tree the environment
+            # names is the user's: the Lab builds nothing in it.
+            if (any("build" in p for p in problems) and not any(p.startswith("node") for p in problems) and provision.enabled()
+                    and not os.environ.get("ROUTECORE_STUDIO_HOME") and not provision.failed_before("harness", path)):
                 self._missing = problems                     # not built yet: the Lab builds it
                 steps = provision.npm_build(path, node())
                 git = provision.program("git")
                 if steps and git and (path / ".gitmodules").is_file() and not any((path / "references" / "editor-core").glob("*")):
                     steps.insert(0, provision.Step("fetch its editor core", (git, "submodule", "update", "--init", "references/editor-core"), path))
-                provision.run("harness", "RouteCore", steps, self.log)
+                try:
+                    provision.run("harness", "RouteCore", steps, self.log)
+                except provision.SetupFailed:
+                    provision.note_failure("harness", path)
+                    raise
                 problems = missing(path)
             self._missing = problems
             self._node = node_version()
@@ -297,7 +304,7 @@ class HarnessStudio:
             command = [node() or "node", str(MAIN), "--host", self.host, "--port", str(self.port)]
             if project:
                 command += ["--project", str(project)]
-            self.log = []
+            self.log = [line for line in self.log if line.startswith("[setup]")]      # what was set up stays readable
             self.process = subprocess.Popen(command, cwd=path, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
             threading.Thread(target=self._pump, args=(self.process,), daemon=True).start()
@@ -495,6 +502,7 @@ class HarnessStudio:
             del self.log[:-400]
 
     def stop(self) -> bool:
+        provision.cancel("harness")
         process = self.process
         self.process = None
         if process is None or process.poll() is not None:

@@ -70,6 +70,11 @@ def data_dir() -> Path:
     return base / "embeddyn" / "ui"
 
 
+def _setup_status() -> dict[str, Any]:
+    from . import provision
+    return {"setup": provision.state("uidesign"), "auto_setup": provision.enabled(), "auto_start": provision.autostart()}
+
+
 def missing() -> list[str]:
     version = node_version()
     numbers = tuple(int(n) for n in re.findall(r"\d+", version)[:2])
@@ -131,7 +136,7 @@ class UiDesigner:
         return {"available": path is not None, "path": str(path) if path else None, "version": version,
                 "node": self._node, "missing": self._missing, "frameable": frameable(path), "running": running,
                 "url": self.url if running else None, "address": self.base if running else None,
-                "workspace": self.workspace if running else "", "data": str(data_dir()), "log": self.log[-40:]}
+                "workspace": self.workspace if running else "", "data": str(data_dir()), "log": self.log[-40:], **_setup_status()}
 
     def start(self, workspace: str | Path | None = None, timeout: float = 30.0) -> dict[str, Any]:
         with self.lock:
@@ -160,7 +165,7 @@ class UiDesigner:
                    "ASTRO_UI_DESIGNER_TOKEN": self.token, EMBED_MARK: " ".join(self.embedders)}
             for name in ("ASTRO_UI_DESIGNER_TRUST_LOCAL_CLIENTS", "ASTRO_UI_DESIGNER_ALLOW_REMOTE", "ASTRO_UI_DESIGNER_E2E"):
                 env.pop(name, None)
-            self.log = []
+            self.log = [line for line in self.log if line.startswith("[setup]")]      # what was set up stays readable
             self.process = subprocess.Popen([node() or "node", str(MAIN), "--no-browser"], cwd=path, env=env,
                                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                             start_new_session=True)
@@ -215,6 +220,8 @@ class UiDesigner:
             del self.log[:-400]
 
     def stop(self) -> bool:
+        from . import provision
+        provision.cancel("uidesign")
         process = self.process
         self.process = None
         self.workspace = ""

@@ -3,7 +3,7 @@
 // (gui/programmers.py) and show here in a frame. The component catalog opens them with a part chosen:
 // document.dispatchEvent(new CustomEvent('programmer:open', { detail: { tool: 'probe', choice: { target: 'stm32f4x.cfg' } } })).
 import { api, themed, toast } from './store.js';
-import { autoStart, following, setupNote, setupText, userStopped } from './setup.js';
+import { autoStart, following, setupNote, setupText, startable, userStopped } from './setup.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
@@ -31,7 +31,7 @@ function workspace(key) {
     const s = status;
     if (!s) return;
     // only a missing toolchain blocks a start: what else is missing the Lab fetches and builds when it starts
-    const blocked = (s.missing || []).some((m) => m.startsWith('node')) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
+    const blocked = !startable(s);
     const pill = $(`${key}-state`);
     pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
     pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
@@ -96,7 +96,7 @@ function workspace(key) {
   $(`${key}-open`).onclick = () => shown && window.open(themed(shown), '_blank', 'noopener');
   document.addEventListener('workspace', (e) => { if (e.detail === key) refresh(); });
   if ($(`ws-${key}`).classList.contains('active')) refresh();
-  autoStart(key, () => status && !status.running && !busy && !(status.missing || []).some((m) => m.startsWith('node')), () => run('start'));
+  autoStart(key, { status: () => status, busy: () => busy, start: () => run('start'), refresh });
   return { open: (choice) => run('start', { choice }) };
 }
 

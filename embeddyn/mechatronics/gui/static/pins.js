@@ -3,7 +3,7 @@
 // and shows here in a frame; the side panel compares the pins the schematic uses with the plan of each chip.
 import { refreshPorts } from './ops.js';
 import { api, markDirty, on, state as lab, themed, toast } from './store.js';
-import { autoStart, following as followSetup, setupNote, setupText, userStopped } from './setup.js';
+import { autoStart, following as followSetup, setupNote, setupText, startable, userStopped } from './setup.js';
 import { boardChanged, openBoardEditor, place, refreshPlaced } from './boardbuilder.js';
 import { showWorkspace } from './studio.js';
 import { openDisplay } from './uidesign.js';
@@ -17,7 +17,7 @@ function render() {
   const s = status;
   const pill = $('pins-state');
   if (!s) return;
-  const blocked = (s.missing || []).some((m) => /^(node|python)/.test(m)) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
+  const blocked = !startable(s);
   pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
   $('pins-version').textContent = s.version ? `v${s.version}` : '';
@@ -352,7 +352,7 @@ function init() {
   $('emu-open').onclick = emuOpenLab;
   for (const type of ['mousedown', 'focus']) $('emu-board').addEventListener(type, emuFill);   // parts may load after Pins opened
   document.addEventListener('workspace', (e) => { if (e.detail === 'pins') { emuFill(); refresh(); } });
-  autoStart('pins', () => status && !status.running && !busy && !(status.missing || []).some((m) => /^(node|python)/.test(m)), () => start());
+  autoStart('pins', { status: () => status, busy: () => busy, start: () => start(), refresh });
   if ($('ws-pins').classList.contains('active')) { emuFill(); refresh(); }     // restored as the last workspace before this loaded
 }
 

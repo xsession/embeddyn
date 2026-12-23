@@ -1,7 +1,7 @@
 // embeddyn Lab: the UI workspace. The Universal UI Designer (externals/astro_ui_designer) runs as a child process
 // of the Lab (gui/uidesign.py) and shows here in a frame, opened with the token the Lab made for this launch.
 import { api, state as lab, themed, toast } from './store.js';
-import { autoStart, following, setupNote, setupText, userStopped } from './setup.js';
+import { autoStart, following, setupNote, setupText, startable, userStopped } from './setup.js';
 import { showWorkspace } from './studio.js';
 import { pickPath } from './browse.js';
 
@@ -23,7 +23,7 @@ function sameSite(s) {
 function render() {
   const s = status;
   if (!s) return;
-  const blocked = (s.missing || []).some((m) => /^(node|python)/.test(m)) || (s.auto_setup === false && (!s.available || s.missing.length > 0));
+  const blocked = !startable(s);
   const pill = $('ui-state');
   pill.textContent = setupText(s) || (busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   pill.className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
@@ -209,7 +209,7 @@ function init() {
     if (folder) { screen = null; run('open', { folder: folder.trim() }, () => { $('ui-frame').src = themed(status.url); toast('Folder opened'); }); }
   };
   document.addEventListener('workspace', (e) => { if (e.detail === 'uidesign') refresh(); });
-  autoStart('uidesign', () => status && !status.running && !busy && !(status.missing || []).some((m) => /^(node|python)/.test(m)), () => run('start'));
+  autoStart('uidesign', { status: () => status, busy: () => busy, start: () => run('start'), refresh });
   if ($('ws-uidesign').classList.contains('active')) refresh();
 }
 

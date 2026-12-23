@@ -87,6 +87,19 @@ def guarded(path: Path) -> bool:
         return False
 
 
+def _bench_installs(path: Path) -> bool:
+    """Whether the bench will install packages when it starts (python -m pyontrust.deps knows; the Lab's own list of
+    optional modules is shorter). Then the wait for its first answer is minutes, not a minute."""
+    if os.environ.get("PYONTRUST_AUTO_INSTALL", "1").strip().lower() in {"0", "no", "false", "off"}:
+        return False
+    try:
+        done = subprocess.run([python(), "-m", "pyontrust.deps", "--json"], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                              timeout=30, env={**os.environ, "PYTHONPATH": str(path / "src"), "PYTHONDONTWRITEBYTECODE": "1"})
+        return any(p["kind"] == "standard" and p["pip"] and not p["installed"] for p in json.loads(done.stdout)["packages"])
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return False
+
+
 def _setup_state() -> Any:
     from . import provision
     return provision.state("bench")
@@ -95,6 +108,11 @@ def _setup_state() -> Any:
 def _setup_enabled() -> bool:
     from . import provision
     return provision.enabled()
+
+
+def _autostart() -> bool:
+    from . import provision
+    return provision.autostart()
 
 
 class TestBench:
@@ -136,7 +154,7 @@ class TestBench:
                 "missing": missing, "optional": {m: OPTIONAL_MODULES[m] for m in optional}, "running": self.running(),
                 "starting": self._alive() and not self.ready,
                 "url": self.url if self.running() else None, "data": str(data_dir()), "log": self.log[-40:],
-                "install": "pip install -e '.[bench]'", "setup": _setup_state(), "auto_setup": _setup_enabled()}
+                "install": "pip install -e '.[bench]'", "setup": _setup_state(), "auto_setup": _setup_enabled(), "auto_start": _autostart()}
 
     def start(self, timeout: float = 60.0) -> dict[str, Any]:
         with self.lock:
@@ -162,13 +180,13 @@ class TestBench:
             place.mkdir(parents=True, exist_ok=True)
             if (path / "data").is_dir() and not (place / "data").exists():
                 shutil.copytree(path / "data", place / "data")          # its examples; from here on they are the user's
-            if self._modules and self._modules[1]:           # it installs what is missing first: that takes its time
-                timeout = max(timeout, 900.0)
+            if (self._modules and self._modules[1]) or _bench_installs(path):
+                timeout = max(timeout, 900.0)                # it installs what is missing first: that takes its time
             self.port = _free_port(self.host)
             env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1", "MPLBACKEND": "Agg",
                    "PYTHONPATH": os.pathsep.join(filter(None, [str(path / "src"), str(path / "tools"), os.environ.get("PYTHONPATH")])),
                    "PYONTRUST_EMBED_ORIGINS": " ".join(self.embedders)}
-            self.log = []
+            self.log = [line for line in self.log if line.startswith("[setup]")]      # what was set up stays readable
             self.ready = False
             self.process = subprocess.Popen(
                 [python(), "-m", "pyontrust.gateway.app", "--host", self.host, "--port", str(self.port), "--artifacts",
@@ -195,6 +213,8 @@ class TestBench:
             del self.log[:-400]
 
     def stop(self) -> bool:
+        from . import provision
+        provision.cancel("bench")
         process = self.process
         self.process = None
         if process is None or process.poll() is not None:

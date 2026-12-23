@@ -39,6 +39,11 @@ def _setup_enabled() -> bool:
     return provision.enabled()
 
 
+def _autostart() -> bool:
+    from . import provision
+    return provision.autostart()
+
+
 def home() -> Path | None:
     configured = os.environ.get("PIN_CONFIGURATOR_HOME")
     candidates = [Path(configured).expanduser()] if configured else []
@@ -139,7 +144,7 @@ class PinConfigurator:
                 "python": python(), "missing": self._missing, "running": self.running(),
                 "url": self.url if self.running() else None, "log": self.log[-40:],
                 "install": "pip install -e '.[pins]'  (or: python bootstrap.py bootstrap --profile studio)",
-                "setup": _setup_state("pins"), "auto_setup": _setup_enabled()}
+                "setup": _setup_state("pins"), "auto_setup": _setup_enabled(), "auto_start": _autostart()}
 
     def start(self, timeout: float = 120.0) -> dict[str, Any]:
         # 120 s: on a busy NTFS drive (model_store) importing Flask and pdfplumber alone took 40-60 s
@@ -169,7 +174,7 @@ class PinConfigurator:
             studio_boards = studio_boards_dir()
             if studio_boards and not env.get("PIN_CONFIGURATOR_BOARDS_DIR"):
                 env["PIN_CONFIGURATOR_BOARDS_DIR"] = str(studio_boards)
-            self.log = []
+            self.log = [line for line in self.log if line.startswith("[setup]")]      # what was set up stays readable
             self.process = subprocess.Popen(
                 [python(), "run.py", "--host", self.host, "--port", str(self.port)], cwd=path, env=env,
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
@@ -193,6 +198,8 @@ class PinConfigurator:
             del self.log[:-400]
 
     def stop(self) -> bool:
+        from . import provision
+        provision.cancel("pins")
         process = self.process
         self.process = None
         if process is None or process.poll() is not None:
