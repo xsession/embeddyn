@@ -1031,6 +1031,10 @@ was started in are in the file dialog too, and so are the open project's folder 
 A drawing is one of two kinds of machine in C, chosen in the tab **Code** and saved with it: **Simple**, plain C without
 a library, or **CRF-based**, an active object with an event queue on the CRF library of `externals/chsm`.
 
+In the tab **Simulate**, **Keep as a test** saves a run in the drawing: its events and what the machine did at each. The
+tests run again after every change, and **Show on the drawing** marks what they did not go through. They test the
+simulated machine, not the firmware.
+
 **Follow the run** shows where the firmware of the latest run is: the active states, each transition as a moving dot, and
 a heat map of recent or average activity, in simulated time. A new run is followed by itself. Two sources on the **Live**
 tab belong to the Lab:
