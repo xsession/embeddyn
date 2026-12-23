@@ -71,7 +71,7 @@ body[data-lab-window] #workspaces { left: 0; bottom: 0; }
 .control-grid .wide { grid-column: span 2; }
 .control-grid > button { justify-self: start; min-width: 90px; }
 .plot-card { background: #0d0f12; border: 1px solid var(--line); position: relative; }
-#plotCanvas { width: 100%; height: calc(100vh - 330px); min-height: 260px; display: block; }
+#plotCanvas { width: 100%; height: calc(100vh - 340px); min-height: 260px; display: block; }
 .plot-legend { display: flex; gap: 12px; flex-wrap: wrap; font: 11px var(--mono); padding: 4px 8px; border-top: 1px solid var(--line); }
 .legend-item::before { content: ''; display: inline-block; width: 10px; height: 2px; margin-right: 5px; background: var(--legend-color); vertical-align: middle; }
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
@@ -511,3 +511,12 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 .runs-head, .runs-do { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .runs-head select { max-width: 280px; } .runs-pair { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; align-items: flex-start; } .runs-pair table { flex: 0 1 auto; width: auto; } .runs-plot { flex: 1 1 380px; min-width: 0; height: 170px; display: block; position: sticky; top: 0; }
 .runs-changes td { overflow-wrap: anywhere; font-family: var(--mono); font-size: 11px; } .runs-changes td:nth-child(3), .runs-metrics td:nth-child(3) { width: 1em; color: var(--muted); }
 @media (max-width: 900px) { .runs { flex-direction: column; overflow: auto; } .runs-list, .runs-compare { flex: none; border: 0; overflow: visible; } }
+
+/* the Monitor's plot (monitor.js) */
+.mon-bar { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: flex-end; background: var(--panel); border: 1px solid var(--line); padding: 6px 8px; } .mon-bar #monitorWindow, .mon-trigger input { width: 84px; } .mon-bar #monitorSession { width: 260px; }
+.mon-trigger { display: flex; flex-wrap: wrap; gap: 6px 8px; } .mon-trigger.hidden { display: none; } .mon-gap { flex: 1; } #monitorState { align-self: center; } .ws-studio .mon-check { display: flex; align-items: center; gap: 4px; padding-bottom: 5px; } .ws-studio .mon-check input { width: auto; }
+#monitor { grid-auto-rows: max-content; } .mon-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 6px; } .mon-side { background: var(--panel); border: 1px solid var(--line); padding: 6px; overflow: auto; height: 0; min-height: 100%; } .mon-side h4 { margin: 0 0 4px; }
+.ws-studio #monitorList label { display: flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--text); cursor: pointer; } .ws-studio #monitorList input { width: auto; } #monitorList i { flex: none; width: 10px; height: 3px; } #monitorList span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #monitorList b { font: 11px var(--mono); }
+.mon-all { display: flex; gap: 4px; margin-bottom: 4px; } #trigHistory { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; } #trigHistory.hidden { display: none; } .mon-times { display: grid; gap: 2px; margin-top: 4px; max-height: 260px; overflow: auto; } .mon-times button { font: 11px var(--mono); text-align: left; } .mon-times button.on { background: var(--accent); color: #111; }
+.mon-table { border-collapse: collapse; font: 11px var(--mono); } .mon-table th { font: 11px system-ui, sans-serif; color: var(--muted); } .mon-table th, .mon-table td { padding: 3px 12px 3px 0; text-align: right; border-bottom: 1px solid var(--line-soft); white-space: nowrap; } .mon-table tr > :first-child { text-align: left; } #plotStats { overflow-x: auto; }
+@media (max-width: 900px) { .mon-body { grid-template-columns: 1fr; } .mon-side { height: auto; min-height: 0; max-height: 200px; } }

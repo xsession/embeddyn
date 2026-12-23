@@ -66,7 +66,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 | Workspace | What it does |
 |---|---|
 | **Design** | the schematic editor, breadboard, scan and 3-D views, inspector, instruments and analyzer (everything below) |
-| **Monitor** | telemetry of an emulation session as a time plot, scope, bar plot, histogram, spectrum or logic view; live filter expression and filter pipeline; test injection |
+| **Monitor** | telemetry of an emulation session, live: zoom, two cursors, trigger with history, measurements ([Monitor](#monitor)); also as a bar plot, histogram, spectrum or logic view; filter expression and filter pipeline; test injection |
 | **RF / EMC** | microstrip patch seed from the stack-up, openEMS model export, Touchstone S11 / Smith chart / VSWR / bandwidth, tuning loop, FFT of waveforms or session channels with harmonic ladder; [measured spectra and the FCC limit lines](#limit-lines-and-measured-spectra); noise-source hints from the open project |
 | **Firmware RE** | ELF (`.elf`, `.out`, `.axf`), TI COFF (`.out`), Intel HEX, UF2 and raw images: summary with facts and findings, memory map, sections, symbols, strings, disassembly, hex. See [Firmware RE workspace](#firmware-re-workspace) |
 | **Emulation** | toolchain state; start and stop Renode, [OpenOCD](../tools/openocd.md) or native sessions with stored firmware, platform and script assets; a [console](#session-console) to pause, reset and type commands |
@@ -1276,6 +1276,44 @@ and bus frames, are not kept.
 The last 200 runs stay, up to 1 GB; older ones are removed by themselves. A run with a name or the star stays until you
 delete it. They are in `runs` of the Lab's data folder. `EMBEDDYN_RUNS_DIR` names another folder; `off` keeps nothing.
 `embeddyn mechatronics run` on the command line has a store of its own (`.embeddyn/runs`), which this tab does not show.
+
+## Monitor
+
+The Monitor (Alt+2) plots what a session sends: a line such as `Embeddyn:temperature=21.5` that the firmware prints, or points
+that a program posts to `/api/studio/sessions/<id>/telemetry`. Every point is stored, so all of the record can be looked at
+later, also of a session that has ended. When no session is chosen, the one that runs is opened.
+
+**Channels** come by themselves into the list on the left, with their newest value. Tick what you want to see; a
+double-click shows only that one. Text values are listed but not drawn. **a lane each** gives every channel a strip and a
+scale of its own.
+
+**Moving about.** The plot follows the newest point. **Hold** stops it; the recording goes on, and **Live** follows again.
+
+| On the plot | |
+|---|---|
+| drag | look closer |
+| wheel | zoom about the pointer |
+| Alt+drag, or the middle button | move |
+| double-click, `F` | the whole record |
+| click, Shift+click | cursor A, cursor B; drag a cursor to move it, `Esc` removes both |
+| `Space`, arrow keys | hold or live, move |
+| right click | the same as a menu, and **Trigger on … at …** for the curve and level under the pointer |
+
+**Measurements** stand below the plot: smallest, largest, peak to peak, mean, RMS, number of points and points a second, of
+the part shown or, with two cursors, between them. They use every stored point, also when the picture is thinned (a long
+record is drawn with the smallest and the largest value of every piece). Each point counts the same: with unevenly spaced
+points, the mean is not the mean over time. The value at a cursor is that of the last point before it.
+
+**Trigger** shows the signal around the moment when a channel crosses a level: **each time**, or **once, then hold**
+(**Live** arms it again). **Before** sets how much of the window lies before the trigger. With noise, set **Hysteresis**: the
+signal must go that far beyond the level before the next trigger counts. After a trigger, the next one can come one window
+later. **Triggers** lists the last 200, found in the whole record; a click shows one. For an analog signal the time lies on
+the line between the two points; for a logic signal it is that of the point that changed.
+
+**Filter the points before they are drawn** has an expression and a pipeline of filters. The measurements then use the filtered
+points, the newest 100 000 of the part shown; the trigger always uses the unfiltered signal.
+
+**CSV** saves every point of the part shown as `time,channel,value`; **PNG** saves the picture.
 
 ## Arduino bench
 

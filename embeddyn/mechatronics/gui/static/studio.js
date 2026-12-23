@@ -1,7 +1,8 @@
 // embeddyn Lab: the Studio workspaces (Monitor, RF / EMC, Firmware RE, Emulation, Catalog, Logs, Settings) and the
 // workspace shell (activity bar, status bar). The workspace code comes from the Local Studio (embeddyn.local); its API
 // is served by the Lab under /api/studio (see gui/studio.py).
-import { state as lab, toast } from './store.js';
+import { formatValue, state as lab, toast } from './store.js';
+import * as monitor from './monitor.js';
 import { cameraFor, orbit, paint, patternFor, primBodies } from './render3d.js';
 
 const state = {
@@ -11,8 +12,6 @@ const state = {
   sessions: [],
   firmwareReport: null,
   reportTab: 'summary',
-  plotPaused: false,
-  plotTimer: null,
   logs: [],
   rfCapabilities: null,
   rfTouchstone: null,
@@ -74,48 +73,15 @@ async function loadAssets() {
 }
 
 function installMonitorEvents() {
-  $('#refreshPlot').addEventListener('click', refreshPlot);
-  $('#pausePlot').addEventListener('click', event => {
-    state.plotPaused = !state.plotPaused;
-    event.target.textContent = state.plotPaused ? 'Resume' : 'Pause';
-  });
   $('#injectPoint').addEventListener('click', injectPoint);
-  $('#plotMode').addEventListener('change', refreshPlot);
+  monitor.install({ api, active: () => $('#ws-monitor').classList.contains('active'), drawOther: drawPlot });
 }
 
-function startPlotLoop() {
-  clearInterval(state.plotTimer);
-  state.plotTimer = setInterval(() => {
-    if (!state.plotPaused && $('#ws-monitor').classList.contains('active')) refreshPlot();
-  }, 1000);
-}
-
-async function refreshPlot() {
-  const sessionId = $('#monitorSession').value;
-  if (!sessionId) {
-    drawEmptyPlot('Select or start a session.');
-    return;
-  }
-  const windowSeconds = Number($('#monitorWindow').value) || 30;
-  const since = Date.now() / 1000 - windowSeconds;
-  const channels = $('#monitorChannels').value.split(',').map(item => item.trim()).filter(Boolean);
-  const params = new URLSearchParams({
-    since: String(since),
-    limit: '100000',
-    expression: $('#filterExpression').value,
-    pipeline: $('#filterPipeline').value || '[]',
-    plot: $('#plotMode').value,
-  });
-  channels.forEach(channel => params.append('channel', channel));
-  try {
-    const response = await api(`/api/sessions/${sessionId}/telemetry?${params}`);
-    state.lastPlot = response.plot;
-    drawPlot(response.plot);
-    renderPlotStats(response.points);
-    if (response.total > response.read) {
-      $('#plotStats').insertAdjacentHTML('beforeend', `<div class="stat" title="Name single channels or choose a shorter window to see all of them"><span>Shown</span><strong>newest ${response.read.toLocaleString()} of ${response.total.toLocaleString()}</strong></div>`);
-    }
-  } catch (error) { toast(`Plot: ${error.message}`, true); }
+/** The Monitor opens on a session that runs, when none is chosen. */
+function openMonitor() {
+  const list = $('#monitorSession');
+  if (!list.value) list.value = state.sessions.find(session => session.status === 'running')?.id || '';
+  monitor.reload();
 }
 
 async function injectPoint() {
@@ -126,7 +92,6 @@ async function injectPoint() {
       method: 'POST',
       body: JSON.stringify({ points: [{ channel: $('#injectChannel').value, value: Number($('#injectValue').value), kind: $('#injectKind').value }] }),
     });
-    refreshPlot();
   } catch (error) { toast(error.message, true); }
 }
 
@@ -141,27 +106,16 @@ function canvasContext() {
   return { canvas, context, width: rect.width, height: rect.height };
 }
 
-function drawEmptyPlot(message) {
-  const { context, width, height } = canvasContext();
-  context.clearRect(0, 0, width, height);
-  context.fillStyle = '#90a2b7';
-  context.textAlign = 'center';
-  context.fillText(message, width / 2, height / 2);
-}
-
-function drawPlot(plot) {
-  if (!plot) return drawEmptyPlot('No data.');
-  const frame = canvasContext();
-  const { context: ctx, width, height } = frame;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = '#0a1119'; ctx.fillRect(0, 0, width, height);
+// Bar plot, histogram and spectrum; what runs over the time is drawn by monitor.js.
+let colorOf = (name, index) => colors[index % colors.length];
+function drawPlot(plot, color) {
+  colorOf = color;
+  const { context: ctx, width, height } = canvasContext();
+  ctx.fillStyle = '#0c0e11'; ctx.fillRect(0, 0, width, height);
   drawGrid(ctx, width, height);
-  if (plot.mode === 'time' || plot.mode === 'scope') drawLineSeries(ctx, width, height, plot.series || [], plot.mode === 'scope');
-  else if (plot.mode === 'bar') drawBars(ctx, width, height, plot.labels || [], plot.values || []);
+  if (plot.mode === 'bar') drawBars(ctx, width, height, plot.labels || [], plot.values || []);
   else if (plot.mode === 'histogram') drawHistograms(ctx, width, height, plot.series || []);
   else if (plot.mode === 'spectrum') drawSpectrum(ctx, width, height, plot.series || []);
-  else if (plot.mode === 'logic') drawLogic(ctx, width, height, plot.series || []);
-  renderLegend(plot);
 }
 
 function drawGrid(ctx, width, height) {
@@ -170,16 +124,15 @@ function drawGrid(ctx, width, height) {
   for (let y = 10; y < height - 30; y += Math.max(30, (height - 40) / 8)) { ctx.beginPath(); ctx.moveTo(45, y); ctx.lineTo(width - 10, y); ctx.stroke(); }
 }
 
-function drawLineSeries(ctx, width, height, series, scopeMode) {
+function drawLineSeries(ctx, width, height, series) {
   const numeric = series.flatMap(item => item.y.map((value, index) => ({ x: Number(item.x[index]), y: Number(value) })).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y)));
   if (!numeric.length) return;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;      // a loop: a long record is too many arguments for Math.min
   for (const { x, y } of numeric) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
-  if (scopeMode) { const maxAbs = Math.max(Math.abs(minY), Math.abs(maxY), 1e-9); minY = -maxAbs; maxY = maxAbs; }
   if (minY === maxY) { minY -= 1; maxY += 1; }
   if (minX === maxX) { minX -= 1; maxX += 1; }
   series.forEach((item, colorIndex) => {
-    ctx.strokeStyle = colors[colorIndex % colors.length]; ctx.lineWidth = scopeMode ? 2 : 1.7; ctx.beginPath();
+    ctx.strokeStyle = colorOf(item.channel, colorIndex); ctx.lineWidth = 1.7; ctx.beginPath();
     let started = false;
     const dots = [];
     item.y.forEach((raw, index) => {
@@ -202,67 +155,39 @@ function drawBars(ctx, width, height, labels, values) {
   const barWidth = (width - 65) / Math.max(labels.length, 1);
   numeric.forEach((value, index) => {
     const x = 50 + index * barWidth + 4; const h = Math.abs(value) / max * (height - 70); const y = height - 35 - h;
-    ctx.fillStyle = colors[index % colors.length]; ctx.fillRect(x, y, Math.max(3, barWidth - 8), h);
+    ctx.fillStyle = colorOf(labels[index], index); ctx.fillRect(x, y, Math.max(3, barWidth - 8), h);
     ctx.fillStyle = '#90a2b7'; ctx.font = '11px sans-serif'; ctx.fillText(labels[index].slice(0, 14), x, height - 15);
   });
 }
 
 function drawHistograms(ctx, width, height, series) {
+  if (!series.length) return;
   const maxCount = Math.max(1, ...series.flatMap(item => item.counts));
+  let low = Math.min(...series.map(item => item.edges[0])), high = Math.max(...series.map(item => item.edges.at(-1)));     // one axis for all
+  if (low === high) { low -= 1; high += 1; }
+  const place = (value) => 45 + (value - low) / (high - low) * (width - 60);
   series.forEach((item, colorIndex) => {
-    const count = item.counts.length; const binWidth = (width - 60) / Math.max(count, 1);
-    ctx.fillStyle = `${colors[colorIndex % colors.length]}88`;
+    ctx.fillStyle = `${colorOf(item.channel, colorIndex)}88`;
     item.counts.forEach((value, index) => {
-      const h = value / maxCount * (height - 55);
-      ctx.fillRect(45 + index * binWidth, height - 35 - h, Math.max(1, binWidth - 1), h);
+      const h = value / maxCount * (height - 55), x = place(item.edges[index]);
+      ctx.fillRect(x, height - 35 - h, Math.max(1, place(item.edges[index + 1]) - x - 1), h);
     });
   });
+  ctx.fillStyle = '#90a2b7'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  for (let i = 0; i <= 8; i++) { const value = low + (high - low) * i / 8; ctx.fillText(String(+value.toPrecision(4)), Math.min(width - 24, place(value)), height - 14); }
+  ctx.textAlign = 'left'; ctx.fillText(`${maxCount} points`, 48, 18);
 }
 
 function drawSpectrum(ctx, width, height, series) {
   const lineSeries = series.map(item => ({ channel: item.channel, x: item.frequency, y: item.magnitude }));
-  drawLineSeries(ctx, width, height, lineSeries, false);
-  ctx.fillStyle = '#90a2b7'; ctx.fillText('Frequency (Hz)', width - 90, height - 12);
-}
-
-function drawLogic(ctx, width, height, series) {
-  const transitions = series.flatMap(item => item.transitions);
-  if (!transitions.length) return;
-  const minX = Math.min(...transitions.map(item => item.timestamp)); const maxX = Math.max(...transitions.map(item => item.timestamp));
-  const laneHeight = (height - 40) / Math.max(series.length, 1);
-  series.forEach((item, index) => {
-    const base = 15 + index * laneHeight + laneHeight * .7;
-    ctx.strokeStyle = colors[index % colors.length]; ctx.lineWidth = 2; ctx.beginPath();
-    let previousX = 45; let previousY = base;
-    item.transitions.forEach(transition => {
-      const x = 45 + ((transition.timestamp - minX) / Math.max(maxX - minX, 1e-9)) * (width - 60);
-      const y = base - (transition.value ? laneHeight * .45 : 0);
-      ctx.lineTo(x, previousY); ctx.lineTo(x, y); previousX = x; previousY = y;
-    });
-    ctx.lineTo(width - 10, previousY); ctx.stroke();
-    ctx.fillStyle = '#90a2b7'; ctx.fillText(item.channel, 4, base - laneHeight * .18);
-  });
+  drawLineSeries(ctx, width, height, lineSeries);
 }
 
 function drawAxisLabels(ctx, width, height, minX, maxX, minY, maxY) {
   ctx.fillStyle = '#90a2b7'; ctx.font = '10px sans-serif';
   ctx.fillText(maxY.toPrecision(4), 4, 16); ctx.fillText(minY.toPrecision(4), 4, height - 32);
-  ctx.fillText(new Date(minX * 1000).toLocaleTimeString(), 45, height - 12);
-  ctx.textAlign = 'right'; ctx.fillText(new Date(maxX * 1000).toLocaleTimeString(), width - 10, height - 12); ctx.textAlign = 'left';
-}
-
-function renderLegend(plot) {
-  const names = plot.series ? plot.series.map(item => item.channel) : plot.labels || [];
-  $('#plotLegend').innerHTML = names.map((name, index) => `<span class="legend-item" style="--legend-color:${colors[index % colors.length]}">${escapeHtml(name)}</span>`).join('');
-}
-
-function renderPlotStats(points) {
-  const channels = [...new Set(points.map(point => point.channel))];
-  const numeric = points.map(point => Number(point.value)).filter(Number.isFinite);
-  $('#plotStats').innerHTML = [
-    ['Points', points.length], ['Channels', channels.length], ['Minimum', numeric.length ? numeric.reduce((a, b) => Math.min(a, b)).toPrecision(6) : '—'],
-    ['Maximum', numeric.length ? numeric.reduce((a, b) => Math.max(a, b)).toPrecision(6) : '—'], ['Mean', numeric.length ? (numeric.reduce((a,b)=>a+b,0)/numeric.length).toPrecision(6) : '—']
-  ].map(([label, value]) => `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`).join('');
+  ctx.fillText(formatValue(minX, 'Hz'), 45, height - 12);
+  ctx.textAlign = 'right'; ctx.fillText(formatValue(maxX, 'Hz'), width - 10, height - 12); ctx.textAlign = 'left';
 }
 
 async function loadRFCapabilities() {
@@ -1129,8 +1054,8 @@ function installEmulationEvents() {
 async function loadSessions() {
   state.sessions = await api('/api/sessions?limit=500');
   const sessionOptions = '<option value="">Select…</option>' + state.sessions.map(session => `<option value="${escapeHtml(session.id)}">${escapeHtml(session.status)} · ${escapeHtml(session.target)} · ${escapeHtml(formatTime(session.started_at))}</option>`).join('');
-  $('#monitorSession').innerHTML = sessionOptions;
-  $('#rfSession').innerHTML = sessionOptions;
+  for (const id of ['#monitorSession', '#rfSession']) { const list = $(id), kept = list.value; list.innerHTML = sessionOptions; if ([...list.options].some(o => o.value === kept)) list.value = kept; }
+  if (!$('#monitorSession').value && $('#ws-monitor').classList.contains('active')) openMonitor();
   $('#logSession').innerHTML = '<option value="">All</option>' + sessionOptions.replace('<option value="">Select…</option>', '');
   $('#sessionRows').innerHTML = state.sessions.map(session => `
     <tr><td><span class="pill ${session.status === 'running' ? 'ok' : ''}">${escapeHtml(session.status)}</span></td><td>${escapeHtml(session.target)}</td><td>${formatTime(session.started_at)}</td><td><code>${escapeHtml((session.command || []).join(' '))}</code></td><td><button data-console="${escapeHtml(session.id)}">Console</button> ${session.status === 'running' || session.status === 'starting' ? `<button data-stop="${escapeHtml(session.id)}" class="danger">Stop</button>` : ''}</td></tr>`).join('');
@@ -1414,7 +1339,7 @@ export function showWorkspace(name) {
   $('#ws-title').textContent = title.split(':')[0];
   $('#sb-ws').textContent = title;
   if (!['design', 'builder', 'pins'].includes(name)) ensureStudio();
-  if (name === 'monitor') refreshPlot();
+  if (name === 'monitor') openMonitor();
   if (name === 'rf') { loadRFCapabilities(); renderRFConstruction(); renderRFDashboard(); }
   if (name === 'logs') refreshLogs();
   if (name === 'emulation') loadSessions().catch((error) => toast(error.message, true));
@@ -1440,7 +1365,6 @@ async function refreshStudioData() {
   await Promise.all([loadAssets(), loadSessions(), loadRFCapabilities()]);
   renderRFConstruction();
   renderRFDashboard();
-  startPlotLoop();
 }
 
 function renderHealth() {
@@ -1624,7 +1548,6 @@ function bootstrap() {
   renderRFDashboard();
   window.addEventListener('resize', () => {
     const ws = document.body.dataset.workspace;
-    if (ws === 'monitor' && state.lastPlot) drawPlot(state.lastPlot);
     if (ws === 'rf') {
       if (state.rfTouchstone) renderRFTouchstone(state.rfTouchstone);
       if (state.rfNoise) renderRFNoise(state.rfNoise);

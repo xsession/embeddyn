@@ -205,6 +205,8 @@ class Studio:
                 return self.ingest_telemetry(parts[1], json_body())
             if parts[2] == "telemetry" and method == "GET":
                 return self.query_telemetry(parts[1], query)
+        if len(parts) == 4 and parts[0] == "sessions" and parts[2] == "telemetry" and method == "GET":
+            return self.read_traces(parts[1], parts[3], query)
         raise StudioError(404, "not found")
 
     # -- endpoints --------------------------------------------------------------------------------------------
@@ -480,6 +482,37 @@ class Studio:
                     "read": len(points), "total": total}
         except (UnsafeFilterExpression, ValueError, json.JSONDecodeError) as error:
             raise StudioError(400, str(error)) from error
+
+    def read_traces(self, session_id: str, what: str, query: dict[str, list[str]]) -> Any:
+        """What the Monitor plots (traces.py): channels | newer | view | measure | triggers | csv."""
+        from . import traces
+        if not self.store.get_session(session_id):
+            raise StudioError(404, "Session not found")
+        q, names = {k: v[-1] for k, v in query.items()}, query.get("channel") or []
+        row = _integer(q.get("after"), "after", 0, 0, 2**62)
+        if what == "channels":
+            return traces.channels(self.store, session_id)
+        if what == "newer":
+            return traces.newer(self.store, session_id, row)
+        try:
+            if what == "triggers":
+                if not names:
+                    raise ValueError("a trigger needs a channel")
+                return traces.triggers(self.store, session_id, names[-1], _number(q.get("level"), "level"), q.get("slope", "rising"),
+                                       _number(q.get("hysteresis") or 0, "hysteresis"), _number(q.get("hold") or 0, "hold"), row,
+                                       _number(q.get("previous"), "previous", optional=True))
+            since, until = _number(q.get("since"), "since"), _number(q.get("until"), "until")
+            if what == "view":
+                return traces.view(self.store, session_id, names, since, until, _integer(q.get("pieces"), "pieces", 2000, 10, 20000),
+                                   _integer(q.get("upto"), "upto", 0, 0, 2**62) if q.get("upto") else None)
+            if what == "measure":
+                return traces.measure(self.store, session_id, names, since, until)
+            if what == "csv":
+                return Reply("\n".join([*traces.csv_lines(self.store, session_id, names, since, until), ""]).encode(), "text/csv",
+                             {"Content-Disposition": 'attachment; filename="telemetry.csv"'})
+        except ValueError as error:
+            raise StudioError(400, str(error)) from error
+        raise StudioError(404, "not found")
 
     def explain_crash(self, data: dict[str, Any]) -> dict[str, Any]:
         """Why it crashed: from ``text``, else from the last crash report in the log of ``session_id``."""
