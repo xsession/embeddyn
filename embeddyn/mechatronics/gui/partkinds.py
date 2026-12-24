@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import builder
+from . import bodymodel, builder
 from .builder import BuilderError
 
 SUFFIX = ".part.json"
@@ -474,6 +474,10 @@ def normal(doc: dict[str, Any]) -> dict[str, Any]:
             elif isinstance(default, (int, float)) and value != "all":
                 value = _number(value, key.replace("_", " "))
             settings[key] = value
+        if base["id"] == bodymodel.PART:
+            wrong = bodymodel.check(settings["model"])
+            if wrong:
+                raise BuilderError(wrong[0])
         for low, high in (("minimum", "maximum"),):
             if low in settings and high in settings and settings[high] <= settings[low]:
                 raise BuilderError("the maximum must be above the minimum")
@@ -514,11 +518,16 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
             if not doc["values"] and not doc["firmware"]:
                 out["warnings"].append("nothing is different from the ready part yet")
         elif doc["kind"] in SETUPS:
-            ports = _bases()[doc["base"]]["ports"]
+            ports = _setup_ports(_bases()[doc["base"]], doc)
             out.update(inputs=[p for p in ports if p["direction"] != "out"], outputs=[p for p in ports if p["direction"] == "out"])
     except BuilderError as error:
         out["errors"].append(str(error))
     return out
+
+
+def _setup_ports(base: dict[str, Any], doc: dict[str, Any]) -> list[dict[str, Any]]:
+    """The pins of a set-up part: those of the ready one; a body of one's own has one for each joint."""
+    return bodymodel.pins(doc["settings"]["model"]) if base["id"] == bodymodel.PART else base["ports"]
 
 
 def _version_ports(base: dict[str, Any], doc: dict[str, Any]) -> list[dict[str, Any]]:
@@ -679,7 +688,7 @@ def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, A
                     part = {**common, "kind": "bus", "icon": "bus", "topic": doc["topic"], "ports": []}
                 else:
                     base = bases[doc["base"]]
-                    part = {**common, "kind": doc["kind"], "icon": base["icon"], "base": base["id"], "ports": base["ports"], "settings": doc["settings"]}
+                    part = {**common, "kind": doc["kind"], "icon": base["icon"], "base": base["id"], "ports": _setup_ports(base, doc), "settings": doc["settings"]}
             except Exception:                            # noqa: BLE001 - a broken file must not break the library
                 continue
             taken.add(doc["id"])

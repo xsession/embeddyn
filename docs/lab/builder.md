@@ -55,6 +55,42 @@ record. Their file is chosen in the panel on the right.
 - A **bar beside a heading** is what the fields are about, the same in every editor: what it is, how it connects, how
   it behaves, how it looks, is it right.
 
+## The 3-D body editor
+
+**Add component › 3-D body** starts from a template (one box, robot arm, gripper, box with a lid, pan and tilt) or a ready
+body: **✎ Edit its shape** makes its shapes yours. A lamp, a bar and a part with a live picture have no shapes to edit.
+
+| Tab | What you do there |
+|---|---|
+| **Shapes** | add box, cylinder, tube, cone, ball, wedge, prism or a model file; set size, place, turn, colour |
+| **Parameters** | name a measure (`length = 120`), give it limits, move it with a slider |
+| **Constraints** | say what must stay true: *stands in the middle of*, *is right of*, a distance |
+| **Motion** | add a **Hinge** or a **Slide**, tick what rides on it. Each one moved by a signal is a pin on the schematic |
+
+- **Every measure can be a formula** over parameters and other shapes: `length/2 + 5`, `case.x*0.8`. Angles are in degrees.
+- **In the picture:** click a shape, drag its arrows (**✥ Move**) or its squares (**⤢ Size**); **Alt** is fine steps, the
+  arrow keys nudge, **Ctrl+Z** takes back, a double click shows all of it. Dragging a size that is a parameter changes the parameter.
+- **⊹ Snap** brings two faces together: click a face of the shape that is to move, then the face it goes to. A second click on
+  the first face takes the one opposite: an underside, say. Faces that look at each other touch, and with **and centre it** their
+  middles meet too; faces that look the same way become level. It is a constraint like any other: its distance is under
+  **Constraints**. Only faces that look along x, y or z can be snapped; a round side counts as flat.
+- **A shape that is held follows the one it is held to.** A constraint that cannot be, with those before it, is red and says so;
+  the body cannot be saved until it is put right.
+- **A joint** can also follow a formula: `-open` is the other jaw of a gripper, `motor/3` a gear. *Carried by* puts a joint on another one.
+- **On the schematic** the parameters are in the panel on the right; **✎ Change…** opens the editor on the placed body. A
+  hinge takes rad or degrees as the signal says; a slide takes metres, or millimetres when the signal says mm.
+
+**An assembly from a CAD program:** **＋ Assembly, part by part…** reads STEP, SolidCraft, GLB, OBJ, STL or VRML; every part
+becomes a shape in its place, to put on a joint. In a file that names no parts, the pieces that do not touch are the parts.
+At most 400 parts and 400 000 triangles: leave out screws. **＋ Model file** takes the whole file as one shape. STL and OBJ do
+not say their unit; choose it beside the button if it is not mm. A model that lies on its side has y up in
+its file: take it back with Ctrl+Z, choose **y up** beside the unit, and read it again. GLB needs no choice.
+
+**✎ Edit in SolidCraft** opens the design of a shape in the [Mechanical](mechanical.md) workspace; a box, cylinder or tube
+becomes a design first, a STEP file is copied into one. Save there with Ctrl+S, then **↩ Back to the body**: sizes and places
+follow, new parts are added, joints and constraints stay. A mesh (STL, OBJ, GLB) has no exact shape to edit: bring the STEP file.
+STEP and SolidCraft files need SolidCraft to be built, which the Lab does when the Mechanical workspace is first used.
+
 ## The electrical editor
 
 **Drawing:** click an element to put it on the sheet; click a pin, then another pin, to wire them (or drag from one to

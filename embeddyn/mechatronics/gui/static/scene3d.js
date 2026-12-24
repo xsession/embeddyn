@@ -1,9 +1,11 @@
 // A small dependency-free 3-D view (flat-shaded painter's renderer) for the mechanism.
 // Bodies come from "scene" parts on the schematic; their pose follows wired signals.
 import { data, on, signalUnit, signalValue, state } from './store.js';
-import { decodeFrame, drawGlass, glassTexture, loadShapes, patternFor, primBodies, shapes } from './render3d.js';
+import { decodeFrame, drawGlass, facesOf, glassTexture, loadShapes, patternFor, primBodies, shapes } from './render3d.js';
 import { matrixPart } from './ledfx.js';
 import { mechPart } from './ledmech.js';
+import { extent, frames, solve } from './bodymodel.js';
+import { onMeshes, solidBodies } from './bodyshapes.js';
 
 const canvas = document.getElementById('scene');
 const HOME = { yaw: -0.7, pitch: 0.5, dist: 0.35, target: [0, 0.03, 0] };
@@ -184,10 +186,27 @@ function bodies(node) {
         panel: part.panel, texture: shown?.texture, leds: shown?.chain }));
       break;
     }
+    case 'model': {                // a body of one's own: what its joints' pins say, in the pins' units
+      const solved = solvedOf(node), values = {};
+      for (const j of solved.joints) if (j.drive === 'pin') {
+        const port = node.ports.find((p) => p.name === j.id);
+        values[j.id] = j.type === 'turn' ? (angleOf(node, j.id) * 180) / Math.PI : valueOf(node, j.id) * (forced === null && port?.signal && signalUnit(port.signal) === 'mm' ? 1 : 1000);
+      }
+      out.push(...solidBodies(solved, frames(solved, values), base));
+      break;
+    }
     default: break;
   }
   return out;
 }
+const solvedModels = new Map();       // node id -> {key, solved}: worked out again when the model changes, not for every picture
+function solvedOf(node) {
+  const key = JSON.stringify(node.settings.model || {});
+  let entry = solvedModels.get(node.id);
+  if (entry?.key !== key) solvedModels.set(node.id, entry = { key, solved: solve(node.settings.model || {}) });
+  return entry.solved;
+}
+onMeshes(() => draw());
 
 function frame(nodes) {
   // Aim at the bodies' centre, far enough back to see all of them.
@@ -197,9 +216,11 @@ function frame(nodes) {
   const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
   const big = nodes.some((n) => ['pendulum', 'cart', 'linear'].includes(n.icon));
   camera.target = [(Math.max(...xs) + Math.min(...xs)) / 2, big ? 0.16 : 0.03, (Math.max(...zs) + Math.min(...zs)) / 2];
+  const own = nodes.filter((n) => n.icon === 'model').map((n) => extent(solvedOf(n))), tall = Math.max(0, ...own.map((b) => b.high[1] / 1000)), wide = Math.max(0, ...own.flatMap((b) => [0, 2].map((k) => (b.high[k] - b.low[k]) / 1000)));
   const small = nodes.every((n) => n.icon === 'part');          // catalog parts are a few centimetres: come closer
   camera.dist = Math.max(big ? 0.8 : small ? 0.2 : 0.35, span * (small ? 1.25 : 1.6));
   if (small) camera.target[1] = 0.01;
+  if (own.length) { camera.dist = Math.max(camera.dist, 1.7 * Math.max(tall, wide)); camera.target[1] = Math.max(camera.target[1], tall / 2); }
 }
 
 // -- rendering -------------------------------------------------------------------------
@@ -245,16 +266,17 @@ export function draw() {
         if (dot(n, sub(e, center)) < 0) faces.push({ pts, texture: body.texture, center });
         continue;
       }
-      for (const face of body.mesh.f) {
-        const pts = face.map((k) => apply(body.m, body.mesh.v[k]));
+      const mesh = body.mesh.raw ? facesOf(body.mesh) : body.mesh;
+      for (const face of mesh.f) {
+        const pts = face.map((k) => apply(body.m, mesh.v[k]));
         const n = normalize(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
         const center = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
         if (dot(n, sub(e, center)) <= 0) continue;          // back face
         const light = body.emissive ? 1.15 : 0.45 + 0.55 * Math.max(0, dot(n, LIGHT));
-        faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center });
+        faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center, round: Boolean(body.mesh.n || body.mesh.raw) });
       }
     }
-    const tall = node.icon === 'part' ? ((shapes()?.[node.settings.component]?.size_mm[1] || 30) * Number(node.settings.scale || 1)) / 1000 + 0.015 : 0.17;
+    const tall = node.icon === 'part' ? ((shapes()?.[node.settings.component]?.size_mm[1] || 30) * Number(node.settings.scale || 1)) / 1000 + 0.015 : node.icon === 'model' ? extent(solvedOf(node)).high[1] / 1000 + 0.02 : 0.17;
     labels.push({ text: node.label || node.id, p: [Number(node.settings.x || 0), tall, Number(node.settings.z || 0)] });
   }
   const projected = faces.map((f) => {
@@ -269,7 +291,7 @@ export function draw() {
     ctx.closePath();
     ctx.fillStyle = `rgb(${f.color[0]},${f.color[1]},${f.color[2]})`;
     ctx.fill();
-    if (!f.floor) { ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 0.6; ctx.stroke(); }
+    if (!f.floor) { ctx.strokeStyle = f.round ? ctx.fillStyle : 'rgba(0,0,0,.18)'; ctx.lineWidth = f.round ? 1.3 : 0.6; ctx.stroke(); }
   }
   // axes
   const o = project([0, 0.0005, 0]);

@@ -491,6 +491,8 @@ function gadgetPanel(node) {
     }
     body.append(field(key, el));
   }
+  const params = node.part === 'scene_model' ? node.settings.model?.params || [] : [];
+  if (params.length) body.append(h('h4', {}, 'Its parameters'), ...params.map((p) => field(`${p.name}${p.unit ? ` [${p.unit}]` : ''}`, input(p.value, (v) => { p.value = v !== '' && Number.isFinite(Number(v)) ? Number(v) : v; markDirty(); }))));
   if (node.kind === 'scene') body.append(h('div', { class: 'note' }, 'x, z: position on the floor [m]; yaw [deg]. Angles in deg or rad follow the signal unit unless "unit" is set.'));
   body.append(h('div', { class: 'btn-row' }, builderButton(node), h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete')));
 }

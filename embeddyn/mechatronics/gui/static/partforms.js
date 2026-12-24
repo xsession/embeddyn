@@ -8,6 +8,7 @@
 //   version      one's own version of a ready part: other values, other firmware
 // They share one frame: a start page, then on the left what it is, in the middle its picture and its test run, on the
 // right its pins and what is wrong. The server checks, runs and saves (gui/partkinds.py); a part is <id>.part.json.
+import * as body from './bodybuilder.js';
 import { askSure } from './browse.js';
 import { ELEMENTS, sketch } from './circuitsketch.js';
 import { libraryChoice } from './libraries.js';
@@ -125,6 +126,7 @@ function editor(kind, d) {
     try {
       const found = await api('partkind/check', { doc });
       if (now !== ed.order || ed.doc !== doc) return;
+      if (d.check) { const more = d.check(ed); found.errors.push(...more.errors.filter((t) => !found.errors.includes(t))); found.warnings.push(...more.warnings); }
       ed.checked = found;
       right();
       d.told?.(ed);
@@ -164,6 +166,8 @@ function editor(kind, d) {
   function given(done) { lab.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); }
   async function save() {
     try {
+      const wrong = d.check?.(ed).errors[0];
+      if (wrong) throw new Error(wrong);
       if (ed.loadedId !== ed.doc.id && info.saved.some((p) => p.id === ed.doc.id) && !await askSure(`Replace the saved part ${ed.doc.id}?`)) return false;
       const done = await api('partkind/save', { doc: ed.doc, library: ed.library });
       ed.loadedId = done.doc.id; ed.doc.id = done.doc.id; ed.dirty = false; ed.part = done.part;
@@ -546,10 +550,27 @@ const instrument = editor('instrument', {
   },
 });
 let camera = null, turning = 0;
+const own = (ed) => ed.doc?.base === body.PART;
+/** The button that makes a ready body one's own: shapes, parameters, constraints and joints to change. */
+function bodyChange(ed) {
+  const base = info.bases.find((b) => b.id === ed.doc.base);
+  if (!body.editable(base.icon)) return [];
+  return [h('div', { class: 'bb-card' }, h('button', { class: 'primary', type: 'button', onclick: async () => {
+    try { const settings = await body.takeOver(base, ed.doc.settings); ed.doc.base = body.PART; ed.doc.settings = settings; ed.changed(); ed.form(); ed.d.picture(ed); } catch (error) { toast(error.message, true); }
+  } }, '✎ Edit its shape'), h('p', { class: 'ps-soft' }, 'Its shapes, sizes, constraints and joints become yours to change.'))];
+}
 const scene = editor('scene', {
-  apply: (ed, node) => { node.settings = { ...node.settings, ...ed.doc.settings }; },
-  title: '3-D body', good: 'Nothing missing. It moves in the 3-D view with the signal you wire to it.', intro: 'Something that shows the motion in the 3-D view: an arm, a shaft, a cart, a slide, a lamp, or a real part to scale.', starts: setupStarts('scene'), form: settingsForm,
+  apply: (ed, node) => {
+    const wrong = ed.d.check(ed).errors[0];
+    if (wrong) throw new Error(wrong);
+    if (own(ed)) body.applyTo(node, ed.doc.settings, lab.graph); else node.settings = { ...node.settings, ...ed.doc.settings };
+  },
+  check: (ed) => (own(ed) ? body.check(ed) : { errors: [], warnings: [] }), extra: (ed) => (own(ed) ? body.extra(ed) : []),
+  title: '3-D body', good: 'Nothing missing. It moves in the 3-D view with the signal you wire to it.', intro: 'Something that shows the motion in the 3-D view. Build one of your own from shapes, parameters, constraints and joints, or take a ready one: its shape can be edited too.',
+  starts: () => [...body.starts(), ...setupStarts('scene')().filter((o) => o.doc.base !== body.PART)],
+  form: (ed) => (own(ed) ? body.form(ed) : [...bodyChange(ed), ...settingsForm(ed)]),
   picture: (ed) => {
+    if (own(ed)) return body.picture(ed);
     const { doc } = ed, base = info.bases.find((b) => b.id === doc.base), box = ed.put('picture');
     const node = { id: 'preview', icon: base.icon, part: base.id, settings: { ...doc.settings, x: 0, z: 0 }, ports: base.ports.map((p) => ({ ...p })) };
     const angle = ['servo', 'motor', 'pendulum', 'part'].includes(base.icon), [low, high, start] = angle ? [-3.14, 3.14, 0.6] : base.icon === 'linear' ? [0, Number(doc.settings.stroke), doc.settings.stroke * 0.7] : base.icon === 'bar' ? [Number(doc.settings.minimum), Number(doc.settings.maximum), (Number(doc.settings.minimum) + Number(doc.settings.maximum)) * 0.6] : base.icon === 'cart' ? [-0.3, 0.3, 0] : [0, 1, 1];

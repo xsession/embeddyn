@@ -22,6 +22,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from . import bodymodel
+
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples" / "mechatronics"
 
 # Units of the python plants' ports (plants don't declare them).
@@ -172,6 +174,9 @@ _SCENE = [
      "A display shows the frames of the display signal wired to `frame` on its glass, dot for dot; NeoPixels take the "
      "colours of their LEDs from it.",
      {"component": "servo-sg90", "scale": 1.0, "unit": "auto"}),
+    (bodymodel.PART, "Own 3-D body", "model", ["angle"],
+     "A body of your own: shapes with parameters, constraints that hold them together, and joints that signals move. "
+     "Add component, 3-D body edits it.", {"unit": "auto", "model": bodymodel.STARTER}),
 ]
 
 

@@ -82,8 +82,8 @@ const BUILDERS = [
     when: 'You want to watch', what: 'Something that shows signals: scope, meter, gauge, LED, table, serial monitor.',
     needs: 'what you want to see', steps: ['Choose which', 'Set it up', 'Try it', 'Add it'] },
   { id: 'scene', name: '3-D body', icon: '⛭', box: KIND_COLORS.scene, group: 'use', session: EDITORS.scene.session, open: EDITORS.scene.open,
-    when: 'You want to see it move', what: 'A body in the 3-D view that follows a signal: an arm, a shaft, a cart, a real part to scale.',
-    needs: 'its size', steps: ['Choose which', 'Set it up', 'Try it', 'Add it'] },
+    when: 'You want to see it move', what: 'A body in the 3-D view that follows signals: your own, from shapes with parameters, constraints and joints, or a ready one.',
+    needs: 'its shapes and what moves', steps: ['Choose a start', 'Shape it', 'Move its joints', 'Add it'] },
   { id: 'bus', name: 'Bus', icon: '═', box: KIND_COLORS.bus, group: 'join', session: EDITORS.bus.session, open: EDITORS.bus.open,
     when: 'Parts talk to each other', what: 'A line or radio channel that parts share: CAN, UART, I²C, Ethernet, BLE.',
     needs: 'its name', steps: ['Choose a name', 'Check who speaks on it', null, 'Add it'] },
@@ -234,7 +234,7 @@ function describe() {
   steps.hidden = !now;
   if (now) {
     const el = elementOf(now), editing = now.session.editing();
-    const errors = el ? [...el.querySelectorAll('.be-finding.error, .bd-error:not(:empty)')].length : 0;
+    const errors = el ? new Set([...el.querySelectorAll('.be-finding.error, .bd-error:not(:empty)')].map((e) => e.textContent.trim())).size : 0;   // the same fault stands by its field and among the checks
     const at = !editing ? 0 : errors || now.id === 'symbol' ? 1 : now.session.tested ? (now.session.tested() ? 3 : 1) : now.session.dirty() ? 2 : 3;
     const live = now.steps.map((text, i) => [text, i]).filter(([text]) => text);
     steps.replaceChildren(...live.map(([text, i], n) => h('li', { class: i < at ? 'done' : i === at ? 'now' : null, 'aria-current': i === at ? 'step' : null },

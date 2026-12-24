@@ -53,7 +53,7 @@ export function lathe(profile, sides = 28) {
     const from = !a || same(a) ? [r, y] : a, to = !b || same(b) ? [r, y] : b;
     const slope = normalize([to[1] - from[1], -(to[0] - from[0])]);
     for (let i = 0; i < sides; i++) { const t = (i / sides) * Math.PI * 2; v.push([Math.cos(t) * r, y, Math.sin(t) * r]); n.push([Math.cos(t) * slope[0], slope[1], Math.sin(t) * slope[0]]); }
-    if (a && !same(a)) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides, o = (k - 1) * sides, q = k * sides; f.push([o + i, q + i, q + j, o + j]); }
+    if (a && !same(a)) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides, o = (k - 1) * sides, q = k * sides; f.push(!a[0] ? [o + i, q + i, q + j] : !r ? [o + i, q + i, o + j] : [o + i, q + i, q + j, o + j]); }       // at a tip: three corners, so that it has a normal
   });
   return { v, n, f };
 }
@@ -230,7 +230,7 @@ const LIGHT = normalize([0.4, 0.9, 0.3]);
 /** Draw bodies ({mesh, m, color, emissive}) on the canvas; one with `under` (a board) comes before all that stands on it. options: sky [top, bottom], floor {size, tile, y} or null,
  *  labels [{text, p}], room (how bright it is, 1: daylight). Returns the projection so a caller can place its own overlays. */
 const boxes = new WeakMap();
-function facesOf(raw) {
+export function facesOf(raw) {
   let mesh = boxes.get(raw);
   if (!mesh) {
     const v = [], f = [], d = raw.data;

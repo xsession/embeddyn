@@ -1290,7 +1290,7 @@ wired. Set your own firmware in the inspector's **Firmware** field. See [Dev boa
 | Radio boards | CANopen → BLE gateway, BLE → Wi-Fi bridge, open and WPA2 access points, WPA2 station, deauther, BLE beacon / sensor / phone, NFC reader and NTAG213, EM4100 card, UHF Gen2 reader and tags, LoRaWAN node and gateway |
 | Sources | function generator (sine, square, triangle, sawtooth, step, ramp, pulse, DC), CSV replay, slider, switch, microphone |
 | Instruments | oscilloscope, multimeter, logic analyser, X-Y plotter, gauge, LED, watch table, serial monitor (Renode UART console with a send box), LCD display, speaker |
-| 3-D bodies | servo + arm, motor shaft, pendulum, wheeled cart, linear slide, lamp, bar, Arduino part (any part of the [Arduino bench](#arduino-bench), to scale) |
+| 3-D bodies | your own (shapes, parameters, constraints, joints, CAD assemblies: [the 3-D body editor](../lab/builder.md#the-3-d-body-editor)), servo + arm, motor shaft, pendulum, wheeled cart, linear slide, lamp, bar, Arduino part (any part of the [Arduino bench](#arduino-bench), to scale) |
 
 The function generator runs inside the simulation as a python plant
 (`embeddyn.mechatronics.gui.sources:FunctionGenerator`), so it is exact at every step

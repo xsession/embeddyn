@@ -1468,6 +1468,20 @@ def make_handler(state: LabState):
             from . import nodeform                         # another program
             return nodeform.firmware(body)
 
+        def _post_body_mesh(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import bodymodel                        # a model file in a 3-D body of one's own
+            file, root = str(body.get("file") or ""), Path(str(body.get("root") or "."))
+            stamp = bodymodel.stamp(file, root)
+            if stamp and stamp == body.get("have"):         # the page has it as it is
+                return {"stamp": stamp, "same": True}
+            read = bodymodel.assembly if body.get("parts") else bodymodel.mesh
+            return {**read(file, root, str(body.get("unit") or "")), "stamp": stamp}
+
+        def _post_body_design(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import bodymodel                        # a shape of a 3-D body, to edit in SolidCraft
+            return self._mechanical_do(lambda: bodymodel.design(self._mechanical(), str(body.get("file") or ""), Path(str(body.get("root") or ".")),
+                                                                body.get("shape"), str(body.get("name") or "")))
+
         def _post_nodeform_attach(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import nodeform                         # CAN bridges and chips on its buses
             return nodeform.attach(body)

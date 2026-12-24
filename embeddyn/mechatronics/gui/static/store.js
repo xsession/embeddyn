@@ -42,7 +42,7 @@ export const DOMAIN_COLORS = {
 export const KIND_COLORS = { source: '#16a085', instrument: '#3d4b5c', scene: '#7a6f9b', terminal: '#6b7380', bus: '#b5651d', component: '#475569' };
 export const GLYPHS = {
   mcu: '▣', chip: '◧', servo: '⟲', gear: '⚙', motor: 'M', circuit: '⏚', thermo: '♨', wave: '∿', table: '☷',
-  robot: '⛭', box: '▢', slider: '⊶', switch: '⏻', scope: '⌁', meter: 'Ω', logic: '⫶', xy: '⌗', gauge: '◔',
+  robot: '⛭', box: '▢', model: '⬡', slider: '⊶', switch: '⏻', scope: '⌁', meter: 'Ω', logic: '⫶', xy: '⌗', gauge: '◔',
   led: '●', terminal: '⌨', lcd: '▭', pendulum: '⊥', cart: '⛟', linear: '⇿', lamp: '☀', bar: '▮', net: '⏛', bus: '═', radio: '📶', board: '▦', speaker: '🔊', mic: '🎤',
 };
 export const TRACE_COLORS = ['#ffd60a', '#3fd0ff', '#ff6bd6', '#6bff8b', '#ff9f43', '#a29bfe', '#ff5c5c', '#e0e0e0'];

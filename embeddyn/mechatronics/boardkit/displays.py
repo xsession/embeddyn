@@ -528,15 +528,21 @@ def _stl(data: bytes) -> list[dict[str, Any]]:
         if 84 + count * 50 == len(data):
             rows = np.frombuffer(data, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), count=count, offset=84)
             return [{"positions": rows["v"].reshape(-1, 3).astype(float), "color": (0.55, 0.57, 0.6)}]
-    numbers = re.findall(rb"vertex\s+(\S+)\s+(\S+)\s+(\S+)", data)
-    if not numbers:
+    out = []
+    for block in re.split(rb"(?m)^\s*(?=solid\b)", data):      # a text STL may hold several solids, each with its name
+        numbers = re.findall(rb"vertex\s+(\S+)\s+(\S+)\s+(\S+)", block)
+        if numbers:
+            name = re.match(rb"solid[ \t]*([^\r\n]*)", block)
+            out.append({"positions": np.array(numbers, dtype=float).reshape(-1, 3), "color": (0.55, 0.57, 0.6),
+                        "part": name[1].decode("latin-1").strip() if name else ""})
+    if not out:
         raise DisplayError("this STL has no triangles")
-    return [{"positions": np.array(numbers, dtype=float).reshape(-1, 3), "color": (0.55, 0.57, 0.6)}]
+    return out
 
 
 def _obj(data: bytes) -> list[dict[str, Any]]:
     import numpy as np
-    points, groups, color = [], {}, "default"
+    points, groups, color, part = [], {}, "default", ""
     for line in data.decode("latin-1").splitlines():
         word = line.split()
         if not word:
@@ -545,15 +551,18 @@ def _obj(data: bytes) -> list[dict[str, Any]]:
             points.append([float(v) for v in word[1:4]])
         elif word[0] == "usemtl" and len(word) > 1:
             color = word[1]
+        elif word[0] in ("o", "g") and len(word) > 1:
+            part = " ".join(word[1:])
         elif word[0] == "f" and len(word) >= 4:
             index = [int(v.split("/")[0]) for v in word[1:]]
             index = [k - 1 if k > 0 else len(points) + k for k in index]
             for k in range(1, len(index) - 1):
-                groups.setdefault(color, []).extend((points[index[0]], points[index[k]], points[index[k + 1]]))
+                groups.setdefault((part, color), []).extend((points[index[0]], points[index[k]], points[index[k + 1]]))
     if not groups:
         raise DisplayError("this OBJ has no faces")
     shades = [(0.55, 0.57, 0.6), (0.12, 0.13, 0.15), (0.75, 0.6, 0.25), (0.2, 0.35, 0.7)]
-    return [{"positions": np.array(rows, dtype=float), "color": shades[k % len(shades)]} for k, rows in enumerate(groups.values())]
+    colors = list(dict.fromkeys(color for _, color in groups))
+    return [{"positions": np.array(rows, dtype=float), "color": shades[colors.index(color) % len(shades)], "part": part} for (part, color), rows in groups.items()]
 
 
 def _glb(data: bytes) -> list[dict[str, Any]]:
@@ -593,6 +602,7 @@ def _glb(data: bytes) -> list[dict[str, Any]]:
         return m
 
     out: list[dict[str, Any]] = []
+    seen: list[int] = []                                  # the nodes with a mesh so far: one node, one part
 
     def walk(k: int, parent: Any, depth: int = 0) -> None:
         node = gltf["nodes"][k]
@@ -606,7 +616,9 @@ def _glb(data: bytes) -> list[dict[str, Any]]:
                 index = accessor(prim["indices"]).astype(int).reshape(-1) if "indices" in prim else np.arange(len(p))
                 material = gltf.get("materials", [{}])[prim["material"]] if "material" in prim else {}
                 color = material.get("pbrMetallicRoughness", {}).get("baseColorFactor", [0.6, 0.6, 0.62, 1])
-                out.append({"positions": p[index], "color": tuple(color[:3]), "alpha": float(color[3])})
+                out.append({"positions": p[index], "color": tuple(color[:3]), "alpha": float(color[3]),
+                            "part": str(node.get("name") or gltf["meshes"][node["mesh"]].get("name") or ""), "node": len(seen)})
+            seen.append(k)
         if depth < 64:
             for child in node.get("children", []):
                 walk(child, m, depth + 1)
