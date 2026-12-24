@@ -10,8 +10,8 @@ export const useTools = (tools) => ({ h, input, render } = tools);
 // Which folds and signals stand open, by part: the panel is drawn again after each change.
 const open = new Map();
 const opened = (node, key) => open.get(`${node.id}|${key}`);
-export function fold(node, key, title, content, { wide = true, hint = '', count = '' } = {}) {
-  const box = h('details', { class: `nf-fold ${wide ? '' : 'nf-inner'}`, open: Boolean(opened(node, key)) },
+export function fold(node, key, title, content, { wide = true, hint = '', count = '', start = false } = {}) {
+  const box = h('details', { class: `nf-fold ${wide ? '' : 'nf-inner'}`, open: Boolean(opened(node, key) ?? start) },
     h('summary', { title: hint }, title, count === '' ? '' : h('small', {}, ` ${count}`)));
   const fill = () => { if (box.open && box.children.length === 1) box.append(...[content()].flat().filter(Boolean)); };
   box.addEventListener('toggle', () => { open.set(`${node.id}|${key}`, box.open); fill(); });
@@ -98,52 +98,35 @@ function firmwareParts(node, seen, demo, about) {
 
   // its signals
   const wiresOf = (signal) => state.graph.wires.filter((w) => w.source.node === node.id && w.source.port === signal || w.target.node === node.id && w.target.port === signal).length;
-  const where = (row) => ((row.label || '').includes(row.place) ? null : h('code', {}, row.place));     // "LD2 (PA5)" says it already
   const change = async (row, more) => {
     if (more.place && row.place && row.label.includes(`(${row.place})`)) more = { label: row.label.replace(`(${row.place})`, `(${more.place})`), ...more };
     if (!await send({ rows: rows.map((r) => (r === row ? { ...r, ...more } : r)) })) render();      // refused: what counts stands there again
   };
-  const card = (row) => {
-    const into = row.direction === 'input', bad = seen.findings.filter((x) => x.part === row.signal);
-    const title = [h('span', { class: `nf-dir ${into ? 'in' : 'out'}`, title: into ? 'Into the chip' : 'Out of the chip' }, into ? '→' : '←'), ' ', h('b', {}, row.label || row.name), where(row)];
-    return h('div', { class: `nf-card ${bad.length ? 'bad' : ''}` }, fold(node, `s:${row.signal}:${row.direction}`, title, () => [
-      line('Label', input(row.label, (v) => change(row, { label: v }), 'text', { placeholder: row.name }), 'What the pin is called on the schematic'),
-      ...(row.what ? signalFields(seen, row, (more) => change(row, more), false) : [note('The form has no fields for this kind of signal: change it in the text (YAML) below.')]),
-      h('div', { class: 'nf-foot' }, h('small', { title: 'Its name in the project: wires, instruments and rules use it' }, h('code', {}, row.signal), ` · ${wiresOf(row.signal)} wire${wiresOf(row.signal) === 1 ? '' : 's'}`),
-        h('button', { class: 'danger', onclick: () => send({ rows: rows.filter((r) => r !== row) }, `${row.label || row.name} removed`) }, 'Remove')),
-    ], { wide: false }), ...bad.map((x) => note(x.message, x.level)));
-  };
-  out.push(h('h4', {}, `Signals (${rows.length + (seen.file?.rows.length || 0)})`));
-  if (!rows.length && !seen.file) out.push(note('Nothing of this firmware is on the schematic yet. A signal is a pin, an analog input or a variable of it.'));
-  out.push(...rows.map(card));
+  const details = (row) => [
+    line('Label', input(row.label, (v) => change(row, { label: v }), 'text', { placeholder: row.name }), 'What the pin is called on the schematic'),
+    ...(row.what ? signalFields(seen, row, (more) => change(row, more), false) : [note('The form has no fields for this kind of signal: change it in the text (YAML) below.')]),
+    h('div', { class: 'nf-foot' }, h('small', { title: 'Its name in the project: wires, instruments and rules use it' }, h('code', {}, row.signal), ` · ${wiresOf(row.signal)} wire${wiresOf(row.signal) === 1 ? '' : 's'}`),
+      h('button', { class: 'danger', onclick: () => send({ rows: rows.filter((r) => r !== row) }, `${row.label || row.name} removed`) }, 'Remove'))];
+  const filed = (seen.file?.rows || []).map((r) => ({ ...r, fixed: true })), all = [...rows, ...filed];
+  out.push(h('h4', {}, `Signals (${all.length})`));
+  if (!all.length && !seen.file) out.push(note('Nothing of this firmware is on the schematic yet. A signal is a pin, an analog input or a variable of it.'));
   if (seen.file) {
-    out.push(note(seen.file.exists ? h('span', {}, 'From the file ', h('code', { title: seen.file.path }, seen.file.path.split(/[\\/]/).pop()), ':') : `No such file: ${seen.file.path}`, seen.file.exists ? '' : 'error'),
-      ...seen.file.rows.map((row) => h('div', { class: 'nf-card nf-fixed' }, h('span', { class: `nf-dir ${row.direction === 'input' ? 'in' : 'out'}` }, row.direction === 'input' ? '→' : '←'), ' ', h('b', {}, row.label || row.name), where(row))),
-      seen.file.exists ? h('div', { class: 'btn-row' }, h('button', { title: 'Copies them into this part, to be changed here. The file stays as it is', onclick: async () => {
+    out.push(note(seen.file.exists ? h('span', {}, `${rows.length ? `${filed.length} of them are` : 'They are'} in the file `, h('code', { title: seen.file.path }, seen.file.path.split(/[\\/]/).pop()), '. ',
+      h('button', { class: 'link', title: 'Copies them into this part, to be changed here. The file stays as it is', onclick: async () => {
         try { await put(node, (await api('nodeform/detach', body(node))).options); toast('The signals are the part\'s own now. The file is unchanged'); render(); } catch (error) { toast(error.message, true); }
-      } }, 'Change them here')) : null);
+      } }, 'Change them here')) : `No such file: ${seen.file.path}`, seen.file.exists ? '' : 'error'));
   }
-  out.push(adder(node, seen, (row) => send({ rows: [...rows, row] }, `${row.name} added`)));
+  const add = adder(node, seen, (row) => send({ rows: [...rows, row] }, `${row.name} added`));
+  const list = signalList(node, seen, all, { details, wiresOf });
+  if (seen.chip?.ports.length) out.push(pinMap(node, seen, all, list.jump, add.start));
+  out.push(list.holder, add.holder);
   if (seen.symbols.length) out.push(h('datalist', { id: 'nf-symbols' }, seen.symbols.map((s) => h('option', { value: s.name }, `0x${s.address.toString(16)} · ${s.size} B`))));
   if (seen.chip) out.push(h('datalist', { id: 'nf-adc' }, seen.chip.adc.map((a) => h('option', { value: `${a} 0` }))));
 
-  // its serial ports
-  const ports = (seen.chip?.uart || []).map((u) => [u, u]);
-  const port = (value, set) => (ports.length ? choice(value, ports, set, { 'aria-label': 'Serial port of the chip' }) : input(value, set, 'text', { placeholder: 'usart2', 'aria-label': 'Serial port of the chip' }));
-  out.push(h('h4', {}, `Serial ports (${consoles.length})`), ...consoles.map((row) => h('div', { class: 'nf-row' }, h('b', { title: 'What is printed there shows in the Console' }, row.name),
-    port(row.peripheral, (v) => send({ consoles: consoles.map((c) => (c === row ? { ...c, peripheral: v } : c)) })),
-    h('button', { title: `Remove ${row.name}`, 'aria-label': `Remove ${row.name}`, onclick: () => send({ consoles: consoles.filter((c) => c !== row) }, `${row.name} removed`) }, '✕'))),
-  h('div', { class: 'btn-row' }, h('button', { id: 'nf-add-console', title: 'What the firmware prints on another serial port', onclick: () => {
-    const used = new Set(consoles.map((c) => c.peripheral)), names = new Set(consoles.map((c) => c.name));
-    let name = 'console', k = 2;
-    while (names.has(name)) name = `console${k++}`;
-    const free = ports.map(([u]) => u).find((u) => !used.has(u));
-    if (!free) return toast(ports.length ? 'Every serial port of the chip is here already' : 'The chip is not known here: add the port in the text (YAML)', true);
-    send({ consoles: [...consoles, { key: null, name, peripheral: free }] }, `${name} on ${free} added`);
-  } }, '＋ Serial port')));
+  out.push(...communication(node, seen, consoles, send));
 
   // what else the board carries, and how it is emulated
-  for (const [key, title, fields] of EXTRAS) {
+  for (const [key, title, fields] of EXTRAS.filter(([k]) => k !== 'spi')) {
     const list = options[key];
     if (Array.isArray(list) && list.length) out.push(h('h4', {}, title), ...list.map((item, k) => h('div', { class: 'nf-card' }, fold(node, `${key}:${k}`, h('b', {}, item.label || item.name || item.device || title), () => settings(node, item, fields), { wide: false }))));
   }
@@ -155,6 +138,137 @@ function firmwareParts(node, seen, demo, about) {
     ...table(node, 'variables', 'Values for the script', 'quantum: how finely Renode divides time, in seconds. Smaller follows fast pins more exactly and runs slower.'),
   ], { hint: 'The Renode script, its time limits and values' }));
   return out.filter(Boolean);
+}
+
+const MANY = 12;                                  // from here on: a search, filters, and groups that start closed
+const views = new Map();                          // what is searched and shown, by part
+const viewOf = (node) => { if (!views.has(node.id)) views.set(node.id, { q: '', show: 'all', by: 'port' }); return views.get(node.id); };
+const natural = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
+const arrow = (into) => h('span', { class: `nf-dir ${into ? 'in' : 'out'}`, title: into ? 'Into the chip' : 'Out of the chip' }, into ? '→' : '←');
+
+/** The signals, a line each, in groups; many of them with a search and filters. */
+function signalList(node, seen, all, { details, wiresOf }) {
+  const holder = h('div', { class: 'nf-list' }), groups = h('div', {}), many = all.length > MANY, view = viewOf(node);
+  if (!many) Object.assign(view, { q: '', show: 'all' });
+  const portOf = new Map((seen.chip?.ports || []).flatMap((p) => p.pins.map((_, k) => [`${p.block} ${p.first + k}`, p.title])));
+  const kinds = new Map(seen.whats.map((w) => [w.id, w]));
+  const wired = new Map(all.map((row) => [row, wiresOf(row.signal)]));
+  const problems = (row) => seen.findings.filter((f) => f.part === row.signal);
+  const groupOf = (row) => {
+    if (view.by === 'kind') return (kinds.get(row.what)?.title || 'other').replace(/ \(.*/, '').replace(/^./, (c) => c.toUpperCase());
+    if (row.pins?.length) return `Port ${portOf.get(row.pins[0].join(' ')) || row.pins[0][0]}`;
+    return row.what === 'analog_in' ? 'Analog inputs' : row.what ? 'Variables and registers' : 'Other';
+  };
+  const FILTERS = [['all', 'All', () => true, 'Every signal'], ['in', '→ In', (r) => r.direction === 'input', 'Into the chip'], ['out', '← Out', (r) => r.direction !== 'input', 'Out of the chip'],
+    ['loose', 'No wire', (r) => !wired.get(r), 'Signals nothing is wired to'], ['bad', 'Problems', (r) => problems(r).length, 'Signals with a message']];
+  const rowOf = (row) => {
+    const bad = problems(row), count = wired.get(row), name = row.label || row.name, own = name.replace(` (${row.place})`, '');
+    const head = [arrow(row.direction === 'input'), h('code', { title: row.place }, row.place), h('span', { class: 'nf-name', title: `${name} · ${row.signal}` }, own),
+      row.fixed ? h('small', { title: 'From the signals file' }, 'file') : null,
+      bad.length ? h('span', { class: 'nf-warn', title: bad.map((b) => b.message).join('\n') }, '⚠') : null,
+      h('span', { class: `nf-wired ${count ? 'on' : ''}`, title: count ? `${count} wire${count > 1 ? 's' : ''}` : 'No wire' })];
+    const key = `s:${row.signal}:${row.direction}`;
+    const line = row.fixed ? h('div', { class: 'nf-signal nf-fixed' }, h('div', { class: 'nf-sum' }, head)) : h('div', { class: 'nf-signal' }, fold(node, key, h('span', { class: 'nf-sum' }, head), () => [...bad.map((x) => note(x.message, x.level)), ...details(row)], { wide: false }));
+    line.dataset.key = key;
+    const box = line.querySelector('details');
+    box?.addEventListener('toggle', () => { if (box.open) for (const other of groups.querySelectorAll('.nf-signal > details[open]')) if (other !== box) other.open = false; });   // one at a time
+    return line;
+  };
+  const chips = h('div', { class: 'nf-filter', role: 'group', 'aria-label': 'Which signals' });
+  const draw = () => {
+    const words = view.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = all.filter((row) => { const text = `${row.label} ${row.name} ${row.signal} ${row.place} ${row.unit} ${kinds.get(row.what)?.title || ''}`.toLowerCase(); return words.every((w) => text.includes(w)); });
+    const only = FILTERS.find(([id]) => id === view.show)[2], rows = found.filter(only);
+    chips.replaceChildren(...FILTERS.filter(([id, , test]) => id !== 'bad' || view.show === 'bad' || all.some(test)).map(([id, title, test, hint]) => h('button', { class: view.show === id ? 'on' : '', 'aria-pressed': String(view.show === id), title: hint,
+      onclick: () => { view.show = id; draw(); } }, title, h('small', {}, ` ${found.filter(test).length}`))));
+    const by = new Map();
+    for (const row of rows) { const g = groupOf(row); if (!by.has(g)) by.set(g, []); by.get(g).push(row); }
+    const names = [...by.keys()].sort((a, b) => (b.startsWith('Port ') - a.startsWith('Port ')) || natural(a, b));
+    for (const list of by.values()) list.sort((a, b) => natural(a.place, b.place));
+    if (!rows.length && all.length) return groups.replaceChildren(note('No signal like that.'), h('button', { onclick: () => { Object.assign(view, { q: '', show: 'all' }); if (search) search.value = ''; draw(); } }, 'Show all'));
+    if (!many) return groups.replaceChildren(...names.flatMap((g) => by.get(g).map(rowOf)));
+    const narrowed = Boolean(words.length || view.show !== 'all');
+    groups.replaceChildren(...names.map((g) => {
+      const list = by.get(g), into = list.filter((r) => r.direction === 'input').length, bad = list.filter((r) => problems(r).length).length;
+      const title = h('span', { class: 'nf-group' }, h('b', {}, g), h('small', {}, `${into ? `→ ${into}` : ''}${into && into < list.length ? '  ' : ''}${into < list.length ? `← ${list.length - into}` : ''}`), bad ? h('span', { class: 'nf-warn', title: `${bad} with a message` }, '⚠') : null);
+      return fold(node, `${narrowed ? 'found' : 'g'}:${view.by}:${g}`, title, () => h('div', { class: 'nf-rows' }, list.map(rowOf)), { wide: false, start: narrowed && rows.length <= 40 });
+    }));
+  };
+  let search = null;
+  if (many) {
+    search = h('input', { type: 'search', id: 'nf-search', value: view.q, placeholder: 'Search: PA5, fan, encoder…', 'aria-label': 'Search the signals', oninput: () => { view.q = search.value; draw(); } });
+    const by = choice(view.by, [['port', 'by port'], ['kind', 'by kind']], (v) => { view.by = v; draw(); }, { 'aria-label': 'Group the signals', title: 'How they are grouped' });
+    holder.append(h('div', { class: 'nf-tools' }, h('div', { class: 'nf-find' }, search, by), chips));
+  }
+  holder.append(groups);
+  draw();
+  const jump = (row) => {
+    Object.assign(view, { q: '', show: 'all' });
+    if (search) search.value = '';
+    for (const key of [...open.keys()]) if (key.startsWith(`${node.id}|s:`)) open.delete(key);                  // the one that stood open closes
+    open.set(`${node.id}|g:${view.by}:${groupOf(row)}`, true);
+    if (!row.fixed) open.set(`${node.id}|s:${row.signal}:${row.direction}`, true);
+    draw();
+    const line = [...groups.querySelectorAll('.nf-signal')].find((x) => x.dataset.key === `s:${row.signal}:${row.direction}`);
+    line?.scrollIntoView({ block: 'center' });
+    line?.classList.add('nf-flash');
+  };
+  return { holder, jump };
+}
+
+/** The chip's ports as a grid: which pins are signals, which way, and which are not used. */
+function pinMap(node, seen, all, jump, start) {
+  const at = new Map();
+  for (const row of all) for (const pin of row.pins || []) { const key = pin.join(' '); if (!at.has(key)) at.set(key, []); at.get(key).push(row); }
+  const used = (p) => p.pins.filter((_, k) => at.has(`${p.block} ${p.first + k}`)).length;
+  const ports = seen.chip.ports, total = ports.reduce((n, p) => n + used(p), 0);
+  const strip = (p) => h('div', { class: 'nf-port' }, h('b', { title: `${p.block}: ${used(p)} of ${p.pins.length} pins are signals` }, p.title), h('div', { class: 'nf-pins' }, p.pins.map((name, k) => {
+    const rows = at.get(`${p.block} ${p.first + k}`) || [], into = rows.some((r) => r.direction === 'input'), out = rows.some((r) => r.direction !== 'input');
+    const bad = rows.some((r) => seen.findings.some((f) => f.part === r.signal)), says = rows.length ? `${name}: ${rows.map((r) => r.label || r.name).join(', ')}` : `${name}: not a signal. Click to add it`;
+    return h('button', { class: `nf-pin ${into ? 'in' : ''} ${out ? 'out' : ''} ${bad ? 'bad' : ''}`, title: says, 'aria-label': says, tabindex: rows.length ? undefined : -1, onclick: () => (rows.length ? jump(rows[0]) : start(name)) }, String(p.first % 32 + k));
+  })));
+  return fold(node, 'map', 'Pin map', () => {
+    const busy = ports.filter(used), idle = ports.filter((p) => !used(p));
+    return h('div', { class: 'nf-map' }, busy.map(strip), idle.length ? fold(node, 'map:idle', `${busy.length ? 'Ports without a signal' : 'Ports'}: ${idle.map((p) => p.title).join(', ')}`, () => idle.map(strip), { wide: false }) : null,
+      h('div', { class: 'nf-key' }, h('i', { class: 'nf-pin in' }), ' in ', h('i', { class: 'nf-pin out' }), ' out ', h('i', { class: 'nf-pin' }), ' not a signal (click to add)'));
+  }, { wide: false, start: all.length > MANY, count: `${total} pin${total === 1 ? '' : 's'} used`, hint: 'The ports of the chip. Which pins its package brings out is not known here' });
+}
+
+/** Every way the board talks, in one list: serial ports, CAN, devices on SPI; below it what the chip has besides. */
+function communication(node, seen, consoles, send) {
+  const options = node.spec.options, chip = seen.chip || { uart: [], can: [], spi: [], i2c: [] };
+  const ends = (port) => state.graph.wires.filter((w) => (w.source.node === node.id && w.source.port === port) || (w.target.node === node.id && w.target.port === port))
+    .map((w) => state.graph.nodes.find((n) => n.id === (w.source.node === node.id ? w.target.node : w.source.node))?.label).filter(Boolean);
+  const ports = chip.uart.map((u) => [u, u]);
+  const row = (kind, key, name, place, to, content) => h('div', { class: 'nf-signal' }, fold(node, `c:${key}`, h('span', { class: 'nf-sum' }, h('span', { class: `nf-proto ${kind.toLowerCase()}` }, kind), h('span', { class: 'nf-name', title: name }, name), h('code', { title: place }, place),
+    h('span', { class: `nf-wired ${to.length ? 'on' : ''}`, title: to.length ? `Goes to ${to.join(', ')}` : 'Nothing is connected to it' })), () => [to.length ? line('Goes to', h('span', {}, [...new Set(to)].join(', '))) : null, ...content()], { wide: false }));
+  const topic = (key, label, hint) => line(label, input([].concat(options.can[key] || []).join(', '), async (v) => {
+    const topics = v.split(',').map((x) => x.trim()).filter(Boolean), can = { ...options.can };
+    if (!topics.length) delete can[key]; else can[key] = topics.length === 1 || key === 'publish' ? topics[0] : topics;
+    try { await put(node, { ...options, can }); } catch (error) { toast(error.message, true); }
+    render();
+  }, 'text', { placeholder: 'no bus' }), hint);
+  const rows = consoles.map((c) => row('UART', `u:${c.name}`, c.name, c.peripheral, ends(`uart:${c.name}`), () => [
+    line('Port', ports.length ? choice(c.peripheral, ports, (v) => send({ consoles: consoles.map((x) => (x === c ? { ...x, peripheral: v } : x)) }))
+      : input(c.peripheral, (v) => send({ consoles: consoles.map((x) => (x === c ? { ...x, peripheral: v } : x)) }), 'text', { placeholder: 'usart2' }), 'The serial port of the chip. What the firmware prints there shows in the Console'),
+    h('div', { class: 'nf-foot' }, h('small', {}, h('code', {}, options.uarts[c.key].signal || `uart.${c.name}`)), h('button', { class: 'danger', onclick: () => send({ consoles: consoles.filter((x) => x !== c) }, `${c.name} removed`) }, 'Remove'))]));
+  if (options.can && typeof options.can === 'object') rows.push(row('CAN', 'can', options.can.name || 'can', options.can.bus || '', [...ends('can:tx'), ...[].concat(options.can.subscribe || []).flatMap((_, k) => ends(k ? `can:rx${k + 1}` : 'can:rx'))], () => [
+    topic('publish', 'Sends on', 'The bus of the project its frames go to'), topic('subscribe', 'Listens to', 'The buses it hears, with commas')]));
+  (options.spi || []).forEach((d, k) => rows.push(row('SPI', `spi:${k}`, d.label || d.device || 'device', String(d.peripheral || '').replace('sysbus.', ''), node.ports.filter((p) => p.name.startsWith(`spi:${String(d.peripheral || 'spi').split('.').pop()}.`)).flatMap((p) => ends(p.name)),
+    () => settings(node, d, EXTRAS.find(([key]) => key === 'spi')[2]))));
+  const taken = new Set([...consoles.map((c) => c.peripheral), ...(options.spi || []).map((d) => String(d.peripheral || '').replace('sysbus.', '').split('.')[0]), String(options.can?.bus || '')]);
+  const addPort = (free) => {
+    const names = new Set(consoles.map((c) => c.name));
+    let name = 'console', k = 2;
+    while (names.has(name)) name = `console${k++}`;
+    send({ consoles: [...consoles, { key: null, name, peripheral: free }] }, `${name} on ${free} added`);
+  };
+  const free = (kind) => chip[kind].filter((n) => !taken.has(n));
+  const inside = ['can', 'spi', 'i2c'].map((kind) => [kind, free(kind)]).filter(([, names]) => names.length);
+  return [h('h4', {}, `Communication (${rows.length})`), h('div', { class: 'nf-list' }, rows), rows.length ? null : note('Nothing yet: add a serial port to see what the firmware prints.'),
+    free('uart').length ? h('div', { class: 'nf-chips' }, h('small', {}, 'Add a serial port:'), free('uart').map((u) => h('button', { class: 'nf-chip', title: `Show what the firmware prints on ${u}`, onclick: () => addPort(u) }, `＋ ${u}`))) : null,
+    inside.length ? fold(node, 'inside', 'Also on the chip', () => [note('The firmware can use these inside the emulation, with the devices the Renode script puts on them. They are no signals of the project.'),
+      ...inside.map(([kind, names]) => h('div', { class: 'nf-chips' }, h('span', { class: `nf-proto ${kind}` }, kind.toUpperCase()), names.map((n) => h('span', { class: 'nf-chip' }, n))))], { wide: false, count: inside.reduce((n, [, x]) => n + x.length, 0) }) : null].filter(Boolean);
 }
 
 /** What a signal is and where on the chip: the fields for its kind. */
@@ -196,7 +310,13 @@ function adder(node, seen, add) {
         h('button', { onclick: () => { drafts.delete(node.id); draw(); } }, 'Cancel'))));
   };
   draw();
-  return holder;
+  const start = (pin) => {
+    drafts.set(node.id, { key: null, name: pin.toLowerCase().replace(/\W+/g, '_'), what: 'digital_out', place: pin, unit: '' });
+    draw();
+    holder.scrollIntoView({ block: 'center' });
+    holder.querySelector('input').select();
+  };
+  return { holder, start };
 }
 
 // -- settings by table: [option, label, kind, hint, more] -----------------------------------------------------------

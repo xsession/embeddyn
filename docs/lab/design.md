@@ -66,9 +66,14 @@ Click a part: the inspector shows it as a form. Every change counts from the nex
 |---|---|
 | **Firmware** | the program. Below it: what kind of file it is, its processor and its age, and a message when it is missing or made for another processor. **Demo** puts the board's own program back |
 | **Signals** | what of the chip is on the schematic. Open one to change its label, pin, kind, *active low*, scale or unit; **＋ Signal** adds a pin, an analog input or a variable of the firmware. Pins go by their name on the chip (`PA5`), variables by their name in the program |
-| **Serial ports** | which port of the chip each console listens to |
-| **Displays**, **Speakers**, **Devices on SPI**, **FPGA** | their settings, on boards that have them |
+| **Communication** | serial ports, CAN and devices on SPI in one list, with a green dot where something is connected. Open one to change its port or its bus; below the list are the ports still free |
+| **Displays**, **Speakers**, **FPGA** | their settings, on boards that have them |
 | **Emulation** | the Renode script, its time limits and values |
+
+**Many signals.** The **Pin map** shows the chip's ports as a grid: blue goes into the chip, green comes out, an outline marks a
+pin with a message. Click a used pin to open its signal, an empty one to add it. (Which pins the package of the chip brings
+out is not known here.) From 13 signals on, they fold into groups by port or by kind, with a search and the filters **In**,
+**Out**, **No wire** and **Problems**. Drag the panel's edge to make it wider.
 
 A signal keeps its name and its direction, because wires use them; remove it and add another to change those. When you choose
 another program, the signals that are variables follow by name to their new address. Signals that come from a file are shown

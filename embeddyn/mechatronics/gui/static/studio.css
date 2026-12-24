@@ -912,3 +912,25 @@ body[data-lab-detached] #toolbar .run { display: none; }         /* a run is sta
 .nf-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; } .nf-chip { border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; font-size: 11px; color: var(--muted); } .nf-chip.good { color: #2fb56a; border-color: currentColor; } .nf-chip.bad { color: var(--err, #e5534b); border-color: currentColor; }
 .nf-sub { margin-top: 8px; font-size: 12px; font-weight: 600; } .note.nf-error { color: var(--err, #e5534b); } .note.nf-warning { color: var(--warn, #d29922); }
 #inspector tr.nf-own td:first-child { color: var(--accent); font-weight: 600; }
+/* many signals: a line each in folding groups, a pin map, one list for communication */
+.nf-list { font-size: 12px; } .nf-signal { border-bottom: 1px solid var(--line-soft, var(--line)); } .nf-signal:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.nf-signal > .nf-fold > summary { list-style: none; padding: 3px 2px; margin: 0; } .nf-signal > .nf-fold > summary::-webkit-details-marker { display: none; } .nf-fixed { padding: 3px 2px; }
+.nf-signal > .nf-fold[open] { border-left: 2px solid var(--accent); padding: 0 4px 6px 6px; margin: 2px 0; } .nf-signal > .nf-fold[open] > summary .nf-name { font-weight: 600; }
+.nf-sum { display: flex; align-items: center; gap: 6px; min-width: 0; } .nf-sum code { flex: 0 0 auto; min-width: 38px; max-width: 45%; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nf-sum small { color: var(--muted); }
+.nf-wired { flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--muted); opacity: .6; } .nf-wired.on { background: #2fb56a; border-color: #2fb56a; opacity: 1; }
+.nf-warn { color: var(--warn, #d29922); } .nf-rows { padding-left: 10px; }
+.nf-group { display: inline-flex; gap: 8px; align-items: baseline; } .nf-group small { color: var(--muted); white-space: pre; } .nf-group b { font-weight: 600; } .nf-list > div > .nf-fold > summary { padding: 4px 2px; }
+.nf-tools { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 4px 0; border-bottom: 1px solid var(--line); } .nf-find { display: flex; gap: 6px; } .nf-find input { flex: 1; min-width: 0; } .nf-find select { width: auto; }
+.nf-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .nf-filter button { padding: 0 7px; font-size: 11px; border-radius: 9px; } .nf-filter button.on { border-color: var(--accent); color: var(--accent); } .nf-filter small { color: var(--muted); }
+.nf-map { margin: 4px 0 8px; } .nf-port { display: flex; gap: 6px; margin: 2px 0; align-items: flex-start; } .nf-port > b { flex: 0 0 30px; font-size: 11px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; }
+.nf-pins { flex: 1; min-width: 0; max-width: 400px; display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; }
+.nf-pin { padding: 0; min-width: 0; height: 15px; border: 1px solid var(--line); border-radius: 2px; background: transparent; color: var(--muted); font-size: 9px; line-height: 13px; text-align: center; cursor: pointer; overflow: hidden; }
+.nf-pin.in { background: #2478c8; border-color: #2478c8; color: #fff; } .nf-pin.out { background: #1f8a4e; border-color: #1f8a4e; color: #fff; } .nf-pin.in.out { background: linear-gradient(135deg, #2478c8 50%, #1f8a4e 50%); } .nf-pin.bad { outline: 2px solid var(--warn, #d29922); } .nf-pin:hover { filter: brightness(1.25); border-color: var(--accent); }
+.nf-key { font-size: 11px; color: var(--muted); margin-top: 4px; } .nf-key .nf-pin { display: inline-block; width: 12px; height: 10px; vertical-align: middle; cursor: default; }
+.nf-proto { flex: 0 0 38px; text-align: center; border-radius: 3px; font-size: 10px; font-weight: 600; line-height: 15px; color: #fff; background: #5b6573; } .nf-proto.uart { background: #1f7a86; } .nf-proto.can { background: #a3541a; } .nf-proto.spi { background: #7a4fb3; } .nf-proto.i2c { background: #9a3f6c; }
+button.nf-chip { background: transparent; cursor: pointer; } button.nf-chip:hover { border-color: var(--accent); color: var(--accent); } .nf-chips { align-items: center; } .nf-chips small { color: var(--muted); }
+.nf-flash { animation: nf-flash 1.2s; } @keyframes nf-flash { from { background: color-mix(in srgb, var(--accent) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .nf-flash { animation: none; } }
+.nf-proto ~ code { flex: 0 1 auto; max-width: 50%; }
+.nf-map { container-type: inline-size; } @container (max-width: 330px) { .nf-pins { grid-template-columns: repeat(8, minmax(0, 1fr)); } }

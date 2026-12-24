@@ -144,3 +144,28 @@ def test_a_board_without_a_program_says_so_and_names_no_file(tmp_path):
     body["spec"]["options"].update(script=str(script), firmware="")
     seen = nodeform.look(body)
     assert seen["firmware"]["path"] == "" and not seen["findings"] and seen["chip"]["uart"]
+
+
+def test_the_pin_map_has_every_pin_a_signal_is_on():
+    for part in RENODE:
+        seen = nodeform.look(placed(part))
+        if not seen["chip"]:
+            continue
+        cells = {(p["block"], p["first"] + k): name for p in seen["chip"]["ports"] for k, name in enumerate(p["pins"])}
+        for row in seen["rows"] + (seen["file"] or {}).get("rows", []):
+            for block, pin in row.get("pins") or []:
+                if block in seen["chip"]["gpio"]:
+                    assert cells[block, pin] in row["place"], (part, row["place"])
+    ports = nodeform.look(placed())["chip"]["ports"]
+    assert [(p["title"], len(p["pins"])) for p in ports][:2] == [("PA", 16), ("PB", 16)] and ports[0]["pins"][5] == "PA5"
+
+
+def test_a_hundred_signals_are_read_and_written_quickly():
+    import time
+    body = placed()
+    new = [{"key": None, "name": f"s{port}{k}", "what": "digital_in" if k % 3 == 0 else "digital_out", "place": f"P{port}{k}"} for port in "BDEFG" for k in range(16)]
+    new += [{"key": None, "name": f"v{k}", "what": "variable_out", "place": f"0x{0x20000000 + 4 * k:X}"} for k in range(40)]
+    start = time.monotonic()
+    body["spec"]["options"] = nodeform.apply({**body, "rows": [*rows_of(body), *new]})["options"]
+    assert len(rows_of(body)) == 122 and time.monotonic() - start < 3
+    assert nodeform.apply({**body, "rows": rows_of(body)})["options"] == body["spec"]["options"]

@@ -289,13 +289,14 @@ function instancePanel(node) {
     if (form) body.append(form);
   }
   if (options.board) boardLinks(node, options.board);
-  body.append(h('h4', {}, `Pins (${node.ports.length})`));
   const table = h('table', { class: 'kv' });
-  for (const port of node.ports) {
+  for (const port of options.backend === 'renode' ? [] : node.ports) {                   // a firmware part's are its signals, above
     table.append(h('tr', {}, h('td', {}, (port.direction === 'in' ? '→ ' : '← ') + port.name),
       h('td', { title: port.label || '' }, port.signal ? `${port.signal}${port.unit ? ' [' + port.unit + ']' : ''}` : h('i', {}, port.direction === 'in' ? 'unconnected (default)' : 'not mapped'))));
   }
-  body.append(table, fold(node, 'how', 'How it is simulated', () => howSimulated(node), { hint: 'Which program works this part out, and its place in the project' }),
+  const pins = node.ports.length;
+  if (options.backend !== 'renode') body.append(...(pins > 16 ? [fold(node, 'pins', 'Pins', () => table, { count: pins })] : [h('h4', {}, `Pins (${pins})`), table]));
+  body.append(fold(node, 'how', 'How it is simulated', () => howSimulated(node), { hint: 'Which program works this part out, and its place in the project' }),
     fold(node, 'text', 'Options as text (YAML)', () => optionsText(node), { hint: 'Everything the part has, also what the form has no field for' }),
     h('div', { class: 'btn-row' }, builderButton(node), h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete part')));
 }

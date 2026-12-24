@@ -159,7 +159,8 @@ def _row(binding: dict[str, Any], node: str, chip: chips.Chip | None, symbols: l
     try:
         if prop == "quadrature":
             row["what"] = "hall_in" if binding.get("mode") == "hall" else "encoder_in"
-            row["place"] = ", ".join(_pin_name(chip, str(o).removeprefix("sysbus."), _whole(p)) for o, p in binding["pins"])
+            row["pins"] = [[str(o).removeprefix("sysbus."), _whole(p)] for o, p in binding["pins"]]
+            row["place"] = ", ".join(_pin_name(chip, o, p) for o, p in row["pins"])
         elif prop == "adc" and not binding.get("counts_vref"):
             row.update(what="analog_in", place=f"{block} {_whole(binding['channel'])}")
             row["scale"] = float(binding.get("scale", 1.0)) / 1e6        # the form counts volts, Renode microvolts
@@ -174,7 +175,8 @@ def _row(binding: dict[str, Any], node: str, chip: chips.Chip | None, symbols: l
                        address=address, format="float32" if binding.get("float32") else shape)
         else:
             row["what"] = next(k for k, w in emulations.WHATS.items() if (w["property"], w["direction"], w["where"]) == (prop, direction, "pin"))
-            row["place"] = _pin_name(chip, block, _whole(binding["pin"]))
+            row["pins"] = [[block, _whole(binding["pin"])]]
+            row["place"] = _pin_name(chip, *row["pins"][0])
     except (KeyError, StopIteration, TypeError, ValueError):
         row["what"] = ""
         row["place"] = " ".join(str(x) for x in (block, prop, *(f"{k} {binding[k]}" for k in ("pin", "channel", "address") if k in binding)))
@@ -200,6 +202,26 @@ def _manifest(options: dict[str, Any], root: Path) -> tuple[Path | None, dict[st
     return path, raw, out
 
 
+def _ports(chip: chips.Chip, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The chip's GPIO ports for the pin map: {block, title, first, pins: their names}. How many pins a port has is not in the
+    platform files: the family's usual number, and as many more as the signals use. Which of them the package brings out is
+    not known here."""
+    most: dict[str, int] = {}
+    for block, pin in (p for row in rows for p in row.get("pins") or []):
+        most[block] = max(most.get(block, 0), pin)
+    out = []
+    for block in chip.names("gpio"):
+        model = chip.peripherals.get(block, "")
+        usual = 16 if "STM32" in model else 8 if re.search(r"AVR|PIC|MCS51|STM8|CH32V00", model) else 30 if block == "io_bank0" else 32
+        count = max(usual, -(-(most.get(block, 0) + 1) // 8) * 8)
+        part = 32 if model.endswith("MSPM0_IOMUX") else count          # its ports share one block, 32 pins each
+        for first in range(0, count, part):
+            names = [_pin_name(chip, block, k) for k in range(first, min(first + part, count))]
+            title = re.sub(r"[ .]?\d+$", "", names[0])
+            out.append({"block": block, "title": block if title in ("GPIO", "") else title, "first": first, "pins": names})
+    return out
+
+
 def look(body: dict[str, Any]) -> dict[str, Any]:
     """{firmware, chip, whats, formats, rows, file, consoles, symbols, findings} of a placed Renode part."""
     spec, root, node = dict(body["spec"]), Path(str(body.get("root") or ".")), str(body.get("node") or "")
@@ -223,16 +245,18 @@ def look(body: dict[str, Any]) -> dict[str, Any]:
         findings.append({"level": "error", "part": "firmware", "message": firmware["wrong"]})
     if firmware["note"]:
         findings.append({"level": "warning", "part": "firmware", "message": firmware["note"]})
+    filed = [_row(b, node, chip, symbols) for b in entries]
     driven: dict[str, str] = {}
-    for row in rows + [_row(b, node, chip, symbols) for b in entries]:
+    for row in rows + filed:
         if row["direction"] == "input" and row["what"]:
             if row["place"] in driven:
                 findings.append({"level": "warning", "part": row["signal"], "message": f"{row['place']} is driven by {driven[row['place']]} too"})
             driven.setdefault(row["place"], row["name"])
     return {"firmware": firmware, "script": str(script or ""), "whats": [{"id": k, **v} for k, v in emulations.WHATS.items()], "formats": list(FORMATS),
-            "chip": None if chip is None else {"name": chip.platform.rsplit("/", 1)[-1], **{k: chip.names(k) for k in ("gpio", "adc", "uart")}},
+            "chip": None if chip is None else {"name": chip.platform.rsplit("/", 1)[-1], **{k: chip.names(k) for k in ("gpio", "adc", "uart", "can", "spi", "i2c")},
+                                                 "ports": _ports(chip, rows + filed)},
             "rows": rows, "symbols": symbols[:MOST_SYMBOLS], "findings": findings,
-            "file": None if manifest is None else {"path": str(manifest), "exists": manifest.is_file(), "rows": [_row(b, node, chip, symbols) for b in entries]}}
+            "file": None if manifest is None else {"path": str(manifest), "exists": manifest.is_file(), "rows": filed}}
 
 
 # --- form -> options --------------------------------------------------------------------------------------------------
