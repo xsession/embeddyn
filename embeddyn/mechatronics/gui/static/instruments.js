@@ -1,7 +1,9 @@
 // Virtual instruments (observers) and live controls (sources) in the dock.
-import { api, data, emit, formatValue, on, signalUnit, signalValue, state, TRACE_COLORS } from './store.js';
+import { api, data, emit, formatValue, markDirty, on, signalUnit, signalValue, state, TRACE_COLORS } from './store.js';
 import { updateValues } from './schematic.js';
 import { boardCard } from './boardpanel.js';
+import { Panel } from './panelview.js';
+import { spanName, spans } from './panelbuilder.js';
 import { microphoneCard, speakerCard } from './sound.js';
 
 const grid = document.getElementById('instrument-grid');
@@ -257,7 +259,7 @@ function canvasCard(node, controls = [], wide = false) {
 function lazyCard(node, load) {
   const root = h('div', { class: 'card wide board-card' }, header(node));
   let card = null;
-  load().then((made) => { card = made; root.className = made.root.className; root.tabIndex = made.root.tabIndex; root.replaceChildren(...made.root.childNodes); }).catch((error) => { root.append(h('div', { class: 'note' }, error.message)); });
+  load().then((made) => { card = made; root.className = made.root.className; root.tabIndex = made.root.tabIndex; root.replaceChildren(...made.root.childNodes); root.style.height = ''; dress(node, root, () => card.draw()); redrawAll(); }).catch((error) => { root.append(h('div', { class: 'note' }, error.message)); });
   return { root, draw: (...args) => card?.draw(...args) };
 }
 
@@ -303,6 +305,7 @@ function buildCard(node) {
       for (const p of chans) table.append(h('tr', {}, h('td', {}, p.signal), h('td', {}, formatValue(signalValue(p.signal), signalUnit(p.signal)))));
     } };
   }
+  if (kind === 'instrument_panel') return panelCard(node);
   if (kind === 'serial_monitor') return serialCard(node);
   if (kind === 'display' || kind?.startsWith('displaymod_')) return displayCard(node);   // a display module (parts.py) too
   if (kind === 'board_panel') return boardCard(node, setControl, header);
@@ -326,6 +329,68 @@ export async function setControl(node, value) {
   if (session && !['done', 'stopped', 'error'].includes(session.status)) {
     try { await api('force', { session: session.session, signal, value }); } catch (error) { emit('error', error); }
   }
+}
+
+/** An instrument of one's own (panelmodel.js), or a ready panel such as the LED array. */
+function panelCard(node) {
+  const model = node.settings.model, turn = (key, value) => { model[key] = value; state.dirty = true; redrawAll(); };
+  const c = canvasCard(node, [select(spans(model.window), model.window, (v) => turn('window', v === 'all' ? 'all' : Number(v)), spanName), select(['roll', 'sweep'], model.mode, (v) => turn('mode', v))], true);
+  c.root.style.height = '300px';
+  let panel = null, mouse = null;
+  const draw = () => {
+    const { ctx, w, h: hh } = fitCanvas(c.canvas);
+    if (!w || !hh) return;
+    if (!panel?.same(node.settings.model)) panel = new Panel(node.settings.model);
+    panel.look(data, data.cursor, Object.fromEntries(node.ports.filter((p) => p.signal).map((p) => [p.name, p.signal])), { rest: signalValue, unit: signalUnit, whole: state.graph?.duration_seconds || 1 });
+    panel.paint(ctx, w, hh, { mouse });
+  };
+  c.canvas.addEventListener('pointermove', (e) => { const r = c.canvas.getBoundingClientRect(); mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; draw(); });
+  c.canvas.addEventListener('pointerleave', () => { mouse = null; draw(); });
+  return { ...c, draw };
+}
+
+// -- the size of a card -----------------------------------------------------------------------------------------------
+const LEAST = { w: 170, h: 90 };
+/** Handles at the edges of a card: it can be drawn to any size, also while the project runs. The size is kept in the project
+ *  (settings.card); a double-click on a handle takes it back to the usual one. */
+function dress(node, root, redraw) {
+  const usual = root.style.height, page = grid.parentElement;
+  const show = () => {
+    const size = node.settings?.card;
+    root.classList.toggle('sized', Boolean(size));
+    root.style.width = size ? `${size.w}px` : ''; root.style.height = size ? `${size.h}px` : usual;
+  };
+  const keep = (w, h) => { (node.settings ||= {}).card = { w: Math.round(Math.max(LEAST.w, w)), h: Math.round(Math.max(LEAST.h, h)) }; show(); redraw(); };
+  const normal = () => { if (!node.settings?.card) return; delete node.settings.card; show(); redraw(); markDirty(); };
+  const grip = (kind, title) => {
+    const el = h('div', { class: `card-grip ${kind}`, title: `${title}; double-click: its usual size`, role: 'separator', 'aria-label': title, tabindex: kind === 'both' ? 0 : null });
+    el.addEventListener('mousedown', (e) => e.stopPropagation());          // the drag is not a click on the instrument
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      e.preventDefault(); e.stopPropagation(); if (kind === 'both') el.focus({ preventScroll: true });
+      grid.classList.remove('solo'); root.classList.remove('full');
+      const x0 = e.clientX, y0 = e.clientY, w0 = root.offsetWidth, h0 = root.offsetHeight;
+      let last = e, down = 0, moved = false;
+      const put = () => keep(kind === 'high' ? w0 : Math.min(w0 + last.clientX - x0, grid.clientWidth - 8), kind === 'wide' ? h0 : h0 + last.clientY - y0 + down);
+      const move = (m) => { last = m; if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 3) return; moved = true; put(); };
+      // at the foot of the panel the page goes on, so that a card can become higher than the panel
+      const timer = setInterval(() => { if (!moved || kind === 'wide' || last.clientY < page.getBoundingClientRect().bottom - 14) return; down += 8; put(); page.scrollTop += 8; }, 30);
+      const up = () => { clearInterval(timer); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (moved) markDirty(); };
+      el.setPointerCapture(e.pointerId);
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('dblclick', normal);
+    el.addEventListener('keydown', (e) => {
+      const by = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key];
+      if (!by) return;
+      e.preventDefault(); e.stopPropagation(); keep(root.offsetWidth + by[0], root.offsetHeight + by[1]); markDirty();
+    });
+    return el;
+  };
+  const whole = h('button', { class: 'card-full', title: 'Fill the whole panel with it, or go back', 'aria-label': 'Fill the whole panel', onclick: () => { const on = root.classList.toggle('full'); grid.classList.toggle('solo', on); redrawAll(); } }, '⛶');
+  root.querySelector('.card-head')?.append(whole);
+  root.append(grip('wide', 'Drag: wider or narrower'), grip('high', 'Drag: higher or lower'), grip('both', 'Drag: any size'));
+  show();
 }
 
 function serialCard(node) {
@@ -428,15 +493,18 @@ function switchCard(node) {
 
 export function rebuild(force = false) {
   const nodes = (state.graph?.nodes || []).filter((n) => n.kind === 'instrument' || n.kind === 'source');
-  const sig = JSON.stringify(nodes.map((n) => [n.id, n.label, n.part, n.ports.map((p) => p.signal)]));
-  if (!force && sig === signature) return redrawAll();
+  const sig = JSON.stringify(nodes.map((n) => [n.id, n.label, n.part, n.ports.map((p) => [p.name, p.signal]), n.settings?.model?.window, n.settings?.model?.mode]));
+  // after a step back the nodes are other objects: the cards must hold on to those
+  if (!force && sig === signature && nodes.every((n) => !cards.has(n.id) || cards.get(n.id).node === n)) return redrawAll();
   signature = sig;
   grid.innerHTML = '';
+  grid.classList.remove('solo');
   cards = new Map();
   for (const node of nodes) {
     const card = buildCard(node);
     if (!card) continue;
     card.node = node;
+    dress(node, card.root, () => card.draw());
     card.root.addEventListener('mousedown', () => { state.selection = { type: 'node', id: node.id }; emit('selection'); emit('graph-changed-soft'); });
     cards.set(node.id, card);
     grid.append(card.root);

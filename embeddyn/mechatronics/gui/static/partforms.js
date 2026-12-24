@@ -12,6 +12,7 @@ import * as body from './bodybuilder.js';
 import { askSure } from './browse.js';
 import { ELEMENTS, sketch } from './circuitsketch.js';
 import { libraryChoice } from './libraries.js';
+import * as panel from './panelbuilder.js';
 import { refill } from './refill.js';
 import { cameraFor, orbit, paint } from './render3d.js';
 import { previewBodies } from './scene3d.js';
@@ -536,7 +537,7 @@ function settingsForm(ed) {
   const keys = Object.keys(base.settings).filter((k) => typeof base.settings[k] !== 'object'), place = keys.filter((k) => PLACE.includes(k) && doc.kind === 'scene'), look = keys.filter((k) => ['color', 'length', 'radius', 'wheel_radius', 'stroke', 'scale', 'component'].includes(k)), rest = keys.filter((k) => !place.includes(k) && !look.includes(k));
   return [h('p', { class: 'ps-soft' }, base.description), rest.length ? [heading('behaves', 'How it behaves'), rest.map(one)] : null, look.length ? [heading('looks', 'How it looks'), look.map(one)] : null, place.length ? [heading('looks', 'Where it stands'), place.map(one)] : null].flat(Infinity).filter(Boolean);
 }
-const setupStarts = (kind) => () => info.bases.filter((b) => b.kind === kind).map((b) => ({ name: `${GLYPHS[b.icon] || '▢'} ${b.name}`, text: b.description, doc: { name: b.name, base: b.id, settings: { ...b.settings } } }));
+const setupStarts = (kind) => () => info.bases.filter((b) => b.kind === kind && !b.base).map((b) => ({ name: `${GLYPHS[b.icon] || '▢'} ${b.name}`, text: b.description, doc: { name: b.name, base: b.id, settings: { ...b.settings } } }));
 /** A slider that stands for the signal, so that one sees what the part does with it. */
 const tryValue = (ed, low, high, start, show) => { ed.tried = ed.tried === undefined || ed.tried < low || ed.tried > high ? start : ed.tried; const out = h('b', {}, short(ed.tried)); return h('label', { class: 'pf-try' }, 'Try a value', h('input', { type: 'range', min: low, max: high, step: (high - low) / 200, value: ed.tried, oninput: (e) => { ed.tried = Number(e.target.value); out.textContent = short(ed.tried); show(); } }), out); };
 
@@ -551,10 +552,19 @@ const source = editor('source', {
     ed.put('picture').replaceChildren(h('p', { class: 'pf-tip' }, 'This is how it feels in the Lab: try it.'), box);
   },
 });
+const onPanel = (ed) => ed.doc?.base === panel.PART;
 const instrument = editor('instrument', {
-  apply: (ed, node) => { node.settings = { ...node.settings, ...ed.doc.settings }; },
-  title: 'Instrument', good: 'Nothing missing. It only looks: it never changes the simulation.', intro: 'Something that shows signals: choose the instrument, set it up for what you watch, and give it a name.', starts: setupStarts('instrument'), form: settingsForm,
+  apply: (ed, node) => {
+    const wrong = ed.d.check(ed).errors[0];
+    if (wrong) throw new Error(wrong);
+    if (onPanel(ed)) panel.applyTo(node, ed.doc.settings, lab.graph); else node.settings = { ...node.settings, ...ed.doc.settings };
+  },
+  check: (ed) => (onPanel(ed) ? panel.check(ed) : { errors: [], warnings: [] }),
+  title: 'Instrument', good: 'Nothing missing. It only looks: it never changes the simulation.', intro: 'Something that shows signals. Build a front panel of your own (▤) from traces, dials, bars, lamps and numbers, or take a ready instrument: most of them can be edited as a panel too.',
+  starts: () => [...panel.starts(), ...setupStarts('instrument')().filter((o) => o.doc.base !== panel.PART)],
+  form: (ed) => (onPanel(ed) ? panel.form(ed) : [panel.takeOver(ed, info.bases.find((b) => b.id === ed.doc.base)), ...settingsForm(ed)]),
   picture: (ed) => {
+    if (onPanel(ed)) return panel.picture(ed);
     const { doc } = ed, v = doc.settings, box = h('div', { class: 'pf-stand' }), W = 420, H = 220;
     const draw = () => {
       const x = ed.tried ?? 0, svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'pf-screen', role: 'img', 'aria-label': `${doc.name}, a sketch` });
@@ -683,7 +693,7 @@ export const EDITORS = { electrical, thermal, mechanical, environment, source, i
 /** What opens to change a library part, or null when it has nothing of its own to change. The ready part itself stays. */
 export function changer(part) {
   if (part.made) return () => EDITORS[part.made].open(part.id.slice('made_'.length));
-  if (['source', 'instrument', 'scene'].includes(part.kind)) return () => EDITORS[part.kind].open('', { doc: { name: `My ${part.name}`, base: part.id, settings: { ...part.settings } } });
+  if (['source', 'instrument', 'scene'].includes(part.kind)) return () => EDITORS[part.kind].open('', { doc: { name: `My ${part.name}`, base: part.base || part.id, settings: { ...part.settings } } });
   if (part.kind === 'bus') return () => bus.open('', { doc: { name: 'My bus', topic: 'bus1' } });
   if (part.id === 'ngspice_circuit') return () => electrical.open();
   if (takenOver(part)) return () => boardFrom(part);

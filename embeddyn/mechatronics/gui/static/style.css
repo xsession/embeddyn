@@ -203,7 +203,14 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 .timeline { flex: 1; display: flex; gap: 8px; align-items: center; padding: 0 10px; }
 .timeline input[type=range] { flex: 1; }
 .dock-page { flex: 1; overflow: auto; min-height: 0; }
-#instrument-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 4px; padding: 4px; }
+#instrument-grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; }
+#instrument-grid > .card { position: relative; box-sizing: border-box; flex: 1 1 320px; min-width: 0; max-width: 480px; } #instrument-grid > .card.wide { flex-basis: 644px; max-width: 964px; }
+#instrument-grid > .card.sized { flex: none; max-width: 100%; min-height: 0; overflow: hidden; container-type: size; }
+.card.sized > .control { flex: 1; min-height: 0; overflow: auto; justify-content: center; } .card.sized .control .big { font-size: clamp(14px, min(11cqw, 30cqh), 160px); line-height: 1.1; }
+.card > .card-grip { position: absolute; z-index: 4; touch-action: none; } .card-grip.wide { top: 0; right: 0; bottom: 14px; width: 6px; cursor: ew-resize; } .card-grip.high { left: 0; right: 14px; bottom: 0; height: 6px; cursor: ns-resize; }
+.card-grip.both { right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 58%, transparent 58%, transparent 70%, var(--muted) 70%, var(--muted) 78%, transparent 78%); }
+.card-grip:hover { background-color: color-mix(in srgb, var(--accent) 45%, transparent); } .card-grip:focus-visible { outline: 1px solid var(--accent); }
+#instrument-grid.solo { height: 100%; box-sizing: border-box; } #instrument-grid.solo > .card:not(.full) { display: none; } #instrument-grid.solo > .card.full { flex: 1 1 100%; width: 100% !important; max-width: none; height: 100% !important; }
 .empty { color: var(--muted); padding: 20px; text-align: center; }
 .card { background: #0f1113; border: 1px solid var(--line); border-radius: 2px; display: flex; flex-direction: column;
   min-height: 120px; }

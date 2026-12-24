@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import bodymodel
+from . import bodymodel, panelmodel
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples" / "mechatronics"
 
@@ -152,6 +152,13 @@ _INSTRUMENTS = [
      {"volume": 0.5, "muted": False, "high_pass": 20.0, "gain": 1.0}),
 ]
 
+_PANELS = [                                              # front panels (panelmodel.py): one's own, and ready ones
+    (panelmodel.PART, "Own instrument", "scope", panelmodel.STARTER,
+     "A front panel of your own: channels, formulas over them, and traces, dials, bars, lamps and numbers on a grid. Add component, Instrument edits it."),
+    ("led_array", "LED array", "led", panelmodel.LEDS,
+     "Up to 16 LEDs, each with its label and a time plot of when it was on."),
+]
+
 _SCENE = [
     ("scene_servo", "Servo + arm", "servo", ["angle"], "Servo body with a horn and arm that turn with the angle.",
      {"length": 0.12, "unit": "auto", "color": "#2f6fdf"}),
@@ -237,6 +244,10 @@ def setup_parts() -> list[dict[str, Any]]:
         parts.append({"id": part_id, "name": name, "category": "Instruments", "kind": "instrument", "icon": icon,
                       "description": description, "settings": settings,
                       "ports": [{"name": letters[i], "direction": "in", "unit": ""} for i in range(channels)]})
+    for part_id, name, icon, model, description in _PANELS:
+        parts.append({"id": part_id, "name": name, "category": "Instruments", "kind": "instrument", "icon": icon, "description": description,
+                      "settings": {"model": copy.deepcopy(model)}, "ports": panelmodel.pins(model),
+                      **({"base": panelmodel.PART} if part_id != panelmodel.PART else {})})
     for part_id, name, icon, inputs, description, settings in _SCENE:
         parts.append({"id": part_id, "name": name, "category": "3-D bodies", "kind": "scene", "icon": icon,
                       "description": description, "settings": {"x": 0.0, "z": 0.0, "yaw": 0.0, **settings},

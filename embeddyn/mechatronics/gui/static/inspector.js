@@ -470,7 +470,7 @@ function gadgetPanel(node) {
   for (const [key, value] of Object.entries(node.settings || {})) {
     if (value !== null && typeof value === 'object') continue;
     let el;
-    if (key === 'timebase' || key === 'mode' || key === 'layout' || key === 'window') continue;   // set on the instrument card
+    if (key === 'card' || key === 'timebase' || key === 'mode' || key === 'layout' || key === 'window') continue;   // set on the instrument card
     if (key === 'module' && node.part?.startsWith('displaymod_')) continue;                          // which module it is
     if (typeof value === 'boolean') {
       el = h('input', { type: 'checkbox', checked: value });

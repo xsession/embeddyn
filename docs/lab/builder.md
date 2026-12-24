@@ -94,6 +94,36 @@ becomes a design first, a STEP file is copied into one. Save there with Ctrl+S, 
 follow, new parts are added, joints and constraints stay. A mesh (STL, OBJ, GLB) has no exact shape to edit: bring the STEP file.
 STEP and SolidCraft files need SolidCraft to be built, which the Lab does when the Mechanical workspace is first used.
 
+## The instrument editor
+
+**Add component › Instrument** starts from a front panel of your own (marked ▤: scope that measures, power meter, machine
+dashboard, control loop, LED array with time plot, empty panel) or from a ready instrument; **✎ Edit its front panel** makes
+the ready one a panel of yours, where that is possible.
+
+| Tab | What you do there |
+|---|---|
+| **Displays** | add and set what is on the panel, see the table below |
+| **Channels** | name them, give unit and colour, scale and offset. Each one is a pin on the schematic |
+| **Calculated** | a channel made by a formula: `U*I`, `ddt(A)`, `integral(P)`, `lowpass(A, 0.01)`. It can be shown and measured like any other |
+| **Screen** | the grid, the time across, roll or sweep |
+
+| Display | Shows |
+|---|---|
+| **Trace** | signals over the time, over each other or one below the other, with a trigger |
+| **Value**, **Gauge**, **Bar** | what a channel is now, or its mean, RMS, frequency, duty and more; red outside the limits you set |
+| **Lamp**, **LED array** | on above a level. The array has a lamp, a label and a time plot for each signal |
+| **Logic**, **X-Y**, **Spectrum**, **Table**, **Text** | digital lines, one signal against another, frequencies, all measurements in rows, a caption |
+
+- **In the picture:** drag a display to its place, drag its edge or corner for the size. The arrow keys move it, **Shift** and
+  an arrow size it, **Ctrl+D** copies it, **Delete** removes it, **Ctrl+Z** takes back.
+- **The signals are made up** until the instrument is on the schematic. **✎ Change…** on a placed one shows it with the
+  signals of the last run, or of the one that is going on. **Apply to** keeps its wires.
+- **LED array** is also in the parts list, ready to wire, with 8 signals. **✎ Change…** is for the labels, and for more signals (up to 16).
+
+**The size of an instrument**, in the **Instruments** page below the schematic, can be changed at any time, also while the
+simulation runs: drag its right edge, its bottom edge or its corner. **⛶** fills the page with it and goes back. A double click on
+the edge gives the usual size again. The size is saved with the project. The corner also takes the arrow keys.
+
 ## The electrical editor
 
 **Drawing:** click an element to put it on the sheet; click a pin, then another pin, to wire them (or drag from one to

@@ -22,13 +22,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import bodymodel, builder
+from . import bodymodel, builder, panelmodel
 from .builder import BuilderError
 
 SUFFIX = ".part.json"
 KINDS = ("electrical", "thermal", "mechanical", "environment", "source", "instrument", "scene", "bus", "version")
 MODELLED = ("thermal", "mechanical", "environment")
 SETUPS = ("source", "instrument", "scene")
+MODELS = {bodymodel.PART: bodymodel, panelmodel.PART: panelmodel}       # made of their own parts: who checks them and knows the pins
 MODES = ("mean", "last", "rms", "min", "max")
 PREFIX = "made_"
 AIR = "surroundings"                                     # the far end of a heat path that leaves the part
@@ -410,7 +411,7 @@ def bindings(pins: list[dict[str, Any]], node: str) -> list[dict[str, Any]]:
 
 def _bases() -> dict[str, dict[str, Any]]:
     from .parts import setup_parts
-    return {p["id"]: p for p in setup_parts()}
+    return {p["id"]: p for p in setup_parts() if not p.get("base")}      # a ready panel is a panel with settings
 
 
 _ready: dict[str, Any] = {"at": 0.0, "parts": {}}
@@ -475,8 +476,8 @@ def normal(doc: dict[str, Any]) -> dict[str, Any]:
             elif isinstance(default, (int, float)) and value != "all":
                 value = _number(value, key.replace("_", " "))
             settings[key] = value
-        if base["id"] == bodymodel.PART:
-            wrong = bodymodel.check(settings["model"])
+        if base["id"] in MODELS:
+            wrong = MODELS[base["id"]].check(settings["model"])
             if wrong:
                 raise BuilderError(wrong[0])
         for low, high in (("minimum", "maximum"),):
@@ -529,8 +530,8 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def _setup_ports(base: dict[str, Any], doc: dict[str, Any]) -> list[dict[str, Any]]:
-    """The pins of a set-up part: those of the ready one; a body of one's own has one for each joint."""
-    return bodymodel.pins(doc["settings"]["model"]) if base["id"] == bodymodel.PART else base["ports"]
+    """The pins of a set-up part: those of the ready one; a body of one's own has one for each joint, a panel one for each channel."""
+    return MODELS[base["id"]].pins(doc["settings"]["model"]) if base["id"] in MODELS else base["ports"]
 
 
 def _version_ports(base: dict[str, Any], doc: dict[str, Any]) -> list[dict[str, Any]]:
