@@ -23,6 +23,9 @@ const line = (label, control, hint = '') => h('label', { class: 'nf-line', title
 const note = (text, level = '') => h('div', { class: `note ${level && `nf-${level}`}`, role: level === 'error' ? 'alert' : undefined }, text);
 const body = (node, more = {}) => ({ spec: node.spec, root: state.graph.root, node: node.id, ...more });
 
+let devices = null;                               // the chips there are models of, asked for once
+const deviceDrafts = new Map();                   // the device being put on a bus, by part
+
 /** The part with other options: its pins are asked for again; refused ones leave it as it was. */
 async function put(node, options) {
   const before = node.spec.options, wires = state.graph.wires.length, had = node.ports.map((p) => p.signal);
@@ -104,9 +107,9 @@ function firmwareParts(node, seen, demo, about) {
   };
   const details = (row) => [
     line('Label', input(row.label, (v) => change(row, { label: v }), 'text', { placeholder: row.name }), 'What the pin is called on the schematic'),
-    ...(row.what ? signalFields(seen, row, (more) => change(row, more), false) : [note('The form has no fields for this kind of signal: change it in the text (YAML) below.')]),
+    ...(row.what ? signalFields(seen, row, (more) => change(row, more), false) : row.of ? [note(`What ${row.of} measures: wire a part, a slider or a constant to it, and the firmware reads that from the chip.`)] : [note('The form has no fields for this kind of signal: change it in the text (YAML) below.')]),
     h('div', { class: 'nf-foot' }, h('small', { title: 'Its name in the project: wires, instruments and rules use it' }, h('code', {}, row.signal), ` · ${wiresOf(row.signal)} wire${wiresOf(row.signal) === 1 ? '' : 's'}`),
-      h('button', { class: 'danger', onclick: () => send({ rows: rows.filter((r) => r !== row) }, `${row.label || row.name} removed`) }, 'Remove'))];
+      row.of ? null : h('button', { class: 'danger', onclick: () => send({ rows: rows.filter((r) => r !== row) }, `${row.label || row.name} removed`) }, 'Remove'))];
   const filed = (seen.file?.rows || []).map((r) => ({ ...r, fixed: true })), all = [...rows, ...filed];
   out.push(h('h4', {}, `Signals (${all.length})`));
   if (!all.length && !seen.file) out.push(note('Nothing of this firmware is on the schematic yet. A signal is a pin, an analog input or a variable of it.'));
@@ -155,7 +158,8 @@ function signalList(node, seen, all, { details, wiresOf }) {
   const wired = new Map(all.map((row) => [row, wiresOf(row.signal)]));
   const problems = (row) => seen.findings.filter((f) => f.part === row.signal);
   const groupOf = (row) => {
-    if (view.by === 'kind') return (kinds.get(row.what)?.title || 'other').replace(/ \(.*/, '').replace(/^./, (c) => c.toUpperCase());
+    if (view.by === 'kind' && !row.of) return (kinds.get(row.what)?.title || 'other').replace(/ \(.*/, '').replace(/^./, (c) => c.toUpperCase());
+    if (row.of) return `Values of ${row.of}`;
     if (row.pins?.length) return `Port ${portOf.get(row.pins[0].join(' ')) || row.pins[0][0]}`;
     return row.what === 'analog_in' ? 'Analog inputs' : row.what ? 'Variables and registers' : 'Other';
   };
@@ -234,41 +238,93 @@ function pinMap(node, seen, all, jump, start) {
   }, { wide: false, start: all.length > MANY, count: `${total} pin${total === 1 ? '' : 's'} used`, hint: 'The ports of the chip. Which pins its package brings out is not known here' });
 }
 
-/** Every way the board talks, in one list: serial ports, CAN, devices on SPI; below it what the chip has besides. */
+/** Every way the board talks, in one list: serial ports, CAN, devices on I2C and SPI; below it what can be added. */
 function communication(node, seen, consoles, send) {
   const options = node.spec.options, chip = seen.chip || { uart: [], can: [], spi: [], i2c: [] };
-  const ends = (port) => state.graph.wires.filter((w) => (w.source.node === node.id && w.source.port === port) || (w.target.node === node.id && w.target.port === port))
+  const attached = (options.attached || []).filter((a) => a.kind === 'chip'), cans = [options.can, ...(options.can_more || [])].filter((c) => c && typeof c === 'object' && Object.keys(c).length);
+  const kindOf = (bus) => (chip.i2c.includes(bus) ? 'I2C' : 'SPI');
+  const ends = (test) => state.graph.wires.filter((w) => (w.source.node === node.id && test(w.source.port)) || (w.target.node === node.id && test(w.target.port)))
     .map((w) => state.graph.nodes.find((n) => n.id === (w.source.node === node.id ? w.target.node : w.source.node))?.label).filter(Boolean);
-  const ports = chip.uart.map((u) => [u, u]);
-  const row = (kind, key, name, place, to, content) => h('div', { class: 'nf-signal' }, fold(node, `c:${key}`, h('span', { class: 'nf-sum' }, h('span', { class: `nf-proto ${kind.toLowerCase()}` }, kind), h('span', { class: 'nf-name', title: name }, name), h('code', { title: place }, place),
-    h('span', { class: `nf-wired ${to.length ? 'on' : ''}`, title: to.length ? `Goes to ${to.join(', ')}` : 'Nothing is connected to it' })), () => [to.length ? line('Goes to', h('span', {}, [...new Set(to)].join(', '))) : null, ...content()], { wide: false }));
-  const topic = (key, label, hint) => line(label, input([].concat(options.can[key] || []).join(', '), async (v) => {
-    const topics = v.split(',').map((x) => x.trim()).filter(Boolean), can = { ...options.can };
-    if (!topics.length) delete can[key]; else can[key] = topics.length === 1 || key === 'publish' ? topics[0] : topics;
-    try { await put(node, { ...options, can }); } catch (error) { toast(error.message, true); }
-    render();
-  }, 'text', { placeholder: 'no bus' }), hint);
-  const rows = consoles.map((c) => row('UART', `u:${c.name}`, c.name, c.peripheral, ends(`uart:${c.name}`), () => [
-    line('Port', ports.length ? choice(c.peripheral, ports, (v) => send({ consoles: consoles.map((x) => (x === c ? { ...x, peripheral: v } : x)) }))
-      : input(c.peripheral, (v) => send({ consoles: consoles.map((x) => (x === c ? { ...x, peripheral: v } : x)) }), 'text', { placeholder: 'usart2' }), 'The serial port of the chip. What the firmware prints there shows in the Console'),
-    h('div', { class: 'nf-foot' }, h('small', {}, h('code', {}, options.uarts[c.key].signal || `uart.${c.name}`)), h('button', { class: 'danger', onclick: () => send({ consoles: consoles.filter((x) => x !== c) }, `${c.name} removed`) }, 'Remove'))]));
-  if (options.can && typeof options.can === 'object') rows.push(row('CAN', 'can', options.can.name || 'can', options.can.bus || '', [...ends('can:tx'), ...[].concat(options.can.subscribe || []).flatMap((_, k) => ends(k ? `can:rx${k + 1}` : 'can:rx'))], () => [
-    topic('publish', 'Sends on', 'The bus of the project its frames go to'), topic('subscribe', 'Listens to', 'The buses it hears, with commas')]));
-  (options.spi || []).forEach((d, k) => rows.push(row('SPI', `spi:${k}`, d.label || d.device || 'device', String(d.peripheral || '').replace('sysbus.', ''), node.ports.filter((p) => p.name.startsWith(`spi:${String(d.peripheral || 'spi').split('.').pop()}.`)).flatMap((p) => ends(p.name)),
+  const attach = async (more, done, leaves = []) => {        // leaves: topics it goes off; a bus nobody else is on goes too
+    const nodes = state.graph.nodes, mine = new Set(leaves);
+    const kept = (n) => n.kind !== 'bus' || !mine.has(n.topic) || state.graph.wires.some((w) => (w.source.node === n.id && w.target.node !== node.id) || (w.target.node === n.id && w.source.node !== node.id));
+    try {
+      const made = await api('nodeform/attach', body(node, more));
+      for (const [name, signal] of Object.entries(made.signals)) state.graph.signals[name] ??= signal;     // a sensor starts at a sensible value, not at 0
+      state.graph.nodes = nodes.filter(kept);
+      const lost = await put(node, made.options);
+      toast(`${done}${lost > 0 ? `, with ${lost} wire${lost > 1 ? 's' : ''}` : ''}. Ctrl+Z takes it back`);
+      render();
+      return true;
+    } catch (error) { state.graph.nodes = nodes; toast(error.message.replace(/^\w+Error: /, ''), true); return false; }
+  };
+  const row = (kind, key, name, place, to, content, idle = 'Nothing is connected to it') => h('div', { class: 'nf-signal' }, fold(node, `c:${key}`, h('span', { class: 'nf-sum' }, h('span', { class: `nf-proto ${kind.toLowerCase()}` }, kind), h('span', { class: 'nf-name', title: name }, name), h('code', { title: place }, place),
+    h('span', { class: `nf-wired ${to.length ? 'on' : ''}`, title: to.length ? `Connected to ${[...new Set(to)].join(', ')}` : idle })), () => [to.length ? line('Connected to', h('span', {}, [...new Set(to)].join(', '))) : null, ...content()], { wide: false }));
+  const remove = (label, work) => h('button', { class: 'danger', onclick: work }, label);
+
+  const rows = consoles.map((c) => row('UART', `u:${c.name}`, c.name, c.peripheral, ends((p) => p === `uart:${c.name}`), () => {
+    const set = (v) => send({ consoles: consoles.map((x) => (x === c ? { ...x, peripheral: v } : x)) });
+    return [line('Port', chip.uart.length ? choice(c.peripheral, chip.uart.map((u) => [u, u]), set) : input(c.peripheral, set, 'text', { placeholder: 'usart2' }), 'The serial port of the chip. What the firmware prints there shows in the Console'),
+      h('div', { class: 'nf-foot' }, h('small', {}, h('code', {}, options.uarts[c.key].signal || `uart.${c.name}`)), remove('Remove', () => send({ consoles: consoles.filter((x) => x !== c) }, `${c.name} removed`)))];
+  }));
+  cans.forEach((can, k) => {
+    const controller = seen.buses?.cans[k]?.controller || can.bus || '';
+    const topic = (key, label, hint) => line(label, input([].concat(can[key] || []).join(', '), async (v) => {
+      const topics = v.split(',').map((x) => x.trim()).filter(Boolean), next = { ...can };
+      if (!topics.length) delete next[key]; else next[key] = topics.length === 1 || key === 'publish' ? topics[0] : topics;
+      try { await put(node, k ? { ...options, can_more: options.can_more.map((c, at) => (at === k - 1 ? next : c)) } : { ...options, can: next }); } catch (error) { toast(error.message, true); }
+      render();
+    }, 'text', { placeholder: 'no bus' }), hint);
+    rows.push(row('CAN', `can:${controller || k}`, [can.publish, ...[].concat(can.subscribe || [])].filter((t, at, all) => t && all.indexOf(t) === at).map((t) => `bus ${t}`).join(', ') || 'no bus', controller, ends((p) => p.startsWith(`can${k ? k + 1 : ''}:`)), () => [
+      topic('publish', 'Sends on', 'The bus of the project its frames go to. Every part on the same bus hears them'), topic('subscribe', 'Listens to', 'The buses it hears, with commas'),
+      h('div', { class: 'nf-foot' }, h('small', {}, `as ${can.name || can.bus}`), remove('Remove', () => attach({ remove: { can: k } }, `${controller || 'CAN'} taken off its bus`, [can.publish, ...[].concat(can.subscribe || [])])))]));
+  });
+  for (const d of attached) {
+    const kind = kindOf(d.bus), to = ends((p) => (node.ports.find((x) => x.name === p)?.name || '').startsWith(`${node.id}.${d.name}_`)), set = (more) => attach({ change: d.name, to: more }, `${d.name} changed`).then((ok) => ok || render());
+    rows.push(row(kind, `d:${d.name}`, `${d.name} · ${d.chip}`, `${d.bus} ${d.address || d.cs || ''}`.trim(), to, () => [
+      line('On', choice(d.bus, chip[kind.toLowerCase()].map((b) => [b, b]), (v) => set({ bus: v })), 'The bus of the chip it hangs on'),
+      kind === 'I2C' ? line('Address', input(d.address, (v) => set({ address: v }), 'text', { placeholder: 'its usual one' }), 'Its I2C address (7 bits)') : line('Chip select', input(d.cs, (v) => set({ cs: v }), 'text', { placeholder: 'PA4' }), 'The pin that selects it, active low'),
+      note(`Its values are inputs of the part (${node.ports.filter((p) => p.name.startsWith(`${node.id}.${d.name}_`)).map((p) => p.display || p.name).join(', ') || 'none'}): wire something to them, or they stay as they start.`),
+      h('div', { class: 'nf-foot' }, h('small', {}, d.chip), remove('Remove', () => attach({ remove: d.name }, `${d.name} removed`)))], 'Its values stay as they start: nothing is wired to them'));
+  }
+  (options.spi || []).forEach((d, k) => rows.push(row('SPI', `spi:${k}`, d.label || d.device || 'device', String(d.peripheral || '').replace('sysbus.', ''), ends((p) => p.startsWith(`spi:${String(d.peripheral || 'spi').split('.').pop()}.`)),
     () => settings(node, d, EXTRAS.find(([key]) => key === 'spi')[2]))));
-  const taken = new Set([...consoles.map((c) => c.peripheral), ...(options.spi || []).map((d) => String(d.peripheral || '').replace('sysbus.', '').split('.')[0]), String(options.can?.bus || '')]);
+
+  // what can be added: a serial port and a CAN controller at a click, a device on I2C or SPI with the few things it needs
+  const usedPorts = new Set(consoles.map((c) => c.peripheral)), usedCans = new Set((seen.buses?.cans || []).map((c) => c.controller));
   const addPort = (free) => {
     const names = new Set(consoles.map((c) => c.name));
     let name = 'console', k = 2;
     while (names.has(name)) name = `console${k++}`;
     send({ consoles: [...consoles, { key: null, name, peripheral: free }] }, `${name} on ${free} added`);
   };
-  const free = (kind) => chip[kind].filter((n) => !taken.has(n));
-  const inside = ['can', 'spi', 'i2c'].map((kind) => [kind, free(kind)]).filter(([, names]) => names.length);
-  return [h('h4', {}, `Communication (${rows.length})`), h('div', { class: 'nf-list' }, rows), rows.length ? null : note('Nothing yet: add a serial port to see what the firmware prints.'),
-    free('uart').length ? h('div', { class: 'nf-chips' }, h('small', {}, 'Add a serial port:'), free('uart').map((u) => h('button', { class: 'nf-chip', title: `Show what the firmware prints on ${u}`, onclick: () => addPort(u) }, `＋ ${u}`))) : null,
-    inside.length ? fold(node, 'inside', 'Also on the chip', () => [note('The firmware can use these inside the emulation, with the devices the Renode script puts on them. They are no signals of the project.'),
-      ...inside.map(([kind, names]) => h('div', { class: 'nf-chips' }, h('span', { class: `nf-proto ${kind}` }, kind.toUpperCase()), names.map((n) => h('span', { class: 'nf-chip' }, n))))], { wide: false, count: inside.reduce((n, [, x]) => n + x.length, 0) }) : null].filter(Boolean);
+  const adding = h('div', {});
+  const drawDevice = async (focus) => {
+    const d = deviceDrafts.get(node.id);
+    if (!d) return adding.replaceChildren();
+    try { devices ??= (await api('nodeform/devices', {})).devices; } catch (error) { toast(error.message, true); return; }
+    const kind = kindOf(d.bus).toLowerCase(), fit = devices.filter((x) => x.buses.includes(kind)), known = fit.find((x) => x.chip.toLowerCase() === d.chip.trim().toLowerCase());
+    adding.replaceChildren(h('div', { class: 'nf-card nf-new' }, h('b', {}, `Device on ${d.bus}`),
+      line('Chip', input(d.chip, (v) => { d.chip = v.trim(); drawDevice(); }, 'text', { list: 'nf-devices', placeholder: 'BME280, LSM6DSL…', spellcheck: 'false' }), `${fit.length} chips with a model`),
+      h('datalist', { id: 'nf-devices' }, fit.map((x) => h('option', { value: x.chip }, x.values.join(', ')))),
+      d.chip ? (known ? note(known.values.length ? `Measures ${known.values.join(', ')}.` : 'It has no values to set.') : note(`There is no model of "${d.chip}" for ${kind.toUpperCase()}. Choose one from the list.`, 'warning')) : note(`${fit.length} chips to choose from: type a part number, or what it measures.`),
+      line('Name', input(d.name, (v) => { d.name = v.trim(); }, 'text', { placeholder: known ? known.chip.toLowerCase() : 'sensor', spellcheck: 'false' }), 'Letters, digits and _'),
+      kind === 'i2c' ? line('Address', input(d.address, (v) => { d.address = v.trim(); }, 'text', { placeholder: known?.address || '0x48' }), 'Empty: its usual one') : line('Chip select', input(d.cs, (v) => { d.cs = v.trim(); }, 'text', { placeholder: 'PA4' }), 'The pin that selects it, active low. Needed when several share the bus'),
+      h('div', { class: 'btn-row' }, h('button', { class: 'primary', id: 'nf-device-ok', disabled: !known, onclick: async () => { if (await attach({ add: { kind: 'chip', ...d, chip: known.chip } }, `${known.chip} on ${d.bus} added`)) { deviceDrafts.delete(node.id); render(); } } }, 'Add it'),
+        h('button', { onclick: () => { deviceDrafts.delete(node.id); drawDevice(); } }, 'Cancel'))));
+    if (focus) { adding.scrollIntoView({ block: 'center' }); adding.querySelector('input').focus(); }
+  };
+  drawDevice();
+  const start = (bus) => { deviceDrafts.set(node.id, { bus, chip: '', name: '', address: '', cs: '' }); drawDevice(true); };
+  const choices = [['UART', chip.uart.filter((u) => !usedPorts.has(u)), addPort, (n) => `Show what the firmware prints on ${n}`, 'all in use'],
+    ['CAN', chip.can.filter((c) => !usedCans.has(c)), (c) => attach({ add: { kind: 'can', controller: c } }, `${c} is on a bus of the project`), (n) => `Put ${n} on a CAN bus of the project`, 'all in use'],
+    ['I2C', chip.i2c, start, (n) => `Put a sensor or another chip on ${n}`, ''], ['SPI', chip.spi, start, (n) => `Put a sensor or another chip on ${n}`, '']];
+  const board = seen.buses?.board || [];
+  return [h('h4', {}, `Communication (${rows.length})`), h('div', { class: 'nf-list' }, rows), rows.length ? null : note('Nothing yet. Add what the board talks to:'),
+    board.length ? fold(node, 'board', 'On the board already', () => [note('From the board\'s own script; the firmware reaches them, and they stay as they are.'), ...board.map((d) => h('div', { class: 'nf-signal nf-fixed' }, h('div', { class: 'nf-sum' }, h('span', { class: `nf-proto ${kindOf(d.bus).toLowerCase()}` }, kindOf(d.bus)), h('span', { class: 'nf-name' }, d.name), h('code', {}, `${d.bus}${d.address != null && kindOf(d.bus) === 'I2C' ? ` 0x${d.address.toString(16).toUpperCase()}` : ''}`))))], { wide: false, count: board.length }) : null,
+    seen.chip ? h('div', { class: 'nf-add', role: 'group', 'aria-label': 'Add communication' }, choices.map(([kind, names, work, hint, none]) => h('div', { class: 'nf-chips' }, h('span', { class: `nf-proto ${kind.toLowerCase()}` }, kind),
+      names.length ? names.map((n) => h('button', { class: 'nf-chip', title: hint(n), onclick: () => work(n) }, `＋ ${n}`)) : h('small', {}, chip[kind.toLowerCase()].length ? none : `${seen.chip.name} has no ${kind}${kind === 'UART' ? '' : ' controller'} in Renode`)))) : note('What the chip has is not known: its Renode script names no platform. Choose the script under Emulation.', 'warning'),
+    adding].filter(Boolean);
 }
 
 /** What a signal is and where on the chip: the fields for its kind. */

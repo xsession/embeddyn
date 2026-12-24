@@ -77,6 +77,8 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         "uarts": list(options.get("uarts", [])),
         "api": str(options.get("api", "auto")),
         "can": dict(options.get("can") or {}),
+        "can_more": list(options.get("can_more") or []),
+        "attached": list(options.get("attached") or []),
         "spi": list(options.get("spi") or []),
         "displays": list(options.get("displays") or []),
         "network": path("network"),

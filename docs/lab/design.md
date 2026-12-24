@@ -66,9 +66,21 @@ Click a part: the inspector shows it as a form. Every change counts from the nex
 |---|---|
 | **Firmware** | the program. Below it: what kind of file it is, its processor and its age, and a message when it is missing or made for another processor. **Demo** puts the board's own program back |
 | **Signals** | what of the chip is on the schematic. Open one to change its label, pin, kind, *active low*, scale or unit; **＋ Signal** adds a pin, an analog input or a variable of the firmware. Pins go by their name on the chip (`PA5`), variables by their name in the program |
-| **Communication** | serial ports, CAN and devices on SPI in one list, with a green dot where something is connected. Open one to change its port or its bus; below the list are the ports still free |
+| **Communication** | serial ports, CAN and the chips on I2C and SPI in one list, with a green dot where something is connected. Open one to change or remove it; the **＋** buttons below add more |
 | **Displays**, **Speakers**, **FPGA** | their settings, on boards that have them |
 | **Emulation** | the Renode script, its time limits and values |
+
+**Adding communication.** The **＋** buttons under the list show what the chip has, so nothing has to be written into a Renode
+script:
+
+- **UART**: one click shows what the firmware prints on that port in the Console.
+- **CAN**: one click puts the controller on a CAN bus of the project. Every part on the same bus hears its frames, and the
+  Analyzer shows them. Two controllers get a bus each; the row sets which bus it sends on and listens to.
+- **I2C, SPI**: choose a chip from the list (more than 200 sensors and converters have a model), and its address or chip-select
+  pin. What it measures becomes inputs of the part: wire a slider or a sensor signal to them, and the firmware reads that value
+  from the chip. An address that is taken already is refused. Several chips on one SPI each need a chip select.
+
+"has no CAN controller in Renode" means that the emulated chip has none; a few real chips have one that is not modelled.
 
 **Many signals.** The **Pin map** shows the chip's ports as a grid: blue goes into the chip, green comes out, an outline marks a
 pin with a message. Click a used pin to open its signal, an empty one to add it. (Which pins the package of the chip brings

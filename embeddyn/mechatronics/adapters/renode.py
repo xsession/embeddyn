@@ -69,6 +69,9 @@ instances (``comms.can.CanBus`` and virtual boards): its frames go out on the
       subscribe: can                  # frames on the bus -> the firmware
       name: mcu                       # sender name on the bus (default: the signal)
 
+A chip with several controllers has the others in ``can_more``, a list of the same. ``attached`` puts CAN bridges and chips
+on the machine's buses that its script does not have (:mod:`embeddyn.mechatronics.attach`).
+
 ``can_write(frame_id, data)`` sends a frame. Like UART input it is a logged
 boundary input that takes effect at Renode's next sync point.
 
@@ -463,6 +466,8 @@ class RenodeAdapter(SimulatorAdapter):
         uarts: list[dict[str, Any]] | None = None,
         api: str = "auto",
         can: dict[str, Any] | None = None,
+        can_more: list[dict[str, Any]] | None = None,
+        attached: list[dict[str, Any]] | None = None,
         spi: list[dict[str, Any]] | None = None,
         displays: list[dict[str, Any]] | None = None,
         network: str | None = None,
@@ -503,8 +508,13 @@ class RenodeAdapter(SimulatorAdapter):
             raise ValueError("api must be auto, legacy or message")
         self.api = api
         self.can = dict(can or {})
-        self._can_frames: list[CanFrame] = []
-        self._can_last: dict[int, bytes] = {}
+        self.cans = [c for c in (self.can, *(dict(more) for more in can_more or [])) if c]     # a chip with several controllers
+        self._can_frames: list[list[CanFrame]] = [[] for _ in self.cans]
+        self._can_last: list[dict[int, bytes]] = [{} for _ in self.cans]
+        self.attached = [dict(item) for item in attached or []]                  # chips and CAN bridges besides the script's (attach.py)
+        if self.attached and not launch:
+            raise ValueError("`attached` parts are added while Renode starts: they need `launch: true`")
+        self._attach_folder: tempfile.TemporaryDirectory | None = None
         self._faults: Any = None                     # a FaultInjector with frame faults, if any
         self.spi = [_parse_spi(spec) for spec in spi or []]
         self.displays = [DisplayGrabber.from_spec(dict(spec)) for spec in displays or []]
@@ -572,10 +582,15 @@ class RenodeAdapter(SimulatorAdapter):
         if self.speakers or self.microphones:
             self._sound_folder = tempfile.TemporaryDirectory(prefix="embeddyn-sound-")
             sound = attach_commands(self.speakers, self.microphones, Path(self._sound_folder.name), self.machine or "") + "; "
+        added = ""
+        if self.attached:
+            from .. import attach
+            self._attach_folder = tempfile.TemporaryDirectory(prefix="embeddyn-attached-")
+            added = attach.commands(self.attached, script, self.machine, Path(self._attach_folder.name)) + "; "
         # embeddyn paces the run; Renode must not wait for the wall clock on top
         pace = "emulation SetGlobalAdvanceImmediately true; " if self.advance_immediately else ""
         overlay = _lm3s_overlay_prefix(script, self.executable)
-        monitor = f'{overlay}{prefix}include @{script}; {sound}{pace}emulation CreateExternalControlServer "{self.server_name}" {self.port}'
+        monitor = f'{overlay}{prefix}include @{script}; {added}{sound}{pace}emulation CreateExternalControlServer "{self.server_name}" {self.port}'
         for uart in self.uarts:
             monitor += (f'; emulation CreateServerSocketTerminal {uart.port} "{uart.name}" false'
                         f'; connector Connect {uart.peripheral} {uart.name}')
@@ -616,12 +631,14 @@ class RenodeAdapter(SimulatorAdapter):
         for uart in self.uarts:
             uart.sock = socket.create_connection((self.host, uart.port), timeout=self.timeout)
             uart.sock.setblocking(False)
-        self._can_frames.clear()
-        self._can_last.clear()
-        if self.can:
+        for frames, last in zip(self._can_frames, self._can_last):
+            frames.clear()
+            last.clear()
+        if self.cans:
             if not isinstance(self.client, RenodeMessageClient):
                 raise RuntimeError("CAN bindings need Renode >= 1.17 (External Control message protocol)")
-            self.client.can_subscribe(self.machine or "", str(self.can["bus"]), self._on_can_frame)
+            for index, can in enumerate(self.cans):
+                self.client.can_subscribe(self.machine or "", str(can["bus"]), lambda frame, at=index: self._on_can_frame(frame, at))
         self._spi_devices = []
         if self.spi and not isinstance(self.client, RenodeMessageClient):
             raise RuntimeError("SPI devices need Renode >= 1.17 (External Control message protocol)")
@@ -733,7 +750,7 @@ class RenodeAdapter(SimulatorAdapter):
         for spec, device in zip(self.spi, self._spi_devices):
             values = device.output_values()
             outputs.update({signal: values[field] for field, signal in spec["outputs"].items()})
-        if self.can:
+        if self.cans:
             outputs.update(self._can_outputs())
             diagnostics.setdefault("events", []).extend(self._can_events())
         now_seconds = (target_us - self._origin_us) / 1_000_000
@@ -791,35 +808,43 @@ class RenodeAdapter(SimulatorAdapter):
 
     def _can_events(self) -> list[dict[str, Any]]:
         """Frames the firmware sent this step: on its signal topic, or on the shared bus's input topic."""
-        topic = str(self.can.get("publish") or self.can.get("signal", "can"))
-        sender = str(self.can.get("name") or self.can.get("signal", "can"))
         events = []
-        for frame in self._can_frames:
-            payload: dict[str, Any] = {"id": frame.frame_id, "data": frame.data.hex()}
-            if self.can.get("publish"):
-                payload.update(proto="can", src=sender)
-                if frame.frame_id > 0x7FF:
-                    payload["ext"] = True
-            events.append({"time_seconds": frame.time_ns / 1e9 - self._origin_us / 1e6, "topic": topic, "payload": payload})
-        self._can_frames.clear()
+        for can, frames in zip(self.cans, self._can_frames):
+            topic = str(can.get("publish") or can.get("signal", "can"))
+            sender = str(can.get("name") or can.get("signal", "can"))
+            for frame in frames:
+                payload: dict[str, Any] = {"id": frame.frame_id, "data": frame.data.hex()}
+                if can.get("publish"):
+                    payload.update(proto="can", src=sender)
+                    if frame.frame_id > 0x7FF:
+                        payload["ext"] = True
+                events.append({"time_seconds": frame.time_ns / 1e9 - self._origin_us / 1e6, "topic": topic, "payload": payload})
+            frames.clear()
         return events
+
+    @staticmethod
+    def _can_topics(can: dict[str, Any]) -> set[str]:
+        topics = can.get("subscribe")
+        return {str(t) for t in (topics if isinstance(topics, list) else [topics]) if t}
 
     @property
     def subscribed_topics(self) -> set[str]:
-        topic = (self.can or {}).get("subscribe")
-        return {str(topic)} if topic else set()
+        return set().union(*(self._can_topics(can) for can in self.cans))
 
     def receive_events(self, events: list[Any]) -> None:
         """Frames other instances put on the shared bus: into the machine's CAN controller."""
-        sender = str(self.can.get("name") or self.can.get("signal", "can"))
         for event in events:
             frame = event.payload
-            if not isinstance(frame, dict) or "id" not in frame or frame.get("src") == sender or frame.get("rtr"):
+            if not isinstance(frame, dict) or "id" not in frame or frame.get("rtr"):
                 continue
-            try:
-                self.can_write(int(frame["id"]), bytes.fromhex(str(frame.get("data", ""))))
-            except (KeyError, ValueError):
-                continue
+            for index, can in enumerate(self.cans):
+                topics = self._can_topics(can)
+                if frame.get("src") == str(can.get("name") or can.get("signal", "can")) or (len(self.cans) > 1 and event.topic not in topics):
+                    continue
+                try:
+                    self.can_write(int(frame["id"]), bytes.fromhex(str(frame.get("data", ""))), index)
+                except (KeyError, ValueError):
+                    continue
 
     def stop(self) -> None:
         for tap in self.speakers:
@@ -842,6 +867,9 @@ class RenodeAdapter(SimulatorAdapter):
         if self._sound_folder is not None:
             self._sound_folder.cleanup()
             self._sound_folder = None
+        if self._attach_folder is not None:
+            self._attach_folder.cleanup()
+            self._attach_folder = None
 
     def capabilities(self) -> dict[str, bool]:
         return {"deterministic_step": True, "variable_step": True, "checkpoint": False,
@@ -1008,21 +1036,21 @@ class RenodeAdapter(SimulatorAdapter):
         version = renode_version(self.executable) if self.launch else None
         return "message" if version and version >= (1, 17, 0) else "legacy"
 
-    def _on_can_frame(self, frame: CanFrame) -> None:
-        signal = str(self.can.get("signal", "can"))
+    def _on_can_frame(self, frame: CanFrame, index: int = 0) -> None:
+        signal = str(self.cans[index].get("signal", "can"))
         if self._faults is not None and signal in self._faults.frames_by_signal:
             data = self._faults.frame(signal, frame.data, frame.time_ns / 1e9 - self._origin_us / 1e6,
                                       direction="output", frame_id=frame.frame_id)
             if data is None:
                 return                                 # lost: neither an event nor decoded
             frame = replace(frame, data=data)
-        self._can_frames.append(frame)
-        self._can_last[frame.frame_id] = frame.data
+        self._can_frames[index].append(frame)
+        self._can_last[index][frame.frame_id] = frame.data
 
     def _can_outputs(self) -> dict[str, float]:
         outputs = {}
-        for field_spec in self.can.get("fields", []):
-            data = self._can_last.get(int(field_spec["id"]))
+        for field_spec, last in ((spec, last) for can, last in zip(self.cans, self._can_last) for spec in can.get("fields", [])):
+            data = last.get(int(field_spec["id"]))
             if data is None:
                 continue
             fmt = str(field_spec.get("format", "<h"))
@@ -1033,11 +1061,12 @@ class RenodeAdapter(SimulatorAdapter):
             outputs[str(field_spec["signal"])] = float(raw) * float(field_spec.get("scale", 1.0)) + float(field_spec.get("offset_value", 0.0))
         return outputs
 
-    def can_write(self, frame_id: int, data: bytes) -> bool:
+    def can_write(self, frame_id: int, data: bytes, index: int = 0) -> bool:
         """Send a CAN frame from the host (asynchronous boundary input). False if a fault lost it."""
-        if not self.can or not isinstance(self.client, RenodeMessageClient):
+        if not self.cans or not isinstance(self.client, RenodeMessageClient):
             raise KeyError("CAN needs `can:` options and Renode >= 1.17 (message protocol)")
-        signal = str(self.can.get("signal", "can"))
+        can = self.cans[index]
+        signal = str(can.get("signal", "can"))
         data = bytes(data)
         if self._faults is not None and signal in self._faults.frames_by_signal:
             faulted = self._faults.frame(signal, data, self._seconds(self._now_us), direction="input",
@@ -1045,7 +1074,7 @@ class RenodeAdapter(SimulatorAdapter):
             if faulted is None:
                 return False
             data = faulted
-        self.client.can_send(self.machine or "", str(self.can["bus"]), int(frame_id), data)
+        self.client.can_send(self.machine or "", str(can["bus"]), int(frame_id), data)
         return True
 
     def _read_outputs(self, start_us: int, end_us: int) -> dict[str, float]:

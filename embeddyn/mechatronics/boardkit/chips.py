@@ -24,7 +24,7 @@ _ENTRY = re.compile(r"^([A-Za-z_]\w*)\s*:\s*([\w.]+)\s*@\s*(.+?)\s*(?://.*)?$")
 _KINDS = (                                             # (what, pattern on the model's class or namespace)
     ("gpio", re.compile(r"GPIO|PortPair", re.I)), ("uart", re.compile(r"(^|\.|_)(LP)?(UART|USART|SCI|UARTE|USCI|EUSCI|SERCOM)", re.I)),
     ("adc", re.compile(r"ADC", re.I)), ("i2c", re.compile(r"(^|\.|_)(I2C|TWI)", re.I)),
-    ("spi", re.compile(r"SPI|SSI|PL022", re.I)), ("can", re.compile(r"CAN", re.I)),
+    ("spi", re.compile(r"(?<!d)SPI|SSI|PL022", re.I)), ("can", re.compile(r"CAN", re.I)),
     ("pwm", re.compile(r"PWM", re.I)))
 # what a peripheral is called says as much where the model's class does not
 _NAMES = (("gpio", re.compile(r"^(gpio(?!r\d|te)|port[a-z]$|port\d+$|pio[a-z]$|io_bank0$)", re.I)), ("uart", re.compile(r"^(lp)?(uart|usart|sercom|sci)", re.I)),

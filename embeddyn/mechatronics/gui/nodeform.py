@@ -11,7 +11,8 @@ from typing import Any
 
 import yaml
 
-from ..boardkit import chips, emulations
+from .. import attach as buses
+from ..boardkit import chips, emulations, sensors
 
 FORMATS = emulations.FORMATS
 MOST_SYMBOLS = 4000
@@ -35,15 +36,7 @@ def _script(spec: dict[str, Any], root: Path) -> tuple[Path | None, str]:
     """The Renode script and the part of it that makes this part's machine (a script can make several)."""
     options = spec.get("options") or {}
     path = _file(root, options.get("script") or spec.get("model"))
-    if path is None or not path.is_file():
-        return path, ""
-    text = path.read_text(encoding="utf-8", errors="replace")
-    pieces = re.split(r'(?m)^\s*mach\s+create\s+"?([\w.-]+)"?.*$', text)
-    if len(pieces) > 3:                                    # [before, name, text, name, text...]
-        named = dict(zip(pieces[1::2], pieces[2::2]))
-        if options.get("machine") in named:
-            text = named[options["machine"]]
-    return path, text
+    return path, buses.script_of(path, options.get("machine")) if path is not None and path.is_file() else ""
 
 
 def _own_firmware(script: Path | None, text: str) -> Path | None:
@@ -52,25 +45,7 @@ def _own_firmware(script: Path | None, text: str) -> Path | None:
     name = found[1].strip('"') if found else ""             # "" on a board of one's own that has no program yet
     if not name or script is None:
         return None
-    return Path(os.path.normpath(name.replace("$ORIGIN", str(script.parent))))
-
-
-def _chip(script: Path | None, text: str) -> chips.Chip | None:
-    """What the machine has: every platform file its script loads, together."""
-    root = chips.platforms_root()
-    platform, peripherals = "", {}
-    for name in re.findall(r"(?m)^\s*machine\s+LoadPlatformDescription\s+@?(\S+)", text):
-        if "$" in name or os.path.isabs(name):
-            path = Path(os.path.normpath(name.replace("$ORIGIN", str(script.parent if script else ""))))
-        elif root is not None:
-            path = root / name.removeprefix("platforms/")
-        else:
-            continue
-        found = chips.entries(path, root or path.parent)
-        if found:
-            platform = platform or (name.removeprefix("platforms/").removesuffix(".repl") if "$" not in name else path.stem)
-            peripherals.update({key: model for key, (model, _) in found.items()})
-    return chips.Chip(platform, peripherals) if peripherals else None
+    return Path(os.path.normpath(name))
 
 
 def _machine(path: Path) -> int | None:
@@ -156,6 +131,8 @@ def _row(binding: dict[str, Any], node: str, chip: chips.Chip | None, symbols: l
     if binding.get("invert"):
         row["invert"] = True
     block = str(binding.get("object") or "sysbus").removeprefix("sysbus.")
+    if binding.get("of"):                                  # a value of a chip that was put on a bus (attach)
+        return {**row, "of": str(binding["of"]), "place": str(binding["of"])}
     try:
         if prop == "quadrature":
             row["what"] = "hall_in" if binding.get("mode") == "hall" else "encoder_in"
@@ -222,12 +199,98 @@ def _ports(chip: chips.Chip, rows: list[dict[str, Any]]) -> list[dict[str, Any]]
     return out
 
 
+def _buses(options: dict[str, Any], text: str) -> dict[str, Any]:
+    """{cans: the CAN controllers on a bus of the project, with their place in the options (0: ``can``, k: ``can_more``),
+    board: the devices the script itself has on I2C and SPI, problem: why the attached ones do not fit}."""
+    attached, by_script = options.get("attached") or [], buses.bridged(text)
+    of_bridge = {**{bridge: name for name, bridge in by_script.items()}, **{a.get("name"): a.get("controller") for a in attached if a.get("kind") == "can"}}
+    problem = ""
+    try:
+        buses.build(attached, text)
+    except ValueError as error:
+        problem = str(error)
+    return {"cans": [{"at": k, "controller": of_bridge.get(str(c.get("bus") or "").removeprefix("sysbus."), "")} for k, c in enumerate(_cans(options))],
+            "board": buses.on_buses(text), "problem": problem}
+
+
+def _cans(options: dict[str, Any]) -> list[dict[str, Any]]:
+    return [c for c in (options.get("can"), *(options.get("can_more") or [])) if isinstance(c, dict) and c]
+
+
+def devices(body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Every chip that can be put on a bus: {chip, buses, address, values: what it measures}."""
+    return {"devices": [{"chip": row["chip"], "buses": row["buses"], "address": f"0x{row['address']:02X}" if row["address"] else "",
+                         "values": [name.replace("_", " ") for name in row["values"]]} for row in sensors.table().values()]}
+
+
+def attach(body: dict[str, Any]) -> dict[str, Any]:
+    """The part's options with something more, else or less on its buses, and the start values of the new signals:
+
+    ``add``: {kind: can, controller} or {kind: chip, chip, bus, name, address, cs}; ``change``: a chip's name with its new values in
+    ``to``; ``remove``: a chip's name, or {can: its place}. The values of the attached chips become the part's inputs."""
+    spec, root, node = dict(body["spec"]), Path(str(body.get("root") or ".")), str(body.get("node") or "")
+    options = copy.deepcopy(spec.get("options") or {})
+    text = _script(spec, root)[1]
+    attached, cans = list(options.get("attached") or []), _cans(options)
+    new, gone = body.get("add"), body.get("remove")
+    if not options.get("launch"):
+        raise ValueError("This part connects to a Renode that runs already: put the device into that one's script, or switch on Start Renode under Emulation")
+    if new and new.get("kind") == "can":
+        controller = str(new.get("controller") or "")
+        bridge = buses.bridged(text).get(controller)
+        if any(str(c.get("bus") or "").removeprefix("sysbus.") in (bridge, f"{controller}Bridge") for c in cans):
+            raise ValueError(f"{controller} is on a bus already")
+        if bridge is None:                                 # the script has none on this controller: add one
+            bridge = f"{controller}Bridge"
+            attached.append({"kind": "can", "controller": controller, "name": bridge})
+        used = {str(t) for c in cans for t in [c.get("publish"), *(c["subscribe"] if isinstance(c.get("subscribe"), list) else [c.get("subscribe")])] if t}
+        topic = next(t for t in ("can", *(f"can{k}" for k in range(2, 99))) if t not in used)
+        cans.append({"bus": bridge, "signal": f"{node}.{controller}", "publish": topic, "subscribe": topic, "name": node if not cans else f"{node}_{controller}"})
+    elif new:
+        names = {a.get("name") for a in attached} | set(buses.entries_of(text)[1])
+        name = str(new.get("name") or "").strip() or re.sub(r"\W+", "_", str(new.get("chip") or "device")).lower()
+        if not str(new.get("name") or "").strip():
+            name = next(n for n in (name, *(f"{name}_{k}" for k in range(2, 99))) if n not in names)
+        attached.append({"kind": "chip", "name": name, **{k: str(new[k]).strip() for k in ("chip", "bus", "address", "cs") if str(new.get(k) or "").strip()}})
+    elif body.get("change"):
+        at = next((k for k, a in enumerate(attached) if a.get("kind") == "chip" and a.get("name") == body["change"]), None)
+        if at is None:
+            raise ValueError(f"There is no {body['change']!r} on this board")
+        attached[at] = {k: v for k, v in {**attached[at], **{k: str(v).strip() for k, v in (body.get("to") or {}).items() if k in ("chip", "bus", "address", "cs")}}.items() if v != ""}
+    elif isinstance(gone, dict):
+        bridge = cans.pop(int(gone["can"]))["bus"]
+        attached = [a for a in attached if not (a.get("kind") == "can" and a.get("name") == bridge)]
+    elif gone:
+        attached = [a for a in attached if a.get("name") != gone]
+    made = buses.build(attached, text)
+    for key, value in (("attached", attached), ("can", cans[0] if cans else None), ("can_more", cans[1:])):
+        if value:
+            options[key] = value
+        else:
+            options.pop(key, None)
+    had = {b["signal"]: b for b in options.get("inline_bindings") or [] if b.get("of")}
+    rest = [b for b in options.get("inline_bindings") or [] if not b.get("of")]
+    taken, signals = {b.get("signal") for b in rest}, {}
+    for slot, value in enumerate(made["values"]):
+        signal = f"{node}.{value['of']}_{value['name']}"
+        if signal in taken:
+            raise ValueError(f"{node} has a signal {_short(signal, node)!r} already: give the device another name")
+        rest.append({"signal": signal, "label": f"{value['of']} {value['name'].replace('_', ' ')}", "unit": value["unit"], **{k: v for k, v in had.get(signal, {}).items() if k in ("label", "unit")},
+                     "of": value["of"], "object": "sysbus", "property": "sysbus", "direction": "input", "address": buses.FEED_BASE + 4 * slot, "float32": True})
+        if signal not in had:
+            signals[signal] = {"domain": spec.get("domain") or "firmware", "unit": value["unit"], "initial": value["value"]}
+    options["inline_bindings"] = rest
+    if not rest:
+        del options["inline_bindings"]
+    return {"options": options, "signals": signals}
+
+
 def look(body: dict[str, Any]) -> dict[str, Any]:
     """{firmware, chip, whats, formats, rows, file, consoles, symbols, findings} of a placed Renode part."""
     spec, root, node = dict(body["spec"]), Path(str(body.get("root") or ".")), str(body.get("node") or "")
     options = spec.get("options") or {}
     script, text = _script(spec, root)
-    chip = _chip(script, text)
+    chip = buses.chip_of(text)
     own = _own_firmware(script, text)
     path, firmware = _firmware(options, root, own)
     symbols = _symbols(path)
@@ -246,6 +309,9 @@ def look(body: dict[str, Any]) -> dict[str, Any]:
     if firmware["note"]:
         findings.append({"level": "warning", "part": "firmware", "message": firmware["note"]})
     filed = [_row(b, node, chip, symbols) for b in entries]
+    problem = _buses(options, text)["problem"]
+    if problem:
+        findings.append({"level": "error", "message": problem})
     driven: dict[str, str] = {}
     for row in rows + filed:
         if row["direction"] == "input" and row["what"]:
@@ -255,7 +321,7 @@ def look(body: dict[str, Any]) -> dict[str, Any]:
     return {"firmware": firmware, "script": str(script or ""), "whats": [{"id": k, **v} for k, v in emulations.WHATS.items()], "formats": list(FORMATS),
             "chip": None if chip is None else {"name": chip.platform.rsplit("/", 1)[-1], **{k: chip.names(k) for k in ("gpio", "adc", "uart", "can", "spi", "i2c")},
                                                  "ports": _ports(chip, rows + filed)},
-            "rows": rows, "symbols": symbols[:MOST_SYMBOLS], "findings": findings,
+            "buses": _buses(options, text), "rows": rows, "symbols": symbols[:MOST_SYMBOLS], "findings": findings,
             "file": None if manifest is None else {"path": str(manifest), "exists": manifest.is_file(), "rows": filed}}
 
 
@@ -366,7 +432,7 @@ def apply(body: dict[str, Any]) -> dict[str, Any]:
     spec, root, node = dict(body["spec"]), Path(str(body.get("root") or ".")), str(body.get("node") or "")
     options = copy.deepcopy(spec.get("options") or {})
     script, text = _script(spec, root)
-    chip = _chip(script, text)
+    chip = buses.chip_of(text)
     path, _ = _firmware(options, root, _own_firmware(script, text))
     symbols = _symbols(path)
     taken = {str(b.get("signal")) for b in _manifest(options, root)[2]}

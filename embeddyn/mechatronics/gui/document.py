@@ -211,15 +211,17 @@ def _topics(value: Any) -> list[str]:
 
 
 def _renode_can_ports(options: dict[str, Any]) -> list[dict[str, Any]]:
-    can = options.get("can")
-    if not isinstance(can, dict):
-        return []
+    cans = [c for c in (options.get("can"), *(options.get("can_more") or [])) if isinstance(c, dict) and c]
+    return [port for index, can in enumerate(cans) for port in _can_ports(can, f"can{index + 1}" if index else "can")]
+
+
+def _can_ports(can: dict[str, Any], pin: str) -> list[dict[str, Any]]:
     label = f"CAN bridge {can.get('bus', '')}".strip()
-    ports = [{"name": "can:tx", "direction": "out", "signal": can.get("publish"), "kind": "event", "event": "publish",
+    ports = [{"name": f"{pin}:tx", "direction": "out", "signal": can.get("publish"), "kind": "event", "event": "publish",
               "mappable": False, "unit": "", "label": f"{label}: frames the firmware sends"}]
     subscribed = _topics(can.get("subscribe"))
     for index, topic in enumerate(subscribed or [None]):
-        ports.append({"name": "can:rx" if index == 0 else f"can:rx{index + 1}", "direction": "in", "signal": topic,
+        ports.append({"name": f"{pin}:rx" if index == 0 else f"{pin}:rx{index + 1}", "direction": "in", "signal": topic,
                       "kind": "event", "event": "subscribe", "mappable": False, "unit": "",
                       "label": f"{label}: frames delivered to the firmware"})
     return ports

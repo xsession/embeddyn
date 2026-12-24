@@ -50,6 +50,7 @@ async function addBus(x, y, wanted = '') {
 }
 
 // Publish/subscribe an event pin on a topic (null: take it off its bus).
+const CAN_PIN = /^can(\d*):(tx|rx)/;
 function setEvent(node, port, topic, previous = port.signal) {
   if (!node || node.kind !== 'instance') return;
   const options = node.spec.options = node.spec.options || {};
@@ -58,14 +59,14 @@ function setEvent(node, port, topic, previous = port.signal) {
     options[key] = options[key] || {};
     if (topic) options[key][port.event] = topic; else delete options[key][port.event];
     if (!Object.keys(options[key]).length) delete options[key];
-  } else if (port.name === 'can:tx') {
-    options.can = options.can || {};
-    if (topic) options.can.publish = topic; else delete options.can.publish;
-  } else if (port.name.startsWith('can:rx')) {
-    options.can = options.can || {};
-    let list = [].concat(options.can.subscribe || []).filter((t) => t !== previous);
+  } else if (CAN_PIN.test(port.name)) {                  // can:tx, can:rx, can:rx2; can2:tx of a second controller
+    const [, number, way] = port.name.match(CAN_PIN), at = number ? Number(number) - 2 : -1;
+    const can = at < 0 ? (options.can = options.can || {}) : options.can_more?.[at];
+    if (!can) return;
+    if (way === 'tx') { if (topic) can.publish = topic; else delete can.publish; return; }
+    const list = [].concat(can.subscribe || []).filter((t) => t !== previous);
     if (topic && !list.includes(topic)) list.push(topic);
-    if (!list.length) delete options.can.subscribe; else options.can.subscribe = list.length === 1 ? list[0] : list;
+    if (!list.length) delete can.subscribe; else can.subscribe = list.length === 1 ? list[0] : list;
   }
 }
 
@@ -99,7 +100,7 @@ async function connectEvent(src, dst) {
     : dstNode.kind === 'bus' ? dstNode.topic || dstNode.label
       : srcPort.signal || dstPort.signal || `${srcNode.id}.${srcPort.event || 'tx'}`;
   if (srcNode.kind !== 'bus') setEvent(srcNode, srcPort, topic);
-  if (dstNode.kind !== 'bus') setEvent(dstNode, dstPort, topic, dstPort.name.startsWith('can:rx') ? null : dstPort.signal);
+  if (dstNode.kind !== 'bus') setEvent(dstNode, dstPort, topic, dstPort.name.match(/^can\d*:rx/) ? null : dstPort.signal);
   await regraph();
   toast(`${src.node}.${src.port} → ${topic} → ${dst.node}.${dst.port}`);
 }
@@ -287,7 +288,7 @@ export async function connectMany(pairs) {
     if (src.port.startsWith('uart:') || dst.port.startsWith('uart:')) continue;
     const topic = out.signal || into.signal || `${from.id}.${out.event || 'tx'}`;
     if (from.kind !== 'bus') { setEvent(from, out, topic); out.signal = topic; }
-    if (to.kind !== 'bus') { setEvent(to, into, topic, into.name.startsWith('can:rx') ? null : into.signal); into.signal = topic; }
+    if (to.kind !== 'bus') { setEvent(to, into, topic, into.name.match(/^can\d*:rx/) ? null : into.signal); into.signal = topic; }
     made++;
   }
   if (events.length) await regraph();

@@ -934,3 +934,4 @@ button.nf-chip { background: transparent; cursor: pointer; } button.nf-chip:hove
 @media (prefers-reduced-motion: reduce) { .nf-flash { animation: none; } }
 .nf-proto ~ code { flex: 0 1 auto; max-width: 50%; }
 .nf-map { container-type: inline-size; } @container (max-width: 330px) { .nf-pins { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.nf-add { margin-top: 6px; } .nf-add .nf-chips { margin: 3px 0; } button.nf-chip { padding: 1px 7px; }

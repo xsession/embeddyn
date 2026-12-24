@@ -1468,6 +1468,14 @@ def make_handler(state: LabState):
             from . import nodeform                         # another program
             return nodeform.firmware(body)
 
+        def _post_nodeform_attach(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import nodeform                         # CAN bridges and chips on its buses
+            return nodeform.attach(body)
+
+        def _post_nodeform_devices(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import nodeform                         # the chips there are models of
+            return nodeform.devices(body)
+
         def _post_nodeform_detach(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import nodeform                         # signals from a file
             return nodeform.detach(body)
