@@ -294,9 +294,10 @@ and unblock everything after them.
   Add component › System and with `embeddyn mechatronics machine`. Mechanisms: `embeddyn/mechatronics/mechanism.py`.
 - *One tree*, `clusters.js` (`treeOf`) and `systemparts.tree`: groups with a `path`, and the blocks of a system file. `systree.js` holds the
   chosen subsystem (`state.scope`). The schematic, 3-D view, instruments, design rule check, LED chains, signals, metrics and runs keep to it. A kept run has the tree it had (`runs.whereabouts`).
+- *Firmware as a member*: a dev board or an emulation is a member like any part (`systemparts.runs_firmware`); a system names the `step` its
+  firmware needs, and several Renodes step in parallel. `machines.firmware_arm` has two STM32 joints and one modelled joint behind the same pins.
 - *Not on the tree yet:* Analyzer, Monitor (its sessions are emulations, not project runs); Pins, Harness, HDL,
-  Control, States, Mechanical and RF, which work on files of their own (facets, P2); boards with firmware inside the start
-  machines; one run over several computers by subsystem (P3).
+  Control, States, Mechanical and RF, which work on files of their own (facets, P2); one run over several computers by subsystem (P3).
 
 **Not built yet** (from the sketches above):
 

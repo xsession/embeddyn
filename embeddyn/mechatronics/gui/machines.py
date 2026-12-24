@@ -192,6 +192,69 @@ def ct() -> dict[str, Any]:
                       {"a": "source.anode", "b": "twin.A"}, {"a": "source.drift", "b": "twin.B"}, {"a": "source.match", "b": "twin.C"}, {"a": "source.alarm", "b": "twin.D"}], "pins": []}
 
 
+# -- a robot arm whose joints are driven by firmware ----------------------------------------------------------------------------
+JOINT_PINS = ("command", "angle", "speed", "torque", "temperature", "current", "power", "fault")
+
+
+def _joint(name: str, text: str, controller: list[dict[str, Any]], wires: list[tuple[str, str]], pins: dict[str, str], values: list[dict[str, Any]]) -> dict[str, Any]:
+    """Motor, gear and winding of a joint; what controls it is a processor or a model, behind the same pins."""
+    gear = {"kind": "environment", "name": "Joint gear", "description": "20 turns of the motor for one of the joint.", "values": _v(("ratio", 20, ""), ("efficiency", 0.9, "")),
+            "inputs": [{"name": "speed", "unit": "deg/s"}, {"name": "torque", "unit": "N*m"}],
+            "signals": [{"name": "motor_speed", "shape": "formula", "formula": "ratio*speed*pi/180", "unit": "rad/s"}, {"name": "joint_torque", "shape": "formula", "formula": "ratio*efficiency*torque", "unit": "N*m"}],
+            "test": {"inputs": {"speed": 90, "torque": 0.5}, "duration": 1}}
+    around = {"kind": "environment", "name": "Joint supply", "description": "The voltage the bridge switches and the air round the motor.", "values": _v(("supply", 24, "V"), ("ambient", 25, "degC")), "inputs": [],
+              "signals": [{"name": "volts", "shape": "formula", "formula": "supply", "unit": "V"}, {"name": "air", "shape": "formula", "formula": "ambient", "unit": "degC"}], "test": {"inputs": {}, "duration": 1}}
+    return {"kind": "system", "name": name, "description": text, "step": 0.001, "values": values,
+            "members": [*controller, {"name": "around", "doc": around, "set": {"supply": "supply", "ambient": "ambient"}}, {"name": "motor", "part": "dc_motor_rl", "set": {"resistance": "resistance"}}, {"name": "gear", "doc": gear}, {"name": "winding", "part": "thermal_rc", "set": {"resistance_20c": "resistance"}}],
+            "wires": [{"a": a, "b": b} for a, b in (*wires, ("around.volts", "motor.supply"), ("around.air", "winding.ambient"), ("gear.motor_speed", "motor.speed"), ("motor.torque", "gear.torque"), ("motor.current", "winding.current"))],
+            "pins": [{"name": n, "to": {"speed": "gear.speed", "torque": "gear.joint_torque", "temperature": "winding.temperature", "current": "motor.current", "power": "motor.power", **pins}[n]} for n in JOINT_PINS]}
+
+
+GAINS = _v(("kp", 9, "1/rad"), ("ki", 1, "1/(rad*s)"), ("kd", 0.16, "s/rad"), ("resistance", 2, "Ohm"), ("supply", 24, "V"), ("ambient", 25, "degC"))
+
+
+def joint_firmware() -> dict[str, Any]:
+    line = {"kind": "environment", "name": "Command line", "description": "The angle as the voltage that the controller reads: 0 to 3.3 V for -86 to 86 degrees.", "values": [], "inputs": [{"name": "command", "unit": "deg"}],
+            "signals": [{"name": "volts", "shape": "formula", "formula": "clamp(1.65 + 1.1*command*pi/180, 0, 3.3)", "unit": "V"}], "test": {"inputs": {"command": 30}, "duration": 1}}
+    return _joint("Joint with firmware", "A robot joint whose controller is a real program: an STM32L476 in Renode reads the command and the encoder and drives the H-bridge of the motor.",
+                  [{"name": "line", "doc": line}, {"name": "mcu", "part": "emulation_arm_joint_l476", "set": {"kp": "kp", "ki": "ki", "kd": "kd"}}, {"name": "bridge", "part": "h_bridge"}],
+                  [("line.volts", "mcu.command"), ("mcu.in1", "bridge.in1"), ("mcu.in2", "bridge.in2"), ("bridge.duty", "motor.duty"), ("winding.temperature", "mcu.temperature")],
+                  {"command": "line.command", "angle": "mcu.encoder", "fault": "mcu.fault"}, copy.deepcopy(GAINS))
+
+
+def joint_model() -> dict[str, Any]:
+    control = {"kind": "environment", "name": "Joint controller, as a model", "description": "What the firmware of the joint does, as a formula: position and speed, less power when hot. Without the integral.",
+               "values": _v(("kp", 9, "1/rad"), ("kd", 0.16, "s/rad")), "inputs": [{"name": n, "unit": u} for n, u in (("command", "deg"), ("angle", "deg"), ("speed", "deg/s"), ("temperature", "degC"))],
+               "signals": [{"name": "duty", "shape": "formula", "formula": "clamp((kp*(clamp(command, -86, 86) - angle) - kd*speed)*pi/180, -1, 1)*clamp((110 - temperature)/40, 0, 1)"},
+                           {"name": "fault", "shape": "formula", "formula": "2 if temperature >= 110 else 0"}], "test": {"inputs": {"command": 30, "temperature": 25}, "duration": 1}}
+    both = _joint("Joint as a model", "The same joint with the same pins, its controller as a formula: fast, for the joints whose program is not what you look at.",
+                  [{"name": "control", "doc": control, "set": {"kp": "kp", "kd": "kd"}}], [("control.duty", "motor.duty"), ("winding.temperature", "control.temperature")],
+                  {"command": "control.command", "angle": "control.angle", "fault": "control.fault"}, [v for v in copy.deepcopy(GAINS) if v["name"] != "ki"])
+    both["wires"].append({"a": "gear.seen", "b": "control.speed"})
+    gear = next(m for m in both["members"] if m["name"] == "gear")["doc"]
+    gear["signals"].append({"name": "seen", "shape": "formula", "formula": "speed", "unit": "deg/s"})
+    return both
+
+
+def firmware_arm() -> dict[str, Any]:
+    drive = lambda name, parent, axis, at, parts: {"name": name, "parent": parent, "joint": "hinge", "axis": axis, "at": at, "low": -86, "high": 86, "drive": "torque", "strength": 25, "rotor": 0.03, "damping": 0.05, "speed": True, "parts": parts}      # noqa: E731
+    body = {"kind": "mechanism", "name": "Arm with three motors", "description": "Three joints that are turned by torques. At 0 degrees it stands upright.", "values": _v(("reach", 250, "mm"), ("payload", 0.5, "kg")),
+            "links": [{"name": "post", "parts": [_rod(160, 200, [0, 100, 0], 5, DARK)]}, drive("turn", "post", "y", [0, 200, 0], [_rod(120, 60, [0, 30, 0], 1.2)]),
+                      drive("upper", "turn", "z", [0, 80, 0], [_ball(80, [0, 0, 0], 0.4), _box([50, "reach", 50], [0, "reach/2", 0], 0.8, BLUE)]),
+                      drive("fore", "upper", "z", [0, "reach", 0], [_ball(65, [0, 0, 0], 0.3), _box([40, "reach", 40], [0, "reach/2", 0], 0.5, BLUE), _ball(60, [0, "reach", 0], "payload", WARM)])],
+            "ties": [], "test": {"inputs": {"upper_torque": 2}, "duration": 1}}
+    f = lambda name, text: {"name": name, "shape": "formula", "formula": text, "unit": "deg"}      # noqa: E731
+    motion = {"kind": "environment", "name": "Arm motion", "description": "Bends down and up again every period while it turns.", "values": _v(("period", 4, "s"), ("bend", 50, "deg")),
+              "signals": [f("turn", "40*sin(2*pi*t/(2*period))"), f("upper", "-bend/2*(1 - cos(2*pi*max(t - 0.2, 0)/period))"), f("fore", "-0.6*bend*(1 - cos(2*pi*max(t - 0.2, 0)/period))")], "test": {"inputs": {}, "duration": 8}}
+    joints = (("base", "turn"), ("shoulder", "upper"), ("elbow", "fore"))
+    return {"kind": "system", "name": "Robot arm with firmware", "description": "An arm of three joints. Shoulder and elbow each have an STM32 in Renode that runs the joint's program; the base is a model with the same pins. "
+            "A second of it takes about ten: an emulated processor is slower than a real one.", "values": _v(("payload", 0.5, "kg"), ("period", 4, "s")),
+            "members": [{"name": "motion", "doc": motion, "set": {"period": "period"}}, {"name": "base", "doc": joint_model()}, {"name": "shoulder", "doc": joint_firmware()}, {"name": "elbow", "doc": joint_firmware()},
+                        {"name": "arm", "doc": body, "set": {"payload": "payload"}}, {"name": "scope", "part": "oscilloscope"}],
+            "wires": [w for joint, link in joints for w in ({"a": f"motion.{link}", "b": f"{joint}.command"}, {"a": f"arm.{link}_angle", "b": f"{joint}.angle"}, {"a": f"arm.{link}_speed", "b": f"{joint}.speed"}, {"a": f"{joint}.torque", "b": f"arm.{link}_torque"})]
+            + [{"a": "motion.upper", "b": "scope.A"}, {"a": "arm.upper_angle", "b": "scope.B"}, {"a": "shoulder.current", "b": "scope.C"}, {"a": "elbow.current", "b": "scope.D"}], "pins": []}
+
+
 def starts() -> dict[str, list[dict[str, Any]]]:
     """What the editors offer to begin with: {kind: [{name, text, doc}]}."""
     def card(doc: dict[str, Any]) -> dict[str, Any]:
@@ -205,5 +268,5 @@ def starts() -> dict[str, list[dict[str, Any]]]:
              {"name": "arm", "parent": "base", "joint": "hinge", "axis": "z", "at": [0, 60, 0], "drive": "position", "strength": 5, "parts": [_box([200, 20, 30], [100, 0, 0], 0.3, BLUE)]}], "ties": [], "test": {"inputs": {"arm_target": 40}, "duration": 2}}
     empty = {"kind": "system", "name": "My system", "description": "", "values": [], "members": [], "wires": [], "pins": []}
     texts = {"My mechanism": "A base with one driven arm, to build on", "My system": "Empty: put parts of the library in it and wire them"}
-    out = {"mechanism": [blank, arm, humanoid_body(), cat_body(), ct_mechanics()], "system": [empty, humanoid(), cat(), ct(), power_unit()]}
+    out = {"mechanism": [blank, arm, humanoid_body(), cat_body(), ct_mechanics()], "system": [empty, humanoid(), cat(), ct(), firmware_arm(), joint_firmware(), joint_model(), power_unit()]}
     return {kind: [{**card(d), "text": texts.get(d["name"], d["description"])} for d in docs] for kind, docs in out.items()}

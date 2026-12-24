@@ -194,7 +194,7 @@ function settable(m) {
   if (m.doc) return (m.doc.values || []).map((v) => v.name);
   const p = partOf(m);
   if (!p) return [];
-  return [...new Set([...(Array.isArray(p.values) ? p.values.map((v) => v.name) : []), ...Object.keys(p.parameters || {}), ...(p.kind === 'source' || p.kind === 'instrument' || p.kind === 'scene' ? Object.entries(p.settings || {}).filter(([, v]) => typeof v === 'number').map(([k]) => k) : [])])];
+  return [...new Set([...(Array.isArray(p.values) ? p.values.map((v) => v.name) : []), ...Object.keys(p.parameters || {}), ...(p.emulation ? p.inputs || [] : []), ...(p.kind === 'source' || p.kind === 'instrument' || p.kind === 'scene' ? Object.entries(p.settings || {}).filter(([, v]) => typeof v === 'number').map(([k]) => k) : [])])];
 }
 const portsOf = (ed, name) => ed.checked?.members?.[name]?.ports || ed.known?.[name] || [];
 
@@ -253,7 +253,7 @@ function systemForm(ed) {
       partOf(m)?.made ? h('button', { type: 'button', title: 'Look into it, or change it for every system that has it', onclick: () => document.dispatchEvent(new CustomEvent('part-made', { detail: { id: m.part.slice(5) } })) }, 'Open its editor') : null,
       howMany(m, ed),
       Object.keys(set).map((key) => h('div', { class: 'pf-value' }, h('span', { title: key }, key), '=', kit.numberInput(set, key, ed, { 'aria-label': `${m.name}: ${key}` }), h('button', { title: 'As in the part', 'aria-label': `Do not set ${key}`, onclick: () => { delete set[key]; redo(ed); } }, '✕'))),
-      can.some((k) => !(k in set)) ? kit.select([['', '＋ Set a value…'], ...can.filter((k) => !(k in set))], '', (k) => { if (!k) return; const p = partOf(m), known = (m.doc?.values || (Array.isArray(p?.values) ? p.values : [])).find((v) => v.name === k)?.value ?? p?.parameters?.[k] ?? p?.settings?.[k]; set[k] = typeof known === 'number' ? known : 0; redo(ed); }, { 'aria-label': `Set a value of ${m.name}` }) : null);
+      can.some((k) => !(k in set)) ? kit.select([['', '＋ Set a value…'], ...can.filter((k) => !(k in set))], '', (k) => { if (!k) return; const p = partOf(m), known = (m.doc?.values || (Array.isArray(p?.values) ? p.values : [])).find((v) => v.name === k)?.value ?? p?.parameters?.[k] ?? p?.settings?.[k] ?? p?.initial?.[k]; set[k] = typeof known === 'number' ? known : 0; redo(ed); }, { 'aria-label': `Set a value of ${m.name}` }) : null);
   };
   const pinList = doc.members.flatMap((m) => portsOf(ed, m.name).map((p) => ({ value: `${m.name}.${p.name}`, out: p.direction !== 'in', unit: p.unit })));
   const wireRow = (w, k) => h('div', { class: 'mb-wire', 'data-row': 'wires' }, text(w, 'a', ed, { list: 'mb-outs', placeholder: 'from: motor.speed', 'aria-label': `Wire ${k + 1}: from` }), '→', text(w, 'b', ed, { list: 'mb-ins', placeholder: 'to: control.speed', 'aria-label': `Wire ${k + 1}: to` }),
@@ -265,6 +265,7 @@ function systemForm(ed) {
     heading('connects', 'Pins'), h('p', { class: 'ps-soft' }, 'What this system shows when it is a member of a larger one.'),
     doc.pins.map((p, k) => h('div', { class: 'mb-wire', 'data-row': 'pins' }, text(p, 'name', ed, { placeholder: 'name', 'aria-label': `Pin ${k + 1}: name` }), '=', text(p, 'to', ed, { list: 'mb-all', placeholder: 'leg.hip_target', 'aria-label': `Pin ${k + 1}: is` }), h('button', { title: 'Remove it', 'aria-label': `Remove pin ${k + 1}`, onclick: () => { doc.pins.splice(k, 1); redo(ed); } }, '✕'))),
     h('button', { onclick: () => { doc.pins.push({ name: '', to: '' }); redo(ed); } }, '＋ Pin'),
+    heading('behaves', 'Step'), field('At most (ms)', h('input', { type: 'number', min: 0, step: 'any', value: doc.step ? doc.step * 1000 : '', placeholder: 'any', onchange: (e) => { const v = Number(e.target.value); if (v > 0) doc.step = Number((v / 1000).toPrecision(9)); else delete doc.step; ed.changed(); } }), 'How often firmware in it has to see its sensors: 1 for a loop of 1 kHz'),
     h('datalist', { id: 'mb-parts' }, parts.map((p) => h('option', { value: `${p.name} · ${p.category}` }))),
     h('datalist', { id: 'mb-outs' }, pinList.filter((p) => p.out).map((p) => h('option', { value: p.value }, p.unit))), h('datalist', { id: 'mb-ins' }, pinList.filter((p) => !p.out).map((p) => h('option', { value: p.value }, p.unit))), h('datalist', { id: 'mb-all' }, pinList.map((p) => h('option', { value: p.value }, p.unit)))];
 }
@@ -304,7 +305,7 @@ function systemPicture(ed) {
     }
     for (const m of doc.members) {
       const [x, y] = doc.places[m.name], g = s('g', { transform: `translate(${x} ${y})`, class: 'pf-node', 'data-name': m.name }), name = s('text', { y: -4, 'text-anchor': 'middle', class: 'pf-name' }), about = s('text', { y: 13, 'text-anchor': 'middle', class: 'mb-about' }), full = titleOf(m);
-      name.textContent = m.name + (m.count ? ` ×${m.count}` : ''); about.textContent = full.length > 24 ? `${full.slice(0, 23)}…` : full;
+      name.textContent = (m.name.length > 20 ? `${m.name.slice(0, 19)}…` : m.name) + (m.count ? ` ×${m.count}` : ''); about.textContent = full.length > 24 ? `${full.slice(0, 23)}…` : full;
       if (m.count) g.append(s('rect', { x: -BOX[0] / 2 + 5, y: -BOX[1] / 2 - 5, width: BOX[0], height: BOX[1], rx: 4, class: 'mb-box mb-behind' }));
       const dot = s('circle', { cx: BOX[0] / 2, cy: 0, r: 6, class: 'pf-grip' }), tip = s('title', {}); tip.textContent = 'Drag to another member to join them'; dot.append(tip);
       g.append(s('rect', { x: -BOX[0] / 2, y: -BOX[1] / 2, width: BOX[0], height: BOX[1], rx: 4, class: 'mb-box', style: `--c:${colorOf(m)}` }), s('rect', { x: -BOX[0] / 2, y: -BOX[1] / 2, width: 5, height: BOX[1], rx: 2, style: `fill:${colorOf(m)}` }), name, about, dot);
@@ -334,5 +335,6 @@ export const system = {
   intro: 'A machine from parts of the library and from other systems: name it once, use it many times, wire it by patterns. A robot is a system of legs, each leg a system of joints.',
   form: systemForm, picture: systemPicture,
   told: (ed) => { if (ed.checked?.members) ed.known = Object.fromEntries(Object.entries(ed.checked.members).map(([n, m]) => [n, m.ports])); if (ed.systemKey !== JSON.stringify([ed.doc.members, ed.doc.wires])) systemPicture(ed); if (ed.checked?.members && ed.toldFor !== ed.checked.about.parts + ed.doc.id) { ed.toldFor = ed.checked.about.parts + ed.doc.id; if (!ed.put('left').contains(document.activeElement)) ed.form(); } },
-  extra: (ed) => { const { h, heading } = kit, a = ed.checked?.about; return !a ? [] : [heading('what', 'What it becomes'), h('p', {}, `${a.parts} parts, ${a.wires} connections${a.subsystems ? `, ${a.subsystems} subsystem${a.subsystems === 1 ? '' : 's'}` : ''}`), ...(ed.checked.notes || []).map((n) => h('p', { class: 'ps-soft' }, n)), outline(ed.checked.tree)]; },
+  extra: (ed) => { const { h, heading } = kit, a = ed.checked?.about; return !a ? [] : [heading('what', 'What it becomes'), h('p', {}, `${a.parts} part${a.parts === 1 ? '' : 's'}, ${a.wires} connection${a.wires === 1 ? '' : 's'}${a.subsystems ? `, ${a.subsystems} subsystem${a.subsystems === 1 ? '' : 's'}` : ''}`),
+    a.boards ? h('p', {}, `${a.boards} processor${a.boards === 1 ? '' : 's'} with firmware, each emulated in a Renode of its own: that is slower than real time.`) : null, a.step ? h('p', { class: 'ps-soft' }, `Its programs need a step of ${kit.short(a.step * 1000)} ms or less: the project gets it.`) : null, ...(ed.checked.notes || []).map((n) => h('p', { class: 'ps-soft' }, n)), outline(ed.checked.tree)]; },
 };

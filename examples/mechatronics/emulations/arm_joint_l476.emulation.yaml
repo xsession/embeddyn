@@ -1,0 +1,25 @@
+id: arm_joint_l476
+name: Joint controller (STM32L476)
+text: The position controller of one robot joint, examples/mechatronics/firmware/arm-joint-l476 (make -C that folder). A
+  voltage says where to go, 0 to 3.3 V is -86 to 86 degrees; the encoder on the joint comes back; two PWM pins drive an
+  H-bridge. It gives less power when the motor gets hot. The gear is 20 to 1, and the absolute sensor is not used.
+platform: ../renode/stm32l476-arm.resc
+machine: l476
+firmware: ../firmware/arm-joint-l476.elf
+quantum: 1.0e-05
+signals:
+- {name: command, what: analog_in, pin: adc1 1, unit: V, initial: 1.65}
+# TIM3 counts the encoder: 4096 counts a turn of the motor, 20 turns of the motor to one of the joint
+- {name: encoder, what: variable_in, address: 0x40000424, format: int32, scale: 227.55556, unit: deg}
+- {name: temperature, what: variable_in, address: 0x5F000000, format: float32, unit: degC, initial: 25}
+- {name: kp, what: variable_in, symbol: arm_cal+4, format: float32, initial: 6}
+- {name: ki, what: variable_in, symbol: arm_cal+8, format: float32, initial: 3}
+- {name: kd, what: variable_in, symbol: arm_cal+12, format: float32, initial: 0.15}
+# bit 0 homes to the absolute sensor, bit 1 compares with it, bit 2 gives less power when hot
+- {name: features, what: variable_in, symbol: arm_cal+52, format: uint32, initial: 4}
+- {name: in1, what: pwm_duty, pin: timer2 0}
+- {name: in2, what: pwm_duty, pin: timer2 1}
+- {name: target, what: variable_out, symbol: tm+4, format: float32, unit: rad}
+- {name: angle, what: variable_out, symbol: tm+8, format: float32, unit: rad}
+- {name: duty_limit, what: variable_out, symbol: tm+36, format: float32}
+- {name: fault, what: variable_out, symbol: tm+40, format: uint32}

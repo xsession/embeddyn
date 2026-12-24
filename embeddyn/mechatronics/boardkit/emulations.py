@@ -17,7 +17,7 @@ come with embeddyn (examples/mechatronics/emulations). The first of an id wins.
       - {name: drive, what: pwm_duty, pin: PA8}
       - {name: setpoint, what: analog_in, pin: PA1, unit: V}          # or pin: "adc1 6"
       - {name: speed, what: variable_out, symbol: motor_speed, format: float32, unit: rpm}
-      - {name: gain, what: variable_in, address: 0x20000010, format: int16, scale: 100}
+      - {name: gain, what: variable_in, address: 0x20000010, format: int16, scale: 100, initial: 1.5}   # until something is wired to it
     uarts:
       - {name: console, peripheral: usart2}
 
@@ -163,7 +163,7 @@ def normal(raw: dict[str, Any]) -> dict[str, Any]:
                 signal[key] = str(item[key]).strip()
         if item.get("address") not in (None, ""):
             signal["address"] = _address(item["address"])
-        for key in ("scale", "offset", "timeout", "threshold", "interval"):
+        for key in ("scale", "offset", "timeout", "threshold", "interval", "initial"):
             number = _number(item.get(key), f"signal {signal['name']}: {key}")
             if number is not None:
                 signal[key] = number

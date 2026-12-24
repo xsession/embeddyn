@@ -409,6 +409,8 @@ def emulation_parts() -> list[dict[str, Any]]:
         what = ", ".join(f"{s['name']} ({emulations.WHATS[s['what']]['title'].split(' (')[0]})" for s in doc["signals"][:6])
         out.append({"id": EMULATION_PART + doc["id"], "name": doc["name"], "category": "Controllers", "kind": "instance",
                     "domain": "firmware", "icon": "mcu", "emulation": doc["id"],
+                    "inputs": [s["name"] for s in doc["signals"] if emulations.WHATS[s["what"]]["direction"] == "input"],      # what a system can set
+                    "initial": {s["name"]: s["initial"] for s in doc["signals"] if s.get("initial") is not None},
                     "description": f"Your Renode emulation of {doc['platform']}" + (f" running {Path(doc['firmware']).name}" if doc["firmware"] else "")
                                    + (f": {what}" if what else "") + ". Edit it with + Emulation….",
                     "template": {"domain": "firmware", "options": {"backend": "renode", "launch": True, "emulation": doc["id"]}}})
@@ -584,7 +586,7 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
             for item in doc["signals"]:
                 inward = emulations.WHATS[item["what"]]["direction"] == "input"
                 new_signals[f"{node_id}.{item['name']}"] = {"domain": "environment" if inward else "firmware",
-                                                            "unit": units.get(item["name"], ""), "initial": 0.0}
+                                                            "unit": units.get(item["name"], ""), "initial": float(item.get("initial") or 0.0)}
         if part.get("made") == "electrical":     # a circuit of the electrical editor: its pins, named after the node
             from .partkinds import bindings as circuit_bindings
             options["inline_bindings"] = circuit_bindings(part["pins"], node_id)

@@ -65,8 +65,8 @@ record. Their file is chosen in the panel on the right.
 A humanoid, a robot cat or a CT scanner has too many parts to place and wire one by one. In **Add component › System** a
 machine is made from **members**, and what is the same is written once.
 
-1. Choose **System** and a start: **Humanoid robot**, **Robot cat**, **CT scanner twin**, **Power unit**, or **My system** for an
-   empty one.
+1. Choose **System** and a start: **Humanoid robot**, **Robot cat**, **CT scanner twin**, **Robot arm with firmware**, **Joint with
+   firmware**, **Joint as a model**, **Power unit**, or **My system** for an empty one.
 2. **Members**: each is a part of the library or another system. **How many** makes it many: `leg` × 4 gives `leg_1` to `leg_4`.
    **Set a value…** gives a member its own values, also as a formula: `400*size`, or `i*90` for the i-th of many.
 3. **Wires**: drag from the dot of one box to another to join the pins of the same name. A wire drawn in the picture stands on the
@@ -94,6 +94,21 @@ What the starts do, and what they do not:
 | **Humanoid robot** | 1.6 m, 45 kg, 18 drives on a free body. It balances while it squats and waves; the drives draw on a battery and get warm. It does **not** walk |
 | **Robot cat** | 13 driven joints. It trots, and turns to the heading of a slider. It walks backwards at half speed at most |
 | **CT scanner twin** | gantry, table and scan protocol of a helical scan, and the heat of the X-ray tube computed twice: as it should be, and as "measured" on a worn tube. The **Twin monitor** sees them part and raises an alarm |
+| **Robot arm with firmware** | three joints. In the shoulder and the elbow an emulated STM32 runs the controller's program, the base is a model with the same pins. It needs Renode |
+
+### Firmware inside a machine
+
+A member can be a dev board, a board of your own or an **Emulation**: Renode runs its firmware, and its pins are wired like
+any other. **Joint with firmware** shows how: a voltage and an encoder go in, two PWM pins drive the H-bridge of the motor.
+
+- **Set a value…** on an emulation gives an input its value until something is wired to it: a gain, a set-point. The emulation
+  has values of its own for that: **unwired** in **Add component › Emulation**.
+- **Step** at the bottom of the form is the coarsest step the firmware can live with: 1 ms for a control loop of 1 kHz. A project
+  with a coarser step gets this one when the machine is placed.
+- A wire to a button of a dev board takes the place of the button.
+- Each processor is a Renode of its own; several of them step side by side. It is slower than real time: the arm with two of them
+  takes about ten seconds for one. So give firmware to the joints you look at and take **Joint as a model** for the others: the pins
+  are the same, and the arm moves the same way.
 
 ### A digital twin
 

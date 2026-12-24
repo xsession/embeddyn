@@ -225,3 +225,66 @@ def test_a_machine_from_the_command_line(tmp_path):
     assert cli.invoke(mechatronics_app, ["machine", "new", "CT scanner twin", str(file)]).exit_code != 0           # it is there already
     wrong = cli.invoke(mechatronics_app, ["machine", "new", "CT scanner twin", str(tmp_path / "x.yaml"), "--set", "colour=3"])
     assert wrong.exit_code == 1 and not (tmp_path / "x.yaml").exists()
+
+
+# -- boards and firmware --------------------------------------------------------------------------------------------------
+def test_an_emulation_is_a_member_with_values_for_its_unwired_inputs(tmp_path):
+    doc = system([{"name": "knob", "part": "slider", "set": {"value": 2}}, {"name": "mcu", "part": "emulation_arm_joint_l476", "count": 2, "set": {"kp": "i + 4"}}], [("knob.value", "mcu.command")], step=0.001)
+    found = partkinds.check({**doc, "id": "box"})
+    assert not found["errors"] and found["about"]["boards"] == 2 and found["about"]["step"] == 0.001
+    assert {p["name"]: p["direction"] for p in found["members"]["mcu"]["ports"]}.items() >= {"command": "in", "kp": "in", "in1": "out"}.items()
+    graph = placed(doc, tmp_path)["graph"]
+    assert [graph["signals"][f"box_mcu_{k}.kp"]["initial"] for k in (1, 2)] == [5, 6]
+    assert graph["signals"]["box_mcu_1.temperature"]["initial"] == 25 and graph["signals"]["box_mcu_1.features"]["initial"] == 4    # as the emulation says
+    assert graph["step_seconds"] == 0.001 and graph["extra"]["scheduler"] == {"parallel": True}
+    project_from_graph(graph)
+
+
+def test_a_finer_project_step_stays_and_a_nested_system_passes_its_step_on(tmp_path):
+    inner = system([{"name": "knob", "part": "slider"}], step=0.002)
+    out = placed(system([{"name": "inner", "doc": {**inner, "name": "Inner"}}], step=0.005), tmp_path, step=0.0005)
+    assert out["step"] == 0.002 and out["graph"]["step_seconds"] == 0.0005 and "scheduler" not in out["graph"]["extra"]
+    assert any("step" in e for e in partkinds.check({**inner, "id": "box", "step": 5})["errors"])
+
+
+def test_an_input_that_the_firmware_does_not_have_is_named(tmp_path):
+    with pytest.raises(partkinds.BuilderError, match="no input gain"):
+        placed(system([{"name": "mcu", "part": "emulation_arm_joint_l476", "set": {"gain": 1}}]), tmp_path)
+
+
+def test_a_dev_board_is_a_member_and_a_wire_takes_the_place_of_its_button(tmp_path):
+    members = [{"name": "press", "part": "slider"}, {"name": "board", "part": "devboard_nucleo_l476rg"}, {"name": "other", "part": "devboard_nucleo_l476rg"}]
+    graph = placed(system(members, [("press.value", "board.b1")]), tmp_path)["graph"]
+    ids = [n["id"] for n in graph["nodes"]]
+    assert "box_board_b1" not in ids and "box_other_b1" in ids            # the other one keeps its own button
+    assert not [w for w in graph["wires"] if any(w[k].get("node") not in ids for k in ("source", "target") if isinstance(w.get(k), dict) and "node" in w[k])]
+    project_from_graph(graph)
+
+
+def test_firmware_joint_and_model_joint_have_the_same_pins():
+    a, b = (partkinds.check({**doc, "id": "j"}) for doc in (machines.joint_firmware(), machines.joint_model()))
+    assert not a["errors"] + b["errors"] and (a["inputs"], a["outputs"]) == (b["inputs"], b["outputs"])
+
+
+def test_the_arm_follows_its_motion_with_model_joints(tmp_path):
+    pytest.importorskip("mujoco")
+    arm = {**machines.firmware_arm(), "id": "arm"}
+    for row in arm["members"]:
+        if row["name"] in ("shoulder", "elbow"):
+            row["doc"] = machines.joint_model()
+    last = run(placed(arm, tmp_path, seconds=2.0, step=0.001)["graph"])[-1]
+    assert last["arm_arm.upper_angle"] == pytest.approx(last["arm_motion.upper"], abs=4)
+
+
+def test_the_joint_firmware_moves_a_motor_in_renode(tmp_path):
+    """The program itself: 30 degrees asked, the joint goes there against its inertia."""
+    binary = os.environ.get("RENODE_BIN") or shutil.which("renode")
+    if not binary or not Path(binary).exists():
+        pytest.skip("needs Renode")
+    load = {"kind": "environment", "name": "Load", "values": [], "inputs": [{"name": "torque", "unit": "N*m"}],
+            "signals": [{"name": "push", "shape": "formula", "formula": "torque", "unit": "N*m"}], "test": {"inputs": {"torque": 1}, "duration": 1}}
+    doc = system([{"name": "ask", "part": "slider", "set": {"value": 30}}, {"name": "joint", "doc": machines.joint_firmware()}, {"name": "load", "doc": load}],
+                 [("ask.value", "joint.command"), ("joint.torque", "load.torque")])
+    last = run(placed(doc, tmp_path, seconds=0.1, step=0.001)["graph"])[-1]
+    assert last["box_joint_mcu.target"] == pytest.approx(math.radians(30), abs=0.02)
+    assert last["box_joint_mcu.in1"] > last["box_joint_mcu.in2"] and last["box_load.push"] > 0
