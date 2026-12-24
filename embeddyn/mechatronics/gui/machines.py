@@ -255,6 +255,13 @@ def firmware_arm() -> dict[str, Any]:
             + [{"a": "motion.upper", "b": "scope.A"}, {"a": "arm.upper_angle", "b": "scope.B"}, {"a": "shoulder.current", "b": "scope.C"}, {"a": "elbow.current", "b": "scope.D"}], "pins": []}
 
 
+def serial_boards() -> dict[str, Any]:
+    return {"kind": "system", "name": "Boards on a serial line", "description": "Two emulated STM32F405, USART1 of each on one line. The same program runs on both: it sends five bytes and tells on its console what the other board sent.",
+            "step": 0.005, "values": [], "members": [{"name": "left", "part": "emulation_serial_link_f405"}, {"name": "right", "part": "emulation_serial_link_f405"},
+                                                    {"name": "left_hears", "part": "serial_monitor"}, {"name": "right_hears", "part": "serial_monitor"}],
+            "wires": [{"a": "left.usart1", "b": "right.usart1"}, {"a": "left.uart:console", "b": "left_hears.A"}, {"a": "right.uart:console", "b": "right_hears.A"}], "pins": []}
+
+
 def starts() -> dict[str, list[dict[str, Any]]]:
     """What the editors offer to begin with: {kind: [{name, text, doc}]}."""
     def card(doc: dict[str, Any]) -> dict[str, Any]:
@@ -268,5 +275,5 @@ def starts() -> dict[str, list[dict[str, Any]]]:
              {"name": "arm", "parent": "base", "joint": "hinge", "axis": "z", "at": [0, 60, 0], "drive": "position", "strength": 5, "parts": [_box([200, 20, 30], [100, 0, 0], 0.3, BLUE)]}], "ties": [], "test": {"inputs": {"arm_target": 40}, "duration": 2}}
     empty = {"kind": "system", "name": "My system", "description": "", "values": [], "members": [], "wires": [], "pins": []}
     texts = {"My mechanism": "A base with one driven arm, to build on", "My system": "Empty: put parts of the library in it and wire them"}
-    out = {"mechanism": [blank, arm, humanoid_body(), cat_body(), ct_mechanics()], "system": [empty, humanoid(), cat(), ct(), firmware_arm(), joint_firmware(), joint_model(), power_unit()]}
+    out = {"mechanism": [blank, arm, humanoid_body(), cat_body(), ct_mechanics()], "system": [empty, humanoid(), cat(), ct(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
     return {kind: [{**card(d), "text": texts.get(d["name"], d["description"])} for d in docs] for kind, docs in out.items()}

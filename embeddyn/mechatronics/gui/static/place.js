@@ -16,7 +16,8 @@ export async function placePart(partId, x, y) {
   state.selection = { type: 'node', id: made[0] };
   markDirty();
   emit('selection');
+  const groups = new Set((graph.view?.groups || []).filter((g) => g.path?.split('/')[0] === name).map((g) => g.path)).size;
   const converted = notes.filter((n) => n.endsWith('converted')).length;
-  toast(`${part.name} is on the schematic as ${name}: ${made.length} parts in ${new Set((graph.view?.groups || []).filter((g) => g.path?.split('/')[0] === name).map((g) => g.path)).size} groups${converted ? `; units converted on ${converted} connection${converted === 1 ? '' : 's'}` : ''}${finer ? `; the step is now ${step * 1000} ms, its firmware needs that` : ''}`);
+  toast(`${part.name} is on the schematic as ${name}: ${made.length} parts in ${groups} group${groups === 1 ? '' : 's'}${converted ? `; units converted on ${converted} connection${converted === 1 ? '' : 's'}` : ''}${finer ? `; the step is now ${step * 1000} ms, its firmware needs that` : ''}`);
   return findNode(made[0]);
 }

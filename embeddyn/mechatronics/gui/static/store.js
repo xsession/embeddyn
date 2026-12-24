@@ -72,7 +72,7 @@ export function toast(message, error = false) {
   el.textContent = message;
   el.className = 'show' + (error ? ' err' : '');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (el.className = ''), error ? 5000 : 2200);
+  toast.timer = setTimeout(() => (el.className = ''), Math.min(12000, Math.max(error ? 5000 : 2200, 55 * String(message).length)));         // long enough to read it
 }
 
 export function showModal(title, content) {

@@ -5,6 +5,7 @@ import copy
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,6 +13,8 @@ from pathlib import Path
 import pytest
 
 from embeddyn.mechatronics import plants
+from embeddyn.mechatronics.boardkit import chips
+from embeddyn.mechatronics.devboards import renode_executable
 from embeddyn.mechatronics.gui import machines, partkinds, systemparts
 from embeddyn.mechatronics.gui.document import project_from_graph, wiring_issues
 
@@ -288,3 +291,75 @@ def test_the_joint_firmware_moves_a_motor_in_renode(tmp_path):
     last = run(placed(doc, tmp_path, seconds=0.1, step=0.001)["graph"])[-1]
     assert last["box_joint_mcu.target"] == pytest.approx(math.radians(30), abs=0.02)
     assert last["box_joint_mcu.in1"] > last["box_joint_mcu.in2"] and last["box_load.push"] > 0
+
+
+# -- links between boards -------------------------------------------------------------------------------------------------
+MCU = "emulation_serial_link_f405"
+needs_platforms = pytest.mark.skipif(chips.platforms_root() is None, reason="no Renode: its platform files describe the chips")
+needs_renode = pytest.mark.skipif(renode_executable() is None, reason="no Renode")
+
+
+def lines(graph):
+    return {n["id"]: {s["port"]: s["publish"] for s in n["spec"]["options"].get("serial") or []} for n in graph["nodes"] if n["kind"] == "instance"}
+
+
+@needs_platforms
+def test_linked_boards_share_a_line_and_no_other(tmp_path):
+    doc = system([{"name": n, "part": MCU} for n in "abcd"], [("a.usart1", "b.usart1"), ("d.usart3", "c.usart3"), ("b.usart1", "c.usart1")])
+    found = lines(placed(doc, tmp_path)["graph"])
+    line = found["box_a"]["usart1"]
+    assert found["box_b"] == {"usart1": line} and found["box_c"]["usart1"] == line            # a and c over b
+    assert found["box_c"]["usart3"] == found["box_d"]["usart3"] != line
+
+
+@needs_platforms
+def test_many_boards_on_the_bus_of_one_master_and_a_link_through_a_subsystem(tmp_path):
+    inner = {**system([{"name": "mcu", "part": MCU}]), "name": "Leg", "pins": [{"name": "bus", "to": "mcu.can1"}]}
+    doc = system([{"name": "master", "part": "devboard_ek_lm3s2965"}, {"name": "leg", "doc": inner, "count": 3}], [("master.can", "leg.bus")])
+    graph = placed(doc, tmp_path)["graph"]
+    cans = {n["id"]: n["spec"]["options"]["can"] for n in graph["nodes"] if n["kind"] == "instance"}
+    assert len(cans) == 4 and {c["publish"] for c in cans.values()} == {c["subscribe"] for c in cans.values()} == {"can.box"}
+    assert len({c["name"] for c in cans.values()}) == 4
+    assert [n["protocol"] for n in graph["nodes"] if n["kind"] == "bus" and n["topic"] == "can.box"] == ["CAN"]
+
+
+@needs_platforms
+@pytest.mark.parametrize("wire, says", [(("a.usart1", "b.can1"), "a serial line.*a CAN bus"), (("a.usart1", "a.usart1"), "itself"), (("a.usart1", "knob.value"), "a single pin"), (("a.usart2", "b.usart1"), "no pin usart2")])
+def test_a_link_that_cannot_be_is_named(wire, says):
+    found = partkinds.check({**system([{"name": "a", "part": MCU}, {"name": "b", "part": MCU}, {"name": "knob", "part": "slider"}], [wire]), "id": "box"})
+    assert found["errors"] and re.search(says, found["errors"][0])            # usart2 is the console
+
+
+def events(graph):
+    from embeddyn.mechatronics.factory import build_adapters
+    from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
+    p = project_from_graph(graph)
+    runtime = CoSimulationOrchestrator(p, build_adapters(p))
+    runtime.run()
+    return list(runtime._event_log)
+
+
+@needs_renode
+def test_linked_boards_hear_each_other(tmp_path):
+    graph = placed({**machines.serial_boards(), "id": "two"}, tmp_path, seconds=0.08, step=0.005)["graph"]
+    at = {n["id"]: n for n in graph["nodes"]}
+    assert at["two_left_hears"]["ports"][0]["signal"] == "two_left.console"
+    assert abs(at["two_left"]["x"] - at["two_right"]["x"]) >= 440 or abs(at["two_left"]["y"] - at["two_right"]["y"]) >= 80            # beside, not over each other
+    assert at["bus_serial_two"]["y"] > max(n["y"] for i, n in at.items() if i != "bus_serial_two") + 60
+    log = events(graph)
+    for one in ("two_left", "two_right"):
+        assert any("got 00 FF 0A 00 FF" in str(e.payload) for who, e in log if who == one and e.topic == f"{one}.console")
+
+
+@needs_renode
+def test_two_can_buses_in_one_machine_stay_apart(tmp_path):
+    a, b = "devboard_ek_lm3s2965", "devboard_lm3s2110_can_device"
+    doc = system([{"name": "m1", "part": a}, {"name": "d1", "part": b}, {"name": "m2", "part": a}, {"name": "d2", "part": b}], [("m1.can", "d1.can"), ("m2.can", "d2.can")])
+    from embeddyn.mechatronics.factory import build_adapters
+    from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
+    p = project_from_graph(placed(doc, tmp_path, seconds=0.5, step=0.01)["graph"])
+    runtime = CoSimulationOrchestrator(p, build_adapters(p))
+    for _ in runtime.iterate():                          # the program sends when its button goes down: only d1's does
+        runtime.forced["box_d1.up"] = float(0.2 <= runtime.current_time < 0.4)
+    sent = {(who, e.topic) for who, e in runtime._event_log if e.topic.startswith("can")}
+    assert ("box_d1", "can.box") in sent and {topic for _, topic in sent} == {"can.box"}

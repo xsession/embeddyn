@@ -10,6 +10,8 @@ A system is ``{kind: "system", values, members, wires, pins}``:
   different units gets a coupling that converts;
 * ``step`` (s) is how coarse the project's step may be at most for it: a controller whose program reads its sensors every
   millisecond needs 0.001. Of nested systems the finest counts;
+* a wire between the bus connections of two boards, ``master.can`` to ``pump.can`` or ``left.usart1`` to ``right.usart1``, is
+  a **link**: boards that are linked, also over a third one, are on one CAN bus or serial line, and on no other;
 * a **pin** ``{name, to: "leg.hip_target"}`` is what a system shows to the system that contains it.
 
 Placed, every subsystem is a group of the schematic whose ``path`` says where it belongs: ``robot/leg_1``. The tree of a
@@ -59,7 +61,7 @@ def _ports(member: dict[str, Any], library: dict[str, Any], given: dict[str, flo
         if part and key in stack:
             raise BuilderError(f"{member['name']}: the system {part['name']} would contain itself")
         inside = expand(doc, library, given, (*stack, key))
-        return [{k: p[k] for k in ("name", "direction", "unit", "to")} for p in inside["pins"]], inside
+        return [{k: p[k] for k in ("name", "direction", "unit", "to", "link") if k in p} for p in inside["pins"]], inside
     if doc:
         return _doc_ports(doc, library, stack), None
     if part["kind"] == "bus":
@@ -82,7 +84,64 @@ def runs_firmware(part: dict[str, Any]) -> bool:
 def _board_ports(part: dict[str, Any]) -> list[dict[str, Any]]:
     from .parts import instantiate_part
     node = instantiate_part(part["id"], "NAME", Path("."), {})["node"]
-    return [{**p, "name": str(p["name"]).replace("NAME.", "")} for p in node["ports"]]
+    ports = [{**p, "name": str(p["name"]).replace("NAME.", "")} for p in node["ports"]]
+    return ports + [p for p in _links(node["spec"]) if p["name"] not in {q["name"] for q in ports}]
+
+
+def _links(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """The CAN and serial connections of a board, each a pin that goes both ways: ``can`` (``can2``) where the board has a CAN bus,
+    else the controllers of the chip; the serial ports of the chip that are not its console."""
+    from .. import attach
+    from . import nodeform
+    options = spec.get("options") or {}
+    cans = [f"can{k + 1}" if k else "can" for k in range(len(nodeform._cans(options)))]
+    serial: list[str] = []
+    if options.get("launch"):
+        try:
+            chip = attach.chip_of(nodeform._script(spec, Path("."))[1])
+        except (ValueError, OSError):                    # no Renode, or a platform that is not there: the board says so itself
+            chip = None
+        if chip is not None:
+            used = {str(u.get("peripheral") or "").removeprefix("sysbus.") for u in options.get("uarts") or []}
+            cans = cans or list(chip.names("can"))
+            serial = [name for name in chip.names("uart") if name not in used]
+    return [{"name": name, "direction": "bidir", "unit": "", "kind": "link", "link": what} for what, names in (("can", cans), ("serial", serial)) for name in names]
+
+
+def _link(graph: dict[str, Any], nodes: dict[str, dict[str, Any]], ids: dict[Any, str], links: list[Any], top: str, root: Path) -> list[str]:
+    """Linked connections become buses: one topic for all that hang together, ``can.arm`` or ``serial.arm_2``. Their names."""
+    from . import nodeform
+    from .document import instance_ports
+    buses: list[tuple[str, list[Any]]] = []
+    for what, a, b in links:
+        touching = [bus for bus in buses if a in bus[1] or b in bus[1]]
+        buses = [bus for bus in buses if bus not in touching] + [(what, list(dict.fromkeys([*(end for bus in touching for end in bus[1]), a, b])))]
+    topics: list[str] = []
+    taken = set(graph["signals"]) | {p.get("signal") for n in graph["nodes"] for p in n.get("ports") or []}
+    for what, ends in buses:
+        topic = next(t for t in (f"{what}.{top}", *(f"{what}.{top}_{k}" for k in range(2, 9999))) if t not in taken)
+        taken.add(topic)
+        topics.append(topic)
+        graph["signals"][topic] = {"domain": "environment", "kind": "event"}
+        for path, pin in ends:
+            node = nodes[ids[path]]
+            options, own = node["spec"]["options"], re.fullmatch(r"can(\d*)", pin)
+            cans = nodeform._cans(options)
+            place = int(own[1] or 1) - 1 if own else -1
+            if what == "can" and own and place < len(cans):
+                entry = cans[place]
+            else:
+                try:
+                    made = nodeform.attach({"spec": node["spec"], "root": str(root), "node": node["id"], "add": {"kind": what, "controller": pin, "port": pin}})
+                except ValueError as error:
+                    raise BuilderError(f"{node['id']}.{pin}: {error}") from error
+                options = node["spec"]["options"] = made["options"]
+                graph["signals"].update(made["signals"])
+                entry = nodeform._cans(options)[-1] if what == "can" else options["serial"][-1]
+            entry.update(publish=topic, subscribe=topic)
+    for ident in {ids[path] for _, ends in buses for path, _ in ends}:
+        nodes[ident]["ports"] = instance_ports(nodes[ident]["spec"], root, graph["signals"], [])
+    return topics
 
 
 def conversion(source: str, target: str) -> tuple[float, float] | None:
@@ -114,6 +173,7 @@ def expand(doc: dict[str, Any], library: dict[str, Any] | None = None, given: di
     names = partmath.values(doc, given)
     parts: list[dict[str, Any]] = []
     wires: list[tuple[tuple[tuple[str, ...], str], tuple[tuple[str, ...], str]]] = []
+    links: list[tuple[str, Any, Any]] = []
     notes: list[str] = []
     steps_wanted = [partmath.evaluate(doc["step"], names, "the step")] if doc.get("step") not in (None, "") else []
     if steps_wanted and not 1e-6 <= steps_wanted[0] <= 1:
@@ -138,6 +198,7 @@ def expand(doc: dict[str, Any], library: dict[str, Any] | None = None, given: di
             if inside:
                 parts += [{**p, "path": (one, *p["path"])} for p in inside["parts"]]
                 wires += [tuple(((one, *path), pin) for path, pin in wire) for wire in inside["wires"]]
+                links += [(what, *(((one, *path), pin) for path, pin in ends)) for what, *ends in inside["links"]]
                 notes += [n for n in inside["notes"] if n not in notes]
                 steps_wanted += [inside["step"]] if inside["step"] else []
             else:
@@ -192,6 +253,15 @@ def expand(doc: dict[str, Any], library: dict[str, Any] | None = None, given: di
                          and len(p["name"]) >= len(la + ra) and there.get(other := lb + p["name"][len(la): len(p["name"]) - len(ra)] + rb, p["direction"]) != p["direction"]]
             for x, y in pairs:
                 port_a, port_b = port_of(one_a, a, x, what), port_of(one_b, b, y, what)
+                if port_a.get("link") or port_b.get("link"):
+                    if port_a.get("link") != port_b.get("link"):
+                        names_ = {"can": "a CAN bus", "serial": "a serial line", None: "a single pin"}
+                        raise BuilderError(f"{what}: {one_a}.{x} is {names_[port_a.get('link')]}, {one_b}.{y} is {names_[port_b.get('link')]}")
+                    if (one_a, x) == (one_b, y):
+                        raise BuilderError(f"{what}: {one_a}.{x} goes to itself")
+                    links.append((port_a["link"], real(one_a, port_a), real(one_b, port_b)))
+                    made += 1
+                    continue
                 if port_a["direction"] == port_b["direction"] and "bidir" not in (port_a["direction"], port_b["direction"]):
                     raise BuilderError(f"{what}: {one_a}.{x} and {one_b}.{y} are both {'inputs' if port_a['direction'] == 'in' else 'outputs'}")
                 first, second = (port_a, port_b), (real(one_a, port_a), real(one_b, port_b))
@@ -226,12 +296,12 @@ def expand(doc: dict[str, Any], library: dict[str, Any] | None = None, given: di
                     own = own.replace("*", port["name"][len(left): len(port["name"]) - len(right)] if "*" in text else port["name"])
                 if len(members[name]["stands"]) > 1:
                     own += f"_{k}"
-                pins.append({"name": _identifier(own, what), "direction": port["direction"], "unit": port.get("unit", ""), "to": real(one, port)})
+                pins.append({"name": _identifier(own, what), "direction": port["direction"], "unit": port.get("unit", ""), "to": real(one, port), **({"link": port["link"]} if port.get("link") else {})})
     twice = sorted({p["name"] for p in pins if sum(q["name"] == p["name"] for q in pins) > 1})
     if twice:
         raise BuilderError(f"two pins are called {', '.join(twice[:4])}")
-    return {"parts": parts, "wires": list(dict.fromkeys(wires)), "pins": pins, "notes": notes, "values": names, "step": min(steps_wanted, default=None),
-            "members": {name: {"stands": m["stands"], "ports": [{k: p.get(k, "") for k in ("name", "direction", "unit")} for p in m["ports"][m["stands"][0]]], "system": bool(m["inside"][m["stands"][0]])} for name, m in members.items()}}
+    return {"parts": parts, "wires": list(dict.fromkeys(wires)), "links": list(dict.fromkeys(links)), "pins": pins, "notes": notes, "values": names, "step": min(steps_wanted, default=None),
+            "members": {name: {"stands": m["stands"], "ports": [{k: p.get(k, "") for k in ("name", "direction", "unit", "link")} for p in m["ports"][m["stands"][0]]], "system": bool(m["inside"][m["stands"][0]])} for name, m in members.items()}}
 
 
 def check(doc: dict[str, Any]) -> dict[str, Any]:
@@ -240,8 +310,8 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
     plan = expand(doc, library)
     fed = {target for _, target in plan["wires"]}
     warnings = [note for note in plan["notes"] if "cannot" in note]
-    return {"inputs": [{"name": p["name"], "unit": p["unit"]} for p in plan["pins"] if p["direction"] == "in"], "outputs": [{"name": p["name"], "unit": p["unit"]} for p in plan["pins"] if p["direction"] != "in"],
-            "warnings": warnings, "notes": [n for n in plan["notes"] if n not in warnings], "members": plan["members"], "about": {"boards": sum(runs_firmware(library.get(p.get("part")) or {}) for p in plan["parts"]), "step": plan["step"], "parts": len(plan["parts"]), "wires": len(plan["wires"]), "fed": len(fed),
+    return {"inputs": [{"name": p["name"], "unit": p["unit"]} for p in plan["pins"] if p["direction"] == "in"], "outputs": [{"name": p["name"], "unit": p["unit"]} for p in plan["pins"] if p["direction"] == "out"],
+            "warnings": warnings, "notes": [n for n in plan["notes"] if n not in warnings], "members": plan["members"], "about": {"boards": sum(runs_firmware(library.get(p.get("part")) or {}) for p in plan["parts"]), "step": plan["step"], "parts": len(plan["parts"]), "wires": len(plan["wires"]) + len(plan["links"]), "fed": len(fed),
             "subsystems": len({p["path"][:-1] for p in plan["parts"]} - {()})}, "tree": outline(plan)}
 
 
@@ -336,6 +406,9 @@ def join(graph: dict[str, Any], nodes: dict[str, dict[str, Any]], source: tuple[
     out, into = _port(a, source[1]), _port(b, target[1])
     if out is None or into is None:
         raise BuilderError(f"{'.'.join(source if out is None else target)}: there is no such pin on the placed part")
+    if out.get("kind") == "event" and str(out["name"]).startswith(("uart:", "display:")) and b["kind"] == "instrument":
+        into["signal"] = out["signal"]                   # a console on a serial monitor, a picture on a display
+        return
     if "event" in (out.get("kind"), into.get("kind")):
         if out.get("kind") != into.get("kind"):
             raise BuilderError(f"{'.'.join(source)} and {'.'.join(target)}: messages and values cannot be joined")
@@ -382,7 +455,7 @@ def join(graph: dict[str, Any], nodes: dict[str, dict[str, Any]], source: tuple[
 
 def place(graph: dict[str, Any], part_id: str, x: float = 0, y: float = 0) -> dict[str, Any]:
     """The project with the system ``part_id`` in it: {graph, made: [node ids], name}."""
-    from .document import graph_from_raw, raw_from_graph
+    from .document import bus_node_id, graph_from_raw, raw_from_graph
     from .parts import instantiate_part
     library = _library()
     part = library.get(part_id)
@@ -429,15 +502,19 @@ def place(graph: dict[str, Any], part_id: str, x: float = 0, y: float = 0) -> di
                     members.remove(ident)
     for number, (source, target) in enumerate(plan["wires"], 1):
         join(graph, nodes, (ids[source[0]], source[1]), (ids[target[0]], target[1]), number + len(graph["wires"]) + 1000)
+    topics = _link(graph, nodes, ids, plan["links"], top, root)
     settle(graph, nodes)
     if plan["step"] and float(graph.get("step_seconds") or 0.001) > plan["step"]:
         graph["step_seconds"] = plan["step"]
     extra = graph.setdefault("extra", {})
     if sum(((n.get("spec") or {}).get("options") or {}).get("backend") == "renode" for n in graph["nodes"] + list(nodes.values())) > 1 and not extra.get("scheduler"):
         extra["scheduler"] = {"parallel": True}          # several processors: each in a Renode of its own, side by side
-    _arrange(nodes, groups, plan["wires"], ids, x, y)
+    _arrange(nodes, groups, plan["wires"] + [(a, b) for _, a, b in plan["links"]], ids, x, y)
     graph["nodes"] += [nodes[i] for i in made]
     raw = raw_from_graph(graph)
+    low = max((n["y"] + 60 + 20 * len(n["ports"]) for n in nodes.values()), default=y)
+    for k, topic in enumerate(topics):                   # the buses in a row under the parts
+        raw["metadata"]["gui"].setdefault("layout", {})[bus_node_id(topic)] = [min(n["x"] for n in nodes.values()) + 220 * k, round(low / 10) * 10 + 60]
     view = raw["metadata"]["gui"].setdefault("view", {})
     for path, members in groups.items():
         view.setdefault("groups", []).append({"id": "_".join((top, *path)) + "_group", "label": path[-1] if path else top, "path": "/".join((top, *path)), "members": members})
@@ -515,6 +592,10 @@ def _arrange(nodes: dict[str, dict[str, Any]], groups: dict[tuple[str, ...], lis
     for (a, _), (b, _) in wires:
         feeds.setdefault(ids[b], set()).add(ids[a])
     tall = lambda n: 60 + 20 * max(sum(p["direction"] == "in" for p in n["ports"]), sum(p["direction"] != "in" for p in n["ports"]), 2)      # noqa: E731
+    def width(node: dict[str, Any]) -> float:            # schematic.js nodeSize: the pins of a bus also say its name, which makes a box wide
+        long = {side: max((len(str(p.get("label") or p["name"])) if p.get("kind") != "event" else len(str(p["name"])) + 3 + len(str(p.get("signal") or "")) for p in node["ports"] if p["direction"] == side), default=0)
+                for side in ("in", "out")}
+        return min(440.0, 6.1 * (long["in"] + long["out"]) + 34) if any(p.get("kind") == "event" for p in node["ports"]) else 210.0
     left, top, row = x, y, 0.0
     wide = max(1400.0, 330.0 * math.sqrt(len(nodes)))
     for path in sorted(groups, key=lambda q: (len(q), q)):
@@ -540,11 +621,11 @@ def _arrange(nodes: dict[str, dict[str, Any]], groups: dict[tuple[str, ...], lis
             for one in columns[c]:
                 height = tall(nodes[one])
                 if down and down + height > 1100:
-                    down, across = 0.0, across + 290
+                    down, across = 0.0, across + max(290.0, 80 + max(width(nodes[q]) for q in columns[c]))
                 spots[one] = (at_x + across, down)
                 down += height
                 low = max(low, down)
-            at_x += across + 330
+            at_x += across + max(330.0, 120 + max(width(nodes[q]) for q in columns[c]))
         if left > x and left + at_x > x + wide:
             left, top, row = x, top + row + 120, 0.0
         for one, (dx, dy) in spots.items():

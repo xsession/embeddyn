@@ -296,6 +296,7 @@ and unblock everything after them.
   chosen subsystem (`state.scope`). The schematic, 3-D view, instruments, design rule check, LED chains, signals, metrics and runs keep to it. A kept run has the tree it had (`runs.whereabouts`).
 - *Firmware as a member*: a dev board or an emulation is a member like any part (`systemparts.runs_firmware`); a system names the `step` its
   firmware needs, and several Renodes step in parallel. `machines.firmware_arm` has two STM32 joints and one modelled joint behind the same pins.
+  Wires between CAN controllers or serial ports are `links`: each connected set becomes one topic, `can.<machine>` or `serial.<machine>_2`.
 - *Not on the tree yet:* Analyzer, Monitor (its sessions are emulations, not project runs); Pins, Harness, HDL,
   Control, States, Mechanical and RF, which work on files of their own (facets, P2); one run over several computers by subsystem (P3).
 

@@ -1,0 +1,9 @@
+id: serial_link_f405
+name: Serial link demo (STM32F405)
+text: Sends five bytes on USART1 every round and tells on its console what another board sent, examples/mechatronics/firmware/serial-link-f405
+  (make -C that folder). Two of them, usart1 wired to usart1, talk to each other.
+platform: ../renode/serial-link-f405.resc
+machine: f405
+firmware: ../firmware/serial-link-f405.elf
+uarts:
+- {name: console, peripheral: usart2}

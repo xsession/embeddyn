@@ -66,7 +66,7 @@ A humanoid, a robot cat or a CT scanner has too many parts to place and wire one
 machine is made from **members**, and what is the same is written once.
 
 1. Choose **System** and a start: **Humanoid robot**, **Robot cat**, **CT scanner twin**, **Robot arm with firmware**, **Joint with
-   firmware**, **Joint as a model**, **Power unit**, or **My system** for an empty one.
+   firmware**, **Joint as a model**, **Boards on a serial line**, **Power unit**, or **My system** for an empty one.
 2. **Members**: each is a part of the library or another system. **How many** makes it many: `leg` × 4 gives `leg_1` to `leg_4`.
    **Set a value…** gives a member its own values, also as a formula: `400*size`, or `i*90` for the i-th of many.
 3. **Wires**: drag from the dot of one box to another to join the pins of the same name. A wire drawn in the picture stands on the
@@ -94,6 +94,7 @@ What the starts do, and what they do not:
 | **Humanoid robot** | 1.6 m, 45 kg, 18 drives on a free body. It balances while it squats and waves; the drives draw on a battery and get warm. It does **not** walk |
 | **Robot cat** | 13 driven joints. It trots, and turns to the heading of a slider. It walks backwards at half speed at most |
 | **CT scanner twin** | gantry, table and scan protocol of a helical scan, and the heat of the X-ray tube computed twice: as it should be, and as "measured" on a worn tube. The **Twin monitor** sees them part and raises an alarm |
+| **Boards on a serial line** | two emulated STM32F405 with the same program: each tells on its console what the other one sent. It needs Renode |
 | **Robot arm with firmware** | three joints. In the shoulder and the elbow an emulated STM32 runs the controller's program, the base is a model with the same pins. It needs Renode |
 
 ### Firmware inside a machine
@@ -105,6 +106,10 @@ any other. **Joint with firmware** shows how: a voltage and an encoder go in, tw
   has values of its own for that: **unwired** in **Add component › Emulation**.
 - **Step** at the bottom of the form is the coarsest step the firmware can live with: 1 ms for a control loop of 1 kHz. A project
   with a coarser step gets this one when the machine is placed.
+- Boards talk to each other over a **link**: `master.can` → `pump.can` puts both on one CAN bus, `left.usart1` → `right.usart1` on one
+  serial line. Boards that are linked, also over a third one, share a bus; every other link is a bus of its own. A board offers the
+  CAN controllers and serial ports of its chip, except the one of its console. Serial lines run at 115200 bit/s: change it on the
+  placed board under **Communication**. Dev boards with CAN that are not linked all stay on the project's bus `can`.
 - A wire to a button of a dev board takes the place of the button.
 - Each processor is a Renode of its own; several of them step side by side. It is slower than real time: the arm with two of them
   takes about ten seconds for one. So give firmware to the joints you look at and take **Joint as a model** for the others: the pins

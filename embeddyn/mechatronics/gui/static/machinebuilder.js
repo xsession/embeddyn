@@ -202,13 +202,17 @@ const portsOf = (ed, name) => ed.checked?.members?.[name]?.ports || ed.known?.[n
 export function matches(from, to, a, b) {
   const found = [];
   for (const [out, into, x, y] of [[from, to, a, b], [to, from, b, a]]) {
-    const outs = out.filter((p) => p.direction !== 'in').map((p) => p.name), ins = into.filter((p) => p.direction === 'in').map((p) => p.name);
+    const outs = out.filter((p) => p.direction !== 'in' && !p.link).map((p) => p.name), ins = into.filter((p) => p.direction === 'in').map((p) => p.name);
     for (const end of ['', '_target', '_force', '_torque', '_speed_target']) {
       const same = outs.filter((n) => ins.includes(n + end));
       if (same.length > 1) found.push({ wire: { a: `${x}.*`, b: `${y}.*${end}` }, pins: same.length });
       else if (same.length === 1) found.push({ wire: { a: `${x}.${same[0]}`, b: `${y}.${same[0]}${end}` }, pins: 1 });
     }
     if (outs.length === 1 && ins.length === 1 && !found.length) found.push({ wire: { a: `${x}.${outs[0]}`, b: `${y}.${ins[0]}` }, pins: 1 });
+  }
+  if (!found.length) for (const what of ['can', 'serial']) {                     // two boards: a bus both have
+    const x = from.find((p) => p.link === what), y = to.find((p) => p.link === what);
+    if (x && y) { found.push({ wire: { a: `${a}.${x.name}`, b: `${b}.${y.name}` }, pins: 1, link: what }); break; }
   }
   return found.sort((p, q) => q.pins - p.pins);
 }
@@ -220,9 +224,9 @@ function showWire(ed, k) {
 }
 function joinMembers(ed, a, b) {
   const { doc } = ed, has = (w) => doc.wires.some((q) => (q.a === w.a && q.b === w.b) || (q.a === w.b && q.b === w.a)), good = matches(portsOf(ed, a), portsOf(ed, b), a, b).filter((m) => !has(m.wire));
-  if (good.length) { doc.wires.push(...good.map((m) => m.wire)); toast(`${good.reduce((n, m) => n + m.pins, 0)} pin${good.length === 1 && good[0].pins === 1 ? '' : 's'} of the same name joined`); } else {
-    const outs = portsOf(ed, a).filter((p) => p.direction !== 'in'), ins = portsOf(ed, b).filter((p) => p.direction === 'in');
-    if (!outs.length || !ins.length) { if (portsOf(ed, b).some((p) => p.direction !== 'in') && portsOf(ed, a).some((p) => p.direction === 'in')) return joinMembers(ed, b, a); return toast(`Nothing of ${a} goes into ${b}`, true); }
+  if (good.length) { doc.wires.push(...good.map((m) => m.wire)); toast(good[0].link ? `${good[0].wire.a} and ${good[0].wire.b} are on one ${good[0].link === 'can' ? 'CAN bus' : 'serial line'}: choose other ports on the left` : `${good.reduce((n, m) => n + m.pins, 0)} pin${good.length === 1 && good[0].pins === 1 ? '' : 's'} of the same name joined`); } else {
+    const outs = portsOf(ed, a).filter((p) => p.direction !== 'in' && !p.link), ins = portsOf(ed, b).filter((p) => p.direction === 'in');
+    if (!outs.length || !ins.length) { if (portsOf(ed, b).some((p) => p.direction !== 'in' && !p.link) && portsOf(ed, a).some((p) => p.direction === 'in')) return joinMembers(ed, b, a); return toast(`Nothing of ${a} goes into ${b}`, true); }
     const fed = doc.wires.map((w) => new RegExp(`^${String(w.b).split(/\*|\{[^}]*\}/).map((c) => c.replace(/[.^$|()[\]\\+?{}]/g, '\\$&')).join('.+')}$`)), open = ins.find((p) => !fed.some((r) => r.test(`${b}.${p.name}`)));
     doc.wires.push({ a: `${a}.${outs[0].name}`, b: `${b}.${(open || ins[0]).name}` }); toast(open ? 'No pins of the same name: choose them on the left' : `Every input of ${b} is fed already: choose on the left which one this wire takes over`, !open); setTimeout(() => showWire(ed, doc.wires.length - 1), 60);
   }
@@ -255,19 +259,19 @@ function systemForm(ed) {
       Object.keys(set).map((key) => h('div', { class: 'pf-value' }, h('span', { title: key }, key), '=', kit.numberInput(set, key, ed, { 'aria-label': `${m.name}: ${key}` }), h('button', { title: 'As in the part', 'aria-label': `Do not set ${key}`, onclick: () => { delete set[key]; redo(ed); } }, '✕'))),
       can.some((k) => !(k in set)) ? kit.select([['', '＋ Set a value…'], ...can.filter((k) => !(k in set))], '', (k) => { if (!k) return; const p = partOf(m), known = (m.doc?.values || (Array.isArray(p?.values) ? p.values : [])).find((v) => v.name === k)?.value ?? p?.parameters?.[k] ?? p?.settings?.[k] ?? p?.initial?.[k]; set[k] = typeof known === 'number' ? known : 0; redo(ed); }, { 'aria-label': `Set a value of ${m.name}` }) : null);
   };
-  const pinList = doc.members.flatMap((m) => portsOf(ed, m.name).map((p) => ({ value: `${m.name}.${p.name}`, out: p.direction !== 'in', unit: p.unit })));
+  const pinList = doc.members.flatMap((m) => portsOf(ed, m.name).map((p) => ({ value: `${m.name}.${p.name}`, out: p.direction !== 'in', both: Boolean(p.link), unit: p.link ? (p.link === 'can' ? 'CAN bus' : 'serial line') : p.unit })));
   const wireRow = (w, k) => h('div', { class: 'mb-wire', 'data-row': 'wires' }, text(w, 'a', ed, { list: 'mb-outs', placeholder: 'from: motor.speed', 'aria-label': `Wire ${k + 1}: from` }), '→', text(w, 'b', ed, { list: 'mb-ins', placeholder: 'to: control.speed', 'aria-label': `Wire ${k + 1}: to` }),
     h('button', { title: 'Remove it', 'aria-label': `Remove wire ${k + 1}`, onclick: () => { doc.wires.splice(k, 1); redo(ed); } }, '✕'));
   return [heading('connects', 'Members'), doc.members.length ? null : h('p', { class: 'ps-soft' }, 'Parts of the library, or other systems: a leg, an axis, a power unit.'), doc.members.map(memberCard),
     h('button', { onclick: () => { doc.members.push({ name: kit.free('member', doc.members.map((m) => m.name)), part: '', count: '', set: {} }); redo(ed); } }, '＋ Member'),
-    heading('connects', 'Wires'), h('p', { class: 'ps-soft' }, 'Drag from the dot of one box to another to join pins of the same name. By hand: motion.* to robot.*_target takes all of them; servo_{i} counts along with members of many.'), doc.wires.map(wireRow),
+    heading('connects', 'Wires'), h('p', { class: 'ps-soft' }, 'Drag from the dot of one box to another to join pins of the same name. By hand: motion.* to robot.*_target takes all of them; servo_{i} counts along with members of many. Boards: master.can to pump.can puts both on one CAN bus, left.usart1 to right.usart1 on one serial line.'), doc.wires.map(wireRow),
     h('button', { onclick: () => { doc.wires.push({ a: '', b: '' }); redo(ed); } }, '＋ Wire'),
     heading('connects', 'Pins'), h('p', { class: 'ps-soft' }, 'What this system shows when it is a member of a larger one.'),
     doc.pins.map((p, k) => h('div', { class: 'mb-wire', 'data-row': 'pins' }, text(p, 'name', ed, { placeholder: 'name', 'aria-label': `Pin ${k + 1}: name` }), '=', text(p, 'to', ed, { list: 'mb-all', placeholder: 'leg.hip_target', 'aria-label': `Pin ${k + 1}: is` }), h('button', { title: 'Remove it', 'aria-label': `Remove pin ${k + 1}`, onclick: () => { doc.pins.splice(k, 1); redo(ed); } }, '✕'))),
     h('button', { onclick: () => { doc.pins.push({ name: '', to: '' }); redo(ed); } }, '＋ Pin'),
     heading('behaves', 'Step'), field('At most (ms)', h('input', { type: 'number', min: 0, step: 'any', value: doc.step ? doc.step * 1000 : '', placeholder: 'any', onchange: (e) => { const v = Number(e.target.value); if (v > 0) doc.step = Number((v / 1000).toPrecision(9)); else delete doc.step; ed.changed(); } }), 'How often firmware in it has to see its sensors: 1 for a loop of 1 kHz'),
     h('datalist', { id: 'mb-parts' }, parts.map((p) => h('option', { value: `${p.name} · ${p.category}` }))),
-    h('datalist', { id: 'mb-outs' }, pinList.filter((p) => p.out).map((p) => h('option', { value: p.value }, p.unit))), h('datalist', { id: 'mb-ins' }, pinList.filter((p) => !p.out).map((p) => h('option', { value: p.value }, p.unit))), h('datalist', { id: 'mb-all' }, pinList.map((p) => h('option', { value: p.value }, p.unit)))];
+    h('datalist', { id: 'mb-outs' }, pinList.filter((p) => p.out).map((p) => h('option', { value: p.value }, p.unit))), h('datalist', { id: 'mb-ins' }, pinList.filter((p) => !p.out || p.both).map((p) => h('option', { value: p.value }, p.unit))), h('datalist', { id: 'mb-all' }, pinList.map((p) => h('option', { value: p.value }, p.unit)))];
 }
 
 const BOX = [150, 50];
@@ -282,8 +286,8 @@ function systemPicture(ed) {
   const fed = new Set(feeds.filter(([a, b]) => a !== b).map(([, b]) => b)), named = (doc.members || []).map((m) => m.name);
   for (const a of [...named.filter((x) => !fed.has(x)), ...named]) if (!seen[a]) visit(a);
   for (let pass = 0; pass < columns; pass++) for (const [a, b] of forward) if ((level[a] || 0) + 1 > (level[b] || 0)) level[b] = Math.min(columns - 1, (level[a] || 0) + 1);
-  const filled = {};
-  for (const m of doc.members) if (!doc.places[m.name]) { let c = level[m.name] || 0; doc.places[m.name] = [100 + c * 215, 60 + 95 * (filled[c] = (filled[c] ?? -1) + 1)]; }
+  const free = (at) => !doc.members.some((m) => doc.places[m.name] && Math.abs(doc.places[m.name][0] - at[0]) < BOX[0] + 20 && Math.abs(doc.places[m.name][1] - at[1]) < BOX[1] + 20);
+  for (const m of doc.members) if (!doc.places[m.name]) { const at = [100 + (level[m.name] || 0) * 215, 60]; while (!free(at)) at[1] += 95; doc.places[m.name] = at; }
   const H = Math.max(box.clientHeight || 420, ...doc.members.map((m) => doc.places[m.name][1] + 60)), W = Math.max(wide, ...doc.members.map((m) => doc.places[m.name][0] + 100));
   const svg = s('svg', { class: 'pf-net mb-system', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMin meet', role: 'group', 'aria-label': 'The members; drag a box to move it, drag from its dot to another to join them' });
   const point = (e) => { const m = svg.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [p.x, p.y]; };
@@ -305,7 +309,7 @@ function systemPicture(ed) {
     }
     for (const m of doc.members) {
       const [x, y] = doc.places[m.name], g = s('g', { transform: `translate(${x} ${y})`, class: 'pf-node', 'data-name': m.name }), name = s('text', { y: -4, 'text-anchor': 'middle', class: 'pf-name' }), about = s('text', { y: 13, 'text-anchor': 'middle', class: 'mb-about' }), full = titleOf(m);
-      name.textContent = (m.name.length > 20 ? `${m.name.slice(0, 19)}…` : m.name) + (m.count ? ` ×${m.count}` : ''); about.textContent = full.length > 24 ? `${full.slice(0, 23)}…` : full;
+      name.textContent = (m.name.length > 20 ? `${m.name.slice(0, 11)}…${m.name.slice(-8)}` : m.name) + (m.count ? ` ×${m.count}` : ''); about.textContent = full.length > 24 ? `${full.slice(0, 23)}…` : full;
       if (m.count) g.append(s('rect', { x: -BOX[0] / 2 + 5, y: -BOX[1] / 2 - 5, width: BOX[0], height: BOX[1], rx: 4, class: 'mb-box mb-behind' }));
       const dot = s('circle', { cx: BOX[0] / 2, cy: 0, r: 6, class: 'pf-grip' }), tip = s('title', {}); tip.textContent = 'Drag to another member to join them'; dot.append(tip);
       g.append(s('rect', { x: -BOX[0] / 2, y: -BOX[1] / 2, width: BOX[0], height: BOX[1], rx: 4, class: 'mb-box', style: `--c:${colorOf(m)}` }), s('rect', { x: -BOX[0] / 2, y: -BOX[1] / 2, width: 5, height: BOX[1], rx: 2, style: `fill:${colorOf(m)}` }), name, about, dot);
