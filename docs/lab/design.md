@@ -56,6 +56,28 @@ Draw the system as a schematic, run it, and measure it with instruments, all on 
 | Inspector (right) | the selected part, wire or group: parameters, options, pins |
 | Dock (bottom) | **Instruments**, **Console**, **DRC**, **Metrics**, **Runs**, **Analyzer**; the time cursor, **⟲ replay**, **follow** and **CSV** |
 
+### The properties of a placed part
+
+Click a part: the inspector shows it as a form. Every change counts from the next run, and Ctrl+Z takes it back.
+
+**A firmware board** has these sections:
+
+| Section | What you change there |
+|---|---|
+| **Firmware** | the program. Below it: what kind of file it is, its processor and its age, and a message when it is missing or made for another processor. **Demo** puts the board's own program back |
+| **Signals** | what of the chip is on the schematic. Open one to change its label, pin, kind, *active low*, scale or unit; **＋ Signal** adds a pin, an analog input or a variable of the firmware. Pins go by their name on the chip (`PA5`), variables by their name in the program |
+| **Serial ports** | which port of the chip each console listens to |
+| **Displays**, **Speakers**, **Devices on SPI**, **FPGA** | their settings, on boards that have them |
+| **Emulation** | the Renode script, its time limits and values |
+
+A signal keeps its name and its direction, because wires use them; remove it and add another to change those. When you choose
+another program, the signals that are variables follow by name to their new address. Signals that come from a file are shown
+as they are; **Change them here** copies them into the part.
+
+**Other parts** show their own values (one you changed is marked; empty it to go back), or the file and settings of their
+circuit, FMU, recording, Webots world or MuJoCo model. **How it is simulated** and **Options as text (YAML)** are folded at the
+end; the text holds everything, also what the form has no field for.
+
 The six views show the same project in different ways:
 
 | View | Use it to |

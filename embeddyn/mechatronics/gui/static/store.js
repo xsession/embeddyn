@@ -63,7 +63,7 @@ export async function api(path, body) {
     throw new Error('The Lab does not answer: its program was closed or has stopped');
   }
   const data = await response.json().catch(() => ({ error: response.statusText }));
-  if (!response.ok || data.error) throw new Error(data.error || response.statusText);
+  if (!response.ok || data.error) throw new Error(String(data.error || response.statusText).replace(/^(Value|Emulation)Error: (?=.)/, ''));   // the sentence, not Python's name for it
   return data;
 }
 

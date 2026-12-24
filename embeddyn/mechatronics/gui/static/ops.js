@@ -171,6 +171,9 @@ function signalInUse(name) {
     || state.graph.wires.some((w) => w.kind === 'coupling' && (w.signal === name || w.target_signal === name));
 }
 
+/** A signal no pin and no coupling has any more leaves the project. */
+export function dropSignal(name) { if (!signalInUse(name)) delete state.graph.signals[name]; }
+
 export function deleteNode(id) {
   const node = findNode(id);
   if (!node) return;

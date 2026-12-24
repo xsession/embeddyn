@@ -1456,6 +1456,22 @@ def make_handler(state: LabState):
             from . import builder
             return {"deleted": builder.delete(str(body["id"]), builder.home(str(body.get("library") or ""))), "parts": part_library()}
 
+        def _post_nodeform_look(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import nodeform                         # a placed firmware part as a form (nodeform.js)
+            return nodeform.look(body)
+
+        def _post_nodeform_apply(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import nodeform                         # its signals and consoles
+            return nodeform.apply(body)
+
+        def _post_nodeform_firmware(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import nodeform                         # another program
+            return nodeform.firmware(body)
+
+        def _post_nodeform_detach(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import nodeform                         # signals from a file
+            return nodeform.detach(body)
+
         def _post_partkind_check(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import partkinds
             return partkinds.check(dict(body["doc"]))

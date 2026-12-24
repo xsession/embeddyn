@@ -898,3 +898,17 @@ body[data-lab-detached] #toolbar .run { display: none; }         /* a run is sta
 .ws-old { border-color: var(--err); }
 .pf [hidden] { display: none !important; }
 #lab-gone { position: fixed; z-index: 90; bottom: 34px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding-block: 9px; }
+/* a placed part's properties as a form (nodeform.js) */
+.nf-line, .nf-row, .nf-foot { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 12px; }
+.nf-line > span:first-child { flex: 0 0 82px; color: var(--muted); } .nf-line > input:not([type=checkbox]), .nf-line > select { flex: 1; min-width: 0; }
+.nf-file { margin: 4px 0; font-size: 12px; } .nf-file > span:first-child { display: block; color: var(--muted); }
+.nf-row > b { flex: 0 0 82px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; } .nf-row > input, .nf-row > select { flex: 1; min-width: 0; } .nf-row > button { padding: 1px 6px; }
+.nf-foot { justify-content: space-between; margin-top: 6px; } .nf-foot small { color: var(--muted); overflow-wrap: anywhere; }
+.nf-card { border: 1px solid var(--line); border-radius: 5px; margin: 4px 0; padding: 3px 6px; font-size: 12px; } .nf-card.bad { border-color: var(--warn, #d29922); } .nf-new { border-color: var(--accent); padding: 6px; }
+.nf-card code { margin-left: 6px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; } .nf-card b { font-weight: 600; }
+.nf-dir { font-weight: 700; } .nf-dir.in { color: #3b9eff; } .nf-dir.out { color: #2fb56a; }
+.nf-fold > summary { cursor: pointer; } .nf-fold:not(.nf-inner) { border-top: 1px solid var(--line); margin-top: 10px; padding: 6px 0; } .nf-fold:not(.nf-inner) > summary { font-size: 12px; color: var(--muted); } .nf-fold[open] > summary { margin-bottom: 4px; }
+.nf-fold textarea { width: 100%; box-sizing: border-box; font-family: var(--mono, monospace); font-size: 11px; }
+.nf-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; } .nf-chip { border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; font-size: 11px; color: var(--muted); } .nf-chip.good { color: #2fb56a; border-color: currentColor; } .nf-chip.bad { color: var(--err, #e5534b); border-color: currentColor; }
+.nf-sub { margin-top: 8px; font-size: 12px; font-weight: 600; } .note.nf-error { color: var(--err, #e5534b); } .note.nf-warning { color: var(--warn, #d29922); }
+#inspector tr.nf-own td:first-child { color: var(--accent); font-weight: 600; }

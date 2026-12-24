@@ -6,6 +6,7 @@ import { groupTools } from './groups.js';
 import { HAND, stacked } from './clusters.js';
 import { editComponent } from './components.js';
 import { changeNode } from './partforms.js';
+import { firmwareForm, fold, modelForm, useTools } from './nodeform.js';
 import { api, data, emit, findNode, formatValue, markDirty, nodeColor, on, signalUnit, state, toast } from './store.js';
 import { deleteSelection, groupInfo, groupSelection, renameGroup, revealNode, selectedNodeIds, stackView, toggleGroup, ungroup } from './schematic.js';
 
@@ -29,6 +30,8 @@ function input(value, onchange, type = 'text', extra = {}) {
   el.addEventListener('change', () => onchange(type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value));
   return el;
 }
+
+useTools({ h, input, render });
 
 function signalSelect(value, onchange) {
   const names = Object.keys(state.graph.signals).sort();
@@ -245,18 +248,6 @@ function instancePanel(node) {
       h('button', { title: 'Open it in the emulation assigner: its platform, firmware and signals', onclick: () => document.dispatchEvent(new CustomEvent('emulation-editor', { detail: { id: spec.options.emulation } })) }, 'Edit the emulation')) : '',
     editableBoard(options.board) ? h('div', { class: 'btn-row' }, boardButton(options.board, node.id)) : '',   // a board of the board editor
     field('label', input(node.label, (v) => { node.label = v || node.id; markDirty(); })),
-    field('domain', (() => {
-      const s = h('select', {}, ['firmware', 'electrical', 'mechanical', 'thermal', 'environment'].map((d) => h('option', { selected: d === spec.domain }, d)));
-      s.onchange = () => { spec.domain = s.value; node.domain = s.value; markDirty(); render(); };
-      return s;
-    })()),
-    field('backend', (() => {
-      const s = h('select', {}, ['python', 'renode', 'renode-part', 'ngspice-shared', 'ngspice', 'ltspice', 'webots', 'fmu', 'replay', 'mock', 'auto']
-        .map((b) => h('option', { selected: b === (options.backend || 'auto') }, b)));
-      s.onchange = async () => { options.backend = s.value; await refreshPorts(node); render(); };
-      return s;
-    })()),
-    field('model', input(spec.model || '', async (v) => { spec.model = v || undefined; await refreshPorts(node).catch((e) => toast(e.message, true)); render(); })),
   );
   if (options.backend === 'python') {
     const part = partOfModel(spec.model);
@@ -270,8 +261,11 @@ function instancePanel(node) {
         el.onchange = async () => {
           const raw = el.value.trim();
           if (raw === '') delete params[name];
-          else if (Array.isArray(def)) params[name] = raw.split(',').map(Number);
-          else if (typeof def === 'number') params[name] = raw.startsWith('@') ? raw : Number(raw);
+          else if (Array.isArray(def) || typeof def === 'number') {
+            const numbers = raw.split(Array.isArray(def) ? ',' : '\n').map((x) => (x.trim() === '' ? NaN : Number(x)));
+            if (!raw.startsWith('@') && !numbers.every(Number.isFinite)) { toast(`${name}: "${raw}" is not a number`, true); render(); return; }
+            params[name] = raw.startsWith('@') ? raw : Array.isArray(def) ? numbers : numbers[0];
+          }
           else params[name] = raw;
           state.dirty = true;
           // a model whose pins follow its parameters (a motor's drive, an encoder's kind): ask for them again
@@ -279,7 +273,7 @@ function instancePanel(node) {
           try { await refreshPorts(node); } catch (error) { toast(error.message, true); return; }
           if (node.ports.map((port) => port.name).join() !== before) render();
         };
-        table.append(h('tr', {}, h('td', {}, name), h('td', {}, el)));
+        table.append(h('tr', { class: current === undefined ? '' : 'nf-own', title: current === undefined ? '' : `Changed: the part's own value is ${Array.isArray(def) ? def.join(', ') : def}. Empty it to go back` }, h('td', {}, name), h('td', {}, el)));
       }
       body.append(table, h('div', { class: 'note' }, 'Empty = plant default. "@name" uses a project parameter.'));
     }
@@ -288,37 +282,56 @@ function instancePanel(node) {
     body.append(h('div', { class: 'note' }, `Runs inside ${options.of}: one Renode emulates both.`));
   }
   if (options.backend === 'renode') {
-    // the firmware slot: a path (absolute or relative to the project), or the board's demo again
     const part = state.partsById[node.part];
-    const demo = part?.template?.options?.firmware || '';
-    const box = input(options.firmware || '', (v) => { options.firmware = v; markDirty(); }, 'text',
-      { 'data-browse': 'file', 'data-base': 'project', 'data-ext': '.elf,.hex,.bin,.uf2,.axf,.out,.cof' });
-    box.placeholder = demo ? 'demo firmware' : '/path/to/firmware.elf';
-    const row = h('div', { class: 'btn-row' });
-    if (demo) row.append(h('button', { title: 'Run the board\'s demo firmware again', onclick: () => { options.firmware = demo; markDirty(); render(); } }, 'Demo'));
-    body.append(h('h4', {}, 'Firmware'), box, row);
-    if (part?.category === 'Dev boards') body.append(h('div', { class: 'note' }, part.description));
+    body.append(firmwareForm(node, part?.template?.options?.firmware || '', part?.category === 'Dev boards' ? part.description : ''));
+  } else {
+    const form = modelForm(node);
+    if (form) body.append(form);
   }
   if (options.board) boardLinks(node, options.board);
-  body.append(h('h4', {}, 'Options (YAML)'));
-  const area = h('textarea', { rows: 9 });
-  api('yaml/dump', { value: options }).then((r) => (area.value = r.text));
-  body.append(area, h('div', { class: 'btn-row' }, h('button', { onclick: async () => {
-    try {
-      const { value } = await api('yaml/parse', { text: area.value });
-      spec.options = value;
-      await refreshPorts(node);
-      toast('Options applied');
-      render();
-    } catch (error) { toast(error.message, true); }
-  } }, 'Apply options')));
   body.append(h('h4', {}, `Pins (${node.ports.length})`));
   const table = h('table', { class: 'kv' });
   for (const port of node.ports) {
     table.append(h('tr', {}, h('td', {}, (port.direction === 'in' ? '→ ' : '← ') + port.name),
       h('td', { title: port.label || '' }, port.signal ? `${port.signal}${port.unit ? ' [' + port.unit + ']' : ''}` : h('i', {}, port.direction === 'in' ? 'unconnected (default)' : 'not mapped'))));
   }
-  body.append(table, h('div', { class: 'btn-row' }, builderButton(node), h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete part')));
+  body.append(table, fold(node, 'how', 'How it is simulated', () => howSimulated(node), { hint: 'Which program works this part out, and its place in the project' }),
+    fold(node, 'text', 'Options as text (YAML)', () => optionsText(node), { hint: 'Everything the part has, also what the form has no field for' }),
+    h('div', { class: 'btn-row' }, builderButton(node), h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete part')));
+}
+
+const BACKENDS = [['python', 'Python model'], ['renode', 'Renode: firmware'], ['renode-part', 'part of another Renode'], ['ngspice-shared', 'ngspice: circuit'], ['ngspice', 'ngspice, a run of its own'],
+  ['ltspice', 'LTspice'], ['webots', 'Webots'], ['mujoco', 'MuJoCo'], ['fmu', 'FMU'], ['replay', 'recording (CSV)'], ['mock', 'stand-in without a simulator'], ['auto', 'chosen by its domain']];
+function howSimulated(node) {
+  const spec = node.spec, options = spec.options;
+  const set = async (target, key, value) => {
+    const before = target[key];
+    if (value === undefined) delete target[key]; else target[key] = value;
+    try { await refreshPorts(node); } catch (error) { target[key] = before; toast(error.message, true); }
+    render();
+  };
+  const pick = (value, list, change) => { const s = h('select', {}, list.map(([v, t]) => h('option', { value: v, selected: v === value }, t))); s.onchange = () => change(s.value); return s; };
+  return [
+    field('worked out by', pick(options.backend || 'auto', BACKENDS, (v) => set(options, 'backend', v))),
+    field('model', input(spec.model || '', (v) => set(spec, 'model', v.trim() || undefined))),
+    field('domain', pick(spec.domain, ['firmware', 'electrical', 'mechanical', 'thermal', 'environment'].map((d) => [d, d]), (v) => { spec.domain = v; node.domain = v; markDirty(); render(); })),
+  ];
+}
+
+function optionsText(node) {
+  const area = h('textarea', { rows: 14, spellcheck: 'false', 'aria-label': 'Options as text (YAML)' });
+  api('yaml/dump', { value: node.spec.options }).then((r) => (area.value = r.text)).catch((error) => toast(error.message, true));
+  return [area, h('div', { class: 'btn-row' }, h('button', { onclick: async () => {
+    const before = node.spec.options;
+    try {
+      const { value } = await api('yaml/parse', { text: area.value });
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('The options are a list of "name: value" lines');
+      node.spec.options = value;
+      await refreshPorts(node);
+      toast('Options applied');
+      render();
+    } catch (error) { node.spec.options = before; toast(error.message, true); }
+  } }, 'Apply options'))];
 }
 
 function terminalPanel(node) {
