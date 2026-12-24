@@ -6,6 +6,7 @@
     - {kind: chip, name: probe, chip: MAX6675, bus: spi1, cs: PA4}
 
 The Renode adapter adds them right after the script, before the first step, so the script and the board stay as they are.
+``serial`` in the options puts serial ports on lines shared with other boards: see :func:`serial_lines`.
 A chip's physical values (temperature, acceleration...) are inputs: slot i of a PropertyFeed at :data:`FEED_BASE`."""
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from pathlib import Path
 from typing import Any
 
 FEED_BASE = 0xF0F00000                                     # next to the boards' own (devboards.py)
+SERIAL_BASE, SERIAL_SIZE = 0xF0F10000, 0x1000              # one window per serial port on a line (SerialLine.cs)
+BAUD = 115200
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 
@@ -174,6 +177,45 @@ def build(attached: list[dict[str, Any]], script: str) -> dict[str, Any]:
     if values:
         text.append(f"attachedFeed: Miscellaneous.PropertyFeed @ sysbus 0x{FEED_BASE:08X}\n    targets: \"{', '.join(v['path'] for v in values)}\"")
     return {"text": "\n\n".join(text) + "\n", "commands": commands, "values": values}
+
+
+def serial_lines(serial: list[dict[str, Any]], script: str) -> str:
+    """The platform description that puts serial ports on lines of the project (SerialLine.cs), entry k at SERIAL_BASE + k windows.
+
+        serial:
+        - {port: usart1, publish: serial, subscribe: serial, name: n1, baud: 115200}
+
+    What the port sends goes out on ``publish``; what others put on the ``subscribe`` topics comes in on its RX."""
+    chip, there, ports, text = chip_of(script), entries_of(script)[1], set(), []
+    for index, item in enumerate(serial):
+        port = str(item.get("port") or "").removeprefix("sysbus.")
+        if chip is not None and port not in chip.names("uart"):
+            raise AttachError(f"The chip has no serial port {port!r} (it has {', '.join(chip.names('uart')) or 'none'})")
+        if not _NAME.match(port):
+            raise AttachError(f"{port or 'A serial line'}: which serial port of the chip? For example usart2")
+        if port in ports:
+            raise AttachError(f"{port} is on a serial line already")
+        ports.add(port)
+        try:
+            baud = int(item.get("baud") or BAUD)
+        except (TypeError, ValueError):
+            baud = 0
+        if not 50 <= baud <= 20_000_000:
+            raise AttachError(f"{port}: the speed is a whole number of bits per second, for example 115200")
+        name = f"serialLine{index}"
+        if name in there:
+            raise AttachError(f"There is something called {name!r} on this board already")
+        text.append(f"{name}: UART.EmbeddynSerialLine @ sysbus 0x{SERIAL_BASE + index * SERIAL_SIZE:08X}\n    uart: {port}\n    baud: {baud}")
+    return "\n\n".join(text) + "\n"
+
+
+def serial_commands(serial: list[dict[str, Any]], script: Path, machine: str | None, folder: Path) -> str:
+    """Monitor commands for the Renode adapter, as :func:`commands`."""
+    text = serial_lines(serial, script_of(script, machine))
+    model, path = folder / "SerialLine.cs", folder / "serial.repl"         # copied: the monitor takes no path with a space
+    model.write_text((Path(__file__).parent / "peripherals" / "SerialLine.cs").read_text(encoding="utf-8"), encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
+    return "; ".join([f"include @{model}", *([f'mach set "{machine}"'] if machine else []), f"machine LoadPlatformDescription @{path}"])
 
 
 def commands(attached: list[dict[str, Any]], script: Path, machine: str | None, folder: Path) -> str:

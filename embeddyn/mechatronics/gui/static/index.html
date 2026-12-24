@@ -364,7 +364,8 @@
         <span id="am-stats" class="small"></span>
       </div>
     </div>
-    <canvas id="an-lanes" title="One lane per sender; click to jump to a packet"></canvas>
+    <div id="an-zoom" role="group" aria-label="Time axis"><button id="an-out" title="Show more time (−)" aria-label="Zoom out">−</button><button id="an-in" title="Come closer (+), around the selected packet" aria-label="Zoom in">＋</button><button id="an-fit" title="All of the run (0, or double click on the lanes)">Fit</button><span id="an-window" class="small"></span></div>
+    <div id="an-lanebox"><div id="an-names" role="group" aria-label="Sources"></div><canvas id="an-lanes" tabindex="0" aria-label="One lane for each sender over the time. Wheel zooms, drag slides, click selects a packet"></canvas></div>
     <div id="an-diff" class="hidden">
       <div id="an-diff-left">
         <div id="an-diff-opts">

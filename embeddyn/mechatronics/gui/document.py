@@ -168,7 +168,7 @@ def instance_ports(spec: dict[str, Any], root: Path, signals: dict[str, Any],
         for field, signal in dict(entry.get("outputs") or {}).items():
             spi.append({"name": f"spi:{device}.{field}", "direction": "out", "signal": signal, "mappable": False,
                         "label": f"{device} {field}", "unit": _unit(signals, signal)})
-    can = _renode_can_ports(options) if backend == "renode" else []
+    can = _renode_can_ports(options) + _serial_ports(options) if backend == "renode" else []
     if bound is not None or uarts or spi or can:
         return (bound or []) + uarts + spi + can
     domain = str(spec.get("domain") or domain_fallback or "")
@@ -215,20 +215,25 @@ def _renode_can_ports(options: dict[str, Any]) -> list[dict[str, Any]]:
     return [port for index, can in enumerate(cans) for port in _can_ports(can, f"can{index + 1}" if index else "can")]
 
 
-def _can_ports(can: dict[str, Any], pin: str) -> list[dict[str, Any]]:
-    label = f"CAN bridge {can.get('bus', '')}".strip()
+def _serial_ports(options: dict[str, Any]) -> list[dict[str, Any]]:
+    lines = [s for s in options.get("serial") or [] if isinstance(s, dict)]
+    return [port for index, line in enumerate(lines) for port in _can_ports(line, f"serial{index + 1}" if index else "serial", str(line.get("port", "")), "bytes")]
+
+
+def _can_ports(can: dict[str, Any], pin: str, label: str = "", what: str = "frames") -> list[dict[str, Any]]:
+    label = label or f"CAN bridge {can.get('bus', '')}".strip()
     ports = [{"name": f"{pin}:tx", "direction": "out", "signal": can.get("publish"), "kind": "event", "event": "publish",
-              "mappable": False, "unit": "", "label": f"{label}: frames the firmware sends"}]
+              "mappable": False, "unit": "", "label": f"{label}: {what} the firmware sends"}]
     subscribed = _topics(can.get("subscribe"))
     for index, topic in enumerate(subscribed or [None]):
         ports.append({"name": f"{pin}:rx" if index == 0 else f"{pin}:rx{index + 1}", "direction": "in", "signal": topic,
                       "kind": "event", "event": "subscribe", "mappable": False, "unit": "",
-                      "label": f"{label}: frames delivered to the firmware"})
+                      "label": f"{label}: {what} delivered to the firmware"})
     return ports
 
 
 BUS_PROTOCOLS = {"can": "CAN", "ble": "BLE", "wifi": "Wi-Fi", "nfc": "NFC", "rfid": "RFID", "lora": "LoRa", "i2c": "I2C",
-                 "spi": "SPI", "uart": "UART", "rs485": "RS-485", "eth": "Ethernet"}
+                 "spi": "SPI", "uart": "UART", "serial": "UART", "rs485": "RS-485", "eth": "Ethernet"}
 
 
 def bus_node_id(topic: str) -> str:
@@ -251,7 +256,8 @@ def _bus_nodes(nodes: list[dict[str, Any]], declared: list[Any], media: dict[str
     for topic in topics:
         head = topic.split(".")[0]
         spec = media.get(topic) or {}
-        protocol = str(spec.get("protocol") or head) if isinstance(spec, dict) else head
+        protocol = str(spec.get("protocol") or "") if isinstance(spec, dict) else ""
+        protocol = protocol or (head if head in BUS_PROTOCOLS else re.sub(r"\d+$", "", head))     # can2 is CAN too
         impaired = isinstance(spec, dict) and any(k not in {"seed", "protocol", "kind"} for k in spec)
         buses.append({"id": bus_node_id(topic), "kind": "bus", "part": "bus", "label": topic, "topic": topic,
                       "icon": "bus", "protocol": BUS_PROTOCOLS.get(protocol, ""), "impaired": impaired,
@@ -356,6 +362,8 @@ def graph_from_raw(raw: dict[str, Any], root: Path, path: Path | None = None) ->
             if port["name"] in channels:
                 port["signal"] = channels[port["name"]]
         item["ports"] = ports
+        if item.get("kind") in {"instrument", "scene"}:
+            item["settings"] = dict(item.get("settings") or {})        # a project written by hand may have none
         nodes.append(item)
     # Couplings or probes may name signals no node exposes: give them terminals.
     exposed = {(port["signal"], port["direction"]) for node in nodes for port in node["ports"] if port.get("signal")}
@@ -555,7 +563,11 @@ def load_graph(path: Path) -> dict[str, Any]:
 
 def project_from_graph(graph: dict[str, Any]) -> MechatronicProject:
     root = Path(graph.get("root") or ".")
-    return MechatronicProject.from_mapping(raw_from_graph(graph), root, graph.get("name") or "untitled")
+    raw = raw_from_graph(graph)
+    project = MechatronicProject.from_mapping(raw, root, graph.get("name") or "untitled")
+    if graph.get("nodes") and not raw.get("instances") and not raw.get("simulators"):
+        project.declares_instances = True                 # only sources, instruments and bodies: nothing to start (no Webots...)
+    return project
 
 
 def controls(graph: dict[str, Any]) -> dict[str, float]:

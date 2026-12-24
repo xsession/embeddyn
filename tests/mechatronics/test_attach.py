@@ -125,6 +125,7 @@ def run(options, inputs, seconds, change=None):
 
 
 @real
+@pytest.mark.skipif(not (EXAMPLES / "firmware/canopen-pump-l476.elf").exists(), reason="build it: make -C examples/mechatronics/firmware")
 def test_the_frames_of_the_firmware_reach_the_bus_and_come_back():
     from types import SimpleNamespace
     from embeddyn.mechatronics.adapters.renode import RenodeAdapter
@@ -159,6 +160,41 @@ def test_the_firmware_reads_the_attached_sensors():
     assert "no " not in text.split("blink", 1)[1], text
     assert "P 1013." in text, text                           # it measures once a second: 0 before the first
     assert "21." in text and ("61." in text or "60.9" in text), text
+
+
+@real
+@pytest.mark.skipif(not (EXAMPLES / "firmware/buses-f405.elf").exists(), reason="build it: make -C examples/mechatronics/firmware")
+def test_two_can_buses_stay_apart_and_a_chip_on_spi_is_read(tmp_path):
+    from types import SimpleNamespace
+    from embeddyn.mechatronics.adapters.renode import RenodeAdapter
+    (tmp_path / "f4.resc").write_text(F4 + "sysbus LoadELF $bin\n")
+    body = placed(script=str(tmp_path / "f4.resc"), machine="f4", inline_bindings=[], uarts=[{"name": "console", "peripheral": "sysbus.usart2"}],
+                  firmware=str(EXAMPLES / "firmware/buses-f405.elf"))
+    for more in ({"kind": "can", "controller": "can1"}, {"kind": "can", "controller": "can2"},
+                 {"kind": "chip", "chip": "MAX6675", "bus": "spi1", "cs": "PA4", "name": "probe"}):
+        put(body, add=more)
+    step = RenodeAdapter.step
+
+    def asking(self, now, size, inputs):                     # one frame on each bus
+        if round(now / 0.1) == 5:
+            self.receive_events([SimpleNamespace(topic=t, payload={"id": i, "data": d, "src": "other"}) for t, i, d in (("can", 0x321, "AA"), ("can2", 0x322, "BB"))])
+        return step(self, now, size, inputs)
+    RenodeAdapter.step = asking
+    try:
+        events = run(body["spec"]["options"], {"n1.probe_temperature": 100.0}, 3, {"n1.probe_temperature": 250.0})
+    finally:
+        RenodeAdapter.step = step
+    sent = {topic: {e["payload"]["id"] for e in events if e["topic"] == topic} for topic in ("can", "can2")}
+    assert sent == {"can": {0x101}, "can2": {0x202}}
+    text = "\n".join(str(e["payload"]) for e in events if not e["topic"].startswith("can"))
+    assert "can1 got 321 AA" in text and "can2 got 322 BB" in text and "got 322 AA" not in text, text
+    assert "probe 100 C" in text and "probe 250 C" in text, text
+
+
+def test_a_chip_does_not_have_the_can_of_its_larger_relative():
+    assert chips.load("cpus/st/stm32f411").names("can") == [] and chips.load("cpus/st/stm32f405").names("can") == ["can1", "can2"]
+    with pytest.raises(ValueError, match="has none|no CAN"):
+        put(placed("devboard_motion_panel"), add={"kind": "can", "controller": "can1"})
 
 
 def test_a_dspic_has_can_not_a_dozen_spis():

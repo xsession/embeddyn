@@ -148,6 +148,10 @@ def _path(platform: str, root: Path | None = None) -> Path:
     return path
 
 
+# Chips whose file is made from that of a larger relative, and what of it they do not have (their data sheets)
+_ABSENT = {"stm32f401": ("can1", "can2"), "stm32f411": ("can1", "can2")}
+
+
 def entries(path: Path, root: Path, seen: set[Path] | None = None) -> dict[str, tuple[str, str]]:
     """name -> (model, registration) of a platform file and everything it uses."""
     seen = seen if seen is not None else set()
@@ -165,6 +169,8 @@ def entries(path: Path, root: Path, seen: set[Path] | None = None) -> dict[str, 
         m = _ENTRY.match(line)
         if m:
             found[m[1]] = (m[2], m[3])
+    for name in _ABSENT.get(path.stem, ()):
+        found.pop(name, None)
     return found
 
 

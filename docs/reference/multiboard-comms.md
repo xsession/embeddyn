@@ -468,6 +468,27 @@ Frame payload: `{"proto": "can", "id": 0x182, "data": "<hex>", "src": "axis"}`, 
 `ext` and `rtr` flags. Renode's CAN events (`{"id", "data"}`, see
 [Renode CAN](renode.md#can-renode-117)) decode the same way.
 
+## A serial line between boards (`serial`)
+
+`options.serial` of a launched Renode instance puts UARTs of its chip on lines shared with other instances:
+
+```yaml
+instances:
+  left:
+    options:
+      serial:
+        - {port: usart1, publish: serial, subscribe: serial, name: left, baud: 115200}
+  right:
+    options:
+      serial:
+        - {port: usart3, publish: serial, subscribe: serial, name: right, baud: 115200}
+```
+
+What a port sends goes out on `publish` as `{proto: uart, data: <hex>, src: <name>, baud}`, one event for bytes that follow
+each other closely, with the time of the first. Every other instance that subscribes gets the bytes on its RX in its next step,
+spaced by `baud`. A python plant that publishes such events (a virtual GPS, for example) is heard too. The bytes and their
+times are the same in every run, unlike the `uarts` consoles. In the Lab: [**LINK**](../lab/design.md) under Communication. Example: `examples/mechatronics/serial-link.yaml`.
+
 ## CANopen (`comms.canopen`)
 
 `CanopenNode` is a base class for CiA 301 devices:
@@ -574,9 +595,14 @@ run streams.
   source, destination or type. Terms such as `id==0x182`, `node==3`, `src==gateway`,
   `type==EMCY`, `ch==37`, `rssi<-60`, `len>8` and `dst~ap` test fields, and all terms
   must match.
-* **Lanes:** one row per sender, with a tick per packet over the run. EMCY and SDO
+* **Lanes:** one row per sender under a horizontal time axis, with a tick per packet. EMCY and SDO
   aborts are red, SDOs amber and NMT violet; the yellow line is the time cursor. Click to
   jump to the nearest packet.
+  * **Zoom:** the wheel comes closer at the pointer, down to a microsecond; drag slides, **Fit** or a double click shows
+    all. Keys on the lanes: `+`, `-`, `0`, `←`, `→`. Where there is room, a packet is a box with its time and content.
+  * Point at a packet to read its time and how long before or after the selected one it came.
+  * **Sources:** the checkbox beside a lane hides the packets of that sender, also in the list and in **Changes**; the
+    one on top is for all of them.
 * **Packet list** (No., time, protocol, source, destination, length, info). It is
   virtualised, so thousands of packets scroll smoothly; arrow keys step through it.
 * **Field tree and hex dump:** selecting a field highlights its bytes.

@@ -17,9 +17,9 @@ from .model import Domain, MechatronicProject, SimulatorConfig
 
 
 def _port(options: dict) -> int:
-    """The External Control port: as configured, or a free one for `port: auto` (instances embeddyn launches,
-    e.g. two copies of the same dev board in one project)."""
-    value = options.get("port", 21234)
+    """The External Control port: as configured; for an instance embeddyn launches a free one when none is given or for
+    `port: auto`, because two boards of a project on one port would both be connected to the same Renode."""
+    value = options.get("port", "auto" if options.get("launch") else 21234)
     if str(value).lower() in ("auto", "0") and options.get("launch"):
         from .adapters.renode import _free_port
         return _free_port()
@@ -79,6 +79,7 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         "can": dict(options.get("can") or {}),
         "can_more": list(options.get("can_more") or []),
         "attached": list(options.get("attached") or []),
+        "serial": list(options.get("serial") or []),
         "spi": list(options.get("spi") or []),
         "displays": list(options.get("displays") or []),
         "network": path("network"),

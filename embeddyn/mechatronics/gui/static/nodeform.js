@@ -264,17 +264,30 @@ function communication(node, seen, consoles, send) {
 
   const rows = consoles.map((c) => row('UART', `u:${c.name}`, c.name, c.peripheral, ends((p) => p === `uart:${c.name}`), () => {
     const set = (v) => send({ consoles: consoles.map((x) => (x === c ? { ...x, peripheral: v } : x)) });
-    return [line('Port', chip.uart.length ? choice(c.peripheral, chip.uart.map((u) => [u, u]), set) : input(c.peripheral, set, 'text', { placeholder: 'usart2' }), 'The serial port of the chip. What the firmware prints there shows in the Console'),
+    return [line('Port', chip.uart.length ? choice(c.peripheral, chip.uart.map((u) => [u, u]), set) : input(c.peripheral, set, 'text', { placeholder: 'usart2' }), 'The serial port of the chip. What the firmware prints there comes out on this pin: wire a Serial monitor to it'),
       h('div', { class: 'nf-foot' }, h('small', {}, h('code', {}, options.uarts[c.key].signal || `uart.${c.name}`)), remove('Remove', () => send({ consoles: consoles.filter((x) => x !== c) }, `${c.name} removed`)))];
   }));
+  const topicOf = (bus, withIt, empty) => (key, label, hint) => line(label, input([].concat(bus[key] || []).join(', '), async (v) => {
+    const topics = v.split(',').map((x) => x.trim()).filter(Boolean), next = { ...bus };
+    if (!topics.length) delete next[key]; else next[key] = topics.length === 1 || key === 'publish' ? topics[0] : topics;
+    try { await put(node, withIt(next)); } catch (error) { toast(error.message, true); }
+    render();
+  }, 'text', { placeholder: empty }), hint);
+  const lines = options.serial || [], onLine = (s) => [s.publish, ...[].concat(s.subscribe || [])].filter((t, at, all) => t && all.indexOf(t) === at);
+  lines.forEach((s, k) => {
+    const withIt = (next) => ({ ...options, serial: lines.map((x, at) => (at === k ? next : x)) }), topic = topicOf(s, withIt, 'no line'), baud = s.baud || 115200;
+    const others = state.graph.nodes.filter((n) => n.id !== node.id).flatMap((n) => (n.spec?.options?.serial || []).filter((o) => onLine(o).some((t) => onLine(s).includes(t))).map((o) => ({ label: n.label || n.id, baud: o.baud || 115200 })));
+    const wrong = others.filter((o) => o.baud !== baud);
+    rows.push(row('UART', `l:${s.port}`, onLine(s).map((t) => `line ${t}`).join(', ') || 'no line', s.port, others.map((o) => o.label), () => [
+      wrong.length ? note(`${wrong.map((o) => `${o.label} is set to ${o.baud} bit/s`).join(', ')}, this one to ${baud}. On real wires they would not understand each other.`, 'warning') : null,
+      others.length ? null : note('No other board is on this line yet. Select the other board, and link one of its ports: the same line name joins them.'),
+      topic('publish', 'Sends on', 'The line its TX goes to. Every board that listens to it gets the bytes on its RX: TX and RX are crossed for you'), topic('subscribe', 'Listens to', 'The lines its RX hears, with commas'),
+      line('Speed', input(baud, async (v) => { try { await put(node, withIt({ ...s, baud: Math.round(Number(v)) || 115200 })); } catch (error) { toast(error.message, true); } render(); }, 'number', { min: 50, step: 1 }), 'Bits per second, as the firmware sets it: how fast the bytes come in. It cannot be read from the firmware'),
+      h('div', { class: 'nf-foot' }, h('small', {}, `as ${s.name || node.id}`), remove('Remove', () => attach({ remove: { serial: k } }, `${s.port} taken off its line`, onLine(s))))], 'No other board is on this line'));
+  });
   cans.forEach((can, k) => {
     const controller = seen.buses?.cans[k]?.controller || can.bus || '';
-    const topic = (key, label, hint) => line(label, input([].concat(can[key] || []).join(', '), async (v) => {
-      const topics = v.split(',').map((x) => x.trim()).filter(Boolean), next = { ...can };
-      if (!topics.length) delete next[key]; else next[key] = topics.length === 1 || key === 'publish' ? topics[0] : topics;
-      try { await put(node, k ? { ...options, can_more: options.can_more.map((c, at) => (at === k - 1 ? next : c)) } : { ...options, can: next }); } catch (error) { toast(error.message, true); }
-      render();
-    }, 'text', { placeholder: 'no bus' }), hint);
+    const topic = topicOf(can, (next) => (k ? { ...options, can_more: options.can_more.map((c, at) => (at === k - 1 ? next : c)) } : { ...options, can: next }), 'no bus');
     rows.push(row('CAN', `can:${controller || k}`, [can.publish, ...[].concat(can.subscribe || [])].filter((t, at, all) => t && all.indexOf(t) === at).map((t) => `bus ${t}`).join(', ') || 'no bus', controller, ends((p) => p.startsWith(`can${k ? k + 1 : ''}:`)), () => [
       topic('publish', 'Sends on', 'The bus of the project its frames go to. Every part on the same bus hears them'), topic('subscribe', 'Listens to', 'The buses it hears, with commas'),
       h('div', { class: 'nf-foot' }, h('small', {}, `as ${can.name || can.bus}`), remove('Remove', () => attach({ remove: { can: k } }, `${controller || 'CAN'} taken off its bus`, [can.publish, ...[].concat(can.subscribe || [])])))]));
@@ -317,13 +330,14 @@ function communication(node, seen, consoles, send) {
   drawDevice();
   const start = (bus) => { deviceDrafts.set(node.id, { bus, chip: '', name: '', address: '', cs: '' }); drawDevice(true); };
   const choices = [['UART', chip.uart.filter((u) => !usedPorts.has(u)), addPort, (n) => `Show what the firmware prints on ${n}`, 'all in use'],
+    ['LINK', chip.uart.filter((u) => !lines.some((s) => s.port === u)), (n) => attach({ add: { kind: 'serial', port: n } }, `${n} is on a serial line of the project`), (n) => `Connect ${n} to another board: put a port of each on the same line`, 'all in use'],
     ['CAN', chip.can.filter((c) => !usedCans.has(c)), (c) => attach({ add: { kind: 'can', controller: c } }, `${c} is on a bus of the project`), (n) => `Put ${n} on a CAN bus of the project`, 'all in use'],
     ['I2C', chip.i2c, start, (n) => `Put a sensor or another chip on ${n}`, ''], ['SPI', chip.spi, start, (n) => `Put a sensor or another chip on ${n}`, '']];
   const board = seen.buses?.board || [];
   return [h('h4', {}, `Communication (${rows.length})`), h('div', { class: 'nf-list' }, rows), rows.length ? null : note('Nothing yet. Add what the board talks to:'),
     board.length ? fold(node, 'board', 'On the board already', () => [note('From the board\'s own script; the firmware reaches them, and they stay as they are.'), ...board.map((d) => h('div', { class: 'nf-signal nf-fixed' }, h('div', { class: 'nf-sum' }, h('span', { class: `nf-proto ${kindOf(d.bus).toLowerCase()}` }, kindOf(d.bus)), h('span', { class: 'nf-name' }, d.name), h('code', {}, `${d.bus}${d.address != null && kindOf(d.bus) === 'I2C' ? ` 0x${d.address.toString(16).toUpperCase()}` : ''}`))))], { wide: false, count: board.length }) : null,
     seen.chip ? h('div', { class: 'nf-add', role: 'group', 'aria-label': 'Add communication' }, choices.map(([kind, names, work, hint, none]) => h('div', { class: 'nf-chips' }, h('span', { class: `nf-proto ${kind.toLowerCase()}` }, kind),
-      names.length ? names.map((n) => h('button', { class: 'nf-chip', title: hint(n), onclick: () => work(n) }, `＋ ${n}`)) : h('small', {}, chip[kind.toLowerCase()].length ? none : `${seen.chip.name} has no ${kind}${kind === 'UART' ? '' : ' controller'} in Renode`)))) : note('What the chip has is not known: its Renode script names no platform. Choose the script under Emulation.', 'warning'),
+      names.length ? names.map((n) => h('button', { class: 'nf-chip', title: hint(n), onclick: () => work(n) }, `＋ ${n}`)) : h('small', {}, chip[kind === 'LINK' ? 'uart' : kind.toLowerCase()].length ? none : `${seen.chip.name} has no ${kind === 'LINK' ? 'UART' : kind}${kind === 'UART' || kind === 'LINK' ? '' : ' controller'} in the emulation`)))) : note('What the chip has is not known: its Renode script names no platform. Choose the script under Emulation.', 'warning'),
     adding].filter(Boolean);
 }
 
@@ -381,7 +395,7 @@ const BINDINGS = ['bindings', 'Signals file', 'file', 'Which quantities of the m
 const STEP = ['max_step', 'Finest step [s]', 'number', 'The model is worked out at least this often. Smaller is more exact and slower. Empty: chosen for you'];
 const EMULATION = [
   ['launch', 'Start Renode', 'check', 'On: the Lab starts and stops Renode itself. Off: it connects to one that runs already', false],
-  ['host', 'Renode runs on', 'text', 'The computer it runs on', '127.0.0.1'], ['port', 'Port', 'text', 'Its External Control port', '21234'],
+  ['host', 'Renode runs on', 'text', 'The computer it runs on', '127.0.0.1'], ['port', 'Port', 'text', 'Its External Control port. Empty: a free one', 'a free one'],
   ['script', 'Script', 'file', 'The Renode script that makes the board', '.resc'], ['machine', 'Machine', 'text', 'What the script calls the board (mach create)'],
   ['bindings', 'Signals file', 'file', 'Signals kept in a file of their own', '.yaml,.yml'], ['log', 'Log file', 'text', 'Where Renode writes its messages'],
   ['startup_timeout', 'Start within [s]', 'number', 'Longer than this and the run is given up', '120'], ['timeout', 'Answer within [s]', 'number', '', '10']];

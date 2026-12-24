@@ -7,6 +7,7 @@
 import { api, data, emit, markDirty, state, toast } from './store.js';
 import { buildStats, correlate, messageKey, readingOf, readings } from './bytediff.js';
 import { askFields, askSure, pickPath } from './browse.js';
+import { bounded, lasting, stamp, ticks, tickStep, unitOf, zoomed } from './timeaxis.js';
 
 const $ = (id) => document.getElementById(id);
 const COLORS = { CANopen: '#e67e22', CAN: '#d35400', BLE: '#2f80d1', '802.11': '#27ae60', NFC: '#c0392b', RFID: '#8e44ad', LoRa: '#16a085', I2C: '#b7950b',
@@ -41,6 +42,8 @@ const TYPE_TINT = { EMCY: '#ff5c5c', 'SDO abort': '#ff5c5c', NMT: '#c39bd3', SYN
 const an = { packets: [], session: null, polling: null, selected: null, field: null, visible: false, follow: true,
   shown: [], lastCursor: -1, rowHeight: 20,
   mode: 'list', diffKey: null, diffRange: null, diffReading: null,
+  off: new Set(),                                 // the senders whose packets are hidden (their lane's checkbox)
+  view: null, hover: null, dragged: false,        // view: the window of time the lanes show, null: all of it
   capture: null, captureName: '', fit: null, corr: [], corrSignal: '' };
 
 // Decoder settings of the open project (metadata.analyzer); named fields are written here.
@@ -92,7 +95,7 @@ function protoOn(p) {
 function filtered() {
   let test;
   try { test = compileFilter($('an-filter').value); $('an-filter').classList.remove('bad'); } catch { test = () => true; $('an-filter').classList.add('bad'); }
-  return an.packets.filter((p) => protoOn(p) && test(p));
+  return an.packets.filter((p) => protoOn(p) && !an.off.has(p.source || '?') && test(p));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -341,6 +344,7 @@ function select(p, moveCursor = true) {
     an.lastCursor = data.cursor;
     emit('control');                 // redraw instruments at the new cursor
   }
+  reveal(p.time);
   renderList(); renderLanes(); renderDetail();
 }
 
@@ -388,57 +392,144 @@ function renderDetail() {
   if (!bytes.length) hex.append(html('div', { class: 'empty' }, 'no payload'));
 }
 
-// Lanes: one per sender, ticks coloured by protocol over the run (or the visible window).
+// Lanes: one per sender over a time axis that zooms (wheel), slides (drag) and fits (double click). A packet is a tick;
+// where there is room it is a box with its time and what it says.
+const LEFT = 6, RIGHT = 8, AXIS = 20;
+/** The time that has passed: of a run from 0 to where it is (not to its planned end, which can be an hour), of a capture from its first packet. */
+function wholeTime() {
+  const first = an.capture && an.packets.length ? an.packets[0].time : 0, last = an.packets.length ? an.packets[an.packets.length - 1].time : 0;
+  return [first, Math.max(an.capture ? 0 : data.time[data.length - 1] || 0, last, first + 1e-3)];
+}
+const windowOf = () => (an.view ? bounded(an.view, wholeTime()) : null) || wholeTime();
+function look(view) { an.view = view && bounded(view, wholeTime()); renderLanes(); }
+/** Slide a zoomed view so that this time is in it. */
+function reveal(t) {
+  if (!an.view) return;
+  const [a, b] = windowOf(), span = b - a;
+  if (t < a + span * 0.02 || t > b - span * 0.02) an.view = bounded([t - span / 2, t + span / 2], wholeTime());
+}
+const colourOf = (p) => (p.impaired ? '#ff3bd6' : TYPE_TINT[p.type] && p.type !== 'heartbeat' && p.type !== 'SYNC' ? TYPE_TINT[p.type] : COLORS[p.proto]);
+
 function renderLanes() {
   const canvas = $('an-lanes');
+  const senders = [...new Set(an.packets.map((p) => p.source || '?'))], laneH = senders.length > 12 ? 13 : senders.length > 6 ? 17 : 22;
+  const tall = `${AXIS + 4 + laneH * Math.max(1, senders.length)}px`;
+  if (canvas.style.height !== tall) canvas.style.height = tall;
+  laneNames(senders, laneH);
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   const dpr = window.devicePixelRatio || 1;
-  if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
   const g = canvas.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  const senders = [...new Set(an.packets.map((p) => p.source || '?'))];
-  const t1 = Math.max(state.graph?.duration_seconds || 0, ...an.packets.slice(-1).map((p) => p.time), 1e-3);
-  const left = 70, laneH = Math.max(10, Math.min(18, (h - 14) / Math.max(1, senders.length)));
-  an.lanes = { senders, t1, left, laneH, w };
-  g.font = '10px sans-serif';
-  senders.forEach((s, i) => {
-    const y = 4 + i * laneH;
-    g.fillStyle = i % 2 ? '#22262c' : '#1d2025'; g.fillRect(0, y, w, laneH);
-    g.fillStyle = '#8d96a5'; g.fillText(s.length > 11 ? s.slice(0, 10) + '…' : s, 4, y + laneH - 5);
-  });
-  const shown = new Set(an.shown.map((p) => p.no));
+  const [t0, t1] = windowOf(), wide = w - LEFT - RIGHT, x = (t) => LEFT + ((t - t0) / (t1 - t0)) * wide;
+  an.lanes = { senders, t0, t1, laneH, wide };
+  senders.forEach((name, i) => { g.fillStyle = i % 2 ? '#22262c' : '#1d2025'; g.fillRect(0, AXIS + 2 + i * laneH, w, laneH); });
+  // the axis: times along the top, a line down through the lanes at each
+  const step = tickStep(t1 - t0, wide), unit = unitOf(t1, step);
+  g.font = '10.5px system-ui, sans-serif'; g.textAlign = 'center';
+  g.fillStyle = '#2f363f';
+  for (const t of ticks(t0, t1, step / 5)) g.fillRect(x(t), AXIS - 3, 1, 3);
+  for (const t of ticks(t0, t1, step)) {
+    const at = x(t), text = stamp(t, step, unit), half = g.measureText(text).width / 2;
+    g.fillStyle = '#39414b'; g.fillRect(at, AXIS - 6, 1, h);
+    g.fillStyle = '#aab4c0'; g.fillText(text, Math.max(LEFT + half, Math.min(w - half - 2, at)), 11);
+  }
+  g.save(); g.beginPath(); g.rect(LEFT - 3, 0, w - LEFT + 3, h); g.clip();
+  const shown = new Set(an.shown.map((p) => p.no)), chosen = current(), boxes = senders.map(() => []);
   for (const p of an.packets) {
+    if (p.time < t0 || p.time > t1) continue;
     const i = senders.indexOf(p.source || '?');
-    const x = left + (p.time / t1) * (w - left - 6);
-    g.fillStyle = !shown.has(p.no) ? '#3a4049' : p.impaired ? '#ff3bd6'
-      : (TYPE_TINT[p.type] && p.type !== 'heartbeat' && p.type !== 'SYNC' ? TYPE_TINT[p.type] : COLORS[p.proto]);
-    g.fillRect(x, 5 + i * laneH, p.type === 'EMCY' ? 3 : 1.2, laneH - 2);
+    if (shown.has(p.no)) { boxes[i].push(p); continue; }
+    g.fillStyle = '#3a4049'; g.fillRect(x(p.time), AXIS + 3 + i * laneH, 1.2, laneH - 2);
   }
-  if (data.length) {
-    const x = left + (data.now() / t1) * (w - left - 6);
-    g.fillStyle = '#ffd60a'; g.fillRect(x, 0, 1, h);
+  g.textAlign = 'left';
+  const digits = step / 100;
+  boxes.forEach((list, i) => list.forEach((p, k) => {
+    const at = x(p.time), room = (k + 1 < list.length ? x(list[k + 1].time) : w) - at - 3, y = AXIS + 3 + i * laneH;
+    g.fillStyle = colourOf(p);
+    if (room < 58 || laneH < 17) { g.fillRect(at, y, p.type === 'EMCY' ? 3 : 1.6, laneH - 2); return; }
+    const time = stamp(p.time, digits, unit), full = `${time}  ${p.summary}`;       // the time first: it is what one looks for
+    const words = g.measureText(full).width + 10 <= Math.min(room, 330) ? full : fitted(g, full, Math.min(room, 330) - 10), width = g.measureText(words).width + 10;
+    g.globalAlpha = 0.28; g.fillRect(at, y + 1, width, laneH - 4); g.globalAlpha = 1; g.fillRect(at, y, 2.5, laneH - 2);
+    g.fillStyle = '#e8edf3'; g.fillText(words, at + 6, y + laneH / 2 + 3);
+  }));
+  if (data.length && !an.capture) { g.fillStyle = '#ffd60a'; g.fillRect(x(data.now()), AXIS - 6, 1, h); }
+  if (chosen && chosen.time >= t0 && chosen.time <= t1) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(x(chosen.time) - 3, AXIS + 2 + senders.indexOf(chosen.source || '?') * laneH, 6, laneH); }
+  g.restore();
+  const told = $('an-window'), p = an.hover;
+  $('an-fit').disabled = !an.view;
+  told.textContent = p ? `${p.time.toFixed(6)} s · ${p.source || '?'} · ${p.summary}${chosen && chosen !== p ? ` · ${p.time >= chosen.time ? '+' : '−'}${lasting(Math.abs(p.time - chosen.time))} from the selected one` : ''}`
+    : an.view ? `${lasting(t1 - t0)} of ${lasting(wholeTime()[1] - wholeTime()[0])}` : 'Wheel: zoom · drag: slide · double click: all of it';
+}
+/** The senders beside their lanes, each with a checkbox for its packets; the one on top is for all of them. */
+function laneNames(senders, laneH) {
+  const box = $('an-names'), key = `${laneH}|${senders.join('|')}`;
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    const tick = (name, title, change, attrs = {}) => html('label', { title, style: `height:${attrs.h}px` }, html('input', { type: 'checkbox', onchange: (e) => { change(e.target.checked); render(); if (an.mode !== 'diff') $('an-list').scrollTop = 0; }, 'data-source': attrs.source }), html('span', {}, name));
+    box.replaceChildren(tick(`Sources (${senders.length})`, 'Show or hide every sender', (on) => { an.off = new Set(on ? [] : senders); }, { h: AXIS + 2 }),
+      ...senders.map((name) => tick(name, `Show the packets ${name} sends`, (on) => { if (on) an.off.delete(name); else an.off.add(name); }, { h: laneH, source: name })));
   }
-  const p = current();
-  if (p) {
-    const x = left + (p.time / t1) * (w - left - 6), i = senders.indexOf(p.source || '?');
-    g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(x - 3, 3 + i * laneH, 6, laneH);
-  }
-  g.fillStyle = '#6b7380';
-  g.fillText('0 s', left, h - 2);
-  g.fillText(`${t1.toFixed(2)} s`, w - 40, h - 2);
+  const [all, ...each] = box.querySelectorAll('input'), hidden = senders.filter((name) => an.off.has(name)).length;
+  each.forEach((input) => { input.checked = !an.off.has(input.dataset.source); });
+  all.checked = !hidden; all.indeterminate = hidden > 0 && hidden < senders.length; all.disabled = !senders.length;
+}
+function fitted(g, text, width) {
+  if (g.measureText(text).width <= width) return text;
+  let n = Math.max(1, Math.floor(text.length * width / g.measureText(text).width));
+  while (n > 1 && g.measureText(`${text.slice(0, n)}…`).width > width) n--;
+  return `${text.slice(0, n)}…`;
 }
 
-function lanesClick(e) {
-  if (!an.lanes || !an.shown.length) return;
-  const r = e.target.getBoundingClientRect();
-  const { senders, t1, left, laneH, w } = an.lanes;
-  const t = ((e.clientX - r.left - left) / (w - left - 6)) * t1;
-  const lane = senders[Math.floor((e.clientY - r.top - 4) / laneH)];
+const timeAt = (e) => { const { t0, t1, wide } = an.lanes; return t0 + ((e.clientX - $('an-lanes').getBoundingClientRect().left - LEFT) / wide) * (t1 - t0); };
+/** The shown packet nearest to the pointer, of the lane it is on. */
+function packetAt(e, within = Infinity) {
+  if (!an.lanes || !an.shown.length) return null;
+  const { senders, t0, t1, laneH, wide } = an.lanes, t = timeAt(e);
+  const lane = senders[Math.floor((e.clientY - $('an-lanes').getBoundingClientRect().top - AXIS - 2) / laneH)];
   let best = null;
-  for (const p of an.shown) if (!lane || (p.source || '?') === lane) if (!best || Math.abs(p.time - t) < Math.abs(best.time - t)) best = p;
-  if (best) { select(best); scrollTo(best); }
+  for (const p of an.shown) if ((!lane || (p.source || '?') === lane) && (!best || Math.abs(p.time - t) < Math.abs(best.time - t))) best = p;
+  return best && (Math.abs(best.time - t) / (t1 - t0)) * wide <= within ? best : null;
+}
+/** `factor` below 1 comes closer; around the pointer, else around the selected packet, else the middle. */
+function zoom(factor, at = null) {
+  const [t0, t1] = windowOf(), p = current();
+  look(zoomed([t0, t1], factor, at ?? (p && p.time >= t0 && p.time <= t1 ? p.time : (t0 + t1) / 2)));
+}
+function bindLanes() {
+  const canvas = $('an-lanes');
+  canvas.addEventListener('wheel', (e) => {
+    if (!an.lanes || !an.packets.length) return;
+    e.preventDefault();
+    if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { const [a, b] = windowOf(), by = ((e.deltaX || e.deltaY) / an.lanes.wide) * (b - a); look([a + by, b + by]); return; }
+    zoom(Math.exp(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.004), Math.max(an.lanes.t0, Math.min(an.lanes.t1, timeAt(e))));
+  }, { passive: false });
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button || !an.lanes) return;
+    const from = e.clientX, [a, b] = windowOf(), wide = an.lanes.wide;
+    an.dragged = false;
+    canvas.setPointerCapture(e.pointerId);
+    const move = (m) => {
+      if (!an.dragged && Math.abs(m.clientX - from) < 4) return;
+      an.dragged = true; canvas.classList.add('sliding');
+      const by = ((from - m.clientX) / wide) * (b - a);
+      look(an.view ? [a + by, b + by] : null);
+    };
+    const up = () => { canvas.removeEventListener('pointermove', move); canvas.classList.remove('sliding'); };
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', up, { once: true }); canvas.addEventListener('pointercancel', up, { once: true });
+  });
+  canvas.addEventListener('click', (e) => { if (an.dragged) return; const p = packetAt(e); if (p) { select(p); scrollTo(p); } });
+  canvas.addEventListener('dblclick', () => look(null));
+  canvas.addEventListener('pointermove', (e) => { const p = e.buttons ? null : packetAt(e, 12); if (p !== an.hover) { an.hover = p; renderLanes(); } });
+  canvas.addEventListener('pointerleave', () => { if (an.hover) { an.hover = null; renderLanes(); } });
+  canvas.addEventListener('keydown', (e) => {
+    const [a, b] = windowOf(), by = (b - a) / 5, act = { '+': () => zoom(0.5), '=': () => zoom(0.5), '-': () => zoom(2), 0: () => look(null), ArrowLeft: () => look([a - by, b - by]), ArrowRight: () => look([a + by, b + by]) }[e.key];
+    if (act && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); act(); }
+  });
+  $('an-in').onclick = () => zoom(0.5); $('an-out').onclick = () => zoom(2); $('an-fit').onclick = () => look(null);
 }
 
 function scrollTo(p) {
@@ -454,6 +545,7 @@ function scrollTo(p) {
 export function onFrame() {
   if (!an.visible || !an.packets.length || data.cursor === an.lastCursor || an.capture) return;
   an.lastCursor = data.cursor;
+  reveal(data.now());
   if (an.mode === 'diff') { renderLanes(); renderDiff(); return; }
   if (!$('an-sync').checked) { renderLanes(); return; }
   const now = data.now();
@@ -469,7 +561,7 @@ export function onFrame() {
 async function poll() {
   const session = sessionId();
   if (!session || an.fetching) return;           // a slow answer must not be fetched twice (duplicate rows)
-  if (session !== an.session) { an.session = session; an.packets = []; an.selected = null; }
+  if (session !== an.session) { an.session = session; an.packets = []; an.selected = null; an.view = null; an.hover = null; }
   an.fetching = true;
   try {
     const from = an.packets.length;
@@ -493,7 +585,7 @@ export function setVisible(visible) {
 }
 
 export function runStarted() {
-  an.session = null; an.packets = []; an.selected = null; an.capture = null; an.corr = [];
+  an.session = null; an.packets = []; an.selected = null; an.view = null; an.hover = null; an.capture = null; an.corr = [];
   $('an-count').classList.remove('an-capture');
   if (an.visible) { stopPolling(); startPolling(); }
 }
@@ -572,7 +664,7 @@ async function openCapture() {
   try {
     const canopen = !!config().canopen && await askSure('Decode CAN frames as CANopen, with this project\'s node names and PDO layouts?\n\nCancel: plain CAN (for captures of other buses).', { ok: 'As CANopen', no: 'Plain CAN' });
     const result = await api('analyzer/import', { path, root: state.graph?.root, graph: state.graph, canopen });
-    an.capture = result.session; an.captureName = path; an.session = null; an.packets = []; an.selected = null; an.corr = [];
+    an.capture = result.session; an.captureName = path; an.session = null; an.packets = []; an.selected = null; an.view = null; an.hover = null; an.corr = [];
     $('an-count').classList.add('an-capture');
     toast(`${result.events} packets from ${path.split('/').pop()}`);
     stopPolling(); startPolling();
@@ -792,7 +884,7 @@ function bind() {
   $('an-mode-list').onclick = () => setMode('list');
   $('an-mode-diff').onclick = () => setMode('diff');
   for (const id of ['an-d-static', 'an-d-mask', 'an-d-fade']) $(id).addEventListener('input', () => an.mode === 'diff' && renderDiff());
-  $('an-lanes').addEventListener('click', lanesClick);
+  bindLanes();
   $('an-list').addEventListener('keydown', (e) => {
     if (!['ArrowDown', 'ArrowUp'].includes(e.key) || !an.shown.length) return;
     e.preventDefault();

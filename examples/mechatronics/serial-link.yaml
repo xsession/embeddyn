@@ -1,0 +1,56 @@
+name: serial-link
+step_seconds: 0.005
+duration_seconds: 0.5
+metadata:
+  description: >
+    Two STM32F405 boards talking to each other over UART: USART1 of each is on the line "serial". The same program runs on both.
+    It sends 00 FF 0A, a counter and its complement, and tells on USART2 what the other board sent; the two serial monitors show it,
+    and the Analyzer shows the traffic. Select a board and open "line serial" under Communication to see how it is linked.
+    Build the firmware first: make -C examples/mechatronics/firmware/serial-link-f405
+  gui:
+    layout: {left: [80, 60], right: [80, 340], bus_serial: [640, 220], left_console: [980, 60], right_console: [980, 340]}
+    nodes:
+      - id: left_console
+        kind: instrument
+        part: serial_monitor
+        label: left hears
+        icon: terminal
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: left.console}
+      - id: right_console
+        kind: instrument
+        part: serial_monitor
+        label: right hears
+        icon: terminal
+        ports: [{name: A, direction: in, unit: ''}]
+        channels: {A: right.console}
+
+instances:
+  left:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      script: renode/serial-link-f405.resc
+      firmware: firmware/serial-link-f405.elf
+      machine: f405
+      uarts:
+        - {name: console, peripheral: sysbus.usart2, signal: left.console}
+      serial:
+        - {port: usart1, publish: serial, subscribe: serial, name: left, baud: 115200}
+  right:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      script: renode/serial-link-f405.resc
+      firmware: firmware/serial-link-f405.elf
+      machine: f405
+      uarts:
+        - {name: console, peripheral: sysbus.usart2, signal: right.console}
+      serial:
+        - {port: usart1, publish: serial, subscribe: serial, name: right, baud: 115200}
+
+signals:
+  left.console: {domain: firmware, kind: event}
+  right.console: {domain: firmware, kind: event}

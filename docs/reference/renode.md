@@ -314,7 +314,7 @@ simulators:
       script: renode/stm32-motor.resc      # creates the machine; must not `start`
       firmware: firmware/motor-speed-control.elf   # becomes $bin in the script
       machine: stm32
-      port: 21234
+      port: 21234                          # leave it out: a free one (21234 with launch: false)
       bindings: bindings/renode.yaml
       log: ../../.embeddyn/renode-dc-motor.log
 ```

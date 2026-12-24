@@ -73,14 +73,32 @@ Click a part: the inspector shows it as a form. Every change counts from the nex
 **Adding communication.** The **＋** buttons under the list show what the chip has, so nothing has to be written into a Renode
 script:
 
-- **UART**: one click shows what the firmware prints on that port in the Console.
+- **UART**: one click gives the part a pin with what the firmware prints on that port. Wire a **Serial monitor** (Instruments) to it.
 - **CAN**: one click puts the controller on a CAN bus of the project. Every part on the same bus hears its frames, and the
   Analyzer shows them. Two controllers get a bus each; the row sets which bus it sends on and listens to.
+- **LINK**: connects a serial port to other boards. Press **＋ usart1** there on one board and the port you want on the other:
+  both are on the line `serial`, and the same line name is what joins them. TX and RX are crossed for you. See below.
 - **I2C, SPI**: choose a chip from the list (more than 200 sensors and converters have a model), and its address or chip-select
   pin. What it measures becomes inputs of the part: wire a slider or a sensor signal to them, and the firmware reads that value
   from the chip. An address that is taken already is refused. Several chips on one SPI each need a chip select.
 
-"has no CAN controller in Renode" means that the emulated chip has none; a few real chips have one that is not modelled.
+**Two boards talking to each other.** CAN and UART do it: put a controller or a port of each board on the same bus or line.
+A ready example is `examples/mechatronics/serial-link.yaml`; build its firmware first with
+`make -C examples/mechatronics/firmware/serial-link-f405`.
+
+- **Over UART**, every byte passes as it is, text or not. The Analyzer shows the traffic with the board that sent it. A port can
+  go to a Serial monitor and be on a line at once. With three boards on one line, everyone hears everyone, as on RS-485. A second port
+  of a board gets a line of its own (`serial2`).
+- **When it arrives:** in the simulation step after the one it was sent in, one byte after the other at the **Speed** of the line.
+  With a step of 1 ms an answer is back after 2 to 3 ms, however fast the line is. Make the step smaller for a protocol with
+  short time limits.
+- **Speed** is yours to set, as the firmware has it: it cannot be read from the emulation. Boards on one line with different
+  speeds get a warning, but the bytes still pass.
+- **I2C and SPI cannot link two microcontrollers yet.** The emulated STM32 SPI is always the master, and so, on most families, is
+  I2C. What you add on them is a sensor or another chip for one board.
+
+"has no CAN controller in the emulation" means what it says: most often the real chip has none either (STM32F411), but a few
+platform files leave it out (`stm32f103`; `stm32f103xb` has it).
 
 **Many signals.** The **Pin map** shows the chip's ports as a grid: blue goes into the chip, green comes out, an outline marks a
 pin with a message. Click a used pin to open its signal, an empty one to add it. (Which pins the package of the chip brings

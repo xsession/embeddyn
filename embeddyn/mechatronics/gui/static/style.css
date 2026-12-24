@@ -375,7 +375,11 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 .an-proto span { color: var(--muted); font-size: 11px; }
 #an-filter { flex: 1; min-width: 220px; font-family: monospace; } #an-filter.bad { border-color: var(--err); }
 #an-bar .button { padding: 1px 6px; font-size: 11px; }
-#an-lanes { width: 100%; height: 64px; display: block; background: #1a1d22; cursor: pointer; border-bottom: 1px solid var(--line); }
+#an-names { flex: none; width: 150px; background: #1a1d22; border-right: 1px solid var(--line); } #an-names label { display: flex; align-items: center; gap: 5px; padding: 0 6px; font-size: 11px; color: #aab4c0; cursor: pointer; } #an-names label:first-child { color: var(--muted); }
+#an-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #an-names input { margin: 0; width: 12px; height: 12px; flex: none; }
+#an-lanes { flex: 1; min-width: 0; height: 46px; display: block; background: #1a1d22; cursor: pointer; touch-action: pan-y; outline: none; } #an-lanes.sliding { cursor: grabbing; }
+#an-lanebox { flex: none; display: flex; align-items: flex-start; max-height: 45%; overflow-y: auto; border-bottom: 1px solid var(--line); } #an-lanebox:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+#an-zoom { display: flex; gap: 4px; align-items: center; padding: 3px 6px; } #an-zoom button { padding: 0 8px; min-width: 26px; } #an-window { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 6px; }
 #an-main { flex: 1; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.6fr); min-height: 0; }
 #an-list { overflow: auto; position: relative; outline: none; border-right: 1px solid var(--line); font-size: 12px; }
 #an-rows { position: relative; }

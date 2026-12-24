@@ -207,6 +207,7 @@ def _buses(options: dict[str, Any], text: str) -> dict[str, Any]:
     problem = ""
     try:
         buses.build(attached, text)
+        buses.serial_lines(options.get("serial") or [], text)
     except ValueError as error:
         problem = str(error)
     return {"cans": [{"at": k, "controller": of_bridge.get(str(c.get("bus") or "").removeprefix("sysbus."), "")} for k, c in enumerate(_cans(options))],
@@ -226,8 +227,8 @@ def devices(body: dict[str, Any] | None = None) -> dict[str, Any]:
 def attach(body: dict[str, Any]) -> dict[str, Any]:
     """The part's options with something more, else or less on its buses, and the start values of the new signals:
 
-    ``add``: {kind: can, controller} or {kind: chip, chip, bus, name, address, cs}; ``change``: a chip's name with its new values in
-    ``to``; ``remove``: a chip's name, or {can: its place}. The values of the attached chips become the part's inputs."""
+    ``add``: {kind: can, controller}, {kind: serial, port} or {kind: chip, chip, bus, name, address, cs}; ``change``: a chip's name with its new values in
+    ``to``; ``remove``: a chip's name, {can: its place} or {serial: its place}. The values of the attached chips become the part's inputs."""
     spec, root, node = dict(body["spec"]), Path(str(body.get("root") or ".")), str(body.get("node") or "")
     options = copy.deepcopy(spec.get("options") or {})
     text = _script(spec, root)[1]
@@ -246,6 +247,11 @@ def attach(body: dict[str, Any]) -> dict[str, Any]:
         used = {str(t) for c in cans for t in [c.get("publish"), *(c["subscribe"] if isinstance(c.get("subscribe"), list) else [c.get("subscribe")])] if t}
         topic = next(t for t in ("can", *(f"can{k}" for k in range(2, 99))) if t not in used)
         cans.append({"bus": bridge, "signal": f"{node}.{controller}", "publish": topic, "subscribe": topic, "name": node if not cans else f"{node}_{controller}"})
+    elif new and new.get("kind") == "serial":
+        lines, port = list(options.get("serial") or []), str(new.get("port") or "").removeprefix("sysbus.")
+        used = {str(t) for s in lines for t in [s.get("publish"), *(s["subscribe"] if isinstance(s.get("subscribe"), list) else [s.get("subscribe")])] if t}
+        topic = next(t for t in ("serial", *(f"serial{k}" for k in range(2, 99))) if t not in used)
+        options["serial"] = [*lines, {"port": port, "publish": topic, "subscribe": topic, "name": node if not lines else f"{node}_{port}", "baud": buses.BAUD}]
     elif new:
         names = {a.get("name") for a in attached} | set(buses.entries_of(text)[1])
         name = str(new.get("name") or "").strip() or re.sub(r"\W+", "_", str(new.get("chip") or "device")).lower()
@@ -257,12 +263,17 @@ def attach(body: dict[str, Any]) -> dict[str, Any]:
         if at is None:
             raise ValueError(f"There is no {body['change']!r} on this board")
         attached[at] = {k: v for k, v in {**attached[at], **{k: str(v).strip() for k, v in (body.get("to") or {}).items() if k in ("chip", "bus", "address", "cs")}}.items() if v != ""}
+    elif isinstance(gone, dict) and "serial" in gone:
+        options["serial"].pop(int(gone["serial"]))
+        if not options["serial"]:
+            del options["serial"]
     elif isinstance(gone, dict):
         bridge = cans.pop(int(gone["can"]))["bus"]
         attached = [a for a in attached if not (a.get("kind") == "can" and a.get("name") == bridge)]
     elif gone:
         attached = [a for a in attached if a.get("name") != gone]
     made = buses.build(attached, text)
+    buses.serial_lines(options.get("serial") or [], text)
     for key, value in (("attached", attached), ("can", cans[0] if cans else None), ("can_more", cans[1:])):
         if value:
             options[key] = value

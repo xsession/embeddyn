@@ -72,6 +72,12 @@ instances (``comms.can.CanBus`` and virtual boards): its frames go out on the
 A chip with several controllers has the others in ``can_more``, a list of the same. ``attached`` puts CAN bridges and chips
 on the machine's buses that its script does not have (:mod:`embeddyn.mechatronics.attach`).
 
+``serial`` puts UARTs on lines shared with other boards, byte for byte in both directions; every byte arrives in the step after
+the one it was sent in, spaced by the line's speed (:func:`embeddyn.mechatronics.attach.serial_lines`)::
+
+    serial:
+      - {port: usart1, publish: serial, subscribe: serial, name: mcu, baud: 115200}
+
 ``can_write(frame_id, data)`` sends a frame. Like UART input it is a logged
 boundary input that takes effect at Renode's next sync point.
 
@@ -468,6 +474,7 @@ class RenodeAdapter(SimulatorAdapter):
         can: dict[str, Any] | None = None,
         can_more: list[dict[str, Any]] | None = None,
         attached: list[dict[str, Any]] | None = None,
+        serial: list[dict[str, Any]] | None = None,
         spi: list[dict[str, Any]] | None = None,
         displays: list[dict[str, Any]] | None = None,
         network: str | None = None,
@@ -514,6 +521,9 @@ class RenodeAdapter(SimulatorAdapter):
         self.attached = [dict(item) for item in attached or []]                  # chips and CAN bridges besides the script's (attach.py)
         if self.attached and not launch:
             raise ValueError("`attached` parts are added while Renode starts: they need `launch: true`")
+        self.serial = [dict(item) for item in serial or []]                      # UARTs on lines shared with other boards
+        if self.serial and not launch:
+            raise ValueError("`serial` lines are made while Renode starts: they need `launch: true`")
         self._attach_folder: tempfile.TemporaryDirectory | None = None
         self._faults: Any = None                     # a FaultInjector with frame faults, if any
         self.spi = [_parse_spi(spec) for spec in spi or []]
@@ -583,17 +593,22 @@ class RenodeAdapter(SimulatorAdapter):
             self._sound_folder = tempfile.TemporaryDirectory(prefix="embeddyn-sound-")
             sound = attach_commands(self.speakers, self.microphones, Path(self._sound_folder.name), self.machine or "") + "; "
         added = ""
-        if self.attached:
+        if self.attached or self.serial:
             from .. import attach
             self._attach_folder = tempfile.TemporaryDirectory(prefix="embeddyn-attached-")
-            added = attach.commands(self.attached, script, self.machine, Path(self._attach_folder.name)) + "; "
+            if self.attached:
+                added = attach.commands(self.attached, script, self.machine, Path(self._attach_folder.name)) + "; "
+            if self.serial:
+                added += attach.serial_commands(self.serial, script, self.machine, Path(self._attach_folder.name)) + "; "
         # embeddyn paces the run; Renode must not wait for the wall clock on top
         pace = "emulation SetGlobalAdvanceImmediately true; " if self.advance_immediately else ""
         overlay = _lm3s_overlay_prefix(script, self.executable)
-        monitor = f'{overlay}{prefix}include @{script}; {added}{sound}{pace}emulation CreateExternalControlServer "{self.server_name}" {self.port}'
+        monitor = f'{overlay}{prefix}include @{script}; {added}{sound}{pace}'
         for uart in self.uarts:
-            monitor += (f'; emulation CreateServerSocketTerminal {uart.port} "{uart.name}" false'
-                        f'; connector Connect {uart.peripheral} {uart.name}')
+            monitor += (f'emulation CreateServerSocketTerminal {uart.port} "{uart.name}" false'
+                        f'; connector Connect {uart.peripheral} {uart.name}; ')
+        # last: once it answers, everything else is there to connect to
+        monitor += f'emulation CreateExternalControlServer "{self.server_name}" {self.port}'
         return [self.executable, *self.renode_args, "-e", monitor]
 
     def start(self, initial_signals: Mapping[str, float]) -> None:
@@ -745,6 +760,8 @@ class RenodeAdapter(SimulatorAdapter):
             diagnostics["encoder_backlog"] = backlog
         if self.uarts:
             diagnostics["events"] = self._drain_uarts((target_us - self._origin_us) / 1_000_000)
+        if self.serial:
+            diagnostics.setdefault("events", []).extend(self._serial_events(start_us, target_us))
         if self.network is not None:
             diagnostics.setdefault("events", []).extend(self._network_events(target_us))
         for spec, device in zip(self.spi, self._spi_devices):
@@ -760,6 +777,46 @@ class RenodeAdapter(SimulatorAdapter):
                 if event:
                     diagnostics.setdefault("events", []).append(event)
         return StepResult(outputs, diagnostics)
+
+    def _serial_events(self, start_us: int, target_us: int) -> list[dict[str, Any]]:
+        """What the ports on serial lines sent in this step: one event for bytes that follow each other closely."""
+        from ..attach import BAUD, SERIAL_BASE, SERIAL_SIZE
+        events, machine = [], self.machine or ""
+        for index, line in enumerate(self.serial):
+            base, sent = SERIAL_BASE + index * SERIAL_SIZE, []
+            while count := min(256, self.client.bus_read(machine, base, 4)):
+                block = self.client.bus_read_bytes(machine, base + 0x800, 8 * count)
+                sent += [(int.from_bytes(block[k:k + 4], "little"), block[k + 4]) for k in range(0, len(block), 8)]
+                self.client.bus_write(machine, base, count)
+            if not line.get("publish"):
+                continue
+            baud = int(line.get("baud") or BAUD)
+            gap, bursts = max(500, 30_000_000 // baud), []
+            for low, byte in sent:                       # the time is a 32-bit count of microseconds: near this step's end
+                t = min(max(target_us - ((target_us - low) & 0xFFFFFFFF), start_us), target_us)
+                if bursts and t - bursts[-1][1] <= gap:
+                    bursts[-1][1] = t
+                    bursts[-1][2].append(byte)
+                else:
+                    bursts.append([t, t, bytearray([byte])])
+            sender = str(line.get("name") or self.name)
+            events += [{"time_seconds": self._seconds(t), "topic": str(line["publish"]),
+                        "payload": {"proto": "uart", "data": bytes(data).hex(), "src": sender, "baud": baud}} for t, _, data in bursts]
+        return events
+
+    def _receive_serial(self, event: Any) -> None:
+        """Bytes of another board (or a virtual device) on a serial line, into the RX of the ports that listen to it."""
+        from ..attach import SERIAL_BASE, SERIAL_SIZE
+        frame = event.payload
+        for index, line in enumerate(self.serial):
+            if event.topic not in self._topics_of(line) or frame.get("src") == str(line.get("name") or self.name):
+                continue
+            try:
+                data = bytes.fromhex(str(frame.get("data", "")))
+            except ValueError:
+                continue
+            for at in range(0, len(data), 0x400):
+                self.client.bus_write_bytes(self.machine or "", SERIAL_BASE + index * SERIAL_SIZE + 0x400, data[at:at + 0x400])
 
     def _network_events(self, target_us: int) -> list[dict[str, Any]]:
         """Frames on the network's line up to this step's end, as analyzer events (UART, src/peer: nodes)."""
@@ -823,22 +880,25 @@ class RenodeAdapter(SimulatorAdapter):
         return events
 
     @staticmethod
-    def _can_topics(can: dict[str, Any]) -> set[str]:
-        topics = can.get("subscribe")
+    def _topics_of(bus: dict[str, Any]) -> set[str]:
+        topics = bus.get("subscribe")
         return {str(t) for t in (topics if isinstance(topics, list) else [topics]) if t}
 
     @property
     def subscribed_topics(self) -> set[str]:
-        return set().union(*(self._can_topics(can) for can in self.cans))
+        return set().union(*(self._topics_of(bus) for bus in (*self.cans, *self.serial)))
 
     def receive_events(self, events: list[Any]) -> None:
-        """Frames other instances put on the shared bus: into the machine's CAN controller."""
+        """What other instances put on the shared buses: into the machine's CAN controllers and serial ports."""
         for event in events:
             frame = event.payload
+            if isinstance(frame, dict) and frame.get("proto") == "uart":
+                self._receive_serial(event)
+                continue
             if not isinstance(frame, dict) or "id" not in frame or frame.get("rtr"):
                 continue
             for index, can in enumerate(self.cans):
-                topics = self._can_topics(can)
+                topics = self._topics_of(can)
                 if frame.get("src") == str(can.get("name") or can.get("signal", "can")) or (len(self.cans) > 1 and event.topic not in topics):
                     continue
                 try:

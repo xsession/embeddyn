@@ -50,7 +50,7 @@ async function addBus(x, y, wanted = '') {
 }
 
 // Publish/subscribe an event pin on a topic (null: take it off its bus).
-const CAN_PIN = /^can(\d*):(tx|rx)/;
+const BUS_PIN = /^(can|serial)(\d*):(tx|rx)/;
 function setEvent(node, port, topic, previous = port.signal) {
   if (!node || node.kind !== 'instance') return;
   const options = node.spec.options = node.spec.options || {};
@@ -59,9 +59,9 @@ function setEvent(node, port, topic, previous = port.signal) {
     options[key] = options[key] || {};
     if (topic) options[key][port.event] = topic; else delete options[key][port.event];
     if (!Object.keys(options[key]).length) delete options[key];
-  } else if (CAN_PIN.test(port.name)) {                  // can:tx, can:rx, can:rx2; can2:tx of a second controller
-    const [, number, way] = port.name.match(CAN_PIN), at = number ? Number(number) - 2 : -1;
-    const can = at < 0 ? (options.can = options.can || {}) : options.can_more?.[at];
+  } else if (BUS_PIN.test(port.name)) {                  // can:tx, can:rx, can:rx2; can2:tx of a second controller
+    const [, kind, number, way] = port.name.match(BUS_PIN), at = number ? Number(number) - 2 : -1;
+    const can = kind === 'serial' ? options.serial?.[at + 1] : at < 0 ? (options.can = options.can || {}) : options.can_more?.[at];
     if (!can) return;
     if (way === 'tx') { if (topic) can.publish = topic; else delete can.publish; return; }
     const list = [].concat(can.subscribe || []).filter((t) => t !== previous);
