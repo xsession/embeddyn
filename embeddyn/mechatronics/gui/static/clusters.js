@@ -248,3 +248,37 @@ export function pullApart(nodes, size, gap = 24, lane = 44) {
   }
   return moved;
 }
+
+// -- the machine tree (systree.js) ----------------------------------------------------------------------------------------------------------
+/** The place of every part that has one: Map(node id -> path), "machine/subsystem/...". */
+export function places(graph) {
+  const at = new Map(), ids = new Set((graph?.nodes || []).map((n) => n.id));
+  for (const [id, path] of Object.entries(graph?.extra?.metadata?.system?.instances || {})) {
+    const up = String(path).split('.').slice(0, -1).join('/') || String(path).split('.')[0];
+    if (ids.has(id)) at.set(id, up);
+  }
+  // the deepest group a part is in is its own place
+  const groups = handGroups(graph || {}).map((g) => ({ path: String(g.path || g.label || g.id).replace(/^\/+|\/+$/g, ''), members: g.members }));
+  for (const g of groups.sort((a, b) => a.path.split('/').length - b.path.split('/').length)) for (const id of g.members) if (ids.has(id) && g.path) at.set(id, g.path);
+  return at;
+}
+/** {name, path, parts: [id], children: [...], all: [id]}: `all` with everything below. */
+export function treeOf(graph) {
+  const at = places(graph), root = { name: graph?.name || 'project', path: '', parts: [], children: [], all: [] };
+  for (const node of graph?.nodes || []) {
+    let here = root;
+    here.all.push(node.id);
+    const way = (at.get(node.id) || '').split('/').filter(Boolean);
+    way.forEach((name, k) => {
+      const path = way.slice(0, k + 1).join('/');
+      let next = here.children.find((c) => c.path === path);
+      if (!next) here.children.push(next = { name, path, parts: [], children: [], all: [] });
+      (here = next).all.push(node.id);
+    });
+    here.parts.push(node.id);
+  }
+  const blocks = (element, path) => { const t = find(root, path); if (t && element.block) t.block = element.block; for (const c of element.children || []) blocks(c, path ? `${path}/${c.name}` : c.name); };
+  if (graph?.system?.tree) blocks(graph.system.tree, '');
+  return root;
+}
+export const find = (tree, path) => (tree.path === path ? tree : tree.children.map((c) => find(c, path)).find(Boolean) || null);

@@ -580,3 +580,33 @@ class MotorEncoder:
         self.values.update(position=reading.position, count=float(reading.count), error=reading.position - angle)
         self.last_t, self.last_angle = t, angle
         return dict(self.values)
+
+
+class TwinMonitor:
+    """Compares a measured value with the one its digital twin computes: how far apart they are, and whether that is still normal.
+
+    ``match`` is 100 % when they agree and 0 % when the error over the last ``window`` seconds (RMS) reaches twice the
+    ``tolerance``; ``alarm`` is 1 from the tolerance on. ``offset`` is the mean error: a slow drift is wear, a sensor out of
+    adjustment, a model with a wrong parameter.
+    """
+
+    inputs = ("measured", "model")
+    outputs = ("error", "rms", "offset", "match", "alarm")
+    states = ("square", "mean")
+
+    def __init__(self, tolerance: float = 1.0, window: float = 1.0) -> None:
+        if tolerance <= 0 or window <= 0:
+            raise ValueError("the tolerance and the window must be above 0")
+        self.tolerance, self.window = float(tolerance), float(window)
+
+    def initial_state(self) -> list[float]:
+        return [0.0, 0.0]
+
+    def derivatives(self, t, x, u):
+        error = u.get("measured", 0.0) - u.get("model", 0.0)
+        return [(error * error - x[0]) / self.window, (error - x[1]) / self.window]
+
+    def output(self, t, x, u):
+        rms = max(x[0], 0.0) ** 0.5
+        return {"error": u.get("measured", 0.0) - u.get("model", 0.0), "rms": rms, "offset": x[1],
+                "match": 100.0 * max(0.0, 1.0 - rms / (2 * self.tolerance)), "alarm": 1.0 if rms >= self.tolerance else 0.0}

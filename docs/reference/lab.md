@@ -1314,7 +1314,7 @@ and a saved project behaves the same from the CLI.
   * also an X-Y plotter, gauge, LED, watch table, serial monitor, LCD display and speaker.
 * **After a run:** drag the time cursor, or press **⟲ replay**, to scrub or replay the
   recording. Every instrument and the 3-D view follow the cursor. **CSV** downloads the run.
-  **Metrics** shows the project's `metrics:` results.
+  **Metrics** shows the figures of a run, see [Metrics](#metrics).
 * **Runs** (dock tab): every run is kept, see [Run history](#run-history).
 * **Analyzer** (dock tab): decoded CAN/CANopen, BLE and 802.11 traffic of the run, with
   protocol toggles, a filter, one lane per sender, a field tree with a linked hex dump, and
@@ -1338,6 +1338,19 @@ and a saved project behaves the same from the CLI.
   [the exact 3-D board](../guides/pcb-files.md#the-exact-3-d-board): what makes it exact, where the KiCad models come
   from and their licence, limits.
 
+### Metrics
+
+The dock tab **Metrics** has two tables. In a machine with [subsystems](../lab/builder.md#one-subsystem-alone) both are sorted by
+them, and keep to the one that is looked at alone.
+
+- **Signals**: least, greatest, mean, RMS and last value of every signal, also while the simulation runs.
+- **Metrics**: what the project asks of every run. **＋** beside a signal, or **＋ Metric**, makes one: statistics, how it reaches a
+  target (rise time, overshoot, settling), the sum over the time, or when it crosses a level; each from one time to another
+  if you like. They are the `metrics:` section of the project file, worked out when a run ends. A new one is worked out at
+  once for the run that is shown, and in **Runs** for both runs, also when these are older than the metric.
+
+A run that was stopped has metrics up to there. One that cannot be worked out says why and leaves the others alone.
+
 ### Run history
 
 Every run of the Lab is kept, also one that was stopped or failed. The dock tab **Runs** lists those of the open project;
@@ -1348,12 +1361,17 @@ the top chooses another one. The comparison shows:
 
 - each signal of both runs: how far they are apart at most and when, on average (RMS), and when they first part by more
   than 1 % of the range. The signal that differs most comes first; a click plots both;
+- **Where**: in a machine with subsystems, how many signals differ in each, the one furthest apart first. A click looks at that
+  subsystem alone: its signals, its metrics, and what was changed in it or for all;
 - the metrics side by side;
 - what changed in the project, in the files it uses (firmware, netlists and models, by their hash), in the versions, and in
   the sliders and switches.
 
 The second run is read at the sample times of the first, only where both ran. It says so when a control was moved or a
 message was sent by hand during a run: such a run cannot be repeated exactly.
+
+A run remembers the subsystems its parts were in. For one that was kept before the Lab did so, those of the open project count.
+Runs of other projects are always shown whole.
 
 **Show in the instruments** fills the oscilloscopes, meters and the 3-D view with a kept run. Events, such as serial text
 and bus frames, are not kept.

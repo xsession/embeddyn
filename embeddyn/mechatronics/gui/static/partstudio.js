@@ -51,12 +51,18 @@ const symbol = {
 
 /** What can be made. `box`: the colour of its box on the schematic. `when`: how one knows that this is the one. */
 const BUILDERS = [
+  { id: 'system', name: 'System', icon: '⧉', box: 'var(--accent)', group: 'machine', session: EDITORS.system.session, open: EDITORS.system.open,
+    when: 'A whole machine', what: 'Many parts as one: members from the library or other systems, so many of each, wired by patterns. A humanoid, a robot cat, a CT.',
+    needs: 'the parts it is made of', steps: ['Choose a start', 'Add its members', 'Wire them', 'Add it'] },
   { id: 'electrical', name: 'Electrical', icon: '⏚', box: DOMAIN_COLORS.electrical, group: 'model', session: EDITORS.electrical.session, open: EDITORS.electrical.open,
     when: 'You have its circuit', what: 'A circuit as one part: drawn with symbols, or written as a SPICE script. ngspice runs it with the project.',
     needs: 'the circuit, or its netlist', steps: ['Choose a start', 'Describe it', 'Look at its test run', 'Add it'] },
   { id: 'mechanical', name: 'Mechanical', icon: '⚙', box: DOMAIN_COLORS.mechanical, group: 'model', session: EDITORS.mechanical.session, open: EDITORS.mechanical.open,
     when: 'You know what it weighs', what: 'What moves: inertias or masses on shafts, springs, dampers and gears.',
     needs: 'inertias and stiffnesses', steps: ['Choose a start', 'Describe it', 'Look at its test run', 'Add it'] },
+  { id: 'mechanism', name: 'Mechanism', icon: '⛓', box: DOMAIN_COLORS.mechanical, group: 'model', session: EDITORS.mechanism.session, open: EDITORS.mechanism.open,
+    when: 'It moves in space', what: 'Links and joints with weight, drives and contact with the floor: a robot, a gantry, a table. With its 3-D body.',
+    needs: 'lengths, masses, joints', steps: ['Choose a start', 'Build its links', 'Play its test run', 'Add it'] },
   { id: 'actuator', name: 'Actuator', icon: '⟲', box: DOMAIN_COLORS.mechanical, group: 'model', session: actuator.session, open: actuator.openActuatorEditor,
     when: 'You have its datasheet', what: 'A servo, motor, stepper, linear actuator or solenoid from its datasheet values, with its physics.',
     needs: 'speed, torque, current', steps: ['Choose the closest kind', 'Fill in the datasheet values', 'Look at its test run', 'Add it'] },
@@ -97,7 +103,7 @@ const BUILDERS = [
     when: 'You only want to draw it', what: 'A box with named pins, for a connector or a part that is not modelled. It is not simulated.',
     needs: 'a name and its pins', steps: ['Start with a box', 'Name its pins', null, 'Add it'] },
 ];
-const GROUPS = [['model', 'Make a model', 'It is simulated from what you describe'], ['hardware', 'Bring in hardware', 'It runs firmware, or belongs to a board that does'], ['use', 'Operate and watch', 'Your hands and eyes during a run'], ['join', 'Connect and draw', 'Buses are real, a symbol is only drawn']];
+const GROUPS = [['machine', 'Build a machine', 'Parts and subsystems put together'], ['model', 'Make a model', 'It is simulated from what you describe'], ['hardware', 'Bring in hardware', 'It runs firmware, or belongs to a board that does'], ['use', 'Operate and watch', 'Your hands and eyes during a run'], ['join', 'Connect and draw', 'Buses are real, a symbol is only drawn']];
 const builderOf = (id) => BUILDERS.find((b) => b.id === id);
 
 /** What a group of fields is about, by its heading in any of the builders. */
@@ -371,7 +377,7 @@ function variant(part) {
   return changer(part);
 }
 /** What the button to it says, and why there is none. */
-const mine = (part) => part.category === 'My parts' || Boolean(part.board_file);
+const mine = (part) => part.category === 'My parts' || Boolean(part.made || part.board_file);
 const fixed = (part) => (part.kind === 'instance' && !Object.keys(part.parameters || {}).length ? 'It has no values to change here: its file is chosen in the panel on the right of the schematic, once it is placed.' : '');
 
 let adding = false;
@@ -380,11 +386,11 @@ async function add(part, stay = false) {
   if (adding) return;                                                // a double-click on the button is one part
   adding = true;
   try {
-    const { addPart } = await import('./ops.js');
+    const { placePart } = await import('./place.js');
     const nodes = state.graph.nodes;
     const x = nodes.length ? Math.min(...nodes.map((n) => n.x)) + 80 : 140;
     const y = nodes.length ? Math.max(...nodes.map((n) => n.y + 60 + 10 * (n.ports?.length || 0))) + 60 : 80;
-    const node = await addPart(part.id, x, y);
+    const node = await placePart(part.id, x, y);
     if (stay) { emit('selection'); toast(`${part.name} is on the schematic`); } else document.dispatchEvent(new CustomEvent('catalog:added', { detail: node.id }));
   } catch (error) { toast(error.message, true); } finally { adding = false; }
 }

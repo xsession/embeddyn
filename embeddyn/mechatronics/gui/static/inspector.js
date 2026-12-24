@@ -1,4 +1,5 @@
 // Property inspector: project, part, wire.
+import * as scope from './systree.js';
 import { deleteNode, deleteWire, refreshPorts, regraph, renameBus } from './ops.js';
 import { FAULT_PRESETS } from './analyzer.js';
 import { inspectorPanel } from './breadboard.js';
@@ -104,9 +105,11 @@ function projectPanel() {
     h('div', { class: 'note' }, g.path ? `File: ${g.path}` : `Unsaved. Relative paths resolve against ${g.root}`),
   );
   if (g.system) body.append(...systemTree(g.system));
-  body.append(h('h4', {}, `Signals (${Object.keys(g.signals).length})`));
+  const own = scope.signals(), names = Object.entries(g.signals).filter(([name]) => !own || own.has(name)).sort();
+  if (scope.treeOf(g).children.length) body.append(h('h4', {}, 'The machine'), scope.treeView({ ...scope.actions, again: render }));
+  body.append(h('h4', {}, own ? `Signals of ${scope.chosen().split('/').pop()} (${names.length} of ${Object.keys(g.signals).length})` : `Signals (${names.length})`));
   const table = h('table', { class: 'kv signals' }, h('tr', {}, h('td', {}, 'name'), h('td', {}, 'unit'), h('td', {}, 'initial'), h('td', {}, 'now')));
-  for (const [name, spec] of Object.entries(g.signals).sort()) {
+  for (const [name, spec] of names) {
     table.append(h('tr', {},
       h('td', { title: `${name} (${spec.domain || 'environment'})` }, name),
       h('td', {}, input(spec.unit || '', (v) => { spec.unit = v; state.dirty = true; }, 'text', { style: 'width:46px' })),
@@ -160,28 +163,12 @@ function stackPanel({ group }) {
     ...groupTools(HAND + copies[0].id));
 }
 
-// A system file (system.py): the tree of blocks it is built from. A click on an instance selects its part.
+// A system file (system.py): its tree is the machine tree below (systree.js).
 function systemTree(system) {
-  const pick = (name) => {
-    if (!findNode(name)) return toast(`${name} is not on the canvas`, true);
-    revealNode(name);
-    state.selection = { type: 'node', id: name }; emit('selection'); emit('graph-changed-soft');
-  };
-  const element = (node, depth) => {
-    const head = h('summary', { title: node.file ? `${node.block || 'block'} · ${node.file}` : '' },
-      h('b', {}, node.name), node.block ? h('span', { class: 'sys-block' }, ` ${node.block}`) : null,
-      h('span', { class: 'sys-count' }, ` ${node.total} part${node.total === 1 ? '' : 's'}`));
-    const parts = node.instances.map((name) => h('li', {},
-      h('a', { href: '#', onclick: (e) => { e.preventDefault(); pick(name); }, title: 'Select this part' }, name)));
-    return h('details', { class: 'sys-element', open: depth < 1 || undefined }, head,
-      parts.length ? h('ul', { class: 'sys-parts' }, parts) : null,
-      node.children.map((child) => element(child, depth + 1)));
-  };
   return [
     h('h4', {}, `System (${system.instances} parts, ${system.signals} signals)`),
     h('div', { class: 'note' }, 'Built from blocks. Change the block files and open the project again; Save is refused here ',
       'because it would flatten the system, while Save as writes a flat copy.'),
-    h('div', { class: 'sys-tree' }, element(system.tree, 0)),
   ];
 }
 
@@ -542,6 +529,7 @@ function wirePanel(wire) {
 
 on('selection', render);
 on('graph-loaded', render);
+on('scope', render);
 
 /** The present values in the project's signal list, while a run goes on and after it. */
 export function updateNow() {

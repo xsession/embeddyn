@@ -5,6 +5,7 @@
 //   environment  what acts from outside, over the time: points to drag, sine, step, ramp, pulse, noise
 //   source, instrument, scene   the Lab's own controls, instruments and 3-D bodies, set up, tried and named
 //   bus          a named bus, with the parts that speak on it
+//   mechanism    links and joints in space, and   system   parts and systems wired to a larger one (machinebuilder.js)
 //   version      one's own version of a ready part: other values, other firmware
 // They share one frame: a start page, then on the left what it is, in the middle its picture and its test run, on the
 // right its pins and what is wrong. The server checks, runs and saves (gui/partkinds.py); a part is <id>.part.json.
@@ -12,6 +13,7 @@ import * as body from './bodybuilder.js';
 import { askSure } from './browse.js';
 import { ELEMENTS, sketch } from './circuitsketch.js';
 import { libraryChoice } from './libraries.js';
+import * as machine from './machinebuilder.js';
 import * as panel from './panelbuilder.js';
 import { refill } from './refill.js';
 import { cameraFor, orbit, paint } from './render3d.js';
@@ -130,7 +132,7 @@ function editor(kind, d) {
       heading('what', 'What it is'),
       field('Name', h('input', { value: doc.name, oninput: (e) => { doc.name = e.target.value; if (!ed.loadedId) { doc.id = free(slug(doc.name), info.saved.map((p) => p.id)); } put('title').textContent = `${d.title}: ${doc.name}`; changed(); } })),
       field('Description', h('input', { value: doc.description || '', placeholder: 'shown in the library', oninput: (e) => { doc.description = e.target.value; changed(); } })),
-      libraryChoice(info.libraries, ed.library, (l) => { ed.library = l; ed.dirty = true; }, field), ...d.form(ed).flat(Infinity)].filter(Boolean));
+      libraryChoice(info.libraries, ed.library, (l) => { ed.library = l; ed.dirty = true; }, field), ...(d.values ? valuesForm(ed) : []), ...d.form(ed).flat(Infinity)].filter(Boolean));
   }
   function changed() { ed.dirty = true; clearTimeout(ed.timer); ed.timer = setTimeout(refresh, 250); d.moved?.(ed); }
   async function refresh() {
@@ -141,6 +143,7 @@ function editor(kind, d) {
       if (now !== ed.order || ed.doc !== doc) return;
       if (d.check) { const more = d.check(ed); found.errors.push(...more.errors.filter((t) => !found.errors.includes(t))); found.warnings.push(...more.warnings); }
       ed.checked = found;
+      if (found.setup) { clearTimeout(ed.timer); ed.timer = setTimeout(refresh, 3000); }      // something it needs is being installed
       right();
       d.told?.(ed);
       if (runs(ed) && !found.errors.length) run(); else if (d.runs) drawRun();
@@ -207,8 +210,8 @@ function editor(kind, d) {
     if (!lab.graph) return toast('Open or create a project first', true);
     if ((ed.dirty || !ed.loadedId) && !await save()) return;
     try {
-      const { addPart } = await import('./ops.js'), nodes = lab.graph.nodes || [];
-      const node = await addPart(`made_${ed.loadedId}`, nodes.length ? Math.min(...nodes.map((n) => n.x)) + 80 : 320, nodes.length ? Math.max(...nodes.map((n) => n.y)) + 160 : 80);
+      const { placePart } = await import('./place.js'), nodes = lab.graph.nodes || [];
+      const node = await placePart(`made_${ed.loadedId}`, nodes.length ? Math.min(...nodes.map((n) => n.x)) + 80 : 320, nodes.length ? Math.max(...nodes.map((n) => n.y)) + 160 : 80);
       $(id).classList.add('hidden');
       document.dispatchEvent(new CustomEvent('catalog:added', { detail: node.id }));
     } catch (error) { toast(error.message, true); }
@@ -259,7 +262,22 @@ function chart(r, names, unit, wide) {
   return h('div', { class: 'pf-chart' }, h('div', { class: 'pf-keys' }, names.map((n, k) => h('span', {}, h('i', { style: `background:${TRACE_COLORS[(k + 1) % TRACE_COLORS.length]}` }), `${n} `, values[k])), when), svg);
 }
 
-const numberInput = (o, key, ed, attrs = {}) => h('input', { type: 'number', step: 'any', value: o[key] ?? '', ...attrs, oninput: (e) => { o[key] = e.target.value === '' ? '' : Number(e.target.value); ed.changed(); } });
+/** A number; in a part with parameters (d.values) a formula over them as well. */
+const numberInput = (o, key, ed, attrs = {}) => (ed.d.values
+  ? h('input', { type: 'text', inputMode: 'decimal', value: o[key] ?? '', title: 'A number, or a formula over the parameters: mass * 9.81', ...Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'min')), oninput: (e) => { const v = e.target.value.trim(); o[key] = v === '' ? '' : Number.isFinite(Number(v)) ? Number(v) : v; ed.changed(); } })
+  : h('input', { type: 'number', step: 'any', value: o[key] ?? '', ...attrs, oninput: (e) => { o[key] = e.target.value === '' ? '' : Number(e.target.value); ed.changed(); } }));
+/** The part's own parameters: named values that its formulas use. */
+export function valuesForm(ed) {
+  const rows = ed.doc.values ??= [];
+  return [heading('behaves', 'Parameters'), rows.length ? null : h('p', { class: 'ps-soft' }, 'Name a value once and use it in any field: radius^2 * mass / 2. In a row that stands for many, i is 1, 2, 3 … and n is how many.'),
+    ...rows.map((v) => h('div', { class: 'pf-value' }, h('input', { value: v.name, 'aria-label': 'Name of the parameter', onchange: (e) => { v.name = slug(e.target.value); e.target.value = v.name; ed.changed(); } }), '=',
+      h('input', { value: v.value ?? '', 'aria-label': `${v.name}: value or formula`, oninput: (e) => { const x = e.target.value.trim(); v.value = x !== '' && Number.isFinite(Number(x)) ? Number(x) : x; ed.changed(); } }), h('input', { value: v.unit || '', placeholder: 'unit', 'aria-label': `${v.name}: unit`, oninput: (e) => { v.unit = e.target.value.trim(); ed.changed(); } }),
+      h('button', { title: 'Remove it', 'aria-label': `Remove ${v.name}`, onclick: () => { rows.splice(rows.indexOf(v), 1); ed.form(); ed.changed(); } }, '✕'))),
+    h('button', { onclick: () => { rows.push({ name: free('value', rows.map((v) => v.name)), value: 1, unit: '' }); ed.form(); ed.changed(); } }, '＋ Parameter')];
+}
+/** How many a row stands for. */
+const howMany = (o, ed) => field('How many', h('input', { value: o.count ?? '', placeholder: '1', inputMode: 'numeric', onchange: (e) => { const v = e.target.value.trim(); o.count = v === '' || v === '1' ? '' : Number.isFinite(Number(v)) ? Number(v) : v; ed.form(); ed.changed(); } }), 'The row stands for that many, called name_1, name_2 …. Joined with itself it is a chain');
+const times = (o) => (o.count ? ` ×${o.count}` : ''), first = (o) => (o.count ? `${o.name}_1` : o.name);
 const tick = (o, key, ed, text, hint, fallback = false) => h('label', { class: 'pf-tick', title: hint }, h('input', { type: 'checkbox', checked: o[key] ?? fallback, onchange: (e) => { o[key] = e.target.checked; ed.changed(); } }), text);
 
 // -- bodies and what joins them: thermal and mechanical -----------------------------------------------------------------------
@@ -279,6 +297,7 @@ function network(ed, { list, joins, end, endName, body, join, make }) {
     for (const [k, l] of links.entries()) {
       const a = doc.places[l.a] || (l.a === end ? null : undefined), b = doc.places[l.b] || (l.b === end ? null : undefined);
       if (a === undefined || b === undefined || (!a && !b)) continue;
+      if (l.a === l.b) { const g = s('g', { class: 'pf-join' }); g.append(s('path', { d: `M${a[0] - 30},${a[1] - 24}c-6,-26 66,-26 60,0`, class: 'pf-line' })); svg.append(g); continue; }
       const p = a || [b[0], H - 34], q = b || [a[0], H - 34], pair = [l.a, l.b].sort().join(), shift = (seen[pair] = (seen[pair] || 0) + 1) - 1;
       const g = s('g', { class: 'pf-join', transform: `translate(${shift * 26} ${shift && a && b ? 18 : 0})` }); g.append(...join(l, p, q));
       g.addEventListener('click', () => ed.put('left').querySelectorAll(`[data-row="${joins}"]`)[k]?.scrollIntoView({ block: 'center' }));
@@ -333,7 +352,7 @@ const label = (x, y, t, cls = 'pf-label') => { const n = s('text', { x, y, 'text
 
 const AIR = 'surroundings', EARTH = 'ground';
 const thermal = editor('thermal', {
-  title: 'Thermal part', runs: true, duration: 600, good: 'Nothing missing. Its temperatures are in the test run.',
+  title: 'Thermal part', runs: true, values: true, duration: 600, good: 'Nothing missing. Its temperatures are in the test run.',
   intro: 'What gets warm (a chip, a winding, a housing) and the ways its heat takes. Heat goes in, temperatures come out.',
   starts: [
     { name: 'Chip on a heat sink', text: 'Two bodies: junction to sink, sink to air', doc: { name: 'Chip on a heat sink', ambient: 25, test: { inputs: { chip_heat: 10 }, duration: 1200 }, bodies: [{ name: 'chip', capacity: 2, heat: true, output: true }, { name: 'sink', capacity: 80, output: true }], paths: [{ a: 'chip', b: 'sink', resistance: 1.5 }, { a: 'sink', b: AIR, resistance: 4 }] } },
@@ -344,20 +363,25 @@ const thermal = editor('thermal', {
     return [heading('what', 'Surroundings'), doc.ambient_pin ? null : field('Temperature (°C)', numberInput(doc, 'ambient', ed)), tick(doc, 'ambient_pin', { changed: () => { ed.form(); ed.changed(); } }, 'Comes in on a pin', 'The temperature around it is a signal, for example from an Environment part'),
       heading('behaves', 'Bodies'), ...doc.bodies.map((b) => h('div', { class: 'pf-item', 'data-row': 'bodies' }, rowHead(ed, 'bodies', b, nameInput(ed, b, 'paths')),
         field('Heat capacity (J/K)', numberInput(b, 'capacity', ed, { min: 0 }), 'mass × specific heat: aluminium 0.9, copper 0.39, steel 0.5 J/(g·K). Larger: slower'),
-        field('Starts at (°C)', numberInput(b, 'initial', ed, { placeholder: 'surroundings' })), h('div', { class: 'be-row' }, tick(b, 'heat', ed, 'Heat in', 'A pin for the power put into it, in W'), tick(b, 'output', ed, 'Temperature out', 'A pin with its temperature', true)))),
+        howMany(b, ed), field('Starts at (°C)', numberInput(b, 'initial', ed, { placeholder: 'surroundings' })), field('Own heat (W)', numberInput(b, 'power', ed, { placeholder: '0' }), 'Always put into it, without a pin'),
+        field('Alarm above (°C)', numberInput(b, 'alarm', ed, { placeholder: 'none' }), 'Gives a pin that is 1 when it is hotter'), h('div', { class: 'be-row' }, tick(b, 'heat', ed, 'Heat in', 'A pin for the power put into it, in W'), b.count ? tick(b, 'shared', ed, 'One pin for all', 'The power is shared out evenly') : null, tick(b, 'output', ed, 'Temperature out', 'A pin with its temperature', true)))),
       h('button', { onclick: () => { doc.bodies.push({ name: free('body', doc.bodies.map((b) => b.name)), capacity: 10, output: true }); ed.form(); ed.changed(); } }, '＋ Body'),
       heading('connects', 'Heat paths'), ...doc.paths.map((p) => h('div', { class: 'pf-item', 'data-row': 'paths' }, rowHead(ed, 'paths', p, [select(ends, p.a, (v) => { p.a = v; ed.changed(); }, { 'aria-label': 'From' }), '↔', select(ends, p.b, (v) => { p.b = v; ed.changed(); }, { 'aria-label': 'To' })]),
-        field('Resistance (K/W)', numberInput(p, 'resistance', ed, { min: 0 }), 'How much warmer one end gets for each watt: data sheets give it as RthJC, RthCH, RthHA'))),
+        field('Way', select([['resistance', 'conduction: K/W from a data sheet'], ['convection', 'surface to air or liquid'], ['radiation', 'radiation: hot surfaces'], ['flow', 'a liquid carries it, one way']], p.kind || 'resistance', (v) => { p.kind = v; if (v !== 'resistance') p.area ??= 0.1; if (v === 'convection') p.film ??= 10; if (v === 'radiation') p.emissivity ??= 0.9; if (v === 'flow') { p.rate ??= 0.05; p.specific ??= 4180; } ed.form(); ed.changed(); })),
+        ...((p.kind || 'resistance') === 'resistance' ? [field('Resistance (K/W)', numberInput(p, 'resistance', ed, { min: 0 }), 'How much warmer one end gets for each watt: data sheets give it as RthJC, RthCH, RthHA')]
+          : p.kind === 'flow' ? [field('Flow (kg/s)', numberInput(p, 'rate', ed)), field('Specific heat (J/(kg·K))', numberInput(p, 'specific', ed), 'Water 4180, oil about 2000')]
+            : [field('Area (m²)', numberInput(p, 'area', ed)), p.kind === 'convection' ? field('Film (W/(m²·K))', numberInput(p, 'film', ed), 'Still air 5 to 10, a fan 20 to 100, water 500 and more') : field('Emissivity (0 … 1)', numberInput(p, 'emissivity', ed), 'Polished metal 0.05, painted 0.9')]),
+        field('Set by a pin', h('input', { value: p.pin || '', placeholder: 'no', onchange: (e) => { p.pin = e.target.value.trim() ? slug(e.target.value) : ''; e.target.value = p.pin; ed.changed(); } }), 'A fan, a pump or a valve: the pin says how much of it, 0 to 1. Not wired it is 0'), p.a === p.b ? tick(p, 'ring', ed, 'Last to first as well', 'A ring instead of a chain') : null)),
       h('button', { onclick: () => { doc.paths.push({ a: doc.bodies[0]?.name || AIR, b: AIR, resistance: 5 }); ed.form(); ed.changed(); } }, '＋ Heat path')];
   },
   picture: (ed) => network(ed, { list: 'bodies', joins: 'paths', end: AIR, endName: () => (ed.doc.ambient_pin ? 'surroundings: from the pin ambient' : `surroundings ${short(ed.doc.ambient ?? 25)} °C`), make: (a, b) => ({ a, b, resistance: 5 }),
-    body: (b) => { const end = ed.result?.outputs[`${b.name}_temp`]?.at(-1), warm = end === undefined ? 0 : Math.max(0, Math.min(1, (end - 25) / 100)); return [s('rect', { x: -56, y: -24, width: 112, height: 48, rx: 4, class: 'pf-box', style: `fill:color-mix(in srgb, ${DOMAIN_COLORS.thermal} ${Math.round(18 + warm * 70)}%, var(--panel2))` }), label(0, -5, b.name, 'pf-name'), label(0, 13, end === undefined ? `${short(b.capacity)} J/K` : `${short(end)} °C`), ...(b.heat ? [s('path', { d: 'M-86,0H-60m-6,-5l6,5l-6,5', class: 'pf-arrow' }), label(-78, -8, 'heat')] : [])]; },
-    join: (l, p, q) => { const x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; return [s('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], class: 'pf-line' }), s('rect', { x: x - 30, y: y - 9, width: 60, height: 18, rx: 2, class: 'pf-chip' }), label(x, y + 4, `${short(l.resistance)} K/W`)]; } }),
+    body: (b) => { const end = ed.result?.outputs[`${first(b)}_temp`]?.at(-1), warm = end === undefined ? 0 : Math.max(0, Math.min(1, (end - 25) / 100)); return [s('rect', { x: -56, y: -24, width: 112, height: 48, rx: 4, class: 'pf-box', style: `fill:color-mix(in srgb, ${DOMAIN_COLORS.thermal} ${Math.round(18 + warm * 70)}%, var(--panel2))` }), label(0, -5, b.name + times(b), 'pf-name'), label(0, 13, end === undefined ? `${short(b.capacity)} J/K` : `${short(end)} °C`), ...(b.heat ? [s('path', { d: 'M-86,0H-60m-6,-5l6,5l-6,5', class: 'pf-arrow' }), label(-78, -8, 'heat')] : [])]; },
+    join: (l, p, q) => { const x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; return [s('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], class: 'pf-line' }), s('rect', { x: x - 30, y: y - 9, width: 60, height: 18, rx: 2, class: 'pf-chip' }), label(x, y + 4, { convection: 'surface', radiation: 'radiation', flow: 'flow →' }[l.kind] || `${short(l.resistance)} K/W`)]; } }),
   moved: (ed) => ed.d.picture(ed), ran: (ed) => ed.d.picture(ed),
 });
 
 const mechanical = editor('mechanical', {
-  title: 'Mechanical part', runs: true, duration: 5, good: 'Nothing missing. How it moves is in the test run.',
+  title: 'Mechanical part', runs: true, values: true, duration: 5, good: 'Nothing missing. How it moves is in the test run.',
   intro: 'Things with inertia, turning or sliding, and the shafts, belts, springs and gears between them. Torque or force goes in, position and speed come out.',
   starts: [
     { name: 'Two inertias on a shaft', text: 'A motor and its load on an elastic shaft: it can swing', doc: { name: 'Elastic drive', motion: 'rotary', test: { inputs: { motor_torque: 0.1 }, duration: 3 }, bodies: [{ name: 'motor', inertia: 0.0005, friction: 0.0005, push: true, place: true, speed: true }, { name: 'load', inertia: 0.002, friction: 0.002, place: true, speed: true }], couplings: [{ a: 'motor', b: 'load', stiffness: 5, damping: 0.002, ratio: 1 }] } },
@@ -369,15 +393,17 @@ const mechanical = editor('mechanical', {
       heading('behaves', 'Bodies'), ...doc.bodies.map((b) => h('div', { class: 'pf-item', 'data-row': 'bodies' }, rowHead(ed, 'bodies', b, nameInput(ed, b, 'couplings')),
         field(turning ? 'Inertia (kg·m²)' : 'Mass (kg)', numberInput(b, 'inertia', ed, { min: 0 }), turning ? 'A disc: ½ · mass · radius²' : null), field(`Viscous friction (${force}·s/${place})`, numberInput(b, 'friction', ed, { min: 0 }), 'Grows with the speed: oil, bearings, air'),
         field(`Dry friction (${force})`, numberInput(b, 'dry', ed, { min: 0, placeholder: '0' }), 'Always there while it moves: brushes, seals'), field(`Constant load (${force})`, numberInput(b, 'load', ed, { placeholder: '0' }), 'Pulls against the positive direction: a hanging weight'),
-        h('div', { class: 'be-row' }, tick(b, 'push', ed, turning ? 'Torque in' : 'Force in', 'A pin that drives it'), tick(b, 'place', ed, turning ? 'Angle out' : 'Position out', 'A pin with where it is', true), tick(b, 'speed', ed, 'Speed out', 'A pin with its speed', true)))),
+        howMany(b, ed), turning ? field('Weight pulls (N·m)', numberInput(b, 'weight', ed, { placeholder: '0' }), 'mass × 9.81 × distance to the axis: greatest when it is level, none when it hangs down at 0') : null,
+        field(`Lowest (${place})`, numberInput(b, 'low', ed, { placeholder: 'no stop' }), 'A buffer stops it there'), field(`Highest (${place})`, numberInput(b, 'high', ed, { placeholder: 'no stop' }), 'A buffer stops it there'),
+        h('div', { class: 'be-row' }, tick(b, 'push', ed, turning ? 'Torque in' : 'Force in', 'A pin that drives it'), b.count ? tick(b, 'shared', ed, 'One pin for all', 'Shared out evenly') : null, tick(b, 'place', ed, turning ? 'Angle out' : 'Position out', 'A pin with where it is', true), tick(b, 'speed', ed, 'Speed out', 'A pin with its speed', true)))),
       h('button', { onclick: () => { doc.bodies.push({ name: free('body', names), inertia: turning ? 0.001 : 1, place: true, speed: true }); ed.form(); ed.changed(); } }, '＋ Body'),
       heading('connects', 'Couplings'), ...doc.couplings.map((c) => h('div', { class: 'pf-item', 'data-row': 'couplings' }, rowHead(ed, 'couplings', c, [select(names, c.a, (v) => { c.a = v; ed.changed(); }, { 'aria-label': 'From' }), '↔', select([...names, EARTH], c.b, (v) => { c.b = v; ed.changed(); }, { 'aria-label': 'To' })]),
         field(`Stiffness (${force}/${place})`, numberInput(c, 'stiffness', ed, { min: 0 }), 'Large: a rigid shaft. Very large makes the run slow'), field(`Damping (${force}·s/${place})`, numberInput(c, 'damping', ed, { min: 0 }), 'Calms the swinging'),
-        field('Gear ratio', numberInput(c, 'ratio', ed), 'How many times the first turns while the second turns once'))),
+        field('Gear ratio', numberInput(c, 'ratio', ed), 'How many times the first turns while the second turns once'), field(`Play (${place})`, numberInput(c, 'play', ed, { placeholder: '0' }), 'Backlash: how far the second can move before the teeth touch'), c.a === c.b ? tick(c, 'ring', ed, 'Last to first as well', 'A ring instead of a chain') : null)),
       h('button', { onclick: () => { doc.couplings.push({ a: names[0], b: names[1] || EARTH, stiffness: turning ? 10 : 100, damping: turning ? 0.01 : 1, ratio: 1 }); ed.form(); ed.changed(); } }, '＋ Coupling')];
   },
   picture: (ed) => network(ed, { list: 'bodies', joins: 'couplings', end: EARTH, endName: () => 'ground', make: (a, b) => ({ a, b, stiffness: ed.doc.motion === 'linear' ? 100 : 10, damping: ed.doc.motion === 'linear' ? 1 : 0.01, ratio: 1 }),
-    body: (b) => { const turning = ed.doc.motion !== 'linear', arrow = turning ? 'M-86,8a14,14 0 1,1 20,0m-2,-7l2,7l-7,0' : 'M-88,0H-60m-6,-5l6,5l-6,5'; return [s('rect', { x: -56, y: -24, width: 112, height: 48, rx: turning ? 14 : 3, class: 'pf-box', style: `fill:color-mix(in srgb, ${DOMAIN_COLORS.mechanical} 40%, var(--panel2))` }), label(0, -5, b.name, 'pf-name'), label(0, 13, `${short(b.inertia)} ${turning ? 'kg·m²' : 'kg'}`), ...(b.push ? [s('path', { d: arrow, class: 'pf-arrow' })] : [])]; },
+    body: (b) => { const turning = ed.doc.motion !== 'linear', arrow = turning ? 'M-86,8a14,14 0 1,1 20,0m-2,-7l2,7l-7,0' : 'M-88,0H-60m-6,-5l6,5l-6,5'; return [s('rect', { x: -56, y: -24, width: 112, height: 48, rx: turning ? 14 : 3, class: 'pf-box', style: `fill:color-mix(in srgb, ${DOMAIN_COLORS.mechanical} 40%, var(--panel2))` }), label(0, -5, b.name + times(b), 'pf-name'), label(0, 13, `${short(b.inertia)} ${turning ? 'kg·m²' : 'kg'}`), ...(b.push ? [s('path', { d: arrow, class: 'pf-arrow' })] : [])]; },
     join: (l, p, q) => { const x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, n = 9, dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1, geared = Number(l.ratio || 1) !== 1;
       const pts = Array.from({ length: n + 1 }, (_, k) => { const f = 0.3 + 0.4 * k / n, off = k && k < n ? (k % 2 ? 7 : -7) : 0; return `${p[0] + dx * f - dy / len * off},${p[1] + dy * f + dx / len * off}`; });
       return [s('path', { d: `M${p.join(',')}L${pts.join('L')}L${q.join(',')}`, class: 'pf-line' }), s('rect', { x: x - 44, y: y + 11, width: 88, height: 17, rx: 2, class: 'pf-chip' }), label(x, y + 23, geared ? `${short(l.ratio)} : 1` : `k ${short(l.stiffness)}`)]; } }),
@@ -385,10 +411,10 @@ const mechanical = editor('mechanical', {
 });
 
 // -- environment -------------------------------------------------------------------------------------------------------------
-const SHAPES = { points: ['Points', 'drag them on the picture'], constant: ['Constant', ''], sine: ['Sine', 'day and night, waves'], step: ['Step', 'one jump'], ramp: ['Ramp', 'from one value to another'], pulse: ['Pulse', 'on and off, again and again'] };
-const SHAPE_FIELDS = { constant: [['value', 'Value', 1]], sine: [['mean', 'Mean', 0], ['amplitude', 'Amplitude', 1], ['period', 'Period (s)', 10], ['phase', 'Phase (°)', 0]], step: [['before', 'Before', 0], ['after', 'After', 1], ['at', 'At (s)', 1]], ramp: [['start', 'First value', 0], ['end', 'Last value', 1], ['from', 'Starts at (s)', 0], ['to', 'Ends at (s)', 10]], pulse: [['low', 'Low', 0], ['high', 'High', 1], ['period', 'Period (s)', 1], ['width', 'High for (s)', 0.5]], points: [] };
+const SHAPES = { points: ['Points', 'drag them on the picture'], constant: ['Constant', ''], sine: ['Sine', 'day and night, waves'], step: ['Step', 'one jump'], ramp: ['Ramp', 'from one value to another'], pulse: ['Pulse', 'on and off, again and again'], move: ['Move', 'as a drive goes: speed up, run, slow down'], formula: ['Formula', 'over t, the parameters and the inputs'] };
+const SHAPE_FIELDS = { formula: [], move: [['start', 'From', 0], ['end', 'To', 1], ['at', 'Starts at (s)', 0], ['fastest', 'Speed (per s)', 1], ['acceleration', 'Acceleration (per s²)', 5], ['repeat', 'Again after (s)', '']], constant: [['value', 'Value', 1]], sine: [['mean', 'Mean', 0], ['amplitude', 'Amplitude', 1], ['period', 'Period (s)', 10], ['phase', 'Phase (°)', 0]], step: [['before', 'Before', 0], ['after', 'After', 1], ['at', 'At (s)', 1]], ramp: [['start', 'First value', 0], ['end', 'Last value', 1], ['from', 'Starts at (s)', 0], ['to', 'Ends at (s)', 10]], pulse: [['low', 'Low', 0], ['high', 'High', 1], ['period', 'Period (s)', 1], ['width', 'High for (s)', 0.5]], points: [] };
 const environment = editor('environment', {
-  title: 'Environment', runs: true, duration: 10, good: 'Nothing missing. The run is the same every time, noise included.',
+  title: 'Environment', runs: true, values: true, duration: 10, good: 'Nothing missing. The run is the same every time, noise included.',
   intro: 'What acts on the system from outside, as a curve over the time: the weather, a load, a road, a set-point.',
   starts: [
     { name: 'Load profile', text: 'Points to drag: a torque or force over the time', doc: { name: 'Load profile', signals: [{ name: 'load', unit: 'N*m', shape: 'points', points: [[0, 0], [2, 0], [3, 1], [6, 1], [7, 0.3], [10, 0.3]] }] } },
@@ -397,10 +423,14 @@ const environment = editor('environment', {
     { name: 'Rough supply', text: 'A battery voltage with ripple and noise', doc: { name: 'Rough supply', signals: [{ name: 'supply', unit: 'V', shape: 'sine', mean: 12, amplitude: 0.4, period: 0.5, phase: 0, noise: 0.1 }] } }],
   form: (ed) => {
     const { doc } = ed;
-    return [heading('behaves', 'Signals'), ...doc.signals.map((g, k) => h('div', { class: `pf-item${(ed.at || 0) === k ? ' sel' : ''}`, 'data-row': 'signals', onfocusin: () => { if (ed.at !== k) { ed.at = k; ed.put('left').querySelectorAll('[data-row]').forEach((r, i) => r.classList.toggle('sel', i === k)); ed.d.picture(ed); } } },
+    doc.inputs ??= [];
+    return [heading('connects', 'Inputs'), h('p', { class: 'ps-soft' }, doc.inputs.length ? null : 'Pins that its formulas can use: a speed, a start button.'), ...doc.inputs.map((p) => h('div', { class: 'pf-value' }, h('input', { value: p.name, 'aria-label': 'Name of the input', onchange: (e) => { const to = slug(e.target.value); keepInput(ed, p.name, to); p.name = to; e.target.value = to; ed.changed(); } }), h('input', { value: p.unit || '', placeholder: 'unit', 'aria-label': 'Unit', oninput: (e) => { p.unit = e.target.value.trim(); ed.changed(); } }), h('button', { title: 'Remove it', 'aria-label': `Remove ${p.name}`, onclick: () => { doc.inputs.splice(doc.inputs.indexOf(p), 1); ed.form(); ed.changed(); } }, '✕'))),
+      h('button', { onclick: () => { doc.inputs.push({ name: free('input', doc.inputs.map((p) => p.name)), unit: '' }); ed.form(); ed.changed(); } }, '＋ Input'),
+      heading('behaves', 'Signals'), ...doc.signals.map((g, k) => h('div', { class: `pf-item${(ed.at || 0) === k ? ' sel' : ''}`, 'data-row': 'signals', onfocusin: () => { if (ed.at !== k) { ed.at = k; ed.put('left').querySelectorAll('[data-row]').forEach((r, i) => r.classList.toggle('sel', i === k)); ed.d.picture(ed); } } },
       rowHead(ed, 'signals', g, h('input', { value: g.name, 'aria-label': 'Name', onchange: (e) => { g.name = slug(e.target.value); e.target.value = g.name; ed.changed(); ed.d.picture(ed); } })),
       field('Unit', h('input', { value: g.unit || '', list: 'pf-units', oninput: (e) => { g.unit = e.target.value.trim(); ed.changed(); } })),
       field('Shape', select(Object.entries(SHAPES).map(([v, [t, about]]) => [v, about ? `${t}: ${about}` : t]), g.shape, (v) => { g.shape = v; if (v === 'points') g.points ??= [[0, 0], [5, 1], [10, 0]]; for (const [key, , start] of SHAPE_FIELDS[v]) g[key] ??= start; ed.at = k; ed.form(); ed.d.picture(ed); ed.changed(); })),
+      howMany(g, ed), g.shape === 'formula' ? field('Formula', h('input', { value: g.formula || '', placeholder: '20 * sin(2*pi*t)', title: 'sin, cos, sqrt, exp, min, max, clamp(x, low, high), step(x), fmod(t, 2); in a row for many: i and n', oninput: (e) => { g.formula = e.target.value; ed.changed(); } })) : null,
       SHAPE_FIELDS[g.shape].map(([key, text]) => field(text, numberInput(g, key, ed))), g.shape === 'points' ? field('Again after (s)', numberInput(g, 'repeat', ed, { min: 0, placeholder: 'does not repeat' })) : null,
       field('Noise', numberInput(g, 'noise', ed, { min: 0, placeholder: '0' }), 'How far it strays, up and down. The same in every run'))),
     h('button', { onclick: () => { doc.signals.push({ name: free('signal', doc.signals.map((g) => g.name)), unit: '', shape: 'points', points: [[0, 0], [5, 1], [10, 0]] }); ed.at = doc.signals.length - 1; ed.form(); ed.d.picture(ed); ed.changed(); } }, '＋ Signal'),
@@ -449,7 +479,7 @@ const SNIPPETS = [
   ['Resistor, capacitor', 'R1 in out 1k\nC1 out 0 100n\n'], ['Diode with its model', 'D1 a k DMOD\n.model DMOD D(IS=2.5n N=1.75 RS=0.5)\n'], ['MOSFET', 'M1 d g s s NFET W=1 L=1u\n.model NFET NMOS(LEVEL=1 VTO=2 KP=20u)\n'],
   ['Behavioural source', 'B1 out 0 V=limit(10*V(in), 0, 5)\n'], ['Switch', 'S1 a b ctl 0 SWMOD\n.model SWMOD SW(VT=2.5 VH=0.1 RON=0.05 ROFF=10meg)\n'], ['Subcircuit', '.subckt divider in out gnd\nR1 in out 10k\nR2 out gnd 10k\n.ends\nX1 a b 0 divider\n'], ['Current sense', 'Vsense a b 0\n']];
 const electrical = editor('electrical', {
-  kind: 'electrical', title: 'Electrical part', runs: true, duration: 0.01, good: 'Nothing missing. ngspice runs it with the rest of the project.',
+  kind: 'electrical', title: 'Electrical part', runs: true, values: true, duration: 0.01, good: 'Nothing missing. ngspice runs it with the rest of the project.',
   intro: 'A circuit as one part: draw it, or write it as a SPICE script. What you mark as input and output become its pins.',
   starts: [
     { name: 'RC low-pass', text: 'A filter: resistor, capacitor, one input, one output', doc: { name: 'RC low-pass', mode: 'drawing', test: { inputs: { vin: 5 }, duration: 0.01 }, drawing: { parts: [P('IN1', 'in_v', 0, 0, { name: 'vin' }), P('R1', 'resistor', 60, 0, { value: '1k' }), P('C1', 'capacitor', 130, 40, { value: '1u', turn: 1 }), P('GND1', 'ground', 130, 90), P('OUT1', 'out_v', 180, 0, { name: 'vout', value: 'mean' })], links: [['IN1|pin', 'R1|1'], ['R1|2', 'C1|1'], ['C1|2', 'GND1|gnd'], ['R1|2', 'OUT1|pin']] } } },
@@ -688,7 +718,12 @@ const takenOver = (p) => p.id.startsWith('devboard_') && !p.board_file && p.temp
 const boardFrom = async (part) => { const { openBoardEditor } = await import('./boardbuilder.js'); return openBoardEditor('', { from: part.id }); };
 function versionOf(part, values = {}, firmware = '') { return { name: `My ${part.name}`, base: part.id, values: { ...values }, firmware, test: { inputs: driven(part), duration: Math.min(1, Number(((part.template?.options?.max_step || 1e-4) * 20000).toPrecision(2))) } }; }
 
-export const EDITORS = { electrical, thermal, mechanical, environment, source, instrument, scene, bus, version };
+machine.use({ h, field, heading, select, slug, free, short, numberInput, howMany, keepInput });
+const machineStarts = (kind) => () => (info.starts?.[kind] || []);
+const mechanism = editor('mechanism', { ...machine.mechanism, starts: machineStarts('mechanism') });
+const system = editor('system', { ...machine.system, starts: machineStarts('system') });
+
+export const EDITORS = { mechanism, system, electrical, thermal, mechanical, environment, source, instrument, scene, bus, version };
 
 /** What opens to change a library part, or null when it has nothing of its own to change. The ready part itself stays. */
 export function changer(part) {

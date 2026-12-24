@@ -4,7 +4,9 @@
 // Selection: a click selects one part, wire or group; Shift/Ctrl+click adds or removes; dragging on the empty sheet
 // draws a selection box (left to right: what is wholly inside, right to left: what it touches). The middle or right
 // button, or Alt+drag, pans. Ctrl+G makes a group of the selection, Ctrl+Shift+G takes a hand-made group apart.
-import { connect, deleteNode, deleteWire, addPart } from './ops.js';
+import * as scope from './systree.js';
+import { connect, deleteNode, deleteWire } from './ops.js';
+import { placePart } from './place.js';
 import { drawLegend } from './legend.js';
 import { batch, emit, findNode, findPort, formatValue, GLYPHS, markDirty, nodeColor, on, stepBack, signalUnit, signalValue, state } from './store.js';
 import { Tracks, hitsBox, routeAround } from './autoroute.js';
@@ -413,14 +415,31 @@ export function render() {
   for (const node of graph.nodes) if (!hiddenIn.has(node.id)) drawNode(node, connected);
   for (const box of collapsedBox.values()) drawGroupBox(box, connected);
   drawWires(wires);
+  setAside();
   updateValues();
 }
+
+/** One subsystem is looked at alone (systree.js): the rest of the drawing steps back. */
+function setAside() {
+  const own = scope.parts();
+  if (!own) return;
+  const groups = new Map(clusters.groups.map((g) => [g.id, g.members]));
+  for (const g of root.querySelectorAll('.sch-node, .sch-frame')) { const members = g.dataset.node ? [g.dataset.node] : groups.get(g.dataset.group) || []; g.classList.toggle('away', !members.some((id) => own.has(id))); }
+}
+on('scope', () => {
+  const own = scope.parts();
+  if (!state.graph) return;
+  if (own) for (const group of computeGroups(state.graph).groups) if (!group.stack && isCollapsed(state.graph, group) && group.members.some((id) => own.has(id))) setCollapsed(state.graph, group.id, false);
+  render();
+  requestAnimationFrame(fit);
+});
 
 // Wires as drawn: an end inside a collapsed group moves to that group's pin; wires inside one disappear, and the
 // same pin-to-pin connection is drawn once.
 function visibleWires(graph) {
-  const result = new Map();
+  const result = new Map(), own = scope.parts();
   for (const wire of graph.wires) {
+    if (own && !own.has(wire.source.node) && !own.has(wire.target.node)) continue;      // nothing to do with the subsystem that is looked at
     const boxA = hiddenIn.get(wire.source.node), boxB = hiddenIn.get(wire.target.node);
     if (boxA && boxA === boxB) continue;
     const a = boxA ? { node: boxA, port: groupPort(boxA.group, 'out', wire) } : { node: findNode(wire.source.node), port: wire.source.port };
@@ -488,7 +507,7 @@ function drawGroupBox(box, connected) {
   const { width, height } = nodeSize(box);
   const group = box.group;
   note(box, 'group', group.id);
-  const g = el('g', { class: 'sch-node sch-group' + (isSelected('group', group.id) ? ' selected' : ''), transform: `translate(${box.x},${box.y})` }, nodeLayer);
+  const g = el('g', { 'data-group': group.id, class: 'sch-node sch-group' + (isSelected('group', group.id) ? ' selected' : ''), transform: `translate(${box.x},${box.y})` }, nodeLayer);
   el('rect', { class: 'stack', x: 5, y: 5, width, height, rx: 5 }, g);           // a stack: there is more inside
   el('rect', { class: 'body', x: 0, y: 0, width, height, rx: 5 }, g);
   el('rect', { class: 'head', x: 0.7, y: 0.7, width: width - 1.4, height: HEAD - 6, rx: 4 }, g);
@@ -520,7 +539,7 @@ function drawFrame(group) {
   const x = b.x0 - FRAME_PAD, y = b.y0 - FRAME_PAD - FRAME_HEAD;
   const width = b.x1 - b.x0 + 2 * FRAME_PAD, height = b.y1 - b.y0 + 2 * FRAME_PAD + FRAME_HEAD;
   drawn.push({ x0: x, y0: y, x1: x + width, y1: y + height, kind: 'frame', id: group.id });
-  const g = el('g', { class: 'sch-frame' + (isSelected('group', group.id) ? ' selected' : '') + (group.hand ? ' hand' : ''), transform: `translate(${x},${y})` }, frameLayer);
+  const g = el('g', { 'data-group': group.id, class: 'sch-frame' + (isSelected('group', group.id) ? ' selected' : '') + (group.hand ? ' hand' : ''), transform: `translate(${x},${y})` }, frameLayer);
   el('rect', { class: 'frame', x: 0, y: 0, width, height, rx: 8 }, g);
   const text = `▾ ${group.label}${group.block ? ' · ' + group.block : ''} · ${group.members.length} parts`;
   const tab = el('g', { class: 'tab' }, g);
@@ -961,13 +980,14 @@ svg.addEventListener('drop', async (e) => {
   const partId = e.dataTransfer.getData('text/x-embeddyn-part');
   if (!partId || !state.graph) return;
   const p = toWorld(e);
-  try { await addPart(partId, p.x - 80, p.y - 20); emit('selection'); } catch (error) { emit('error', error); }
+  try { await placePart(partId, p.x - 80, p.y - 20); emit('selection'); } catch (error) { emit('error', error); }
 });
 
 export function fit() {
   if (!state.graph?.nodes.length || !drawn.length) { view.x = 20; view.y = 20; view.scale = 1; return applyView(); }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const b of drawn) {
+  const own = scope.parts(), mine = own ? drawn.filter((b) => own.has(b.id)) : [];
+  for (const b of mine.length ? mine : drawn) {
     x0 = Math.min(x0, b.x0 - 60); y0 = Math.min(y0, b.y0 - 20); x1 = Math.max(x1, b.x1 + 90); y1 = Math.max(y1, b.y1 + 20);
   }
   const rect = svg.getBoundingClientRect();

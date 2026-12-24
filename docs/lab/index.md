@@ -50,6 +50,7 @@ Builder), **FW** (Pins, States, UI, LEDs, Control, Firmware RE), **RUN** (Emulat
 | see every tab with what it is for | the grid button at the foot of the bar, or ++ctrl+shift+k++ |
 | have only the tabs of today's work in the bar | in that window, choose a kind of work (**Firmware**, **FPGA**, **Electronics**, …) or untick **in bar** on single tabs. A tab taken out is still there: it opens from that window and from the search |
 | find a function without knowing its tab | **Search** in the toolbar, or ++ctrl+k++. It looks at the buttons, tabs and fields of every workspace by their names and explanations, at the pages of the test bench, and at the documentation. Choosing a function opens its tab and marks it; it is not pressed for you |
+| find a part of a large machine, or look at one subsystem alone | **⌂ Whole machine** in the status bar, see [Build a whole machine](builder.md#one-subsystem-alone) |
 | read the documentation without leaving the Lab | **Help** in the toolbar. ++f1++ opens the page of the tab you are in |
 | put a tab on another screen | open it in a window of its own, see below |
 

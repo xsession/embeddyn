@@ -1,6 +1,7 @@
 // embeddyn Lab: the design rule check (embeddyn/mechatronics/drc): the DRC page of the dock with what was found, the rule
 // editor and the placement of boards and bodies in their enclosure. Settings live in the project (metadata.drc and
 // metadata.physical), so they are saved, undone and shared with it.
+import * as scope from './systree.js';
 import { api, emit, markDirty, on, showModal, state, toast, windowView } from './store.js';
 import { askFields, askSure, askText } from './browse.js';
 import { open as openMenu } from './contextmenu.js';
@@ -145,8 +146,8 @@ function render() {
   badge.textContent = problem ? '!' : String(bad);
   badge.classList.toggle('hidden', !bad && !problem);
   badge.classList.toggle('warn', !problem && !result?.counts.error);
-  const kind = (f) => f.waived !== undefined ? 'waived' : f.severity, words = look.text.toLowerCase();
-  const rows = (result?.findings || []).filter((f) => shown[kind(f)] && (!look.nodes || [f.node, f.part, f.other].some((id) => look.nodes.includes(id))) && (!words || `${f.text} ${f.rule} ${f.title}`.toLowerCase().includes(words)));
+  const kind = (f) => f.waived !== undefined ? 'waived' : f.severity, words = look.text.toLowerCase(), own = scope.parts(), mine = (f) => !own || [f.node, f.part, f.other].some((id) => own.has(id));
+  const rows = (result?.findings || []).filter((f) => shown[kind(f)] && mine(f) && (!look.nodes || [f.node, f.part, f.other].some((id) => look.nodes.includes(id))) && (!words || `${f.text} ${f.rule} ${f.title}`.toLowerCase().includes(words)));
   const typing = document.activeElement?.id === 'drc-find' ? document.activeElement.selectionStart : null, top = page.scrollTop;
   const list = rows.map((f) => h('tr', { class: kind(f), ondblclick: () => show(f), oncontextmenu: (e) => menu(e, f) },
     h('td', {}, h('span', { class: `drc-level ${kind(f)}` }, kind(f))),
@@ -163,6 +164,7 @@ function render() {
     ...['error', 'warning', 'info', 'waived'].map((k) => h('button', { class: `drc-chip ${k}${shown[k] ? ' on' : ''}`, 'aria-pressed': String(shown[k]), onclick: () => { shown[k] = !shown[k]; render(); } }, `${result?.counts[k] ?? 0} ${k}`)),
     h('input', { id: 'drc-find', type: 'search', placeholder: 'Find…', value: look.text, oninput: (e) => { look.text = e.target.value; render(); } }),
     look.nodes ? h('button', { onclick: () => { look.nodes = null; render(); }, title: 'Show all again' }, `${look.nodes.join(', ')} ✕`) : '',
+    own ? h('button', { onclick: () => scope.choose(''), title: 'Only what concerns this subsystem. Click: the whole machine' }, `${scope.chosen().split('/').pop()}: ${(result?.findings || []).filter(mine).length} of ${(result?.findings || []).length} ✕`) : '',
     stale ? h('span', { class: 'small drc-stale' }, 'the project changed since') : '',
     h('span', { class: 'spacer' }),
     h('button', { onclick: () => editRules(), title: 'Severities, limits and rules of your own' }, 'Rules…'),

@@ -16,10 +16,12 @@ Choose by what you have in hand. The rail on the left says the same.
 | You… | Editor | What it makes |
 |---|---|---|
 | have its circuit | **Electrical** | a circuit, **drawn** or as a **SPICE script**, run by ngspice |
+| build a whole machine | **System** | many parts as one: a robot, a scanner, a test bench. See [Build a whole machine](#build-a-whole-machine) |
+| have links and joints that move in space | **Mechanism** | a robot, a gantry, a table: weight, drives, contact with the floor, and its 3-D body. See [The mechanism editor](#the-mechanism-editor) |
 | know what it weighs | **Mechanical** | inertias or masses on shafts, springs, dampers and gears |
 | have its datasheet | **Actuator** | a servo, motor, stepper, linear actuator or solenoid |
 | see something get warm | **Thermal** | bodies with a heat capacity, and the ways their heat takes |
-| know what acts from outside | **Environment** | signals over the time: points to drag, sine, step, ramp, pulse, noise |
+| know what acts from outside | **Environment** | signals over the time: points to drag, sine, step, ramp, pulse, noise, a smooth move, or a formula that may use inputs |
 | know how it behaves | **Equation part** | inputs, parameters, states and outputs as equations |
 | want a ready part with other values | **Your version** | this motor with that resistance, this board with that firmware |
 | have a board, a screen, a firmware file | **Board**, **Display module**, **Emulation** | hardware that runs firmware, or belongs to it |
@@ -57,6 +59,87 @@ record. Their file is chosen in the panel on the right.
   red thermal, green environment, as in the drawing's own legend.
 - A **bar beside a heading** is what the fields are about, the same in every editor: what it is, how it connects, how
   it behaves, how it looks, is it right.
+
+## Build a whole machine
+
+A humanoid, a robot cat or a CT scanner has too many parts to place and wire one by one. In **Add component › System** a
+machine is made from **members**, and what is the same is written once.
+
+1. Choose **System** and a start: **Humanoid robot**, **Robot cat**, **CT scanner twin**, **Power unit**, or **My system** for an
+   empty one.
+2. **Members**: each is a part of the library or another system. **How many** makes it many: `leg` × 4 gives `leg_1` to `leg_4`.
+   **Set a value…** gives a member its own values, also as a formula: `400*size`, or `i*90` for the i-th of many.
+3. **Wires**: drag from the dot of one box to another to join the pins of the same name. A wire drawn in the picture stands on the
+   left too; a click on it shows you where. By hand:
+
+| Write | It joins |
+|---|---|
+| `motor.speed` → `control.speed` | one pin to one pin |
+| `motion.*` → `robot.*_target` | every pin of `motion` to the pin of `robot` with that name and `_target` behind it |
+| `knob.value` → `zone.heat` | with 3 zones: one to each of them |
+| `servo_{i}.angle` → `body.joint_{i}` | the i-th to the i-th |
+
+4. **Pins** are what the system shows when it is itself a member of a larger one. A leg is a system of joints, a robot a system of
+   legs.
+5. **Add to the schematic** places all of it at once, wired, with a group for each subsystem. Units that differ (mm to m, °C
+   to K) are converted on the way.
+
+An input that is fed twice, a pin that is not there, a unit that does not fit: **Checks** on the right names it before anything is
+placed. The parts a machine brings along stand in the library under **Parts of** *its name*.
+
+What the starts do, and what they do not:
+
+| Start | What it shows |
+|---|---|
+| **Humanoid robot** | 1.6 m, 45 kg, 18 drives on a free body. It balances while it squats and waves; the drives draw on a battery and get warm. It does **not** walk |
+| **Robot cat** | 13 driven joints. It trots, and turns to the heading of a slider. It walks backwards at half speed at most |
+| **CT scanner twin** | gantry, table and scan protocol of a helical scan, and the heat of the X-ray tube computed twice: as it should be, and as "measured" on a worn tube. The **Twin monitor** sees them part and raises an alarm |
+
+### A digital twin
+
+The part **Twin monitor** compares what is measured with what the model says: `error`, its RMS, the slow `offset`, a `match` in
+percent and an `alarm` from the tolerance on. In the CT start the measured side is a second model. For a real machine put a
+**CSV replay** or a signal of the test bench in its place.
+
+### One subsystem alone
+
+**⌂ Whole machine** in the status bar opens the machine tree: machine, subsystems, parts, with a search, the marks of the design rule
+check and a red dot where an alarm pin is on. A click on a subsystem shows it alone: the schematic steps back around it, and the 3-D
+view, the instruments, the design rule check, the LED chains, the list of signals, **Metrics** and **Runs** keep to it. A click on a part shows it. A group
+made by hand (**Group**) is a subsystem too, and so is a block of a system file.
+
+From the command line:
+
+```bash
+embeddyn mechatronics machine list
+embeddyn mechatronics machine new "CT scanner twin" ct.yaml --set patient=120
+embeddyn mechatronics machine tree ct.yaml
+embeddyn mechatronics run ct.yaml
+```
+
+## Parameters and formulas
+
+**Mechanical**, **Thermal**, **Environment**, **Electrical**, **Mechanism** and **System** have **Parameters**: name a value once and write it in any
+number field, alone or in a formula (`radius^2 * mass / 2`). When the part is placed, its parameters are in the panel on the right,
+and in a system each member can get others. In a row that stands for many, `i` is 1, 2, 3 … and `n` is how many.
+
+| Editor | Also |
+|---|---|
+| **Thermal** | heat takes its way by conduction, convection, radiation or a flow (a pump, a fan); a way can be set by a pin; a body can have heat of its own and an alarm temperature |
+| **Mechanical** | play in a joint, end stops, weight |
+| **Electrical** | battery, transformer and a load that takes constant power; `{parameter}` in a value and in a SPICE script |
+
+## The mechanism editor
+
+A mechanism is a tree of **links**. Each hangs on another by a joint: fixed, a hinge, a slide, or free in space. Its **parts**
+(boxes, cylinders, balls) give it its weight and its looks. [MuJoCo](../reference/mujoco.md) works out the motion, with contact and
+friction on the floor; the Lab installs it the first time you need it.
+
+- x is forward, y is up, z is to the right; mm, kg and degrees.
+- A **drive** turns a joint to a position, to a speed or with a torque; it has a strength. Its input pin is `knee_target`, its
+  outputs `knee_angle` and, if you ask for them, `knee_speed` and `knee_load`.
+- The picture plays the **test run** with the values you give its pins on the right. A click on the machine chooses the link.
+- On the schematic it comes with its 3-D body, which follows it. In the 3-D view **Follow** keeps a machine that walks in sight.
 
 ## The 3-D body editor
 

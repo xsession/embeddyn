@@ -160,3 +160,38 @@ def test_it_can_be_switched_off(monkeypatch):
     monkeypatch.setenv("EMBEDDYN_RUNS_DIR", "off")
     assert RunHistory().place is None and RunHistory().listing()["runs"] == []
     assert os.environ["EMBEDDYN_RUNS_DIR"] == "off"
+
+
+def test_a_run_knows_its_subsystems(tmp_path):
+    history = RunHistory(tmp_path)
+
+    def in_groups(graph, load=0.02):
+        ids = [n["id"] for n in graph["nodes"]]
+        graph["view"] = {"groups": [{"id": "g1", "label": "hand", "path": "arm/hand", "members": ["load"]},
+                                    {"id": "g2", "label": "rest", "path": "arm", "members": [i for i in ids if i != "load"]}]}
+        graph["signals"]["load.value"]["initial"] = load
+        graph["extra"]["metrics"] = {"push": {"type": "stats", "signal": "load.value"}}
+    first, second = run(history, in_groups), run(history, lambda g: (in_groups(g, 0.05), g.update(step_seconds=g["step_seconds"] * 2)))
+    result = history.compare(first.id, second.id)
+    signals = {s["name"]: s["where"] for s in result["signals"]}
+    assert signals["load.value"][0] == "arm/hand" and "arm" in signals["load.value"]          # made in the hand, taken by the rest
+    assert all(at and at[0] in ("arm", "arm/hand") for at in signals.values())
+    changed = {c["what"]: c["where"] for c in result["project"]}
+    assert changed["signals.load.value.initial"][0] == "arm/hand" and changed["step_seconds"] is None
+    assert {m["name"]: m["where"][0] for m in result["metrics"]}["push.peak"] == "arm/hand"
+    # a metric written after the runs is worked out for both
+    late = {"late": {"type": "stats", "signal": "load.value"}, "broken": {"type": "stats", "signal": "nowhere"}}
+    names = {m["name"]: m for m in history.compare(first.id, second.id, late)["metrics"]}
+    assert names["late.mean"]["a"] is not None and names["late.mean"]["where"][0] == "arm/hand" and not any(n.startswith("broken") for n in names)
+    found = history.evaluate(first.id, late)
+    assert found["late"]["figures"]["peak"] == first.metrics["push.peak"] and "nowhere" in found["broken"]["error"]
+
+
+def test_a_run_of_an_older_lab_says_that_it_does_not_know(tmp_path):
+    history = RunHistory(tmp_path)
+    ids = [run(history).id for _ in range(2)]
+    for one in ids:
+        record = history.get(one)
+        record.pop("places"), record.pop("seen")
+        history._write(record)
+    assert all(s["where"] is None for s in history.compare(*ids)["signals"])

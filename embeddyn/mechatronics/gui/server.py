@@ -532,9 +532,9 @@ def make_handler(state: LabState):
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.all_saved(),
                                        "folder": str(builder.parts_dir()), "libraries": _library_list(), "domains": list(builder.DOMAINS)})
                 if url.path == "/api/partkinds":             # the specialised part editors (partkinds.py)
-                    from . import partkinds
+                    from . import machines, partkinds
                     from .parts import setup_parts
-                    return self._json({"saved": partkinds.all_saved(), "libraries": _library_list(), "bases": setup_parts(),
+                    return self._json({"saved": partkinds.all_saved(), "starts": machines.starts(), "libraries": _library_list(), "bases": setup_parts(),
                                        "folder": str(partkinds.builder.parts_dir())})
                 if url.path == "/api/boards":
                     from . import boards
@@ -1506,6 +1506,10 @@ def make_handler(state: LabState):
             from . import partkinds
             return {**partkinds.save(dict(body["doc"]), partkinds.builder.home(body.get("library"))), "parts": part_library()}
 
+        def _post_partkind_place(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import systemparts                      # a system of parts: all of them, wired
+            return systemparts.place(dict(body["graph"]), str(body["part"]), float(body.get("x") or 0), float(body.get("y") or 0))
+
         def _post_partkind_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import partkinds
             return {"deleted": partkinds.delete(str(body["id"]), partkinds.builder.home(str(body.get("library") or ""))), "parts": part_library()}
@@ -1995,7 +1999,7 @@ def make_handler(state: LabState):
         def _post_runs(self, body: dict[str, Any]) -> dict[str, Any]:
             history, do = state.history, body.get("do")
             if do == "compare":
-                return history.compare(str(body["a"]), str(body["b"]))
+                return history.compare(str(body["a"]), str(body["b"]), body["specs"] if isinstance(body.get("specs"), dict) else None)
             if do == "curves":
                 return history.curves(str(body["a"]), str(body["b"]), str(body["signal"]))
             if do == "rows":
@@ -2005,6 +2009,17 @@ def make_handler(state: LabState):
             if do == "delete":
                 return history.delete(str(body["id"]))
             raise ValueError(f"unknown action {do!r}")
+
+        def _post_metrics(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The metrics of a run, also ones that were written after it: {name: {figures} or {error}}."""
+            specs, run = body.get("specs"), str(body.get("run") or "")
+            if not isinstance(specs, dict):
+                raise ValueError("'specs' must be a mapping of metrics")
+            session = state.sessions.get(run)
+            if session is None:
+                return {"metrics": state.history.evaluate(run, specs)}
+            from ..metrics import evaluate
+            return {"metrics": evaluate(list(session.dict_rows), specs)}
 
         def _post_control(self, body: dict[str, Any]) -> dict[str, Any]:
             session = state.session(str(body["session"]))

@@ -5,7 +5,7 @@ import os
 import re
 import shutil
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import typer
 
@@ -1260,6 +1260,109 @@ def board_check(
     for line in result["console"]:
         typer.echo(f"  | {line}")
     raise typer.Exit(1 if failed else 0)
+
+
+machine_app = typer.Typer(name="machine", help="Whole machines: a system of parts as a project, and the tree of what is in one.", no_args_is_help=True)
+mechatronics_app.add_typer(machine_app)
+
+
+@machine_app.command("list")
+def machine_list() -> None:
+    """The machines to begin with, and the systems you saved (Add component > System)."""
+    from .gui import machines, partkinds
+    for start in machines.starts()["system"]:
+        if start["doc"]["members"]:
+            typer.echo(f"{start['doc']['name']:24} start   {start['text']}")
+    for part in partkinds.library_parts():
+        if part.get("made") == "system":
+            typer.echo(f"{part['id']:24} saved   {part.get('label') or part.get('name') or ''}")
+
+
+@machine_app.command("new")
+def machine_new(
+    system: str = typer.Argument(..., help="A name from 'machine list', or a .part.json file of a system."),
+    project_file: Path = typer.Argument(..., help="The project to write (.yaml)."),
+    values: list[str] = typer.Option([], "--set", help="A value of the system: --set mass=60. As often as needed."),
+    duration: float = typer.Option(20.0, "--duration", help="How long a run lasts [s]."),
+    step: float = typer.Option(0.004, "--step", help="The macro step [s]."),
+) -> None:
+    """Make a project of a whole machine: every part of it placed, wired and grouped."""
+    from .gui import machines, partkinds, systemparts
+    from .gui.document import raw_from_graph, to_yaml
+    if project_file.suffix not in {".yaml", ".yml"}:
+        raise typer.BadParameter("the project is a .yaml file")
+    if project_file.exists():
+        raise typer.BadParameter(f"{project_file} is there already")
+
+    def make() -> dict[str, Any]:
+        wanted, doc, part = system.strip().lower(), None, None
+        if system.endswith(".json"):
+            doc = json.loads(Path(system).expanduser().read_text(encoding="utf-8"))
+        else:
+            doc = next((s["doc"] for s in machines.starts()["system"] if s["doc"]["members"] and s["doc"]["name"].lower() == wanted), None)
+            part = next((p for p in partkinds.library_parts() if p.get("made") == "system" and wanted in (p["id"].lower(), p["id"].lower().removeprefix("user_"))), None)
+        if doc is None and part is None:
+            raise ValueError(f"there is no machine {system}: see 'machine list'")
+        given = {}
+        for text in values:
+            name, eq, value = text.partition("=")
+            if not eq:
+                raise ValueError(f"--set {text}: write name=value")
+            given[name.strip()] = float(value)
+        if given or doc is not None:
+            doc = json.loads(json.dumps(doc if doc is not None else part["system"]))
+            known = {v["name"]: v for v in doc.get("values") or []}
+            for name, value in given.items():
+                if name not in known:
+                    raise ValueError(f"{doc.get('name') or system} has no value {name}: it has {', '.join(known) or 'none'}")
+                known[name]["value"] = value
+            found = partkinds.check({"id": "machine", **doc})
+            if found["errors"]:
+                raise ValueError("; ".join(found["errors"]))
+            base = re.sub(r"[^a-z0-9]+", "_", str(doc.get("name") or "machine").lower()).strip("_") or "machine"
+            taken, k = {p["id"] for p in partkinds.library_parts()}, 1
+            while f"user_{base}{k if k > 1 else ''}" in taken:                # a machine you saved stays as it is
+                k += 1
+            part_id = partkinds.save({**doc, "id": f"{base}{k if k > 1 else ''}"})["part"]
+        else:
+            part_id = part["id"]
+        root = project_file.expanduser().resolve().parent
+        root.mkdir(parents=True, exist_ok=True)
+        graph = {"name": project_file.stem, "description": str((doc or {}).get("description") or ""), "duration_seconds": duration, "step_seconds": step,
+                 "root": str(root), "path": None, "nodes": [], "wires": [], "signals": {}, "extra": {}}
+        return systemparts.place(graph, part_id)
+
+    try:
+        made = make()
+    except (ValueError, LookupError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    project_file.write_text(to_yaml(raw_from_graph(made["graph"])), encoding="utf-8")
+    typer.echo(f"{project_file}: {len(made['graph']['nodes'])} parts, {len(made['graph']['wires'])} wires")
+    typer.echo(f"next: embeddyn mechatronics run {project_file}")
+
+
+@machine_app.command("tree")
+def machine_tree(
+    project_file: Path = typer.Argument(..., exists=True, dir_okay=False),
+    parts: bool = typer.Option(True, "--parts/--no-parts", help="Also the parts, not only the subsystems."),
+    as_json: bool = typer.Option(False, "--json", help="Print the tree as JSON."),
+) -> None:
+    """The tree of a project: machine, subsystems, parts (the same as in the Lab's status bar)."""
+    from .gui import systemparts
+    from .gui.document import load_graph
+    tree = systemparts.tree(load_graph(project_file))
+    if as_json:
+        typer.echo(json.dumps(tree, indent=2, ensure_ascii=False))
+        return
+
+    def show(at: dict[str, Any], depth: int) -> None:
+        typer.echo(f"{'  ' * depth}{at['name']}  ({len(at['all'])})")
+        for child in at["children"]:
+            show(child, depth + 1)
+        for part in at["parts"] if parts else []:
+            typer.echo(f"{'  ' * (depth + 1)}- {part}")
+    show(tree, 0)
 
 
 library_app = typer.Typer(name="library", help="Private libraries: your company's boards, parts and designs, in a repository of their own.",

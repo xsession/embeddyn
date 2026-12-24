@@ -310,10 +310,13 @@ class RunSession:
             stopped = self._stop.is_set()
             generator.close()
             generator = None
-            if project.metrics and not stopped:
-                from ..metrics import compute_metrics, parse_metric_specs
+            if project.metrics:                 # also of a run that was stopped: up to there
+                from ..metrics import evaluate
                 try:
-                    self.metrics = compute_metrics(self.dict_rows, parse_metric_specs(project.metrics))
+                    for name, found in evaluate(self.dict_rows, project.metrics).items():
+                        self.metrics.update({f"{name}.{key}": value for key, value in found.get("figures", {}).items()})
+                        if "error" in found:
+                            self.log.append(f"metric {name}: {found['error']}")
                 except Exception as error:   # noqa: BLE001 - metrics are a bonus, keep the run
                     self.log.append(f"metrics: {error}")
             self.status = "stopped" if stopped else "done"

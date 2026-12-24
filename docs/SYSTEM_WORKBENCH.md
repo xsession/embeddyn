@@ -288,6 +288,16 @@ and unblock everything after them.
   selects its part. Save refuses to overwrite a system file with its flat form. Save as writes a flat copy that
   records `metadata.compiled_from`.
 
+### Large machines in the Lab
+
+- *Systems from parts*, `embeddyn/mechatronics/gui/systemparts.py`: members, counts, wiring by patterns, systems in systems; made in
+  Add component › System and with `embeddyn mechatronics machine`. Mechanisms: `embeddyn/mechatronics/mechanism.py`.
+- *One tree*, `clusters.js` (`treeOf`) and `systemparts.tree`: groups with a `path`, and the blocks of a system file. `systree.js` holds the
+  chosen subsystem (`state.scope`). The schematic, 3-D view, instruments, design rule check, LED chains, signals, metrics and runs keep to it. A kept run has the tree it had (`runs.whereabouts`).
+- *Not on the tree yet:* Analyzer, Monitor (its sessions are emulations, not project runs); Pins, Harness, HDL,
+  Control, States, Mechanical and RF, which work on files of their own (facets, P2); boards with firmware inside the start
+  machines; one run over several computers by subsystem (P3).
+
 **Not built yet** (from the sketches above):
 
 - `board:`/`fidelity:` elements and `buses:` in system files. The detector rings are still uartnet files; that is

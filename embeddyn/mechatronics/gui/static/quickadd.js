@@ -1,5 +1,5 @@
 // Two clicks on the empty schematic: type the part, Enter puts it there; "servo *12" goes on to twelve of them.
-import { addPart } from './ops.js';
+import { placePart } from './place.js';
 import { repeatDialog } from './groups.js';
 import { setSelection } from './schematic.js';
 import { state, toast } from './store.js';
@@ -40,7 +40,7 @@ export function quickAdd(x, y, at) {
     close();
     try {
       const before = new Set(state.graph.nodes.map((n) => n.id));
-      await addPart(part.id, at.x, at.y);
+      await placePart(part.id, at.x, at.y);
       setSelection({ nodes: state.graph.nodes.filter((n) => !before.has(n.id)).map((n) => n.id), wires: [], groups: [] });
       if (many > 1) repeatDialog(many);
       document.getElementById('schematic').focus();

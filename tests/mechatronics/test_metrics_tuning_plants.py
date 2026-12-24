@@ -273,3 +273,13 @@ def test_servo_example_runs_all_four_domains():
     assert last["thermal.winding_temperature"] > 25.0
     assert last["electrical.motor_resistance"] > 2.0               # thermal feedback reached the electrical model
     assert all(runtime.activation_count[d] == 400 for d in adapters)
+
+
+def test_one_broken_metric_leaves_the_others():
+    from embeddyn.mechatronics.metrics import evaluate
+    rows = [{"time": t / 10, "x": float(t), "hole": None} for t in range(11)]
+    found = evaluate(rows, {"a.b": {"signal": "x"}, "gone": {"signal": "y"}, "late": {"signal": "x", "start": 9}, "hole": {"signal": "hole"},
+                            "kind": {"type": "odd", "signal": "x"}, "text": "x"})
+    assert found["a.b"]["figures"]["peak"] == 10 and found["a.b"]["figures"]["mean"] == 5
+    assert all(set(found[n]) == {"error"} for n in ("gone", "late", "hole", "kind", "text"))
+    assert evaluate([], {"a": {"signal": "x"}})["a"]["error"]

@@ -54,6 +54,7 @@ PORT_UNITS: dict[str, dict[str, str]] = {
 from ..motors import PORT_UNITS as _MOTOR_UNITS  # noqa: E402
 
 PORT_UNITS.update(_MOTOR_UNITS)
+PORT_UNITS["TwinMonitor"] = {"match": "%"}
 
 # Comms boards: (class, part id, name, category, icon, description, {event port: default topic}). Event
 # outputs publish on, event inputs subscribe to the topic, so boards dropped together share a bus at once.
@@ -130,6 +131,8 @@ _PLANTS = [
      "Controllers", "firmware", "chip", "Angle command (deg) to RC pulse width, a software servo controller."),
     ("embeddyn.mechatronics.gui.sources:FunctionGenerator", "function_generator", "Function generator", "Sources",
      "environment", "wave", "Sine, square, triangle, sawtooth, step, ramp, pulse or DC, computed in the simulation."),
+    ("embeddyn.mechatronics.plants:TwinMonitor", "twin_monitor", "Twin monitor", "Controllers", "firmware", "chip",
+     "Compares a measured value (a CSV replay, a sensor) with the model's: error, RMS, drift, match in % and an alarm."),
 ]
 
 _INSTRUMENTS = [
@@ -509,6 +512,15 @@ def _why_missing(part_id: str) -> str:
     return f"there is no part {part_id!r} in the library"
 
 
+def _mechanism_body(part: dict[str, Any], node_id: str, outputs: dict[str, str], root: Path) -> dict[str, Any]:
+    from . import bodymodel
+    body = instantiate_part(next(p for p in setup_parts() if p["id"] == bodymodel.PART), f"{node_id}_body", root)["node"]
+    body["settings"]["model"] = copy.deepcopy(part["body"])
+    units = {port["name"]: port["unit"] for port in part["ports"]}             # degrees and mm: the 3-D view knows them
+    body["ports"] = [{**port, "unit": units.get(port["name"], port["unit"]), "signal": outputs.get(port["name"])} for port in bodymodel.pins(part["body"])]
+    return {**body, "dx": 330, "dy": 0}
+
+
 def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, signals: dict[str, Any] | None = None) -> dict[str, Any]:
     """A schematic node for `part_id` named `node_id`, plus the signals it creates.
 
@@ -541,6 +553,8 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
     new_signals: dict[str, Any] = {}
     node: dict[str, Any] = {"id": node_id, "kind": part["kind"], "part": part_id, "label": node_id,
                             "icon": part.get("icon", "box"), "x": 0, "y": 0}
+    if part["kind"] == "system":
+        raise ValueError("a system is placed as a whole (systemparts.place)")
     if part["kind"] == "bus":
         raise ValueError("a bus is added by the Lab (its topic is its name)")
     if part["kind"] == "instance":
@@ -587,6 +601,10 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
             from ..devboards import board as devboard, instantiate as devboard_instantiate
             board_signals, companions = devboard_instantiate(devboard(part_id), node_id, spec)
             new_signals.update(board_signals)
+        if part.get("made") == "mechanism":      # it is seen in the 3-D view as well: a body that follows its pins
+            companions.append(_mechanism_body(part, node_id, options["outputs"], root))
+            from .systemparts import settle
+            settle({"signals": new_signals, "root": str(root)}, {node_id: {"spec": spec}})
         if own:
             options["made"] = own
         node["section"] = "instances"

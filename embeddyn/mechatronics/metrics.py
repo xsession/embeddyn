@@ -191,6 +191,20 @@ def compute_metrics(rows: Sequence[Mapping[str, Any]], specs: Mapping[str, Metri
     return output
 
 
+def evaluate(rows: Sequence[Mapping[str, Any]], raw: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """Each declared metric for itself: {name: {"figures": {...}} or {"error": why}}. One that cannot be worked out
+    does not take the others with it."""
+    out: dict[str, dict[str, Any]] = {}
+    for name, entry in dict(raw or {}).items():
+        try:
+            found = compute_metrics(rows, parse_metric_specs({name: entry}))
+            out[name] = {"figures": {key[len(name) + 1:]: value for key, value in found.items()}} if found else {"error": "the run has no samples"}
+        except (ValueError, TypeError, AttributeError) as error:
+            text = "a signal it needs has no value for a time" if isinstance(error, TypeError) else str(error)
+            out[name] = {"error": text.removeprefix(f"metric {name}: ")}
+    return out
+
+
 def select_metrics(metrics: Mapping[str, float | None], names: Iterable[str]) -> dict[str, float | None]:
     """Pick metrics by full name (`speed.overshoot`) or by suffix (`overshoot`) when unique."""
     selected: dict[str, float | None] = {}

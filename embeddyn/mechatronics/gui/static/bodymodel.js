@@ -247,10 +247,13 @@ export const placed = (s, frame) => ({ rot: times(frame.rot, s.rot), at: on(fram
 export const moved = (frame, p) => on(frame.rot, p).map((c, i) => c + frame.move[i]);
 export const direction = (frame, d) => on(frame.rot, d);
 
-/** The box around the whole body at rest: {low, high} in millimetres. */
-export function extent(solved) {
+/** The box around the whole body: {low, high} in millimetres; at rest, or as its joints stand in `at` (see frames). */
+export function extent(solved, at = null) {
   const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
-  for (const s of solved.solids) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], s.at[k] + s.low[k]); high[k] = Math.max(high[k], s.at[k] + s.high[k]); }
+  if (at) for (const s of solved.solids) for (let c = 0; c < 8; c++) {
+    const p = moved(at[s.rides] || at[''], [0, 1, 2].map((k) => s.at[k] + ((c >> k) & 1 ? s.high : s.low)[k]));
+    for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], p[k]); high[k] = Math.max(high[k], p[k]); }
+  } else for (const s of solved.solids) for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], s.at[k] + s.low[k]); high[k] = Math.max(high[k], s.at[k] + s.high[k]); }
   return solved.solids.length ? { low, high } : { low: [-50, 0, -50], high: [50, 100, 50] };
 }
 

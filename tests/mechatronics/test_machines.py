@@ -1,0 +1,227 @@
+"""Whole machines: systems of parts (gui/systemparts.py), the ones to begin with (gui/machines.py), the machine tree, the twin monitor."""
+from __future__ import annotations
+
+import copy
+import json
+import math
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from embeddyn.mechatronics import plants
+from embeddyn.mechatronics.gui import machines, partkinds, systemparts
+from embeddyn.mechatronics.gui.document import project_from_graph, wiring_issues
+
+NODE = shutil.which("node") or shutil.which("node", path=os.path.expanduser("~/tools/node/bin"))
+STATIC = Path(systemparts.__file__).with_name("static")
+
+
+@pytest.fixture(autouse=True)
+def folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("EMBEDDYN_PARTS_DIR", str(tmp_path / "parts"))
+    monkeypatch.setenv("EMBEDDYN_LOCAL_DATA_DIR", str(tmp_path / "data"))
+    return tmp_path
+
+
+def body(name="Heater", **more):
+    return {"kind": "thermal", "name": name, "ambient": 20, "values": [{"name": "mass", "value": 100, "unit": "J/K"}],
+            "bodies": [{"name": "block", "capacity": "mass", "heat": True, "output": True}], "paths": [{"a": "block", "b": "surroundings", "resistance": 2}],
+            "test": {"inputs": {"block_heat": 10}, "duration": 5}, **more}
+
+
+def system(members, wires=(), **more):
+    return {"kind": "system", "name": "Box", "values": [], "members": members, "wires": [dict(zip("ab", w)) for w in wires], "pins": [], **more}
+
+
+def project(tmp_path, seconds=1.0, step=0.01):
+    return {"name": "t", "duration_seconds": seconds, "step_seconds": step, "root": str(tmp_path), "path": None, "nodes": [], "wires": [], "signals": {}, "extra": {}}
+
+
+def placed(doc, tmp_path, **kw):
+    made = partkinds.save({**doc, "id": doc.get("id", "box")})
+    return systemparts.place(project(tmp_path, **kw), made["part"])
+
+
+def run(graph):
+    from embeddyn.mechatronics.factory import build_adapters
+    from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
+    p = project_from_graph(graph)
+    return CoSimulationOrchestrator(p, build_adapters(p)).run()
+
+
+# -- systems ------------------------------------------------------------------------------------------------------------
+def test_many_of_one_part_with_values_and_patterns(tmp_path):
+    doc = system([{"name": "zone", "doc": body(), "count": 3, "set": {"mass": "100*i"}}, {"name": "power", "part": "slider", "set": {"value": 5}}], [("power.value", "zone.block_heat")])
+    out = placed(doc, tmp_path)
+    names = [n["id"] for n in out["graph"]["nodes"]]
+    assert names == ["box_zone_1", "box_zone_2", "box_zone_3", "box_power"]
+    assert [w["target"]["node"] for w in out["graph"]["wires"]] == names[:3]
+    rows = run(out["graph"])
+    rise = [rows[-1][f"box_zone_{i}.block_temp"] - 20 for i in (1, 2, 3)]
+    assert rise[0] > rise[1] > rise[2] > 0
+    assert rise[0] == pytest.approx(10 * (1 - math.exp(-1 / 200)), rel=0.03)      # 5 W, 2 K/W, 100 J/K
+
+
+def test_what_is_wired_wrongly_is_said():
+    found = partkinds.check(system([{"name": "a", "part": "slider"}, {"name": "b", "part": "slider"}, {"name": "z", "doc": body()}], [("a.value", "z.block_heat"), ("b.value", "z.block_heat")], id="x"))
+    assert any("fed twice" in e for e in found["errors"])
+    assert partkinds.check(system([{"name": "z", "doc": body()}], [("nobody.value", "z.block_heat")], id="x"))["errors"]
+    assert partkinds.check(system([{"name": "z", "doc": body()}, {"name": "z", "doc": body()}], id="x"))["errors"]
+
+
+def test_a_system_in_a_system_becomes_a_branch_of_the_tree(tmp_path):
+    inner = system([{"name": "heater", "doc": body()}], name="Zone", pins=[{"name": "power", "to": "heater.block_heat"}])
+    out = placed(system([{"name": "left", "doc": inner}, {"name": "right", "doc": inner}, {"name": "knob", "part": "slider"}], [("knob.value", "left.power"), ("knob.value", "right.power")]), tmp_path)
+    tree = systemparts.tree(out["graph"])
+    assert [c["path"] for c in tree["children"]] == ["box"]
+    top = tree["children"][0]
+    assert {c["path"]: c["parts"] for c in top["children"]} == {"box/left": ["box_left_heater"], "box/right": ["box_right_heater"]}
+    assert top["parts"] == ["box_knob"] and len(tree["all"]) == 3
+
+
+def test_a_wire_between_units_converts(tmp_path):
+    assert systemparts.conversion("mm", "m") == pytest.approx((0.001, 0))
+    gain, offset = systemparts.conversion("degC", "K")
+    assert gain * 20 + offset == pytest.approx(293.15)
+    assert systemparts.conversion("mm", "V") is None
+
+
+def test_the_same_system_twice_does_not_mix(tmp_path):
+    doc = system([{"name": "z", "doc": body()}, {"name": "knob", "part": "slider"}], [("knob.value", "z.block_heat")])
+    part = partkinds.save({**doc, "id": "box"})["part"]
+    one = systemparts.place(project(tmp_path), part)
+    two = systemparts.place(one["graph"], part)
+    ids = [n["id"] for n in two["graph"]["nodes"]]
+    assert len(set(ids)) == 4 and two["name"] != one["name"]
+    assert {c["name"] for c in systemparts.tree(two["graph"])["children"]} == {one["name"], two["name"]}
+    assert len({w["id"] for w in two["graph"]["wires"]}) == 2
+
+
+def test_other_values_are_a_file_of_their_own_and_follow_the_part(tmp_path):
+    out = placed(system([{"name": "z", "doc": body(), "set": {"mass": 50}}]), tmp_path)
+    model = out["graph"]["nodes"][0]["spec"]["model"]
+    file = Path(model.split(".py:")[0] + ".py")
+    file = file if file.is_absolute() else tmp_path / file
+    before = file.read_text()
+    changed = json.loads(next((tmp_path / "parts").glob("*z*.part.json")).read_text())
+    changed["paths"][0]["resistance"] = 4
+    partkinds.save(changed)
+    assert file.read_text() != before
+
+
+def test_what_a_machine_brings_along_stands_under_its_name(tmp_path):
+    inner = system([{"name": "heater", "doc": body()}], name="Zone")
+    partkinds.save({**system([{"name": "left", "doc": inner}], name="Oven"), "id": "oven"})
+    partkinds.save({**body("Mine"), "id": "oven_mitt"})
+    found = {p["name"]: p["category"] for p in partkinds.library_parts()}
+    assert found["Oven"] == found["Mine"] == "My parts"
+    assert found["Zone"] == "Parts of Oven" and found["Heater"] == "Parts of Oven"
+
+
+# -- the machines to begin with ------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("which", ["humanoid", "cat", "ct", "power_unit"])
+def test_every_machine_is_right_as_it_is(which):
+    pytest.importorskip("mujoco")
+    doc = getattr(machines, which)()
+    found = partkinds.check({**copy.deepcopy(doc), "id": which})
+    assert found["errors"] == [] and found["warnings"] == []
+
+
+def test_the_humanoid_stands_and_squats(tmp_path):
+    pytest.importorskip("mujoco")
+    out = placed({**machines.humanoid(), "id": "man"}, tmp_path, seconds=6, step=0.004)
+    assert [i for i in wiring_issues(out["graph"]) if i.get("severity") == "error"] == []
+    rows = run(out["graph"])
+    height, pitch = [r["man_body.body_y"] for r in rows], [abs(r["man_body.body_pitch"]) for r in rows]
+    assert min(height) < 800 < 860 < max(height)
+    assert max(pitch) < 3 and max(abs(r["man_body.body_roll"]) for r in rows) < 3
+    assert rows[-1]["man_power_battery.bus"] < 50.5
+
+
+def test_the_cat_keeps_its_feet_when_the_heading_jumps(tmp_path):
+    pytest.importorskip("mujoco")
+    doc = machines.cat()
+    next(m for m in doc["members"] if m["name"] == "turn")["set"]["value"] = -1           # 60 degrees at once
+    rows = run(placed({**doc, "id": "cat"}, tmp_path, seconds=9, step=0.004)["graph"])
+    assert min(r["cat_body.body_y"] for r in rows) > 120
+    assert max(abs(r["cat_body.body_roll"]) for r in rows) < 25
+    assert rows[-1]["cat_body.body_yaw"] == pytest.approx(-60, abs=8)
+    assert math.hypot(rows[-1]["cat_body.body_x"], rows[-1]["cat_body.body_z"]) > 2500
+
+
+def test_the_ct_scans_and_its_twin_sees_the_worn_tube(tmp_path):
+    pytest.importorskip("mujoco")
+    rows = run(placed({**machines.ct(), "id": "ct"}, tmp_path, seconds=26, step=0.004)["graph"])
+    at = lambda t: rows[int(t / 0.004)]                                                   # noqa: E731
+    assert at(8)["ct_gantry.ring_speed"] == pytest.approx(720, rel=0.02)
+    assert at(13)["ct_gantry.table_position"] - at(9)["ct_gantry.table_position"] == pytest.approx(4 * 40 / 0.5, rel=0.03)      # pitch 1
+    assert at(5)["ct_source_twin.alarm"] == 0 and at(5)["ct_source_twin.match"] > 95
+    assert rows[-1]["ct_source_twin.alarm"] == 1 and rows[-1]["ct_source_twin.offset"] > 0
+
+
+def test_the_twin_monitor():
+    twin = plants.TwinMonitor(tolerance=2, window=1)
+    x = twin.initial_state()
+    assert twin.output(0, x, {"measured": 5, "model": 5}) == {"error": 0, "rms": 0, "offset": 0, "match": 100, "alarm": 0}
+    for _ in range(8000):
+        x = [a + 0.001 * d for a, d in zip(x, twin.derivatives(0, x, {"measured": 8, "model": 5}))]
+    far = twin.output(0, x, {"measured": 8, "model": 5})
+    assert far["rms"] == pytest.approx(3, abs=0.01) and far["offset"] == pytest.approx(3, abs=0.01) and far["alarm"] == 1 and far["match"] == pytest.approx(25, abs=0.5)
+    with pytest.raises(ValueError):
+        plants.TwinMonitor(tolerance=0)
+
+
+# -- MuJoCo is not there ----------------------------------------------------------------------------------------------------
+def test_a_missing_engine_is_installed_by_the_lab(monkeypatch):
+    from embeddyn.mechatronics import mechanism
+    from embeddyn.mechatronics.gui import provision
+
+    def missing():
+        raise mechanism.NoEngine("not installed")
+    done = []
+    monkeypatch.setattr(mechanism, "_mujoco", missing)
+    monkeypatch.setattr(partkinds, "_engine", {"thread": None, "log": [], "failed": ""})
+    monkeypatch.setattr(provision, "enabled", lambda: True)
+    monkeypatch.setattr(provision, "run", lambda key, title, steps, log: done.append((key, [s.command for s in steps])))
+    found = partkinds.check({**machines.cat_body(), "id": "cat"})
+    partkinds._engine["thread"].join(10)
+    assert found["setup"] and "being installed" in found["errors"][0]
+    assert done[0][0] == "mujoco" and any("mujoco>=3.5" in c for c in done[0][1])
+    monkeypatch.setattr(partkinds, "_engine", {"thread": None, "log": [], "failed": "no network"})
+    found = partkinds.check({**machines.cat_body(), "id": "cat"})
+    assert not found["setup"] and "no network" in found["errors"][0]
+
+
+# -- the tree, in Python and on the page ----------------------------------------------------------------------------------------
+@pytest.mark.skipif(not NODE, reason="node is not installed")
+def test_the_page_and_python_see_the_same_tree(tmp_path):
+    nodes = [{"id": i} for i in ("a", "b", "c", "d", "e", "f")]
+    graph = {"name": "M", "nodes": nodes, "view": {"groups": [{"id": "g1", "label": "arm", "path": "robot/arm", "members": ["a", "b"]}, {"id": "g0", "label": "robot", "path": "robot", "members": ["a", "b", "c"]},
+                                                              {"id": "g2", "label": "By hand", "members": ["d", "gone"]}]}, "extra": {"metadata": {"system": {"instances": {"e": "gantry.drive.motor"}}}}}
+    script = tmp_path / "tree.mjs"
+    script.write_text(f"import {{ treeOf }} from {json.dumps((STATIC / 'clusters.js').as_uri())};\nconsole.log(JSON.stringify(treeOf({json.dumps(graph)})));")
+    page = json.loads(subprocess.run([NODE, str(script)], capture_output=True, text=True, check=True).stdout)
+    assert page == systemparts.tree(graph)
+    robot = next(c for c in page["children"] if c["name"] == "robot")
+    assert robot["parts"] == ["c"] and robot["children"][0]["parts"] == ["a", "b"] and page["parts"] == ["f"]
+
+
+# -- the command line --------------------------------------------------------------------------------------------------------------
+def test_a_machine_from_the_command_line(tmp_path):
+    pytest.importorskip("mujoco")
+    from typer.testing import CliRunner
+
+    from embeddyn.mechatronics.cli import mechatronics_app
+    cli, file = CliRunner(), tmp_path / "scan" / "ct.yaml"
+    assert "CT scanner twin" in cli.invoke(mechatronics_app, ["machine", "list"]).output
+    made = cli.invoke(mechatronics_app, ["machine", "new", "CT scanner twin", str(file), "--set", "patient=120", "--duration", "2"])
+    assert made.exit_code == 0, made.output
+    tree = json.loads(cli.invoke(mechatronics_app, ["machine", "tree", str(file), "--json"]).output)
+    assert tree["children"][0]["children"][0]["name"] == "source" and len(tree["all"]) == 9
+    assert "- ct_scanner_twin_gantry" in cli.invoke(mechatronics_app, ["machine", "tree", str(file)]).output
+    assert cli.invoke(mechatronics_app, ["machine", "new", "CT scanner twin", str(file)]).exit_code != 0           # it is there already
+    wrong = cli.invoke(mechatronics_app, ["machine", "new", "CT scanner twin", str(tmp_path / "x.yaml"), "--set", "colour=3"])
+    assert wrong.exit_code == 1 and not (tmp_path / "x.yaml").exists()

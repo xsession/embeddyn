@@ -3,6 +3,7 @@
 // furthest apart first.
 import { api, data, emit, formatValue, on, state, toast } from './store.js';
 import { askSure, askText } from './browse.js';
+import * as scope from './systree.js';
 
 const page = document.getElementById('dock-runs');
 const h = (tag, attrs = {}, ...children) => {
@@ -46,12 +47,13 @@ async function compare() {
   if (run && !find(against)) against = partner(run);
   if (run && against && against !== chosen) {
     render();
-    const answer = await api('runs', { do: 'compare', a: against, b: chosen });
+    const answer = await api('runs', { do: 'compare', a: against, b: chosen, ...(mine(run) ? { specs: state.graph.extra?.metrics || {} } : {}) });
     if (my !== loading) return;
     result = answer;
     // who compares a measured run with an emulated one has walked the Bench's path to its end (testbench.js)
     emit('runs-compared', { measured: Boolean(run.measured) !== Boolean(find(against)?.measured) });
-    if (!result.signals.some((s) => s.name === signal)) signal = result.signals[0]?.name || '';
+    const here = result.signals.filter((s) => inside(whereOf(s), run));
+    if (!here.some((s) => s.name === signal)) signal = here[0]?.name || '';
     if (signal) await plot(my);
   }
   if (my === loading) render();
@@ -92,10 +94,34 @@ async function show(run) {
   data.follow = true;
   data.append(table.rows);
   emit('frame');
+  emit('run-shown', run.id);
   toast(`The instruments show ${title(run)}${table.every > 1 ? `, every ${table.every}th sample` : ''}. Events such as serial text are not kept`);
 }
 
 const list = (caption, changes) => changes.length > 0 && [h('h4', {}, caption), h('table', { class: 'runs-changes' }, changes.map((c) => h('tr', {}, h('td', {}, c.what), h('td', {}, c.in === 'b' ? h('i', {}, 'not there') : short(say(c.a))), h('td', {}, '→'), h('td', {}, c.in === 'a' ? h('i', {}, 'not there') : short(say(c.b))))))];
+
+// -- along the machine tree ---------------------------------------------------------------------------------------------
+// A run says itself in which subsystems its signals were (runs.py `Where`); one kept by an older Lab does not, and then the
+// project that is open tells. The chosen subsystem is one of the open project: runs of others are shown whole.
+const whereOf = (item) => item.where || (item.unit !== undefined ? scope.placesOf(item.name) : null);
+const inside = (at, run) => !mine(run) || scope.within(at);
+function subsystems(run) {
+  const found = new Map(), path = mine(run) ? scope.chosen() : '', top = mine(run) ? scope.level(path) : '';
+  for (const s of result.signals) {
+    const home = (whereOf(s) || []).find((p) => scope.within([p], path));
+    if (home === undefined) continue;
+    const key = scope.below(home, top) ?? home, sum = found.get(key) || { all: 0, differ: 0, share: 0 };
+    sum.all++; if (!s.same) { sum.differ++; sum.share = Math.max(sum.share, s.share || 0); }
+    found.set(key, sum);
+  }
+  if (found.size < 2) return null;
+  const known = scope.treeOf(state.graph);
+  return h('div', { class: 'runs-where' }, h('span', { class: 'small' }, 'Where:'), [...found].sort((a, b) => b[1].share - a[1].share || b[1].differ - a[1].differ).map(([at, sum]) => {
+    const name = at === '' ? 'in no subsystem' : at === top ? `${top.split('/').pop()} itself` : at.split('/').pop(), text = [name, ` ${sum.differ} of ${sum.all}`, sum.differ ? h('i', { style: `width:${Math.max(2, Math.round(40 * Math.min(1, sum.share)))}px` }) : ''];
+    const says = sum.differ ? `${sum.differ} of ${sum.all} signals differ, at most by ${sum.share > 9.99 ? '> 999' : +(100 * sum.share).toPrecision(3)} % of the range.` : 'All signals are the same.';
+    return at && at !== top && mine(run) && scope.find(known, at) ? h('button', { class: `mini${sum.differ ? '' : ' same'}`, title: `${says} Click: look at it alone`, onclick: () => scope.choose(at) }, text) : h('span', { class: 'small', title: says }, text);
+  }));
+}
 
 function compared(run) {
   const options = runs.filter((r) => r.id !== run.id && r.rows), other = find(against);
@@ -103,18 +129,21 @@ function compared(run) {
   const head = [h('div', { class: 'runs-head' }, h('b', { style: `color:${COLORS[1]}` }, title(run)), options.length ? ['compared with ', choice] : ' is the only run; run again to compare', run.note && h('span', { class: 'small' }, run.note)), buttons(run)];
   if (run.error) head.push(h('div', { class: 'problem' }, run.error));
   if (!result || !other) return head;
-  const differ = result.signals.filter((s) => !s.same), shown = all ? result.signals : differ;
+  const path = mine(run) ? scope.chosen() : '', here = result.signals.filter((s) => inside(whereOf(s), run)), differ = here.filter((s) => !s.same), shown = all ? here : differ;
+  const metrics = result.metrics.filter((m) => inside(m.where, run)), changed = result.project.filter((c) => inside(c.where, run)), elsewhere = result.project.length - changed.length;
   const nothing = !result.project.length && !result.files.length;
   return [...head,
     result.notes.length > 0 && h('div', { class: 'small' }, `Cannot be repeated exactly. ${result.notes.join('; ')}.`),
-    h('div', {}, differ.length ? `${differ.length} of ${result.signals.length} signals differ.` : result.signals.length ? 'All signals are the same.' : 'The two have no signal in common.', nothing ? ' The project and its files are the same.' : ''),
-    result.signals.length > 0 && h('div', { class: 'runs-pair' }, shown.length > 0 && h('table', { class: 'runs-signals' }, h('tr', {}, ['Signal', 'Furthest apart', 'at', 'RMS', 'Parts at'].map((t, i) => h('th', { title: i === 4 ? 'The first time that the two are more than 1 % of the range apart' : i === 1 ? 'In the unit of the signal, and as a share of its range' : '' }, t))),
+    path && h('div', {}, h('button', { class: 'mini', title: 'Only what is in this subsystem. Click: the whole machine', onclick: () => scope.choose('') }, `${path.split('/').join(' › ')} ✕`)),
+    subsystems(run),
+    h('div', {}, differ.length ? `${differ.length} of ${here.length} signals${path ? ' of this subsystem' : ''} differ.` : here.length ? `All signals${path ? ' of this subsystem' : ''} are the same.` : path && result.signals.length ? 'This subsystem has no signal that both runs have.' : 'The two have no signal in common.', nothing ? ' The project and its files are the same.' : ''),
+    here.length > 0 && h('div', { class: 'runs-pair' }, shown.length > 0 && h('table', { class: 'runs-signals' }, h('tr', {}, ['Signal', 'Furthest apart', 'at', 'RMS', 'Parts at'].map((t, i) => h('th', { title: i === 4 ? 'The first time that the two are more than 1 % of the range apart' : i === 1 ? 'In the unit of the signal, and as a share of its range' : '' }, t))),
       shown.slice(0, 200).map((s) => h('tr', { class: s.name === signal ? 'chosen' : '', onclick: () => { signal = s.name; safely(() => plot())(); } }, h('td', {}, s.name),
         h('td', { class: 'num' }, s.max === null ? 'no common time' : s.same ? 'same' : `${formatValue(s.max, s.unit)} (${s.share > 9.99 ? '> 999' : (100 * s.share).toPrecision(3)} %)`), h('td', { class: 'num' }, s.same || s.at === null ? '' : formatValue(s.at, 's')),
         h('td', { class: 'num' }, s.same || s.rms === null ? '' : formatValue(s.rms, s.unit)), h('td', { class: 'num' }, s.first === null ? '' : formatValue(s.first, 's'))))), canvas()),
-    differ.length < result.signals.length && h('button', { class: 'mini', onclick: () => { all = !all; render(); } }, all ? 'Only what differs' : `Also the ${result.signals.length - differ.length} that are the same`),
-    result.metrics.length > 0 && [h('h4', {}, 'Metrics'), h('table', { class: 'runs-metrics' }, result.metrics.map((m) => h('tr', {}, h('td', {}, m.name), h('td', { class: 'num' }, say(m.a)), h('td', {}, '→'), h('td', { class: 'num' }, say(m.b)), h('td', { class: 'num' }, m.percent === null ? '' : Math.abs(m.percent) >= 1000 ? `${m.percent > 0 ? '>' : '<'} ${m.percent > 0 ? '+' : '−'}999 %` : `${m.percent > 0 ? '+' : ''}${+m.percent.toPrecision(3)} %`))))],
-    list('Changed in the project', result.project), list('Changed files', result.files), list('Versions', result.versions), list('Settings', result.settings),
+    differ.length < here.length && h('button', { class: 'mini', onclick: () => { all = !all; render(); } }, all ? 'Only what differs' : `Also the ${here.length - differ.length} that are the same`),
+    metrics.length > 0 && [h('h4', {}, 'Metrics'), h('table', { class: 'runs-metrics' }, metrics.map((m) => h('tr', {}, h('td', {}, m.name), h('td', { class: 'num' }, say(m.a)), h('td', {}, '→'), h('td', { class: 'num' }, say(m.b)), h('td', { class: 'num' }, m.percent === null ? '' : Math.abs(m.percent) >= 1000 ? `${m.percent > 0 ? '>' : '<'} ${m.percent > 0 ? '+' : '−'}999 %` : `${m.percent > 0 ? '+' : ''}${+m.percent.toPrecision(3)} %`))))],
+    list(path ? 'Changed in this subsystem, or for all' : 'Changed in the project', changed), elsewhere > 0 && h('div', { class: 'small' }, `${elsewhere} more change${elsewhere === 1 ? '' : 's'} in other subsystems.`), list('Changed files', result.files), list('Versions', result.versions), list('Settings', result.settings),
     (result.only_a.length > 0 || result.only_b.length > 0) && h('div', { class: 'small' }, `Only in ${title(other)}: ${result.only_a.join(', ') || 'none'}. Only in ${title(run)}: ${result.only_b.join(', ') || 'none'}.`)];
 }
 
@@ -167,4 +196,10 @@ export const open = safely(() => refresh(chosen || (runs.length ? '' : state.ses
 on('run-kept', (id) => safely(() => refresh(id))());
 on('run-ended', (id) => safely(() => refresh(id))());
 on('graph-loaded', () => { chosen = against = ''; result = null; if (!page.classList.contains('hidden')) open(); });
+on('scope', () => {
+  if (page.classList.contains('hidden') || !result) return;
+  const run = find(chosen), here = result.signals.filter((s) => inside(whereOf(s), run));
+  if (here.length && !here.some((s) => s.name === signal)) { signal = here[0].name; safely(() => plot())(); }
+  render();
+});
 window.addEventListener('resize', () => { const c = page.querySelector('.runs-plot'); if (c) draw(c); });

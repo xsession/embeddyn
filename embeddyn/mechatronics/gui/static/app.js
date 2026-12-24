@@ -12,6 +12,7 @@ import { designFolder, designRows } from './libraries.js';
 import { askSure, askText, pickPath } from './browse.js';
 import { installSelects } from './selects.js';
 import { open as openRuns } from './runs.js';
+import { open as openMetrics } from './metrics.js';
 import { check as designCheck, gate as designGate } from './drc.js';
 
 installSelects();
@@ -91,11 +92,11 @@ function renderLibrary() {
       item.append(change);
       item.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-embeddyn-part', part.id); e.dataTransfer.effectAllowed = 'copy'; });
       item.addEventListener('dblclick', async () => {
-        const { addPart } = await import('./ops.js');
+        const { placePart } = await import('./place.js');
         const nodes = state.graph?.nodes || [];
         const y = nodes.length ? Math.max(...nodes.map((n) => n.y + 60 + 20 * n.ports.length / 2)) + 40 : 60;
         const x = nodes.length ? Math.min(...nodes.map((n) => n.x)) : 60;
-        try { await addPart(part.id, x + 80, y + 20); emit('selection'); requestAnimationFrame(fit); } catch (error) { toast(error.message, true); }
+        try { await placePart(part.id, x + 80, y + 20); emit('selection'); requestAnimationFrame(fit); } catch (error) { toast(error.message, true); }
       });
       cat.appendChild(item);
     }
@@ -260,7 +261,6 @@ function renderStatus() {
   const csv = $('btn-csv');
   csv.classList.toggle('disabled', !info?.rows);
   if (info) csv.href = `/api/csv?session=${info.session}`;
-  if (info?.metrics && Object.keys(info.metrics).length) renderMetrics(info.metrics);
 }
 
 let loggedLines = 0;
@@ -319,11 +319,6 @@ function openStream(session) {
 async function control(action, extra = {}) {
   if (!state.session) return;
   try { setStatus(await api('control', { session: state.session.session, action, ...extra })); } catch (error) { toast(error.message, true); }
-}
-
-function renderMetrics(metrics) {
-  const rows = Object.entries(metrics).map(([k, v]) => `<tr><td>${k}</td><td>${typeof v === 'number' ? v.toPrecision(5) : JSON.stringify(v)}</td></tr>`);
-  $('metrics').innerHTML = rows.length ? `<table>${rows.join('')}</table>` : '<div class="empty">The project defines no metrics.</div>';
 }
 
 // -- timeline / replay --------------------------------------------------------------------
@@ -386,6 +381,7 @@ function showDock(name) {
   for (const page of DOCK_PAGES) $('dock-' + page).classList.toggle('hidden', page !== name);
   setAnalyzer(name === 'analyzer');
   if (name === 'runs') openRuns();
+  if (name === 'metrics') openMetrics();
   if (name === 'instruments') emit('frame');            // their screens had no size while they were hidden
   if (name === 'console') $('console-badge').classList.add('hidden'), ($('console-badge').textContent = '0');
 }

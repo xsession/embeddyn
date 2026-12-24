@@ -1,0 +1,338 @@
+// embeddyn Lab: the two editors of Add component for large machines (used by partforms.js):
+//   mechanism  links and joints with weight, drives and contact, simulated by MuJoCo (mechanism.py). The picture is the
+//              3-D body the server makes of it; it plays the test run.
+//   system     parts of the library and other systems, so many of each, wired by patterns (gui/systemparts.py).
+import { askSure } from './browse.js';
+import { extent, faceHit, frames, placed, solve } from './bodymodel.js';
+import { solidBodies } from './bodyshapes.js';
+import { cameraFor, I, orbit, paint } from './render3d.js';
+import { DOMAIN_COLORS, KIND_COLORS, state as lab, toast } from './store.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+let kit = null;                                    // the small helpers of partforms.js: h, field, heading, numberInput …
+export const use = (tools) => { kit = tools; };
+const s = (tag, attrs = {}, ...children) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) e.setAttribute(k, v); e.append(...children); return e; };
+const views = new WeakMap();
+const viewOf = (ed) => { if (!views.has(ed.doc)) views.set(ed.doc, { at: 0, sel: '', time: 0, playing: false }); return views.get(ed.doc); };
+const text = (o, key, ed, attrs = {}) => kit.h('input', { value: o[key] ?? '', ...attrs, oninput: (e) => { o[key] = e.target.value.trim(); ed.changed(); } });
+const tick = (o, key, ed, label, about) => kit.h('label', { class: 'pf-tick', title: about }, kit.h('input', { type: 'checkbox', checked: Boolean(o[key]), onchange: (e) => { o[key] = e.target.checked; ed.changed(); } }), label);
+const redo = (ed) => { ed.form(); ed.changed(); };
+/** Three numbers or formulas side by side. */
+function triple(o, key, ed, names, title) {
+  o[key] ??= [0, 0, 0];
+  return kit.h('div', { class: 'mb-three', title }, names.map((n, k) => kit.h('label', {}, kit.h('small', {}, n), kit.numberInput(o[key], k, ed, { 'aria-label': `${title}: ${n}` }))));
+}
+
+// -- mechanism ---------------------------------------------------------------------------------------------------------------
+const JOINT = [['fixed', 'stays where it is'], ['hinge', 'turns: a hinge'], ['slide', 'slides'], ['free', 'free: it stands, falls or walks']];
+const DRIVE = [['none', 'none: it moves by itself'], ['position', 'goes to a place'], ['speed', 'keeps a speed'], ['torque', 'gives a torque or force']];
+const LOOK = [['box', 'Box'], ['cylinder', 'Cylinder'], ['ball', 'Ball']];
+const COLORS = { box: '#8a93a0', cylinder: '#c9ced6', ball: '#3a4049' };
+
+const linkOf = (ed) => ed.doc.links.find((l) => l.name === viewOf(ed).sel);
+/** The links as a tree: [[link, depth]]. */
+function treeOf(links) {
+  const out = [], seen = new Set(), known = new Set(links.map((l) => l.name));
+  const walk = (parent, depth) => { for (const l of links) if (!seen.has(l) && ((l.parent || '') === parent || (parent === '' && !known.has(l.parent)))) { seen.add(l); out.push([l, depth]); walk(l.name, depth + 1); } };
+  walk('', 0);
+  for (const l of links) if (!seen.has(l)) out.push([l, 0]);          // carried in a ring: shown all the same, the check says so
+  return out;
+}
+function renameLink(ed, link, to) {
+  const from = link.name, taken = ed.doc.links.filter((l) => l !== link).map((l) => l.name);
+  to = kit.free(kit.slug(to), taken);
+  link.name = to;
+  for (const l of ed.doc.links) if (l.parent === from) l.parent = to;
+  for (const t of ed.doc.ties || []) for (const k of ['a', 'b']) if (t[k] === from) t[k] = to;
+  for (const pin of Object.keys(ed.doc.test.inputs)) if (pin.startsWith(`${from}_`)) kit.keepInput(ed, pin, to + pin.slice(from.length));
+  viewOf(ed).sel = to;
+  redo(ed);
+}
+
+function mechanismForm(ed) {
+  const { h, field, heading, select, numberInput, howMany } = kit, { doc } = ed, ui = viewOf(ed);
+  doc.links ??= []; doc.ties ??= [];
+  if (!linkOf(ed)) ui.sel = doc.links[0]?.name || '';
+  const link = linkOf(ed), pick = (name) => { ui.sel = name; ed.form(); ed.machinePaint?.(); };
+  const add = (parent) => {
+    const name = kit.free('link', doc.links.map((l) => l.name));
+    doc.links.push({ name, parent, at: [0, parent ? 100 : 50, 0], turn: [0, 0, 0], joint: parent ? 'hinge' : 'fixed', axis: 'z', drive: 'none', parts: [{ shape: 'box', size: [60, 100, 60], at: [0, parent ? 50 : 0, 0], turn: [0, 0, 0], mass: 1, color: COLORS.box }] });
+    pick(name); ed.changed();
+  };
+  const copy = () => { const made = structuredClone(link); made.name = kit.free(link.name, doc.links.map((l) => l.name)); doc.links.splice(doc.links.indexOf(link) + 1, 0, made); pick(made.name); ed.changed(); };
+  const remove = async () => {
+    const below = new Set([link.name]);
+    for (const [l] of treeOf(doc.links)) if (below.has(l.parent)) below.add(l.name);
+    if (below.size > 1 && !await askSure(`Remove ${link.name} and the ${below.size - 1} link${below.size > 2 ? 's' : ''} it carries?`)) return;
+    doc.links = doc.links.filter((l) => !below.has(l.name)); doc.ties = doc.ties.filter((t) => !below.has(t.a) && !below.has(t.b));
+    pick(link.parent || doc.links[0]?.name || ''); ed.changed();
+  };
+  const row = ([l, depth]) => h('button', { type: 'button', class: `mb-link${l === link ? ' sel' : ''}`, 'data-link': l.name, style: `padding-left:${6 + depth * 13}px`, 'aria-pressed': String(l === link), onclick: () => pick(l.name) },
+    h('i', { 'aria-hidden': 'true' }, { hinge: '⟲', slide: '↔', free: '✥' }[l.joint] || '▪'), h('span', {}, l.name + (l.count ? ` ×${l.count}` : '')), l.drive && l.drive !== 'none' && ['hinge', 'slide'].includes(l.joint) ? h('small', {}, 'driven') : null);
+  const out = [heading('connects', 'Links'), h('div', { class: 'mb-tree', role: 'group', 'aria-label': 'The links, each below the one that carries it' }, treeOf(doc.links).map(row)),
+    h('div', { class: 'be-row' }, h('button', { title: link ? `A link carried by ${link.name}` : 'A link', onclick: () => add(link?.name || '') }, link ? '＋ On this one' : '＋ Link'), h('button', { title: 'A link that nothing carries', onclick: () => add('') }, '＋ On the ground'),
+      link ? h('button', { title: 'The same once more', onclick: copy }, 'Copy') : null, link ? h('button', { title: 'Remove it, with what it carries', onclick: remove }, '✕ Remove') : null)];
+  if (link) {
+    const turns = link.joint === 'hinge', moves = turns || link.joint === 'slide', unit = turns ? '°' : 'mm', drive = link.drive || 'none';
+    out.push(heading('behaves', `The link ${link.name}`),
+      field('Name', h('input', { value: link.name, onchange: (e) => renameLink(ed, link, e.target.value) })), howMany(link, ed),
+      link.count ? tick(link, 'chain', ed, 'A chain: each carries the next', 'A tail, a spine, a cable carrier') : null,
+      field('Carried by', select([['', 'the ground'], ...doc.links.filter((l) => l !== link).map((l) => l.name)], link.parent || '', (v) => { link.parent = v; redo(ed); }), 'Of as many as this one, each carries the one with its number'),
+      h('p', { class: 'pf-cap' }, link.parent ? `Where its joint is, seen from ${link.parent} (mm): x forward, y up, z right` : 'Where it is (mm): x forward, y up, z right'), triple(link, 'at', ed, ['x', 'y', 'z'], 'Place in mm'),
+      h('p', { class: 'pf-cap' }, 'Turned about (°)'), triple(link, 'turn', ed, ['x', 'y', 'z'], 'Turned in degrees'),
+      field('Joint', select(JOINT, link.joint || 'fixed', (v) => { link.joint = v; redo(ed); })),
+      moves ? [field(turns ? 'Turns about' : 'Slides along', select([['x', 'x: forward'], ['y', 'y: up'], ['z', 'z: right']], link.axis || 'z', (v) => { link.axis = v; ed.changed(); })),
+        h('div', { class: 'mb-three' }, [['low', 'lowest'], ['high', 'highest'], ['start', 'at the start']].map(([k, n]) => h('label', {}, h('small', {}, `${n}, ${unit}`), numberInput(link, k, ed, { placeholder: k === 'start' ? '0' : 'free', 'aria-label': n })))),
+        field('Drive', select(DRIVE, drive, (v) => { link.drive = v; if (v !== 'none') link.strength ||= 10; redo(ed); })),
+        drive === 'none' ? field(turns ? 'Spring (N·m/rad)' : 'Spring (N/m)', numberInput(link, 'spring', ed, { placeholder: 'none' }), 'Pulls it back to 0') : field(turns ? 'At most (N·m)' : 'At most (N)', numberInput(link, 'strength', ed), 'What its motor and gear can give'),
+        h('details', { class: 'mb-more' }, h('summary', {}, 'Friction, stiffness, readings'),
+          field('Damping', numberInput(link, 'damping', ed, { placeholder: drive === 'none' ? '0.05' : '0' }), turns ? 'N·m·s/rad' : 'N·s/m'), field('Friction', numberInput(link, 'friction', ed, { placeholder: '0' }), turns ? 'N·m, dry' : 'N, dry'),
+          field('Rotor', numberInput(link, 'rotor', ed, { placeholder: '0' }), turns ? 'kg·m²: the inertia of the motor, seen after the gear' : 'kg, as if it were moved along'),
+          drive === 'position' ? field(turns ? 'Stiffness (N·m/°)' : 'Stiffness (N/mm)', numberInput(link, 'stiff', ed, { placeholder: 'from its strength' }), 'How hard it holds its place') : null, ['position', 'speed'].includes(drive) ? field('Drive damping', numberInput(link, 'damp', ed, { placeholder: 'from what it carries' }), turns ? 'N·m·s/rad' : 'N·s/m') : null,
+          h('div', { class: 'be-row' }, tick(link, 'speed', ed, 'Speed out', 'A pin for its speed'), tick(link, 'load', ed, 'Load out', 'A pin for what its drive gives'), tick(link, 'track', ed, 'Place out', 'Pins for where it is in the room')))] : null,
+      link.joint === 'free' ? tick(link, 'speed', ed, 'Gyroscope: its speeds as pins', 'Its speed, and its turning about its own axes') : null,
+      h('div', { class: 'be-row' }, tick(link, 'touch', ed, 'Touch out', 'A pin for how hard it presses on something')),
+      field('Touches', select([['floor', 'the floor'], ['all', 'the floor and other links'], ['nothing', 'nothing']], link.touches || 'floor', (v) => { link.touches = v; ed.changed(); })), field('Grip', numberInput(link, 'grip', ed, { placeholder: '1' }), 'Friction on the floor: rubber 1, ice 0.05'),
+      field('Pushed from outside', select([['', 'no'], ['x', 'a pin for a force along x'], ['y', 'along y'], ['z', 'along z']], link.push || '', (v) => { link.push = v; ed.changed(); }), 'For wind, a knock, a load'),
+      heading('looks', 'Its shapes'), h('p', { class: 'ps-soft' }, 'They are what it looks like, what it weighs and what touches. Without a mass a shape is only seen.'),
+      (link.parts ??= []).map((p, k) => h('div', { class: 'pf-item' }, h('div', { class: 'be-row pf-rowhead' }, select(LOOK, p.shape, (v) => { p.shape = v; redo(ed); }, { 'aria-label': 'Shape' }), h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#8a93a0', 'aria-label': 'Colour', oninput: (e) => { p.color = e.target.value; ed.changed(); } }), h('button', { title: 'Remove it', 'aria-label': 'Remove the shape', onclick: () => { link.parts.splice(k, 1); redo(ed); } }, '✕')),
+        triple(p, 'size', ed, p.shape === 'box' ? ['long', 'high', 'wide'] : p.shape === 'ball' ? ['across'] : ['across', 'long'], 'Size in mm'), triple(p, 'at', ed, ['x', 'y', 'z'], 'Its middle, from the joint, in mm'), field('Mass (kg)', numberInput(p, 'mass', ed)),
+        p.shape === 'ball' ? null : h('details', { class: 'mb-more' }, h('summary', {}, 'Turned'), triple(p, 'turn', ed, ['x', 'y', 'z'], 'Turned in degrees')))),
+      h('button', { onclick: () => { link.parts.push({ shape: 'box', size: [50, 50, 50], at: [0, 0, 0], turn: [0, 0, 0], mass: 0.5, color: COLORS.box }); redo(ed); } }, '＋ Shape'));
+  }
+  const names = doc.links.map((l) => l.name);
+  out.push(heading('connects', 'Ties'), doc.ties.length ? null : h('p', { class: 'ps-soft' }, 'Two links that a gear, a belt or a rod holds together: grippers, linkages.'),
+    doc.ties.map((t, k) => h('div', { class: 'pf-item' }, h('div', { class: 'be-row pf-rowhead' }, select([['gear', 'Gear: moves with'], ['pin', 'Pinned together']], t.kind || 'gear', (v) => { t.kind = v; redo(ed); }), h('button', { title: 'Remove it', 'aria-label': 'Remove the tie', onclick: () => { doc.ties.splice(k, 1); redo(ed); } }, '✕')),
+      h('div', { class: 'be-row' }, select(names, t.a, (v) => { t.a = v; ed.changed(); }, { 'aria-label': 'First link' }), 'and', select(names, t.b, (v) => { t.b = v; ed.changed(); }, { 'aria-label': 'Second link' })),
+      (t.kind || 'gear') === 'gear' ? field('Ratio', numberInput(t, 'ratio', ed), `${t.a} moves this many times as far as ${t.b}`) : [h('p', { class: 'pf-cap' }, `Where, from the joint of ${t.a} (mm)`), triple(t, 'at', ed, ['x', 'y', 'z'], 'Place in mm')])),
+    names.length > 1 ? h('button', { onclick: () => { doc.ties.push({ kind: 'gear', a: names[1], b: names[0], ratio: 1, at: [0, 0, 0] }); redo(ed); } }, '＋ Tie') : null,
+    heading('behaves', 'Around it'), h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: doc.floor !== false, onchange: (e) => { doc.floor = e.target.checked; ed.changed(); } }), 'It stands on a floor'), field('Gravity (m/s²)', numberInput(doc, 'gravity', ed, { placeholder: '9.81' }), 'The Moon 1.62, in orbit 0'));
+  return out;
+}
+
+/** A colour with much of the accent in it: the link that is chosen. */
+const tinted = (color) => { const part = (c, k) => parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16), own = /^#[0-9a-f]{6}$/i.test(color) ? color : '#888888'; return `#${[0, 1, 2].map((k) => Math.round(0.35 * part(own, k) + 0.65 * part('#f0a020', k)).toString(16).padStart(2, '0')).join('')}`; };
+const nameOf = (id) => id.replace(/__\d+$/, '');                    // of a shape: its link; knee_2 is of the row knee
+const rowOf = (ed, id) => { const name = nameOf(id); return ed.doc.links.find((l) => l.name === name) || ed.doc.links.find((l) => l.count && name.replace(/_\d+$/, '') === l.name); };
+/** The first shape a ray meets. */
+function hit(solids, at, from, along) {
+  let best = null;
+  for (const solid of solids) { const f = faceHit(solid, placed(solid, at[solid.rides] || at['']), from, along); if (f && (!best || f.near < best.near)) best = { solid, near: f.near }; }
+  return best;
+}
+
+function mechanismPicture(ed) {
+  const { h } = kit, ui = viewOf(ed), box = ed.put('picture');
+  if (ed.machineDoc === ed.doc && box.querySelector('.mb-canvas')) { ed.machinePaint(); return; }
+  ed.machineDoc = ed.doc;
+  cancelAnimationFrame(ui.frame);
+  const canvas = h('canvas', { class: 'pf-scene mb-canvas', tabIndex: 0, 'aria-label': 'The mechanism. Click a link to choose it, drag to look round, wheel to come nearer' });
+  const camera = { ...cameraFor([600, 600, 600]) }, said = h('small', { class: 'mb-said', 'aria-live': 'polite' });
+  const slide = h('input', { type: 'range', min: 0, max: 1, step: 0.001, value: 0, 'aria-label': 'Time in the test run', oninput: () => { stop(); ui.time = Number(slide.value); ed.machinePaint(); } });
+  const play = h('button', { type: 'button', title: 'Play the test run', onclick: () => (ui.playing ? stop() : start()) }, '▶');
+  const clock = h('small', { class: 'mb-clock' });
+  box.replaceChildren(h('div', { class: 'be-row pf-bar' }, play, slide, clock, h('button', { type: 'button', title: 'The whole of it in the picture', onclick: () => { ed.machineFit(); } }, 'Fit')), h('div', { class: 'bb-stage' }, canvas, said));
+  let view = null, waiting = 0, key = '', solved = null, begun = 0;
+  const seconds = () => ed.result?.time.at(-1) || 0;
+  function stop() { ui.playing = false; play.textContent = '▶'; play.title = 'Play the test run'; }
+  function start() { if (!ed.result) return; ui.playing = true; play.textContent = '❚❚'; play.title = 'Stop'; if (ui.time > 0.995) ui.time = 0; begun = performance.now() - ui.time * seconds() * 1000; next(); }
+  function next() {
+    if (!ui.playing || !canvas.isConnected) return stop();
+    const now = (performance.now() - begun) / 1000 / (seconds() || 1);
+    ui.time = Math.min(1, now); slide.value = ui.time; draw();
+    if (now >= 1) { ui.time = 0; begun = performance.now(); }                       // again from the start
+    ui.frame = requestAnimationFrame(next);
+  }
+  const values = () => {
+    const r = ed.result, out = {};
+    if (!solved) return out;
+    for (const j of solved.joints) { const list = r?.outputs[j.id]; if (list) { const x = ui.time * (list.length - 1), k = Math.floor(x), b = list[Math.min(k + 1, list.length - 1)]; out[j.id] = list[k] + (b - list[k]) * (x - k); } }
+    return out;
+  };
+  function draw() {
+    const body = ed.checked?.body;
+    if (body) { const now = JSON.stringify(body); if (now !== key) { const first = !key; key = now; solved = solve(body); if (first) ed.machineFit(false); } }
+    if (!solved) return;
+    const at = frames(solved, values()), chosen = linkOf(ed), size = Math.max(1.2, camera.dist * 1.6), root = solved.joints.find((j) => j.id.endsWith('_x') && !j.rides), go = root ? values()[root.id] || 0 : 0;
+    camera.target[0] += (go / 1000) - (ui.gone || 0); ui.gone = go / 1000;                // the camera goes along with what walks
+    view = paint(canvas, camera, solidBodies(solved, at, I(), chosen ? (q) => (rowOf(ed, q.id) === chosen ? { color: tinted(q.color) } : null) : null), { floor: { size: size + 2 * Math.abs(ui.gone), tile: size > 6 ? 0.5 : size > 2 ? 0.2 : 0.05, y: 0 } });
+    clock.textContent = ed.result ? `${(ui.time * seconds()).toFixed(2)} s` : '';
+    const a = ed.checked?.about;
+    said.textContent = a ? `${kit.short(a.mass)} kg, ${a.links} links, ${a.freedoms} ways to move, ${a.drives} drives` : '';
+  }
+  ed.machinePaint = () => { if (!waiting) waiting = requestAnimationFrame(() => { waiting = 0; if (canvas.isConnected && ed.machineDoc === ed.doc) draw(); }); };
+  ed.machineFit = (now = true) => { if (!solved) return; const { low, high } = around(solved); Object.assign(camera, { dist: Math.max(0.15, 0.00125 * Math.hypot(...high.map((v, k) => v - low[k]))), target: high.map((v, k) => (v + low[k]) / 2000) }); ui.gone = 0; if (now) draw(); };
+  /** The box round it as it stands at the start: a free body is drawn from the pins, so they count. */
+  function around(q) { const rest = Object.fromEntries(q.joints.map((j) => [j.id, ed.result?.outputs[j.id]?.[0] || 0])), at = frames(q, rest), low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]; for (const o of q.solids) { const p = placed(o, at[o.rides] || at['']), r = Math.hypot(...o.dims) / 2; for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], p.at[k] - r); high[k] = Math.max(high[k], p.at[k] + r); } } return q.solids.length ? { low, high } : extent(q); }
+  let from = null;
+  canvas.addEventListener('mousedown', (e) => { from = [e.clientX, e.clientY]; });
+  canvas.addEventListener('click', (e) => {
+    if (!view || !solved || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 4) return;
+    const r = canvas.getBoundingClientRect(), ray = view.ray(e.clientX - r.left, e.clientY - r.top), got = hit(solved.solids, frames(solved, values()), ray.from.map((v) => v * 1000), ray.along), link = got && rowOf(ed, got.solid.id);
+    if (link) { ui.sel = link.name; ed.form(() => ed.put('left')?.querySelector('.mb-link.sel')?.scrollIntoView({ block: 'nearest' })); ed.machinePaint(); }
+  });
+  orbit(canvas, camera, () => ed.machinePaint(), { min: 0.05, max: 40 });
+  new ResizeObserver(() => ed.machinePaint()).observe(canvas);
+  ed.machineRan = () => { slide.disabled = play.disabled = !ed.result; if (ui.fresh !== false) { ui.fresh = false; ed.machineFit(false); } if (!ui.playing) ed.machinePaint(); };
+  ed.machinePaint();
+}
+
+export const mechanism = {
+  title: 'Mechanism', runs: true, values: true, duration: 2, good: 'Nothing missing. On the schematic it comes with a 3-D body that follows it.',
+  intro: 'What moves in space: links and joints with weight, drives and contact with the floor. Robots, gantries, tables, linkages. It is simulated by MuJoCo.',
+  form: mechanismForm, picture: mechanismPicture, told: (ed) => ed.machinePaint?.(), ran: (ed) => ed.machineRan?.(), close: (ed) => { if (ed.machineDoc) viewsStop(ed); },
+};
+function viewsStop(ed) { const ui = views.get(ed.machineDoc); if (ui) { ui.playing = false; cancelAnimationFrame(ui.frame); } ed.machineDoc = null; }
+
+// -- system --------------------------------------------------------------------------------------------------------------------
+const partOf = (m) => lab.partsById[m.part];
+const titleOf = (m) => m.doc?.name || partOf(m)?.name || (m.part ? m.part.replace(/^made_/, '') : 'no part yet');
+const kindOf = (m) => m.doc?.kind || partOf(m)?.made || partOf(m)?.kind || '';
+const colorOf = (m) => { const k = kindOf(m); return k === 'system' ? 'var(--accent)' : DOMAIN_COLORS[{ mechanism: 'mechanical' }[k] || partOf(m)?.domain || k] || KIND_COLORS[k] || 'var(--panel2)'; };
+/** What can be set on a member: the parameters of its part. */
+function settable(m) {
+  if (m.doc) return (m.doc.values || []).map((v) => v.name);
+  const p = partOf(m);
+  if (!p) return [];
+  return [...new Set([...(Array.isArray(p.values) ? p.values.map((v) => v.name) : []), ...Object.keys(p.parameters || {}), ...(p.kind === 'source' || p.kind === 'instrument' || p.kind === 'scene' ? Object.entries(p.settings || {}).filter(([, v]) => typeof v === 'number').map(([k]) => k) : [])])];
+}
+const portsOf = (ed, name) => ed.checked?.members?.[name]?.ports || ed.known?.[name] || [];
+
+/** The wires that join two members best: a pattern for pins of the same name, else the one pin that fits. */
+export function matches(from, to, a, b) {
+  const found = [];
+  for (const [out, into, x, y] of [[from, to, a, b], [to, from, b, a]]) {
+    const outs = out.filter((p) => p.direction !== 'in').map((p) => p.name), ins = into.filter((p) => p.direction === 'in').map((p) => p.name);
+    for (const end of ['', '_target', '_force', '_torque', '_speed_target']) {
+      const same = outs.filter((n) => ins.includes(n + end));
+      if (same.length > 1) found.push({ wire: { a: `${x}.*`, b: `${y}.*${end}` }, pins: same.length });
+      else if (same.length === 1) found.push({ wire: { a: `${x}.${same[0]}`, b: `${y}.${same[0]}${end}` }, pins: 1 });
+    }
+    if (outs.length === 1 && ins.length === 1 && !found.length) found.push({ wire: { a: `${x}.${outs[0]}`, b: `${y}.${ins[0]}` }, pins: 1 });
+  }
+  return found.sort((p, q) => q.pins - p.pins);
+}
+/** Bring a wire's row into view and point it out. */
+function showWire(ed, k) {
+  const row = ed.put('left').querySelectorAll('.mb-wire')[k];
+  if (!row) return;
+  row.scrollIntoView({ block: 'center' }); row.classList.add('mb-shown'); setTimeout(() => row.classList.remove('mb-shown'), 1600);
+}
+function joinMembers(ed, a, b) {
+  const { doc } = ed, has = (w) => doc.wires.some((q) => (q.a === w.a && q.b === w.b) || (q.a === w.b && q.b === w.a)), good = matches(portsOf(ed, a), portsOf(ed, b), a, b).filter((m) => !has(m.wire));
+  if (good.length) { doc.wires.push(...good.map((m) => m.wire)); toast(`${good.reduce((n, m) => n + m.pins, 0)} pin${good.length === 1 && good[0].pins === 1 ? '' : 's'} of the same name joined`); } else {
+    const outs = portsOf(ed, a).filter((p) => p.direction !== 'in'), ins = portsOf(ed, b).filter((p) => p.direction === 'in');
+    if (!outs.length || !ins.length) { if (portsOf(ed, b).some((p) => p.direction !== 'in') && portsOf(ed, a).some((p) => p.direction === 'in')) return joinMembers(ed, b, a); return toast(`Nothing of ${a} goes into ${b}`, true); }
+    const fed = doc.wires.map((w) => new RegExp(`^${String(w.b).split(/\*|\{[^}]*\}/).map((c) => c.replace(/[.^$|()[\]\\+?{}]/g, '\\$&')).join('.+')}$`)), open = ins.find((p) => !fed.some((r) => r.test(`${b}.${p.name}`)));
+    doc.wires.push({ a: `${a}.${outs[0].name}`, b: `${b}.${(open || ins[0]).name}` }); toast(open ? 'No pins of the same name: choose them on the left' : `Every input of ${b} is fed already: choose on the left which one this wire takes over`, !open); setTimeout(() => showWire(ed, doc.wires.length - 1), 60);
+  }
+  redo(ed);
+}
+
+function systemForm(ed) {
+  const { h, field, heading, howMany } = kit, { doc } = ed;
+  doc.members ??= []; doc.wires ??= []; doc.pins ??= [];
+  const rename = (m, to) => {
+    const from = m.name; to = kit.free(kit.slug(to), doc.members.filter((q) => q !== m).map((q) => q.name)); m.name = to;
+    const change = (o, k) => { if (String(o[k] || '').startsWith(`${from}.`)) o[k] = to + o[k].slice(from.length); };
+    for (const w of doc.wires) { change(w, 'a'); change(w, 'b'); } for (const p of doc.pins) change(p, 'to');
+    if (doc.places?.[from]) { doc.places[to] = doc.places[from]; delete doc.places[from]; }
+    redo(ed);
+  };
+  const parts = lab.parts.filter((p) => p.kind !== 'bus' && `made_${doc.id}` !== p.id);
+  const choose = (value) => parts.find((p) => p.id === value || `${p.name} · ${p.category}` === value) || parts.find((p) => p.name.toLowerCase() === value.toLowerCase());
+  const memberCard = (m) => {
+    const can = settable(m), set = m.set ??= {};
+    return h('div', { class: 'pf-item', 'data-row': 'members', 'data-member': m.name },
+      h('div', { class: 'be-row pf-rowhead' }, h('input', { value: m.name, 'aria-label': 'Name of the member', onchange: (e) => rename(m, e.target.value) }), h('button', { title: 'Remove it, with its wires', 'aria-label': `Remove ${m.name}`, onclick: () => {
+        const own = (t) => String(t || '').startsWith(`${m.name}.`);
+        doc.members.splice(doc.members.indexOf(m), 1); doc.wires = doc.wires.filter((w) => !own(w.a) && !own(w.b)); doc.pins = doc.pins.filter((p) => !own(p.to)); redo(ed); ed.d.picture(ed);
+      } }, '✕')),
+      m.doc ? h('p', { class: 'ps-soft' }, `${m.doc.name}: saved as a part of its own with this system, and changed there.`)
+        : field('Part', h('input', { value: partOf(m) ? `${partOf(m).name} · ${partOf(m).category}` : m.part || '', list: 'mb-parts', placeholder: 'type to search the library', onchange: (e) => { const p = choose(e.target.value.trim()); if (!p) return toast('There is no part of that name in the library', true); m.part = p.id; m.set = {}; if (/^member\d*$/.test(m.name)) return rename(m, p.nodeBase || p.name); redo(ed); } })),
+      partOf(m)?.made ? h('button', { type: 'button', title: 'Look into it, or change it for every system that has it', onclick: () => document.dispatchEvent(new CustomEvent('part-made', { detail: { id: m.part.slice(5) } })) }, 'Open its editor') : null,
+      howMany(m, ed),
+      Object.keys(set).map((key) => h('div', { class: 'pf-value' }, h('span', { title: key }, key), '=', kit.numberInput(set, key, ed, { 'aria-label': `${m.name}: ${key}` }), h('button', { title: 'As in the part', 'aria-label': `Do not set ${key}`, onclick: () => { delete set[key]; redo(ed); } }, '✕'))),
+      can.some((k) => !(k in set)) ? kit.select([['', '＋ Set a value…'], ...can.filter((k) => !(k in set))], '', (k) => { if (!k) return; const p = partOf(m), known = (m.doc?.values || (Array.isArray(p?.values) ? p.values : [])).find((v) => v.name === k)?.value ?? p?.parameters?.[k] ?? p?.settings?.[k]; set[k] = typeof known === 'number' ? known : 0; redo(ed); }, { 'aria-label': `Set a value of ${m.name}` }) : null);
+  };
+  const pinList = doc.members.flatMap((m) => portsOf(ed, m.name).map((p) => ({ value: `${m.name}.${p.name}`, out: p.direction !== 'in', unit: p.unit })));
+  const wireRow = (w, k) => h('div', { class: 'mb-wire', 'data-row': 'wires' }, text(w, 'a', ed, { list: 'mb-outs', placeholder: 'from: motor.speed', 'aria-label': `Wire ${k + 1}: from` }), '→', text(w, 'b', ed, { list: 'mb-ins', placeholder: 'to: control.speed', 'aria-label': `Wire ${k + 1}: to` }),
+    h('button', { title: 'Remove it', 'aria-label': `Remove wire ${k + 1}`, onclick: () => { doc.wires.splice(k, 1); redo(ed); } }, '✕'));
+  return [heading('connects', 'Members'), doc.members.length ? null : h('p', { class: 'ps-soft' }, 'Parts of the library, or other systems: a leg, an axis, a power unit.'), doc.members.map(memberCard),
+    h('button', { onclick: () => { doc.members.push({ name: kit.free('member', doc.members.map((m) => m.name)), part: '', count: '', set: {} }); redo(ed); } }, '＋ Member'),
+    heading('connects', 'Wires'), h('p', { class: 'ps-soft' }, 'Drag from the dot of one box to another to join pins of the same name. By hand: motion.* to robot.*_target takes all of them; servo_{i} counts along with members of many.'), doc.wires.map(wireRow),
+    h('button', { onclick: () => { doc.wires.push({ a: '', b: '' }); redo(ed); } }, '＋ Wire'),
+    heading('connects', 'Pins'), h('p', { class: 'ps-soft' }, 'What this system shows when it is a member of a larger one.'),
+    doc.pins.map((p, k) => h('div', { class: 'mb-wire', 'data-row': 'pins' }, text(p, 'name', ed, { placeholder: 'name', 'aria-label': `Pin ${k + 1}: name` }), '=', text(p, 'to', ed, { list: 'mb-all', placeholder: 'leg.hip_target', 'aria-label': `Pin ${k + 1}: is` }), h('button', { title: 'Remove it', 'aria-label': `Remove pin ${k + 1}`, onclick: () => { doc.pins.splice(k, 1); redo(ed); } }, '✕'))),
+    h('button', { onclick: () => { doc.pins.push({ name: '', to: '' }); redo(ed); } }, '＋ Pin'),
+    h('datalist', { id: 'mb-parts' }, parts.map((p) => h('option', { value: `${p.name} · ${p.category}` }))),
+    h('datalist', { id: 'mb-outs' }, pinList.filter((p) => p.out).map((p) => h('option', { value: p.value }, p.unit))), h('datalist', { id: 'mb-ins' }, pinList.filter((p) => !p.out).map((p) => h('option', { value: p.value }, p.unit))), h('datalist', { id: 'mb-all' }, pinList.map((p) => h('option', { value: p.value }, p.unit)))];
+}
+
+const BOX = [150, 50];
+function systemPicture(ed) {
+  const { h } = kit, { doc } = ed, box = ed.put('picture');
+  doc.places ??= {};
+  const wide = Math.max(480, box.clientWidth || 700), columns = Math.max(2, Math.floor(wide / 220));
+  // from the sources to the readers, as far as the wires say it
+  const level = {}, wires = [...(doc.wires || [])], feeds = wires.map((w) => [w.a?.split('.')[0], w.b?.split('.')[0]]);
+  const forward = [], seen = {};                            // without the wires that close a loop (a measurement that goes back)
+  const visit = (a) => { seen[a] = 1; for (const [from, to] of feeds) if (from === a) { if (seen[to] === 1) continue; forward.push([from, to]); if (!seen[to]) visit(to); } seen[a] = 2; };
+  const fed = new Set(feeds.filter(([a, b]) => a !== b).map(([, b]) => b)), named = (doc.members || []).map((m) => m.name);
+  for (const a of [...named.filter((x) => !fed.has(x)), ...named]) if (!seen[a]) visit(a);
+  for (let pass = 0; pass < columns; pass++) for (const [a, b] of forward) if ((level[a] || 0) + 1 > (level[b] || 0)) level[b] = Math.min(columns - 1, (level[a] || 0) + 1);
+  const filled = {};
+  for (const m of doc.members) if (!doc.places[m.name]) { let c = level[m.name] || 0; doc.places[m.name] = [100 + c * 215, 60 + 95 * (filled[c] = (filled[c] ?? -1) + 1)]; }
+  const H = Math.max(box.clientHeight || 420, ...doc.members.map((m) => doc.places[m.name][1] + 60)), W = Math.max(wide, ...doc.members.map((m) => doc.places[m.name][0] + 100));
+  const svg = s('svg', { class: 'pf-net mb-system', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMidYMin meet', role: 'group', 'aria-label': 'The members; drag a box to move it, drag from its dot to another to join them' });
+  const point = (e) => { const m = svg.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [p.x, p.y]; };
+  let loose = null;
+  const draw = () => {
+    svg.replaceChildren(s('defs', {}, s('marker', { id: 'mb-tip', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto' }, s('path', { d: 'M0,0L8,4L0,8Z', class: 'mb-tip' }))));
+    const many = {};
+    for (const [a, b] of feeds) if (a && b && doc.places[a] && doc.places[b]) (many[`${a}>${b}`] ||= [a, b, 0])[2]++;
+    for (const [a, b, n] of Object.values(many)) {
+      const [x1, y1] = doc.places[a], [x2, y2] = doc.places[b], back = many[`${b}>${a}`] ? (a < b ? -9 : 9) : 0;
+      if (a === b) { svg.append(s('path', { d: `M${x1 - 30},${y1 - 25}c-6,-26 66,-26 60,0`, class: 'pf-line', 'marker-end': 'url(#mb-tip)' })); continue; }
+      const right = x2 - x1 > 160 ? 1 : x1 - x2 > 160 ? -1 : 0, down = y2 > y1 ? 1 : -1;
+      const p = right ? [x1 + right * 75, y1 + back] : [x1 + back, y1 + down * 25], q = right ? [x2 - right * 77, y2 + back] : [x2 + back, y2 - down * 27];
+      const d = right ? `M${p}C${p[0] + right * 40},${p[1]} ${q[0] - right * 40},${q[1]} ${q}` : `M${p}L${q}`, hit = s('path', { d, class: 'mb-hit' }), says = s('title', {}), first = feeds.findIndex((f) => f[0] === a && f[1] === b);
+      says.textContent = wires.filter((w, k) => feeds[k][0] === a && feeds[k][1] === b).map((w) => `${w.a} → ${w.b}`).join('\n') + '\nClick: show on the left, to change or remove it'; hit.append(says);
+      hit.addEventListener('pointerdown', (e) => { e.stopPropagation(); showWire(ed, first); });
+      svg.append(s('path', { d, class: 'pf-line', 'marker-end': 'url(#mb-tip)' }), hit);
+      if (n > 1) { const t = s('text', { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 - 4, 'text-anchor': 'middle', class: 'mb-count' }); t.textContent = `${n} wires`; svg.append(t); }
+    }
+    for (const m of doc.members) {
+      const [x, y] = doc.places[m.name], g = s('g', { transform: `translate(${x} ${y})`, class: 'pf-node', 'data-name': m.name }), name = s('text', { y: -4, 'text-anchor': 'middle', class: 'pf-name' }), about = s('text', { y: 13, 'text-anchor': 'middle', class: 'mb-about' }), full = titleOf(m);
+      name.textContent = m.name + (m.count ? ` ×${m.count}` : ''); about.textContent = full.length > 24 ? `${full.slice(0, 23)}…` : full;
+      if (m.count) g.append(s('rect', { x: -BOX[0] / 2 + 5, y: -BOX[1] / 2 - 5, width: BOX[0], height: BOX[1], rx: 4, class: 'mb-box mb-behind' }));
+      const dot = s('circle', { cx: BOX[0] / 2, cy: 0, r: 6, class: 'pf-grip' }), tip = s('title', {}); tip.textContent = 'Drag to another member to join them'; dot.append(tip);
+      g.append(s('rect', { x: -BOX[0] / 2, y: -BOX[1] / 2, width: BOX[0], height: BOX[1], rx: 4, class: 'mb-box', style: `--c:${colorOf(m)}` }), s('rect', { x: -BOX[0] / 2, y: -BOX[1] / 2, width: 5, height: BOX[1], rx: 2, style: `fill:${colorOf(m)}` }), name, about, dot);
+      g.addEventListener('pointerdown', (e) => { e.preventDefault(); const at = point(e); loose = e.target.closest('.pf-grip') ? { from: m.name, at } : { move: m.name, dx: x - at[0], dy: y - at[1] }; svg.setPointerCapture(e.pointerId); });
+      svg.append(g);
+    }
+    if (loose?.from) { const [x, y] = doc.places[loose.from]; svg.append(s('line', { x1: x + BOX[0] / 2, y1: y, x2: loose.at[0], y2: loose.at[1], class: 'pf-loose' })); }
+    if (!doc.members.length) { const e = s('text', { x: W / 2, y: 130, 'text-anchor': 'middle', class: 'pf-endname' }); e.textContent = 'Add a member on the left'; svg.append(e); }
+  };
+  svg.addEventListener('pointermove', (e) => { if (!loose) return; const at = point(e); if (loose.from) loose.at = at; else { doc.places[loose.move] = [Math.max(80, at[0] + loose.dx), Math.max(32, at[1] + loose.dy)]; loose.moved = true; } draw(); });
+  svg.addEventListener('pointerup', (e) => {
+    const was = loose; loose = null;
+    if (was?.from) { const [x, y] = point(e), to = doc.members.find((m) => Math.abs(doc.places[m.name][0] - x) < BOX[0] / 2 && Math.abs(doc.places[m.name][1] - y) < BOX[1] / 2)?.name; if (to && to !== was.from) joinMembers(ed, was.from, to); }
+    else if (was?.moved) ed.dirty = true; else if (was?.move) ed.put('left').querySelector(`[data-member="${was.move}"]`)?.scrollIntoView({ block: 'center' });
+    draw();
+  });
+  draw();
+  ed.systemKey = JSON.stringify([doc.members, doc.wires]);
+  box.replaceChildren(h('div', { class: 'mb-sheet' }, svg));
+}
+function outline(tree, depth = 0) {
+  const { h } = kit;
+  return h('details', { class: 'mb-out', open: depth < 1 }, h('summary', {}, h('b', {}, tree.name || 'this system'), h('small', {}, ` ${tree.parts.length + tree.children.length}`)), tree.parts.map((p) => h('div', {}, p)), tree.children.map((c) => outline(c, depth + 1)));
+}
+export const system = {
+  title: 'System', values: true, good: 'Nothing missing. All of it goes to the schematic at once, a group for each subsystem.',
+  intro: 'A machine from parts of the library and from other systems: name it once, use it many times, wire it by patterns. A robot is a system of legs, each leg a system of joints.',
+  form: systemForm, picture: systemPicture,
+  told: (ed) => { if (ed.checked?.members) ed.known = Object.fromEntries(Object.entries(ed.checked.members).map(([n, m]) => [n, m.ports])); if (ed.systemKey !== JSON.stringify([ed.doc.members, ed.doc.wires])) systemPicture(ed); if (ed.checked?.members && ed.toldFor !== ed.checked.about.parts + ed.doc.id) { ed.toldFor = ed.checked.about.parts + ed.doc.id; if (!ed.put('left').contains(document.activeElement)) ed.form(); } },
+  extra: (ed) => { const { h, heading } = kit, a = ed.checked?.about; return !a ? [] : [heading('what', 'What it becomes'), h('p', {}, `${a.parts} parts, ${a.wires} connections${a.subsystems ? `, ${a.subsystems} subsystem${a.subsystems === 1 ? '' : 's'}` : ''}`), ...(ed.checked.notes || []).map((n) => h('p', { class: 'ps-soft' }, n)), outline(ed.checked.tree)]; },
+};

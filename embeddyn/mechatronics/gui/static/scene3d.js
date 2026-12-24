@@ -1,5 +1,6 @@
 // A small dependency-free 3-D view (flat-shaded painter's renderer) for the mechanism.
 // Bodies come from "scene" parts on the schematic; their pose follows wired signals.
+import * as scope from './systree.js';
 import { data, on, signalUnit, signalValue, state } from './store.js';
 import { decodeFrame, drawGlass, facesOf, glassTexture, loadShapes, patternFor, primBodies, shapes } from './render3d.js';
 import { matrixPart } from './ledfx.js';
@@ -187,12 +188,7 @@ function bodies(node) {
       break;
     }
     case 'model': {                // a body of one's own: what its joints' pins say, in the pins' units
-      const solved = solvedOf(node), values = {};
-      for (const j of solved.joints) if (j.drive === 'pin') {
-        const port = node.ports.find((p) => p.name === j.id);
-        values[j.id] = j.type === 'turn' ? (angleOf(node, j.id) * 180) / Math.PI : valueOf(node, j.id) * (forced === null && port?.signal && signalUnit(port.signal) === 'mm' ? 1 : 1000);
-      }
-      out.push(...solidBodies(solved, frames(solved, values), base));
+      out.push(...solidBodies(solvedOf(node), stands(node), base));
       break;
     }
     default: break;
@@ -206,7 +202,38 @@ function solvedOf(node) {
   if (entry?.key !== key) solvedModels.set(node.id, entry = { key, solved: solve(node.settings.model || {}) });
   return entry.solved;
 }
+/** Where the joints of a body of one's own stand now. */
+function stands(node) {
+  const solved = solvedOf(node), values = {};
+  for (const j of solved.joints) if (j.drive === 'pin') {
+    const port = node.ports.find((p) => p.name === j.id);
+    values[j.id] = j.type === 'turn' ? (angleOf(node, j.id) * 180) / Math.PI : valueOf(node, j.id) * (forced === null && port?.signal && signalUnit(port.signal) === 'mm' ? 1 : 1000);
+  }
+  return frames(solved, values);
+}
+/** The box around the bodies of one's own as they stand now, in metres; null without any. */
+function boxNow(nodes) {
+  const own = nodes.filter((n) => n.icon === 'model');
+  if (!own.length) return null;
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  for (const n of own) {
+    const b = extent(solvedOf(n), stands(n)), at = [Number(n.settings.x || 0), 0, Number(n.settings.z || 0)];
+    for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], b.low[k] / 1000 + at[k]); high[k] = Math.max(high[k], b.high[k] / 1000 + at[k]); }
+  }
+  return { low, high, centre: low.map((v, k) => (v + high[k]) / 2), size: Math.max(...low.map((v, k) => high[k] - v)) };
+}
 onMeshes(() => draw());
+
+// The camera goes with a machine that walks away; the button "Follow" keeps it where it is.
+const follow = document.getElementById('scene-follow');
+let following = true, last = null;
+follow?.addEventListener('click', () => { following = !following; last = null; follow.classList.toggle('on', following); draw(); });
+function goAlong(box) {
+  if (follow) follow.hidden = !box;
+  if (!box || !following) { last = null; return; }
+  if (last) for (const k of [0, 2]) camera.target[k] += box.centre[k] - last[k];
+  last = box.centre;
+}
 
 function frame(nodes) {
   // Aim at the bodies' centre, far enough back to see all of them.
@@ -216,11 +243,12 @@ function frame(nodes) {
   const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
   const big = nodes.some((n) => ['pendulum', 'cart', 'linear'].includes(n.icon));
   camera.target = [(Math.max(...xs) + Math.min(...xs)) / 2, big ? 0.16 : 0.03, (Math.max(...zs) + Math.min(...zs)) / 2];
-  const own = nodes.filter((n) => n.icon === 'model').map((n) => extent(solvedOf(n))), tall = Math.max(0, ...own.map((b) => b.high[1] / 1000)), wide = Math.max(0, ...own.flatMap((b) => [0, 2].map((k) => (b.high[k] - b.low[k]) / 1000)));
+  const own = boxNow(nodes);
   const small = nodes.every((n) => n.icon === 'part');          // catalog parts are a few centimetres: come closer
   camera.dist = Math.max(big ? 0.8 : small ? 0.2 : 0.35, span * (small ? 1.25 : 1.6));
   if (small) camera.target[1] = 0.01;
-  if (own.length) { camera.dist = Math.max(camera.dist, 1.7 * Math.max(tall, wide)); camera.target[1] = Math.max(camera.target[1], tall / 2); }
+  if (own) { camera.dist = Math.max(camera.dist, 1.7 * own.size); camera.target = nodes.every((n) => n.icon === 'model') ? [...own.centre] : [camera.target[0], Math.max(camera.target[1], own.centre[1]), camera.target[2]]; }
+  last = own?.centre || null;
 }
 
 // -- rendering -------------------------------------------------------------------------
@@ -230,6 +258,7 @@ function eye() {
 }
 
 on('leds', () => draw());
+on('scope', () => { framed = ''; draw(); });
 
 export function draw() {
   if (!canvas.offsetParent) return;          // hidden tab
@@ -241,6 +270,10 @@ export function draw() {
   sky.addColorStop(0, '#9cc3e6'); sky.addColorStop(1, '#e8eef3');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
 
+  const all = (state.graph?.nodes || []).filter((n) => n.kind === 'scene'), some = scope.only(all), nodes = some.length ? some : all;       // a subsystem without a body: the whole machine
+  const key = nodes.map((n) => `${n.id}:${n.settings.x}:${n.settings.z}`).join('|'), box = boxNow(nodes);
+  if (key !== framed) { framed = key; frame(nodes); }
+  goAlong(box);
   const e = eye(), fwd = normalize(sub(camera.target, e)), right = normalize(cross(fwd, [0, 1, 0])), up = cross(right, fwd);
   const focal = h / (2 * Math.tan(0.45));
   const project = (p) => {
@@ -248,16 +281,14 @@ export function draw() {
     return { x: w / 2 + (dot(d, right) * focal) / z, y: h / 2 - (dot(d, up) * focal) / z, z };
   };
   const faces = [];
-  // Floor: checkerboard 2 m x 2 m, 0.1 m tiles.
-  for (let i = -10; i < 10; i++) for (let j = -10; j < 10; j++) {
-    const quad = [[i / 10, 0, j / 10], [(i + 1) / 10, 0, j / 10], [(i + 1) / 10, 0, (j + 1) / 10], [i / 10, 0, (j + 1) / 10]];
+  // Floor: a checkerboard of 0.1 m tiles, 2 m x 2 m; for a machine of a metre and more 0.5 m tiles, under wherever it is.
+  const tile = box && box.size > 0.8 ? 0.5 : 0.1, over = box ? [0, 2].map((k) => Math.round(camera.target[k] / tile)) : [0, 0];
+  for (let i = over[0] - 10; i < over[0] + 10; i++) for (let j = over[1] - 10; j < over[1] + 10; j++) {
+    const quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([x, z]) => [x * tile, 0, z * tile]);
     const shade = (i + j) & 1 ? 205 : 228;
     faces.push({ pts: quad, color: [shade, shade, shade - 6], floor: true });
   }
-  const nodes = (state.graph?.nodes || []).filter((n) => n.kind === 'scene');
   const labels = [];
-  const key = nodes.map((n) => `${n.id}:${n.settings.x}:${n.settings.z}`).join('|');
-  if (key !== framed) { framed = key; frame(nodes); }
   for (const node of nodes) {
     for (const body of bodies(node)) {
       if (body.quad) {                                      // a display's glass with its picture
@@ -276,7 +307,8 @@ export function draw() {
         faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center, round: Boolean(body.mesh.n || body.mesh.raw) });
       }
     }
-    const tall = node.icon === 'part' ? ((shapes()?.[node.settings.component]?.size_mm[1] || 30) * Number(node.settings.scale || 1)) / 1000 + 0.015 : node.icon === 'model' ? extent(solvedOf(node)).high[1] / 1000 + 0.02 : 0.17;
+    if (node.icon === 'model') { const own = boxNow([node]); labels.push({ text: node.label || node.id, p: [own.centre[0], own.high[1] + 0.02, own.centre[2]] }); continue; }
+    const tall = node.icon === 'part' ? ((shapes()?.[node.settings.component]?.size_mm[1] || 30) * Number(node.settings.scale || 1)) / 1000 + 0.015 : 0.17;
     labels.push({ text: node.label || node.id, p: [Number(node.settings.x || 0), tall, Number(node.settings.z || 0)] });
   }
   const projected = faces.map((f) => {
@@ -331,5 +363,6 @@ canvas.addEventListener('mousedown', (ev) => {
   window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); camera.dist = Math.max(0.15, Math.min(6, camera.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+const farthest = () => Math.max(6, 6 * (boxNow((state.graph?.nodes || []).filter((n) => n.kind === 'scene'))?.size || 0));
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); camera.dist = Math.max(0.15, Math.min(farthest(), camera.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
 canvas.addEventListener('dblclick', () => { framed = ''; });

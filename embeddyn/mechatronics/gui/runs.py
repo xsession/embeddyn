@@ -55,6 +55,53 @@ def _strings(value: Any) -> Iterator[str]:
         yield value
 
 
+def whereabouts(graph: dict[str, Any]) -> dict[str, Any]:
+    """The machine tree as it was: the subsystem of each part, and the parts at each signal, the one that makes it first."""
+    from .systemparts import places
+    makes: dict[str, list[str]] = {}
+    takes: dict[str, list[str]] = {}
+    for node in graph.get("nodes") or []:
+        for port in node.get("ports") or []:
+            if port.get("signal"):
+                into = makes if port.get("direction") == "out" else takes
+                into.setdefault(str(port["signal"]), []).append(node["id"])
+    return {"places": places(graph), "seen": {name: list(dict.fromkeys([*makes.get(name, []), *takes.get(name, [])])) for name in {**makes, **takes}}}
+
+
+class Where:
+    """In which subsystems something of a run is: the later run says it, the earlier one what is only there."""
+
+    def __init__(self, *records: dict[str, Any]) -> None:
+        self.known = any("seen" in r for r in records)                 # runs kept by an older Lab do not say
+        self.places: dict[str, str] = {}
+        self.seen: dict[str, list[str]] = {}
+        self.metrics: dict[str, Any] = {}
+        self.parts: set[str] = set()
+        for record in records:
+            project = record.get("project") or {}
+            self.places.update(record.get("places") or {})
+            self.seen.update(record.get("seen") or {})
+            self.metrics.update(project.get("metrics") or {})
+            self.parts |= {*(project.get("instances") or {}), *(project.get("simulators") or {})}
+
+    def signal(self, name: str) -> list[str] | None:
+        """The first one is where it is made. None: nobody knows."""
+        return list(dict.fromkeys(self.places.get(p, "") for p in self.seen.get(name, []))) if self.known else None
+
+    def metric(self, name: str) -> list[str] | None:
+        spec = self.metrics.get(name)
+        return self.signal(str(spec.get("signal"))) if isinstance(spec, dict) else None
+
+    def change(self, what: str) -> list[str] | None:
+        """None: it concerns everything (the step), or cannot be told."""
+        section, _, rest = what.partition(".")
+        names = {"instances": self.parts, "simulators": self.parts, "signals": self.seen, "metrics": self.metrics}.get(section)
+        name = max((n for n in names or () if rest == n or rest.startswith(f"{n}.")), key=len, default=None)
+        if name is None or not self.known:
+            return None
+        return [self.places.get(name, "")] if names is self.parts else self.signal(name) if section == "signals" else self.metric(name)
+
+
 def used_files(project: dict[str, Any], root: str | Path) -> dict[str, str]:
     """The files that a project names (firmware, netlists, models): {name in the project: hash}."""
     out: dict[str, str] = {}
@@ -98,7 +145,7 @@ class RunHistory:
         return {"id": session.id, "started": datetime.now(timezone.utc).isoformat(timespec="microseconds"), "project": project,
                 "project_hash": hashlib.sha256(text.encode()).hexdigest()[:16], "title": session.graph.get("name") or "untitled",
                 "path": session.graph.get("path") or "", "files": used_files(project, session.graph.get("root") or "."),
-                "versions": versions(), "mock": session.mock, "controls": dict(session.forced)}
+                "versions": versions(), "mock": session.mock, "controls": dict(session.forced), **whereabouts(session.graph)}
 
     def keep(self, session: Any, begun: dict[str, Any]) -> None:
         if self.place is None or not (session.rows or session.error):
@@ -136,7 +183,7 @@ class RunHistory:
                   "names": measured["names"], "units": measured["units"], "steps": [], "rows": len(rows),
                   "seconds": float(rows[-1, 0]), "wall_seconds": 0.0, "moved": False, "injected": False,
                   "measured": measured.get("source") or "file", "name": str(measured.get("title") or "Measurement")[:500],
-                  "note": str(measured.get("note") or "")[:500], "reference": False}
+                  "note": str(measured.get("note") or "")[:500], "reference": False, **whereabouts(graph)}
         with self._lock:
             self.place.mkdir(parents=True, exist_ok=True)
             part = self.place / f"{run}.part.npz"
@@ -206,6 +253,10 @@ class RunHistory:
         lines += [",".join("" if v != v else repr(v) for v in row) for row in self.rows(run).tolist()]
         return "\n".join(lines) + "\n"
 
+    def evaluate(self, run: str, specs: dict[str, Any]) -> dict[str, Any]:
+        """Metrics worked out afterwards from the samples that were kept."""
+        return worked_out(self.get(run), self.rows(run), specs)
+
     # changing -----------------------------------------------------------------------------------------------------
     def change(self, run: str, **values: Any) -> dict[str, Any]:
         """Name, note, or whether it is the reference of its project."""
@@ -229,18 +280,23 @@ class RunHistory:
         return self.listing()
 
     # comparing ----------------------------------------------------------------------------------------------------
-    def compare(self, first: str, second: str) -> dict[str, Any]:
+    def compare(self, first: str, second: str, specs: dict[str, Any] | None = None) -> dict[str, Any]:
+        """With `specs`, the metrics as the project has them now, these are worked out for both in the same way."""
         a, b = self.get(first), self.get(second)
         ra, rb = self.rows(first), self.rows(second)
-        steps = set(a["steps"]) | set(b["steps"])
+        ma, mb = ({**(r.get("metrics") or {}), **{f"{n}.{k}": v for n, found in worked_out(r, rows, specs or {}).items() for k, v in found.get("figures", {}).items()}}
+                  for r, rows in ((a, ra), (b, rb)))
+        steps, where = set(a["steps"]) | set(b["steps"]), Where(a, b)
+        where.metrics.update(specs or {})
         signals = []
         for name in (n for n in a["names"] if n in b["names"]):
             found = difference(ra[:, 0], ra[:, 1 + a["names"].index(name)], rb[:, 0], rb[:, 1 + b["names"].index(name)], name in steps)
-            signals.append({"name": name, "unit": b["units"].get(name, ""), **found})
+            signals.append({"name": name, "unit": b["units"].get(name, ""), "where": where.signal(name), **found})
         signals.sort(key=lambda s: (-(s["share"] if s["share"] is not None else -1), s["name"]))
-        return {"a": first, "b": second, "signals": signals, "metrics": metrics(a.get("metrics") or {}, b.get("metrics") or {}),
+        return {"a": first, "b": second, "signals": signals,
+                "metrics": [{**m, "where": where.metric(m["name"].rpartition(".")[0])} for m in metrics(ma, mb)],
                 "only_a": [n for n in a["names"] if n not in b["names"]], "only_b": [n for n in b["names"] if n not in a["names"]],
-                "project": changes(a["project"], b["project"])[:300], "files": changes(a["files"], b["files"]),
+                "project": [{**c, "where": where.change(c["what"])} for c in changes(a["project"], b["project"])[:300]], "files": changes(a["files"], b["files"]),
                 "versions": changes(a["versions"], b["versions"]), "settings": changes(*({**{k: r.get(k) for k in ("mock", "status", "seconds")}, "sliders and switches": r["controls"]} for r in (a, b))),
                 "notes": [f"{which}: {text}" for which, r in (("first run", a), ("second run", b)) for key, text in (
                     ("moved", "a slider or switch was moved while it ran"), ("injected", "messages were sent into it by hand"), ("measured", "measured on the real thing")) if r.get(key)]}
@@ -253,6 +309,15 @@ class RunHistory:
             out["steps"] = signal in record["steps"]
             out["unit"] = record["units"].get(signal, "")
         return out
+
+
+def worked_out(record: dict[str, Any], rows: np.ndarray, specs: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    from ..metrics import evaluate
+    if not specs:
+        return {}
+    wanted = {str(s.get(k)) for s in specs.values() if isinstance(s, dict) for k in ("signal", "target")}
+    some = [(n, 1 + k) for k, n in enumerate(record["names"]) if n in wanted]
+    return evaluate([{"time": row[0], **{n: None if row[k] != row[k] else row[k] for n, k in some}} for row in rows.tolist()], specs)
 
 
 def same_project(a: dict[str, Any], b: dict[str, Any]) -> bool:

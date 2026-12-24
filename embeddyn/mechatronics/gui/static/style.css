@@ -233,7 +233,6 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 #console .err { color: var(--err); } #console .warn { color: var(--warn); } #console .ok { color: var(--ok); }
 .badge { background: var(--err); color: white; border-radius: 8px; padding: 0 5px; font-size: 10px; }
 #metrics { padding: 10px; }
-#metrics table { border-collapse: collapse; } #metrics td { padding: 2px 12px 2px 0; font-variant-numeric: tabular-nums; }
 
 /* modal + toast */
 .modal { position: fixed; inset: 0; background: #0008; display: grid; place-items: center; z-index: 50; }

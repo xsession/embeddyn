@@ -242,7 +242,7 @@
           </div>
         </div>
       </div>
-      <div id="scene-wrap"><canvas id="scene"></canvas><button id="scene-bench" class="scene-switch" title="Show the bench in 3-D: boards, breadboard and instruments">Bench</button>
+      <div id="scene-wrap"><canvas id="scene"></canvas><button id="scene-bench" class="scene-switch" title="Show the bench in 3-D: boards, breadboard and instruments">Bench</button><button id="scene-follow" class="scene-switch on" title="The view goes with a machine that moves away" hidden>Follow</button>
         <div class="scene-help">drag: orbit · shift/right-drag: pan · wheel: zoom · double-click: reset</div></div>
     </div>
   </section>
@@ -1208,9 +1208,11 @@
     </section>
 </div>
 </div>
+<div id="scope-panel" role="dialog" aria-label="The machine tree" hidden></div>
 <footer id="statusbar">
   <span id="sb-ws" class="sb-item"></span>
   <span id="sb-sim" class="sb-item" title="Run state"></span>
+  <button id="sb-scope" class="sb-item" title="The machine tree: find a part, or look at one subsystem alone" aria-haspopup="true" aria-expanded="false" aria-controls="scope-panel" hidden></button>
   <span class="sb-spacer"></span>
   <button id="sb-links" class="sb-item" title="Connections: the tools and what this project links to in each">⇄ Connections</button>
   <span id="sb-tools" class="sb-item"></span>

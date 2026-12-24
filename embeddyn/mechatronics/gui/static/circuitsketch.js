@@ -15,6 +15,7 @@ export const ELEMENTS = {
   nmos: ['M', 'N-MOSFET', ['D', 'G', 'S'], '', '', 'Semiconductors'], pmos: ['MP', 'P-MOSFET', ['D', 'G', 'S'], '', '', 'Semiconductors'],
   opamp: ['U', 'Op-amp', ['+', '-', 'out'], '0 5', 'lowest and highest output (V)', 'Active'], switch: ['S', 'Switch by voltage', ['1', '2', 'C'], '2.5', 'closes above (V)', 'Active'],
   supply: ['V', 'Supply', ['+', '-'], '5', 'voltage', 'Active'], signal: ['VS', 'Signal source', ['+', '-'], 'SIN(0 1 1k)', 'SPICE: SIN(offset amplitude Hz) or PULSE(…)', 'Active'],
+  battery: ['B', 'Battery', ['+', '-'], '24 0.05', 'voltage and inner resistance', 'Power'], transformer: ['T', 'Transformer', ['p1', 'p2', 's1', 's2'], '0.1', 'second to first winding', 'Power'], power_load: ['PL', 'Power load', ['+', '-'], '50', 'power it takes (W)', 'Power'],
   current_source: ['I', 'Current source', ['+', '-'], '10m', 'current', 'Active'], ammeter: ['A', 'Ammeter', ['1', '2'], '', '', 'Active'],
 };
 const LOOKS = { zener: 'diode' };
@@ -23,6 +24,9 @@ const OWN = {
   in_v: { pins: [[0, 0, 1, 0]], paths: ['M0,0H-8M-8,-9H-58V9H-8L0,0Z'], box: [-58, -9, 0, 9], tag: -34 }, in_i: { pins: [[0, 0, 1, 0]], paths: ['M0,0H-8M-8,-9H-58V9H-8L0,0Z'], box: [-58, -9, 0, 9], tag: -34 },
   out_v: { pins: [[0, 0, -1, 0]], paths: ['M0,0L8,-9H58V9H8Z'], box: [0, -9, 58, 9], tag: 34 },
   opamp: { pins: [[-30, -10, -1, 0], [-30, 10, -1, 0], [40, 0, 1, 0]], paths: ['M-20,-22L28,0L-20,22ZM-30,-10H-20M-30,10H-20M28,0H40M-16,-10h6m-3,-3v6M-16,10h6'], box: [-20, -22, 28, 22] },
+  battery: { pins: [[0, -20, 0, -1], [0, 20, 0, 1]], paths: ['M0,-20V-6M-12,-6H12M-6,0H6M-12,6H12M-6,12H6M0,12V20M8,-14h6m-3,-3v6'], box: [-12, -16, 14, 14] },
+  power_load: { pins: [[0, -30, 0, -1], [0, 30, 0, 1]], paths: ['M0,-30V-16M-14,-16H14V16H-14ZM0,16V30M-4,8V-8H1a4,4 0 1,1 0,8H-4'], box: [-14, -16, 14, 16] },
+  transformer: { pins: [[-30, -20, -1, 0], [-30, 20, -1, 0], [30, -20, 1, 0], [30, 20, 1, 0]], paths: ['M-30,-20H-10a5,5 0 1,1 0,10a5,5 0 1,1 0,10a5,5 0 1,1 0,10a5,5 0 1,1 0,10H-30M30,-20H10a5,5 0 1,0 0,10a5,5 0 1,0 0,10a5,5 0 1,0 0,10a5,5 0 1,0 0,10H30M-1.5,-22V22M1.5,-22V22'], box: [-16, -24, 16, 24] },
   switch: { pins: [[-30, 0, -1, 0], [30, 0, 1, 0], [0, 30, 0, 1]], paths: ['M-30,0H-12M12,0H30M-12,0L9,-10M0,30V14M-8,14H8M0,14V-4'], box: [-12, -12, 12, 16] },
 };
 const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) e.setAttribute(k, v); parent?.append(e); return e; };

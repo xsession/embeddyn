@@ -1,4 +1,5 @@
 // Virtual instruments (observers) and live controls (sources) in the dock.
+import * as scope from './systree.js';
 import { api, data, emit, formatValue, markDirty, on, signalUnit, signalValue, state, TRACE_COLORS } from './store.js';
 import { updateValues } from './schematic.js';
 import { boardCard } from './boardpanel.js';
@@ -492,7 +493,7 @@ function switchCard(node) {
 }
 
 export function rebuild(force = false) {
-  const nodes = (state.graph?.nodes || []).filter((n) => n.kind === 'instrument' || n.kind === 'source');
+  const nodes = scope.only((state.graph?.nodes || []).filter((n) => n.kind === 'instrument' || n.kind === 'source'), true);
   const sig = JSON.stringify(nodes.map((n) => [n.id, n.label, n.part, n.ports.map((p) => [p.name, p.signal]), n.settings?.model?.window, n.settings?.model?.mode]));
   // after a step back the nodes are other objects: the cards must hold on to those
   if (!force && sig === signature && nodes.every((n) => !cards.has(n.id) || cards.get(n.id).node === n)) return redrawAll();
@@ -526,4 +527,5 @@ export function reveal(nodeId) {
 }
 
 on('graph-changed', () => rebuild());
+on('scope', () => rebuild());
 on('selection', () => redrawAll());

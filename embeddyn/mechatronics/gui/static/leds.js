@@ -6,6 +6,7 @@
 // "The run's frames" shows instead what the emulated firmware sent to the chain (the frame signal of the part, the
 // pictures of /api/display, as the 3-D view does), with the current it draws. Export writes the show as an Arduino
 // sketch or a C header (leds.py) for the emulated or a real board.
+import * as scope from './systree.js';
 import {
   CORNERS, EFFECTS, EFFECT_BY_ID, PALETTES, fitShow, hexRgb, layoutFromShape, matrixLayout, newSegment, newShow, normWiring,
   paletteTable, player, playlistAt, renderFrames, rgbHex, ringLayout, stripLayout, finishFrame, wiringOf, wiringsTo,
@@ -43,7 +44,7 @@ function chainParts() {
 }
 function schematicChains() {
   const table = shapes() || {};
-  return (state.graph?.nodes || []).filter((n) => n.icon === 'part' && table[n.settings?.component]?.chain)
+  return scope.only(state.graph?.nodes || []).filter((n) => n.icon === 'part' && table[n.settings?.component]?.chain)
     .map((n) => ({ node: n, part: table[n.settings.component] }));
 }
 function chainChoices() {

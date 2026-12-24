@@ -22,11 +22,11 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import bodymodel, builder, panelmodel
+from . import bodymodel, builder, panelmodel, partmath
 from .builder import BuilderError
 
 SUFFIX = ".part.json"
-KINDS = ("electrical", "thermal", "mechanical", "environment", "source", "instrument", "scene", "bus", "version")
+KINDS = ("electrical", "thermal", "mechanical", "environment", "source", "instrument", "scene", "bus", "version", "mechanism", "system")
 MODELLED = ("thermal", "mechanical", "environment")
 SETUPS = ("source", "instrument", "scene")
 MODELS = {bodymodel.PART: bodymodel, panelmodel.PART: panelmodel}       # made of their own parts: who checks them and knows the pins
@@ -58,6 +58,13 @@ def _unique(names: list[str], what: str) -> None:
 
 # -- thermal, mechanical, environment: written out as equations ------------------------------------------------------------
 
+def _pushed(body: dict[str, Any], name: str, what: str) -> tuple[str, str]:
+    """The pin that heats or drives a body, and its part of it: bodies made by one row can share one pin."""
+    if body.get("shared") and int(body.get("_n") or 1) > 1:
+        return f"{body['_of']}_{what}", f" / {body['_n']}"
+    return f"{name}_{what}", ""
+
+
 def _thermal(doc: dict[str, Any]) -> dict[str, Any]:
     bodies = list(doc.get("bodies") or [])
     if not bodies:
@@ -77,25 +84,55 @@ def _thermal(doc: dict[str, Any]) -> dict[str, Any]:
                 raise BuilderError(f"heat path {number} ends at {end!r}, which is no body")
         if a == b:
             raise BuilderError(f"heat path {number} starts and ends at {a}")
-        r = f"R{number}"
-        parameters.append({"name": r, "value": _number(path.get("resistance"), f"the resistance {a} to {b}", above=0), "unit": "K/W"})
+        r, kind = f"R{number}", str(path.get("kind") or "resistance")
         t = {end: "ambient" if end == AIR else f"T_{end}" for end in (a, b)}
-        if a != AIR:
-            flows[a].append(f"({t[b]} - {t[a]}) / {r}")
+        if kind == "resistance":
+            parameters.append({"name": r, "value": _number(path.get("resistance"), f"the resistance {a} to {b}", above=0), "unit": "K/W"})
+            warm, by = f"({t[a]} - {t[b]})", f" / {r}"
+        elif kind == "convection":                       # what a surface gives to the air or a liquid
+            parameters.append({"name": r, "value": _number(path.get("area"), f"the area {a} to {b}", above=0) * _number(path.get("film", 10), f"the film coefficient {a} to {b}", above=0), "unit": "W/K"})
+            warm, by = f"({t[a]} - {t[b]})", f" * {r}"
+        elif kind == "radiation":
+            shine = _number(path.get("emissivity", 0.9), f"the emissivity {a} to {b}", above=0)
+            if shine > 1:
+                raise BuilderError(f"the emissivity {a} to {b} is at most 1")
+            parameters.append({"name": r, "value": _number(path.get("area"), f"the area {a} to {b}", above=0) * shine, "unit": "m^2"})
+            warm, by = f"(({t[a]} + 273.15) ** 4 - ({t[b]} + 273.15) ** 4)", f" * 5.670374e-8 * {r}"
+        elif kind == "flow":                             # a liquid that runs from a to b and takes its warmth along
+            parameters.append({"name": r, "value": _number(path.get("rate"), f"the flow {a} to {b}", above=0) * _number(path.get("specific", 4180), f"the specific heat {a} to {b}", above=0), "unit": "W/K"})
+            warm, by = f"({t[a]} - {t[b]})", f" * {r}"
+        else:
+            raise BuilderError(f"heat path {number}: no kind {kind!r}")
+        if path.get("pin"):                              # a fan, a pump, a valve: the pin says how much of it, 0 … 1
+            pin = _name(path["pin"], f"the pin of heat path {number}")
+            if pin not in [p["name"] for p in inputs]:
+                inputs.append({"name": pin, "unit": ""})
+            by += f" * clamp({pin}, 0, 1)"
+        if a != AIR and kind != "flow":
+            flows[a].append(f"-{warm}{by}")
         if b != AIR:
-            flows[b].append(f"({t[a]} - {t[b]}) / {r}")
+            flows[b].append(f"{warm}{by}")
     for body, name in zip(bodies, names):
         parameters.append({"name": f"C_{name}", "value": _number(body.get("capacity"), f"the heat capacity of {name}", above=0), "unit": "J/K"})
         terms = list(flows[name])
         if body.get("heat"):
-            inputs.append({"name": f"{name}_heat", "unit": "W"})
-            terms.insert(0, f"{name}_heat")
+            pin, part = _pushed(body, name, "heat")
+            if pin not in [p["name"] for p in inputs]:
+                inputs.append({"name": pin, "unit": "W"})
+            terms.insert(0, pin + part)
+        if body.get("power") not in (None, "", 0):
+            parameters.append({"name": f"P_{name}", "value": _number(body["power"], f"the own heat of {name}"), "unit": "W"})
+            terms.insert(0, f"P_{name}")
         initial = body.get("initial")
         states.append({"name": f"T_{name}", "initial": _number(doc.get("ambient", 25) if initial in (None, "") else initial, f"the start temperature of {name}"),
                        "derivative": f"({' + '.join(terms) or '0'}) / C_{name}"})
         if body.get("output", True):
             outputs.append({"name": f"{name}_temp", "unit": "degC"})
             equations[f"{name}_temp"] = f"T_{name}"
+        if body.get("alarm") not in (None, ""):
+            parameters.append({"name": f"alarm_{name}", "value": _number(body["alarm"], f"the alarm of {name}"), "unit": "degC"})
+            outputs.append({"name": f"{name}_hot", "unit": ""})
+            equations[f"{name}_hot"] = f"1.0 if T_{name} >= alarm_{name} else 0.0"
     if not outputs:
         raise BuilderError("no temperature comes out: tick Temperature out on a body")
     return {"domain": "thermal", "icon": "thermo", "inputs": inputs, "outputs": outputs, "parameters": parameters, "states": states, "equations": equations}
@@ -127,7 +164,12 @@ def _mechanical(doc: dict[str, Any]) -> dict[str, Any]:
             raise BuilderError(f"the gear ratio {a} to {b} cannot be 0")
         parameters.append({"name": n, "value": ratio, "unit": ""})
         far = ("0", "0") if b == GROUND else (f"x_{b}", f"v_{b}")
-        pull = f"({k} * (x_{a} / {n} - {far[0]}) + {d} * (v_{a} / {n} - {far[1]}))"       # on b; a feels it through the gear
+        wound = f"(x_{a} / {n} - {far[0]})"
+        play = _number(c.get("play", 0) or 0, f"the play {a} to {b}", low=0)
+        if play:                                          # loose teeth: nothing is passed on until the gap is closed
+            parameters.append({"name": f"play{number}", "value": play, "unit": place})
+            wound = f"({wound} - clamp({wound}, -play{number} / 2, play{number} / 2))"
+        pull = f"({k} * {wound} + {d} * (v_{a} / {n} - {far[1]}){f' * (1.0 if abs(x_{a} / {n} - {far[0]}) >= play{number} / 2 else 0.0)' if play else ''})"       # on b; a feels it through the gear
         forces[a].append(f"-{pull} / {n}")
         if b != GROUND:
             forces[b].append(pull)
@@ -138,8 +180,21 @@ def _mechanical(doc: dict[str, Any]) -> dict[str, Any]:
                        {"name": f"load_{name}", "value": _number(body.get("load", 0) or 0, f"the constant load on {name}"), "unit": force}]
         terms = list(forces[name])
         if body.get("push"):
-            inputs.append({"name": f"{name}_{push}", "unit": force})
-            terms.insert(0, f"{name}_{push}")
+            pin, part = _pushed(body, name, push)
+            if pin not in [p["name"] for p in inputs]:
+                inputs.append({"name": pin, "unit": force})
+            terms.insert(0, pin + part)
+        for end, sign in (("low", "<"), ("high", ">")):  # a stop: a stiff buffer that only pushes back
+            if body.get(end) not in (None, ""):
+                at = f"{end}_{name}"
+                parameters.append({"name": at, "value": _number(body[end], f"the {'lowest' if end == 'low' else 'highest'} {pos} of {name}"), "unit": place})
+                hard = 4e4 * _number(body.get("inertia"), f"the {what} of {name}", above=0)      # a buffer of 32 Hz, well damped
+                terms.append(f"(-({hard!r} * (x_{name} - {at}) + {hard / 200!r} * v_{name}) if x_{name} {sign} {at} else 0.0)")
+        if body.get("low") not in (None, "") and body.get("high") not in (None, "") and float(body["low"]) >= float(body["high"]):
+            raise BuilderError(f"{name}: its lowest {pos} must be below its highest")
+        if turning and body.get("weight") not in (None, "", 0):
+            parameters.append({"name": f"weight_{name}", "value": _number(body["weight"], f"the pull of the weight of {name}"), "unit": force})
+            terms.append(f"-weight_{name} * sin(x_{name})")
         terms += [f"-b_{name} * v_{name}", f"-dry_{name} * tanh(v_{name} / 0.01)", f"-load_{name}"]
         states += [{"name": f"x_{name}", "initial": _number(body.get("start", 0) or 0, f"the start {pos} of {name}"), "derivative": f"v_{name}"},
                    {"name": f"v_{name}", "initial": 0.0, "derivative": f"({' + '.join(terms)}) / m_{name}"}]
@@ -155,7 +210,27 @@ def _mechanical(doc: dict[str, Any]) -> dict[str, Any]:
 
 SHAPES: dict[str, list[tuple[str, float]]] = {
     "constant": [("value", 1)], "step": [("before", 0), ("after", 1), ("at", 1)], "ramp": [("start", 0), ("end", 1), ("from", 0), ("to", 10)],
-    "sine": [("mean", 0), ("amplitude", 1), ("period", 1), ("phase", 0)], "pulse": [("low", 0), ("high", 1), ("period", 1), ("width", 0.5)], "points": []}
+    "sine": [("mean", 0), ("amplitude", 1), ("period", 1), ("phase", 0)], "pulse": [("low", 0), ("high", 1), ("period", 1), ("width", 0.5)], "points": [],
+    "move": [("start", 0), ("end", 1), ("at", 0), ("fastest", 1), ("acceleration", 5)], "formula": []}
+
+
+def _move(p: dict[str, float], name: str, repeat: float) -> str:
+    """From one place to another as a drive does it: speed up, run, slow down."""
+    way, v, a = p["end"] - p["start"], p["fastest"], p["acceleration"]
+    if v <= 0 or a <= 0:
+        raise BuilderError(f"{name}: its speed and its acceleration must be above 0")
+    far, up = abs(way), v / a
+    if far < v * up:                                      # too short to get to full speed
+        up = math.sqrt(far / a) if far else 0.0
+        v = a * up
+    whole = up + (far / v if v else 0.0)
+    if repeat and repeat < p["at"] + whole:
+        raise BuilderError(f"{name}: the move takes until {p['at'] + whole:.4g} s, but it repeats after {repeat:g} s")
+    now, side = f"({f'fmod(t, {repeat!r})' if repeat else 't'} - {p['at']!r})", 1.0 if way >= 0 else -1.0
+    if not far:
+        return f"{p['start']!r}"
+    return (f"({p['start']!r} + {side!r} * (0.0 if {now} <= 0 else {a / 2!r} * {now} ** 2 if {now} < {up!r} else "
+            f"{a * up * up / 2!r} + {v!r} * ({now} - {up!r}) if {now} < {whole - up!r} else {far!r} - {a / 2!r} * ({whole!r} - {now}) ** 2 if {now} < {whole!r} else {far!r}))")
 
 
 def _points(points: Any, name: str, repeat: float) -> str:
@@ -183,12 +258,18 @@ def _environment(doc: dict[str, Any]) -> dict[str, Any]:
     names = [_name(s.get("name"), "a signal's name") for s in signals]
     _unique(names, "signals")
     outputs, parameters, equations = [], [], {}
+    inputs = [{"name": _name(p.get("name"), "an input's name"), "unit": str(p.get("unit") or "")} for p in doc.get("inputs") or []]
+    _unique([*names, *(p["name"] for p in inputs)], "signals or inputs")
+    words = " ".join(str(s.get("formula") or "") for s in signals if s.get("shape") == "formula")
+    for key, value in (doc.get("_values") or {}).items():        # so that they can be set on the placed part as well
+        if re.search(rf"\b{re.escape(key)}\b", words):
+            parameters.append({"name": key, "value": value, "unit": next((str(v.get("unit") or "") for v in doc.get("values") or [] if v.get("name") == key), "")})
     for signal, name in zip(signals, names):
         shape = str(signal.get("shape") or "constant")
         if shape not in SHAPES:
             raise BuilderError(f"{name}: no shape {shape!r}")
         p = {}
-        for key, default in SHAPES[shape]:
+        for key, default in SHAPES[shape] if shape != "move" else ():
             p[key] = f"{name}_{key}"
             value = _number(signal.get(key, default), f"{name}: {key}", above=0 if key == "period" else None)
             parameters.append({"name": p[key], "value": value, "unit": "s" if key in ("at", "from", "to", "period", "width") else "deg" if key == "phase" else str(signal.get("unit") or "")})
@@ -204,6 +285,15 @@ def _environment(doc: dict[str, Any]) -> dict[str, Any]:
             text = f"({p['mean']} + {p['amplitude']} * sin(2 * pi * t / {p['period']} + radians({p['phase']})))"
         elif shape == "pulse":
             text = f"({p['high']} if fmod(t, {p['period']}) < {p['width']} else {p['low']})"
+        elif shape == "formula":
+            text = str(signal.get("formula") or "").strip().replace("^", "**")
+            if not text:
+                raise BuilderError(f"{name}: write its formula, for example 10 * sin(2 * pi * t)")
+            for word, number in (("i", signal.get("_i") or 1), ("n", signal.get("_n") or 1)):
+                text = re.sub(rf"\b{word}\b", f"{number}", text)
+            text = f"({text})"
+        elif shape == "move":
+            text = _move({key: _number(signal.get(key, default), f"{name}: {key}") for key, default in SHAPES[shape]}, name, _number(signal.get("repeat", 0) or 0, f"{name}: repeat", low=0))
         else:
             repeat = _number(signal.get("repeat", 0) or 0, f"{name}: repeat", low=0)
             text = _points(signal.get("points") or [], name, repeat)
@@ -213,11 +303,12 @@ def _environment(doc: dict[str, Any]) -> dict[str, Any]:
             text += f" + {name}_noise * (sin(t * 811.7 + 1.3) + sin(t * 1319.3 + 4.1) + sin(t * 2203.9 + 2.2)) / 3"
         outputs.append({"name": name, "unit": str(signal.get("unit") or "")})
         equations[name] = text
-    return {"domain": "environment", "icon": "wave", "inputs": [], "outputs": outputs, "parameters": parameters, "states": [], "equations": equations}
+    return {"domain": "environment", "icon": "wave", "inputs": inputs, "outputs": outputs, "parameters": parameters, "states": [], "equations": equations}
 
 
-def to_spec(doc: dict[str, Any]) -> dict[str, Any]:
-    """A thermal, mechanical or environment part as an equation part (builder.py)."""
+def to_spec(doc: dict[str, Any], given: dict[str, float] | None = None) -> dict[str, Any]:
+    """A thermal, mechanical or environment part as an equation part (builder.py); ``given``: other values of its parameters."""
+    doc = partmath.plain(doc, given)
     made = {"thermal": _thermal, "mechanical": _mechanical, "environment": _environment}[doc["kind"]](doc)
     return builder.normalize({"id": doc["id"], "name": doc["name"], "category": "My parts", "description": doc.get("description") or "", **made})
 
@@ -237,6 +328,7 @@ ELEMENTS: dict[str, tuple[tuple[str, ...], str, str, str, str]] = {
     "supply": (("+", "-"), "V", "DC {v}", "5", ""), "signal": (("+", "-"), "V", "{v}", "SIN(0 1 1k)", ""),
     "current_source": (("+", "-"), "I", "DC {v}", "10m", ""), "ammeter": (("1", "2"), "V", "0", "", ""),
     "opamp": (("+", "-", "out"), "", "", "0 5", ""), "switch": (("1", "2", "C"), "", "", "2.5", ""),
+    "battery": (("+", "-"), "", "", "24 0.05", ""), "transformer": (("p1", "p2", "s1", "s2"), "", "", "0.1", ""), "power_load": (("+", "-"), "", "", "50", ""),
     "ground": (("gnd",), "", "", "", ""), "in_v": (("pin",), "", "", "", ""), "in_i": (("pin",), "", "", "", ""), "out_v": (("pin",), "", "", "mean", ""),
 }
 _VALUE = re.compile(r"^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*(t|g|meg|k|m|u|µ|n|p|f)?\s*(ohm|Ω|f|h|v|a|hz)?$", re.I)
@@ -270,7 +362,7 @@ def _nets(parts: list[dict[str, Any]], links: list[Any]) -> dict[str, str]:
 
 def drawn(doc: dict[str, Any]) -> tuple[str, list[dict[str, Any]], list[str]]:
     """The drawing as (netlist, pins, warnings)."""
-    drawing = doc.get("drawing") or {}
+    drawing, given = doc.get("drawing") or {}, partmath.values(doc)
     parts, links = list(drawing.get("parts") or []), list(drawing.get("links") or [])
     if not parts:
         raise BuilderError("the drawing is empty: put parts on it from the left")
@@ -291,6 +383,7 @@ def drawn(doc: dict[str, Any]) -> tuple[str, list[dict[str, Any]], list[str]]:
         names, letter, tail, start, model = ELEMENTS[kind]
         at = [nets[f"{ident}|{pin}"] for pin in names]
         value = str(p.get("value") if p.get("value") not in (None, "") else start).strip()
+        value = partmath.in_text(value, given, ident)
         if re.search(r"[\r\n;]", value) or _SAFE.search(value):
             raise BuilderError(f"{ident}: {value!r} is not a value")
         if kind in ("resistor", "capacitor", "inductor", "supply", "current_source", "zener") and not _VALUE.match(value):
@@ -324,6 +417,24 @@ def drawn(doc: dict[str, Any]) -> tuple[str, list[dict[str, Any]], list[str]]:
             mid, half = (low + high) / 2, (high - low) / 2
             lines += [f"R{ident}_in {at[0]} {at[1]} 10meg", f"B{ident} {ident}_x 0 V={mid:g}+{half:g}*tanh(1e5*(V({at[0]})-V({at[1]}))/{half:g})",
                       f"R{ident}_p {ident}_x {ident}_y 1k", f"C{ident}_p {ident}_y 0 1n", f"E{ident} {ident}_z 0 {ident}_y 0 1", f"R{ident}_o {ident}_z {at[2]} 50"]
+        elif kind == "battery":
+            try:
+                volt, ohm = (float(v) for v in value.split())
+            except ValueError:
+                raise BuilderError(f"{ident}: write its voltage and its inner resistance, for example 24 0.05") from None
+            lines += [f"V{ident} {ident}_e {at[1]} DC {volt:g}", f"R{ident} {ident}_e {at[0]} {max(ohm, 1e-6):g}"]
+        elif kind == "transformer":                       # an ideal one: turns of the second over turns of the first
+            try:
+                ratio = float(value)
+            except ValueError:
+                raise BuilderError(f"{ident}: write its ratio, second to first, for example 0.1") from None
+            lines += [f"E{ident} {ident}_s {at[3]} {at[0]} {at[1]} {ratio:g}", f"V{ident} {ident}_s {at[2]} 0", f"F{ident} {at[0]} {at[1]} V{ident} {ratio:g}"]
+        elif kind == "power_load":                        # takes the same power whatever the voltage, as a converter does; below 1 V it lets go
+            try:
+                watt = float(value)
+            except ValueError:
+                raise BuilderError(f"{ident}: write the power it takes in W") from None
+            lines.append(f"B{ident} {at[0]} {at[1]} I={watt:g}*V({at[0]},{at[1]})/(V({at[0]},{at[1]})*V({at[0]},{at[1]})+1)")
         elif kind == "switch":
             lines.append(f"S{ident} {at[0]} {at[1]} {at[2]} 0 SW{ident}")
             lines.append(f".model SW{ident} SW(VT={value} VH=0.1 RON=0.05 ROFF=10meg)")
@@ -343,6 +454,9 @@ def _scripted(doc: dict[str, Any]) -> tuple[str, list[dict[str, Any]], list[str]
     text = str(doc.get("script") or "").replace("\r\n", "\n")
     if not text.strip():
         raise BuilderError("the script is empty: write SPICE lines, or take them from the drawing")
+    names = partmath.values(doc)
+    if names:                                            # {formula} over the part's own parameters; SPICE's own .param braces stay
+        text = re.sub(r"\{([^{}]+)\}", lambda m: partmath.in_text(m.group(0), names, "the script") if set(re.findall(r"[A-Za-z_]\w*", m.group(1))) & set(names) else m.group(0), text)
     found = _SAFE.search(text)
     if found:
         raise BuilderError(f"{found.group(0).strip()!r} is not allowed in a part: put models and subcircuits into the script itself")
@@ -521,12 +635,51 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
                 out["warnings"].append(f"there is no file {doc['firmware']}")
             if not doc["values"] and not doc["firmware"]:
                 out["warnings"].append("nothing is different from the ready part yet")
+        elif doc["kind"] == "mechanism":
+            from .. import mechanism
+            out.update(mechanism.check(doc))
+        elif doc["kind"] == "system":
+            from . import systemparts
+            out.update(systemparts.check(doc))
         elif doc["kind"] in SETUPS:
             ports = _setup_ports(_bases()[doc["base"]], doc)
             out.update(inputs=[p for p in ports if p["direction"] != "out"], outputs=[p for p in ports if p["direction"] == "out"])
     except BuilderError as error:
-        out["errors"].append(str(error))
+        from .. import mechanism
+        if isinstance(error, mechanism.NoEngine):
+            out["setup"], said = engine()
+            out["errors"].append(said)
+        else:
+            out["errors"].append(str(error))
     return out
+
+
+_engine: dict[str, Any] = {"thread": None, "log": [], "failed": ""}
+
+
+def engine() -> tuple[bool, str]:
+    """MuJoCo is missing: the Lab installs it, once, in the background (provision.py). (it is on its way, what to tell)."""
+    import importlib
+    import sys
+    import threading
+
+    from . import provision
+    if _engine["thread"] and _engine["thread"].is_alive():
+        return True, "MuJoCo, which simulates mechanisms, is being installed. This goes on by itself in a minute or so."
+    if _engine["failed"]:
+        return False, f"MuJoCo, which simulates mechanisms, could not be installed: {_engine['failed']}"
+    if not provision.enabled():
+        return False, "mechanisms are simulated by MuJoCo, which is not installed here: pip install 'mujoco>=3.5'"
+
+    def work() -> None:
+        try:
+            provision.run("mujoco", "MuJoCo", provision.pip_install(sys.executable, ["mujoco>=3.5"]), _engine["log"])
+            importlib.invalidate_caches()
+        except provision.SetupFailed as error:
+            _engine["failed"] = str(error)
+    _engine["thread"] = threading.Thread(target=work, daemon=True, name="setup-mujoco")
+    _engine["thread"].start()
+    return engine()
 
 
 def _setup_ports(base: dict[str, Any], doc: dict[str, Any]) -> list[dict[str, Any]]:
@@ -564,6 +717,9 @@ def test(doc: dict[str, Any], inputs: dict[str, float], duration: float) -> dict
     doc = normal(doc)
     if doc["kind"] in MODELLED:
         return builder.simulate(to_spec(doc), inputs, duration)
+    if doc["kind"] == "mechanism":
+        from .. import mechanism
+        return mechanism.trial(doc, inputs, duration)
     if doc["kind"] == "version":
         base = _library()[doc["base"]]
         plant = _plant(base, doc)
@@ -617,12 +773,83 @@ def save(doc: dict[str, Any], folder: Path | None = None) -> dict[str, Any]:
     if doc["kind"] in MODELLED:
         spec = to_spec(doc)
         builder.load(spec)                               # it must compile
-        (folder / f"{doc['id']}_part.py").write_text(builder.generate(spec), encoding="utf-8")
+        (folder / f"{doc['id']}_part.py").write_text(_written(spec), encoding="utf-8")
     elif doc["kind"] == "electrical":
         (folder / f"{doc['id']}_part.cir").write_text(found["netlist"], encoding="utf-8")
+    elif doc["kind"] == "mechanism":
+        from .. import mechanism
+        (folder / f"{doc['id']}_part.py").write_text(mechanism.generate(doc, _class_name(doc["id"])), encoding="utf-8")
+    elif doc["kind"] == "system":
+        from . import systemparts
+        doc = systemparts.keep_members(doc, folder, save)
+    for old in folder.glob(f"{doc['id']}_part_*"):       # with other values: written again as they are asked for
+        if _VARIANT.fullmatch(old.name[len(doc["id"]):]):
+            _write_variant(doc, json.loads(old.with_name(old.name + ".json").read_text(encoding="utf-8")) if old.with_name(old.name + ".json").is_file() else {}, old)
     path = folder / f"{doc['id']}{SUFFIX}"
     path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return {"doc": doc, "path": str(path), "part": PREFIX + doc["id"]}
+
+
+_VARIANT = re.compile(r"_part_[0-9a-f]{10}\.(py|cir)")
+
+
+def _class_name(part_id: str) -> str:
+    return "Mechanism_" + part_id
+
+
+def _written(spec: dict[str, Any]) -> str:
+    """The generated plant, with the longest step it may take: slow bodies need no 0.1 ms, a stiff shaft needs less."""
+    head = f"    states = {tuple(s['name'] for s in spec['states'])!r}\n"
+    text = builder.generate(spec)
+    return text.replace(head, f"{head}    step_limit = {_pace(spec):.3g}\n", 1)
+
+
+def _pace(spec: dict[str, Any], longest: float = 0.05) -> float:
+    """A tenth of the shortest time constant (or swing, in radians) of the model, tried at its start and far away from it."""
+    import numpy as np
+    if not spec["states"]:
+        return longest
+    plant = builder.load(spec)()
+    start, fastest = [float(v) for v in plant.initial_state()], 0.0
+    for far in (0.0, 1500.0, -200.0, 1e4, -1e4):
+        for on in (0.0, 1.0):
+            u = {p["name"]: on for p in spec["inputs"]}
+            x = [v + far for v in start]
+            try:
+                here = np.array(plant.derivatives(0.0, x, u), dtype=float)
+                slope = np.empty((len(x), len(x)))
+                for k in range(len(x)):
+                    d = 1e-4 * max(1.0, abs(x[k]))
+                    slope[:, k] = (np.array(plant.derivatives(0.0, [v + d * (q == k) for q, v in enumerate(x)], u), dtype=float) - here) / d
+                if np.isfinite(slope).all():
+                    fastest = max(fastest, float(abs(np.linalg.eigvals(slope)).max()))
+            except (ArithmeticError, ValueError):
+                continue
+    return min(longest, max(0.1 / fastest, 1e-7)) if fastest else longest
+
+
+def _write_variant(doc: dict[str, Any], given: dict[str, float], path: Path) -> None:
+    given = {k: v for k, v in given.items() if k in {row.get("name") for row in doc.get("values") or []}}
+    if path.suffix == ".py":
+        path.write_text(_written(to_spec(doc, given)), encoding="utf-8")
+    else:
+        path.write_text(netlist({**doc, "values": [{**row, "value": given.get(row["name"], row["value"])} for row in doc.get("values") or []]})[0], encoding="utf-8")
+    path.with_name(path.name + ".json").write_text(json.dumps(given), encoding="utf-8")
+
+
+def variant(part: dict[str, Any], given: dict[str, float], root: Path) -> str:
+    """The model of a saved part with other values of its parameters: a file beside it, the same for the same values."""
+    import hashlib
+
+    from .parts import _relative
+    model = str(part["template"]["model"])
+    file, colon, cls = model.partition(":")
+    folder, given = Path(file).parent, {k: float(v) for k, v in sorted(given.items())}
+    doc = json.loads((folder / f"{part['nodeBase']}{SUFFIX}").read_text(encoding="utf-8"))
+    key = hashlib.sha256(json.dumps(given).encode()).hexdigest()[:10]
+    path = Path(file).with_name(f"{part['nodeBase']}_part_{key}{Path(file).suffix}")
+    _write_variant(doc, given, path)
+    return _relative(f"{path}{colon}{cls}", root)
 
 
 def saved(folder: Path | None = None) -> list[dict[str, Any]]:
@@ -654,6 +881,9 @@ def delete(part_id: str, folder: Path | None = None) -> bool:
         return False
     for suffix in (SUFFIX, "_part.py", "_part.cir"):
         (folder / f"{part_id}{suffix}").unlink(missing_ok=True)
+    for old in folder.glob(f"{part_id}_part_*"):
+        if _VARIANT.fullmatch(old.name[len(part_id):].removesuffix(".json")):
+            old.unlink(missing_ok=True)
     return True
 
 
@@ -677,10 +907,24 @@ def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, A
                     units = {p["name"]: p["unit"] for p in spec["inputs"] + spec["outputs"]}
                     for port in part["ports"]:
                         port["unit"] = units.get(port["name"], port["unit"])
-                    part.update(common)
+                    from ..adapters.python_model import load_plant_class
+                    if getattr(load_plant_class(part["template"]["model"]), "step_limit", None):
+                        part["template"]["options"]["max_step"] = 0.05        # it says itself how fine it must be
+                    part.update(common, values=doc.get("values") or [])
+                elif doc["kind"] == "mechanism":
+                    from .. import mechanism
+                    plan = mechanism.written_out(doc)
+                    part = _plant_part(f"{folder / (doc['id'] + '_part.py')}:{_class_name(doc['id'])}", common["id"], doc["name"], "My parts", "mechanical", "gear", common["description"])
+                    units = {p["name"]: p["unit"] for p in [*mechanism.inputs(plan), *mechanism.outputs(plan)]}
+                    for port in part["ports"]:
+                        port["unit"] = units.get(port["name"], port["unit"])
+                    part["template"]["options"]["max_step"] = 0.01            # MuJoCo takes finer steps by itself
+                    part.update(common, values=doc.get("values") or [], body=mechanism.body(plan))
+                elif doc["kind"] == "system":
+                    part = {**common, "kind": "system", "icon": "box", "ports": [], "system": doc, "values": doc.get("values") or []}
                 elif doc["kind"] == "electrical":
                     _, pins, _ = netlist(doc)
-                    part = {**common, "kind": "instance", "domain": "electrical", "icon": "circuit", "pins": pins,
+                    part = {**common, "values": doc.get("values") or [], "kind": "instance", "domain": "electrical", "icon": "circuit", "pins": pins,
                             "template": {"domain": "electrical", "model": str(folder / f"{doc['id']}_part.cir"),
                                          "options": {"backend": "ngspice-shared", "inline_bindings": []}}}
                 elif doc["kind"] == "version":
@@ -697,4 +941,13 @@ def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, A
                 continue
             taken.add(doc["id"])
             parts.append(part)
+    owner = {row["part"]: p["id"] for p in parts if p.get("made") == "system" for row in p["system"].get("members") or []
+             if str(row.get("part") or "").startswith(p["id"] + "_")}          # what a machine brought along stands under its name
+    names = {p["id"]: p["name"] for p in parts}
+    for part in parts:
+        top = part["id"]
+        while top in owner:
+            top = owner[top]
+        if top != part["id"]:
+            part["category"] = f"Parts of {names[top]}"
     return parts
