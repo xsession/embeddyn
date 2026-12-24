@@ -479,7 +479,7 @@ name, description, package, supplier, supplier PN, datasheet, origin. The CSV ha
 |---|---|
 | Schematic | the Design workspace with that node selected |
 | Board editor | the board in the "+ Board" editor (own boards) |
-| Harness / harness ⇢ | the Connectors tab at that connector, and its plug selected in RouteCore |
+| Harness / harness ⇢ | the Cables tab at that connector, and its plug selected in RouteCore |
 | Display editor, UI designer | the display module, and the UI workspace (Universal UI Designer) |
 | 3-D | the Mechanical workspace (SolidCraft) |
 | Pins, HDL | the pin configurator (microcontroller boards), the HDL workspace (FPGA boards) |

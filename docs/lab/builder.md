@@ -109,7 +109,7 @@ any other. **Joint with firmware** shows how: a voltage and an encoder go in, tw
 - Boards talk to each other over a **link**: `master.can` → `pump.can` puts both on one CAN bus, `left.usart1` → `right.usart1` on one
   serial line. Boards that are linked, also over a third one, share a bus; every other link is a bus of its own. A board offers the
   CAN controllers and serial ports of its chip, except the one of its console. Serial lines run at 115200 bit/s: change it on the
-  placed board under **Communication**. Dev boards with CAN that are not linked all stay on the project's bus `can`.
+  placed board under **Communication**. The [Harness](harness.md#cables-between-boards) tab makes the real cables of the links. Dev boards with CAN that are not linked all stay on the project's bus `can`.
 - A wire to a button of a dev board takes the place of the button.
 - Each processor is a Renode of its own; several of them step side by side. It is slower than real time: the arm with two of them
   takes about ten seconds for one. So give firmware to the joints you look at and take **Joint as a model** for the others: the pins

@@ -29,7 +29,7 @@ The example is `examples/mechatronics/motion-panel.yaml`. Its board, `boards/mot
 
 1. Start the Lab on it: `embeddyn lab examples/mechatronics/motion-panel.yaml`.
 2. Click **Harness**. The pill says `running`. If it says `stopped`, press **▶ Start**.
-3. Press **Panel** and choose the **Connectors** tab. You see each board connector with its header from the
+3. Press **Panel** and choose the **Cables** tab. You see each board connector with its header from the
    catalogue. Pick a **Plug**, a **Contact**, a **Wire** and a **Length** for one of them.
 4. Press **⇢ Harness from the schematic**. RouteCore opens a new project in the frame: one component for every part,
    one pin for every port, one wire for every wire, and a plug on each board connector.
@@ -46,7 +46,7 @@ lost.
 | **⇢ Harness from the schematic** | makes a RouteCore project of the open Lab project and opens it in the frame |
 | **Panel** | shows or hides the side panel with its three tabs |
 | **Setup** tab | where RouteCore and Node are, and the process output |
-| **Connectors** tab | the board connectors of the open project: pick the real plug, crimp contact, wire and length for each. **⟳** reads the connectors and the catalogue again |
+| **Cables** tab | the cables between boards (type and length of each) and the board connectors of the open project: pick the real plug, crimp contact, wire and length for each. **⟳** reads the connectors and the catalogue again |
 | **BOM** tab | the bill of materials, with a search field, **⟳** (send the project's parts again) and **CSV ⤓** |
 | **Check again** | looks for RouteCore and Node again |
 | **▶ Start**, **■ Stop**, **⟳**, **⧉ Window** | start, stop and reload RouteCore, or open it in a browser window of its own |
@@ -58,7 +58,45 @@ lost.
 | a part with pins | a component at the same place |
 | an input port, an output port | a pin on the west side, a pin on the east side |
 | a wire | a wire between the two pins, labelled with the signal |
-| buses and 3-D bodies | left out: you draw a bus's cable in RouteCore |
+| a CAN bus or serial line between boards | a cable from board to board, see below |
+| other buses and 3-D bodies | left out |
+| buttons, lamps and displays that sit on a board, and its picture | left out: they are soldered, not wired |
+
+### Cables between boards
+
+Boards that share a CAN bus or a serial line in the simulation get a cable in the harness, inside a machine too. Start
+with **Boards on a serial line** or your own machine from the [System builder](builder.md), then press
+**⇢ Harness from the schematic**.
+
+| Link | Wires | Runs |
+|---|---|---|
+| CAN | CANH, CANL, GND | from board to board in one row, each to the nearest one left on the schematic |
+| serial, two boards | TX to RX, RX to TX, GND | between the two |
+| serial, three boards or more | A, B, GND (an RS-485 pair, because plain TX and RX cannot be joined) | from board to board in one row |
+
+In the **Cables** tab you choose the type and the length of each. The types are RouteCore's cables, the suitable ones
+first; you add your own in its Library. A CAN bus starts with a 120 Ω pair, a serial line with separate wires. A pair has
+no core for ground: that wire runs beside it. The choices are saved in the Lab project and go into the harness the next
+time you make it from the schematic.
+
+RouteCore then draws and routes the wires, marks the cores of a cable with its tag (C1, C2…), runs its design rules on
+them and counts the cable once in the BOM, by its length. A board whose `board.yaml` has a connector with all the
+signals of the link (`CANH`, `CANL`, `GND`, or `usart1_TX`, `usart1_RX`, `GND`) gets the cable on that connector's plug.
+On other boards the cable ends on pins named after the port; a board linked over several ports gets a connector for each.
+
+**On the 3D bench.** The cabled boards stand on RouteCore's **Bench** with their cables: with the 3-D model of the Lab
+where the board has a picture, else as a plain board of 80 × 60 mm whose name says *size assumed*. A cable without a
+length gets the one it needs between the boards as they stand there. That is an estimate, and both the **Cables** tab and
+RouteCore's design rules say so.
+
+1. Open **Bench** and move the boards to where they are in your machine.
+2. Press **Set all needed lengths in the drawing**.
+3. Back in the **Cables** tab press **⟳**, then **Keep it in the project** at each cable.
+
+When you make the harness again, the boards stay where you put them on the bench. 3-D models you added yourself do not.
+
+The tab also says what the simulation does not need but the bench does: the 120 Ω at both ends of a CAN bus, and a
+transceiver where the chip has only the controller.
 
 - **From the schematic.** A board's inspector in [Design](design.md) lists its connectors, each with a
   **harness ⇢** link that opens this tab at that connector.

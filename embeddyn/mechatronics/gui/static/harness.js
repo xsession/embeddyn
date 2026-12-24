@@ -3,7 +3,7 @@
 // project into a RouteCore project.
 //
 // RouteCore also keeps the parts store and the BOM (its /api/parts and /api/bom, through the Lab's /api/harness/...):
-// the side panel's Connectors tab picks the real plug, crimp contact, wire and length for each board connector
+// the side panel's Cables tab picks the cables between boards (metadata.harness.cables) and the real plug, crimp contact, wire and length for each board connector
 // (saved in the project: metadata.harness.connectors), and its BOM tab shows the project's parts with the harness's.
 // Links: a BOM row or a RouteCore component links back to the Lab (openLabLink), and the Lab links into RouteCore
 // (selectInHarness) - both ways without copies of the data.
@@ -108,7 +108,7 @@ async function fromSchematic() {
   try {
     let result = await api('harness/export', { graph: state.graph });
     if (result.exists) {
-      if (!await askSure(`${result.message}\n\nReplace it? The harness work in that project (routes, lengths, parts) is lost.`)) result = null;
+      if (!await askSure(`${result.message}\n\nReplace it? The harness work in that project (routes, lengths, parts) is lost. Boards stay where they are on the 3D bench.`)) result = null;
       else result = await api('harness/export', { graph: state.graph, replace: true });
     }
     if (result) {
@@ -116,11 +116,14 @@ async function fromSchematic() {
       const frame = $('harness-frame');
       frame.dataset.src = '';                        // show the new project even when the address is the same
       toast(`Harness project: ${result.components} components, ${result.wires} wires`
+        + (result.cables ? `, ${result.cables} cable${result.cables === 1 ? '' : 's'} between boards` : '')
         + (result.plugs ? `, ${result.plugs} plug${result.plugs === 1 ? '' : 's'} on board connectors` : '')
         + (result.warnings.length ? ` (${result.warnings.length} skipped, see the Lab console)` : ''));
       for (const line of result.warnings) console.warn(`harness: ${line}`);
       bom = null;
+      plan = null;                                   // the cables have lengths now
       if (tab === 'bom') loadBom();
+      if (tab === 'connectors') loadPlan();
     }
   } catch (error) {
     toast(error.message, true);
@@ -135,6 +138,11 @@ async function fromSchematic() {
 const picks = () => {
   const meta = ((state.graph.extra ||= {}).metadata ||= {});
   return ((meta.harness ||= {}).connectors ||= {});
+};
+
+const cablePicks = () => {
+  picks();
+  return (state.graph.extra.metadata.harness.cables ||= {});
 };
 
 async function loadPlan() {
@@ -159,13 +167,14 @@ function renderConnectors() {
   const root = $('harness-connectors-body');
   if (!state.graph) { root.innerHTML = '<p class="note">Open a project first.</p>'; return; }
   if (!plan) { if (!root.textContent.trim()) loadPlan(); return; }
+  const cables = cablesHtml();
   if (!plan.connectors.length) {
-    root.innerHTML = `<p class="note">No board in this project lists connectors. Add them to your board's <code>board.yaml</code>
+    root.innerHTML = `${cables}<p class="note">No board in this project lists connectors. Add them to your board's <code>board.yaml</code>
       (<code>connectors: - {id: J1, label: CAN, mpn: B4B-PH-K-S, manufacturer: JST, pins: {1: 3V3, 2: CANH, 3: CANL, 4: GND}}</code>,
       with a header of the catalogue as <code>mpn</code>); then the harness gets a real plug for each.</p>`;
     return;
   }
-  root.innerHTML = plan.connectors.map((c) => {
+  root.innerHTML = cables + plan.connectors.map((c) => {
     const pick = c.pick || {};
     const mate = c.mates.find((m) => m.mpn === pick.mate) || c.mates[0];
     const option = (list, chosen, blank) => `${blank ? `<option value="">${esc(blank)}</option>` : ''}${list.map((p) =>
@@ -199,7 +208,46 @@ function renderConnectors() {
   if (focus) root.querySelector('.harness-conn.focus')?.scrollIntoView({ block: 'nearest' });
 }
 
+/** The cables between boards that share a CAN bus or a serial line (boardcables.py): type and length of each. */
+function cablesHtml() {
+  if (!plan.cables?.length) return '';
+  const where = (end) => `${esc(end.node)} <span class="small">${esc(end.connector ? `${end.connector}, ${end.port}` : end.port)}</span>`;
+  const what = { can: 'CAN', serial: 'serial', rs485: 'RS-485' };
+  const said = new Set();                                    // a note is about the whole bus: once is enough
+  return `<div class="bd-group">Cables between boards</div>${plan.cables.map((c) => {
+    const type = plan.types[c.type];
+    const short = type && type.cores < c.conductors.length;
+    const notes = c.notes.filter((n) => !said.has(c.topic + n) && said.add(c.topic + n));
+    return `<div class="harness-conn" data-cable="${esc(c.key)}">
+      <div class="harness-conn-head"><b>${esc(c.tag)}</b> <span class="small">${what[c.kind]} · ${esc(c.topic)}</span><span class="spacer"></span>
+        <button class="link" data-act="cable" title="Show it in the harness (RouteCore)">harness ⇢</button></div>
+      <table class="kv">
+        <tr><td>Between</td><td>${where(c.ends[0])} ↔ ${where(c.ends[1])}</td></tr>
+        <tr><td>Wires</td><td>${c.conductors.map((w) => esc(w.from === w.to ? w.from : `${w.from} → ${w.to}`).replace('RX → TX', 'RX ← TX')).join(', ')}</td></tr>
+        <tr><td>Cable</td><td><select data-field="type" aria-label="Cable type of ${esc(c.tag)}"><option value="none"${type ? '' : ' selected'}>separate wires</option>${c.types.map((id) =>
+          `<option value="${esc(id)}"${id === c.type ? ' selected' : ''}>${esc(plan.types[id].name)}</option>`).join('')}</select>
+          ${c.missing ? `<span class="danger-text">${esc(c.missing)} is no longer in RouteCore's library</span>` : ''}
+          ${short ? `<span class="small">It has ${type.cores} core${type.cores === 1 ? '' : 's'} for ${c.conductors.length} wires: ${esc(c.conductors.slice(type.cores).map((w) => w.from).join(', '))} runs beside it.</span>` : ''}</td></tr>
+        <tr><td>Length</td><td><input data-field="length_mm" type="number" min="0" step="10" value="${esc(c.pick.length_mm ?? '')}" placeholder="${c.harness ? esc(String(c.harness.length_mm)) : 'mm'}" aria-label="Length of ${esc(c.tag)} in mm"> mm
+          ${c.harness && c.harness.length_mm !== c.pick.length_mm ? `<div class="small">${c.harness.estimated ? `About ${esc(c.harness.length_mm)} mm, from the boards on RouteCore's 3D bench. Move them there to their real places.`
+            : `${esc(c.harness.length_mm)} mm in the harness. <button class="link" data-act="keep-length" title="Save this length in the Lab project">Keep it in the project</button>`}</div>` : ''}</td></tr>
+      </table>${notes.map((n) => `<p class="small">${esc(n)}</p>`).join('')}</div>`;
+  }).join('')}<div class="bd-group">Connectors</div>`;
+}
+
+function onCableInput(cable, field, value) {
+  const all = cablePicks(), pick = { ...(all[cable.key] || {}) };
+  if (field === 'length_mm') { if (Number(value) > 0) pick.length_mm = Number(value); else delete pick.length_mm; } else pick.type = value;
+  all[cable.key] = pick;
+  cable.pick = pick;
+  if (field === 'type') { cable.type = value; cable.missing = ''; }
+  markDirty();
+  if (field === 'type') renderConnectors();
+}
+
 function onConnectorsInput(event) {
+  const cable = plan?.cables?.find((c) => c.key === event.target.closest('[data-cable]')?.dataset.cable);
+  if (cable) { if (event.target.dataset.field) onCableInput(cable, event.target.dataset.field, event.target.value); return; }
   const box = event.target.closest('.harness-conn');
   const { field, load, pin } = event.target.dataset;
   if (!box || !(field || load)) return;
@@ -223,6 +271,16 @@ function onConnectorsInput(event) {
 
 function onConnectorsClick(event) {
   const act = event.target.closest('[data-act]')?.dataset.act;
+  if (act === 'keep-length') {
+    const cable = plan?.cables?.find((c) => c.key === event.target.closest('[data-cable]').dataset.cable);
+    if (cable?.harness) { onCableInput(cable, 'length_mm', cable.harness.length_mm); renderConnectors(); }
+    return;
+  }
+  if (act === 'cable') {
+    const cable = plan?.cables?.find((c) => c.key === event.target.closest('[data-cable]').dataset.cable);
+    if (cable) selectInHarness(`wire:${cable.tag}_1`);
+    return;
+  }
   const key = event.target.closest('.harness-conn')?.dataset.key;
   const c = plan?.connectors.find((x) => x.key === key);
   if (!act || !c) return;
@@ -399,7 +457,11 @@ function init() {
   $('harness-bom-search').oninput = (e) => { bomQuery = e.target.value; renderBom(); };
   $('harness-bom-body').addEventListener('click', onBomClick);
   $('harness-frame').addEventListener('load', () => { pendingSelect = ''; });
-  document.addEventListener('workspace', (e) => { if (e.detail === 'harness') refresh(); });
+  document.addEventListener('workspace', (e) => {
+    if (e.detail !== 'harness') return;
+    refresh();
+    if (plan) { plan = null; if (tab === 'connectors') loadPlan(); else $('harness-connectors-body').textContent = ''; }      // the schematic may have changed
+  });
   autoStart('harness', { status: () => status, busy: () => busy, start: () => run('start'), refresh });
   on('graph-loaded', () => { plan = null; bom = null; focus = ''; if (tab !== 'setup') { $('harness-connectors-body').textContent = ''; $('harness-bom-body').textContent = ''; } render(); });
   document.addEventListener('harness:open', (e) => openLabLink(e.detail));

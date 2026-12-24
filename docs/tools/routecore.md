@@ -65,7 +65,7 @@ npm install && npm run build
   from the studio's own `GET /api/fs` (it answers only its own page), with **↑**, **⌂**, the roots and an
   *only .routecore* filter.
 - RouteCore's **parts store** holds real connector families (JST, Molex, TE Deutsch DT, Phoenix Contact, Würth),
-  their crimp contacts and the wires and cables that fit them. The Lab's side panel adds a **Connectors** tab: for
+  their crimp contacts and the wires and cables that fit them. The Lab's side panel adds a **Cables** tab: for
   each board connector of the project (`connectors:` in its `board.yaml`) it picks the plug, contact and wire, saved
   in `metadata.harness.connectors` of the project; **⇢ Harness from the schematic** then gives each connector a
   plug.

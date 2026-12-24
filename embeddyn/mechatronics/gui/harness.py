@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
@@ -97,11 +98,14 @@ def _name(value: Any, fallback: str) -> str:
     return re.sub(r"[^\w.:+\-\[\]]+", "_", str(value or "")).strip("_") or fallback
 
 
-def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = None, library: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """The Lab schematic as RouteCore's neutral netlist: a component per part, a pin per port, a wire per wire.
 
-    Inputs sit on the west side and outputs on the east, as on the schematic; positions are kept. Buses and their
-    pins are left out: a bus is a medium of the simulation, its cable is drawn in RouteCore.
+    Inputs sit on the west side and outputs on the east, as on the schematic; positions are kept. A bus is a
+    medium of the simulation and left out; a CAN bus or serial line between boards becomes cables from board to board
+    (boardcables.py), their types from ``library``, RouteCore's cables, and the boards on the 3-D bench (``bodies``).
+    A board linked over several ports gets a connector for each. What is soldered on a board (its buttons, lamps and
+    display, as its picture shows them) is no wire of a harness and left out.
 
     A board with ``connectors`` in its board.yaml (partsbom.py) gets a plug per connector: the mating housing chosen in
     the Harness workspace (``extra.metadata.harness.connectors["node/J1"]``: mate, contact, wire, length_mm,
@@ -111,7 +115,30 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
     maker and contact). Components and wires carry links back to the Lab (``links``).
     """
     from .. import partsbom
+    from . import boardcables
     parts = parts or {}
+    cables = boardcables.cables(graph, library)
+    linked: dict[str, set[str]] = {}
+    for cable in cables:
+        for end in cable["ends"]:
+            if not end["connector"]:
+                linked.setdefault(end["node"], set()).add(end["port"])
+
+    def place(end: dict[str, Any]) -> str:
+        """The component a cable end is on: the plug of a board connector, a connector for the port, or the board."""
+        if end["connector"]:
+            return _name(f"P_{end['node']}_{end['connector']}", "P")
+        return _name(f"L_{end['node']}_{end['port']}", "L") if len(linked[end["node"]]) > 1 else _name(end["node"], "")
+
+    sockets: dict[str, dict[str, tuple[str, str, str]]] = {}      # component -> pin id: (label, class, side), for a cable without a connector
+    across = {str(n.get("id")): float(n.get("x") or 0) for n in graph.get("nodes") or []}
+    for cable in cables:
+        for end, other in zip(cable["ends"], reversed(cable["ends"])):
+            side = "west" if across[other["node"]] < across[end["node"]] else "east"      # towards the other board
+            for role in dict.fromkeys(r for c in cable["conductors"] for r in (c["from"], c["to"])):
+                if not end["connector"]:
+                    sockets.setdefault(place(end), {}).setdefault(_name(f"{end['port']}_{role}", "p"), (
+                        f"{end['port']} {role}", boardcables.pin_class(cable["kind"], role), side))
     project = graph.get("path") or ""
     plugs: dict[tuple[str, str], tuple[str, str]] = {}      # (node, port) -> (plug component, pin)
     plug_components: list[dict[str, Any]] = []
@@ -134,7 +161,7 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
         links = [partsbom.link("Schematic", ws="design", node=connector["node"], project=project),
                  partsbom.link("Board connector", ws="harness", node=connector["node"], connector=connector["id"]),
                  *([partsbom.link("Board editor", board=connector["board"])] if connector.get("board") else [])]
-        plug_components.append({"id": plug_id, "designator": f"P{connector['id'].lstrip('J') or ''}_{connector['node']}"[:24],
+        plug_components.append({"id": plug_id, "designator": f"P{connector['id'].lstrip('J') or ''}_{connector['node']}",
                                 "kind": "connector", "title": f"{mate or 'plug'} → {connector['id']}",
                                 "subtitle": f"{connector['node']} {connector['id']} {connector['label']}".strip(),
                                 "manufacturer": mate_part.get("manufacturer") or connector["manufacturer"] if mate else "",
@@ -153,13 +180,18 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
                                    "size_mm2": (wire.get("specs") or {}).get("crossSectionMm2")}
     kinds = {"instance": "device", "terminal": "terminal-point", "source": "passive", "instrument": "passive",
              "component": "custom"}
+    carried = {str(p.get("signal")) for n in graph.get("nodes") or [] for p in n.get("ports") or [] if (n["id"], str(p.get("name"))) in plugs}
+    soldered, inside = boardcables.on_board(graph, carried)
+    topics = {cable["topic"] for cable in cables}          # these ports are what the cables are made of
     components: list[dict[str, Any]] = []
     known: dict[tuple[str, str], str] = {}
     for node in graph.get("nodes") or []:
-        if node.get("kind") in {"bus", "scene"}:
+        if node.get("kind") in {"bus", "scene"} or str(node["id"]) in soldered:
             continue
         pins = []
         for port in node.get("ports") or []:
+            if (str(node["id"]), str(port.get("name"))) in inside or port.get("kind") == "event" and port.get("signal") in topics:
+                continue
             pin = _name(port.get("name"), f"p{len(pins) + 1}")
             if (node["id"], str(port.get("name"))) in plugs:          # carried by a board connector: on its plug
                 known[(node["id"], str(port.get("name")))] = "@" + "|".join(plugs[(node["id"], str(port.get("name")))])
@@ -171,21 +203,32 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
                          "side": "east" if output else "west",
                          "class": "signal-output" if output else "signal-input"})
             known[(node["id"], str(port.get("name")))] = pin
+        for pin, (label, kind, side) in sockets.pop(_name(node["id"], ""), {}).items():
+            pins.append({"id": f"link.{pin}", "label": label[:24], "function": label, "side": side, "class": kind})
         if not pins:
             continue
         spec = node.get("spec") or {}
         node_links = [{"label": "Schematic", "app": "embeddyn", "ws": "design", "node": str(node["id"]), "project": project}]
         subtitle = str(spec.get("domain") or node.get("part") or node.get("kind") or "")
-        components.append({"id": _name(node["id"], f"N{len(components) + 1}"), "designator": str(node["id"])[:24],
+        components.append({"id": _name(node["id"], f"N{len(components) + 1}"), "designator": str(node["id"]),
                            "kind": kinds.get(str(node.get("kind")), "device"),
                            "title": str(node.get("label") or node["id"]), "subtitle": subtitle,
                            "x": round(float(node.get("x", 0.0)) * 1.6, 1), "y": round(float(node.get("y", 0.0)) * 1.6, 1),
                            "links": node_links, "bom": False, "pins": pins})
+    for ident, pins in sockets.items():                     # a board with several links: a connector for each, under the board
+        end = next(end for cable in cables for end in cable["ends"] if place(end) == ident)
+        owner = next(n for n in graph["nodes"] if str(n["id"]) == end["node"])
+        components.append({"id": ident, "designator": f"{end['node']}.{end['port']}", "kind": "connector", "title": end["port"], "subtitle": end["node"],
+                           "x": round(float(owner.get("x", 0.0)) * 1.6, 1), "y": round(float(owner.get("y", 0.0)) * 1.6 + 1, 1), "bom": False,
+                           "links": [partsbom.link("Schematic", ws="design", node=end["node"], project=project)],
+                           "pins": [{"id": f"link.{pin}", "label": label[:24], "function": label, "side": side, "class": kind} for pin, (label, kind, side) in pins.items()]})
     for index, plug in enumerate(plug_components):
         owner = next((c for c in components if c["id"] == _name(plug["source"]["node"], "")), None)
         plug["x"] = (owner["x"] + 300) if owner else 120 + index * 40
         plug["y"] = (owner["y"] + index * 160) if owner else 100 + index * 160
         components.append(plug)
+    _tell_apart(components)
+    _make_room(components)
     wires: list[dict[str, Any]] = []
     for wire in graph.get("wires") or []:
         ends = []
@@ -211,9 +254,54 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
                 if values:
                     item[field] = worst(values)
             wires.append(item)
+    for cable in cables:
+        a, b = cable["ends"]
+        for index, conductor in enumerate(cable["conductors"]):
+            ends = [{"component": place(end), "pin": _name(end["pins"][role], "1") if end["connector"] else "link." + _name(f"{end['port']}_{role}", "p")}
+                    for end, role in ((a, conductor["from"]), (b, conductor["to"]))]
+            name = conductor["from"] if conductor["from"] == conductor["to"] else f"{conductor['from']}-{conductor['to']}"
+            sender = a if conductor["from"] == "TX" else b
+            item = {"id": f"{cable['tag']}_{index + 1}", "from": ends[0], "to": ends[1], "label": f"{cable['tag']} {name}", "bundle": cable["tag"], "key": cable["key"],
+                    "signal": "GND" if name == "GND" else f"{cable['topic']} {name}" if cable["kind"] != "serial" else f"{sender['node']} {sender['port']} TX",
+                    "links": [partsbom.link("Schematic", ws="design", node=a["node"], project=project)]}
+            one = boardcables.core(cable["cable"], index, cable["tag"])
+            if one:
+                item["cable"] = one
+            lengths = [float(cable["pick"].get("length_mm") or 0), *(float((wire_parts.get(end["component"]) or {}).get("length_mm") or 0) for end in ends)]
+            length = next((value for value in lengths if value > 0), 0)
+            if length:
+                item["length_mm"] = length
+            wires.append(item)
     return {"name": str(graph.get("name") or "untitled"), "source": "embeddyn Lab",
             "description": str(graph.get("description") or "From the embeddyn Lab schematic."),
-            "components": components, "wires": wires}
+            "components": components, "wires": wires, **({"bodies": boardcables.bodies(graph, cables, place)} if cables else {})}
+
+
+def _tell_apart(components: list[dict[str, Any]], longest: int = 24) -> None:
+    """Designators of at most ``longest`` characters, no two alike: a long name keeps its start and its end."""
+    taken: set[str] = set()
+    for item in components:
+        name = full = str(item["designator"])
+        if len(name) > longest:
+            name = f"{full[:longest // 2 - 1]}…{full[-(longest - longest // 2):]}"
+        k = 1
+        while name in taken:
+            k += 1
+            name = f"{full[:longest - 4]}~{k}"
+        taken.add(name)
+        item["designator"] = name
+
+
+def _make_room(components: list[dict[str, Any]], width: float = 390, gap: float = 60) -> None:
+    """Move parts down that would lie on another: RouteCore draws a part higher than the schematic does, 80 units and 35
+    for each row of pins, around its position. ``gap`` leaves room for wires between two parts."""
+    done: list[tuple[float, float, float]] = []            # x, top, bottom
+    for item in sorted(components, key=lambda c: (c["y"], c["x"])):
+        half = (80 + 35 * max(sum(p["side"] == side for p in item["pins"]) for side in ("west", "east"))) / 2
+        for x, top, bottom in sorted(done, key=lambda d: d[1]):
+            if abs(x - item["x"]) < width and item["y"] - half < bottom + gap and top < item["y"] + half + gap:
+                item["y"] = round(bottom + gap + half, 1)
+        done.append((item["x"], item["y"] - half, item["y"] + half))
 
 
 def wire_awg(specs: dict[str, Any]) -> float | None:
@@ -381,6 +469,11 @@ class HarnessStudio:
         except RuntimeError:
             return None
 
+    def cable_library(self) -> list[dict[str, Any]]:
+        """RouteCore's cables: the catalogue's and the user's own."""
+        self.ensure()
+        return self._call("library/cables")
+
     def _catalogue_for(self, graph: dict[str, Any]) -> dict[str, dict[str, Any]]:
         """The store's records of every MPN the project's board connectors and their picks name."""
         from .. import partsbom
@@ -416,7 +509,13 @@ class HarnessStudio:
             fit = [w for w in wires if lo is None or not awg or ((size := wire_awg(w.get("specs") or {})) is not None and hi <= size <= lo)]
             rows.append({**connector, "header": header, "mates": mates, "contacts": contacts, "wires": fit,
                          "known": header is not None})
-        return {"connectors": rows, "running": self.running(), "url": self.url}
+        from . import boardcables
+        library = self.cable_library()
+        cables = [{**{k: v for k, v in cable.items() if k != "cable"}, "types": [c["id"] for c in boardcables.types_for(cable["kind"], library)]}
+                  for cable in boardcables.cables(graph, library)]
+        self._lengths(graph, cables)
+        types = {c["id"]: {"name": c.get("name"), "cores": len(boardcables.usable(c))} for c in library}
+        return {"connectors": rows, "cables": cables, "types": types, "running": self.running(), "url": self.url}
 
     def bom(self, graph: dict[str, Any], harness: bool = True) -> dict[str, Any]:
         """Send the project's BOM lines (origin ``embeddyn``) to the store, add the harness's lines when the project
@@ -463,13 +562,15 @@ class HarnessStudio:
             raise FileNotFoundError("this RouteCore has no netlist importer (scripts/import-netlist.mjs): update "
                                     "externals/route_core")
         from .. import partsbom
+        from . import boardcables
         if not netlist(graph)["components"]:
             raise ValueError("the schematic has no parts with pins to make a harness of")
         catalogue: dict[str, dict[str, Any]] = {}
         if partsbom.board_connectors(graph):            # the catalogue's records of the board connectors and picks
             self.ensure()
             catalogue = self._catalogue_for(graph)
-        description = self._with_href(netlist(graph, catalogue))
+        library = self.cable_library() if boardcables.lines(graph) else None
+        description = self._with_href(netlist(graph, catalogue, library))
         folder = data_dir() / "projects"
         folder.mkdir(parents=True, exist_ok=True)
         target = folder / f"{_name(description['name'], 'untitled').lower()}.routecore"
@@ -477,10 +578,16 @@ class HarnessStudio:
             raise FileExistsError(f"{target.name} exists in RouteCore's projects: replace it, or rename the Lab project")
         source = folder / f"{target.stem}.netlist.json"
         source.write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
+        models = Path(tempfile.mkdtemp(prefix="embeddyn-harness-"))
+        given = models / "netlist.json"                # the same with the boards' 3-D models, which the project then holds
+        given.write_text(json.dumps({**description, "bodies": self._with_models(description.get("bodies") or [], models)}), encoding="utf-8")
         if self.running() and target.exists():        # the studio may hold the file open: let go of it first
             self.stop()
-        done = subprocess.run([node() or "node", str(IMPORTER), str(source), "--output", str(target), "--force"],
-                              cwd=path, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        try:
+            done = subprocess.run([node() or "node", str(IMPORTER), str(given), "--output", str(target), "--force", "--keep-bench"],
+                                  cwd=path, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        finally:
+            shutil.rmtree(models, ignore_errors=True)
         if done.returncode != 0:
             raise RuntimeError("RouteCore's importer failed: " + (done.stderr or done.stdout).strip()[-400:])
         report = json.loads(done.stdout.strip().splitlines()[-1])
@@ -493,8 +600,37 @@ class HarnessStudio:
         except (RuntimeError, OSError, ValueError) as error:
             self.log.append(f"BOM: {error}")
         return {**self.status(), "file": str(target), "netlist": str(source), "components": report["components"],
-                "wires": report["wires"], "warnings": report.get("warnings") or [],
+                "wires": report["wires"], "estimated": int(report.get("estimated") or 0), "warnings": report.get("warnings") or [],
+                "cables": len({w["bundle"] for w in description["wires"] if w.get("bundle")}),
                 "plugs": sum(1 for c in description["components"] if c.get("source"))}
+
+    def _with_models(self, bodies: list[dict[str, Any]], folder: Path) -> list[dict[str, Any]]:
+        from . import boards
+        out, files = [], {}
+        for body in bodies:
+            ident = body.get("board")
+            if ident and ident not in files:
+                try:
+                    files[ident] = folder / f"{len(files)}.glb"
+                    files[ident].write_bytes(boards.glb_of(ident)[1])
+                except (KeyError, OSError, ValueError) as error:       # a plain board of its size stands for it
+                    self.log.append(f"3-D model of {ident}: {error}")
+                    files[ident] = None
+            out.append({**body, **({"model": str(files[ident])} if ident and files[ident] else {})})
+        return out
+
+    def _lengths(self, graph: dict[str, Any], cables: list[dict[str, Any]]) -> None:
+        """What each cable's length is in the harness now, when RouteCore has this project's harness open: ``{length_mm, estimated}``."""
+        try:
+            if str(self._call("project/workspace").get("meta", {}).get("name") or "") != str(graph.get("name") or "untitled"):
+                return
+            wires = self._call("project/document?viewKind=layout")["document"]["wires"]
+        except (OSError, ValueError, RuntimeError, KeyError):
+            return
+        for cable in cables:
+            meta = [(wires.get(f"{cable['tag']}_{k + 1}") or {}).get("metadata") or {} for k in range(len(cable["conductors"]))]
+            if meta[0].get("cableKey") == cable["key"] and meta[0].get("lengthMm"):
+                cable["harness"] = {"length_mm": meta[0]["lengthMm"], "estimated": meta[0].get("estimatedLengthMm") == meta[0]["lengthMm"]}
 
     def _pump(self, process: subprocess.Popen) -> None:
         for line in process.stdout or []:
