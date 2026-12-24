@@ -7,7 +7,8 @@ import { drawBoard } from './boardpanel.js';
 import { boardView } from './board3d.js';
 import { Tracks, routeAround } from './autoroute.js';
 import { documentRows } from './boarddocs.js';
-import { librariesCard, libraryChoice } from './libraries.js';
+import { librariesCard, libraryChoice, unusedId } from './libraries.js';
+import { refill } from './refill.js';
 
 const $ = (id) => document.getElementById(id);
 const GROUPS = ['Indicators', 'Controls', 'Displays', 'Touch', 'Actuators', 'Sensors', 'Sound', 'Other'];
@@ -111,12 +112,12 @@ function start() {
     if (found) bring({ board: found.platform }, `Reading ${found.name}…`);
   } });
   const chip = h('input', { id: 'be-new-chip', list: 'be-chips', placeholder: 'STM32F411CE, RP2040, ATmega328P…', onkeydown: (e) => { if (e.key === 'Enter') blank(); } });
-  const blank = () => edit({ board: { id: 'my_board', name: 'My board', mcu: chip.value.trim(), size: [80, 50], parts: [] }, findings: [], files: {} }, true);
+  const blank = () => edit({ board: { id: freeId('My board'), name: 'My board', mcu: chip.value.trim(), size: [80, 50], parts: [] }, findings: [], files: {} }, true);
   const card = (title, text, ...rest) => h('section', { class: 'be-card' }, h('h3', {}, title), h('p', {}, text), ...rest);
   const photo = h('input', { type: 'file', id: 'be-photo-start', accept: 'image/*', onchange: async () => {
     const file = photo.files[0];
     if (!file) return;
-    await edit({ board: { id: slug(file.name.replace(/\.\w+$/, '')), name: file.name.replace(/\.\w+$/, ''), mcu: '', parts: [] }, findings: [], files: {} }, true);
+    await edit({ board: { id: freeId(file.name.replace(/\.\w+$/, '')), name: file.name.replace(/\.\w+$/, ''), mcu: '', parts: [] }, findings: [], files: {} }, true);
     await addPhoto(file);
   } });
   const results = h('div', { id: 'be-results' }), byName = h('input', { id: 'be-name', placeholder: 'nucleo f411, pico, esp32 devkit, frdm…', oninput: () => {
@@ -236,14 +237,22 @@ async function refresh() {
   renderList();
   renderFindings();
   if (!$('be-part').contains(document.activeElement)) renderPart();
-  else for (const k of [0, 1]) {                           // someone types in it: only the place may be new
+  else for (const k of [0, 1]) {                           // someone types in it: only the place and what is wrong with it may be new
     const field = $('be-part').querySelector(`[data-place=at${k}]`), part = partOf(b.selected);
+    if (part && !k) $('be-part-findings')?.replaceChildren(...partFindings(part));
     if (field && part?.at && field !== document.activeElement) field.value = part.at[k];
   }
   if (!$('be-board').contains(document.activeElement) || document.activeElement.id === 'be-shape') renderBoard();
 }
 
 const field = (label, input, hint = '') => h('label', { class: 'be-field', title: hint }, h('span', {}, label), input);
+
+/** The id a new board gets from its name: not one that another board has. */
+const freeId = (name) => unusedId(slug(name), b.info.boards);
+// made anew from one of its own fields: when the browser is done with the Tab or the click that left the field
+const BOARD = {}, PART = {};
+function boardAgain() { const { board } = b; refill(BOARD, { box: () => $('be-board'), still: () => b.board === board && $('be-board'), fill: renderBoard }); }
+function partAgain() { const { board } = b; refill(PART, { box: () => $('be-part'), still: () => b.board === board && $('be-part'), fill: renderPart }); }
 
 function renderBoard() {
   const board = b.board;
@@ -260,10 +269,10 @@ function renderBoard() {
     ...(b.chip?.uart || []).map((name) => h('option', { value: name, selected: name === board.console }, name)));
   const photo = h('input', { type: 'file', accept: 'image/*', onchange: () => photo.files[0] && addPhoto(photo.files[0]) });
   $('be-board').replaceChildren(h('h3', {}, 'Board'),
-    field('Name', h('input', { value: board.name || '', onchange: (e) => { const own = slug(board.name || 'my_board') === board.id || board.id === 'my_board'; board.name = e.target.value.trim(); if (own) board.id = slug(board.name); changed(); renderBoard(); } })),
+    field('Name', h('input', { value: board.name || '', onchange: (e) => { const own = !b.loadedId && [slug(board.name || 'my_board'), freeId(board.name || 'my_board')].includes(board.id); board.name = e.target.value.trim(); if (own) board.id = freeId(board.name); $('be-title').textContent = `Board: ${board.name || board.id}`; changed(); boardAgain(); } })),
     field('Id', text('id'), 'Letters, digits and _: the name of its signals and of its folder'),
     libraryChoice(b.info.libraries, b.library, (id) => { b.library = id; b.dirty = true; }, field) || '',
-    field('Microcontroller', text('mcu', { list: 'be-chips', onchange: (e) => { board.mcu = e.target.value.trim(); board.platform = ''; board.console = ''; changed(); renderBoard(); } })),
+    field('Microcontroller', text('mcu', { list: 'be-chips', onchange: (e) => { board.mcu = e.target.value.trim(); board.platform = ''; board.console = ''; changed(); boardAgain(); } })),
     field('Renode model', platforms, 'What emulates the microcontroller'),
     field('Console', consoles, 'The serial port shown in the board\'s serial monitor'),
     field('Size (mm)', h('span', { class: 'be-row' }, size(0), '×', size(1))),
@@ -439,7 +448,7 @@ function spiceFields(part, kind) {
     /^(led|rgb_led|relay|potentiometer)$/.test(kind.id) ? number('ohm', part.kind === 'relay' ? 'Coil (Ω)' : part.kind === 'potentiometer' ? 'Track (Ω)' : 'Resistor (Ω)') : controls ? '' : number('current_ma', 'Current (mA)', 'What it draws from its supply; not used with a model of its own'),
     number('rth', 'Rth (K/W)', 'Thermal resistance from its inside to the board'),
     number('cth', 'Cth (J/K)', 'Its heat capacity: how fast it warms up in a .tran simulation'),
-    h('textarea', { rows: 5, spellcheck: false, 'data-spice': 'model', value: own.model || '', placeholder: '.subckt … or .model … from the maker\'s SPICE file', onchange: (e) => { put('model', e.target.value.trim()); renderPart(); } }),
+    h('textarea', { rows: 5, spellcheck: false, 'data-spice': 'model', value: own.model || '', placeholder: '.subckt … or .model … from the maker\'s SPICE file', onchange: (e) => { put('model', e.target.value.trim()); partAgain(); } }),
     ...ports.map((port) => field(`port ${port}`, h('input', { 'data-port': port, list: 'be-pinlist', value: own.nodes?.[port.toLowerCase()] || '', placeholder: `${kind.roles.map((r) => r.name).join(', ')}, vdd, v5, gnd, temp`, onchange: (e) => {
       const nodes = { ...(part.spice?.nodes || {}) }, text = e.target.value.trim();
       if (text) nodes[port.toLowerCase()] = text; else delete nodes[port.toLowerCase()];
@@ -620,6 +629,7 @@ function select(id) {
   renderPart();
 }
 
+const partFindings = (part) => findingsOf(part.id).map((f) => h('p', { class: `be-finding ${f.level}` }, f.message));
 // one part: its kind, pins and options
 function renderPart() {
   const part = partOf(b.selected), box = $('be-part');
@@ -641,7 +651,7 @@ function renderPart() {
         part.pins = { ...(part.pins || {}) };
         if (text) part.pins[role.name] = text; else delete part.pins[role.name];
         changed();
-        renderPart();
+        partAgain();
       };
       const buses = role.what === 'bus' ? [...(b.chip?.i2c || []), ...(b.chip?.spi || [])].filter((name) => !sensor || sensor.buses.some((s) => (b.chip[s] || []).includes(name)))
         : ['i2c', 'spi', 'uart'].includes(role.what) ? b.chip?.[role.what] || [] : null;
@@ -656,19 +666,19 @@ function renderPart() {
     if (typeof option.default === 'boolean') input = h('input', { type: 'checkbox', checked: !!value, onchange: (e) => set(option.name, e.target.checked) });
     else if (option.choices.length) {
       const choices = option.choices.includes(value) ? option.choices : [value, ...option.choices];
-      input = h('select', { onchange: (e) => { const found = choices.find((c) => String(c) === e.target.value); set(option.name, found); if (option.name === 'chip') { delete part.address; delete part.model; renderPart(); } } },
+      input = h('select', { onchange: (e) => { const found = choices.find((c) => String(c) === e.target.value); set(option.name, found); if (option.name === 'chip') { delete part.address; delete part.model; partAgain(); } } },
         ...choices.map((c) => h('option', { value: String(c), selected: c === value }, c === '' ? (option.name === 'chip' && part.model) || 'choose…' : String(c))));
-    } else if (typeof option.default === 'number') input = h('input', { type: 'number', step: 'any', value, onchange: (e) => { set(option.name, e.target.value === '' ? undefined : Number(e.target.value)); if (option.name === 'digits') renderPart(); } });
+    } else if (typeof option.default === 'number') input = h('input', { type: 'number', step: 'any', value, onchange: (e) => { set(option.name, e.target.value === '' ? undefined : Number(e.target.value)); if (option.name === 'digits') partAgain(); } });
     else input = h('input', { value: value ?? '', onchange: (e) => set(option.name, e.target.value.trim()) });
     return field(option.title, input);
   });
   const number = (key, k, fallback) => h('input', { type: 'number', step: 0.1, 'data-place': `${key}${k}`, value: (part[key] || fallback)[k], onchange: (e) => { const v = [...(part[key] || fallback)]; v[k] = Number(e.target.value); set(key, v); } });
   box.replaceChildren(h('h3', {}, kind.title),
-    ...findingsOf(part.id).map((f) => h('p', { class: `be-finding ${f.level}` }, f.message)),
-    field('Kind', h('select', { onchange: (e) => { part.kind = e.target.value; delete part.emulate; changed(); renderPart(); } }, ...GROUPS.map((group) => h('optgroup', { label: group },
+    h('div', { id: 'be-part-findings' }, partFindings(part)),
+    field('Kind', h('select', { onchange: (e) => { part.kind = e.target.value; delete part.emulate; changed(); partAgain(); } }, ...GROUPS.map((group) => h('optgroup', { label: group },
       ...b.info.kinds.filter((k) => k.group === group).map((k) => h('option', { value: k.id, selected: k.id === part.kind }, k.title)))))),
     field('Label', h('input', { value: part.label || '', onchange: (e) => set('label', e.target.value.trim()) })),
-    field('Id', h('input', { value: part.id, onchange: (e) => { const id = slug(e.target.value); if (partOf(id) && id !== part.id) return toast(`There already is a part called ${id}`, true); part.id = id; b.selected = id; changed(); renderPart(); } }), 'The name of its signals'),
+    field('Id', h('input', { value: part.id, onchange: (e) => { const id = slug(e.target.value); if (partOf(id) && id !== part.id) return toast(`There already is a part called ${id}`, true); part.id = id; b.selected = id; changed(); partAgain(); } }), 'The name of its signals'),
     ...roles, ...options,
     field('Place (mm)', h('span', { class: 'be-row' }, number('at', 0, [0, 0]), number('at', 1, [0, 0]))),
     field('Size (mm)', h('span', { class: 'be-row' }, number('size', 0, kind.size), number('size', 1, kind.size))),

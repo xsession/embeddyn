@@ -517,7 +517,7 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 .ae-plot .ae-title { fill: var(--text); font-size: 11px; } .ae-plot .ae-line { fill: none; stroke: var(--accent2); stroke-width: 2; stroke-linejoin: round; }
 .ae-plot .ae-command { stroke: var(--muted); stroke-dasharray: 4 4; stroke-width: 1.5; } .ae-plot .ae-dot { fill: var(--accent2); stroke: var(--panel2); stroke-width: 2; }
 .ae-plot .ae-tip { fill: var(--text); font-size: 11px; font-variant-numeric: tabular-nums; }
-.ae-pin { display: grid; grid-template-columns: 18px 70px 64px minmax(0, 1fr) auto; gap: 4px; align-items: center; } .ae-pin input, .ae-pin select { min-width: 0; }
+.ae-pin { display: grid; grid-template-columns: 18px 66px 78px minmax(0, 1fr) auto; gap: 4px; align-items: center; } .ae-pin input, .ae-pin select { min-width: 0; }
 .ae-text pre { margin: 0; white-space: pre-wrap; max-height: 300px; overflow: auto; }
 @media (max-width: 900px) { .be-edit.ae-edit { grid-template-columns: 1fr; grid-template-rows: none; } }
 @media (max-width: 900px) { .be-edit.de-edit { grid-template-columns: 1fr; grid-template-rows: none; } #de-canvas { min-height: 50vh; } }

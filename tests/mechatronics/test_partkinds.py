@@ -186,6 +186,20 @@ def test_a_version_of_a_ready_part_differs_in_what_was_written_only():
     assert "needs a number" in partkinds.check({**MOTOR, "values": {"resistance": "much"}})["errors"][0]
 
 
+def test_a_slider_starts_between_its_ends():
+    slider = {"kind": "source", "id": "pot", "name": "Pot", "base": "slider", "settings": {"minimum": 0, "maximum": 10, "value": 20}}
+    assert "outside 0 … 10" in partkinds.check(slider)["errors"][0]
+    assert partkinds.check({**slider, "settings": {**slider["settings"], "value": 10}})["errors"] == []
+
+
+def test_a_version_keeps_a_list_of_texts_as_texts():
+    base = next(p for p in part_library(made=False) if p["id"] == "gen2_tags")
+    own = base["parameters"]["epcs"]
+    doc = partkinds.normal({"kind": "version", "id": "tags", "name": "Tags", "base": "gen2_tags", "values": {"epcs": f"{own[0]}, {own[0][:-1]}7"}})
+    assert doc["values"]["epcs"] == [own[0], own[0][:-1] + "7"]
+    assert partkinds.check(doc)["errors"] == []
+
+
 def test_a_version_is_placed_as_its_part_and_keeps_what_it_is(tmp_path):
     from embeddyn.mechatronics.gui.document import graph_from_raw, raw_from_graph
     made = [partkinds.save(d)["part"] for d in (MOTOR, RC, SETUP[1])]

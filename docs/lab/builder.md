@@ -30,6 +30,9 @@ Choose by what you have in hand. The rail on the left says the same.
 Going from one editor to another keeps what you began; a dot on the rail marks what is not saved. The steps at the top
 (choose, describe, check, add) say how far you are.
 
+A new part gets an ID that none of yours has (`micro_servo_2`). If you give it the ID of a saved one yourself, the Lab asks
+before it replaces that one.
+
 ## Change a part
 
 | The part is… | Do this |

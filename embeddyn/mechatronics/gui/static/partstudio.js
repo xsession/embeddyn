@@ -12,6 +12,7 @@
 //
 // Two colour languages, told apart by their shape: a square is the colour the part's box has on the schematic (the
 // drawing's own legend); a bar beside a heading is what a group of fields is about (SEGMENTS), the same in every builder.
+import { askSure } from './browse.js';
 import * as equation from './builder.js';
 import * as actuator from './actuatorbuilder.js';
 import * as board from './boardbuilder.js';
@@ -33,13 +34,18 @@ const h = (tag, attrs = {}, ...children) => {
 // the symbol editor is a small form: it gets its element here
 const symbol = {
   begun: false,
-  session: { element: 'symbol-editor', editing: () => symbol.begun, dirty: () => false, leave: async (then) => { symbol.begun = false; then(); } },
+  blank: '',
+  /** All that is written in it. */
+  written: () => [...$('symbol-editor').querySelectorAll('input, select')].map((f) => f.value).join('\n'),
+  session: { element: 'symbol-editor', editing: () => symbol.begun, dirty: () => symbol.begun && symbol.written() !== symbol.blank,
+    leave: async (then) => { if (symbol.session.dirty() && !await askSure('Discard this symbol?')) return; symbol.begun = false; then(); } },
   open() {
     if (!$('symbol-editor')) $('ps-stage').append(h('div', { id: 'symbol-editor', class: 'modal hidden' }, h('div', { class: 'be-box' }, h('div', { class: 'ps-symbol' }))));
     $('symbol-editor').classList.remove('hidden');
     reveal('symbol');
     symbol.begun = true;
     editComponent(null, { host: $('symbol-editor').querySelector('.ps-symbol'), done: () => { symbol.begun = false; hide(); toSheet(); } });
+    symbol.blank = symbol.written();
   },
 };
 

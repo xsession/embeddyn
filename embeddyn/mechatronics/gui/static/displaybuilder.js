@@ -6,7 +6,8 @@ import { askSure } from './browse.js';
 import { api, state as lab, toast } from './store.js';
 import { drawBoard } from './boardpanel.js';
 import { boardView } from './board3d.js';
-import { libraryChoice } from './libraries.js';
+import { libraryChoice, unusedId } from './libraries.js';
+import { refill } from './refill.js';
 
 const $ = (id) => document.getElementById(id);
 const SEVERITY = { error: 0, warning: 1, info: 2 };
@@ -130,7 +131,7 @@ function fresh(controller, name = '') {
   const kind = kindOf(controller);
   const [gw, gh] = kind.size, size = [round(gw + 6), round(gh + 14)];
   const title = name || kind.title.split(',')[0];
-  d.doc = { id: slug(title), name: title, text: '', controller: { kind: controller, options: {} }, peripherals: [],
+  d.doc = { id: unusedId(slug(title), d.info.displays), name: title, text: '', controller: { kind: controller, options: {} }, peripherals: [],
     module: { size, thickness: 1.6, color: '#1d3f8f', stand: 0 }, glass: { at: [3, 4], size: [gw, gh], bezel: 1.0, rotate: 0 },
     connector: { at: [0, 0], pitch: 2.54, direction: 'right', style: 'pins' }, pins: [] };
   fillPins();
@@ -207,7 +208,7 @@ function edit(dirty, ready = null) {
     h('div', { class: 'be-side', id: 'de-left' }),
     h('div', { class: 'be-main' }, h('div', { class: 'be-row de-tools', id: 'de-tools' }), h('div', { id: 'de-canvas' })),
     h('div', { class: 'be-side', id: 'de-right' })));
-  renderLeft(); renderRight(); renderTools();
+  fillLeft(); fillRight(); renderTools();
   if (ready?.panel) show(ready); else refresh();
 }
 
@@ -234,7 +235,10 @@ function optionFields(kind, options, onchange) {
   });
 }
 
-function renderLeft() {
+const LEFT = {}, RIGHT = {};
+function renderLeft() { const { doc } = d; refill(LEFT, { box: () => $('de-left'), still: () => d.doc === doc && doc, fill: fillLeft }); }
+function renderRight() { const { doc } = d; refill(RIGHT, { box: () => $('de-right'), still: () => d.doc === doc && doc, fill: fillRight }); }
+function fillLeft() {
   const doc = d.doc, kind = kindOf(doc.controller.kind);
   const model = doc.model;
   const file = h('input', { type: 'file', id: 'de-model', accept: [...d.info.models, '.zip'].join(','), onchange: async (e) => {
@@ -253,7 +257,7 @@ function renderLeft() {
   const triple = (key, step) => h('span', { class: 'be-row' }, ...[0, 1, 2].map((k) => number(() => model[key][k], (v) => { const t = [...model[key]]; t[k] = v; model[key] = t; }, step)));
   $('de-left').replaceChildren(...[
     h('h3', {}, 'The module'),
-    field('Name', h('input', { value: doc.name, onchange: (e) => { doc.name = e.target.value.trim(); if (!d.loadedId) doc.id = slug(doc.name); $('de-title').textContent = `Display module: ${doc.name}`; renderLeft(); changed(); } })),
+    field('Name', h('input', { value: doc.name, onchange: (e) => { doc.name = e.target.value.trim(); if (!d.loadedId) doc.id = unusedId(slug(doc.name), d.info.displays); $('de-title').textContent = `Display module: ${doc.name}`; renderLeft(); changed(); } })),
     field('Id', h('input', { value: doc.id, disabled: !!d.loadedId, onchange: (e) => { doc.id = slug(e.target.value); changed(); renderLeft(); } }), 'Boards name it display:<id>'),
     field('Notes', h('input', { value: doc.text || '', onchange: (e) => { doc.text = e.target.value; changed(); } })),
     libraryChoice(d.info.libraries, d.library, (id) => { d.library = id; d.dirty = true; }, field),
@@ -282,7 +286,7 @@ function renderLeft() {
     ] : [h('p', { class: 'be-note' }, 'Drawn from its sizes: the board, the glass in its bezel and the connector.')])].filter(Boolean));
 }
 
-function renderRight() {
+function fillRight() {
   const doc = d.doc, list = targets();
   const partRows = doc.peripherals.map((part, k) => {
     const kind = kindOf(part.kind);
@@ -486,6 +490,7 @@ async function putOnBoard() {
 }
 
 async function save() {
+  if (d.doc.id !== d.loadedId && d.info.displays.some((row) => row.id === d.doc.id) && !await askSure(`Replace the saved display module ${d.doc.id}?`)) return false;
   try {
     const made = await api('displaymod/save', { doc: d.doc, upload: d.upload, library: d.library });
     d.info = { ...d.info, ...made };

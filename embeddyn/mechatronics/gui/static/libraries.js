@@ -25,6 +25,9 @@ async function change(what) {
   return done;
 }
 
+/** An id that none of the saved ones has: name, name_2, name_3… */
+export function unusedId(base, rows) { const taken = new Set((rows || []).map((r) => r.id)); let id = base, n = 2; while (taken.has(id)) id = `${base}_${n++}`; return id; }
+
 // where a new board or part is kept; nothing to choose without a library
 export function libraryChoice(libraries, chosen, pick, field) {
   const usable = (libraries || []).filter((l) => !l.problem);

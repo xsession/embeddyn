@@ -62,28 +62,11 @@ function step(ed, from, to) {
   if (!find(ed)) ui.sel = null;
   ed.changed(); redrawForm(ed); ed.bodyPaint?.();
 }
-let pressed = false;                                               // the mouse button is down: what it presses must still be there when it comes up
-window.addEventListener('mousedown', () => { pressed = true; }, true);
-for (const over of ['mouseup', 'dragend', 'blur']) window.addEventListener(over, () => { pressed = false; }, true);
-const FIELDS = 'input, select, textarea, button';
-/** Right after what the browser is doing now; a timer can come a second late, when the next field is being written in already. */
-const next = new MessageChannel(), soon = [];
-next.port1.onmessage = () => soon.shift()?.();
-const after = (work) => { soon.push(work); next.port2.postMessage(0); };
-/** The left side anew, with the field one was in still in hand. It waits a moment: a Tab first gets to the next field, a click to its button. */
+/** The left side anew, with the field one was in still in hand, and the chosen row in sight. */
 function redrawForm(ed) {
-  const doc = ed.doc, turn = ed.bodyForm = (ed.bodyForm || 0) + 1;
-  after(() => {
-    if (ed.doc !== doc || ed.bodyForm !== turn) return;
-    if (pressed) return window.addEventListener('mouseup', () => redrawForm(ed), { once: true });
-    const left = ed.put('left'), was = left.contains(document.activeElement) ? document.activeElement : null, key = was?.dataset.k, top = left.scrollTop;
-    const before = [...left.querySelectorAll(FIELDS)], nth = before.indexOf(was), marked = was?.matches('input:not([type]), input[type=text]') ? [was.selectionStart, was.selectionEnd, was.value.length] : null;
-    ed.form(); left.scrollTop = top;
-    const chosen = left.querySelector('.bb-list .sel'), list = chosen?.parentElement;
+  ed.form(() => {
+    const chosen = ed.put('left').querySelector('.bb-list .sel'), list = chosen?.parentElement;
     if (chosen) list.scrollTop = Math.max(0, chosen.offsetTop - list.offsetTop - list.clientHeight / 2);
-    const fields = [...left.querySelectorAll(FIELDS)], now = !was ? null : key ? left.querySelector(`[data-k="${CSS.escape(key)}"]`) : fields.length === before.length ? fields[nth] : null;
-    now?.focus({ preventScroll: true });
-    if (marked && now?.setSelectionRange) { if (marked[0] === 0 && marked[1] === marked[2]) now.select(); else now.setSelectionRange(marked[0], marked[1]); }   // a Tab marks all of a field: what is typed next takes its place
     tools(ed);
   });
 }

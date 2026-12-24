@@ -3,7 +3,7 @@
 // the component's signals. Saved as <id>.emulation.yaml (boardkit/emulations.py); the schematic then has it among the
 // Controllers as emulation_<id>: Renode launched with it, one pin a signal.
 import { api, state as lab, toast, emit, markDirty } from './store.js';
-import { libraryChoice } from './libraries.js';
+import { libraryChoice, unusedId } from './libraries.js';
 import { askSure, pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
@@ -119,7 +119,7 @@ function start() {
 function fresh(base, name) {
   const doc = structuredClone(base);
   doc.name = name || doc.name;
-  doc.id = slug(doc.name);
+  doc.id = unusedId(slug(doc.name), m.info.emulations);
   m.doc = { machine: 'mcu', firmware: '', quantum: 1e-5, monitor: [], text: '', ...doc };
   m.folder = ''; m.loadedId = ''; m.library = null;
   edit(true);
@@ -169,7 +169,7 @@ function renderLeft() {
   const firmwareDir = () => (d.firmware || '').replace(/[\\/][^\\/]*$/, '');
   put($('ee-left'), 
     h('h3', {}, 'Emulation'),
-    field('Name', text(() => d.name, (v) => { const before = slug(d.name); d.name = v; if (!m.loadedId && (d.id === before || !d.id)) { d.id = slug(v); $('ee-id').value = d.id; } $('ee-title').textContent = `Emulation: ${v}`; })),
+    field('Name', text(() => d.name, (v) => { const before = unusedId(slug(d.name), m.info.emulations); d.name = v; if (!m.loadedId && (d.id === before || !d.id)) { d.id = unusedId(slug(v), m.info.emulations); $('ee-id').value = d.id; } $('ee-title').textContent = `Emulation: ${v}`; })),
     field('Id', text(() => d.id, (v) => { d.id = v.trim(); }, { id: 'ee-id', disabled: Boolean(m.loadedId) }), 'Its file is <id>.emulation.yaml; the schematic part emulation_<id>'),
     libraryChoice(m.info.libraries, m.library, (v) => { m.library = v; changed(false); }, field),
     h('h3', {}, 'What Renode runs'),
@@ -326,6 +326,7 @@ async function tryIt() {
 }
 
 async function save() {
+  if (m.doc.id !== m.loadedId && m.info.emulations.some((row) => row.id === m.doc.id) && !await askSure(`Replace the saved emulation ${m.doc.id}?`)) return false;
   try {
     const result = await api('emulationmod/save', { doc: m.doc, folder: m.folder, library: m.loadedId ? null : m.library });
     m.info = { ...m.info, ...result };

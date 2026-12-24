@@ -4,7 +4,8 @@
 // the Actuators (a physics model with its values) and boards as the part kind actuator:<id>.
 import { askSure } from './browse.js';
 import { api, state as lab, toast } from './store.js';
-import { libraryChoice } from './libraries.js';
+import { libraryChoice, unusedId } from './libraries.js';
+import { refill } from './refill.js';
 
 const $ = (id) => document.getElementById(id);
 const SEVERITY = { error: 0, warning: 1, info: 2 };
@@ -150,7 +151,7 @@ function start() {
 function fresh(base, name) {
   const doc = structuredClone(base);
   doc.name = name || doc.name;
-  doc.id = slug(doc.name);
+  doc.id = unusedId(slug(doc.name), a.info.actuators);
   a.doc = doc; a.loadedId = ''; a.library = null;
   edit(true);
 }
@@ -180,7 +181,7 @@ function edit(dirty, ready = null) {
     h('div', { class: 'be-side', id: 'ae-left' }),
     h('div', { class: 'be-main' }, h('div', { class: 'be-row de-tools', id: 'ae-tools' }), h('div', { id: 'ae-chart' })),
     h('div', { class: 'be-side', id: 'ae-right' })));
-  renderLeft(); renderRight();
+  fillLeft(); fillRight();
   if (ready?.doc) show(ready); else refresh();
 }
 
@@ -204,7 +205,10 @@ function optionFields(kind, options) {
   });
 }
 
-function renderLeft() {
+const LEFT = {}, RIGHT = {};
+function renderLeft() { const { doc } = a; refill(LEFT, { box: () => $('ae-left'), still: () => a.doc === doc && doc, fill: fillLeft }); }
+function renderRight() { const { doc } = a; refill(RIGHT, { box: () => $('ae-right'), still: () => a.doc === doc && doc, fill: fillRight }); }
+function fillLeft() {
   const doc = a.doc, m = doc.motion, u = U();
   const drive = driveOf(doc.drive.kind);
   const set = (key) => (v) => { m[key] = v; };
@@ -213,7 +217,7 @@ function renderLeft() {
   const label = (key, text) => motor?.labels?.[key] || text;
   $('ae-left').replaceChildren(...[
     h('h3', {}, 'The actuator'),
-    field('Name', h('input', { value: doc.name, oninput: (e) => { doc.name = e.target.value; if (!a.loadedId) { doc.id = slug(doc.name); $('ae-id').value = doc.id; } $('ae-title').textContent = `Actuator: ${doc.name}`; changed(); } })),
+    field('Name', h('input', { value: doc.name, oninput: (e) => { doc.name = e.target.value; if (!a.loadedId) { doc.id = unusedId(slug(doc.name), a.info.actuators); $('ae-id').value = doc.id; } $('ae-title').textContent = `Actuator: ${doc.name}`; changed(); } })),
     field('Id', h('input', { id: 'ae-id', value: doc.id, onchange: (e) => { doc.id = e.target.value.trim(); changed(); } }), 'the part kind on a board is actuator:<id>'),
     libraryChoice(a.info.libraries, a.library, (id) => { a.library = id; a.dirty = true; }, field),
     field('Motion', h('select', { onchange: (e) => { m.type = e.target.value; changed(); renderLeft(); } },
@@ -250,7 +254,7 @@ function renderLeft() {
     field('Notes', h('textarea', { rows: 3, value: doc.text || '', onchange: (e) => { doc.text = e.target.value; changed(); } }))].filter(Boolean));
 }
 
-function renderRight() {
+function fillRight() {
   const doc = a.doc, drive = driveOf(doc.drive.kind);
   const targets = [...POWER, ...(drive?.roles || []).map((r) => [`drive.${r.name}`, `${r.title}${r.required ? '' : ' (optional)'}`])];
   const pin = (p, k) => h('div', { class: 'ae-pin' },
@@ -335,7 +339,7 @@ function plot(r, column, title, dashed = null) {
     const label = svgEl('text', { x: L - 6, y: y(v) + 3, 'text-anchor': 'end', class: 'ae-tick' }); label.textContent = +v.toPrecision(3); svg.append(label);
   }
   for (const t of ticks(5, 0, t1)) {
-    const label = svgEl('text', { x: x(t), y: H - 6, 'text-anchor': 'middle', class: 'ae-tick' }); label.textContent = t1 < 1 ? `${+(t * 1000).toPrecision(3)} ms` : `${+t.toPrecision(3)} s`; svg.append(label);
+    const label = svgEl('text', { x: x(t), y: H - 6, 'text-anchor': t === t1 ? 'end' : 'middle', class: 'ae-tick' }); label.textContent = t1 < 1 ? `${+(t * 1000).toPrecision(3)} ms` : `${+t.toPrecision(3)} s`; svg.append(label);
   }
   const head = svgEl('text', { x: L, y: 12, class: 'ae-title' }); head.textContent = title; svg.append(head);
   const path = (col, cls) => svgEl('path', { d: rows.map((row, k) => `${k ? 'L' : 'M'}${x(row[0]).toFixed(1)},${y(row[col]).toFixed(1)}`).join(''), class: cls });
@@ -365,6 +369,7 @@ function showText() {
 }
 
 async function save() {
+  if (a.doc.id !== a.loadedId && a.info.actuators.some((row) => row.id === a.doc.id) && !await askSure(`Replace the saved actuator ${a.doc.id}?`)) return false;
   try {
     const made = await api('actuatormod/save', { doc: a.doc, library: a.library });
     a.info = { ...a.info, ...made };

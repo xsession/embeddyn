@@ -445,7 +445,8 @@ def _values(base: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
             value = int(value) if isinstance(own, int) and value == int(value) else value
         elif isinstance(own, list):
             items = value if isinstance(value, list) else str(value).split(",")
-            value = [_number(v, key.replace("_", " ")) for v in items]
+            value = [_number(v, key.replace("_", " ")) if own and all(isinstance(o, (int, float)) for o in own) else str(v).strip() if isinstance(v, str) else v
+                     for v in items]                                  # a list of texts (tag numbers) stays one
         else:
             value = str(value)
         if value != own:
@@ -481,6 +482,8 @@ def normal(doc: dict[str, Any]) -> dict[str, Any]:
         for low, high in (("minimum", "maximum"),):
             if low in settings and high in settings and settings[high] <= settings[low]:
                 raise BuilderError("the maximum must be above the minimum")
+            if low in settings and high in settings and "value" in settings and not settings[low] <= settings["value"] <= settings[high]:
+                raise BuilderError(f"it starts at {settings['value']:g}: that is outside {settings[low]:g} … {settings[high]:g}")
         out.update(base=base["id"], settings=settings)
     if kind == "version":
         base = _library().get(str(doc.get("base")))

@@ -199,5 +199,5 @@ export function sketch(host, { get, changed, selected }) {
   });
   new ResizeObserver(() => { if (svg.isConnected && get()) draw(); }).observe(svg);
   requestAnimationFrame(() => { if (get()) fit(); });
-  return { add, draw, fit, remove, turn, rename, undo: () => restore(past, future), redo: () => restore(future, past) };
+  return { add, draw, fit, remove, turn, rename, mark: snapshot, undo: () => restore(past, future), redo: () => restore(future, past) };
 }

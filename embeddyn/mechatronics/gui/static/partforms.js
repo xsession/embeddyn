@@ -12,6 +12,7 @@ import * as body from './bodybuilder.js';
 import { askSure } from './browse.js';
 import { ELEMENTS, sketch } from './circuitsketch.js';
 import { libraryChoice } from './libraries.js';
+import { refill } from './refill.js';
 import { cameraFor, orbit, paint } from './render3d.js';
 import { previewBodies } from './scene3d.js';
 import { api, DOMAIN_COLORS, emit, GLYPHS, KIND_COLORS, markDirty, state as lab, toast, TRACE_COLORS } from './store.js';
@@ -86,15 +87,22 @@ function editor(kind, d) {
     put('title').textContent = d.title;
     const mine = info.saved.filter((p) => p.kind === kind);
     const starts = typeof d.starts === 'function' ? d.starts() : d.starts;
-    put('body').replaceChildren(h('div', { class: 'be-start' },
-      h('section', { class: 'be-card be-wide' }, h('h3', {}, 'Start from'), h('p', {}, d.intro),
-        h('div', { class: 'pf-starts' }, starts.map((o) => h('button', { onclick: () => fresh(o.doc) }, h('b', {}, o.name), h('small', {}, o.text))))),
+    const many = starts.length > 24, none = h('p', { class: 'ps-soft', hidden: true }, 'Nothing of that name.');
+    const cards = starts.map((o) => h('button', { onclick: () => fresh(o.doc) }, h('b', {}, o.name), h('small', {}, o.text)));
+    const search = many ? h('input', { type: 'search', placeholder: `Search ${starts.length} parts…`, 'aria-label': 'Search the parts to start from', oninput: (e) => {
+      const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+      starts.forEach((o, k) => { const text = `${o.name} ${o.text}`.toLowerCase(); cards[k].hidden = !words.every((w) => text.includes(w)); });
+      none.hidden = cards.some((c) => !c.hidden);
+    } }) : null;
+    const from = h('section', { class: 'be-card be-wide' }, h('h3', {}, 'Start from'), h('p', {}, d.intro), search, none, h('div', { class: 'pf-starts' }, cards));
+    put('body').replaceChildren(h('div', { class: 'be-start' }, ...[many ? null : from,
       mine.length ? h('section', { class: 'be-card be-wide' }, h('h3', {}, 'Made before'), mine.map((p) => h('div', { class: 'be-row' },
         h('button', { onclick: () => { ed.loadedId = p.id; ed.library = p.library; const { library, ...doc } = p; edit(structuredClone(doc), false); } }, p.name), h('small', {}, p.description || p.id),
         h('button', { title: 'Delete this part', onclick: async () => {
           if (!await askSure(`Delete the part "${p.name}"?\nProjects that use it will no longer find it.`)) return;
           try { given(await api('partkind/delete', { id: p.id, library: p.library })); await load(); start(); } catch (error) { toast(error.message, true); }
-        } }, 'Delete')))) : null));
+        } }, 'Delete')))) : null, many ? from : null].filter(Boolean)));
+    search?.focus();
   }
   function fresh(doc) {
     ed.loadedId = ''; ed.library = null;
@@ -107,10 +115,14 @@ function editor(kind, d) {
     for (const key of ['start', 'save', 'add']) put(key).hidden = false;
     put('apply').hidden = !ed.target; put('add').classList.toggle('primary', !ed.target); put('apply').textContent = `Apply to ${ed.target}`; put('apply').title = `${ed.target} on the schematic takes this over`;
     put('body').replaceChildren(h('div', { class: `be-edit pf-edit pf-${kind}` }, h('div', { class: 'be-side', id: `${id}-left` }), h('div', { class: 'be-main pf-main' }, h('div', { id: `${id}-picture`, class: 'pf-picture' }), d.runs ? h('div', { id: `${id}-run`, class: 'pf-run' }) : null), h('div', { class: 'be-side', id: `${id}-right` })));
-    form(); d.picture?.(ed); right(); refresh();
+    fill(); d.picture?.(ed); right(); refresh();
   }
-  /** The left side anew (after a row came or went). */
-  function form() {
+  /** The left side anew (after a row came or went), as soon as the browser is done with the click or the Tab that asked for it. */
+  function form(done) {
+    const { doc } = ed;
+    refill(ed, { box: () => put('left'), still: () => ed.doc === doc && put('left'), fill: () => { fill(); done?.(); } });
+  }
+  function fill() {
     const { doc } = ed;
     put('title').textContent = `${d.title}: ${doc.name}`;
     put('left').replaceChildren(...[
@@ -149,6 +161,8 @@ function editor(kind, d) {
     const wait = h('small', { class: 'pf-state' }, ed.running ? 'running…' : '');
     const head = h('div', { class: 'pf-runhead' }, heading('checks', 'Test run'), h('label', {}, 'over ', h('input', { type: 'number', min: 0, step: 'any', value: doc.test.duration, onchange: (e) => { doc.test.duration = Number(e.target.value) || d.duration || 1; ed.dirty = true; refresh(); } }), ' s'), wait);
     const r = ed.result, names = r ? Object.keys(r.outputs) : [], units = [...new Set(names.map((n) => r.units[n] || ''))];
+    if (r && ed.checked?.errors.length) wait.textContent = 'from before: something is wrong now';
+    box.classList.toggle('pf-old', Boolean(r && ed.checked?.errors.length));
     box.replaceChildren(head, ...(r ? units.map((u) => chart(r, names.filter((n) => (r.units[n] || '') === u), u, box.clientWidth - 26)) : [h('p', { class: ed.failed ? 'be-finding error' : 'ps-soft' }, ed.failed || (ed.checked?.errors.length ? 'It runs as soon as nothing is wrong.' : ed.checked && !runs(ed) ? 'It does not run alone (a board, or a part on a bus): put it on the schematic and run the project.' : 'The test run comes here.'))]));
   }
   function right() {
@@ -296,15 +310,23 @@ function network(ed, { list, joins, end, endName, body, join, make }) {
   draw();
   ed.put('picture').replaceChildren(svg);
 }
+/** The value of a pin in the test run is known by the pin's name: it goes with it to a new one. */
+function keepInput(ed, from, to) { const { inputs } = ed.doc.test; if (from !== to && from in inputs) { inputs[to] = inputs[from]; delete inputs[from]; } }
 /** A body's name is what the joins and places know it by. */
 function renamed(ed, body, to, joins) {
   const from = body.name;
   body.name = to;
   for (const l of ed.doc[joins]) for (const k of ['a', 'b']) if (l[k] === from) l[k] = to;
+  for (const pin of ['heat', 'torque', 'force']) keepInput(ed, `${from}_${pin}`, `${to}_${pin}`);
   if (ed.doc.places?.[from]) { ed.doc.places[to] = ed.doc.places[from]; delete ed.doc.places[from]; }
   ed.changed();
 }
-const rowHead = (ed, list, item, title) => h('div', { class: 'be-row pf-rowhead' }, title, h('button', { title: 'Remove it', 'aria-label': 'Remove it', onclick: () => { ed.doc[list].splice(ed.doc[list].indexOf(item), 1); ed.form(); ed.changed(); } }, '✕'));
+const rowHead = (ed, list, item, title) => h('div', { class: 'be-row pf-rowhead' }, title, h('button', { title: 'Remove it', 'aria-label': 'Remove it', onclick: () => {
+  ed.doc[list].splice(ed.doc[list].indexOf(item), 1);
+  for (const joins of ['paths', 'couplings']) if (list === 'bodies' && ed.doc[joins]) ed.doc[joins] = ed.doc[joins].filter((l) => l.a !== item.name && l.b !== item.name);      // what held it goes with it
+  if (list === 'signals') { ed.at = Math.max(0, Math.min(ed.at || 0, ed.doc.signals.length - 1)); ed.d.picture(ed); }
+  ed.form(); ed.changed();
+} }, '✕'));
 const nameInput = (ed, body, joins) => h('input', { value: body.name, 'aria-label': 'Name', onchange: (e) => { const to = slug(e.target.value); if (ed.doc[joins === 'paths' || joins === 'couplings' ? 'bodies' : 'signals'].some((b) => b !== body && b.name === to)) { toast(`There is a ${to} already`, true); e.target.value = body.name; return; } renamed(ed, body, to, joins); ed.form(); } });
 const label = (x, y, t, cls = 'pf-label') => { const n = s('text', { x, y, 'text-anchor': 'middle', class: cls }); n.textContent = t; return n; };
 
@@ -342,7 +364,7 @@ const mechanical = editor('mechanical', {
     { name: 'Mass on a spring', text: 'Sliding: a spring and a damper to the ground', doc: { name: 'Mass on a spring', motion: 'linear', test: { inputs: { mass_force: 5 }, duration: 5 }, bodies: [{ name: 'mass', inertia: 1, friction: 0, push: true, place: true, speed: true }], couplings: [{ a: 'mass', b: EARTH, stiffness: 100, damping: 4, ratio: 1 }] } }],
   form: (ed) => {
     const { doc } = ed, turning = doc.motion !== 'linear', names = doc.bodies.map((b) => b.name), force = turning ? 'N·m' : 'N', place = turning ? 'rad' : 'm';
-    return [field('It', select([['rotary', 'turns (N·m, rad)'], ['linear', 'slides (N, m)']], doc.motion, (v) => { doc.motion = v; ed.form(); ed.changed(); })),
+    return [field('It', select([['rotary', 'turns (N·m, rad)'], ['linear', 'slides (N, m)']], doc.motion, (v) => { doc.motion = v; for (const b of doc.bodies) keepInput(ed, `${b.name}_${v === 'linear' ? 'torque' : 'force'}`, `${b.name}_${v === 'linear' ? 'force' : 'torque'}`); ed.form(); ed.changed(); })),
       heading('behaves', 'Bodies'), ...doc.bodies.map((b) => h('div', { class: 'pf-item', 'data-row': 'bodies' }, rowHead(ed, 'bodies', b, nameInput(ed, b, 'couplings')),
         field(turning ? 'Inertia (kg·m²)' : 'Mass (kg)', numberInput(b, 'inertia', ed, { min: 0 }), turning ? 'A disc: ½ · mass · radius²' : null), field(`Viscous friction (${force}·s/${place})`, numberInput(b, 'friction', ed, { min: 0 }), 'Grows with the speed: oil, bearings, air'),
         field(`Dry friction (${force})`, numberInput(b, 'dry', ed, { min: 0, placeholder: '0' }), 'Always there while it moves: brushes, seals'), field(`Constant load (${force})`, numberInput(b, 'load', ed, { placeholder: '0' }), 'Pulls against the positive direction: a hanging weight'),
@@ -375,7 +397,7 @@ const environment = editor('environment', {
   form: (ed) => {
     const { doc } = ed;
     return [heading('behaves', 'Signals'), ...doc.signals.map((g, k) => h('div', { class: `pf-item${(ed.at || 0) === k ? ' sel' : ''}`, 'data-row': 'signals', onfocusin: () => { if (ed.at !== k) { ed.at = k; ed.put('left').querySelectorAll('[data-row]').forEach((r, i) => r.classList.toggle('sel', i === k)); ed.d.picture(ed); } } },
-      rowHead(ed, 'signals', g, h('input', { value: g.name, 'aria-label': 'Name', onchange: (e) => { g.name = slug(e.target.value); e.target.value = g.name; ed.changed(); } })),
+      rowHead(ed, 'signals', g, h('input', { value: g.name, 'aria-label': 'Name', onchange: (e) => { g.name = slug(e.target.value); e.target.value = g.name; ed.changed(); ed.d.picture(ed); } })),
       field('Unit', h('input', { value: g.unit || '', list: 'pf-units', oninput: (e) => { g.unit = e.target.value.trim(); ed.changed(); } })),
       field('Shape', select(Object.entries(SHAPES).map(([v, [t, about]]) => [v, about ? `${t}: ${about}` : t]), g.shape, (v) => { g.shape = v; if (v === 'points') g.points ??= [[0, 0], [5, 1], [10, 0]]; for (const [key, , start] of SHAPE_FIELDS[v]) g[key] ??= start; ed.at = k; ed.form(); ed.d.picture(ed); ed.changed(); })),
       SHAPE_FIELDS[g.shape].map(([key, text]) => field(text, numberInput(g, key, ed))), g.shape === 'points' ? field('Again after (s)', numberInput(g, 'repeat', ed, { min: 0, placeholder: 'does not repeat' })) : null,
@@ -399,8 +421,12 @@ const environment = editor('environment', {
         s('path', { d: `M${x(0)},${y(pts[0][1])}${pts.map((p) => `L${x(p[0])},${y(p[1])}`).join('')}L${W - R},${y(pts.at(-1)[1])}`, class: 'ae-line', style: `stroke:${DOMAIN_COLORS.environment}` }),
         ...pts.map((p, k) => { const c = s('circle', { cx: x(p[0]), cy: y(p[1]), r: 6, class: 'pf-handle', 'data-k': k }); c.append(s('title', {})); c.firstChild.textContent = `${short(p[0])} s: ${short(p[1])} ${g.unit || ''} (double-click removes it)`; return c; }));
     };
+    let last = { k: -1, time: -Infinity };                     // each press draws the points anew, so the browser sends no double-click: the second press is known here
     svg.addEventListener('pointerdown', (e) => {
       let k = e.target.dataset?.k;
+      const again = k !== undefined && Number(k) === last.k && e.timeStamp - last.time < 450;
+      last = { k: k === undefined ? -1 : Number(k), time: e.timeStamp };
+      if (again && pts.length > 2) { pts.splice(Number(k), 1); last.k = -1; draw(); ed.changed(); return; }
       if (k === undefined) { if (e.target.tagName === 'text') return; const [t, v] = svg.from(e); if (t < 0) return; pts.push([Number(t.toPrecision(3)), Number(v.toPrecision(3))]); pts.sort((a, b) => a[0] - b[0]); k = pts.findIndex((p) => p[0] === Number(t.toPrecision(3))); }
       held = { k: Number(k), t1: end() }; svg.setPointerCapture(e.pointerId); draw();
     });
@@ -411,7 +437,6 @@ const environment = editor('environment', {
       draw();
     });
     svg.addEventListener('pointerup', () => { if (held) { held = null; draw(); ed.changed(); } });
-    svg.addEventListener('dblclick', (e) => { const k = e.target.dataset?.k; if (k !== undefined && pts.length > 2) { pts.splice(Number(k), 1); draw(); ed.changed(); } });
     draw();
     box.replaceChildren(h('p', { class: 'pf-tip' }, `${g.name}: drag a point, click to add one, double-click to remove it.`), svg);
   },
@@ -438,11 +463,11 @@ const electrical = editor('electrical', {
     const ways = h('div', { class: 'pf-ways', role: 'group', 'aria-label': 'How it is described' }, way('drawing', 'Drawing', 'Draw the circuit'), way('script', 'SPICE script', 'Write the netlist by hand'));
     if (!script) {
       const groups = [...new Set(Object.values(ELEMENTS).map((e) => e[5]))];
-      return [ways, h('div', { id: 'pf-element' }), ...groups.flatMap((g) => [heading(g === 'Pins of the part' ? 'connects' : 'behaves', g), h('div', { class: 'pf-palette' }, Object.entries(ELEMENTS).filter(([, e]) => e[5] === g).map(([type, e]) => h('button', { type: 'button', title: `Put a ${e[1].toLowerCase()} on the sheet`, onclick: () => ed.sketch?.add(type) }, e[1])))])];
+      return [ways, ...groups.flatMap((g) => [heading(g === 'Pins of the part' ? 'connects' : 'behaves', g), h('div', { class: 'pf-palette' }, Object.entries(ELEMENTS).filter(([, e]) => e[5] === g).map(([type, e]) => h('button', { type: 'button', title: `Put a ${e[1].toLowerCase()} on the sheet`, onclick: () => ed.sketch?.add(type) }, e[1])))]), h('div', { id: 'pf-element' })];      // below: the palette stays where it is
     }
     doc.pins ??= [];
     const known = ed.checked?.scan || { sources: [], nodes: [] };
-    const pin = (p) => h('div', { class: 'pf-item' }, rowHead(ed, 'pins', p, [h('input', { value: p.name, 'aria-label': 'Name of the pin', onchange: (e) => { p.name = slug(e.target.value); e.target.value = p.name; ed.changed(); } }), select([['in', '→ in'], ['out', '← out']], p.direction, (v) => { p.direction = v; p.target = ''; ed.form(); ed.changed(); }, { 'aria-label': 'Direction' })]),
+    const pin = (p) => h('div', { class: 'pf-item' }, rowHead(ed, 'pins', p, [h('input', { value: p.name, 'aria-label': 'Name of the pin', onchange: (e) => { keepInput(ed, p.name, slug(e.target.value)); p.name = slug(e.target.value); e.target.value = p.name; ed.changed(); } }), select([['in', '→ in'], ['out', '← out']], p.direction, (v) => { p.direction = v; p.target = ''; ed.form(); ed.changed(); }, { 'aria-label': 'Direction' })]),
       p.direction === 'in' ? field('Drives', h('input', { value: p.target || '', list: 'pf-sources', placeholder: 'a source: Vin', onchange: (e) => { p.target = e.target.value.trim(); ed.changed(); } }), 'A voltage or current source of the script. Its value then comes from the pin')
         : [field('Reads', h('input', { value: p.target || '', list: 'pf-vectors', placeholder: 'V(out) or i(Vsense)', onchange: (e) => { p.target = e.target.value.trim(); ed.changed(); } })), field('As', select([['mean', 'mean of the step'], ['last', 'last value'], ['rms', 'RMS'], ['min', 'lowest'], ['max', 'highest']], p.mode || 'mean', (v) => { p.mode = v; ed.changed(); }))]);
     return [ways, heading('connects', 'Pins of the part'), ...doc.pins.map(pin), h('div', { class: 'be-row' }, h('button', { onclick: () => { doc.pins.push({ name: free('in', doc.pins.map((p) => p.name)), direction: 'in', target: '' }); ed.form(); ed.changed(); } }, '＋ Input'), h('button', { onclick: () => { doc.pins.push({ name: free('out', doc.pins.map((p) => p.name)), direction: 'out', target: '', mode: 'mean' }); ed.form(); ed.changed(); } }, '＋ Output')),
@@ -478,16 +503,18 @@ function insert(ed, text) {
   area.focus(); area.selectionStart = area.selectionEnd = at + lead.length + text.length;
   ed.doc.script = area.value; ed.changed();
 }
-/** The chosen element of the drawing: its name and value, above the palette. */
+/** The chosen element of the drawing: its name and value, below the palette. */
 function element(ed, p) {
   const box = $('pf-element');
   if (!box) return;
   if (!p) return box.replaceChildren();
   const [, name, , , about] = ELEMENTS[p.type], redraw = () => { ed.sketch.draw(); ed.changed(); }, pin = ['in_v', 'in_i', 'out_v'].includes(p.type);
-  box.replaceChildren(...[heading('what', name), pin || p.type === 'ammeter' ? field(pin ? 'Pin name' : 'Pin for its current', h('input', { value: p.name || '', placeholder: pin ? '' : 'none: only measures', onchange: (e) => { p.name = e.target.value.trim() ? slug(e.target.value) : ''; e.target.value = p.name; redraw(); } })) : null,
+  let typing = false;                                             // one step back for all that is typed in one go
+  box.replaceChildren(...[heading('what', name), pin || p.type === 'ammeter' ? field(pin ? 'Pin name' : 'Pin for its current', h('input', { value: p.name || '', placeholder: pin ? '' : 'none: only measures', onchange: (e) => { const from = p.name; ed.sketch.mark(); p.name = e.target.value.trim() ? slug(e.target.value) : ''; e.target.value = p.name; keepInput(ed, from, p.name); redraw(); } })) : null,
     p.type === 'ground' || pin ? null : field('Name', h('input', { value: p.id, onchange: (e) => { if (!ed.sketch.rename(p.id, e.target.value.trim())) e.target.value = p.id; } })),
-    p.type === 'out_v' ? field('Read as', select([['mean', 'mean of the step'], ['last', 'last value'], ['rms', 'RMS'], ['min', 'lowest'], ['max', 'highest']], p.value || 'mean', (v) => { p.value = v; redraw(); })) : about ? field('Value', h('input', { value: p.value || '', title: about, oninput: (e) => { p.value = e.target.value.trim(); redraw(); } })) : null,
+    p.type === 'out_v' ? field('Read as', select([['mean', 'mean of the step'], ['last', 'last value'], ['rms', 'RMS'], ['min', 'lowest'], ['max', 'highest']], p.value || 'mean', (v) => { ed.sketch.mark(); p.value = v; redraw(); })) : about ? field('Value', h('input', { value: p.value || '', title: about, oninput: (e) => { if (!typing) ed.sketch.mark(); typing = true; p.value = e.target.value.trim(); redraw(); }, onchange: () => { typing = false; } })) : null,
     about && p.type !== 'out_v' ? h('p', { class: 'ps-soft' }, about) : null].filter(Boolean));
+  box.scrollIntoView({ block: 'nearest' });
 }
 
 // -- sources, instruments, 3-D bodies: set up, tried, named ---------------------------------------------------------------------
@@ -620,7 +647,7 @@ const version = editor('version', {
   intro: 'A ready part with values of your own: this motor with that resistance, this board with that firmware. The ready part stays as it is.',
   starts: () => lab.parts.filter(varied).sort((a, b) => a.category.localeCompare(b.category)).map((p) => ({ name: p.name, text: `${p.category}. ${p.description || ''}`.slice(0, 120), doc: versionOf(p) })),
   form: (ed) => {
-    const { doc } = ed, base = lab.partsById[doc.base], own = Object.entries(base.parameters || {}), renode = base.template?.options?.backend === 'renode';
+    const { doc } = ed, base = lab.partsById[doc.base], own = Object.entries(base.parameters || {}).filter(([, v]) => !(Array.isArray(v) && !v.length)), renode = base.template?.options?.backend === 'renode';
     doc.values ??= {};
     const row = ([key, start]) => { const input = h('input', { value: doc.values[key] === undefined ? '' : plain(doc.values[key]), placeholder: plain(start), title: `The ready part has ${plain(start)}`, oninput: (e) => { const v = e.target.value.trim(); if (v === '' || v === plain(start)) delete doc.values[key]; else doc.values[key] = v; input.closest('.be-field').classList.toggle('pf-own', key in doc.values); ed.changed(); } }), box = field(key.replace(/_/g, ' '), input); box.classList.toggle('pf-own', key in doc.values); box.dataset.find = key.replace(/_/g, ' ').toLowerCase(); return box; };
     const list = h('div', { class: 'pf-values' }, own.map(row));
@@ -637,7 +664,7 @@ const version = editor('version', {
   apply: async (ed, node) => {
     const { doc } = ed, checked = await api('partkind/check', { doc }), options = node.spec.options, base = lab.partsById[doc.base];
     if (checked.errors.length) throw new Error(checked.errors[0]);
-    if (base.template?.options?.backend === 'python') { options.parameters = Object.fromEntries(Object.entries(doc.values).map(([k, v]) => { const start = base.parameters[k]; return [k, Array.isArray(start) ? (Array.isArray(v) ? v : String(v).split(',').map(Number)) : typeof start === 'number' && !String(v).startsWith('@') ? Number(v) : v]; })); node.ports = (await api('ports', { spec: node.spec, root: lab.graph.root, signals: lab.graph.signals, couplings: [] })).ports; }
+    if (base.template?.options?.backend === 'python') { options.parameters = Object.fromEntries(Object.entries(doc.values).map(([k, v]) => { const start = base.parameters[k]; return [k, Array.isArray(start) ? (Array.isArray(v) ? v : String(v).split(',').map((x) => (start.every((s) => typeof s === 'number') && start.length ? Number(x) : x.trim()))) : typeof start === 'number' && !String(v).startsWith('@') ? Number(v) : v]; })); node.ports = (await api('ports', { spec: node.spec, root: lab.graph.root, signals: lab.graph.signals, couplings: [] })).ports; }
     if (doc.firmware) options.firmware = doc.firmware;
   },
 });

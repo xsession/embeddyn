@@ -17,6 +17,9 @@ function blank() {
     states: [], equations: { y: 'k * u' } };
 }
 
+/** What is there to begin with: never under the id of a saved part. */
+function begin() { const spec = clone(b.templates[1] || blank()); return { ...spec, id: uniqueId(spec.id) }; }
+
 async function load() {
   const data = await api('builder');
   b.templates = data.templates;
@@ -28,7 +31,7 @@ async function load() {
   $('bd-folder').title = `Saved parts are written here: <id>.json (the spec) and <id>.py (the plant class)`;
   $('bd-domain').innerHTML = b.domains.map((d) => `<option>${d}</option>`).join('');
   renderList();
-  if (!b.spec) edit(clone(b.templates[1] || blank()), false);
+  if (!b.spec) edit(begin(), false);
   b.loaded = true;
 }
 
@@ -80,6 +83,7 @@ function edit(spec, dirty = true) {
   b.spec = spec;
   b.result = null;
   b.dirty = dirty;
+  b.loadedId = !dirty && b.parts.some((p) => p.id === spec.id) ? spec.id : '';
   for (const key of ['id', 'name', 'category', 'domain', 'icon', 'description']) $(`bd-${key}`).value = spec[key] ?? '';
   showFirmwareHint();
   renderTables();
@@ -127,15 +131,18 @@ function changed() {
   b.result = null;
   status('edited', '');
   renderPreview();
+  renderNames();
 }
 
+const texts = new WeakMap();                                        // an output -> its equation, whatever it is called
 function renderTables() {
   const s = b.spec;
   const pinCols = [{ key: 'name', label: 'Name', placeholder: 'name', mono: true }, { key: 'unit', label: 'Unit', placeholder: 'V, A, rad/s', width: '90px' }];
-  table('bd-inputs', s.inputs, pinCols, () => { changed(); renderTest(); }, 'input', () => ({ name: `in${s.inputs.length + 1}`, unit: '' }));
-  table('bd-outputs', s.outputs, pinCols, (row, key, old) => {
-    if (key === 'name' && old in s.equations) { s.equations[row.name] = s.equations[old]; delete s.equations[old]; }
-    if (key === '__removed__') delete s.equations[row.name];
+  table('bd-inputs', s.inputs, pinCols, (row, key, old) => { changed(); renderTest(key === 'name' ? [old, row.name] : []); }, 'input', () => ({ name: `in${s.inputs.length + 1}`, unit: '' }));
+  for (const o of s.outputs) if (!texts.has(o)) texts.set(o, s.equations[o.name] ?? '');
+  table('bd-outputs', s.outputs, pinCols, (row, key) => {
+    if (key === '__removed__') texts.delete(row);
+    if (key === 'name' || key === '__removed__') s.equations = Object.fromEntries(s.outputs.map((o) => [o.name, texts.get(o) ?? '']));      // while one types, two outputs can be called the same
     changed();
     renderEquations();
   }, 'output', () => ({ name: `out${s.outputs.length + 1}`, unit: '' }));
@@ -149,17 +156,24 @@ function renderTables() {
 
 function renderEquations() {
   const s = b.spec;
-  $('bd-equations').innerHTML = s.outputs.map((pin) => `<label class="bd-eq"><code>${esc(pin.name)} =</code>
-    <input class="mono" data-out="${esc(pin.name)}" value="${esc(s.equations[pin.name] ?? '')}" spellcheck="false" placeholder="expression"></label>`).join('')
+  $('bd-equations').innerHTML = s.outputs.map((pin, k) => `<label class="bd-eq"><code>${esc(pin.name)} =</code>
+    <input class="mono" data-out="${k}" value="${esc(texts.get(pin) ?? s.equations[pin.name] ?? '')}" spellcheck="false" placeholder="expression"></label>`).join('')
     || '<div class="bd-empty">Add an output pin.</div>';
-  $('bd-equations').querySelectorAll('input').forEach((input) => input.oninput = () => { s.equations[input.dataset.out] = input.value; changed(); });
+  $('bd-equations').querySelectorAll('input').forEach((input) => input.oninput = () => { const pin = s.outputs[Number(input.dataset.out)]; texts.set(pin, input.value); s.equations[pin.name] = input.value; changed(); });
+  renderNames();
+}
+
+/** What an equation can use, as it is called now. */
+function renderNames() {
+  const s = b.spec;
   $('bd-names').innerHTML = ['t', ...s.inputs.map((p) => p.name), ...s.parameters.map((p) => p.name), ...s.states.map((p) => p.name)]
     .filter(Boolean).map((n) => `<code>${esc(n)}</code>`).join(' ');
 }
 
-function renderTest() {
+function renderTest([from, to] = []) {
   const s = b.spec;
   const previous = Object.fromEntries([...document.querySelectorAll('#bd-test-inputs input')].map((i) => [i.dataset.in, i.value]));
+  if (from in previous && !(to in previous)) previous[to] = previous[from];
   $('bd-test-inputs').innerHTML = s.inputs.map((pin) => `<label>${esc(pin.name)}${pin.unit ? ` [${esc(pin.unit)}]` : ''}
     <input type="number" step="any" data-in="${esc(pin.name)}" value="${esc(previous[pin.name] ?? 1)}"></label>`).join('') || '<span class="bd-empty">No inputs: the part runs on its own.</span>';
 }
@@ -255,9 +269,12 @@ const fmt = (v) => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.to
 
 async function save() {
   readIdentity();
+  const id = b.spec.id.toLowerCase();
+  if (id !== b.loadedId && b.parts.some((p) => p.id === id) && !await askSure(`Replace the saved part ${id}?`)) return;
   try {
     const result = await api('builder/save', { spec: b.spec, library: $('bd-library').value });
     b.spec = clone(result.spec);
+    b.loadedId = b.spec.id;
     b.dirty = false;
     lab.parts = result.parts;
     document.dispatchEvent(new Event('parts-changed'));
@@ -295,7 +312,7 @@ async function remove() {
     lab.parts = result.parts;
     document.dispatchEvent(new Event('parts-changed'));
     b.parts = (await api('builder')).parts;
-    edit(clone(b.templates[1] || blank()), false);
+    edit(begin(), false);
     toast('Part deleted');
   } catch (error) { toast(error.message, true); }
 }
@@ -322,7 +339,7 @@ function importSpec(file) {
 const shown = () => Boolean($('part-editor')?.offsetParent);
 async function leave(then) {
   if (b.dirty && !await askSure('Discard the unsaved changes of this part?')) return;
-  if (b.dirty) { const saved = b.parts.find((p) => p.id === b.spec.id); edit(clone(saved || b.templates[1] || blank()), false); }
+  if (b.dirty) { const saved = b.parts.find((p) => p.id === b.spec.id); edit(saved ? clone(saved) : begin(), false); }
   then();
 }
 export const session = { element: 'part-editor', editing: () => Boolean(b.spec), dirty: () => b.dirty, tested: () => Boolean(b.result), leave };
@@ -338,7 +355,7 @@ export async function openPart() {
 }
 
 function init() {
-  $('bd-new').onclick = async () => { if (!b.dirty || await askSure('Discard the unsaved changes?')) edit(blank()); };
+  $('bd-new').onclick = async () => { if (!b.dirty || await askSure('Discard the unsaved changes?')) edit({ ...blank(), id: uniqueId('new_part') }); };
   $('bd-duplicate').onclick = () => { readIdentity(); const s = clone(b.spec); s.id = uniqueId(`${s.id}_copy`); s.name += ' (copy)'; edit(s); };
   $('bd-delete').onclick = remove;
   $('bd-test').onclick = runTest;

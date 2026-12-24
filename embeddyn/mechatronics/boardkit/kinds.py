@@ -131,7 +131,8 @@ class PartView:
 
     def bus(self, kind: str) -> str:
         if not self.has("bus"):
-            raise PartError(f"{self.id}: which {kind.upper()} bus is it on?")
+            either = any(r.name == "bus" and r.what == "bus" for r in self.kind.roles)      # its bus is what says which
+            raise PartError(f"{self.id}: which {'I2C or SPI' if either else kind.upper()} bus is it on?")
         try:
             return self.chip.peripheral(kind, self.text("bus"))
         except ValueError as error:
