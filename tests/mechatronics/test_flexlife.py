@@ -188,7 +188,7 @@ def run(graph):
 def test_every_cable_of_the_cat_is_right():
     pytest.importorskip("mujoco")
     found = m.check(machines.servo_cat_body())
-    assert found["warnings"] == [] and {c["state"] for c in found["cables"]} == {"good"} and len(found["cables"]) == 25
+    assert found["warnings"] == [] and {c["state"] for c in found["cables"]} == {"good"} and len(found["cables"]) == 26
     assert min(c["cycles"][1] for c in found["cables"]) >= f.ENOUGH
 
 
@@ -211,7 +211,7 @@ def test_the_harness_gets_its_cables(cat):
     graph = cat()
     made = harness.netlist(graph)
     bundles = {w["bundle"] for w in made["wires"] if w.get("bundle")}
-    assert len(bundles) == 18                                                   # 12 servos, a head, 4 feet, the eyes
+    assert len(bundles) == 20                                                   # 12 servos, a head, 4 feet, the eyes, the camera, the battery
     knee_wires = [w for w in made["wires"] if str(w.get("bundle")).endswith(".knee_lead_1")]
     assert len(knee_wires) == 3 and len({w["length_mm"] for w in knee_wires}) == 1 and 250 < knee_wires[0]["length_mm"] < 400
     pins = {(c["id"], p["id"]) for c in made["components"] for p in c["pins"]}

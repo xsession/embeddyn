@@ -5,6 +5,7 @@ import { updateValues } from './schematic.js';
 import { boardCard } from './boardpanel.js';
 import { Panel } from './panelview.js';
 import { spanName, spans } from './panelbuilder.js';
+import { cameraCard, capture, lidarCard, microphoneScopeCard } from './senses.js';
 import { microphoneCard, speakerCard } from './sound.js';
 
 const grid = document.getElementById('instrument-grid');
@@ -311,6 +312,10 @@ function buildCard(node) {
   if (kind === 'display' || kind?.startsWith('displaymod_')) return displayCard(node);   // a display module (parts.py) too
   if (kind === 'board_panel') return boardCard(node, setControl, header);
   if (kind === 'board_3d') return lazyCard(node, () => import('./exact3d.js').then((m) => m.exactCard(node, header)));
+  if (kind === 'camera_view') return cameraCard(node, header);
+  if (kind === 'tof_view') return cameraCard(node, header, true);
+  if (kind === 'lidar_view') return lidarCard(node, header);
+  if (kind === 'microphone_view') return microphoneScopeCard(node, header);
   if (kind === 'speaker') return speakerCard(node, header, setting);
   if (kind === 'microphone') return microphoneCard(node, header);
   if (kind === 'slider') return sliderCard(node);
@@ -434,12 +439,14 @@ function displayCard(node) {
   const info = h('span', { class: 'note' });
   const body = h('div', { class: 'card-body lcd-body' }, img);
   const rotate = select([0, 90, 180, 270], Number(node.settings.rotate || 0), (v) => setting(node, 'rotate', Number(v)), (v) => `${v}°`);
-  const root = h('div', { class: 'card wide' }, header(node, 'rotate', rotate, info), body);
+  const take = capture(node);
+  const root = h('div', { class: 'card wide' }, header(node, 'rotate', rotate, ...take.buttons), body, h('div', { class: 'note sense-foot' }, info, take.note));
   root.style.height = '420px';
   let shown = null;
   return { root, draw: () => {
     const signal = node.ports[0]?.signal;
     const session = state.session;
+    take.tick();
     const deg = Number(node.settings.rotate || 0);
     img.style.transform = deg ? `rotate(${deg}deg)` : '';
     // a quarter turn swaps the picture's width and height: fit its unrotated box to the swapped card size

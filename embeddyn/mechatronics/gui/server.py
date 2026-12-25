@@ -437,6 +437,25 @@ def make_handler(state: LabState):
                 return self._studio("DELETE")
             self._json({"error": "not found"}, 404)
 
+        def _live_pictures(self, query: dict[str, str]) -> None:
+            from . import pictures
+            signal, chosen = query.get("signal", ""), query.get("session", "")
+            if not signal:
+                return self._json({"error": "which camera? ?signal=<its signal>"}, 400)
+            scale = min(8, max(1, int(query.get("scale") or 1)))
+            self.send_response(200)
+            self.send_header("Content-Type", f"multipart/x-mixed-replace; boundary={pictures.BOUNDARY}")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            try:
+                for part in pictures.stream(lambda: state.sessions.get(chosen) if chosen else next(reversed(list(state.sessions.values())), None), signal, scale):
+                    self.wfile.write(part)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionError, OSError):
+                pass                                             # the player has gone
+
         def do_GET(self) -> None:
             if not self._authorized():
                 return self._refuse()
@@ -662,6 +681,18 @@ def make_handler(state: LabState):
                     if png is None:
                         return self._json({"error": "no frame yet"}, 404)
                     return self._send(200, png, "image/png", {"Cache-Control": "no-store"})
+                if url.path == "/api/depth":                     # a time-of-flight camera: mm, 16 bits, low byte first
+                    mm = state.session(query.get("session", "")).depth(query.get("signal", ""))
+                    if mm is None:
+                        return self._json({"error": "no picture yet"}, 404)
+                    return self._send(200, mm.astype("<u2").tobytes(), "application/octet-stream", {"X-Width": str(mm.shape[1]), "X-Height": str(mm.shape[0])})
+                if url.path == "/api/camera.mjpg":               # Motion JPEG, for a browser, VLC, ffmpeg, OpenCV
+                    return self._live_pictures(query)
+                if url.path == "/api/recording":
+                    from .pictures import recorded
+                    film = recorded(query.get("name", ""))
+                    return self._send(200, film.read_bytes(), "video/mp4" if film.suffix == ".mp4" else "video/x-msvideo",
+                                      {"Content-Disposition": f'attachment; filename="{film.name}"'})
                 if url.path == "/api/audio":
                     rate, first, samples = state.session(query.get("session", "")).audio(
                         query.get("signal", ""), int(query.get("from", -1)), float(query.get("gain", 1.0)))
@@ -882,6 +913,14 @@ def make_handler(state: LabState):
                 return self._harness().plan(body["graph"])
             except (FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
                 raise ValueError(str(error)) from error
+
+        def _post_harness_joints(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The cables of the project's machines, and what was changed on them by hand in RouteCore."""
+            return self._harness().joints(body["graph"], str(body.get("known") or ""))
+
+        def _post_harness_joints_take(self, body: dict[str, Any]) -> dict[str, Any]:
+            done = self._harness().take_joints(body["graph"], [str(k) for k in body.get("cables") or []], [str(k) for k in body.get("alike") or []])
+            return {**done, "parts": part_library()}
 
         def _post_harness_bom(self, body: dict[str, Any]) -> dict[str, Any]:
             """The open project's BOM sent to RouteCore's store (with the harness's lines), and the whole BOM back."""
@@ -1441,6 +1480,9 @@ def make_handler(state: LabState):
         def _post_displaymod_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import displaymods
             return displaymods.delete(body)
+
+        def _post_record(self, body: dict[str, Any]) -> dict[str, Any]:
+            return state.session(str(body.get("session") or "")).record(str(body["signal"]), bool(body.get("on")))
 
         def _post_builder_test(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import builder

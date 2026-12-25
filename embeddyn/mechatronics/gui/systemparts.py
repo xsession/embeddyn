@@ -45,7 +45,8 @@ def _doc_ports(doc: dict[str, Any], library: dict[str, Any], stack: tuple[str, .
     found = partkinds.check({"id": "x", "name": "x", **doc})
     if found["errors"]:
         raise BuilderError(found["errors"][0])
-    return [*({"name": p["name"], "direction": "in", "unit": p.get("unit", "")} for p in found["inputs"]), *({"name": p["name"], "direction": "out", "unit": p.get("unit", "")} for p in found["outputs"])]
+    seen = [{"name": f"uart:{c['name']}", "direction": "out", "unit": "", "kind": "event"} for key in ("cameras", "lidars", "mics") for c in doc.get(key) or [] if c.get("name")]     # pictures, scans, sounds
+    return [*seen, *({"name": p["name"], "direction": "in", "unit": p.get("unit", "")} for p in found["inputs"]), *({"name": p["name"], "direction": "out", "unit": p.get("unit", "")} for p in found["outputs"])]
 
 
 def _ports(member: dict[str, Any], library: dict[str, Any], given: dict[str, float], stack: tuple[str, ...]) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
@@ -388,6 +389,16 @@ def set_values(node: dict[str, Any], part: dict[str, Any], values: dict[str, Any
     node["ports"] = instance_ports(node["spec"], root, signals, [])
 
 
+def _reshape(node: dict[str, Any], companions: list[dict[str, Any]], root: Path) -> None:
+    """The 3-D body of a mechanism as its values make it: longer links, shorter cables."""
+    from .. import mechanism
+    from ..adapters.python_model import load_plant_class
+    given = {k: float(v) for k, v in (node["spec"]["options"].get("parameters") or {}).items() if isinstance(v, (int, float))}
+    for other in companions:
+        if "model" in (other.get("settings") or {}):
+            other["settings"]["model"] = mechanism.body(mechanism.written_out(load_plant_class(str(node["spec"]["model"]), root).doc, given))
+
+
 def _arguments(spec: dict[str, Any], root: Path) -> list[str]:
     import inspect
 
@@ -483,6 +494,8 @@ def place(graph: dict[str, Any], part_id: str, x: float = 0, y: float = 0) -> di
         node["label"] = ident
         graph["signals"].update(done["signals"])
         set_values(node, item, p["set"], root, graph["signals"])
+        if item.get("made") == "mechanism" and p["set"]:
+            _reshape(node, done.get("companions") or [], root)
         mine = [node]
         for other in done.get("companions") or []:
             other = {key: v for key, v in other.items() if key not in ("dx", "dy")} | {"_off": (other.get("dx", 0), other.get("dy", 0))}

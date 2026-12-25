@@ -31,6 +31,8 @@ WIRES: dict[str, dict[str, Any]] = {
     "servo-26": {"name": "Servo lead 26 AWG, 30 x 0.08", "awg": 26, "strands": 30, "strand": 0.08, "outer": 1.3},
     "servo-22": {"name": "Servo lead 22 AWG, 60 x 0.08", "awg": 22, "strands": 60, "strand": 0.08, "outer": 1.7},
     "silicone-26": {"name": "Silicone wire 26 AWG, 66 x 0.05", "awg": 26, "strands": 66, "strand": 0.05, "outer": 1.5},
+    "silicone-16": {"name": "Silicone wire 16 AWG, 252 x 0.08", "awg": 16, "strands": 252, "strand": 0.08, "outer": 3.0},
+    "ffc-05": {"name": "Flat flexible cable 0.5 mm pitch, copper 0.05 x 0.3", "awg": 36, "strands": 1, "strand": 0.05, "outer": 0.2, "pitch": 0.5},
     "hookup-26": {"name": "Hook-up wire 26 AWG, 7 x 0.16", "awg": 26, "strands": 7, "strand": 0.16, "outer": 1.3},
     "solid-24": {"name": "Solid wire 24 AWG, 1 x 0.51", "awg": 24, "strands": 1, "strand": 0.51, "outer": 1.4},
 }

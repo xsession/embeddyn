@@ -166,7 +166,7 @@ friction on the floor; the Lab installs it the first time you need it.
 
 A cable that runs over a joint is bent at every movement, and its copper cracks in time. Under **Cables** in the mechanism
 editor you say where each cable is held; the panel under the picture shows, for every joint it crosses, whether it lasts.
-**Servo cat body** and the system **Servo cat with cables** are ready examples: twelve MG996R, one MG90S, and 18 cables.
+**Servo cat body** and the system **Servo cat with cables** are ready examples: twelve MG996R, one MG90S, and 20 cables.
 
 - **Places:** on which link the cable is held, where, and which way it runs there. **Free cable to the next** is the length
   between two places. Empty, the Lab takes a good one. Hold the cable once between two joints.
@@ -176,7 +176,10 @@ editor you say where each cable is held; the panel under the picture shows, for 
   travel counts, and there are no hours.
 - **In a run** every cable has a pin `knee_lead_1_left`: how much of its life is left, in %. **Feeds the drive of** names the drive that goes
   limp when the copper has cracked. **Ages faster by** 5000 shows in seconds what takes hours.
-- **In the Harness workspace** the cables become wires with their cut lengths, and the servos go into the BOM.
+- **In the 3-D view** the cables are drawn wire by wire and bend with the joints; what cracks turns red. **Here it is** says what holds
+  the cable: a tie, a 2.54 mm plug, an XT60, a socket for a flat cable.
+- **In the Harness workspace** the cables become wires with their cut lengths, and the servos go into the BOM. There you can also
+  [change them by hand](harness.md#the-cables-of-a-machine-by-hand), in 3-D.
 
 What to know when you lay a cable:
 
@@ -192,6 +195,30 @@ What to know when you lay a cable:
     two ways to lay a cable; test the one you build. If you have tested your wire, put its figure in **Strands hold on**
     (`flexlife.grip_of_test` works it out from the radius and the count). Not reckoned: insulation, rubbing, twisting, the weight of the cable
     and what it lies against. The figures of the wires are typical ones: measure yours.
+
+### A camera, a lidar, a microphone
+
+Under **Senses** in the mechanism editor you put them on a link. The system **Servo cat that follows a ball** has them all: the picture of
+the camera in its head goes to an emulated STM32H747, whose program finds the red ball and steers the cat to it.
+
+| Sense | What it gives | Instrument |
+|---|---|---|
+| **Camera** | pictures from the place of its lens, by simulated time: 10 a second are 10 a second however fast the run is | **Camera** |
+| **Camera**, sees depth | the distance at every pixel: a time-of-flight (ToF) camera; `<name>_near` is the nearest | **ToF camera** |
+| **Lidar** | the distances around it in one plane; `<name>_near` and `<name>_way`, the nearest and where it is | **Lidar** |
+| **Microphone** | what the **Sounds** of the machine send through the air, with delay and distance; `<name>_level` in dB | **Microphone analyser** |
+
+- **To a microcontroller:** wire the camera's pin `<name>_feed` to the `feed` of an emulated board with a camera interface. The program gets
+  the bytes as from an OV2640 (RGB565, 160 x 120) over DCMI and DMA. The example is `examples/mechatronics/firmware/cat-eye-h747`
+  (`make` builds it, with `arm-none-eabi-gcc`).
+- **● Record** on the Camera and on the LCD writes an MP4 into `recordings` of the Lab's data folder, as long as the simulated time.
+  **Photo** saves one picture. The name of the file appears on the card, with a link to it.
+- **Stream** shows the address, `http://127.0.0.1:8765/api/camera.mjpg?signal=<signal>` (with your Lab's port): Motion JPEG for a
+  browser, VLC, `ffmpeg -i`, or OpenCV's `cv2.VideoCapture`. It goes on over the end of a run into the next one.
+
+!!! note "What is simplified"
+    The lens has no blur, no distortion and no noise, and every pixel is taken at the same instant. Sound has no echo, and nothing stands in its
+    way. The emulated OV2640 needs only size and format; a real one wants the maker's table of registers first.
 
 ## The 3-D body editor
 

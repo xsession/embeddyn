@@ -1,0 +1,22 @@
+id: cat_eye_h747
+name: Cat's eye, image processing (STM32H747 + OV2640)
+text: Takes the pictures of a camera of a mechanism over DCMI and DMA, finds a red ball in them and says where to walk, examples/mechatronics/firmware/cat-eye-h747
+  (make -C that folder). Wire <camera>_feed of the mechanism to feed.
+platform: ../renode/cat-eye-h747.resc
+machine: h747
+firmware: ../firmware/cat-eye-h747.elf
+quantum: 0.0005
+signals:
+- {name: feed, what: variable_in, address: 0xF0D00000, format: uint32}
+- {name: yaw, what: variable_in, symbol: yaw, format: float32, unit: deg}
+- {name: go, what: variable_out, symbol: go, format: float32}
+- {name: turn, what: variable_out, symbol: turn, format: float32}
+- {name: bearing, what: variable_out, symbol: bearing, format: float32, unit: deg}
+- {name: distance, what: variable_out, symbol: distance, format: float32, unit: mm}
+- {name: seen, what: variable_out, symbol: seen, format: uint32}
+- {name: pictures, what: variable_out, symbol: pictures, format: uint32}
+- {name: cycles, what: variable_out, symbol: cycles, format: uint32}
+uarts:
+- {name: console, peripheral: usart3}
+displays:
+- {name: sees, controller: ltdc, base: 0x50001000, period: 0.1}

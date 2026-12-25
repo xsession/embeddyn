@@ -1,8 +1,9 @@
-// A small dependency-free 3-D view (flat-shaded painter's renderer) for the mechanism.
+// The 3-D view of the machine in the Design workspace, drawn by paint() of render3d.js.
 // Bodies come from "scene" parts on the schematic; their pose follows wired signals.
 import * as scope from './systree.js';
 import { data, on, signalUnit, signalValue, state } from './store.js';
-import { decodeFrame, drawGlass, facesOf, glassTexture, loadShapes, patternFor, primBodies, shapes } from './render3d.js';
+import { BOX, chain, CYL, decodeFrame, glassTexture, loadShapes, mul, paint, patternFor, primBodies, rgb, RX, RY, RZ, S, shapes, T } from './render3d.js';
+import { cableBodies } from './cables3d.js';
 import { matrixPart } from './ledfx.js';
 import { mechPart } from './ledmech.js';
 import { extent, frames, solve } from './bodymodel.js';
@@ -12,49 +13,6 @@ const canvas = document.getElementById('scene');
 const HOME = { yaw: -0.7, pitch: 0.5, dist: 0.35, target: [0, 0.03, 0] };
 const camera = { ...HOME, target: [...HOME.target] };
 let framed = '';
-const LIGHT = normalize([0.4, 0.9, 0.3]);
-
-// -- math --------------------------------------------------------------------------
-function normalize(v) { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); }
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const I = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-function mul(a, b) {          // column-major 4x4: (a*b)
-  const r = new Array(16);
-  for (let c = 0; c < 4; c++) for (let rI = 0; rI < 4; rI++) {
-    r[c * 4 + rI] = a[rI] * b[c * 4] + a[4 + rI] * b[c * 4 + 1] + a[8 + rI] * b[c * 4 + 2] + a[12 + rI] * b[c * 4 + 3];
-  }
-  return r;
-}
-const T = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
-const S = (x, y, z) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
-const RX = (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; };
-const RY = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
-const RZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; };
-const chain = (...ms) => ms.reduce((a, b) => mul(a, b), I());
-const apply = (m, v) => [m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12], m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13], m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14]];
-
-// -- meshes (unit size, centred) ------------------------------------------------------
-const BOX = (() => {
-  const v = [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, .5, -.5], [-.5, .5, -.5], [-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]];
-  const f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 4, 7, 3]];
-  return { v, f };
-})();
-const CYL = (() => {              // axis along Y, radius 0.5, height 1
-  const n = 20, v = [], f = [];
-  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; v.push([Math.cos(a) * .5, -.5, Math.sin(a) * .5], [Math.cos(a) * .5, .5, Math.sin(a) * .5]); }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; f.push([2 * i, 2 * i + 1, 2 * j + 1, 2 * j]); }
-  f.push([...Array(n).keys()].map((i) => 2 * i));
-  f.push([...Array(n).keys()].map((i) => 2 * (n - 1 - i) + 1));
-  return { v, f };
-})();
-
-function rgb(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
-  const n = m ? parseInt(m[1], 16) : 0x888888;
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
 
 // -- bodies ---------------------------------------------------------------------------
 let forced = null;               // the value every pin has while a body is drawn for its editor (partforms.js)
@@ -188,7 +146,12 @@ function bodies(node) {
       break;
     }
     case 'model': {                // a body of one's own: what its joints' pins say, in the pins' units
-      out.push(...solidBodies(solvedOf(node), stands(node), base));
+      const now = stands(node), solved = solvedOf(node);
+      out.push(...solidBodies(solved, now, base));
+      if (solved.cables.length) {
+        const cables = cableBodies(node, solved, now, now.values, base, (name) => lifeLeft(node, name));
+        out.push(...cables.bodies); out.broken = cables.broken;
+      }
       break;
     }
     default: break;
@@ -209,7 +172,14 @@ function stands(node) {
     const port = node.ports.find((p) => p.name === j.id);
     values[j.id] = j.type === 'turn' ? (angleOf(node, j.id) * 180) / Math.PI : valueOf(node, j.id) * (forced === null && port?.signal && signalUnit(port.signal) === 'mm' ? 1 : 1000);
   }
-  return frames(solved, values);
+  return Object.defineProperty(frames(solved, values), 'values', { value: values });
+}
+/** How much of the life of a cable is left, 0 … 1: its mechanism says so on a pin beside those that move the body. Null: not known. */
+function lifeLeft(node, name) {
+  const moves = node.ports.find((p) => p.signal)?.signal;
+  if (forced !== null || !moves || !state.session) return null;
+  const left = data.value(`${moves.slice(0, moves.lastIndexOf('.'))}.${name}_left`);
+  return left === null || left === undefined ? null : Number(left) / 100;
 }
 /** The box around the bodies of one's own as they stand now, in metres; null without any. */
 function boxNow(nodes) {
@@ -252,93 +222,45 @@ function frame(nodes) {
 }
 
 // -- rendering -------------------------------------------------------------------------
-function eye() {
-  const { yaw, pitch, dist, target } = camera;
-  return [target[0] + dist * Math.cos(pitch) * Math.sin(yaw), target[1] + dist * Math.sin(pitch), target[2] + dist * Math.cos(pitch) * Math.cos(yaw)];
-}
-
 on('leds', () => draw());
 on('scope', () => { framed = ''; draw(); });
 
-export function draw() {
-  if (!canvas.offsetParent) return;          // hidden tab
-  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
-  if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#9cc3e6'); sky.addColorStop(1, '#e8eef3');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-
-  const all = (state.graph?.nodes || []).filter((n) => n.kind === 'scene'), some = scope.only(all), nodes = some.length ? some : all;       // a subsystem without a body: the whole machine
-  const key = nodes.map((n) => `${n.id}:${n.settings.x}:${n.settings.z}`).join('|'), box = boxNow(nodes);
-  if (key !== framed) { framed = key; frame(nodes); }
-  goAlong(box);
-  const e = eye(), fwd = normalize(sub(camera.target, e)), right = normalize(cross(fwd, [0, 1, 0])), up = cross(right, fwd);
-  const focal = h / (2 * Math.tan(0.45));
-  const project = (p) => {
-    const d = sub(p, e), z = dot(d, fwd);
-    return { x: w / 2 + (dot(d, right) * focal) / z, y: h / 2 - (dot(d, up) * focal) / z, z };
-  };
-  const faces = [];
-  // Floor: a checkerboard of 0.1 m tiles, 2 m x 2 m; for a machine of a metre and more 0.5 m tiles, under wherever it is.
-  const tile = box && box.size > 0.8 ? 0.5 : 0.1, over = box ? [0, 2].map((k) => Math.round(camera.target[k] / tile)) : [0, 0];
-  for (let i = over[0] - 10; i < over[0] + 10; i++) for (let j = over[1] - 10; j < over[1] + 10; j++) {
-    const quad = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([x, z]) => [x * tile, 0, z * tile]);
-    const shade = (i + j) & 1 ? 205 : 228;
-    faces.push({ pts: quad, color: [shade, shade, shade - 6], floor: true });
-  }
-  const labels = [];
+/** The bodies that stand on the floor now, and what is written beside them. Also what a camera in the scene sees (camera3d.js). */
+export function sceneBodies(nodes) {
+  const out = [], labels = [], broken = [];
   for (const node of nodes) {
-    for (const body of bodies(node)) {
-      if (body.quad) {                                      // a display's glass with its picture
-        const pts = body.quad, n = normalize(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0])));
-        const center = pts.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4, a[2] + p[2] / 4], [0, 0, 0]);
-        if (dot(n, sub(e, center)) < 0) faces.push({ pts, texture: body.texture, center });
-        continue;
-      }
-      const mesh = body.mesh.raw ? facesOf(body.mesh) : body.mesh;
-      for (const face of mesh.f) {
-        const pts = face.map((k) => apply(body.m, mesh.v[k]));
-        const n = normalize(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
-        const center = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
-        if (dot(n, sub(e, center)) <= 0) continue;          // back face
-        const light = body.emissive ? 1.15 : 0.45 + 0.55 * Math.max(0, dot(n, LIGHT));
-        faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center, round: Boolean(body.mesh.n || body.mesh.raw) });
-      }
-    }
+    const mine = bodies(node);
+    out.push(...mine); broken.push(...(mine.broken || []));
     if (node.icon === 'model') { const own = boxNow([node]); labels.push({ text: node.label || node.id, p: [own.centre[0], own.high[1] + 0.02, own.centre[2]] }); continue; }
     const tall = node.icon === 'part' ? ((shapes()?.[node.settings.component]?.size_mm[1] || 30) * Number(node.settings.scale || 1)) / 1000 + 0.015 : 0.17;
     labels.push({ text: node.label || node.id, p: [Number(node.settings.x || 0), tall, Number(node.settings.z || 0)] });
   }
-  const projected = faces.map((f) => {
-    const p = f.pts.map(project);
-    return { ...f, p, depth: f.floor ? Infinity : Math.max(...p.map((q) => q.z)) - (f.texture ? 1e-4 : 0) };
-  }).filter((f) => f.p.every((q) => q.z > 0.01));
-  projected.sort((a, b) => b.depth - a.depth);
-  for (const f of projected) {
-    if (f.texture) { drawGlass(ctx, f.texture, f.pts, project); continue; }
-    ctx.beginPath();
-    f.p.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
-    ctx.closePath();
-    ctx.fillStyle = `rgb(${f.color[0]},${f.color[1]},${f.color[2]})`;
-    ctx.fill();
-    if (!f.floor) { ctx.strokeStyle = f.round ? ctx.fillStyle : 'rgba(0,0,0,.18)'; ctx.lineWidth = f.round ? 1.3 : 0.6; ctx.stroke(); }
-  }
-  // axes
-  const o = project([0, 0.0005, 0]);
+  return { bodies: out, labels: [...labels, ...broken.slice(0, 6).map((b) => ({ text: `${b.name} cracked${b.feeds ? `: ${b.feeds} is limp` : ''}`, p: b.p, color: 'rgba(190,30,30,.88)' }))] };
+}
+export function sceneNodes() {
+  const all = (state.graph?.nodes || []).filter((n) => n.kind === 'scene'), some = scope.only(all);
+  return some.length ? some : all;                   // a subsystem without a body: the whole machine
+}
+
+let painted = '', when = 0;
+export function draw() {
+  if (!canvas.offsetParent) return;          // hidden tab
+  const nodes = sceneNodes(), box = boxNow(nodes), key = nodes.map((n) => `${n.id}:${n.settings.x}:${n.settings.z}`).join('|');
+  if (key !== framed) { framed = key; frame(nodes); }
+  goAlong(box);
+  // called for every picture of the browser: while nothing moves a few a second are enough
+  const look = `${data.now()}|${JSON.stringify(camera)}|${canvas.clientWidth}|${canvas.clientHeight}|${key}`, now = performance.now();
+  if (look === painted && now - when < 200) return;
+  painted = look; when = now;
+  const { bodies: all, labels } = sceneBodies(nodes), tile = box && box.size > 0.8 ? 0.5 : 0.1;
+  const view = paint(canvas, camera, all, { labels: camera.dist < 0.45 * (box?.size || 0) ? labels.slice(nodes.length) : labels, floor: { size: Math.max(20 * tile, 4 * camera.dist), tile, y: 0, goes: true, color: '#878d95' } });
+  if (!view) return;
+  const { ctx, project } = view, o = project([0, 0.0005, 0]);
   for (const [v, c, t] of [[[0.05, 0, 0], '#d33', 'x'], [[0, 0.05, 0], '#3a3', 'y'], [[0, 0, 0.05], '#33d', 'z']]) {
     const q = project(v); if (q.z <= 0 || o.z <= 0) continue;
     ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(q.x, q.y); ctx.stroke();
     ctx.fillStyle = c; ctx.font = '11px system-ui'; ctx.fillText(t, q.x + 3, q.y);
   }
-  ctx.font = '12px system-ui'; ctx.textAlign = 'center';
-  for (const l of labels) {
-    const q = project(l.p); if (q.z <= 0) continue;
-    ctx.fillStyle = 'rgba(20,30,40,.75)'; const tw = ctx.measureText(l.text).width + 10;
-    ctx.fillRect(q.x - tw / 2, q.y - 14, tw, 18); ctx.fillStyle = '#fff'; ctx.fillText(l.text, q.x, q.y);
-  }
-  ctx.textAlign = 'left';
   if (!nodes.length) {
     ctx.fillStyle = '#334'; ctx.font = '14px system-ui';
     ctx.fillText('Add bodies from "3-D bodies" in the library and wire angle/position signals to them.', 16, 28);
@@ -364,5 +286,5 @@ canvas.addEventListener('mousedown', (ev) => {
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 const farthest = () => Math.max(6, 6 * (boxNow((state.graph?.nodes || []).filter((n) => n.kind === 'scene'))?.size || 0));
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); camera.dist = Math.max(0.15, Math.min(farthest(), camera.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); camera.dist = Math.max(0.04, Math.min(farthest(), camera.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
 canvas.addEventListener('dblclick', () => { framed = ''; });

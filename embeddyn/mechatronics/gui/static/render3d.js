@@ -272,8 +272,8 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
   const faces = [];
   if (floor) {
-    const n = Math.round(floor.size / floor.tile / 2), t = floor.tile, y = floor.y || 0;
-    for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {
+    const n = Math.min(24, Math.round(floor.size / floor.tile / 2)), t = floor.tile, y = floor.y || 0, [oi, oj] = [0, 2].map((k) => (floor.goes ? Math.round(camera.target[k] / t) : 0));
+    for (let i = oi - n; i < oi + n; i++) for (let j = oj - n; j < oj + n; j++) {
       const shade = (i + j) & 1 ? 205 : 228;
       faces.push({ pts: [[i * t, y, j * t], [(i + 1) * t, y, j * t], [(i + 1) * t, y, (j + 1) * t], [i * t, y, (j + 1) * t]], color: [shade, shade, shade - 6], floor: true });
     }

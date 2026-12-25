@@ -121,9 +121,10 @@ def cat_motion() -> dict[str, Any]:
     phase = "2*pi*(steps*max(t - 1, 0) + (0 if (i - 1)*(4 - i) == 0 else 0.5))"         # a trot: the legs across move together
     go, swing = "clamp(go, -1, 1) * clamp((t - 1)/1.5, 0, 1)", f"max(0, -sin({phase}))"
     lift = f"lift * min(1, 3*abs({go})) * {swing}"
-    steer = "clamp(steer*(heading - 60*clamp(turn, -1, 1)), -0.2, 0.2) * (-1)^(i + 1) * (1 if go >= 0 else -1)"
-    return {"kind": "environment", "name": "Cat gait", "description": "A trot: the two legs across from each other swing together. go: 0 stands, 1 trots, -0.5 goes back; turn: the heading, 1 is 60 degrees to the left.",
-            "values": _v(("steps", 3.5, "Hz"), ("stride", 12, "deg"), ("lift", 45, "deg"), ("crouch", 30, "deg"), ("lean", -6, "deg"), ("steer", 0.06, "1/deg")),
+    off = "(heading - 60*turn)"
+    steer = f"clamp(steer*({off} - 360*floor({off}/360 + 0.5)), -bend, bend) * (-1)^(i + 1) * (1 if go >= 0 else -1)"
+    return {"kind": "environment", "name": "Cat gait", "description": "A trot: the two legs across from each other swing together. go: 0 stands, 1 trots, -0.5 goes back; turn: the heading, 1 is 60 degrees to the left. bend: how much longer the steps of one side get.",
+            "values": _v(("steps", 3.5, "Hz"), ("stride", 12, "deg"), ("lift", 45, "deg"), ("crouch", 30, "deg"), ("lean", -6, "deg"), ("steer", 0.06, "1/deg"), ("bend", 0.2, "")),
             "inputs": [{"name": "go", "unit": ""}, {"name": "turn", "unit": ""}, {"name": "heading", "unit": "deg"}, {"name": "roll", "unit": "deg"}],
             "signals": [f("side", "-0.5*clamp(roll, -20, 20)"), f("hip", f"crouch + lean + {go} * stride * (1 + {steer}) * cos({phase}) + 0.5 * {lift}"),
                         f("knee", f"-2*crouch - {lift}"), f("head", "8 + 6*sin(2*pi*0.4*t)", 1)], "test": {"inputs": {"go": 1}, "duration": 4}}
@@ -141,6 +142,7 @@ def cat() -> dict[str, Any]:
 
 # -- a cat of hobby servos, with its cables ------------------------------------------------------------------------------------
 MG996R = {"size": [40.7, 42.9, 19.7], "mass": 0.055, "torque": 1.08, "speed": 7.48}          # at 6 V: 11 kgf*cm, 0.14 s for 60 degrees
+CAMERA = {"at": [64, 33, 0], "down": 12, "size": [22, 14, 22], "mass": 0.004}                    # an OV2640 on its board, on the forehead
 MG90S = {"size": [22.8, 28.5, 12.2], "mass": 0.0134, "torque": 0.216, "speed": 10.5}         # at 6 V: 2.2 kgf*cm, 0.10 s
 
 
@@ -151,41 +153,61 @@ def _rc(name: str, parent: str, axis: str, at: list[Any], servo: dict[str, Any],
 
 
 def _case(servo: dict[str, Any], at: list[Any], turn: list[Any]) -> dict[str, Any]:
-    return _box(list(servo["size"]), at, servo["mass"], BLUE, turn=turn)
+    """The servo itself: a box for the physics, drawn as it looks. Its shaft points along its y, at the end of low x."""
+    return _box(list(servo["size"]), at, servo["mass"], DARK, turn=turn, looks="servo")
+
+
+def _seen(looks: str, size: list[Any], at: list[Any], color: str = BONE, **more: Any) -> dict[str, Any]:
+    return _box(size, at, 0, color, looks=looks, **more)
 
 
 def servo_cat_body() -> dict[str, Any]:
     fore, out = "(1 if i <= 2 else -1)", "(-1)^i"            # 1 front left, 2 front right, 3 hind left, 4 hind right; out: away from the middle
-    place = lambda link, at, way, length="": {"link": link, "at": at, "way": way, **({"length": length} if length else {})}      # noqa: E731
-    # from the servo driver in the middle of the body to the shoulder, where every cable of a leg is tied down
-    board = lambda row: place("body", [f"{fore}*20", 30, f"{out}*{row}"], [fore, 0, 0])                                         # noqa: E731
-    shoulder = place("body", [f"{fore}*(length/2 + 6)", 26, f"{out}*(width/2 - 36)"], [0, -0.5, f"0.866*{out}"], "side_free")               # noqa: E731
+    place = lambda link, at, way, length="", plug="": {"link": link, "at": at, "way": way, **({"length": length} if length else {}), **({"plug": plug} if plug else {})}      # noqa: E731
+    # from its plug on the controller, over a tie at the edge of the deck, to the shoulder, where every cable of a leg is tied down
+    board = lambda x: [place("body", [f"{fore}*{x}", 38, f"{out}*13"], [0, 1, 0], plug="dupont"), place("body", [f"{fore}*84", 24, f"{out}*11"], [fore, 0, 0])]             # noqa: E731
+    shoulder = place("body", [f"{fore}*(length/2 + 14)", 26, f"{out}*(width/2 - 36)"], [0, -0.5, f"0.866*{out}"], "side_free")               # noqa: E731
     # from in front of the hip to behind it: that way the cable is bent least (18 mm), straight down it would be 7 mm
-    on_side = place("side", [f"6*{fore}", 4, f"{out}*20"], [0, 0.5, f"0.866*{out}"])
-    over_hip, under_hip = place("side", [14, 24, f"{out}*36"], [0, -1, 0], "hip_free"), place("hip", [-14, -48, 0], [0.5, -0.866, 0])
-    sensor = [_box([20, 20, 45], [62, 10, 0], 0.009, DARK)]
-    return {"kind": "mechanism", "name": "Servo cat body", "description": "A cat of 1.4 kg on twelve MG996R servos and one MG90S, with every cable that runs over its joints: servo leads and foot switches.",
+    on_side = place("side", [f"14*{fore}", 4, f"{out}*20"], [0, 0.5, f"0.866*{out}"])
+    over_hip, under_hip = place("side", [14, 24, f"{out}*46"], [0, -1, 0], "hip_free"), place("hip", [-14, -48, f"{out}*6"], [0.5, -0.866, 0])
+    # the shafts stand on the axes of the joints: 10.5 mm from the middle of a standard servo, 5.3 mm of a small one
+    inside = {"at": [f"-10.5*{fore}", 0, f"{out}*13.5"], "turn": [f"-90*{fore}*{out}", 0, f"90 + 90*{fore}"]}
+    knee = {"at": [0, "10.5 - upper", f"-{out}*31"], "turn": [f"90*{out}", f"90*{out}", 0]}
+    disc = lambda at, turn: _seen("horn", [21, 2.5, 21], at, turn=turn)                                                             # noqa: E731
+    return {"kind": "mechanism", "name": "Servo cat body", "description": "A cat of 1.4 kg on twelve MG996R servos and one MG90S, with its controller, its battery and every cable: servo leads, foot switches, the eyes, the supply.",
             "values": _v(("length", 220, "mm"), ("width", 90, "mm"), ("upper", 85, "mm"), ("lower", 90, "mm"), ("steps", 2, "Hz"), ("side_free", 66, "mm"), ("hip_free", 84, "mm"), ("knee_free", 80, "mm"), ("head_free", 82, "mm"), ("ageing", 1, "")),
             "wear": "ageing",
             "links": [
                 {"name": "body", "joint": "free", "at": [0, "0.914*upper + 0.809*lower + 11", 0], "speed": True, "parts": [
-                    _box(["length + 30", 6, "width - 10"], [0, -18, 0], 0.16, SKIN), _box([105, 26, 34], [0, 0, 0], 0.19, DARK), _box([62.5, 4, 25.4], [0, 22, 0], 0.012, "#1c6b3a"),
-                    *(_case(MG996R, [x, 0, z], [0, 0, 90]) for x in ("length/2 - 40", "40 - length/2") for z in ("width/2 - 16", "16 - width/2")), _case(MG90S, ["length/2 + 4", 32, 0], [90, 0, 0])]},
-                _rc("head", "body", "z", ["length/2 + 14", 40, 0], MG90S, -35, 45, [_ball(58, [32, 20, 0], 0.05, WARM), *sensor, _box([8, 22, 14], [28, 55, -17], 0, WARM), _box([8, 22, 14], [28, 55, 17], 0, WARM)], rotor=0.0001, work_low=2, work_high=14, pace=24),
-                _rc("side", "body", "x", [f"length/2 * {fore}", 0, f"width/2 * {out}"], MG996R, -25, 25, [_box([26, 34, 5], [0, -6, 0], 0.02, SKIN), _case(MG996R, [f"-22*{fore}", 6, f"{out}*16"], [90, 0, 0])], count=4, work_low=-7, work_high=7, pace="60*steps"),
-                _rc("hip", "side", "z", [0, 0, f"{out}*40"], MG996R, -60, 75, [_box([24, "upper - 10", 5], [0, "-upper/2", 0], 0.022, WARM), _case(MG996R, [0, "26 - upper", f"-{out}*14"], [90, 0, 0])], count=4, start=24, work_low=13, work_high=42, pace="60*steps"),
-                _rc("knee", "hip", "z", [0, "-upper", 0], MG996R, -115, 5, [_ball(24, [0, 0, 0], 0.006), _rod(14, "lower - 12", [0, "-lower/2", 0], 0.018, DARK), _ball(22, [0, "-lower", 0], 0.008, SKIN)], count=4, touch=True, grip=1.2, start=-60, work_low=-95, work_high=-59, pace="60*steps"),
+                    _box(["length + 30", 6, "width - 10"], [0, -18, 0], 0.16, SKIN), _box([105, 26, 28], [0, 0, 0], 0.19, DARK, looks="battery"), _box([100, 4, 34], [0, 21.5, 0], 0.012, "#17603a", looks="controller"),
+                    _case(MG90S, ["length/2 + 8.7", 40, -17], [-90, 0, 180]),
+                    *(_case(MG996R, [f"{f}*(length/2 - 56)", 0, f"{o}*(width/2 - 10.5)"], [90 * o * f, 0, -90 * f]) for f in (1, -1) for o in (-1, 1)),
+                    _box([176, 2, 36], [0, 16, 0], 0, SKIN), *(_rod(5, 30, [x, 0, z], 0, BONE) for x in (-80, 80) for z in (-11, 11)),
+                    _box([4, 48, 12], ["length/2 - 6", 9, -17], 0, SKIN), _box([12, 3, 30], ["length/2 + 14", 21, 0], 0, SKIN), _box([20, 3, 12], ["length/2 + 4", 32, -17], 0, SKIN)]},
+                _rc("head", "body", "z", ["length/2 + 14", 40, 0], MG90S, -35, 45, [_ball(58, [32, 20, 0], 0.05, WARM), _box([45, 15, 20], [62, 10, 0], 0.009, DARK, turn=[-90, 0, -90], looks="arduino:hc-sr04"), _seen("horn", [16, 2, 16], [0, 0, -1], turn=[90, 0, 0]),
+                                                                                    _box(CAMERA["size"], CAMERA["at"], CAMERA["mass"], DARK, turn=[0, 0, -90 - CAMERA["down"]], looks="camera"),
+                                                                                    _box([30, 5, 4], [14, 0, 2], 0, SKIN), _box([8, 22, 14], [28, 55, -17], 0, WARM), _box([8, 22, 14], [28, 55, 17], 0, WARM)], rotor=0.0001, work_low=2, work_high=14, pace=24),
+                _rc("side", "body", "x", [f"length/2 * {fore}", 0, f"width/2 * {out}"], MG996R, -25, 25, [_box([26, 3, 34], [f"-18*{fore}", -12, f"{out}*12"], 0.02, SKIN), _case(MG996R, inside["at"], inside["turn"]), disc([f"-33*{fore}", 0, 0], [0, 0, 90]),
+                                                                                                         _box([18, 2.5, 36], [6, 21, f"{out}*30"], 0, SKIN), _box([4, 12, 10], [0, 15, f"{out}*18"], 0, SKIN)], count=4, work_low=-7, work_high=7, pace="60*steps"),
+                _rc("hip", "side", "z", [0, 0, f"{out}*40"], MG996R, -60, 75, [_box([24, "upper - 10", 5], [0, "-upper/2", 0], 0.022, WARM), _case(MG996R, knee["at"], knee["turn"]), disc([0, 0, f"-3.7*{out}"], [90, 0, 0]), _rod(24, 5, [0, 0, 0], 0, WARM, turn=[90, 0, 0]),
+                                                                              _box([10, 10, 4], [-14, -48, f"{out}*1.5"], 0, WARM), _box([10, 10, 7], [14, "24 - upper", f"{out}*3"], 0, WARM)], count=4, start=24, work_low=13, work_high=42, pace="60*steps"),
+                _rc("knee", "hip", "z", [0, "-upper", 0], MG996R, -115, 5, [_rod(24, 10, [0, 0, 0], 0.006, DARK, turn=[90, 0, 0]), disc([0, 0, f"-6.5*{out}"], [90, 0, 0]), _rod(14, "lower - 12", [0, "-lower/2", 0], 0.018, DARK), _ball(22, [0, "-lower", 0], 0.008, SKIN)],
+                    count=4, touch=True, grip=1.2, start=-60, work_low=-95, work_high=-59, pace="60*steps"),
             ],
             "leads": [
-                {"name": "side_lead", "count": 4, "wire": "servo-26", "cores": 3, "feeds": "side", "end": "MG996R servo", "path": [board(6), place("body", [f"{fore}*(length/2 - 60)", 4, f"{out}*(width/2 - 16)"], [0, -1, 0])]},
-                {"name": "hip_lead", "count": 4, "wire": "servo-26", "cores": 3, "feeds": "hip", "end": "MG996R servo", "path": [board(8), shoulder, on_side]},
-                {"name": "knee_lead", "count": 4, "wire": "servo-26", "cores": 3, "feeds": "knee", "end": "MG996R servo", "path": [board(10), shoulder, on_side, over_hip,
-                                                                                                    under_hip, place("hip", [0, "34 - upper", 0], [0, -1, 0])]},
-                {"name": "foot_lead", "count": 4, "wire": "servo-26", "cores": 2, "end": "Foot switch", "path": [board(12), shoulder, on_side, over_hip,
-                                                                                         under_hip, place("hip", [14, "24 - upper", 0], [0, -1, 0], "knee_free"), place("knee", [0, -48, 0], [0, -1, 0]), place("knee", [0, "8 - lower", 0], [0, -1, 0])]},
-                {"name": "head_lead", "wire": "servo-26", "cores": 3, "feeds": "head", "end": "MG90S servo", "path": [place("body", [25, 30, -6], [1, 0, 0]), place("body", ["length/2 - 12", 32, 0], [1, 0, 0])]},
-                {"name": "eye_lead", "wire": "servo-26", "cores": 4, "end": "Ultrasonic sensor HC-SR04", "path": [place("body", [25, 30, 0], [1, 0, 0]), place("body", ["length/2 - 32", 52, 16], [0.866, -0.5, 0], "head_free"), place("head", [30, 8, 16], [0.866, 0.5, 0])]},
-            ], "ties": [], "test": {"inputs": {**{f"hip_{k}_target": 24 for k in range(1, 5)}, **{f"knee_{k}_target": -60 for k in range(1, 5)}}, "duration": 2}}
+                {"name": "side_lead", "count": 4, "wire": "servo-26", "cores": 3, "feeds": "side", "end": "MG996R servo", "path": [board(24)[0], place("body", [f"{fore}*(length/2 - 73)", 0, f"{out}*(width/2 + 13)"], [0, 0, f"-{out}"])]},
+                {"name": "hip_lead", "count": 4, "wire": "servo-26", "cores": 3, "feeds": "hip", "end": "MG996R servo", "path": [*board(28), shoulder, on_side, place("side", [f"13*{fore}", 0, f"-3.5*{out}"], [f"-{fore}", 0, 0])]},
+                {"name": "knee_lead", "count": 4, "wire": "servo-26", "cores": 3, "feeds": "knee", "end": "MG996R servo", "path": [*board(32), shoulder, on_side, over_hip,
+                                                                                                    under_hip, place("hip", [14, "19 - upper", f"-3*{out}"], [0, -0.5, f"-0.866*{out}"]), place("hip", [0, "-upper - 13", f"-48*{out}"], [0, 1, 0])]},
+                {"name": "foot_lead", "count": 4, "wire": "servo-26", "cores": 2, "end": "Foot switch", "path": [*board(36), shoulder, on_side, over_hip,
+                                                                                         under_hip, place("hip", [14, "24 - upper", f"9*{out}"], [0, -1, 0], "knee_free"), place("knee", [0, -48, f"9*{out}"], [0, -1, 0]), place("knee", [0, "8 - lower", f"5*{out}"], [0, -1, 0])]},
+                {"name": "head_lead", "wire": "servo-26", "cores": 3, "feeds": "head", "end": "MG90S servo", "path": [place("body", [44, 38, -8], [0, 1, 0], plug="dupont"), place("body", ["length/2 - 24", 38, -14], [1, 0, 0]), place("body", ["length/2 - 5", 40, -28], [1, 0, 0])]},
+                {"name": "eye_lead", "wire": "servo-26", "cores": 4, "end": "Ultrasonic sensor HC-SR04", "path": [place("body", [44, 38, 8], [0, 1, 0], plug="dupont"), place("body", ["length/2 - 32", 52, 16], [0.866, -0.5, 0], "head_free"), place("head", [30, 8, 16], [0.866, 0.5, 0]), place("head", [59, -10, 0], [0, 1, 0], plug="dupont")]},
+                {"name": "camera_lead", "wire": "ffc-05", "cores": 24, "end": "Camera OV2640", "path": [place("body", [33, 27, 0], [0.5, 0.866, 0], plug="ffc"), place("head", [17, 47, 0], [0.866, 0.5, 0]), place("head", [62, 45.5, 0], [0.6, -0.8, 0], plug="ffc")]},
+                {"name": "power_lead", "wire": "silicone-16", "cores": 2, "start": "Battery", "end": "Controller, supply", "path": [place("body", [-54, 4, 0], [-1, 0, 0]), place("body", [-93, 17, 0], [0, 1, 0]), place("body", [-58, 27, 0], [1, 0, 0], plug="xt60")]},
+            ],
+            "cameras": [{"name": "eye", "link": "head", "at": [72, 31.3, 0], "turn": [0, 0, -CAMERA["down"]], "fov": 42, "width": 160, "height": 120, "rate": 10}],
+            "ties": [], "test": {"inputs": {**{f"hip_{k}_target": 24 for k in range(1, 5)}, **{f"knee_{k}_target": -60 for k in range(1, 5)}}, "duration": 2}}
 
 
 def servo_cat() -> dict[str, Any]:
@@ -199,10 +221,47 @@ def servo_cat() -> dict[str, Any]:
             "values": _v(("steps", 2, "Hz"), ("hip_free", 84, "mm"), ("knee_free", 80, "mm"), ("ageing", 1, "")),
             "members": [{"name": "go", "part": "slider", "set": {"minimum": -0.5, "maximum": 1, "value": 1}}, {"name": "turn", "part": "slider", "set": {"minimum": -1, "maximum": 1, "value": 0}},
                         {"name": "gait", "doc": gait, "set": {"steps": "steps"}}, {"name": "body", "doc": servo_cat_body(), "set": {"steps": "steps", "hip_free": "hip_free", "knee_free": "knee_free", "ageing": "ageing"}}, {"name": "power", "doc": supply},
-                        {"name": "motion", "part": "oscilloscope"}, {"name": "cables", "part": "oscilloscope"}],
-            "wires": [{"a": "go.value", "b": "gait.go"}, {"a": "turn.value", "b": "gait.turn"}, {"a": "body.body_yaw", "b": "gait.heading"}, {"a": "body.body_roll", "b": "gait.roll"}, {"a": "gait.*", "b": "body.*_target"}, {"a": "body.power", "b": "power.power"},
+                        {"name": "motion", "part": "oscilloscope"}, {"name": "cables", "part": "oscilloscope"}, {"name": "eye_view", "part": "camera_view"}],
+            "wires": [{"a": "body.uart:eye", "b": "eye_view.A"}, {"a": "go.value", "b": "gait.go"}, {"a": "turn.value", "b": "gait.turn"}, {"a": "body.body_yaw", "b": "gait.heading"}, {"a": "body.body_roll", "b": "gait.roll"}, {"a": "gait.*", "b": "body.*_target"}, {"a": "body.power", "b": "power.power"},
                       {"a": "body.body_x", "b": "motion.A"}, {"a": "body.body_y", "b": "motion.B"}, {"a": "body.hip_1_angle", "b": "motion.C"}, {"a": "body.knee_1_angle", "b": "motion.D"},
                       {"a": "body.foot_lead_1_left", "b": "cables.A"}, {"a": "body.knee_lead_1_left", "b": "cables.B"}, {"a": "body.hip_lead_1_left", "b": "cables.C"}, {"a": "body.eye_lead_left", "b": "cables.D"}], "pins": []}
+
+
+def seeing_cat() -> dict[str, Any]:
+    """The servo cat in a room with a red ball. An emulated STM32H747 gets the pictures of the camera in its head and steers it."""
+    doc = servo_cat()
+    body = next(m for m in doc["members"] if m["name"] == "body")
+    room = copy.deepcopy(body["doc"])
+    still = lambda name, at, *parts: {"name": name, "at": at, "touches": "nothing", "parts": list(parts)}                # noqa: E731
+    room.update(name="Servo cat and a ball", description="The servo cat with the camera in its head, and what there is to see: a red ball that beeps and rolls on a rail where its pins say, boxes and a post of other colours.")
+    link = lambda name: next(row for row in room["links"] if row["name"] == name)                                # noqa: E731
+    link("body")["parts"] += [_box([44, 3, 40], [-66, 74.5, 0], 0.006, SKIN), *(_rod(4, 57, [x, 45.5, z], 0, BONE) for x in (-83, -49) for z in (-16.5, 16.5)), _box([38, 34, 38], [-66, 93, 0], 0.047, DARK, looks="lidar"),
+                              _box([18, 4, 14], ["length/2 + 17", -14, 0], 0.002, DARK, turn=[0, 0, -90], looks="tof")]
+    room["cameras"] += [{"name": "depth", "kind": "depth", "link": "body", "at": ["length/2 + 20", -14, 0], "turn": [0, 0, 0], "fov": 45, "width": 32, "height": 32, "rate": 10, "range": 4000, "noise": 8}]
+    room["lidars"] = [{"name": "lidar", "link": "body", "at": [-66, 98, 0], "rays": 360, "span": 360, "range": 8000, "rate": 10, "noise": 10}]
+    room["sounds"] = [{"name": "beeper", "link": "ball", "at": [0, 0, 0], "kind": "beep", "frequency": 2000, "level": 80}]
+    room["mics"] = [{"name": "ear", "link": "head", "at": [28, 66, 17], "loudest": 94, "servos": 38}]
+    room["links"] += [
+        {"name": "rail", "joint": "slide", "axis": "x", "at": [0, 2, 0], "low": 300, "high": 6000, "start": 1600, "drive": "position", "strength": 40, "touches": "nothing", "parts": [_box([12, 3, 4000], [0, 0, 0], 0.4, DARK)]},
+        {"name": "ball", "parent": "rail", "joint": "slide", "axis": "z", "at": [0, 81, 0], "low": -1800, "high": 1800, "start": 350, "drive": "position", "strength": 20, "touches": "nothing", "parts": [_ball(160, [0, 0, 0], 0.2, "#d01818")]},
+        still("crate", [2600, 0, -1100], _box([400, 400, 400], [0, 200, 0], 0, "#2f6fdf")), still("post", [3000, 0, 900], _rod(160, 900, [0, 450, 0], 0, "#2e9e5b")),
+        still("shelf", [4200, 0, 0], _box([200, 700, 1200], [0, 350, 0], 0, "#c9b48a"))]
+    body["doc"] = room
+    doc.update(name="Servo cat that follows a ball", step=0.005,
+               description="The cat of hobby servos with a camera in its head. What the camera sees goes to an emulated STM32H747 over its camera interface; the program finds the red ball in the picture and steers the cat to it. Move the ball while it runs. "
+                           "A ToF camera, a lidar and a microphone go with it; the ball beeps.")
+    next(row for row in next(m for m in doc["members"] if m["name"] == "gait")["doc"]["values"] if row["name"] == "bend")["value"] = 0.8                # it turns tightly to look for the ball
+    doc["members"] = [m for m in doc["members"] if m["name"] not in ("go", "turn", "eye_view")] + [
+        {"name": "ball_far", "part": "slider", "set": {"minimum": 600, "maximum": 5000, "value": 1600}}, {"name": "ball_side", "part": "slider", "set": {"minimum": -1500, "maximum": 1500, "value": 350}},
+        {"name": "pilot", "part": "emulation_cat_eye_h747"}, {"name": "camera", "part": "camera_view"}, {"name": "program_sees", "part": "camera_view"}, {"name": "says", "part": "serial_monitor"}, {"name": "aim", "part": "oscilloscope"},
+        {"name": "tof", "part": "tof_view"}, {"name": "around", "part": "lidar_view"}, {"name": "hears", "part": "microphone_view"}]
+    doc["wires"] = [w for w in doc["wires"] if not w["a"].startswith(("go.", "turn.")) and "eye_view" not in w["b"]] + [
+        {"a": "ball_far.value", "b": "body.rail_target"}, {"a": "ball_side.value", "b": "body.ball_target"},
+        {"a": "body.eye_feed", "b": "pilot.feed"}, {"a": "body.body_yaw", "b": "pilot.yaw"}, {"a": "pilot.go", "b": "gait.go"}, {"a": "pilot.turn", "b": "gait.turn"},
+        {"a": "body.uart:eye", "b": "camera.A"}, {"a": "pilot.display:sees", "b": "program_sees.A"}, {"a": "pilot.uart:console", "b": "says.A"},
+        {"a": "body.uart:depth", "b": "tof.A"}, {"a": "body.uart:lidar", "b": "around.A"}, {"a": "body.uart:ear", "b": "hears.A"},
+        {"a": "pilot.bearing", "b": "aim.A"}, {"a": "pilot.distance", "b": "aim.B"}, {"a": "body.body_yaw", "b": "aim.C"}, {"a": "pilot.go", "b": "aim.D"}]
+    return doc
 
 
 # -- a CT as a digital twin ---------------------------------------------------------------------------------------------------
@@ -341,5 +400,5 @@ def starts() -> dict[str, list[dict[str, Any]]]:
              {"name": "arm", "parent": "base", "joint": "hinge", "axis": "z", "at": [0, 60, 0], "drive": "position", "strength": 5, "parts": [_box([200, 20, 30], [100, 0, 0], 0.3, BLUE)]}], "ties": [], "test": {"inputs": {"arm_target": 40}, "duration": 2}}
     empty = {"kind": "system", "name": "My system", "description": "", "values": [], "members": [], "wires": [], "pins": []}
     texts = {"My mechanism": "A base with one driven arm, to build on", "My system": "Empty: put parts of the library in it and wire them"}
-    out = {"mechanism": [blank, arm, humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), ct(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
+    out = {"mechanism": [blank, arm, humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
     return {kind: [{**card(d), "text": texts.get(d["name"], d["description"])} for d in docs] for kind, docs in out.items()}

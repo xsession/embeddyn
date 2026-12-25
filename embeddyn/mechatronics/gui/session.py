@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .document import controls, project_from_graph
+from .pictures import Pictures
 
 
 class RunSession:
@@ -44,8 +45,13 @@ class RunSession:
         self._orchestrator = None
         self.history = None                            # keeps the run when it has ended (runs.py)
         self._sound = None
+        self.pictures = Pictures(self.display_png, self.log)
+        for node in graph.get("nodes") or []:          # a camera instrument that was told to record before the run
+            if (node.get("settings") or {}).get("record") and node.get("ports") and node["ports"][0].get("signal"):
+                self.pictures.record(str(node["ports"][0]["signal"]))
         self._watches: dict[int, tuple] = {}
         self._watch_count = 0
+        self._orders: list[Callable[[], None]] = []    # what the run's own thread is to do between two steps
         self._thread = threading.Thread(target=self._run, name=f"embeddyn-lab-{self.id}", daemon=True)
 
     # control ---------------------------------------------------------------
@@ -160,6 +166,42 @@ class RunSession:
                 continue
         raise LookupError(f"no display publishes {signal}")
 
+    def record(self, signal: str, on: bool) -> dict[str, Any]:
+        """Begin or end recording the pictures on ``signal``: {recording, recordings, made}."""
+        if on:
+            if self.finished:
+                raise LookupError("the run has ended: its pictures are gone. Press Run, and record")
+            self.pictures.record(signal)
+            return {**self.pictures.told(), "made": None}
+        done, made = threading.Event(), {}
+
+        def finish() -> None:
+            try:
+                made["it"] = self.pictures.finish(signal)
+            except (OSError, ValueError) as error:
+                made["error"] = str(error)
+            done.set()
+        self._orders.append(finish)
+        if self.finished and not self._thread.is_alive():
+            while self._orders:
+                self._orders.pop(0)()
+        if not done.wait(30):
+            raise OSError("the recording could not be ended")
+        if made.get("error"):
+            raise OSError(made["error"])
+        return {**self.pictures.told(), "made": made.get("it") or next((r for r in reversed(self.pictures.done) if r["signal"] == signal), None)}
+
+    def depth(self, signal: str) -> Any:
+        """The latest distances of a time-of-flight camera, mm (rows, columns); None before the first."""
+        for adapter in (self._orchestrator.adapters.values() if self._orchestrator else ()):
+            reader = getattr(adapter, "depth_picture", None)
+            if reader is not None:
+                try:
+                    return reader(signal)
+                except KeyError:
+                    continue
+        raise LookupError(f"no camera publishes {signal}")
+
     @property
     def sound(self):
         if self._sound is None:
@@ -235,7 +277,7 @@ class RunSession:
         return {"session": self.id, "status": self.status, "error": self.error, "names": self.names,
                 "units": self.units, "rows": len(self.rows), "metrics": self.metrics,
                 "wall_seconds": round(self.wall_seconds, 3), "forced": dict(self.forced),
-                "speed": self.speed, "realtime": self.realtime, "log": self.log[-50:]}
+                "speed": self.speed, "realtime": self.realtime, **self.pictures.told(), "log": self.log[-50:]}
 
     # worker ------------------------------------------------------------------
     def _emit(self, row: dict[str, Any]) -> None:
@@ -291,6 +333,9 @@ class RunSession:
                     self.status = "running" if self._resume.is_set() else "paused"
                     self.log.append(f"running {project.duration_seconds:g} s at {project.step_seconds:g} s steps")
                 self._emit(row)
+                self.pictures.step(row.get("__events__") or [])
+                while self._orders:
+                    self._orders.pop(0)()
                 sound.step(self.forced)
                 self._pump_injections(float(row["time"]))
                 if self._watches:
@@ -299,7 +344,9 @@ class RunSession:
                     break
                 if not self._resume.is_set():
                     paused_at = time.monotonic()
-                    self._resume.wait()
+                    while not self._resume.wait(0.1):
+                        while self._orders:
+                            self._orders.pop(0)()
                     t0 += time.monotonic() - paused_at
                     if self._stop.is_set():
                         break
@@ -330,6 +377,9 @@ class RunSession:
                     generator.close()
                 except Exception:            # noqa: BLE001
                     pass
+            self.pictures.close()
+            while self._orders:
+                self._orders.pop(0)()
             self.wall_seconds = time.monotonic() - started
             self.log.append(f"{self.status} after {self.wall_seconds:.2f} s wall time")
             if begun is not None:

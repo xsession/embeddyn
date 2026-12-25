@@ -90,6 +90,7 @@ class PythonModelAdapter(SimulatorAdapter):
             raise ValueError("max_step must be positive")
         self.max_step = float(max_step)
         self.plant: Any = None
+        self._last: dict[str, dict[str, Any]] = {}      # what the plant's senses had when it was stopped
         self.state: list[float] = []
         self.time = 0.0
         plant_class = load_plant_class(model, self.root)
@@ -195,5 +196,32 @@ class PythonModelAdapter(SimulatorAdapter):
     def capabilities(self) -> dict[str, bool]:
         return {**super().capabilities(), "checkpoint": True}
 
+    def display_png(self, signal: str) -> bytes | None:
+        """The latest picture that a camera of the plant (cameras.py) has put on ``signal``; None before the first."""
+        from .renode_display import encode_png
+        rgb = self._sensed("picture", signal)
+        return None if rgb is None else encode_png(rgb.shape[1], rgb.shape[0], rgb.tobytes())
+
+    def depth_picture(self, signal: str) -> Any:
+        """The latest distances of a time-of-flight camera, mm (rows, columns); None before the first."""
+        return self._sensed("depth", signal)
+
+    def audio_track(self, signal: str) -> Any:
+        """What a microphone of the plant (senses.py) has heard so far."""
+        track = self._sensed("track", signal)
+        if track is None:
+            raise KeyError(f"no microphone on {signal!r}")
+        return track
+
+    def _sensed(self, what: str, signal: str) -> Any:
+        port = next((port for port, topic in self.event_map.items() if topic == signal), None)
+        read = getattr(self.plant, what, None)
+        if port is None or (read is None and signal not in self._last.get(what, {})):
+            raise KeyError(f"nothing senses {signal!r}")
+        return read(port) if read is not None else self._last[what][signal]
+
     def stop(self) -> None:
+        if hasattr(self.plant, "picture"):       # they stay readable after the run, as those of a display do
+            self._last = {what: {topic: getattr(self.plant, what)(port) for port, topic in self.event_map.items()} for what in ("picture", "depth", "track")}
+            self.plant.close()
         self.plant = None

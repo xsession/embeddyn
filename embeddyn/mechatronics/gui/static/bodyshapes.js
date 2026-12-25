@@ -1,8 +1,9 @@
 // The shapes of a 3-D body of one's own (bodymodel.js) as meshes for paint() of render3d.js and the 3-D view.
 import { corners, placed } from './bodymodel.js';
 import { meshOf } from './exact3d.js';
-import { forget } from './gl3d.js';
+import { forget, usable } from './gl3d.js';
 import { BOX, lathe, mul, rgb } from './render3d.js';
+import { looksOf } from './looks3d.js';
 import { api, state } from './store.js';
 
 const FINISH = { metal: { mat: 'metal' }, gloss: { mat: 'gloss' }, rubber: { mat: 'rubber' }, glass: { mat: 'lens', alpha: 0.35 } };
@@ -77,6 +78,8 @@ export function solidBodies(solved, frames, base, looks = null) {
       for (const m of file.meshes) out.push({ mesh: m.mesh, m: matrix(scale, -s.dims[1] / 2), color: own.color ? rgb(own.color) : file.meshes.length === 1 ? rgb(s.color) : m.color, alpha: own.alpha ?? (m.alpha < 1 ? m.alpha : undefined), solid: s.id });
       continue;
     }
+    const seen = s.looks && usable() ? looksOf(s, matrix, () => waiting.forEach((f) => f())) : null;
+    if (seen) { for (const b of seen) out.push({ ...b, solid: s.id, ...(own.color && b.color ? { color: rgb(own.color).map((c, k) => Math.round(0.6 * c + 0.4 * b.color[k])) } : {}) }); continue; }
     const [mesh, scale] = meshFor(s);
     out.push({ mesh, m: matrix(scale), color: rgb(own.color || s.color), emissive: false, solid: s.id, bevel: s.shape === 'box' ? Math.min(0.0008, Math.min(...s.dims) * 0.0001) : undefined, ...(FINISH[s.finish] || {}), ...(own.alpha ? { mat: 'lens', alpha: own.alpha } : {}) });
   }

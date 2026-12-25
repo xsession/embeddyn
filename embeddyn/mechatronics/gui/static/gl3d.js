@@ -260,6 +260,9 @@ function pictureGeometry(tri) {
   return g;
 }
 
+/** Is there a graphics processor to draw with? Without one the painter of render3d.js does it: keep it simple for him. */
+export const usable = () => start();
+
 /** Free the buffers of a mesh made for one drawing (a wire that moved). */
 export function forget(mesh) {
   const g = gl && meshes.get(mesh);

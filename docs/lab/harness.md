@@ -44,9 +44,10 @@ lost.
 | Control | What it does |
 |---|---|
 | **⇢ Harness from the schematic** | makes a RouteCore project of the open Lab project and opens it in the frame |
-| **Panel** | shows or hides the side panel with its three tabs |
+| **Panel** | shows or hides the side panel with its four tabs |
 | **Setup** tab | where RouteCore and Node are, and the process output |
 | **Cables** tab | the cables between boards (type and length of each) and the board connectors of the open project: pick the real plug, crimp contact, wire and length for each. **⟳** reads the connectors and the catalogue again |
+| **Machine** tab | the cables over the joints of a machine: what you changed by hand on the bench, what it does to their life, and **Take into the machine** |
 | **BOM** tab | the bill of materials, with a search field, **⟳** (send the project's parts again) and **CSV ⤓** |
 | **Check again** | looks for RouteCore and Node again |
 | **▶ Start**, **■ Stop**, **⟳**, **⧉ Window** | start, stop and reload RouteCore, or open it in a browser window of its own |
@@ -130,6 +131,29 @@ transceiver where the chip has only the controller.
 - **Without the GUI.**
   `node externals/route_core/scripts/import-netlist.mjs netlist.json --output harness.routecore` makes the project
   from a netlist.
+
+### The cables of a machine by hand
+
+A [mechanism with cables](builder.md#cables-over-the-joints), such as the system **Servo cat with cables**, stands on RouteCore's
+3-D bench in its parts, with the plugs, the clips and every cable. There you lay the cables by hand.
+
+1. Place the machine on the schematic. In **Harness**, press **Panel**, choose **Machine**, and press **Put the machine on the bench**.
+2. Press **bench ⇢** at a cable to find it. Zoom with the wheel.
+3. Change it: drag a clip or an end over the parts, drag the cable itself to hold it at one more place, press Del on a clip to take it away, or type
+   a length under **Try a length** on the right.
+4. The Machine tab says after a few seconds what is different and what it means: `Then: 370 mm, too short`, and which length would last.
+5. **move the 3 others like it by as much, mirrored** changes the other legs too. **Take into the machine** writes it into the mechanism: into its
+   cables, their life in a run, and its 3-D picture. The bench then shows the machine as it is now.
+
+What to know:
+
+- **The mechanism is the part in your library.** Taking a change over changes every machine made of that part, in this project and in others.
+- **A row of many** (`knee_lead` ×4) is written out one by one as soon as one of them is different. Names, pins and wires stay.
+- **A clip in the air** belongs to the nearest part that the cable is on. The tab says which.
+- **The length is that of the whole cable.** What is longer or shorter goes to the free pieces over the joints next to your change.
+- **Making the harness again** puts the cables back as the machine has them. Take your changes over first.
+- On the bench the parts are not in the way of such a cable: it does not warn when a cable runs through a part. Look at it.
+- Moving a *part* on the bench does not change the machine: do that in the mechanism editor.
 
 ## Go deeper
 

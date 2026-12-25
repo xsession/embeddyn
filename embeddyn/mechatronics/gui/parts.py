@@ -153,6 +153,13 @@ _INSTRUMENTS = [
     ("speaker", "Speaker", "speaker", 1,
      "Plays its signal: a dev board's speaker, a buzzer on a GPIO or PWM pin of a Renode MCU, or any recorded signal.",
      {"volume": 0.5, "muted": False, "high_pass": 20.0, "gain": 1.0}),
+    ("camera_view", "Camera", "camera", 1, "The picture of a camera on a machine, or of a display: record it to a video file, take a photo, stream it live.",
+     {"grid": ""}),
+    ("tof_view", "ToF camera", "tof", 1, "The picture of a time-of-flight camera on a machine: distances in colours, and as numbers under the mouse.", {}),
+    ("lidar_view", "Lidar", "lidar", 1, "The scans of a lidar on a machine from above, with the nearest thing and the distance under the mouse.",
+     {"reach": "", "trail": "1"}),
+    ("microphone_view", "Microphone analyser", "mic", 1, "What a microphone on a machine hears, or any signal as sound: wave, spectrum, waterfall; listen, or save it as WAV.",
+     {"volume": 0.5, "muted": True, "gain": 1.0}),
 ]
 
 _PANELS = [                                              # front panels (panelmodel.py): one's own, and ready ones
@@ -210,7 +217,7 @@ def _plant_part(reference: str, part_id: str, name: str, category: str, domain: 
     events = {p: topics[p] for p in getattr(cls, "event_outputs", ()) if p in topics}
     subscribe = {p: topics[p] for p in getattr(cls, "event_inputs", ()) if p in topics}
     ports += [{"name": f"event:{p}", "direction": "in", "unit": "", "kind": "event"} for p in getattr(cls, "event_inputs", ())]
-    ports += [{"name": f"event:{p}", "direction": "out", "unit": "", "kind": "event"} for p in getattr(cls, "event_outputs", ())]
+    ports += [{"name": f"{'uart' if p in getattr(cls, 'text_outputs', ()) else 'event'}:{p}", "direction": "out", "unit": "", "kind": "event"} for p in getattr(cls, "event_outputs", ())]
     options: dict[str, Any] = {"backend": "python", "max_step": 1.0e-4, "parameters": {}, "inputs": {}, "outputs": {}}
     if events:
         options["events"] = events
@@ -587,6 +594,8 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
                 inward = emulations.WHATS[item["what"]]["direction"] == "input"
                 new_signals[f"{node_id}.{item['name']}"] = {"domain": "environment" if inward else "firmware",
                                                             "unit": units.get(item["name"], ""), "initial": float(item.get("initial") or 0.0)}
+            for item in doc["displays"]:
+                new_signals[f"{node_id}.{item['name']}"] = {"domain": "firmware", "kind": "event"}
         if part.get("made") == "electrical":     # a circuit of the electrical editor: its pins, named after the node
             from .partkinds import bindings as circuit_bindings
             options["inline_bindings"] = circuit_bindings(part["pins"], node_id)
@@ -596,6 +605,12 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
         if part_id == "state_machine":
             options["events"] = {"trace": f"{node_id}.trace"}
             new_signals[f"{node_id}.trace"] = {"domain": spec["domain"], "kind": "event"}
+        if part.get("made") == "mechanism":      # the pictures of its cameras
+            for port in part["ports"]:
+                if port.get("kind") == "event":
+                    eye = port["name"].partition(":")[2]
+                    options.setdefault("events", {})[eye] = f"{node_id}.{eye}"
+                    new_signals[f"{node_id}.{eye}"] = {"domain": spec["domain"], "kind": "event"}
         companions: list[dict[str, Any]] = []
         if part.get("category") == "Dev boards":
             # a whole board: its bindings, console and signals, and the LEDs, buttons and console monitor wired

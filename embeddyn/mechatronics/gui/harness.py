@@ -280,7 +280,9 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
     wired = {wire[end]["component"] for wire in wires for end in ("from", "to")}
     seated = {f"{p['source']['node']}/{p['source']['connector']}": p["id"] for p in plug_components if p["id"] in wired}
     bodies = boardcables.bodies(graph, cables, place, seated) if cables or seated else []
-    return {"name": str(graph.get("name") or "untitled"), "source": "embeddyn Lab",
+    held = jointcables.cables(graph)
+    bodies += jointcables.bodies(graph) if held else []
+    return {"name": str(graph.get("name") or "untitled"), "source": "embeddyn Lab", **({"cables": [jointcables.dressed(cable) for cable in held]} if held else {}),
             "description": str(graph.get("description") or "From the embeddyn Lab schematic."),
             "components": components, "wires": wires, **({"bodies": bodies} if bodies else {})}
 
@@ -585,7 +587,7 @@ class HarnessStudio:
         if target.exists() and not replace:
             raise FileExistsError(f"{target.name} exists in RouteCore's projects: replace it, or rename the Lab project")
         source = folder / f"{target.stem}.netlist.json"
-        source.write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
+        source.write_text(json.dumps({**description, **({"bodies": [{k: v for k, v in b.items() if k != "solids"} for b in description["bodies"]]} if description.get("bodies") else {})}, indent=2) + "\n", encoding="utf-8")
         models = Path(tempfile.mkdtemp(prefix="embeddyn-harness-"))
         given = models / "netlist.json"                # the same with the boards' 3-D models, which the project then holds
         given.write_text(json.dumps({**description, "bodies": self._with_models(description.get("bodies") or [], models)}), encoding="utf-8")
@@ -615,7 +617,12 @@ class HarnessStudio:
     def _with_models(self, bodies: list[dict[str, Any]], folder: Path) -> list[dict[str, Any]]:
         from . import boards
         out, files = [], {}
+        links = self._link_models([b for b in bodies if b.get("solids")], folder)
         for body in bodies:
+            if "solids" in body:                       # a link of a mechanism
+                body = {k: v for k, v in body.items() if k != "solids"}
+                out.append({**body, **({"model": links[body["id"]]} if body["id"] in links else {})})
+                continue
             ident = body.get("board")
             if ident and ident not in files:
                 try:
@@ -626,6 +633,19 @@ class HarnessStudio:
                     files[ident] = None
             out.append({**body, **({"model": str(files[ident])} if ident and files[ident] else {})})
         return out
+
+    def _link_models(self, bodies: list[dict[str, Any]], folder: Path) -> dict[str, str]:
+        """GLB files of the links of the mechanisms, drawn as the Lab draws them (static/linkglb.mjs)."""
+        if not bodies:
+            return {}
+        from ..arduino_parts import catalog_items
+        given = folder / "links.json"
+        given.write_text(json.dumps({"shapes": {item["id"]: {"shape": item["metadata"].get("shape")} for item in catalog_items()}, "links": [{"name": f"link{k}", "solids": b["solids"]} for k, b in enumerate(bodies)]}), encoding="utf-8")
+        script = Path(__file__).with_name("static") / "linkglb.mjs"
+        done = subprocess.run([node() or "node", str(script), str(given), str(folder)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+        if done.returncode != 0:
+            self.log.append("3-D models of the links: " + (done.stderr or done.stdout).strip()[-300:])
+        return {b["id"]: str(folder / f"link{k}.glb") for k, b in enumerate(bodies) if (folder / f"link{k}.glb").is_file()}
 
     def _lengths(self, graph: dict[str, Any], cables: list[dict[str, Any]]) -> None:
         """What each cable's length is in the harness now, when RouteCore has this project's harness open: ``{length_mm, estimated}``."""
@@ -639,6 +659,43 @@ class HarnessStudio:
             meta = [(wires.get(f"{cable['tag']}_{k + 1}") or {}).get("metadata") or {} for k in range(len(cable["conductors"]))]
             if meta[0].get("cableKey") == cable["key"] and meta[0].get("lengthMm"):
                 cable["harness"] = {"length_mm": meta[0]["lengthMm"], "estimated": meta[0].get("estimatedLengthMm") == meta[0]["lengthMm"]}
+
+    # -- the cables of a machine, changed by hand on the bench (cablehand.py) ------------------------------------------------
+    def _bench_of(self, graph: dict[str, Any]) -> dict[str, Any] | None:
+        """The drawing open in RouteCore with its bench, when it is the harness of this project."""
+        if not self.running() or str(self._call("project/workspace").get("meta", {}).get("name") or "") != str(graph.get("name") or "untitled"):
+            return None
+        return self._call("project/document?viewKind=layout")
+
+    def joints(self, graph: dict[str, Any], known: str = "") -> dict[str, Any]:
+        """``{open, stamp, cables}``: what was changed by hand; only the stamp when it is the ``known`` one."""
+        import hashlib
+
+        from . import cablehand, jointcables
+        names = [str(node["id"]) for node in graph.get("nodes") or [] if jointcables.found(node)]
+        if not names:
+            return {"machines": [], "open": False, "stamp": "", "cables": []}
+        drawing = self._bench_of(graph)
+        if drawing is None:
+            return {"machines": names, "open": False, "stamp": "", "cables": []}
+        document = drawing["document"]
+        lengths = [(k, (w.get("metadata") or {}).get("lengthMm")) for k, w in document.get("wires", {}).items()]
+        given = [[jointcables.found(n)[0], jointcables.given(n)] for n in graph["nodes"] if jointcables.found(n)]
+        stamp = hashlib.sha256(json.dumps([(document.get("metadata") or {}).get("workbench"), lengths, given], sort_keys=True, default=str).encode()).hexdigest()[:16]
+        if stamp == known:
+            return {"machines": names, "open": True, "stamp": stamp, "same": True}
+        return {"machines": names, "open": True, "stamp": stamp, "cables": cablehand.compare(graph, document)}
+
+    def take_joints(self, graph: dict[str, Any], keys: list[str], alike: list[str]) -> dict[str, Any]:
+        """The hand changes into the machine, and the bench in line with it."""
+        from . import cablehand
+        drawing = self._bench_of(graph)
+        if drawing is None:
+            raise ValueError("RouteCore has another project open: make the harness from the schematic first")
+        done = cablehand.take(graph, drawing["document"], keys, alike)
+        if done["taken"] and cablehand.put(done["graph"], drawing["document"], done["taken"]):
+            self._call("project/document", {**{k: drawing[k] for k in ("modelId", "pageId", "viewKind") if drawing.get(k)}, "document": drawing["document"], "selectedEntities": [], "reason": "taken into the machine"}, method="PUT")
+        return done
 
     def _pump(self, process: subprocess.Popen) -> None:
         for line in process.stdout or []:

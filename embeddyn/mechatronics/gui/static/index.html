@@ -913,6 +913,7 @@
       <div id="harness-tabs" class="harness-tabs">
         <button data-tab="setup" class="active" title="Where RouteCore and Node are, and the process output">Setup</button>
         <button data-tab="connectors" title="The cables between the boards of the open project and the connectors on them: pick the real cable, plug, crimp contact, wire and length">Cables</button>
+        <button data-tab="joints" title="The cables of the machines in the project, over their joints: change them by hand on RouteCore's 3-D bench, see how long they last, and take them into the machine">Machine</button>
         <button data-tab="bom" title="Bill of materials: the project's boards, chips and connectors with the harness's plugs, contacts and wire, from RouteCore's parts store">BOM</button>
       </div>
       <div id="harness-setup-pane">
@@ -922,6 +923,10 @@
       <div id="harness-connectors" class="hidden">
         <div class="bd-group">Cables and board connectors <button id="harness-connectors-reload" class="link" title="Read the boards and the catalogue again">⟳</button></div>
         <div id="harness-connectors-body" class="pins-setup"></div>
+      </div>
+      <div id="harness-joints" class="hidden">
+        <div class="bd-group">Cables of the machine</div>
+        <div id="harness-joints-body" class="pins-setup"></div>
       </div>
       <div id="harness-bom" class="hidden">
         <div class="bd-group">Bill of materials <button id="harness-bom-reload" class="link" title="Send the project's parts to RouteCore again and read the BOM">⟳</button>

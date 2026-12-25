@@ -8,7 +8,8 @@ A mechanism is described in the editor of that name (gui/static/mechanismbuilder
               drive: none | position | speed | torque, strength, stiff, damp,
               parts: [{shape: box | cylinder | ball, size, at, turn, mass, color}], touches: floor | all | nothing, grip,
               speed, load, touch, track, push: '' | x | y | z}],
-     ties: [{kind: gear | pin, a, b, ratio, at}], leads: [the cables over its joints: leads.py], floor, gravity}
+     ties: [{kind: gear | pin, a, b, ratio, at}], leads: [the cables over its joints: leads.py],
+     cameras: [what it sees with: cameras.py], lidars, sounds, mics: [what else it senses with: senses.py], floor, gravity}
 
 Millimetres, kilograms and degrees; y is up, x is forward, z is to the right. ``at`` is where the link's joint is, seen from
 the joint of the link that carries it. Every number may be a formula (gui/partmath.py). A row with ``count`` stands for many
@@ -19,6 +20,7 @@ turn as pins (``body_x`` … ``body_roll``). :func:`body` makes the 3-D body (gu
 """
 from __future__ import annotations
 
+import base64
 import copy
 import math
 import re
@@ -27,7 +29,10 @@ from xml.sax.saxutils import quoteattr
 
 import numpy as np
 
+from . import cameras as seeing
 from . import leads as cabling
+from . import senses
+from .adapters.renode_display import encode_png
 from .gui import partmath
 from .gui.builder import BuilderError, _identifier
 
@@ -131,7 +136,7 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
                 if min(need) <= 0:
                     raise BuilderError(f"{what}: its size must be above 0")
                 parts.append({"shape": shape, "size": size, "at": _three(part.get("at"), scope, f"{what}, place"), "turn": _three(part.get("turn"), scope, f"{what}, turned"),
-                              "mass": _maybe(part, "mass", scope, f"{what}, mass", 0) or 0.0, "color": part.get("color") or "#8a93a0"})
+                              "mass": _maybe(part, "mass", scope, f"{what}, mass", 0) or 0.0, "color": part.get("color") or "#8a93a0", "looks": str(part.get("looks") or "")})
             link["parts"] = parts
             links.append(link)
     by = {link["name"]: link for link in links}
@@ -175,7 +180,8 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
             if abs(along[k]) < 0.9999:
                 raise BuilderError(f"{link['name']}: its axis is slanted. Turn the links that carry a joint by 90 degrees only; a slope can be a start angle")
             link["_axis"], link["_sign"] = AXES[k], 1.0 if along[k] > 0 else -1.0
-    out = {"links": order, "ties": ties, "floor": floor, "gravity": gravity, "values": names, "leads": cabling.written_out(doc, names, stands, by),
+    out = {"links": order, "ties": ties, "floor": floor, "gravity": gravity, "values": names, "leads": cabling.written_out(doc, names, stands, by), "cameras": seeing.written_out(doc, names, by),
+           **senses.written_out(doc, names, by, [str(c.get("name")) for c in doc.get("cameras") or []]),
            "wear": 1.0 if doc.get("wear") in (None, "") else partmath.evaluate(doc["wear"], names, "how much faster the cables age")}
     taken = [p["name"] for p in [*inputs(out), *outputs(out)]]
     twice = sorted({n for n in taken if taken.count(n) > 1})
@@ -227,20 +233,32 @@ def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
             out.append({"name": f"{name}_touch", "unit": "N"})
     if any(link["drive"] != "none" for link in plan["links"]):
         out.append({"name": "power", "unit": "W"})
-    return out + cabling.outputs(plan)
+    return out + cabling.outputs(plan) + seeing.outputs(plan) + senses.outputs(plan)
+
+
+def topics(plan: dict[str, Any]) -> list[str]:
+    """The pins that carry pictures, scans and sounds."""
+    return seeing.pictures(plan) + senses.topics(plan)
 
 
 # -- the physics --------------------------------------------------------------------------------------------------------------
+def _rgba(color: str) -> str:
+    digits = color.lstrip("#")
+    return " ".join(f"{int(digits[k:k + 2], 16) / 255:.3g}" for k in (0, 2, 4)) + " 1" if re.fullmatch(r"[0-9a-fA-F]{6}", digits) else "0.54 0.58 0.63 1"
+
+
 def mjcf(plan: dict[str, Any], timestep: float = 0.002) -> str:
     """The MuJoCo model. Its axes are ours (y up): gravity points along -y."""
     n = lambda *v: " ".join(f"{x:.9g}" for x in v)                         # noqa: E731
+    before, around = seeing.scenery(plan)
+    looked = bool(before)                                                  # colours matter only to a camera
     by: dict[str, list[dict[str, Any]]] = {}
     for link in plan["links"]:
         by.setdefault(link["parent"], []).append(link)
     out = ['<mujoco model="mechanism">', '<compiler angle="radian" inertiafromgeom="true" autolimits="true"/>',
-           f'<option timestep="{timestep:.9g}" gravity="0 {-plan["gravity"]:.9g} 0" integrator="implicitfast"/>', "<worldbody>"]
+           f'<option timestep="{timestep:.9g}" gravity="0 {-plan["gravity"]:.9g} 0" integrator="implicitfast"/>', *before, "<worldbody>", *around]
     if plan["floor"]:
-        out.append('<geom name="floor" type="plane" size="0 0 1" zaxis="0 1 0" contype="1" conaffinity="2" friction="1 0.02 0.001"/>')
+        out.append('<geom name="floor" type="plane" size="0 0 1" zaxis="0 1 0" contype="1" conaffinity="2" friction="1 0.02 0.001"' + (' material="ground"' if looked else "") + "/>")
 
     def write(link: dict[str, Any]) -> None:
         name, joint = link["name"], link["joint"]
@@ -262,7 +280,8 @@ def mjcf(plan: dict[str, Any], timestep: float = 0.002) -> str:
             shape = f'type="box" size="{n(x / 2, y / 2, z / 2)}"' if part["shape"] == "box" else f'type="sphere" size="{n(x / 2)}"' if part["shape"] == "ball" else f'type="cylinder" size="{n(x / 2, y / 2)}"'
             quat = _quat(turned @ _TURN90.T if part["shape"] == "cylinder" else turned)
             out.append(f"<geom name={quoteattr(f'{name}.{number}')} {shape} pos=\"{n(*(v / 1000 for v in part['at']))}\" quat=\"{quat}\" mass=\"{part['mass']:.9g}\" "
-                       f"contype=\"{kind}\" conaffinity=\"{takes}\" friction=\"{1.0 if link['grip'] is None else link['grip']:.9g} 0.02 0.001\"/>")
+                       f"contype=\"{kind}\" conaffinity=\"{takes}\" friction=\"{1.0 if link['grip'] is None else link['grip']:.9g} 0.02 0.001\"" + (f' rgba="{_rgba(part["color"])}"' if looked else "") + "/>")
+        out.extend(seeing.on_link(plan, name))
         for child in by.get(name, []):
             write(child)
         out.append("</body>")
@@ -300,6 +319,7 @@ class NoEngine(BuilderError):
 
 
 def _mujoco() -> Any:
+    seeing.before_mujoco()
     try:
         import mujoco
     except ImportError as error:
@@ -363,6 +383,10 @@ class Mechanism:
     inputs: tuple[str, ...] = ()
     outputs: tuple[str, ...] = ()
     states: tuple[str, ...] = ()
+    event_outputs: tuple[str, ...] = ()                    # its cameras: the pictures, as those of a display
+    text_outputs: tuple[str, ...] = ()
+    eyes: Any = None
+    senses: Any = None
 
     def __init__(self, **values: float) -> None:
         self.plan = written_out(self.doc, {k: float(v) for k, v in values.items()})
@@ -380,6 +404,9 @@ class Mechanism:
         self.drives = {link["name"]: self.mujoco.mj_name2id(self.model, self.mujoco.mjtObj.mjOBJ_ACTUATOR, link["name"]) for link in self.plan["links"] if link["drive"] != "none"}
         self.powered = (self.model.actuator_gainprm.copy(), self.model.actuator_biasprm.copy())
         self._writers, self._readers = self._pins()
+        if self.event_outputs:                                # else it is only tried out: its senses stay at rest
+            self.eyes = seeing.Eyes(self.plan, self.mujoco, self.model)
+            self.senses = senses.Senses(self.plan, self.mujoco, self.model)
 
     def _pins(self) -> tuple[list[Any], list[Any]]:
         mj, model, writers, readers = self.mujoco, self.model, [], []
@@ -478,20 +505,47 @@ class Mechanism:
         self._powered(x[self.moves:])
         self._given(u)
         self.mujoco.mj_forward(self.model, self.data)
-        return {**{name: float(read(self.data)) for name, read in self._readers}, **self.worn.read(x[self.moves:], self._angle)}
+        out = {**{name: float(read(self.data)) for name, read in self._readers}, **self.worn.read(x[self.moves:], self._angle)}
+        if self.eyes is not None:
+            self.eyes.look(t, self.data)
+            self.senses.look(t, self.data)
+            out.update({**self.eyes.pins(), **self.senses.pins()})
+        else:
+            out.update({p["name"]: 0.0 for p in [*seeing.outputs(self.plan), *senses.outputs(self.plan)]})
+        return out
+
+    def pop_events(self) -> list[tuple[float, str, Any]]:
+        return [*self.eyes.pop(), *self.senses.pop()] if self.eyes is not None else []
+
+    def picture(self, name: str) -> Any:
+        """The latest picture of a camera (rows, columns, RGB), None before the first."""
+        return self.eyes.picture(name) if self.eyes is not None else None
+
+    def depth(self, name: str) -> Any:
+        """The latest distances of a time-of-flight camera (rows, columns, mm)."""
+        return self.eyes.depth(name) if self.eyes is not None else None
+
+    def track(self, name: str) -> Any:
+        """What a microphone has heard so far."""
+        return self.senses.track(name) if self.senses is not None else None
+
+    def close(self) -> None:
+        if self.eyes is not None:
+            self.eyes.close()
 
 
 # -- a library part, its trial and its 3-D body --------------------------------------------------------------------------------
 def generate(doc: dict[str, Any], class_name: str) -> str:
     """The Python file of the part: the description, its pins, and its design values as parameters."""
     plan = written_out(doc)
-    kept = {key: doc[key] for key in ("values", "links", "ties", "leads", "wear", "floor", "gravity") if key in doc}
+    kept = {key: doc[key] for key in ("values", "links", "ties", "leads", "cameras", "lidars", "sounds", "mics", "wear", "floor", "gravity") if key in doc}
     names = list(plan["values"])
     free = [row["name"] for row in doc.get("values") or [] if isinstance(row.get("value"), (int, float))]     # the others follow from these
     signature = "".join(f", {name}={plan['values'][name]!r}" for name in free)
     return "\n".join([f'"""{str(doc.get("name") or "").replace(chr(34), "")}: a mechanism of the embeddyn Lab, written when it is saved in its editor."""',
                       "from embeddyn.mechatronics.mechanism import Mechanism", "", "", f"class {class_name}(Mechanism):",
-                      f"    doc = {kept!r}", f"    inputs = {tuple(p['name'] for p in inputs(plan))!r}", f"    outputs = {tuple(p['name'] for p in outputs(plan))!r}", "",
+                      f"    doc = {kept!r}", f"    inputs = {tuple(p['name'] for p in inputs(plan))!r}", f"    outputs = {tuple(p['name'] for p in outputs(plan))!r}",
+                      *([f"    event_outputs = text_outputs = {tuple(seen)!r}"] if (seen := topics(plan)) else []), "",
                       f"    def __init__(self{signature}, **_):", "        super().__init__(" + ", ".join(f"{name}={name}" for name in free if name in names) + ")", ""])
 
 
@@ -504,6 +558,20 @@ def trial(doc: dict[str, Any], held: Mapping[str, float], duration: float, point
     given = {k: float(v) for k, v in held.items() if v not in (None, "")}
     x, times, series = plant.initial_state(), [0.0], {p["name"]: [] for p in outputs(plan)}
     now = plant.output(0.0, x, given)
+    eyes, seen = seeing.Eyes(plan, plant.mujoco, plant.model, feed=False) if plan["cameras"] else None, {name: [] for name in seeing.pictures(plan)}
+    ears = senses.Senses(plan, plant.mujoco, plant.model) if plan["lidars"] or plan["mics"] else None
+    looks = max(1, points // 48)                                 # 48 pictures of a trial are enough to see what it looks at
+
+    def look(k: int) -> None:
+        for c in eyes.rows if eyes and k % looks == 0 else ():
+            seen[c["name"]].append({"time": k * duration / points, "png": "data:image/png;base64," + base64.b64encode(encode_png(c["width"], c["height"], eyes.draw(c, plant.data).tobytes())).decode()})
+        if eyes:
+            now.update({name: value for name, value in eyes.pins().items() if name.endswith("_near")})
+        if ears:
+            ears.look(times[-1], plant.data)
+            ears.pop()
+            now.update(ears.pins())
+    look(0)
     for name in series:
         series[name].append(round(now[name], 6) + 0.0)
     step = duration / points
@@ -514,14 +582,17 @@ def trial(doc: dict[str, Any], held: Mapping[str, float], duration: float, point
             raise BuilderError(str(error)) from None
         times.append(k * step)
         now = plant.output(times[-1], x, given)
+        look(k)
         for name in series:
             series[name].append(round(now[name], 6) + 0.0)
-    return {"time": times, "outputs": series, "units": {p["name"]: p["unit"] for p in outputs(plan)}}
+    if eyes:
+        eyes.close()
+    return {"time": times, "outputs": series, "units": {p["name"]: p["unit"] for p in outputs(plan)}, **({"pictures": seen} if seen else {})}
 
 
 def body(plan: dict[str, Any]) -> dict[str, Any]:
     """The 3-D body that follows the mechanism's pins: a model of gui/bodymodel.py, a joint for every pin that moves it."""
-    solids, joints, rides = [], [], {"": ""}
+    solids, joints, rides, rest = [], [], {"": ""}, {}
     for link in plan["links"]:
         name, at = link["name"], [round(float(v), 4) for v in link["_at"]]
         under = rides[link["parent"]]
@@ -549,8 +620,9 @@ def body(plan: dict[str, Any]) -> dict[str, Any]:
         for number, part in enumerate(link["parts"], 1):
             place = back @ (link["_at"] + link["_rot"] @ np.array(part["at"]) - shift)
             solids.append({"id": f"{name}__{number}", "shape": part["shape"], "size": [round(float(v), 4) or 1 for v in part["size"]], "at": [round(float(v), 3) for v in place],
-                           "turn": [round(v, 4) for v in _angles(back @ link["_rot"] @ rotation(part["turn"]))], "color": part["color"], "fixed": True, "rides": rides[name]})
-    return {"params": [], "solids": solids, "rules": [], "joints": joints}
+                           "turn": [round(v, 4) for v in _angles(back @ link["_rot"] @ rotation(part["turn"]))], "color": part["color"], "fixed": True, "rides": rides[name], **({"looks": part["looks"]} if part["looks"] else {})})
+        rest[name] = (rides[name], back @ link["_rot"], back @ (link["_at"] - shift))
+    return {"params": [], "solids": solids, "rules": [], "joints": joints, **cabling.view(plan, rest)}
 
 
 def _free_above(link: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any] | None:
@@ -566,7 +638,7 @@ def _angles(m: np.ndarray) -> list[float]:
     """The turns about x, y and z that make up a rotation (the inverse of :func:`rotation`)."""
     y = math.asin(max(-1.0, min(1.0, m[0][2])))
     if abs(m[0][2]) > 0.999999:
-        return [math.degrees(math.atan2(m[1][0], m[1][1])), math.degrees(y), 0.0]
+        return [math.degrees(math.atan2(m[2][1], m[1][1])), math.degrees(y), 0.0]
     return [math.degrees(v) for v in (math.atan2(-m[1][2], m[2][2]), y, math.atan2(-m[0][1], m[0][0]))]
 
 

@@ -119,7 +119,7 @@ export function solve(model, held = '') {
   const solids = list.solids.map((s) => {
     const of = `solid:${s.id}`, dims = [0, 1, 2].map((k) => value(size(s, k), of, `${s.id}, ${k === 0 && ROUND.has(s.shape) ? 'diameter' : `size ${AXES[k]}`}`, 10));
     dims.forEach((v, k) => { if (v <= 0) { tell(`${s.id}: its size along ${AXES[k]} is ${clean(v)}; it must be above 0`, of); dims[k] = 0.1; } });
-    const out = { id: s.id, shape: s.shape, dims, color: s.color || '#8a93a0', finish: s.finish || '', rides: s.rides || '', file: s.file || '', piece: s.piece || '', unit: s.unit || '' };
+    const out = { id: s.id, shape: s.shape, dims, color: s.color || '#8a93a0', finish: s.finish || '', rides: s.rides || '', file: s.file || '', piece: s.piece || '', unit: s.unit || '', looks: s.looks || '' };
     if (s.shape === 'tube') { out.wall = value(s.wall ?? 2, of, `${s.id}, wall`, 1); if (out.wall <= 0 || out.wall >= dims[0] / 2) { tell(`${s.id}: a wall of ${clean(out.wall)} does not fit a diameter of ${clean(dims[0])}`, of); out.wall = dims[0] / 4; } }
     if (s.shape === 'cone') { out.top = value(empty(s.top) ? 0 : s.top, of, `${s.id}, top diameter`); if (out.top < 0) { tell(`${s.id}: its top diameter is below 0`, of); out.top = 0; } }
     if (s.shape === 'prism') out.sides = Math.max(3, Math.min(24, Math.round(value(s.sides ?? 6, of, `${s.id}, sides`, 6))));
@@ -198,7 +198,7 @@ export function solve(model, held = '') {
     }
   }
   for (const s of solids) if (s.rides && !byId.has(s.rides)) { tell(`${s.id}: it moves with ${s.rides}, which is not there`, `solid:${s.id}`); s.rides = ''; }
-  const solved = { params, solids, rules: states, joints, findings, get };
+  const solved = { params, solids, rules: states, joints, findings, get, cables: model.cables || [], bends: model.bends || [] };
   try { motion(solved, {}); } catch (error) { tell(error.message, error.of); }
   solids.forEach((s) => { if (!s.at.every(Number.isFinite)) s.at = [0, 0, 0]; });
   return solved;

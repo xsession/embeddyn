@@ -2,6 +2,8 @@
 //   mechanism  links and joints with weight, drives and contact, simulated by MuJoCo (mechanism.py). The picture is the
 //              3-D body the server makes of it; it plays the test run.
 //   system     parts of the library and other systems, so many of each, wired by patterns (gui/systemparts.py).
+import { cableBodies } from './cables3d.js';
+import { LOOKS } from './looks3d.js';
 import { askSure } from './browse.js';
 import { extent, faceHit, frames, placed, solve } from './bodymodel.js';
 import { solidBodies } from './bodyshapes.js';
@@ -38,13 +40,17 @@ function treeOf(links) {
   for (const l of links) if (!seen.has(l)) out.push([l, 0]);          // carried in a ring: shown all the same, the check says so
   return out;
 }
+/** What a cable can be held by: every link, and one of many by its number (hip_2); with what it says now. */
+const holders = (links, now) => { const all = links.flatMap((l) => [l.name, ...Array.from({ length: Number(l.count) > 1 ? Math.min(Number(l.count), 64) : 0 }, (_, k) => `${l.name}_${k + 1}`)]); return now && !all.includes(now) ? [now, ...all] : all; };
 function renameLink(ed, link, to) {
   const from = link.name, taken = ed.doc.links.filter((l) => l !== link).map((l) => l.name);
   to = kit.free(kit.slug(to), taken);
   link.name = to;
   for (const l of ed.doc.links) if (l.parent === from) l.parent = to;
   for (const t of ed.doc.ties || []) for (const k of ['a', 'b']) if (t[k] === from) t[k] = to;
-  for (const c of ed.doc.leads || []) { if (c.feeds === from) c.feeds = to; for (const p of c.path || []) if (p.link === from) p.link = to; }
+  for (const key of Object.keys(SENSES)) for (const c of ed.doc[key] || []) if (c.link === from) c.link = to;
+  const renamed = (name) => (name === from ? to : link.count && String(name).startsWith(`${from}_`) && /^\d+$/.test(name.slice(from.length + 1)) ? to + name.slice(from.length) : name);
+  for (const c of ed.doc.leads || []) { if (c.feeds) c.feeds = renamed(c.feeds); for (const p of c.path || []) p.link = renamed(p.link); }
   for (const pin of Object.keys(ed.doc.test.inputs)) if (pin.startsWith(`${from}_`)) kit.keepInput(ed, pin, to + pin.slice(from.length));
   viewOf(ed).sel = to;
   redo(ed);
@@ -99,7 +105,7 @@ function mechanismForm(ed) {
       field('Pushed from outside', select([['', 'no'], ['x', 'a pin for a force along x'], ['y', 'along y'], ['z', 'along z']], link.push || '', (v) => { link.push = v; ed.changed(); }), 'For wind, a knock, a load'),
       heading('looks', 'Its shapes'), h('p', { class: 'ps-soft' }, 'They are what it looks like, what it weighs and what touches. Without a mass a shape is only seen.'),
       (link.parts ??= []).map((p, k) => h('div', { class: 'pf-item' }, h('div', { class: 'be-row pf-rowhead' }, select(LOOK, p.shape, (v) => { p.shape = v; redo(ed); }, { 'aria-label': 'Shape' }), h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#8a93a0', 'aria-label': 'Colour', oninput: (e) => { p.color = e.target.value; ed.changed(); } }), h('button', { title: 'Remove it', 'aria-label': 'Remove the shape', onclick: () => { link.parts.splice(k, 1); redo(ed); } }, '✕')),
-        triple(p, 'size', ed, p.shape === 'box' ? ['long', 'high', 'wide'] : p.shape === 'ball' ? ['across'] : ['across', 'long'], 'Size in mm'), triple(p, 'at', ed, ['x', 'y', 'z'], 'Its middle, from the joint, in mm'), field('Mass (kg)', numberInput(p, 'mass', ed)),
+        triple(p, 'size', ed, p.shape === 'box' ? ['long', 'high', 'wide'] : p.shape === 'ball' ? ['across'] : ['across', 'long'], 'Size in mm'), triple(p, 'at', ed, ['x', 'y', 'z'], 'Its middle, from the joint, in mm'), field('Mass (kg)', numberInput(p, 'mass', ed)), p.shape === 'box' ? field('Drawn as', select(LOOKS.some(([v]) => v === (p.looks || '')) ? LOOKS : [...LOOKS, [p.looks, p.looks]], p.looks || '', (v) => { if (v) p.looks = v; else delete p.looks; ed.changed(); }), 'Only the picture: the physics takes the box') : null,
         p.shape === 'ball' ? null : h('details', { class: 'mb-more' }, h('summary', {}, 'Turned'), triple(p, 'turn', ed, ['x', 'y', 'z'], 'Turned in degrees')))),
       h('button', { onclick: () => { link.parts.push({ shape: 'box', size: [50, 50, 50], at: [0, 0, 0], turn: [0, 0, 0], mass: 0.5, color: COLORS.box }); redo(ed); } }, '＋ Shape'));
   }
@@ -109,7 +115,7 @@ function mechanismForm(ed) {
       h('div', { class: 'be-row' }, select(names, t.a, (v) => { t.a = v; ed.changed(); }, { 'aria-label': 'First link' }), 'and', select(names, t.b, (v) => { t.b = v; ed.changed(); }, { 'aria-label': 'Second link' })),
       (t.kind || 'gear') === 'gear' ? field('Ratio', numberInput(t, 'ratio', ed), `${t.a} moves this many times as far as ${t.b}`) : [h('p', { class: 'pf-cap' }, `Where, from the joint of ${t.a} (mm)`), triple(t, 'at', ed, ['x', 'y', 'z'], 'Place in mm')])),
     names.length > 1 ? h('button', { onclick: () => { doc.ties.push({ kind: 'gear', a: names[1], b: names[0], ratio: 1, at: [0, 0, 0] }); redo(ed); } }, '＋ Tie') : null,
-    ...cableForm(ed), heading('behaves', 'Around it'), h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: doc.floor !== false, onchange: (e) => { doc.floor = e.target.checked; ed.changed(); } }), 'It stands on a floor'), field('Gravity (m/s²)', numberInput(doc, 'gravity', ed, { placeholder: '9.81' }), 'The Moon 1.62, in orbit 0'));
+    ...cableForm(ed), ...senseForm(ed), heading('behaves', 'Around it'), h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: doc.floor !== false, onchange: (e) => { doc.floor = e.target.checked; ed.changed(); } }), 'It stands on a floor'), field('Gravity (m/s²)', numberInput(doc, 'gravity', ed, { placeholder: '9.81' }), 'The Moon 1.62, in orbit 0'));
   return out;
 }
 
@@ -125,14 +131,15 @@ function hit(solids, at, from, along) {
 }
 
 // -- the cables over its joints (leads.py, flexlife.py) ----------------------------------------------------------------------------
-export const WIRES = [['servo-26', 'Servo lead 26 AWG, 30 x 0.08'], ['servo-22', 'Servo lead 22 AWG, 60 x 0.08'], ['silicone-26', 'Silicone wire 26 AWG, 66 x 0.05'], ['hookup-26', 'Hook-up wire 26 AWG, 7 x 0.16'], ['solid-24', 'Solid wire 24 AWG, 1 x 0.51']];
+export const PLUGS = [['', 'held by a tie'], ['dupont', 'a 2.54 mm plug'], ['xt60', 'an XT60 power plug'], ['ffc', 'a socket for a flat cable']];
+export const WIRES = [['servo-26', 'Servo lead 26 AWG, 30 x 0.08'], ['servo-22', 'Servo lead 22 AWG, 60 x 0.08'], ['silicone-26', 'Silicone wire 26 AWG, 66 x 0.05'], ['silicone-16', 'Silicone wire 16 AWG, 252 x 0.08'], ['ffc-05', 'Flat flexible cable 0.5 mm pitch, copper 0.05 x 0.3'], ['hookup-26', 'Hook-up wire 26 AWG, 7 x 0.16'], ['solid-24', 'Solid wire 24 AWG, 1 x 0.51']];
 function cableForm(ed) {
   const { h, field, heading, select, numberInput, howMany } = kit, { doc } = ed, names = doc.links.map((l) => l.name), leads = doc.leads || [], ui = viewOf(ed);
-  const driven = doc.links.filter((l) => (l.drive || 'none') !== 'none').map((l) => l.name);
+  const driven = doc.links.filter((l) => (l.drive || 'none') !== 'none');
   const add = () => { const to = linkOf(ed) || doc.links.at(-1), from = to.parent || names[0]; (doc.leads ??= []).push({ name: kit.free('lead', leads.map((c) => c.name)), ...(to.count ? { count: to.count } : {}), wire: 'servo-26', cores: 3, feeds: '', path: [{ link: from, at: [0, 20, 0], way: [1, 0, 0] }, { link: to.name, at: [40, 20, 0], way: [1, 0, 0] }] }); ui.lead = doc.leads.at(-1).name; redo(ed); };
   const place = (c, p, k) => h('div', { class: 'mb-place' },
-    h('div', { class: 'be-row pf-rowhead' }, h('b', {}, `${k + 1}`), select(names, p.link, (v) => { p.link = v; ed.changed(); }, { 'aria-label': `Place ${k + 1}, on which link` }), c.path.length > 2 ? h('button', { title: 'Do not hold it here', 'aria-label': `Remove place ${k + 1}`, onclick: () => { c.path.splice(k, 1); redo(ed); } }, '✕') : null),
-    h('p', { class: 'pf-cap' }, `Where, from the joint of ${p.link} (mm)`), triple(p, 'at', ed, ['x', 'y', 'z'], 'Place in mm'), h('p', { class: 'pf-cap' }, 'Which way the cable runs there'), triple(p, 'way', ed, ['x', 'y', 'z'], 'Way of the cable'),
+    h('div', { class: 'be-row pf-rowhead' }, h('b', {}, `${k + 1}`), select(holders(doc.links, p.link), p.link, (v) => { p.link = v; ed.changed(); }, { 'aria-label': `Place ${k + 1}, on which link` }), c.path.length > 2 ? h('button', { title: 'Do not hold it here', 'aria-label': `Remove place ${k + 1}`, onclick: () => { c.path.splice(k, 1); redo(ed); } }, '✕') : null),
+    h('p', { class: 'pf-cap' }, `Where, from the joint of ${p.link} (mm)`), triple(p, 'at', ed, ['x', 'y', 'z'], 'Place in mm'), h('p', { class: 'pf-cap' }, 'Which way the cable runs there'), triple(p, 'way', ed, ['x', 'y', 'z'], 'Way of the cable'), field('Here it is', select(PLUGS, p.plug || '', (v) => { if (v) p.plug = v; else delete p.plug; ed.changed(); })),
     k < c.path.length - 1 ? field('Free cable to the next (mm)', numberInput(p, 'length', ed, { placeholder: 'a good length' }), 'From this place to the next one. Empty: over a joint the shortest that lasts, else the straight way and a little more') : null);
   const out = [heading('connects', 'Cables'), h('p', { class: 'ps-soft' }, 'What runs over the joints: where each cable is held, and how much is free between. The picture shows how it is bent and how long its copper lasts.')];
   for (const [n, c] of leads.entries()) {
@@ -140,8 +147,8 @@ function cableForm(ed) {
     out.push(h('details', { class: 'pf-item mb-more', open: ui.lead === c.name, ontoggle: (e) => { if (e.target.open) ui.lead = c.name; else if (ui.lead === c.name) ui.lead = ''; } }, h('summary', {}, c.name + (c.count ? ` ×${c.count}` : '')),
       field('Name', h('input', { value: c.name, onchange: (e) => { c.name = kit.free(kit.slug(e.target.value), leads.filter((o) => o !== c).map((o) => o.name)); ui.lead = c.name; redo(ed); } })), howMany(c, ed),
       field('Wire', select(WIRES, c.wire || 'servo-26', (v) => { c.wire = v; ed.changed(); }), 'Thin strands last longer'), field('Cores', numberInput(c, 'cores', ed, { placeholder: '3' })),
-      field('Feeds the drive of', select([['', 'none: a sensor'], ...driven], c.feeds || '', (v) => { c.feeds = v; ed.changed(); }), 'When its copper has cracked, this drive goes limp'),
-      field('At its end', text(c, 'end', ed, { placeholder: 'MG996R servo' }), 'For the wiring diagram and the parts list'),
+      field('Feeds the drive of', select([['', 'none: a sensor'], ...holders(driven, c.feeds)], c.feeds || '', (v) => { c.feeds = v; ed.changed(); }), 'When its copper has cracked, this drive goes limp'),
+      field('Comes from', text(c, 'start', ed, { placeholder: 'the controller' }), 'For the wiring diagram'), field('At its end', text(c, 'end', ed, { placeholder: 'MG996R servo' }), 'For the wiring diagram and the parts list'),
       field('Strands hold on (0–1)', numberInput(c, 'grip', ed, { placeholder: 'not known' }), '0: every strand slides and bends by itself. 1: like solid copper. Only a bending test tells; without it the life is given as a range'),
       tick(c, 'bend', ed, 'Bend out', 'A pin for its smallest radius'), c.path.map((p, k) => place(c, p, k)),
       h('div', { class: 'be-row' }, h('button', { title: 'Hold the cable once more, after the last place', onclick: () => { c.path.push(structuredClone(c.path.at(-1))); redo(ed); } }, '＋ Place'), h('button', { title: 'Remove the cable', onclick: () => { leads.splice(n, 1); redo(ed); } }, '✕ Remove'))));
@@ -149,6 +156,40 @@ function cableForm(ed) {
   if (names.length > 1) out.push(h('button', { onclick: add }, '＋ Cable'));
   if (leads.length) out.push(field('Ages faster by', numberInput(doc, 'wear', ed, { placeholder: '1' }), 'In a run: 100000 shows in seconds what takes weeks'));
   return out;
+}
+
+// -- what it senses with (cameras.py, senses.py) -------------------------------------------------------------------------------------
+const SENSES = {
+  cameras: { title: 'Camera', name: 'eye', made: { fov: 42, width: 160, height: 120, rate: 10 }, turns: 'It looks along x. Turned (degrees)', rows: [['fov', 'Sees, top to bottom (°)', '42'], ['width', 'Picture, pixels across', '160'], ['height', 'Picture, pixels high', '120'], ['rate', 'Pictures a second', '10']], depth: [['range', 'Reach (mm)', '4000'], ['noise', 'Scatter (mm)', '0']] },
+  lidars: { title: 'Lidar', name: 'lidar', made: { rays: 360, span: 360, range: 12000, rate: 10 }, turns: 'It scans the plane of x and z. Turned (degrees)', rows: [['rays', 'Rays in a scan', '360'], ['span', 'Round (°)', '360'], ['range', 'Reach (mm)', '12000'], ['rate', 'Scans a second', '10'], ['noise', 'Scatter (mm)', '0']] },
+  mics: { title: 'Microphone', name: 'ear', made: { loudest: 94 }, rows: [['loudest', 'Clips above (dB)', '94'], ['servos', 'Its own gears (dB)', '0']] },
+  sounds: { title: 'Sound', name: 'beeper', made: { kind: 'beep', frequency: 1000, level: 75 }, rows: [['frequency', 'Pitch (Hz)', '1000'], ['level', 'Loudness at 1 m (dB)', '75']] },
+};
+function senseForm(ed) {
+  const { h, field, heading, select, numberInput } = kit, { doc } = ed, names = doc.links.map((l) => l.name), ui = viewOf(ed), all = Object.keys(SENSES).flatMap((key) => (doc[key] || []).map((c) => c.name));
+  const out = [heading('connects', 'Senses'), h('p', { class: 'ps-soft' }, 'Cameras, lidars and microphones on its links. The Instruments of the same names show what they get; a camera also feeds the camera interface of an emulated board.')];
+  for (const [key, kind] of Object.entries(SENSES)) for (const [n, c] of (doc[key] || []).entries()) {
+    out.push(h('details', { class: 'pf-item mb-more', open: ui.sense === c.name, ontoggle: (e) => { if (e.target.open) ui.sense = c.name; else if (ui.sense === c.name) ui.sense = ''; } }, h('summary', {}, `${c.kind === 'depth' ? 'ToF camera' : kind.title}: ${c.name}`),
+      field('Name', h('input', { value: c.name, onchange: (e) => { c.name = kit.free(kit.slug(e.target.value), all.filter((o) => o !== c.name)); ui.sense = c.name; redo(ed); } })),
+      key === 'cameras' ? field('Sees', select([['color', 'colours'], ['depth', 'distances (ToF)']], c.kind || 'color', (v) => { c.kind = v; redo(ed); })) : key === 'sounds' ? field('Sounds as', select([['beep', 'beeps'], ['tone', 'a tone'], ['noise', 'noise']], c.kind || 'beep', (v) => { c.kind = v; ed.changed(); })) : null,
+      field('On', select(names, c.link, (v) => { c.link = v; ed.changed(); })), h('p', { class: 'pf-cap' }, `Where, from the joint of ${c.link} (mm)`), triple(c, 'at', ed, ['x', 'y', 'z'], 'Place in mm'),
+      kind.turns ? [h('p', { class: 'pf-cap' }, kind.turns), triple(c, 'turn', ed, ['x', 'y', 'z'], 'Turned in degrees')] : null,
+      [...kind.rows, ...(c.kind === 'depth' ? kind.depth : [])].map(([k, label, usual]) => field(label, numberInput(c, k, ed, { placeholder: usual }))),
+      key === 'cameras' ? h('div', { class: 'mb-seen' }, h('canvas', { class: 'mb-eye', 'data-eye': c.name, width: 160, height: 120, 'aria-label': `What ${c.name} sees in the test run` })) : null,
+      h('div', { class: 'be-row' }, h('button', { title: `Remove the ${kind.title.toLowerCase()}`, onclick: () => { doc[key].splice(n, 1); redo(ed); } }, '✕ Remove'))));
+  }
+  out.push(h('div', { class: 'be-row' }, Object.entries(SENSES).map(([key, kind]) => h('button', { onclick: () => { const c = { name: kit.free(kind.name, all), link: (linkOf(ed) || doc.links[0]).name, at: [0, 0, 0], ...(kind.turns ? { turn: [0, 0, 0] } : {}), ...kind.made }; (doc[key] ??= []).push(c); ui.sense = c.name; redo(ed); } }, `＋ ${kind.title}`))));
+  return out;
+}
+/** What the cameras saw in the test run, at the time that is shown. */
+function showEyes(ed, time) {
+  for (const canvas of ed.put('left')?.querySelectorAll('.mb-eye') || []) {
+    const list = ed.result?.pictures?.[canvas.dataset.eye]; canvas.hidden = !list?.length;
+    if (!list?.length) continue;
+    let k = list.findIndex((p) => p.time > time + 1e-9) - 1; if (k < 0) k = list[0].time > time ? 0 : list.length - 1;
+    if (canvas.shown === list[k]) continue;
+    canvas.shown = list[k]; const image = new Image(); image.onload = () => { canvas.width = image.width; canvas.height = image.height; canvas.getContext('2d').drawImage(image, 0, 0); }; image.src = list[k].png;
+  }
 }
 
 const STATE = { short: ['✕', 'too short'], tight: ['!', 'will crack'], rule: ['·', 'tight, but lasts'], good: ['✓', 'lasts'] }, WORST = ['short', 'tight', 'rule', 'good'];
@@ -224,7 +265,10 @@ function mechanismPicture(ed) {
     if (!solved) return;
     const at = frames(solved, values()), chosen = linkOf(ed), size = Math.max(1.2, camera.dist * 1.6), root = solved.joints.find((j) => j.id.endsWith('_x') && !j.rides), go = root ? values()[root.id] || 0 : 0;
     camera.target[0] += (go / 1000) - (ui.gone || 0); ui.gone = go / 1000;                // the camera goes along with what walks
-    view = paint(canvas, camera, solidBodies(solved, at, I(), chosen ? (q) => (rowOf(ed, q.id) === chosen ? { color: tinted(q.color) } : null) : null), { floor: { size: size + 2 * Math.abs(ui.gone), tile: size > 6 ? 0.5 : size > 2 ? 0.2 : 0.05, y: 0 } });
+    const shown = solidBodies(solved, at, I(), chosen ? (q) => (rowOf(ed, q.id) === chosen ? { color: tinted(q.color) } : null) : null), wrong = new Map((ed.checked?.cables || []).filter((c) => ['short', 'tight'].includes(c.state)).map((c) => [c.cable, c.state === 'short' ? 0.02 : 0.45]));
+    shown.push(...cableBodies(canvas, solved, at, values(), I(), (name) => wrong.get(name) ?? null).bodies);
+    view = paint(canvas, camera, shown, { floor: { size: size + 2 * Math.abs(ui.gone), tile: size > 6 ? 0.5 : size > 2 ? 0.2 : 0.05, y: 0 } });
+    showEyes(ed, ui.time * seconds());
     clock.textContent = ed.result ? `${(ui.time * seconds()).toFixed(2)} s` : '';
     const a = ed.checked?.about;
     said.textContent = a ? `${kit.short(a.mass)} kg, ${a.links} links, ${a.freedoms} ways to move, ${a.drives} drives` : '';

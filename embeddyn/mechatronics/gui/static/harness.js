@@ -17,7 +17,9 @@ const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '
 let status = null;
 let busy = false;
 let side = false;           // the side panel shown while RouteCore runs
-let tab = 'setup';          // setup | connectors | bom
+let tab = 'setup';          // setup | connectors | joints | bom
+let joints = null;          // the cables of the machines, and what was changed on them on the bench (cablehand.py)
+const alike = new Set();    // the cables whose change is for all of their row
 let plan = null;            // the open project's board connectors (harness.py plan)
 let bom = null;             // the open project's BOM (harness.py bom)
 let bomQuery = '';
@@ -55,6 +57,7 @@ function render() {
   $('harness-setup-pane').classList.toggle('hidden', tab !== 'setup');
   $('harness-connectors').classList.toggle('hidden', tab !== 'connectors');
   $('harness-bom').classList.toggle('hidden', tab !== 'bom');
+  $('harness-joints').classList.toggle('hidden', tab !== 'joints');
   $('harness-setup').innerHTML = `
     <table class="kv">
       <tr><td>Source</td><td><code>${esc(s.path || 'not found')}</code></td></tr>
@@ -67,6 +70,7 @@ function render() {
   $('harness-log').textContent = (s.log || []).join('\n');
   if (tab === 'connectors') renderConnectors();
   if (tab === 'bom') renderBom();
+  if (tab === 'joints') renderJoints();
 }
 
 const withSelect = (url) => (pendingSelect ? `${url}${url.includes('?') ? '&' : '?'}select=${encodeURIComponent(pendingSelect)}` : url);
@@ -108,7 +112,7 @@ async function fromSchematic() {
   try {
     let result = await api('harness/export', { graph: state.graph });
     if (result.exists) {
-      if (!await askSure(`${result.message}\n\nReplace it? The harness work in that project (routes, lengths, parts) is lost. Boards stay where they are on the 3D bench.`)) result = null;
+      if (!await askSure(`${result.message}\n\nReplace it? The harness work in that project (routes, lengths, parts) is lost. Boards stay where they are on the 3D bench; a machine's cables come back as the machine has them, so first take your changes into it (the Machine tab).`)) result = null;
       else result = await api('harness/export', { graph: state.graph, replace: true });
     }
     if (result) {
@@ -124,6 +128,8 @@ async function fromSchematic() {
       plan = null;                                   // the cables have lengths now
       if (tab === 'bom') loadBom();
       if (tab === 'connectors') loadPlan();
+      joints = null;
+      if (tab === 'joints') pendingSelect = 'bench';
     }
   } catch (error) {
     toast(error.message, true);
@@ -289,6 +295,84 @@ function onConnectorsClick(event) {
   if (act === 'board') openLabLink({ app: 'embeddyn', board: c.board });
 }
 
+// -- Machine: the cables over the joints, changed by hand on RouteCore's bench ---------------------------------------
+
+let looking = false;
+/** Asks what is different on the bench. While the tab is open this goes on by itself, and answers at once when nothing changed. */
+async function lookAtJoints() {
+  if (looking || busy || !state.graph) return;
+  looking = true;
+  try {
+    const found = await api('harness/joints', { graph: state.graph, known: joints?.open ? joints.stamp : '' });
+    if (!found.same) { joints = found; renderJoints(); }
+  } catch (error) {
+    joints = { error: error.message, machines: [], cables: [] };
+    renderJoints();
+  }
+  looking = false;
+}
+const lasts = (h) => (h === null || h === undefined ? '' : h >= 1e6 ? 'lasts' : h >= 48 ? `about ${Number((h / 24).toPrecision(2)).toLocaleString('en')} days of work` : `about ${Number(h.toPrecision(2))} h of work`);
+const VERDICT = { good: ['lasts', 'ok'], rule: ['bent more than usual', 'warn'], tight: ['bent too much', 'bad'], short: ['too short', 'bad'], still: ['no joint', ''] };
+const verdict = (j) => { const [text, level] = VERDICT[j.state]; return `<b class="joint-${level}">${text}</b>${j.state === 'short' || j.state === 'still' ? '' : ` <span class="small">${esc(lasts(j.hours))}</span>`}`; };
+
+function renderJoints() {
+  const root = $('harness-joints-body');
+  if (!state.graph) { root.innerHTML = '<p class="note">Open a project first.</p>'; return; }
+  if (!joints) { root.innerHTML = '<p class="note">Looking…</p>'; lookAtJoints(); return; }
+  if (joints.error) { root.innerHTML = `<p class="note danger-text">${esc(joints.error)}</p>`; return; }
+  if (!joints.machines.length) { root.innerHTML = '<p class="note">No machine with cables over its joints is on the schematic. Add one: a Mechanism, or the system <b>Servo cat with cables</b>.</p>'; return; }
+  if (!joints.open) {
+    root.innerHTML = `<p class="note">Press <b>Harness from the schematic</b>: ${esc(joints.machines.join(', '))} then stands on RouteCore's 3-D bench in its links, with every cable on it.</p>
+      <div class="button-row"><button data-act="export" class="primary">Put the machine on the bench</button></div>`;
+    return;
+  }
+  const changed = joints.cables.filter((c) => c.changes.length), ready = changed.filter((c) => c.then), rest = joints.cables.filter((c) => !c.changes.length);
+  const list = (c) => `<div class="harness-conn${c.changes.length ? ' focus' : ''}" data-joint="${esc(c.key)}">
+    <div class="harness-conn-head"><b>${esc(c.name)}</b> <span class="small">${esc(c.feeds ? `feeds ${c.feeds}` : c.end)}</span><span class="spacer"></span><button class="link" data-act="show" title="Show it on RouteCore's 3-D bench">bench ⇢</button></div>
+    ${c.changes.length ? `<div class="small">By hand: ${esc(c.changes.join(', '))}</div>` : ''}${c.notes.map((n) => `<div class="small">${esc(n)}</div>`).join('')}
+    ${c.error ? `<div class="danger-text">${esc(c.error)}</div>` : ''}
+    <div>${c.changes.length ? 'Now: ' : ''}${c.length} mm, ${c.clips} clip${c.clips === 1 ? '' : 's'}, ${verdict(c.now)}</div>
+    ${!c.changes.length && c.now.said ? `<div class="small">${esc(c.now.said)}</div>` : ''}
+    ${c.then ? `<div>Then: ${c.then.length} mm, ${verdict(c.then)}</div>${c.then.said ? `<div class="small">${esc(c.then.said)}</div>` : ''}${c.then.good && ['short', 'tight'].includes(c.then.state) ? `<div class="small">${c.then.good} mm in all would last there.</div>` : ''}
+      ${c.others ? `<label><input type="checkbox" data-alike${alike.has(c.key) ? ' checked' : ''}> move the ${c.others} other${c.others === 1 ? '' : 's'} like it by as much, mirrored</label>` : ''}
+      <div class="button-row"><button data-act="take" title="Write it into the machine: its cable, its life and its 3-D picture">Take into the machine</button></div>` : ''}</div>`;
+  root.innerHTML = `${changed.length ? `<p class="note">${changed.length} cable${changed.length === 1 ? ' was' : 's were'} changed by hand on the bench.</p>${ready.length > 1 ? '<div class="button-row"><button data-act="take-all" class="primary">Take all into the machine</button></div>' : ''}`
+    : '<p class="note">On the <button class="link" data-act="bench">3-D bench</button>: drag a clip, or an end, over the parts; double-click a cable to hold it at one more place; Del takes a clip away; type another length on the right. What it means for the cable shows here.</p>'}${changed.map(list).join('')}
+    ${rest.length ? `<details${changed.length ? '' : ' open'}><summary class="bd-group">As in the machine (${rest.length})</summary>${rest.map(list).join('')}</details>` : ''}`;
+}
+
+async function takeJoints(keys) {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    const done = await api('harness/joints/take', { graph: state.graph, cables: keys, alike: keys.filter((k) => alike.has(k)) });
+    if (done.parts) { state.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); }
+    if (done.taken.length) {
+      for (const node of done.graph.nodes) if (node.settings?.model) { const mine = state.graph.nodes.find((n) => n.id === node.id); if (mine) mine.settings.model = node.settings.model; }
+      markDirty();
+      emit('graph-changed');
+      toast(`${done.taken.length} cable${done.taken.length === 1 ? '' : 's'} taken into the machine${done.notes.length ? `. ${done.notes.join('. ')}` : ''}`);
+      pendingSelect = `bench:${joints.cables.find((c) => c.key === keys[0])?.bench || ''}`;
+      $('harness-frame').dataset.src = '';              // the bench as the machine has it now
+      keys.forEach((k) => alike.delete(k));
+    } else toast('Nothing is different from the machine');
+    joints = null;
+  } catch (error) { toast(error.message, true); }
+  busy = false;
+  render();
+}
+
+function onJointsClick(event) {
+  const act = event.target.closest('[data-act]')?.dataset.act, key = event.target.closest('[data-joint]')?.dataset.joint, cable = joints?.cables?.find((c) => c.key === key);
+  if (event.target.dataset.alike !== undefined && key) { if (event.target.checked) alike.add(key); else alike.delete(key); return; }
+  if (act === 'export') fromSchematic();
+  if (act === 'bench') selectInHarness('bench');
+  if (act === 'show' && cable) selectInHarness(`bench:${cable.bench}`);
+  if (act === 'take' && cable) takeJoints([key]);
+  if (act === 'take-all') takeJoints(joints.cables.filter((c) => c.then).map((c) => c.key));
+}
+
 // -- BOM: the project's parts and the harness's, from RouteCore's store --------------------------------------------
 
 async function loadBom() {
@@ -452,6 +536,8 @@ function init() {
   $('harness-connectors-reload').onclick = () => { plan = null; loadPlan(); };
   $('harness-connectors-body').addEventListener('change', onConnectorsInput);
   $('harness-connectors-body').addEventListener('click', onConnectorsClick);
+  $('harness-joints-body').addEventListener('click', onJointsClick);
+  setInterval(() => { if (tab === 'joints' && joints && !joints.error && side && status?.running && $('ws-harness').classList.contains('active') && !document.hidden) lookAtJoints(); }, 1500);
   $('harness-bom-reload').onclick = () => { bom = null; loadBom(); };
   $('harness-bom-csv').onclick = exportCsv;
   $('harness-bom-search').oninput = (e) => { bomQuery = e.target.value; renderBom(); };
@@ -460,10 +546,11 @@ function init() {
   document.addEventListener('workspace', (e) => {
     if (e.detail !== 'harness') return;
     refresh();
+    joints = null;
     if (plan) { plan = null; if (tab === 'connectors') loadPlan(); else $('harness-connectors-body').textContent = ''; }      // the schematic may have changed
   });
   autoStart('harness', { status: () => status, busy: () => busy, start: () => run('start'), refresh });
-  on('graph-loaded', () => { plan = null; bom = null; focus = ''; if (tab !== 'setup') { $('harness-connectors-body').textContent = ''; $('harness-bom-body').textContent = ''; } render(); });
+  on('graph-loaded', () => { plan = null; bom = null; joints = null; alike.clear(); focus = ''; if (tab !== 'setup') { $('harness-connectors-body').textContent = ''; $('harness-bom-body').textContent = ''; } render(); });
   document.addEventListener('harness:open', (e) => openLabLink(e.detail));
   if ($('ws-harness').classList.contains('active')) refresh();
   // a Lab link opened from outside (RouteCore in a window of its own, a CSV): /?link={...}#open=<project>

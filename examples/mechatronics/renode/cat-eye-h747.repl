@@ -1,0 +1,15 @@
+// The pilot of the servo cat: an STM32H747 with an OV2640 on its camera interface (as on the Arduino GIGA R1: DCMI through
+// DMAMUX1 request 75, SCCB on I2C4). The feed gives the sensor what the camera on the simulated cat sees.
+using "platforms/cpus/stm32h747.repl"
+
+dcmi: Video.STM32H7_DCMI @ sysbus 0x48020000
+    dmaPeripheral: dmamux1
+    dmaChannel: 75
+    FrameMicroseconds: 100000        // the sensor's 10 pictures a second
+    -> nvic@78
+
+camera: Sensors.OV2640 @ i2c4 0x30
+    dcmi: dcmi
+
+feed: Video.CameraFeed @ sysbus 0xF0D00000
+    dcmi: dcmi

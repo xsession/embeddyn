@@ -17,8 +17,9 @@ export function audioContext() {
 
 const running = (session) => session && !ENDED.includes(session.status);
 
+const PLAYS = ['speaker', 'microphone_view'];             // the parts that give a signal to hear; a speaker's volume comes first
 export function speakerNode(signal) {
-  return state.graph?.nodes.find((n) => n.part === 'speaker' && n.ports[0]?.signal === signal);
+  return state.graph?.nodes.filter((n) => PLAYS.includes(n.part)).sort((a, b) => PLAYS.indexOf(a.part) - PLAYS.indexOf(b.part)).find((n) => n.ports[0]?.signal === signal);
 }
 
 class Player {
@@ -56,6 +57,7 @@ class Player {
   }
   play(samples, first, sampleRate) {
     this.next = first + samples.length;
+    this.sampled = sampleRate;
     if (!samples.length) return;
     const data = Float32Array.from(samples, (v) => v / 32768);
     this.peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -85,9 +87,10 @@ class Player {
   }
 }
 
+export { listen as listenTo };
 function listen() {
   for (const node of state.graph?.nodes || []) {
-    const signal = node.part === 'speaker' && node.ports[0]?.signal;
+    const signal = PLAYS.includes(node.part) && node.ports[0]?.signal;
     if (signal && !players.has(signal)) players.set(signal, new Player(signal));
   }
 }

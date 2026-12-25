@@ -20,6 +20,8 @@ come with embeddyn (examples/mechatronics/emulations). The first of an id wins.
       - {name: gain, what: variable_in, address: 0x20000010, format: int16, scale: 100, initial: 1.5}   # until something is wired to it
     uarts:
       - {name: console, peripheral: usart2}
+    displays:                            # pictures of the program for an LCD instrument (adapters/renode_display.py)
+      - {name: lcd, controller: ltdc, base: 0x50001000, period: 0.1}
 
 On the schematic it is the part ``emulation_<id>`` (gui/parts.py): the Renode backend launched with a script made from
 the platform, and one pin a signal.
@@ -152,7 +154,7 @@ def normal(raw: dict[str, Any]) -> dict[str, Any]:
         "load_address": _address(raw.get("load_address")),
         "quantum": _number(raw.get("quantum"), "quantum", 1e-5),
         "monitor": [str(line) for line in (raw.get("monitor") or []) if str(line).strip()],
-        "signals": [], "uarts": []}
+        "signals": [], "uarts": [], "displays": []}
     for item in raw.get("signals") or []:
         if not isinstance(item, dict):
             continue
@@ -177,6 +179,10 @@ def normal(raw: dict[str, Any]) -> dict[str, Any]:
     for item in raw.get("uarts") or []:
         if isinstance(item, dict):
             doc["uarts"].append({"name": str(item.get("name") or "console").strip(), "peripheral": str(item.get("peripheral") or "").strip()})
+    for item in raw.get("displays") or []:
+        if isinstance(item, dict):
+            doc["displays"].append({"name": str(item.get("name") or "display").strip(), "controller": str(item.get("controller") or "ltdc").strip().lower(),
+                                    "base": _address(item.get("base")) or 0x50001000, "period": _number(item.get("period"), "a display's period", 0.1)})
     return doc
 
 
@@ -200,7 +206,7 @@ def dump(doc: dict[str, Any]) -> str:
             continue
         out[key] = value
     text = yaml.dump(out, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=120, default_flow_style=False)
-    return re.sub(r"(address: )(\d+)", lambda m: f"{m[1]}0x{int(m[2]):08X}", text)
+    return re.sub(r"((?:address|base): )(\d+)", lambda m: f"{m[1]}0x{int(m[2]):08X}", text)
 
 
 def read(path: Path) -> dict[str, Any]:
@@ -553,6 +559,8 @@ def options(doc: dict[str, Any], node: str) -> dict[str, Any]:
     if doc["uarts"]:
         out["uarts"] = [{"name": u["name"], "peripheral": f"sysbus.{u['peripheral'].removeprefix('sysbus.')}", "signal": f"{node}.{u['name']}"}
                         for u in doc["uarts"]]
+    if doc["displays"]:
+        out["displays"] = [{**d, "signal": f"{node}.{d['name']}"} for d in doc["displays"]]
     return out
 
 

@@ -1,0 +1,9 @@
+# The pilot of the servo cat, see cat-eye-h747.repl and examples/mechatronics/firmware/cat-eye-h747/main.c.
+$camera_feed?=$ORIGIN/../../../embeddyn/mechatronics/peripherals/CameraFeed.cs
+include $camera_feed
+mach create "h747"
+machine LoadPlatformDescription $ORIGIN/cat-eye-h747.repl
+$bin?=$ORIGIN/../firmware/cat-eye-h747.elf
+sysbus LoadELF $bin
+$quantum?="0.0005"
+emulation SetGlobalQuantum $quantum
