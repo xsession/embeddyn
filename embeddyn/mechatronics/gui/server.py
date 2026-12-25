@@ -109,6 +109,8 @@ class LabState:
         self._live: Any = None                       # the breadboard that runs (livecircuit.py)
         self._spice: Any = None                      # analyses and their waveforms (spiceview.py)
         self._studio: Any = None                     # the Studio workspaces' services, started on first use
+        from .performance import Performance
+        self.performance = Performance(self)
         self.pins: Any = None                        # the pin configurator process (Pins workspace)
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
         self.harness: Any = None                     # the RouteCore process (Harness workspace)
@@ -702,6 +704,8 @@ def make_handler(state: LabState):
                     wav = state.session(query.get("session", "")).audio_wav(query.get("signal", ""),
                                                                             float(query.get("gain", 1.0)))
                     return self._send(200, wav, "audio/wav", {"Content-Disposition": 'attachment; filename="speaker.wav"'})
+                if url.path.startswith("/api/performance/"):     # what the firmware spends its instructions on
+                    return self._json(state.performance.get(url.path.removeprefix("/api/performance/"), query))
                 if url.path == "/api/runs":
                     return self._json(state.runs())
                 if url.path == "/api/runs/csv":
@@ -2034,9 +2038,12 @@ def make_handler(state: LabState):
 
         def _post_run(self, body: dict[str, Any]) -> dict[str, Any]:
             session = RunSession(body["graph"], mock=bool(body.get("mock")), realtime=bool(body.get("realtime")),
-                                 speed=float(body.get("speed") or 1.0), duration=body.get("duration"))
+                                 speed=float(body.get("speed") or 1.0), duration=body.get("duration"), measure=bool(body.get("measure")))
             state.new_session(session)
             return session.info()
+
+        def _post_performance(self, body: dict[str, Any]) -> dict[str, Any]:
+            return state.performance.do(str(body.get("source") or ""), str(body.get("do") or ""))
 
         def _post_runs(self, body: dict[str, Any]) -> dict[str, Any]:
             history, do = state.history, body.get("do")

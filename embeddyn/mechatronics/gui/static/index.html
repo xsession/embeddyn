@@ -93,6 +93,7 @@
   <button data-ws="uidesign" title="UI: visual designer for operator panels and display screens (Universal UI Designer)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 8h18M7 12h6M7 15h3M16 11v5"/><path d="M9 21h6"/></svg></button>
   <button data-ws="leds" title="LEDs: effects, palettes, segments, presets and playlists on addressable LED chains (WS2812, SK6812, APA102), live on the project's chains"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17c3-1 4-6 7-6s4 5 6 5 4-4 7-5"/><circle cx="5" cy="7" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="7" r="1.6"/><path d="M5 3v1M12 1.5v1M19 3v1"/></svg></button>
   <button data-ws="control" title="Control: design a controller for a plant: PID (with IMC tuning), LQR, LQI, pole placement and a Kalman estimator; step response, margins and poles; C code and schematic parts"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3"/><circle cx="7" cy="12" r="2"/><path d="M9 12h3"/><rect x="12" y="9" width="5" height="6" rx="1"/><path d="M17 12h5M19.5 12v6H7v-4"/></svg></button>
+  <button data-ws="performance" title="Performance: heat map of the firmware: where the emulated chip spends its instructions, and what never ran"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16"/><path d="M12 4v16M12 11h9M16.5 11v9M3 14h9"/><path d="M5 7h4M5 10h3"/></svg></button>
   <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
   <button data-ws="settings" title="Settings (Alt+0)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -983,6 +984,39 @@
     </section>
   </div>
 </div>
+<div class="workspace" id="ws-performance" aria-label="Performance">
+  <div class="ws-toolbar">
+    <b>Performance</b>
+    <select id="pf-source" aria-label="Run or emulation session" title="The run or the emulation session that is shown"></select>
+    <select id="pf-core" aria-label="Processor core" title="The processor core that is shown" hidden></select>
+    <button id="pf-run" class="primary" title="Run the open project and count every instruction its firmware executes in Renode">▶ Run and measure</button>
+    <button id="pf-measure" title="Begin to count in this running emulation session" hidden>Measure this session</button>
+    <button id="pf-clear" title="Forget the counts and begin anew, for example after the start-up of the firmware" disabled>Count anew</button>
+    <label title="Count in every run that is started with Run (F5). It makes busy firmware slower to emulate"><input type="checkbox" id="pf-always"> every run</label>
+    <span id="pf-state" class="small" role="status"></span>
+    <span class="spacer"></span>
+    <label>Colour <select id="pf-colour" title="What the colour of a function shows">
+      <option value="instructions">instructions</option><option value="per">instructions per entry</option>
+      <option value="entered">times entered</option><option value="ran">part of its code that ran</option></select></label>
+    <label>Size <select id="pf-size" title="What the size of a function shows"><option value="size">code size</option><option value="instructions">instructions</option></select></label>
+    <input type="search" id="pf-find" placeholder="Find a function or file…" aria-label="Find a function or file">
+  </div>
+  <div class="pf-body">
+    <section class="pf-main">
+      <div id="pf-stats" class="pf-stats"></div>
+      <nav id="pf-path" class="pf-path" aria-label="Part of the code that is shown"></nav>
+      <div class="pf-map"><canvas id="pf-map" role="img" aria-label="Map of the firmware: folders, files and functions. The table beside it has the same numbers"></canvas>
+        <div id="pf-empty" class="pins-empty"><div></div></div></div>
+      <div id="pf-legend" class="pf-legend"></div>
+      <div class="pf-load"><span class="small" title="The share of the simulated time in which the core executed instructions and did not sleep">Load over time</span><canvas id="pf-load" role="img" aria-label="Load of the core over the simulated time"></canvas></div>
+    </section>
+    <aside class="pf-side">
+      <div id="pf-detail" class="pf-detail" hidden></div>
+      <div class="pf-table"><table class="mon-table"><thead id="pf-head"></thead><tbody id="pf-rows"></tbody></table><p id="pf-more" class="note"></p></div>
+    </aside>
+  </div>
+  <div id="pf-tip" class="pf-tip" hidden></div>
+</div>
 <div class="workspace" id="ws-states" aria-label="State machines">
   <div class="ws-toolbar">
     <b>States</b><span id="st-file" class="small"></span>
@@ -1255,6 +1289,7 @@
 <script type="module" src="/sdr.js"></script>
 <script type="module" src="/leds.js"></script>
 <script type="module" src="/control.js"></script>
+<script type="module" src="/performance.js"></script>
 <script type="module" src="/rfdesign.js"></script>
 <script type="module" src="/panels.js"></script>
 </body>

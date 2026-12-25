@@ -149,6 +149,7 @@ nav:
           - Design: lab/design.md
           - Emulation: lab/emulation.md
           - Monitor: lab/monitor.md
+          - Performance: lab/performance.md
           - Logs: lab/logs.md
           - Firmware RE: lab/firmware.md
       - Describe the hardware:

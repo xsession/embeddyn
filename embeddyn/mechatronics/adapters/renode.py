@@ -531,6 +531,7 @@ class RenodeAdapter(SimulatorAdapter):
         self.speakers = [SpeakerTap.from_spec(dict(spec), index) for index, spec in enumerate(speakers or [])]
         self.microphones = [MicrophoneFeed.from_spec(dict(spec), index) for index, spec in enumerate(microphones or [])]
         self._sound_folder: tempfile.TemporaryDirectory | None = None
+        self.meter: Any = None                       # counts the code that runs (embeddyn/local/codeheat.py)
         self._spi_devices: list[SpiDevice] = []
         # a multi-drop UART network (uartnet.py): every node in this Renode, the line's frames as events
         self.network = None
@@ -553,6 +554,15 @@ class RenodeAdapter(SimulatorAdapter):
             self.uarts.append(_Uart(name, peripheral, str(spec.get("signal") or f"uart.{name}"), port))
 
     # ------------------------------------------------------------------ lifecycle
+    def measure_code(self) -> Any:
+        """Before the start: count what every core executes. Returns the Meter, which keeps the counts after the run;
+        None for a Renode that somebody else started."""
+        if not self.launch:
+            return None
+        from ...local.codeheat import Meter
+        self.meter = Meter()
+        return self.meter
+
     def prepare(self, context: Mapping[str, Any]) -> None:
         self.bindings = load_renode_bindings(self.bindings_path, self.machine, self.inline_bindings)
         for tap in self.speakers:                        # without a source: the pin its signal is bound to
@@ -607,6 +617,8 @@ class RenodeAdapter(SimulatorAdapter):
         for uart in self.uarts:
             monitor += (f'emulation CreateServerSocketTerminal {uart.port} "{uart.name}" false'
                         f'; connector Connect {uart.peripheral} {uart.name}; ')
+        if self.meter is not None:
+            monitor += self.meter.commands() + "; "
         # last: once it answers, everything else is there to connect to
         monitor += f'emulation CreateExternalControlServer "{self.server_name}" {self.port}'
         return [self.executable, *self.renode_args, "-e", monitor]
@@ -915,6 +927,8 @@ class RenodeAdapter(SimulatorAdapter):
             if uart.sock is not None:
                 uart.sock.close()
                 uart.sock = None
+        if self.meter is not None and self.process is not None and self.process.poll() is None:
+            self.meter.ask("flush")                  # the counts of the last moments
         if self.client is not None:
             self.client.close()
             self.client = None

@@ -21,11 +21,13 @@ class RunSession:
     """
 
     def __init__(self, graph: dict[str, Any], mock: bool = False, realtime: bool = False, speed: float = 1.0,
-                 duration: float | None = None) -> None:
+                 duration: float | None = None, measure: bool = False) -> None:
         self.id = uuid.uuid4().hex[:12]
         self.graph = graph
         self.mock, self.realtime, self.speed = bool(mock), bool(realtime), max(float(speed or 1.0), 1e-3)
         self.duration = duration
+        self.measure = bool(measure)                   # count what the emulated chips execute (performance.py)
+        self.meters: dict[str, Any] = {}               # instance -> its Meter
         self.status = "starting"
         self.error: str | None = None
         self.log: list[str] = []
@@ -319,6 +321,13 @@ class RunSession:
             sound = Sound(project, self.graph)           # before the adapters: it joins speakers to their pins
             self.log.extend(sound.notes)
             adapters = build_adapters(project, mock=self.mock)
+            if self.measure:
+                for name, adapter in adapters.items():
+                    meter = adapter.measure_code() if hasattr(adapter, "measure_code") else None
+                    if meter is not None:
+                        self.meters[name] = meter
+                self.log.append(f"counting the code that runs in {', '.join(self.meters)}" if self.meters
+                                else "no code to measure: this run starts no Renode")
             orchestrator = CoSimulationOrchestrator(project, adapters)
             orchestrator.forced = self.forced            # shared dict: live controls apply at the next step
             sound.attach({name: a for name, a in orchestrator.adapters.items()})

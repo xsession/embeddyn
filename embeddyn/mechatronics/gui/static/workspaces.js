@@ -12,7 +12,7 @@ const KEY = 'embeddynLabHiddenWorkspaces';
 export const GROUPS = [
   ['project', 'Project', 'PROJ', 'Draw the system, run it, and describe the parts it is made of', ['design', 'catalog', 'builder']],
   ['firmware', 'Firmware', 'FW', 'What runs on the chip: pins and clocks, state machines, screens, lights, control loops', ['pins', 'states', 'uidesign', 'leds', 'control', 'firmware']],
-  ['run', 'Run and debug', 'RUN', 'Run the firmware emulated or on the board, and watch what it does', ['emulation', 'monitor', 'probe', 'logs']],
+  ['run', 'Run and debug', 'RUN', 'Run the firmware emulated or on the board, and watch what it does', ['emulation', 'monitor', 'performance', 'probe', 'logs']],
   ['fpga', 'FPGA', 'FPGA', 'Logic: design, simulate, build and program it', ['hdl', 'loader']],
   ['hardware', 'Electronics and mechanics', 'HW', 'Wiring, the enclosure and its physics, antennas and EMC', ['harness', 'mechanical', 'rf']],
   ['test', 'Test and measure', 'TEST', 'The real board on the bench, and the radio spectrum', ['bench', 'sdr']],
@@ -20,7 +20,7 @@ export const GROUPS = [
 /** Kinds of work, and the workspaces each needs in the bar. */
 export const PRESETS = [
   ['Everything', null],
-  ['Firmware', ['design', 'pins', 'states', 'control', 'emulation', 'monitor', 'probe', 'firmware', 'logs']],
+  ['Firmware', ['design', 'pins', 'states', 'control', 'emulation', 'monitor', 'performance', 'probe', 'firmware', 'logs']],
   ['FPGA', ['design', 'hdl', 'loader', 'emulation', 'monitor', 'logs']],
   ['Electronics', ['design', 'catalog', 'builder', 'pins', 'harness', 'rf', 'bench', 'sdr']],
   ['Control and mechanics', ['design', 'control', 'mechanical', 'emulation', 'monitor']],

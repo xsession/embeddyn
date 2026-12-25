@@ -235,7 +235,7 @@ button.danger { border-color: #7a3030; color: #ffb3b3; }
 .mono { font-family: var(--mono) !important; }
 
 /* -- Pins (the pin configurator in a frame) ------------------------------------------------------------------- */
-#ws-pins.active, #ws-hdl.active, #ws-harness.active, #ws-probe.active, #ws-loader.active, #ws-mechanical.active, #ws-states.active, #ws-uidesign.active, #ws-bench.active, #ws-sdr.active { display: flex; flex-direction: column; }
+#ws-pins.active, #ws-hdl.active, #ws-harness.active, #ws-probe.active, #ws-loader.active, #ws-mechanical.active, #ws-states.active, #ws-uidesign.active, #ws-bench.active, #ws-sdr.active, #ws-performance.active { display: flex; flex-direction: column; }
 .pins-body { flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: 0; }
 .pins-side { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; }
 .pins-mcu { padding: 3px 8px; line-height: 1.7; } .pins-mcu b { display: block; font-size: 12px; }
@@ -857,6 +857,7 @@ body[data-lab-detached] #toolbar .run { display: none; }         /* a run is sta
 @media (max-width: 900px) { .ps-window { grid-template-columns: 46px minmax(0, 1fr); } .ps-item > span, .ps-group, .ps-legend, #ps-what { display: none; } .ps-head > b { flex: 1; } #ps-library { grid-template: auto minmax(0, 1fr) minmax(0, 45%) / minmax(0, 1fr); } #ps-detail { border-left: 0; border-top: 1px solid var(--line); } }
 
 /* -- partforms.js: the specialised editors ------------------------------------------------------------------------------ */
+#ws-performance [hidden] { display: none !important; }
 .pf-body { flex: 1; min-height: 0; overflow: auto; }
 .be-edit.pf-edit { grid-template-columns: 300px minmax(0, 1fr) 270px; grid-template-rows: minmax(0, 1fr); }
 .pf-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
@@ -1006,3 +1007,36 @@ input.pn-colour { flex: none; width: 26px; min-width: 0; height: 22px; padding: 
 .mt-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px; border: 1px solid var(--line); border-radius: 4px; } .mt-form label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); } .mt-form input { width: 130px; } .mt-form label:nth-of-type(2) input { width: 230px; }
 .mt-wrong { color: var(--err); } .mt-group summary { cursor: pointer; } .mt-group table { margin: 2px 0 4px 14px; }
 .runs-where { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .runs-where button.same { opacity: .6; } .runs-where i { display: inline-block; height: 4px; margin-left: 6px; background: #ff9f43; vertical-align: middle; font-style: normal; }
+
+/* Performance: the heat map of the firmware (performance.js) */
+#ws-performance { --heat-0: #33261d; --heat-1: #6b3a17; --heat-2: #a9540f; --heat-3: #e76f24; --heat-4: #ffb27d; --cold: #22262b; --cold-line: #3a4048; }
+:root[data-theme=light] #ws-performance { --heat-0: #fbe6d8; --heat-1: #f6bb95; --heat-2: #ef8a4c; --heat-3: #cc5a12; --heat-4: #8a3605; --cold: #e4e7ea; --cold-line: #c3c9d0; }
+.pf-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 38%); }
+.pf-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 6px 8px; gap: 6px; }
+.pf-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
+.pf-stats { display: flex; flex-wrap: wrap; gap: 4px 22px; } .pf-stats:empty { display: none; }
+.pf-stats div { display: grid; } .pf-stats b { font-size: 16px; font-weight: 600; } .pf-stats span { color: var(--muted); font-size: 11px; }
+.pf-path { display: flex; align-items: center; gap: 4px; min-height: 22px; color: var(--muted); }
+.pf-map { position: relative; flex: 1; min-height: 120px; } #pf-map { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pf-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--muted); font-size: 11px; }
+.pf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.pf-ramp { width: 160px; height: 10px; background: linear-gradient(90deg, var(--heat-0), var(--heat-1), var(--heat-2), var(--heat-3), var(--heat-4)); }
+.pf-cold { width: 14px; height: 10px; background: var(--cold); border: 1px dashed var(--cold-line); }
+.pf-load { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; height: 56px; flex: none; } #pf-load { width: 100%; height: 56px; }
+.pf-detail { flex: 0 1 60%; min-height: 0; overflow: auto; padding: 8px; border-bottom: 1px solid var(--line); } .pf-detail[hidden] { display: none; }
+.pf-detail h2 { font: 600 13px var(--mono); margin: 0; overflow-wrap: anywhere; } .pf-detail header { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
+.pf-detail h3 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 10px 0 3px; } .pf-detail p { margin: 3px 0; color: var(--text-soft); }
+.pf-links { display: flex; flex-wrap: wrap; gap: 4px; } .pf-links button { font: 11px var(--mono); }
+.pf-code { font: 11px/1.5 var(--mono); max-height: 380px; overflow: auto; border: 1px solid var(--line); background: var(--bg); }
+.pf-code div { display: grid; grid-template-columns: 40px 64px max-content; white-space: pre; border-left: 5px solid transparent; }
+.pf-code div > :first-child { color: var(--muted); text-align: right; } .pf-code div > :nth-child(2) { color: var(--text-soft); text-align: right; padding-right: 10px; }
+.pf-code .off { color: var(--muted); } .pf-code .here { background: var(--panel2); }
+.pf-table { flex: 1 1 40%; min-height: 120px; overflow: auto; } .pf-table table { width: 100%; table-layout: fixed; } .pf-table th { width: 12%; } .pf-table th:nth-child(1) { width: 29%; } .pf-table th:nth-child(2) { width: 16%; } .pf-table th:nth-child(3) { width: 20%; } .pf-table th:nth-child(6) { width: 11%; }
+.pf-table :is(td, th) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 6px 3px 8px; }
+.pf-table th { position: sticky; top: 0; background: var(--panel2); } .pf-table th button { border: 0; background: none; padding: 0; color: inherit; }
+.pf-table tbody tr { cursor: pointer; } .pf-table tr.on td { background: var(--panel2); }
+.pf-table :is(td, th):nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; } .pf-table :is(td, th):nth-child(2) { text-align: left; }
+.pf-table td i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border: 1px solid var(--line); }
+.pf-tip { position: fixed; z-index: 40; pointer-events: none; max-width: 340px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px #0006; }
+.pf-tip[hidden] { display: none; } .pf-tip b { display: block; font-family: var(--mono); overflow-wrap: anywhere; } .pf-tip span { display: block; color: var(--text-soft); overflow-wrap: anywhere; }
+@media (max-width: 900px) { .pf-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(340px, 60%) minmax(0, 1fr); } }

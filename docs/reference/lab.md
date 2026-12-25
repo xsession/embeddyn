@@ -85,6 +85,7 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 | **LEDs** | a controller for addressable LED chains (WS2812, SK6812, APA102, SK9822): effects, palettes, segments, presets and playlists, live on the project's chains, the firmware's frames, export as an Arduino sketch. See [LEDs workspace](#leds-workspace) |
 | **Control** | design a controller for a plant (a template, a transfer function, a state space, a [motor](#motors) or one of your actuators): PID with IMC tuning, LQR, LQI, pole placement and a Kalman estimator; step response, margins and poles; code in Rust, TypeScript or C. See [Control workspace](#control-workspace) |
 | **Bench** | the test bench (`externals/pyontrust`): measurements of the real board, put beside the emulated runs. See [Bench workspace](#bench-workspace) |
+| **Performance** | the firmware as a heat map: folders, files and functions, coloured by the instructions that the emulated core executed in them; code that never ran, who enters whom, counts for every source line, the load over time. See [Performance](../lab/performance.md) |
 | **Logs** | session logs filtered by session, level, source and text; live reading, the first error, [why a Cortex-M crashed](#logs-workspace); CSV export |
 | **Settings** | [Lab settings](#settings) (saving locations, new projects, running, tools), "Local only", the Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 

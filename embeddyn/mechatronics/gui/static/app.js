@@ -264,12 +264,14 @@ function renderStatus() {
 }
 
 let loggedLines = 0;
-async function run() {
+/** ``options.measure``: count what the firmware executes, for the Performance workspace. */
+async function run(options) {
   if (!state.graph) return;
   emit('stop-replay');
   try {
     if (!(await validate(true)) || !(await designGate())) return;
-    const body = { graph: state.graph, mock: $('opt-mock').checked, realtime: $('opt-realtime').checked, speed: Number($('opt-speed').value) || 1 };
+    const body = { graph: state.graph, mock: $('opt-mock').checked, realtime: $('opt-realtime').checked, speed: Number($('opt-speed').value) || 1,
+      measure: options?.measure === true || localStorage.getItem('embeddynLabMeasureRuns') === '1' };
     const info = await api('run', body);
     data.reset(info.names || [], info.units || {});
     loggedLines = 0;
@@ -421,6 +423,7 @@ function bind() {
   $('btn-validate').onclick = () => { showDock('drc'); designCheck(); };
   on('show-dock', showDock);
   $('btn-run').onclick = run;
+  if (!secondary) on('run-request', (options) => { if (!$('btn-run').disabled) run(options); });
   $('btn-pause').onclick = () => control(state.session?.status === 'paused' ? 'resume' : 'pause');
   $('btn-stop').onclick = () => control('stop');
   $('opt-speed').onchange = () => control('speed', { value: Number($('opt-speed').value) || 1, realtime: $('opt-realtime').checked });

@@ -20,6 +20,7 @@ Both open the Lab at `http://127.0.0.1:8710`.
 | draw a system, run it, measure it, compare runs | [Design](design.md) | Alt+1 |
 | plot what a running firmware sends, read and write its variables | [Monitor](monitor.md) | Alt+2 |
 | design a filter, a match or an amplifier; analyse an antenna or a noise spectrum | [RF / EMC](rf.md) | Alt+3 |
+| see which code of the firmware runs, how often, and what never runs | [Performance](performance.md) | |
 | look inside a firmware image without its source | [Firmware RE](firmware.md) | Alt+4 |
 | start and stop Renode, OpenOCD or native sessions | [Emulation](emulation.md) | Alt+5 |
 | find a sensor, display, actuator or programming target | [Catalog](catalog.md) | Alt+6 |
@@ -42,7 +43,7 @@ Both open the Lab at `http://127.0.0.1:8710`.
 ## Finding your way
 
 The bar orders the tabs by the kind of work, with a small caption above each group: **PROJ** (Design, Catalog,
-Builder), **FW** (Pins, States, UI, LEDs, Control, Firmware RE), **RUN** (Emulation, Monitor, Debug probe, Logs),
+Builder), **FW** (Pins, States, UI, LEDs, Control, Firmware RE), **RUN** (Emulation, Monitor, Performance, Debug probe, Logs),
 **FPGA** (HDL, FPGA loader), **HW** (Harness, Mechanical, RF / EMC) and **TEST** (Bench, SDR).
 
 | I want to… | Do this |
@@ -134,7 +135,7 @@ the hardware, and the Lab guards both:
 ## Two kinds of tab
 
 **Native tabs** are part of the Lab itself: Design, Monitor, RF / EMC, Firmware RE, Emulation, Catalog, Builder,
-Logs, Settings, LEDs and Control. They need nothing beyond embeddyn.
+Performance, Logs, Settings, LEDs and Control. They need nothing beyond embeddyn.
 
 **Tool tabs** show a program of its own, kept in its own repository and fetched as a submodule under `externals/`:
 Pins, HDL, Harness, Mechanical, States, UI, Debug probe, FPGA loader and Bench. The Lab starts the tool, shows it in a
