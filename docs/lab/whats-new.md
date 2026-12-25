@@ -13,6 +13,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Boards that talk** | serial and CAN links between emulated boards | [Design](design.md) |
 | **Cables** | between boards, over moving joints, and laid by hand | [Harness](harness.md) |
 | **Senses** | camera, ToF camera, lidar, microphone | [A camera, a lidar, a microphone](builder.md#a-camera-a-lidar-a-microphone) |
+| **Loads for field studies** | a run as the loads of a heat or flow study; a CT scan and its anode, there and back | [Guide](../guides/mechanical-multiphysics.md#loads-from-a-run) |
 | **Performance** tab | which code runs, how often, and when | [Performance](performance.md) |
 | **SDR** tab | the radio spectrum with a HackRF One | [SDR](sdr.md) |
 

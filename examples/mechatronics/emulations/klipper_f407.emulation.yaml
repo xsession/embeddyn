@@ -18,10 +18,10 @@ signals:
 - {name: b, what: variable_out, address: 0x5F100004, format: int32, scale: 0.0125, unit: mm}
 - {name: z, what: variable_out, address: 0x5F100008, format: int32, scale: 0.0025, unit: mm}
 - {name: feed, what: variable_out, address: 0x5F10000C, format: int32, scale: 0.0014175, unit: mm}  # of filament
-- {name: hotend_heater, what: digital_out, pin: gpioPortE.8}
-- {name: bed_heater, what: digital_out, pin: gpioPortE.9}
-- {name: hotend_fan, what: digital_out, pin: gpioPortE.10}
-- {name: part_fan, what: digital_out, pin: gpioPortE.11}
+- {name: hotend_heater, what: pwm_duty, pin: gpioPortE.8}                      # the part of each step that it was on, 0 … 1
+- {name: bed_heater, what: pwm_duty, pin: gpioPortE.9}
+- {name: hotend_fan, what: pwm_duty, pin: gpioPortE.10}
+- {name: part_fan, what: pwm_duty, pin: gpioPortE.11}
 - {name: ready, what: variable_out, address: 0x5F300004, format: uint32}                           # 1 is ready, 2 has stopped
 uarts:
 - {name: console, peripheral: klippy}

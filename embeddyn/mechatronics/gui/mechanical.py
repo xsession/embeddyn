@@ -17,7 +17,7 @@ designs of the mechanical side in one folder and
   and materials: what an FEM, EM or RF solver meshes from).
 
 Where it comes from: ``$SOLIDCRAFT_HOME``, else the ``externals/solidcraft`` submodule of this checkout, built
-with ``cargo build --release -p solidcraft -p solidcraft-cli`` (and ``companion/cfd-solvers-rs`` for the solver).
+with ``cargo build --release -p solidcraft -p solidcraft-cli`` (and ``BUILD_SOLVER`` for the solver).
 Single files can be named instead: ``$SOLIDCRAFT_APP``, ``$SOLIDCRAFT_CLI``, ``$SOLIDCRAFT_CFD_SOLVE``. The designs:
 ``$EMBEDDYN_MECHANICAL_HOME``, else ``~/.local/share/embeddyn/mechanical``.
 """
@@ -39,7 +39,9 @@ from .pins import _free_port
 
 BUILD = "cargo build --release -p solidcraft -p solidcraft-cli"
 PACKAGES = {"app": "solidcraft", "cli": "solidcraft-cli"}
-BUILD_SOLVER = "cd companion/cfd-solvers-rs && cargo build --release --locked --target-dir target"
+# The solver with its flow on the graphics card, on all processor cores. It has a folder of its own, because SolidCraft's own start
+# script builds one without the card into target; the manifest is named from outside, so that cargo takes its own copy of the crates.
+BUILD_SOLVER = "cargo build --release --locked --features gpu,parallel --manifest-path companion/cfd-solvers-rs/Cargo.toml --target-dir target-gpu"
 DESIGN_SUFFIXES = (".sc", ".solidcraft", ".step", ".stp")
 MESH_FORMATS = ("step", "stl", "obj", "3mf", "glb", "urdf")            # what `run --out` writes, by extension
 COMMAND_FORMATS = {"sdf": "file.export_sdf", "mjcf": "file.export_mjcf"}  # what an engine command writes
@@ -77,8 +79,11 @@ def cli() -> str | None:
 
 
 def solver() -> str | None:
-    return _program("SOLIDCRAFT_CFD_SOLVE", "cfd-solve",
-                    Path("companion") / "cfd-solvers-rs" / "target" / "release" / f"cfd-solve{EXE}")
+    path = home()
+    own = Path("target-gpu") / "release" / f"cfd-solve{EXE}"
+    if path is None or not (path / own).is_file():
+        own = Path("companion") / "cfd-solvers-rs" / "target" / "release" / f"cfd-solve{EXE}"
+    return _program("SOLIDCRAFT_CFD_SOLVE", "cfd-solve", own)
 
 
 def data_dir() -> Path:

@@ -295,22 +295,24 @@ def ct_protocol() -> dict[str, Any]:
 
 def ct_tube() -> dict[str, Any]:
     return {"kind": "thermal", "name": "X-ray tube", "description": "The anode gives its heat off by radiation to the housing; oil carries it to the cooler.", "ambient": 24,
-            "values": _v(("anode", 350, "J/K"), ("glow_area", 0.06, "m^2"), ("emissivity", 0.8, ""), ("oil", 0.2, "kg/s")),
+            "values": _v(("anode", 350, "J/K"), ("glow_area", 0.06, "m^2"), ("emissivity", 0.8, ""), ("bearing", 5, "K/W"), ("oil", 0.2, "kg/s")),
             "bodies": [{"name": "anode", "capacity": "anode", "heat": True, "output": True, "alarm": 1300}, {"name": "housing", "capacity": 12000, "output": True, "alarm": 75}, {"name": "cooler", "capacity": 6000, "output": True}],
-            "paths": [{"a": "anode", "b": "housing", "kind": "radiation", "area": "glow_area", "emissivity": "emissivity"}, {"a": "anode", "b": "housing", "resistance": 5},
+            "paths": [{"a": "anode", "b": "housing", "kind": "radiation", "area": "glow_area", "emissivity": "emissivity"}, {"a": "anode", "b": "housing", "resistance": "bearing"},
                       {"a": "housing", "b": "cooler", "kind": "flow", "rate": "oil", "specific": 1900, "pin": "pump"}, {"a": "cooler", "b": "housing", "kind": "flow", "rate": "oil", "specific": 1900, "pin": "pump"},
                       {"a": "cooler", "b": "surroundings", "kind": "convection", "area": 4, "film": 45}], "test": {"inputs": {"anode_heat": 30000, "pump": 1}, "duration": 30}}
 
 
 def ct() -> dict[str, Any]:
-    tube = {"kind": "system", "name": "X-ray source", "description": "The tube, and beside it the one that stands for the measurements.", "values": _v(("worn", 0.6, "")),
-            "members": [{"name": "model", "doc": ct_tube()}, {"name": "real", "doc": {**ct_tube(), "name": "X-ray tube, as measured"}, "set": {"emissivity": "0.8*worn"}}, {"name": "twin", "part": "twin_monitor", "set": {"tolerance": 10, "window": 2}}],
+    tube_values = (("anode", 350, "J/K"), ("glow_area", 0.06, "m^2"), ("bearing", 5, "K/W"))              # fieldlink.py finds these from an anode's data
+    tube_set = {name: name for name, _, _ in tube_values}
+    tube = {"kind": "system", "name": "X-ray source", "description": "The tube, and beside it the one that stands for the measurements.", "values": _v(("worn", 0.6, ""), *tube_values),
+            "members": [{"name": "model", "doc": ct_tube(), "set": tube_set}, {"name": "real", "doc": {**ct_tube(), "name": "X-ray tube, as measured"}, "set": {**tube_set, "emissivity": "0.8*worn"}}, {"name": "twin", "part": "twin_monitor", "set": {"tolerance": 10, "window": 2}}],
             "wires": [{"a": "real.anode_temp", "b": "twin.measured"}, {"a": "model.anode_temp", "b": "twin.model"}],
             "pins": [{"name": "power", "to": "model.anode_heat"}, {"name": "real_power", "to": "real.anode_heat"}, {"name": "pump", "to": "model.pump"}, {"name": "real_pump", "to": "real.pump"}, {"name": "anode", "to": "model.anode_temp"},
                      {"name": "match", "to": "twin.match"}, {"name": "alarm", "to": "twin.alarm"}, {"name": "drift", "to": "twin.offset"}]}
     return {"kind": "system", "name": "CT scanner twin", "description": "A CT as a digital twin: gantry, table, scan protocol and the heat of the X-ray tube, with a second tube that stands for the measured one until a CSV replay takes its place.",
-            "values": _v(("rotation", 0.5, "s"), ("milliamp", 250, "mA"), ("patient", 90, "kg")),
-            "members": [{"name": "protocol", "doc": ct_protocol(), "set": {"rotation": "rotation", "milliamp": "milliamp"}}, {"name": "gantry", "doc": ct_mechanics(), "set": {"patient": "patient"}}, {"name": "source", "doc": tube},
+            "values": _v(("rotation", 0.5, "s"), ("milliamp", 250, "mA"), ("patient", 90, "kg"), *tube_values),
+            "members": [{"name": "protocol", "doc": ct_protocol(), "set": {"rotation": "rotation", "milliamp": "milliamp"}}, {"name": "gantry", "doc": ct_mechanics(), "set": {"patient": "patient"}}, {"name": "source", "doc": tube, "set": tube_set},
                         {"name": "pump", "part": "slider", "set": {"minimum": 0, "maximum": 1, "value": 1}}, {"name": "motion", "part": "oscilloscope"}, {"name": "twin", "part": "oscilloscope"}],
             "wires": [{"a": "protocol.*", "b": "gantry.*_target"}, {"a": "protocol.tube_power", "b": "source.power"}, {"a": "protocol.tube_power", "b": "source.real_power"}, {"a": "pump.value", "b": "source.pump"}, {"a": "pump.value", "b": "source.real_pump"},
                       {"a": "gantry.ring_speed", "b": "motion.A"}, {"a": "gantry.table_position", "b": "motion.B"}, {"a": "gantry.lift_position", "b": "motion.C"}, {"a": "protocol.beam", "b": "motion.D"},

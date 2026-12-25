@@ -60,7 +60,7 @@ flowchart LR
   J[G-code] --> H[Klipper's host program<br/>on simulated time]
   H <-- "serial line" --> F[Klipper on an STM32F407<br/>in Renode]
   F -- "step pulses: A, B, z, filament" --> M[CoreXY, bed<br/>MuJoCo]
-  F -- heaters --> T[Hotend and bed<br/>thermal model]
+  F -- "heaters, fans" --> T[Hotend and bed<br/>thermal model]
   T -- "2 temperatures" --> F
   M -- "ends of the axes" --> F
   M --> P[The printed part]
@@ -79,8 +79,9 @@ flowchart LR
 - **The motors** are position drives with the force of the motor. They follow the steps and give way under load, but do not lose steps.
 - **The drivers** (TMC2209) are plain step and direction, at 16 microsteps instead of 32. The original feels the end of x and y by
   the stall of the motor; here the place of the head says so.
-- **Warming up is shortened.** `quick` and `bed_quick` make it 8 and 25 times as fast. Set both to 1 for the true time, and tune
-  the heaters again.
+- **Warming up is shortened.** `quick` and `bed_quick` make it 8 and 25 times as fast. Set both to 1 for the true time: then the
+  heating alone takes minutes. The heaters hold their temperature at both, without tuning.
+- **What the fans take** from the hotend is estimated (40 K/W by the part's fan, 60 K/W by the hotend's), not measured.
 - **The cable routes** were laid by embeddyn after the wiring documents, because the CAD shows none.
 - **Plastic does not flow, sag or stick.** A print that works here may still come off a real bed.
 - **The panel at the back** is drawn see-through, to show the electronics.

@@ -387,6 +387,60 @@ def runs_export(
     typer.echo(str(export_telemetry_csv(source, output.resolve())))
 
 
+@mechatronics_app.command("loadcase")
+def loadcase_make(
+    run: str = typer.Argument(..., help="A run of the Lab (latest, its name or id), or a telemetry file (.parquet, .jsonl, .csv)."),
+    mapping: Path = typer.Argument(..., exists=True, dir_okay=False, help="Which signal acts on what (.yaml), see embeddyn/mechatronics/loadcase.py."),
+    out: Path = typer.Argument(..., help="The load case to write (.json, its rows beside it as .csv)."),
+    design: Optional[Path] = typer.Option(None, "--design", exists=True, dir_okay=False, help="The model it is for: a change of it changes the hash."),
+) -> None:
+    """Turn a run into the loads of a field study: energy, mean, rms, extremes or pulses for each stretch of time."""
+    from . import loadcase
+    try:
+        case = loadcase.make(loadcase.read_run(run), yaml.safe_load(mapping.read_text(encoding="utf-8")) or {}, design)
+        made = loadcase.write(case, out)
+    except (ValueError, LookupError, OSError, RuntimeError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    for load in case["loads"]:
+        typer.echo(f"{load['signal']}: {load['statistic']} {load['total']:.6g}" + (f", {len(load['pulses'])} pulses" if "pulses" in load else ""))
+    typer.echo(f"{made}  {len(case['table']['start_s'])} windows, hash {case['hash'][:16]}")
+
+
+@mechatronics_app.command("anode-heat")
+def anode_heat(
+    run: str = typer.Argument(..., help="A run of a CT scan: latest, its name or id in the Lab, a telemetry file, or a load case (.json)."),
+    design: str = typer.Argument(..., help="The SolidCraft design to write the two studies into."),
+    kilovolt: float = typer.Option(120.0, "--kv", help="The tube's voltage [kV]."),
+    signal: str = typer.Option("tube_power", "--signal", help="The tube's electric power in the run [W]."),
+    tube: Optional[Path] = typer.Option(None, "--tube", exists=True, dir_okay=False, help="The data of your tube (.yaml): anode, focal_spot_m, housing, ambient_c."),
+    replace: bool = typer.Option(False, "--replace", help="Write over a design of this name."),
+    as_json: bool = typer.Option(False, "--json", help="Print everything as JSON."),
+) -> None:
+    """Solve the heat of a scan in the X-ray tube's anode with SolidCraft, and find the values of the Lab's tube from it."""
+    from . import loadcase
+    from .gui import fieldlink
+    from .gui.mechanical import Mechanical
+    try:
+        case = (loadcase.read(Path(run)) if run.endswith(".json") else
+                loadcase.make(loadcase.read_run(run), {"loads": [{"signal": signal, "statistic": "pulses", "quantity": "electron_power_w"}]}))
+        found = fieldlink.anode_circle(Mechanical(), case, design, kilovolt, fieldlink.read_tube(tube), replace)
+    except (ValueError, LookupError, OSError, RuntimeError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    if as_json:
+        typer.echo(json.dumps(found, indent=2))
+        return
+    scan, error = found["scan"], found["error"]
+    typer.echo(f"{len(found['exposures'])} exposures, {found['electric_energy_j'] / 1000:.2f} kJ of electrons")
+    typer.echo(f"hottest: focal spot {scan['hottest_focal_c']:.0f} degC, anode {scan['hottest_anode_c']:.0f} degC, housing {scan['hottest_housing_c']:.1f} degC")
+    for passed in scan["passed"]:
+        typer.echo(f"! {passed['limit']} passed its limit at {passed['at_s']:.2f} s")
+    typer.echo("the Lab's tube: " + ", ".join(f"{k}={v:g}" for k, v in found["values"].items())
+               + f"  (at most {100 * max(e['worst'] for e in error.values()):.1f} % of the rise from the studies)")
+    typer.echo('use them: embeddyn mechatronics machine new "CT scanner twin" ct.yaml ' + " ".join(f"--set {k}={v:g}" for k, v in found["values"].items()))
+
+
 @mechatronics_app.command("artifacts-verify")
 def artifacts_verify(
     root: Path = typer.Option(Path(".embeddyn/artifacts"), "--root"),
@@ -1320,6 +1374,7 @@ def machine_new(
             if found["errors"]:
                 raise ValueError("; ".join(found["errors"]))
             base = re.sub(r"[^a-z0-9]+", "_", str(doc.get("name") or "machine").lower()).strip("_") or "machine"
+            base = f"machine_{base}" if base[0].isdigit() else base          # a name such as 3-D printer
             taken, k = {p["id"] for p in partkinds.library_parts()}, 1
             while f"user_{base}{k if k > 1 else ''}" in taken:                # a machine you saved stays as it is
                 k += 1

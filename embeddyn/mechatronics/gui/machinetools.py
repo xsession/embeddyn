@@ -145,9 +145,10 @@ def printer_mechanics() -> dict[str, Any]:
 
 
 def printer_heat() -> dict[str, Any]:
-    return {"kind": "thermal", "name": "Hotend and bed", "description": "A 40 W heater in the hotend and 60 W under the bed. They warm up faster than they do: quick times the hotend, bed_quick times the bed.", "ambient": 25,
+    return {"kind": "thermal", "name": "Hotend and bed", "description": "A 40 W heater in the hotend and 60 W under the bed. The two fans of the head take heat from the hotend while they turn. They warm up faster than they do: quick times the hotend, bed_quick times the bed; 1 is the true time.", "ambient": 25,
             "values": _v(("quick", 8, ""), ("bed_quick", 25, "")), "bodies": [{"name": "hotend", "capacity": "14/quick", "heat": True, "output": True, "alarm": 300}, {"name": "plate", "capacity": "190/bed_quick", "heat": True, "output": True, "alarm": 130}],
-            "paths": [{"a": "hotend", "b": "surroundings", "resistance": 12}, {"a": "plate", "b": "surroundings", "resistance": 2.2}], "test": {"inputs": {"hotend_heat": 20, "plate_heat": 30}, "duration": 60}}
+            # what the fans add at full speed is estimated, not measured: 40 K/W by the one on the part, 60 K/W through the heat break by the one on the hotend
+            "paths": [{"a": "hotend", "b": "surroundings", "resistance": 12}, {"a": "hotend", "b": "surroundings", "resistance": 40, "pin": "part_fan"}, {"a": "hotend", "b": "surroundings", "resistance": 60, "pin": "hotend_fan"}, {"a": "plate", "b": "surroundings", "resistance": 2.2}], "test": {"inputs": {"hotend_heat": 20, "plate_heat": 30}, "duration": 60}}
 
 
 def printer() -> dict[str, Any]:
@@ -163,7 +164,7 @@ def printer() -> dict[str, Any]:
              ("machine.head_position", "wiring.head"), ("machine.bridge_position", "wiring.bridge"), ("machine.bed_position", "wiring.bed"), ("heat.hotend_temp", "wiring.hotend"), ("heat.plate_temp", "wiring.plate"),
              ("wiring.x_end", "controller.x_end"), ("wiring.y_end", "controller.y_end"), ("wiring.z_end", "controller.z_end"), ("wiring.hotend_level", "controller.hotend_level"), ("wiring.bed_level", "controller.bed_level"),
              ("wiring.head_target", "machine.head_target"), ("wiring.bridge_target", "machine.bridge_target"), ("wiring.bed_target", "machine.bed_target"), ("wiring.hotend_heat", "heat.hotend_heat"), ("wiring.plate_heat", "heat.plate_heat"),
-             ("controller.feed", "machine.part_feed"), ("machine.uart:part", "part.A"), ("controller.uart:console", "says.A"), ("wiring.place_x", "motion.A"), ("wiring.place_y", "motion.B"), ("wiring.place_z", "motion.C"), ("controller.feed", "motion.D"),
+             ("controller.part_fan", "heat.part_fan"), ("controller.hotend_fan", "heat.hotend_fan"), ("controller.feed", "machine.part_feed"), ("machine.uart:part", "part.A"), ("controller.uart:console", "says.A"), ("wiring.place_x", "motion.A"), ("wiring.place_y", "motion.B"), ("wiring.place_z", "motion.C"), ("controller.feed", "motion.D"),
              ("heat.hotend_temp", "warm.A"), ("heat.plate_temp", "warm.B"), ("machine.hotend_power_left", "cables.A"), ("machine.extruder_motor_left", "cables.B"), ("machine.bed_power_left", "cables.C"))
     return {"kind": "system", "name": "3-D printer with Klipper", "description": "The Voron V0.2, an open-source CoreXY printer, run by Klipper: its firmware on an emulated STM32F407 and its host program beside it, both in simulated time. "
             "It homes, warms up (quick and bed_quick times as fast as the real one) and prints a small tag. The serial monitor is Klipper's console.",

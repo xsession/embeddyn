@@ -627,7 +627,7 @@ launch): `POST /api/mechanical/request` with `{method, params}`, for example `do
 | Variable | Default |
 |---|---|
 | `SOLIDCRAFT_HOME` | `externals/solidcraft` of this checkout, built there |
-| `SOLIDCRAFT_APP`, `SOLIDCRAFT_CLI`, `SOLIDCRAFT_CFD_SOLVE` | the programs in that tree's `target/release` (the solver in `companion/cfd-solvers-rs/target/release`), else from the path |
+| `SOLIDCRAFT_APP`, `SOLIDCRAFT_CLI`, `SOLIDCRAFT_CFD_SOLVE` | the programs in that tree's `target/release` (the solver in `target-gpu/release`, else in `companion/cfd-solvers-rs/target/release`), else from the path |
 | `SOLIDCRAFT_WEB` | the browser edition the Lab builds in `build/tools/solidcraft-web/site` |
 | `EMBEDDYN_MECHANICAL_HOME` | `~/.local/share/embeddyn/mechanical` (the designs and their exports) |
 
@@ -635,7 +635,7 @@ The Lab builds what is missing by itself: the native programs, then the browser 
 latter needs `wasm-bindgen` in the version of SolidCraft's `Cargo.lock`; when it is not on the path, its release (12 MB,
 from its GitHub page) is fetched once into the Lab's own tool folder and checked against its SHA-256. By hand, the native
 part is built in its folder with Rust 1.95 or newer: `cargo build --release -p solidcraft -p solidcraft-cli`, and
-for the solver `cd companion/cfd-solvers-rs && cargo build --release --locked --target-dir target`. The submodule
+the solver as in [The solver on the graphics card](../guides/mechanical-multiphysics.md#the-solver-on-the-graphics-card). The submodule
 is large (about 20,000 files); a checkout elsewhere works as well when `SOLIDCRAFT_HOME` names it.
 
 The API: `GET /api/mechanical` (status and designs), `GET /api/mechanical/preview?name=`, and `POST
