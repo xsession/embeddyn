@@ -144,7 +144,10 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
     plug_components: list[dict[str, Any]] = []
     wire_parts: dict[str, dict[str, Any]] = {}              # plug component -> {part, length_mm, gauge_awg, size_mm2}
     loads: dict[tuple[str, str], dict[str, float]] = {}     # (plug component, pin) -> {current_a, voltage_v, fuse_a}
+    cabled = {(end["node"], end["connector"]) for cable in cables for end in cable["ends"]}
     for connector in partsbom.board_connectors(graph):
+        if connector.get("fitted") and (connector["node"], connector["id"]) not in cabled:
+            continue                                       # a bought board's connector that nothing plugs into
         pick = connector["pick"]
         header = parts.get(connector["mpn"]) or {}
         mate = str(pick.get("mate") or (header.get("mates") or [""])[0] or "")
@@ -257,14 +260,14 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
     for cable in cables:
         a, b = cable["ends"]
         for index, conductor in enumerate(cable["conductors"]):
-            ends = [{"component": place(end), "pin": _name(end["pins"][role], "1") if end["connector"] else "link." + _name(f"{end['port']}_{role}", "p")}
-                    for end, role in ((a, conductor["from"]), (b, conductor["to"]))]
+            ends = [{"component": place(end), "pin": _name(conductor["pins"][side] if conductor.get("pins") else end["pins"][role], "1") if end["connector"] else "link." + _name(f"{end['port']}_{role}", "p")}
+                    for side, (end, role) in enumerate(((a, conductor["from"]), (b, conductor["to"])))]
             name = conductor["from"] if conductor["from"] == conductor["to"] else f"{conductor['from']}-{conductor['to']}"
             sender = a if conductor["from"] == "TX" else b
-            item = {"id": f"{cable['tag']}_{index + 1}", "from": ends[0], "to": ends[1], "label": f"{cable['tag']} {name}", "bundle": cable["tag"], "key": cable["key"],
+            item = {"id": f"{cable['tag']}_{index + 1}", "from": ends[0], "to": ends[1], "label": f"{cable['tag']} {name}" + (f" ({conductor['pins'][0]})" if conductor.get("pins") else ""), "bundle": cable["tag"], "key": cable["key"],
                     "signal": "GND" if name == "GND" else f"{cable['topic']} {name}" if cable["kind"] != "serial" else f"{sender['node']} {sender['port']} TX",
                     "links": [partsbom.link("Schematic", ws="design", node=a["node"], project=project)]}
-            one = boardcables.core(cable["cable"], index, cable["tag"])
+            one = boardcables.core(cable["cable"], int(conductor["pins"][0]) - 1 if conductor.get("pins") else index, cable["tag"])       # a flat cable: wire 3 is on pin 3
             if one:
                 item["cable"] = one
             lengths = [float(cable["pick"].get("length_mm") or 0), *(float((wire_parts.get(end["component"]) or {}).get("length_mm") or 0) for end in ends)]
@@ -272,9 +275,12 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
             if length:
                 item["length_mm"] = length
             wires.append(item)
+    wired = {wire[end]["component"] for wire in wires for end in ("from", "to")}
+    seated = {f"{p['source']['node']}/{p['source']['connector']}": p["id"] for p in plug_components if p["id"] in wired}
+    bodies = boardcables.bodies(graph, cables, place, seated) if cables or seated else []
     return {"name": str(graph.get("name") or "untitled"), "source": "embeddyn Lab",
             "description": str(graph.get("description") or "From the embeddyn Lab schematic."),
-            "components": components, "wires": wires, **({"bodies": boardcables.bodies(graph, cables, place)} if cables else {})}
+            "components": components, "wires": wires, **({"bodies": bodies} if bodies else {})}
 
 
 def _tell_apart(components: list[dict[str, Any]], longest: int = 24) -> None:

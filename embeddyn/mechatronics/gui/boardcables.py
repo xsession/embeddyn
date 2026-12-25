@@ -96,6 +96,18 @@ def _on_connector(end: dict[str, Any], roles: list[str], connectors: list[dict[s
     return {}
 
 
+def ribbon_ways(connector: dict[str, Any] | None) -> int:
+    """How many wires the flat cable of a box header for IDC sockets has (Würth WR-BHD of RouteCore's catalogue), else 0."""
+    match = re.match(r"^6120(\d\d)21621$", str((connector or {}).get("mpn") or ""))
+    return int(match[1]) if match else 0
+
+
+def _through(a: dict[str, Any] | None, b: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The wires of a flat cable that are used: it joins pin 1 to pin 1 and so on, ground and supply too."""
+    there = {str(p["pin"]): str(p["signal"]) for p in (b or {}).get("pins") or []}
+    return [{"from": str(p["signal"]), "to": there[str(p["pin"])], "pins": [str(p["pin"])] * 2} for p in (a or {}).get("pins") or [] if p["signal"] and there.get(str(p["pin"]))]
+
+
 def usable(cable: dict[str, Any]) -> list[dict[str, Any]]:
     """The cores a signal may use: not the green-yellow earth."""
     return [c for c in (cable.get("definition") or {}).get("cores") or [] if str(c.get("label") or "").strip().upper() != "PE"]
@@ -145,11 +157,21 @@ def cables(graph: dict[str, Any], library: list[dict[str, Any]] | None = None) -
             fitting = types_for(kind, library or [])
             wanted = str(pick.get("type") or "")
             cable = next((c for c in fitting if c["id"] == wanted), None)
-            if not wanted and kind == "can" and fitting and abs(float(fitting[0]["definition"].get("impedanceOhm") or 0) - 120) <= 12:
+            headers = [next((c for c in connectors if p and c["node"] == e["node"] and c["id"] == p["connector"]), None) for e, p in ((a, at), (b, to))]
+            ways = ribbon_ways(headers[0]) if ribbon_ways(headers[0]) == ribbon_ways(headers[1]) else 0
+            if ways:                                       # two box headers of a size: the flat cable that is made for them
+                flat = [c for c in fitting if (c.get("definition") or {}).get("kind") == "flat-ribbon" and len(usable(c)) == ways]
+                cable = flat[0] if flat and not wanted else cable
+            straight = _through(*headers) if ways and cable and cable["definition"].get("kind") == "flat-ribbon" else []
+            crossed = [role for role in roles if kind != "serial" and at and to and at["pins"][role] != to["pins"][role]]
+            if straight and (crossed or any(w["from"] != w["to"] for w in straight)):
+                notes = [*notes, f"A flat cable joins pin 1 to pin 1, but the two connectors have {' and '.join(crossed) or 'other signals'} on different pins: choose separate wires."]
+                straight = []
+            if not wanted and not cable and kind == "can" and fitting and abs(float(fitting[0]["definition"].get("impedanceOhm") or 0) - 120) <= 12:
                 cable = fitting[0]
             out.append({"key": key, "tag": f"C{len(out) + 1}", "kind": kind, "topic": line["topic"],
                         "ends": [{"node": e["node"], "port": e["port"], "connector": p.get("connector", ""), "pins": p.get("pins", {})} for e, p in ((a, at), (b, to))],
-                        "conductors": [{"from": x, "to": y} for x, y in pairs], "pick": pick, "type": cable["id"] if cable else "none", "cable": cable,
+                        "conductors": straight or [{"from": x, "to": y} for x, y in pairs], "pick": pick, "type": cable["id"] if cable else "none", "cable": cable,
                         "missing": wanted if wanted not in ("", "none") and library is not None and cable is None else "", "notes": notes})
     return out
 
@@ -182,24 +204,52 @@ def on_board(graph: dict[str, Any], carried: set[str]) -> tuple[set[str], set[tu
     return gone, ports
 
 
-def bodies(graph: dict[str, Any], cables: list[dict[str, Any]], component: Any) -> list[dict[str, Any]]:
-    """The cabled boards for RouteCore's 3-D bench, in the order the cables run: ``{id, name, width_mm, height_mm,
-    components, board}``. ``component(end)`` names the component a cable end is on. A board without a picture has no
-    known size: 80 x 60 mm, and its name says so."""
+def sockets(connectors: list[dict[str, Any]], panel: dict[str, Any] | None, width: float, height: float, plugs: dict[str, str]) -> list[dict[str, Any]]:
+    """A board's connectors for the bench: where each is, from its ``at``, or its shape in the board's picture; in a row at
+    the front edge (``assumed``) when nobody says. ``plugs``: connector -> the component plugged into it."""
+    out = []
+    for k, connector in enumerate(connectors):
+        shape = next((s for s in (panel or {}).get("shapes") or [] if connector.get("shape") and s.get("label") == connector["shape"] and "w" in s), None)
+        at = connector.get("at")
+        if isinstance(at, (list, tuple)) and len(at) == 2:
+            place: dict[str, Any] = {"x_mm": float(at[0]), "y_mm": float(at[1])}
+        elif shape:
+            place = {"x_mm": round(shape["x"] + shape["w"] / 2, 2), "y_mm": round(shape["y"] + shape["h"] / 2, 2), "drawn": True}
+        else:
+            place = {"x_mm": round(width * (k + 1) / (len(connectors) + 1), 2), "y_mm": height - 5, "assumed": True}
+        name = f"{connector['id']} {connector['label']}".strip() if connector["id"] not in connector["label"].split() else connector["label"]
+        out.append({"id": connector["id"], "name": name, "mpn": connector["mpn"], **place,
+                    **{key: connector[key] for key in ("faces", "turn") if connector.get(key)}, **({"plug": plugs[connector["key"]]} if connector["key"] in plugs else {})})
+    return out
+
+
+def bodies(graph: dict[str, Any], cables: list[dict[str, Any]], component: Any, plugs: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    """The cabled boards for RouteCore's 3-D bench, in the order the cables run, then those with something else plugged in:
+    ``{id, name, width_mm, height_mm, components, board, sockets}``. ``component(end)`` names the component a cable end is
+    on, ``plugs`` ("node/connector" -> component) the wired plugs. A board without a picture has no known size: 80 x 60 mm,
+    and its name says so."""
     from ..boardkit import solid
     nodes = {str(n["id"]): n for n in graph.get("nodes") or []}
     out: dict[str, dict[str, Any]] = {}
+    known = partsbom.board_connectors(graph)
+
+    def add(node: str) -> None:
+        if node in out:
+            return
+        board = partsbom._board_of(nodes[node])
+        panel = getattr(board, "panel", None)
+        width, height = solid.model(panel)["board"] if panel else (80, 60)
+        mine = sockets([c for c in known if c["node"] == node and c["mpn"]], panel, width, height, plugs or {})
+        out[node] = {"id": node, "name": f"{node} ({board.name})" if panel else f"{node} (size assumed)", "width_mm": width, "height_mm": height,
+                     "components": [s["plug"] for s in mine if s.get("plug")], **({"board": board.id} if panel else {}), **({"sockets": mine} if mine else {})}
     for cable in cables:
         for end in cable["ends"]:
-            if end["node"] not in out:
-                board = partsbom._board_of(nodes[end["node"]])
-                panel = getattr(board, "panel", None)
-                width, height = solid.model(panel)["board"] if panel else (80, 60)
-                out[end["node"]] = {"id": end["node"], "name": f"{end['node']} ({board.name})" if panel else f"{end['node']} (size assumed)",
-                                    "width_mm": width, "height_mm": height, "components": [], **({"board": board.id} if panel else {})}
+            add(end["node"])
             ident = component(end)
             if ident not in out[end["node"]]["components"]:
                 out[end["node"]]["components"].append(ident)
+    for key in plugs or {}:
+        add(next(c["node"] for c in known if c["key"] == key))
     return list(out.values())
 
 

@@ -163,3 +163,39 @@ def test_routecore_makes_a_cable_and_counts_it_once(tmp_path, monkeypatch):
         assert plan["cables"][0]["type"] == "CABLE-BELDEN-9841" and plan["types"]["CABLE-BELDEN-9841"]["cores"] == 2
     finally:
         studio.stop()
+
+
+RIBBON = {"id": "RIBBON", "name": "Flat 10", "partNumber": "P-10", "definition": {"kind": "flat-ribbon", "cores": [{"id": f"core-{k}", "label": str(k), "color": "#9ca3af", "gaugeAwg": 28}
+                                                                                                             for k in range(1, 11)]}}
+
+
+def dev(name, board_id, x=0):
+    return board(name, x, board=board_id, can=can())
+
+
+def test_the_kit_boards_get_the_flat_cable_of_their_box_headers():
+    g = graph(dev("host", "ek_lm3s2965"), dev("device", "lm3s2110_can_device", 300))
+    cable = boardcables.cables(g, [FLAT, POWER, PAIR, RIBBON])[0]
+    assert cable["type"] == "RIBBON" and [e["connector"] for e in cable["ends"]] == ["CAN", "P100"]
+    assert [(c["from"], c["to"], c["pins"]) for c in cable["conductors"]] == [
+        ("GND", "GND", ["1", "1"]), ("CANL", "CANL", ["3", "3"]), ("CANH", "CANH", ["4", "4"]), ("GND", "GND", ["5", "5"]), ("+5V", "+5V", ["8", "8"])]
+    made = harness.netlist(g, library=[PAIR, RIBBON])
+    assert [(w["from"]["pin"], w["cable"]["core"]["id"]) for w in made["wires"]] == [("1", "core-1"), ("3", "core-3"), ("4", "core-4"), ("5", "core-5"), ("8", "core-8")]
+    host, device = made["bodies"]
+    assert host["sockets"][0]["plug"] == made["wires"][0]["from"]["component"] and device["sockets"][0]["plug"] in device["components"]
+    assert host["sockets"][0]["drawn"] and 0 < host["sockets"][0]["y_mm"] < host["height_mm"]
+    pair = boardcables.cables({**g, "extra": {"metadata": {"harness": {"cables": {cable["key"]: {"type": "PAIR"}}}}}}, [PAIR, RIBBON])[0]
+    assert pair["type"] == "PAIR" and [c["from"] for c in pair["conductors"]] == ["CANH", "CANL", "GND"]
+
+
+def test_a_bought_board_without_a_cable_brings_no_plug():
+    made = harness.netlist(graph(dev("host", "ek_lm3s2965")), library=[PAIR, RIBBON])
+    assert not [c for c in made["components"] if c.get("mpn")] and not made.get("bodies")
+
+
+def test_where_a_connector_is_on_the_board():
+    one = lambda **more: {"id": "J1", "label": "CAN", "mpn": "X", "key": "n/J1", **more}
+    assert boardcables.sockets([one(at=[20, 70], faces="bottom", turn=90)], None, 100, 80, {"n/J1": "P"}) == [
+        {"id": "J1", "name": "J1 CAN", "mpn": "X", "x_mm": 20.0, "y_mm": 70.0, "faces": "bottom", "turn": 90, "plug": "P"}]
+    two = boardcables.sockets([one(), {**one(), "id": "J2"}], None, 90, 80, {})
+    assert [(s["x_mm"], s["y_mm"], s["assumed"]) for s in two] == [(30, 75, True), (60, 75, True)]

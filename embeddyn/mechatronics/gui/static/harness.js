@@ -189,7 +189,7 @@ function renderConnectors() {
       <table class="kv">
         <tr><td>On the board</td><td>${header ? `<code title="${esc(header.description)}">${esc(partLabel(header))}</code>
           ${header.datasheet ? `<a href="${esc(header.datasheet)}" target="_blank" rel="noopener noreferrer">datasheet</a>` : ''}
-          <span class="small">${esc(header.specs?.family || '')}${header.specs?.pitchMm ? `, ${header.specs.pitchMm} mm` : ''}, ${esc(String(header.specs?.pins || ''))} pins</span>`
+          <span class="small">${esc(header.specs?.family || '')}${header.specs?.pitchMm ? `, ${header.specs.pitchMm} mm` : ''}, ${esc(String(header.specs?.pins || ''))} pins${c.fitted ? '. An equivalent: the board may carry another maker\'s part' : ''}</span>`
           : `<code>${esc(c.mpn || '—')}</code> <span class="danger-text">not in the catalogue</span>`}</td></tr>
         <tr><td>Plug</td><td><select data-field="mate">${option(c.mates, mate?.mpn, c.mates.length ? '' : 'nothing mates in the catalogue')}</select></td></tr>
         <tr><td>Contact</td><td><select data-field="contact">${option(c.contacts, pick.contact || c.contacts[0]?.mpn, c.contacts.length ? '' : 'none (screw or no crimp)')}</select></td></tr>
@@ -242,7 +242,7 @@ function onCableInput(cable, field, value) {
   cable.pick = pick;
   if (field === 'type') { cable.type = value; cable.missing = ''; }
   markDirty();
-  if (field === 'type') renderConnectors();
+  if (field === 'type') loadPlan();                          // a flat cable joins other pins than separate wires
 }
 
 function onConnectorsInput(event) {

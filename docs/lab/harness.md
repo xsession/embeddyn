@@ -93,7 +93,31 @@ RouteCore's design rules say so.
 2. Press **Set all needed lengths in the drawing**.
 3. Back in the **Cables** tab press **⟳**, then **Keep it in the project** at each cable.
 
-When you make the harness again, the boards stay where you put them on the bench. 3-D models you added yourself do not.
+When you make the harness again, the boards stay where you put them on the bench, and a plug you pulled out stays out.
+3-D models you added yourself do not stay.
+
+### Plug in by hand
+
+A cable whose plug belongs to a connector of a board sits in that connector when the harness is made. On the bench you
+can pull it out and plug it in like on a real board:
+
+| Do this | What happens |
+|---|---|
+| Drag a plug, or its name tag | It comes out of its connector and follows the mouse. Connectors it goes into turn green, the one the schematic wires it to strongest; the others turn red |
+| Let go near a green connector | The plug has already turned the right way and slides in |
+| Let go anywhere else | It lies there, unplugged |
+| Double-click a plug, or select it and press **I** or **U** | Plugs it into its own connector, or pulls it out |
+| **Plug in all … loose plugs** in the panel | Each goes into its own connector |
+| Select a loose plug | The panel lists the connectors it goes into: click one |
+
+A plug does not go into a connector it does not mate with, or one that is taken, and the status line says why. A
+connector of the same type that the schematic wires to something else takes it, with a warning. The bench moves the
+ends of cables that exist: to link two boards, connect them in the schematic.
+
+Your own board's connectors come from its `board.yaml` (see
+[Real connectors, cables and the BOM](../reference/lab.md#real-connectors-cables-and-the-bom)); `at` says where they
+are. The EK-LM3S2965 kit's two boards have their CAN connectors built in: they get a 10-wire flat cable. Its pins are
+from TI's EK-LM3S8962 manual, which uses the same CAN device board; check them against your own board before you wire it.
 
 The tab also says what the simulation does not need but the bench does: the 120 Ω at both ends of a CAN bus, and a
 transceiver where the chip has only the controller.

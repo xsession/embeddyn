@@ -109,6 +109,16 @@ EK_LM3S2965: dict[str, Any] = {
     ],
 }
 
+# The CAN connector of the kit: 10 pins, 2.54 mm, for the flat cable between the two boards. Pins from the schematics of TI's
+# EK-LM3S8962 user's manual (SPMU032: P1, and P100 of the same device board); the LM3S2965 takes the same cable and board.
+# ``like``: a box header of RouteCore's catalogue with the same pins and pitch, not the part that TI fitted.
+_CAN_PINS = {"1": "GND", "3": "CANL", "4": "CANH", "5": "GND", "8": "+5V"}
+CONNECTORS: dict[str, list[dict[str, Any]]] = {
+    "ek_lm3s2965": [{"id": "CAN", "label": "CAN bus", "like": "61201021621", "shape": "CAN", "pins": _CAN_PINS}],
+    "lm3s2110_can_device": [{"id": "P100", "label": "CAN bus", "like": "61201021621", "shape": "P100", "pins": _CAN_PINS}],
+}
+
+
 def _pads(x: float, y: float, columns: int, rows: int) -> list[dict[str, Any]]:
     return [{"type": "pad", "x": round(x + 2.54 * i, 2), "y": round(y + 2.54 * j, 2)} for j in range(rows) for i in range(columns)]
 

@@ -18,7 +18,7 @@ Simulation-only nodes (plants, sources, instruments, buses) are not parts and ar
 Every line links back: ``{"label", "app": "embeddyn", "ws", "node", "board", "display"}``; the Lab opens such a link
 in the right workspace (``harness.js``), and RouteCore shows it on the harness's components.
 
-Board connectors are a list in ``board.yaml``::
+Board connectors are a list in ``board.yaml`` (``at``: their middle on the board, for RouteCore's 3-D bench)::
 
     connectors:
       - {id: J1, label: CAN, mpn: B4B-PH-K-S, manufacturer: JST, pins: {1: 3V3, 2: CANH, 3: CANL, 4: GND}}
@@ -109,16 +109,20 @@ def board_file(board: Any) -> dict[str, Any]:
 
 
 def connectors(board: Any) -> list[dict[str, Any]]:
-    """A board's connectors (board.yaml ``connectors``), checked: id, label, mpn, manufacturer, pins [(pin, value)]."""
+    """A board's connectors (board.yaml ``connectors``), checked: id, label, mpn, manufacturer, pins [(pin, value)], and
+    where they are: at [x, y] (mm of the picture, their middle), faces (up, or the edge the plug comes out of), turn.
+    ``fitted``: on a bought board; its ``mpn`` is then a part of the same kind."""
+    from .board_panels import CONNECTORS
     out = []
-    for position, item in enumerate(board_file(board).get("connectors") or []):
+    for position, item in enumerate(board_file(board).get("connectors") or CONNECTORS.get(getattr(board, "id", ""), [])):
         if not isinstance(item, dict):
             continue
         pins = item.get("pins") or {}
         if isinstance(pins, list):
             pins = {str(i + 1): value for i, value in enumerate(pins)}
         out.append({"id": str(item.get("id") or f"J{position + 1}"), "label": str(item.get("label") or ""),
-                    "mpn": str(item.get("mpn") or ""), "manufacturer": str(item.get("manufacturer") or ""),
+                    "mpn": str(item.get("mpn") or item.get("like") or ""), "manufacturer": str(item.get("manufacturer") or ""),
+                    **({"fitted": True} if item.get("like") else {}), **{k: item[k] for k in ("at", "faces", "turn", "shape") if item.get(k) is not None},
                     "pins": [(str(pin), str(value if value is not None else "")) for pin, value in pins.items()],
                     "loads": {str(pin): value for pin, value in (item.get("loads") or {}).items() if isinstance(value, dict)}
                     if isinstance(item.get("loads") or {}, dict) else {}})

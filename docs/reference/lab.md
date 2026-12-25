@@ -441,12 +441,14 @@ place, and a placed component with a part number shows its mates, contacts, data
 
 ```yaml
 connectors:
-  - {id: J1, label: Valve servo, mpn: B3B-XH-A, manufacturer: JST, pins: {1: valve, 2: 5V, 3: GND}}
+  - {id: J1, label: Valve servo, mpn: B3B-XH-A, manufacturer: JST, at: [20, 73.5], pins: {1: valve, 2: 5V, 3: GND}}
   - {id: J3, label: Remote start/stop, mpn: B4B-PH-K-S, manufacturer: JST, pins: {1: start, 2: stop, 3: GND, 4: 3V3}}
 ```
 
 `mpn` is the header on the board; a pin carries one of the board's signals (a part id or a microcontroller pin, as
-in `parts`) or a net such as GND. `examples/mechatronics/boards/motion_panel` has three. The board's inspector on the
+in `parts`) or a net such as GND. For RouteCore's 3-D bench, `at` is the connector's middle on the board in mm, from the
+top left corner; `faces` is where its plug comes out (`up`, the default, or `left`, `right`, `top`, `bottom`), and `turn`
+turns it, in degrees. A connector without `at` is put at the front edge and marked as assumed. `examples/mechatronics/boards/motion_panel` has three. The board's inspector on the
 schematic lists them, each with a **harness ⇢** link.
 
 **Side panel.** **Panel** shows it beside RouteCore, with three tabs:

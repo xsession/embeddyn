@@ -250,6 +250,8 @@ def _connectors(c: Context, use: dict[str, Any]) -> Found:
     for row in boards(c):
         board, known = row["board"], {str(p.get("id")) for p in row["raw"].get("parts") or [] if isinstance(p, dict)}
         for connector in partsbom.connectors(board):
+            if connector.get("fitted"):                     # a bought board: its maker answers for it
+                continue
             values = [v for _, v in connector["pins"] if v]
             if values and not any(match(v, use["ground"]) for v in values):
                 yield found(f"{board.name}: {connector['id']} ({connector['label'] or connector['mpn']}) has no ground pin", board.id, connector["id"], "ground", node=row["node"], part=connector["id"])
