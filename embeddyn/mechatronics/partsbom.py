@@ -194,6 +194,10 @@ def collect(graph: dict[str, Any]) -> dict[str, Any]:
         part_id = str(node.get("part") or "")
         if part_id.startswith("displaymod_"):
             lines.extend(_display_lines(node_id, part_id.removeprefix("displaymod_"), project))
+    from .gui import jointcables
+    for item in jointcables.bom(graph):
+        add(item["ref"], {"id": f"embeddyn:{item['name']}".lower(), "kind": item["kind"], "name": item["name"], "description": item["name"]},
+            [link("Schematic", ws="design", node=item["node"], project=project)])
     title = str(graph.get("name") or "untitled")
     return {"assembly": title, "title": title, "links": project_links(graph), "lines": lines}
 

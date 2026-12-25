@@ -8,7 +8,7 @@ A mechanism is described in the editor of that name (gui/static/mechanismbuilder
               drive: none | position | speed | torque, strength, stiff, damp,
               parts: [{shape: box | cylinder | ball, size, at, turn, mass, color}], touches: floor | all | nothing, grip,
               speed, load, touch, track, push: '' | x | y | z}],
-     ties: [{kind: gear | pin, a, b, ratio, at}], floor, gravity}
+     ties: [{kind: gear | pin, a, b, ratio, at}], leads: [the cables over its joints: leads.py], floor, gravity}
 
 Millimetres, kilograms and degrees; y is up, x is forward, z is to the right. ``at`` is where the link's joint is, seen from
 the joint of the link that carries it. Every number may be a formula (gui/partmath.py). A row with ``count`` stands for many
@@ -27,6 +27,7 @@ from xml.sax.saxutils import quoteattr
 
 import numpy as np
 
+from . import leads as cabling
 from .gui import partmath
 from .gui.builder import BuilderError, _identifier
 
@@ -112,7 +113,7 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
                     "touches": str(row.get("touches") or "floor"), "grip": _maybe(row, "grip", scope, f"{name}, grip", 0), "push": str(row.get("push") or ""),
                     **{key: bool(row.get(key)) for key in ("speed", "load", "touch", "track")}}
             for key, what, least in (("low", "lowest", None), ("high", "highest", None), ("start", "start", None), ("damping", "damping", 0), ("friction", "friction", 0),
-                                     ("spring", "spring", 0), ("rotor", "rotor", 0), ("strength", "strength", 0), ("stiff", "stiffness of the drive", 0), ("damp", "damping of the drive", 0)):
+                                     ("spring", "spring", 0), ("rotor", "rotor", 0), ("strength", "strength", 0), ("work_low", "lowest at work", None), ("work_high", "highest at work", None), ("pace", "movements a minute", 0), ("stiff", "stiffness of the drive", 0), ("damp", "damping of the drive", 0)):
                 link[key] = _maybe(row, key, scope, f"{name}, {what}", least)
             if (link["low"] is None) != (link["high"] is None):
                 raise BuilderError(f"{name}: give both the lowest and the highest place, or neither")
@@ -174,7 +175,8 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
             if abs(along[k]) < 0.9999:
                 raise BuilderError(f"{link['name']}: its axis is slanted. Turn the links that carry a joint by 90 degrees only; a slope can be a start angle")
             link["_axis"], link["_sign"] = AXES[k], 1.0 if along[k] > 0 else -1.0
-    out = {"links": order, "ties": ties, "floor": floor, "gravity": gravity, "values": names}
+    out = {"links": order, "ties": ties, "floor": floor, "gravity": gravity, "values": names, "leads": cabling.written_out(doc, names, stands, by),
+           "wear": 1.0 if doc.get("wear") in (None, "") else partmath.evaluate(doc["wear"], names, "how much faster the cables age")}
     taken = [p["name"] for p in [*inputs(out), *outputs(out)]]
     twice = sorted({n for n in taken if taken.count(n) > 1})
     if twice:
@@ -225,7 +227,7 @@ def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
             out.append({"name": f"{name}_touch", "unit": "N"})
     if any(link["drive"] != "none" for link in plan["links"]):
         out.append({"name": "power", "unit": "W"})
-    return out
+    return out + cabling.outputs(plan)
 
 
 # -- the physics --------------------------------------------------------------------------------------------------------------
@@ -372,7 +374,11 @@ class Mechanism:
         self.data = self.mujoco.MjData(self.model)
         self.finest = float(self.model.opt.timestep)
         self.spec = self.mujoco.mjtState.mjSTATE_INTEGRATION
-        self.states = tuple(f"s{k}" for k in range(self.mujoco.mj_stateSize(self.model, self.spec)))
+        self.worn = cabling.Wear(self.plan)
+        self.moves = self.mujoco.mj_stateSize(self.model, self.spec)              # the rest of the state is how worn the cables are
+        self.states = tuple(f"s{k}" for k in range(self.moves + self.worn.size))
+        self.drives = {link["name"]: self.mujoco.mj_name2id(self.model, self.mujoco.mjtObj.mjOBJ_ACTUATOR, link["name"]) for link in self.plan["links"] if link["drive"] != "none"}
+        self.powered = (self.model.actuator_gainprm.copy(), self.model.actuator_biasprm.copy())
         self._writers, self._readers = self._pins()
 
     def _pins(self) -> tuple[list[Any], list[Any]]:
@@ -425,10 +431,21 @@ class Mechanism:
         self.mujoco.mj_resetData(self.model, self.data)
         _begin(self.plan, self.mujoco, self.model, self.data)
         self.mujoco.mj_forward(self.model, self.data)
-        return self._kept()
+        return self._kept() + self.worn.begin(self._angle)
+
+    def _angle(self, link: str) -> float:
+        joint = self.model.joint(link)
+        return float(self.data.qpos[joint.qposadr[0]]) / (math.pi / 180 if joint.type[0] == self.mujoco.mjtJoint.mjJNT_HINGE else 1e-3)
+
+    def _powered(self, worn: Sequence[float]) -> None:
+        """A drive whose cable has broken gives nothing any more."""
+        self.model.actuator_gainprm[:], self.model.actuator_biasprm[:] = self.powered
+        for link in self.worn.dead(worn):
+            if link in self.drives:
+                self.model.actuator_gainprm[self.drives[link]], self.model.actuator_biasprm[self.drives[link]] = 0, 0
 
     def _kept(self) -> list[float]:
-        state = np.empty(len(self.states))
+        state = np.empty(self.moves)
         self.mujoco.mj_getState(self.model, self.data, state, self.spec)
         return state.tolist()
 
@@ -442,7 +459,8 @@ class Mechanism:
                 self.data.xfrc_applied[slot[0]][slot[1]] = value
 
     def integrate(self, t: float, x: Sequence[float], h: float, u: Mapping[str, float]) -> list[float]:
-        self.mujoco.mj_setState(self.model, self.data, np.asarray(x, dtype=float), self.spec)
+        self.mujoco.mj_setState(self.model, self.data, np.asarray(x[:self.moves], dtype=float), self.spec)
+        self._powered(x[self.moves:])
         self._given(u)
         steps = max(1, math.ceil(h / self.finest - 1e-9))
         self.model.opt.timestep = h / steps
@@ -450,23 +468,24 @@ class Mechanism:
             self.mujoco.mj_step(self.model, self.data)
         if self.data.warning[self.mujoco.mjtWarning.mjWARN_BADQACC].number:
             raise FloatingPointError("the mechanism flew apart: its drives are too strong for what they move, or shapes begin inside each other")
-        return self._kept()
+        return self._kept() + self.worn.step(x[self.moves:], self._angle)
 
     def derivatives(self, t: float, x: Sequence[float], u: Mapping[str, float]) -> list[float]:
         raise NotImplementedError("a mechanism is stepped by MuJoCo")
 
     def output(self, t: float, x: Sequence[float], u: Mapping[str, float]) -> dict[str, float]:
-        self.mujoco.mj_setState(self.model, self.data, np.asarray(x, dtype=float), self.spec)
+        self.mujoco.mj_setState(self.model, self.data, np.asarray(x[:self.moves], dtype=float), self.spec)
+        self._powered(x[self.moves:])
         self._given(u)
         self.mujoco.mj_forward(self.model, self.data)
-        return {name: float(read(self.data)) for name, read in self._readers}
+        return {**{name: float(read(self.data)) for name, read in self._readers}, **self.worn.read(x[self.moves:], self._angle)}
 
 
 # -- a library part, its trial and its 3-D body --------------------------------------------------------------------------------
 def generate(doc: dict[str, Any], class_name: str) -> str:
     """The Python file of the part: the description, its pins, and its design values as parameters."""
     plan = written_out(doc)
-    kept = {key: doc[key] for key in ("values", "links", "ties", "floor", "gravity") if key in doc}
+    kept = {key: doc[key] for key in ("values", "links", "ties", "leads", "wear", "floor", "gravity") if key in doc}
     names = list(plan["values"])
     free = [row["name"] for row in doc.get("values") or [] if isinstance(row.get("value"), (int, float))]     # the others follow from these
     signature = "".join(f", {name}={plan['values'][name]!r}" for name in free)
@@ -552,7 +571,7 @@ def _angles(m: np.ndarray) -> list[float]:
 
 
 def check(doc: dict[str, Any]) -> dict[str, Any]:
-    """{inputs, outputs, body, about, warnings} for the editor. Raises BuilderError when it is not whole."""
+    """{inputs, outputs, body, about, warnings, cables} for the editor. Raises BuilderError when it is not whole."""
     plan = written_out(copy.deepcopy(doc))
     facts, warnings = about(plan), []
     if not any(link["joint"] != "fixed" for link in plan["links"]):
@@ -561,7 +580,7 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
         warnings.append("there is no floor: what is free falls for ever")
     if facts["inside"]:
         warnings.append(f"{', '.join(facts['inside'][:4])}: begins inside the floor. Put it higher, let it touch nothing, or take the floor away")
-    view = body(plan)
+    view, cables = body(plan), cabling.report(plan)
     if len(view["solids"]) > 400:
         warnings.append(f"{len(view['solids'])} shapes: the 3-D view shows bodies of at most 400")
-    return {"inputs": inputs(plan), "outputs": outputs(plan), "body": view, "about": facts, "warnings": warnings}
+    return {"inputs": inputs(plan), "outputs": outputs(plan), "body": view, "about": facts, "warnings": warnings + cabling.warnings(cables), "cables": cables}

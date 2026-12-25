@@ -105,7 +105,8 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
     medium of the simulation and left out; a CAN bus or serial line between boards becomes cables from board to board
     (boardcables.py), their types from ``library``, RouteCore's cables, and the boards on the 3-D bench (``bodies``).
     A board linked over several ports gets a connector for each. What is soldered on a board (its buttons, lamps and
-    display, as its picture shows them) is no wire of a harness and left out.
+    display, as its picture shows them) is no wire of a harness and left out. The cables over the joints of a mechanism come
+    with a servo driver, the servos and sensors at their ends, and their lengths (jointcables.py).
 
     A board with ``connectors`` in its board.yaml (partsbom.py) gets a plug per connector: the mating housing chosen in
     the Harness workspace (``extra.metadata.harness.connectors["node/J1"]``: mate, contact, wire, length_mm,
@@ -115,7 +116,7 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
     maker and contact). Components and wires carry links back to the Lab (``links``).
     """
     from .. import partsbom
-    from . import boardcables
+    from . import boardcables, jointcables
     parts = parts or {}
     cables = boardcables.cables(graph, library)
     linked: dict[str, set[str]] = {}
@@ -230,9 +231,10 @@ def netlist(graph: dict[str, Any], parts: dict[str, dict[str, Any]] | None = Non
         plug["x"] = (owner["x"] + 300) if owner else 120 + index * 40
         plug["y"] = (owner["y"] + index * 160) if owner else 100 + index * 160
         components.append(plug)
+    wires: list[dict[str, Any]] = []
+    jointcables.add_to(graph, components, wires, _name, partsbom.link)
     _tell_apart(components)
     _make_room(components)
-    wires: list[dict[str, Any]] = []
     for wire in graph.get("wires") or []:
         ends = []
         for side in ("source", "target"):

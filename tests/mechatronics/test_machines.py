@@ -125,7 +125,7 @@ def test_what_a_machine_brings_along_stands_under_its_name(tmp_path):
 
 
 # -- the machines to begin with ------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("which", ["humanoid", "cat", "ct", "power_unit"])
+@pytest.mark.parametrize("which", ["humanoid", "cat", "servo_cat", "ct", "power_unit"])
 def test_every_machine_is_right_as_it_is(which):
     pytest.importorskip("mujoco")
     doc = getattr(machines, which)()

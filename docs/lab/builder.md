@@ -93,6 +93,7 @@ What the starts do, and what they do not:
 |---|---|
 | **Humanoid robot** | 1.6 m, 45 kg, 18 drives on a free body. It balances while it squats and waves; the drives draw on a battery and get warm. It does **not** walk |
 | **Robot cat** | 13 driven joints. It trots, and turns to the heading of a slider. It walks backwards at half speed at most |
+| **Servo cat with cables** | the same gait on twelve MG996R and one MG90S, with the cables over its joints, which age. See [Cables over the joints](#cables-over-the-joints) |
 | **CT scanner twin** | gantry, table and scan protocol of a helical scan, and the heat of the X-ray tube computed twice: as it should be, and as "measured" on a worn tube. The **Twin monitor** sees them part and raises an alarm |
 | **Boards on a serial line** | two emulated STM32F405 with the same program: each tells on its console what the other one sent. It needs Renode |
 | **Robot arm with firmware** | three joints. In the shoulder and the elbow an emulated STM32 runs the controller's program, the base is a model with the same pins. It needs Renode |
@@ -160,6 +161,37 @@ friction on the floor; the Lab installs it the first time you need it.
   outputs `knee_angle` and, if you ask for them, `knee_speed` and `knee_load`.
 - The picture plays the **test run** with the values you give its pins on the right. A click on the machine chooses the link.
 - On the schematic it comes with its 3-D body, which follows it. In the 3-D view **Follow** keeps a machine that walks in sight.
+
+### Cables over the joints
+
+A cable that runs over a joint is bent at every movement, and its copper cracks in time. Under **Cables** in the mechanism
+editor you say where each cable is held; the panel under the picture shows, for every joint it crosses, whether it lasts.
+**Servo cat body** and the system **Servo cat with cables** are ready examples: twelve MG996R, one MG90S, and 18 cables.
+
+- **Places:** on which link the cable is held, where, and which way it runs there. **Free cable to the next** is the length
+  between two places. Empty, the Lab takes a good one. Hold the cable once between two joints.
+- **The panel** lists the crossings, the worst first: ✕ too short, ! will crack, · bent under the usual rule but lasts, ✓ lasts. A click shows the
+  cable with the joint at its lowest, in the middle and at its highest; **Use 82 mm** puts in a length that lasts.
+- **At work:** *from*, *to* and *a minute* under **Friction, stiffness, readings** of a link say how it moves. Without them its whole
+  travel counts, and there are no hours.
+- **In a run** every cable has a pin `knee_lead_1_left`: how much of its life is left, in %. **Feeds the drive of** names the drive that goes
+  limp when the copper has cracked. **Ages faster by** 5000 shows in seconds what takes hours.
+- **In the Harness workspace** the cables become wires with their cut lengths, and the servos go into the BOM.
+
+What to know when you lay a cable:
+
+- **It is the change of the bend that wears copper out,** not the bend. A little too short is the worst: the cable is drawn straight and
+  folds at its clamps. At the hip of the cat 84 mm lasts; 79 mm cracks after some hours of walking; 74 mm is pulled off.
+- **Measure the length over the whole travel,** not with the leg as it stands.
+- **Cross the joint from one side to the other,** and tie the cable down well away from it: 25 to 50 mm, not 10.
+- **Thin strands:** 30 x 0.08 mm lasts far longer than 7 x 0.16 mm. Solid wire breaks within hours.
+
+!!! warning "An estimate"
+    The life is that of the copper alone, by the equation of IPC-TM-650 2.4.2.1, which is made for copper foil. How far the strands of a wire
+    slide on each other is not known without a test, so the panel gives a range, often of a factor of 100 and more. Use it to compare
+    two ways to lay a cable; test the one you build. If you have tested your wire, put its figure in **Strands hold on**
+    (`flexlife.grip_of_test` works it out from the radius and the count). Not reckoned: insulation, rubbing, twisting, the weight of the cable
+    and what it lies against. The figures of the wires are typical ones: measure yours.
 
 ## The 3-D body editor
 

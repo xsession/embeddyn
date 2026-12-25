@@ -44,6 +44,7 @@ function renameLink(ed, link, to) {
   link.name = to;
   for (const l of ed.doc.links) if (l.parent === from) l.parent = to;
   for (const t of ed.doc.ties || []) for (const k of ['a', 'b']) if (t[k] === from) t[k] = to;
+  for (const c of ed.doc.leads || []) { if (c.feeds === from) c.feeds = to; for (const p of c.path || []) if (p.link === from) p.link = to; }
   for (const pin of Object.keys(ed.doc.test.inputs)) if (pin.startsWith(`${from}_`)) kit.keepInput(ed, pin, to + pin.slice(from.length));
   viewOf(ed).sel = to;
   redo(ed);
@@ -89,6 +90,8 @@ function mechanismForm(ed) {
           field('Damping', numberInput(link, 'damping', ed, { placeholder: drive === 'none' ? '0.05' : '0' }), turns ? 'N·m·s/rad' : 'N·s/m'), field('Friction', numberInput(link, 'friction', ed, { placeholder: '0' }), turns ? 'N·m, dry' : 'N, dry'),
           field('Rotor', numberInput(link, 'rotor', ed, { placeholder: '0' }), turns ? 'kg·m²: the inertia of the motor, seen after the gear' : 'kg, as if it were moved along'),
           drive === 'position' ? field(turns ? 'Stiffness (N·m/°)' : 'Stiffness (N/mm)', numberInput(link, 'stiff', ed, { placeholder: 'from its strength' }), 'How hard it holds its place') : null, ['position', 'speed'].includes(drive) ? field('Drive damping', numberInput(link, 'damp', ed, { placeholder: 'from what it carries' }), turns ? 'N·m·s/rad' : 'N·s/m') : null,
+          h('p', { class: 'pf-cap' }, 'What it does at work, for the life of the cables over it'),
+          h('div', { class: 'mb-three' }, [['work_low', `from, ${unit}`, 'lowest'], ['work_high', `to, ${unit}`, 'highest'], ['pace', 'a minute', 'no hours']].map(([k, n, none]) => h('label', {}, h('small', {}, n), numberInput(link, k, ed, { placeholder: none, 'aria-label': { work_low: 'At work, from', work_high: 'At work, to', pace: 'Movements a minute' }[k] })))),
           h('div', { class: 'be-row' }, tick(link, 'speed', ed, 'Speed out', 'A pin for its speed'), tick(link, 'load', ed, 'Load out', 'A pin for what its drive gives'), tick(link, 'track', ed, 'Place out', 'Pins for where it is in the room')))] : null,
       link.joint === 'free' ? tick(link, 'speed', ed, 'Gyroscope: its speeds as pins', 'Its speed, and its turning about its own axes') : null,
       h('div', { class: 'be-row' }, tick(link, 'touch', ed, 'Touch out', 'A pin for how hard it presses on something')),
@@ -106,7 +109,7 @@ function mechanismForm(ed) {
       h('div', { class: 'be-row' }, select(names, t.a, (v) => { t.a = v; ed.changed(); }, { 'aria-label': 'First link' }), 'and', select(names, t.b, (v) => { t.b = v; ed.changed(); }, { 'aria-label': 'Second link' })),
       (t.kind || 'gear') === 'gear' ? field('Ratio', numberInput(t, 'ratio', ed), `${t.a} moves this many times as far as ${t.b}`) : [h('p', { class: 'pf-cap' }, `Where, from the joint of ${t.a} (mm)`), triple(t, 'at', ed, ['x', 'y', 'z'], 'Place in mm')])),
     names.length > 1 ? h('button', { onclick: () => { doc.ties.push({ kind: 'gear', a: names[1], b: names[0], ratio: 1, at: [0, 0, 0] }); redo(ed); } }, '＋ Tie') : null,
-    heading('behaves', 'Around it'), h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: doc.floor !== false, onchange: (e) => { doc.floor = e.target.checked; ed.changed(); } }), 'It stands on a floor'), field('Gravity (m/s²)', numberInput(doc, 'gravity', ed, { placeholder: '9.81' }), 'The Moon 1.62, in orbit 0'));
+    ...cableForm(ed), heading('behaves', 'Around it'), h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: doc.floor !== false, onchange: (e) => { doc.floor = e.target.checked; ed.changed(); } }), 'It stands on a floor'), field('Gravity (m/s²)', numberInput(doc, 'gravity', ed, { placeholder: '9.81' }), 'The Moon 1.62, in orbit 0'));
   return out;
 }
 
@@ -121,6 +124,72 @@ function hit(solids, at, from, along) {
   return best;
 }
 
+// -- the cables over its joints (leads.py, flexlife.py) ----------------------------------------------------------------------------
+export const WIRES = [['servo-26', 'Servo lead 26 AWG, 30 x 0.08'], ['servo-22', 'Servo lead 22 AWG, 60 x 0.08'], ['silicone-26', 'Silicone wire 26 AWG, 66 x 0.05'], ['hookup-26', 'Hook-up wire 26 AWG, 7 x 0.16'], ['solid-24', 'Solid wire 24 AWG, 1 x 0.51']];
+function cableForm(ed) {
+  const { h, field, heading, select, numberInput, howMany } = kit, { doc } = ed, names = doc.links.map((l) => l.name), leads = doc.leads || [], ui = viewOf(ed);
+  const driven = doc.links.filter((l) => (l.drive || 'none') !== 'none').map((l) => l.name);
+  const add = () => { const to = linkOf(ed) || doc.links.at(-1), from = to.parent || names[0]; (doc.leads ??= []).push({ name: kit.free('lead', leads.map((c) => c.name)), ...(to.count ? { count: to.count } : {}), wire: 'servo-26', cores: 3, feeds: '', path: [{ link: from, at: [0, 20, 0], way: [1, 0, 0] }, { link: to.name, at: [40, 20, 0], way: [1, 0, 0] }] }); ui.lead = doc.leads.at(-1).name; redo(ed); };
+  const place = (c, p, k) => h('div', { class: 'mb-place' },
+    h('div', { class: 'be-row pf-rowhead' }, h('b', {}, `${k + 1}`), select(names, p.link, (v) => { p.link = v; ed.changed(); }, { 'aria-label': `Place ${k + 1}, on which link` }), c.path.length > 2 ? h('button', { title: 'Do not hold it here', 'aria-label': `Remove place ${k + 1}`, onclick: () => { c.path.splice(k, 1); redo(ed); } }, '✕') : null),
+    h('p', { class: 'pf-cap' }, `Where, from the joint of ${p.link} (mm)`), triple(p, 'at', ed, ['x', 'y', 'z'], 'Place in mm'), h('p', { class: 'pf-cap' }, 'Which way the cable runs there'), triple(p, 'way', ed, ['x', 'y', 'z'], 'Way of the cable'),
+    k < c.path.length - 1 ? field('Free cable to the next (mm)', numberInput(p, 'length', ed, { placeholder: 'a good length' }), 'From this place to the next one. Empty: over a joint the shortest that lasts, else the straight way and a little more') : null);
+  const out = [heading('connects', 'Cables'), h('p', { class: 'ps-soft' }, 'What runs over the joints: where each cable is held, and how much is free between. The picture shows how it is bent and how long its copper lasts.')];
+  for (const [n, c] of leads.entries()) {
+    c.path ??= [];
+    out.push(h('details', { class: 'pf-item mb-more', open: ui.lead === c.name, ontoggle: (e) => { if (e.target.open) ui.lead = c.name; else if (ui.lead === c.name) ui.lead = ''; } }, h('summary', {}, c.name + (c.count ? ` ×${c.count}` : '')),
+      field('Name', h('input', { value: c.name, onchange: (e) => { c.name = kit.free(kit.slug(e.target.value), leads.filter((o) => o !== c).map((o) => o.name)); ui.lead = c.name; redo(ed); } })), howMany(c, ed),
+      field('Wire', select(WIRES, c.wire || 'servo-26', (v) => { c.wire = v; ed.changed(); }), 'Thin strands last longer'), field('Cores', numberInput(c, 'cores', ed, { placeholder: '3' })),
+      field('Feeds the drive of', select([['', 'none: a sensor'], ...driven], c.feeds || '', (v) => { c.feeds = v; ed.changed(); }), 'When its copper has cracked, this drive goes limp'),
+      field('At its end', text(c, 'end', ed, { placeholder: 'MG996R servo' }), 'For the wiring diagram and the parts list'),
+      field('Strands hold on (0–1)', numberInput(c, 'grip', ed, { placeholder: 'not known' }), '0: every strand slides and bends by itself. 1: like solid copper. Only a bending test tells; without it the life is given as a range'),
+      tick(c, 'bend', ed, 'Bend out', 'A pin for its smallest radius'), c.path.map((p, k) => place(c, p, k)),
+      h('div', { class: 'be-row' }, h('button', { title: 'Hold the cable once more, after the last place', onclick: () => { c.path.push(structuredClone(c.path.at(-1))); redo(ed); } }, '＋ Place'), h('button', { title: 'Remove the cable', onclick: () => { leads.splice(n, 1); redo(ed); } }, '✕ Remove'))));
+  }
+  if (names.length > 1) out.push(h('button', { onclick: add }, '＋ Cable'));
+  if (leads.length) out.push(field('Ages faster by', numberInput(doc, 'wear', ed, { placeholder: '1' }), 'In a run: 100000 shows in seconds what takes weeks'));
+  return out;
+}
+
+const STATE = { short: ['✕', 'too short'], tight: ['!', 'will crack'], rule: ['·', 'tight, but lasts'], good: ['✓', 'lasts'] }, WORST = ['short', 'tight', 'rule', 'good'];
+const count = (n) => (n >= 1e8 ? 'over 100 million' : n >= 1e6 ? `${Number((n / 1e6).toPrecision(2))} million` : Math.round(Number(n.toPrecision(2))).toLocaleString('en'));
+const lasts = (t) => (t >= 8760 ? `${Number((t / 8760).toPrecision(2))} years` : t >= 48 ? `${Math.round(t / 24)} days` : t >= 1 ? `${Number(t.toPrecision(2))} h` : `${Math.round(t * 60)} min`);
+/** The crossings, those that are alike (the four legs) as one, the worst of them. */
+function crossings(ed) {
+  const alike = new Map();
+  for (const c of ed.checked?.cables || []) { const key = `${c.row}/${c.over}/${c.section}`, had = alike.get(key); if (!had) alike.set(key, { ...c, key, many: 1 }); else { had.many += 1; if (WORST.indexOf(c.state) < WORST.indexOf(had.state) || (c.state === had.state && c.cycles[1] < had.cycles[1])) Object.assign(had, c); } }
+  return [...alike.values()].sort((a, b) => WORST.indexOf(a.state) - WORST.indexOf(b.state) || a.cycles[1] - b.cycles[1]);
+}
+/** The cable at the lowest, the middle and the highest place of the joint, seen along its axis, from its first clamp. */
+function bentPicture(c) {
+  const lines = c.lines.map((l, k) => [l, k]).filter(([l]) => l), all = lines.flatMap(([l]) => l);
+  if (!all.length) return kit.h('p', { class: 'ps-soft' }, 'Pulled tight wherever the joint is.');
+  const [x0, x1] = [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0]))], [y0, y1] = [Math.min(...all.map((p) => -p[1])), Math.max(...all.map((p) => -p[1]))], size = Math.max(x1 - x0, y1 - y0, 20), pad = size * 0.09;
+  return s('svg', { class: 'mb-bent', viewBox: `${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`, role: 'img', 'aria-label': 'The cable with the joint at its lowest, in the middle and at its highest' },
+    ...lines.map(([l, k]) => s('polyline', { class: `at${k}`, points: l.map((p) => `${p[0]},${-p[1]}`).join(' '), 'vector-effect': 'non-scaling-stroke' })), ...lines.map(([l, k]) => s('circle', { class: `at${k}`, cx: l.at(-1)[0], cy: -l.at(-1)[1], r: size / 45 })), s('circle', { class: 'held', cx: 0, cy: 0, r: size / 34 }));
+}
+function setLength(ed, c, to) {
+  const place = ed.doc.leads.find((o) => o.name === c.row).path[c.section - 1], value = (ed.doc.values || []).find((v) => v.name === String(place.length || '').trim());
+  if (value) value.value = to; else place.length = to;
+  redo(ed);
+}
+function cablePanel(ed) {
+  const { h } = kit, ui = viewOf(ed), box = ed.put('picture').querySelector('.mb-cables'), rows = crossings(ed);
+  if (!box) return;
+  const now = JSON.stringify([rows, ui.crossing]);
+  if (box.dataset.now === now) return;
+  box.dataset.now = now; box.hidden = !rows.length;
+  if (!rows.length) return box.replaceChildren();
+  const chosen = rows.find((c) => c.key === ui.crossing) || rows[0], sign = chosen.unit === 'deg' ? '°' : ' mm', [few, likely, most] = chosen.cycles;
+  const facts = [['Free cable', `${chosen.length} mm${chosen.given ? '' : ' (chosen for you)'}`], ['The way needs', `${chosen.needs} mm`], ['Smallest radius', chosen.short ? 'pulled tight' : chosen.radius === null ? 'straight' : `${chosen.radius} mm, at ${chosen.at}${sign}`], ['Usual rule', `${chosen.rule} mm`],
+    ['Movements it lasts', chosen.short ? 'none' : `${count(likely)}`], ['', chosen.short || few === most ? '' : `between ${count(few)} and ${count(most)}`], chosen.hours && !chosen.short ? ['At work', `${chosen.cycles[1] >= 1e8 ? 'over ' : ''}${lasts(chosen.hours[1])}${few < likely ? `, at worst ${lasts(chosen.hours[0])}` : ''}`] : null].filter((f) => f && f[1]);
+  box.replaceChildren(h('div', { class: 'mb-crossings', role: 'group', 'aria-label': 'Where cables cross joints, the worst first' }, rows.map((c) => h('button', { type: 'button', class: `mb-cross ${c.state}${c === chosen ? ' sel' : ''}`, 'aria-pressed': String(c === chosen), title: c.said || 'It lasts', onclick: () => { ui.crossing = c.key; cablePanel(ed); } },
+    h('i', { 'aria-label': STATE[c.state][1] }, STATE[c.state][0]), h('span', {}, `${c.row} over ${c.over}${c.many > 1 ? ` ×${c.many}` : ''}`), h('small', {}, c.short ? 'too short' : count(c.cycles[1]))))),
+  h('div', { class: 'mb-crossing' }, bentPicture(chosen), h('dl', {}, facts.map(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])), chosen.said ? h('p', { class: `mb-saying ${chosen.state}` }, chosen.said) : null,
+    chosen.good !== chosen.length ? h('button', { type: 'button', onclick: () => setLength(ed, chosen, chosen.good) }, `Use ${chosen.good} mm`) : null,
+    h('p', { class: 'ps-soft' }, 'Lines: the joint at its lowest, in the middle, at its highest. Estimate for the copper alone.')));
+}
+
 function mechanismPicture(ed) {
   const { h } = kit, ui = viewOf(ed), box = ed.put('picture');
   if (ed.machineDoc === ed.doc && box.querySelector('.mb-canvas')) { ed.machinePaint(); return; }
@@ -131,7 +200,7 @@ function mechanismPicture(ed) {
   const slide = h('input', { type: 'range', min: 0, max: 1, step: 0.001, value: 0, 'aria-label': 'Time in the test run', oninput: () => { stop(); ui.time = Number(slide.value); ed.machinePaint(); } });
   const play = h('button', { type: 'button', title: 'Play the test run', onclick: () => (ui.playing ? stop() : start()) }, '▶');
   const clock = h('small', { class: 'mb-clock' });
-  box.replaceChildren(h('div', { class: 'be-row pf-bar' }, play, slide, clock, h('button', { type: 'button', title: 'The whole of it in the picture', onclick: () => { ed.machineFit(); } }, 'Fit')), h('div', { class: 'bb-stage' }, canvas, said));
+  box.replaceChildren(h('div', { class: 'be-row pf-bar' }, play, slide, clock, h('button', { type: 'button', title: 'The whole of it in the picture', onclick: () => { ed.machineFit(); } }, 'Fit')), h('div', { class: 'bb-stage' }, canvas, said), h('div', { class: 'mb-cables', hidden: true }));
   let view = null, waiting = 0, key = '', solved = null, begun = 0;
   const seconds = () => ed.result?.time.at(-1) || 0;
   function stop() { ui.playing = false; play.textContent = '▶'; play.title = 'Play the test run'; }
@@ -160,7 +229,7 @@ function mechanismPicture(ed) {
     const a = ed.checked?.about;
     said.textContent = a ? `${kit.short(a.mass)} kg, ${a.links} links, ${a.freedoms} ways to move, ${a.drives} drives` : '';
   }
-  ed.machinePaint = () => { if (!waiting) waiting = requestAnimationFrame(() => { waiting = 0; if (canvas.isConnected && ed.machineDoc === ed.doc) draw(); }); };
+  ed.machinePaint = () => { if (!waiting) waiting = requestAnimationFrame(() => { waiting = 0; if (canvas.isConnected && ed.machineDoc === ed.doc) { draw(); cablePanel(ed); } }); };
   ed.machineFit = (now = true) => { if (!solved) return; const { low, high } = around(solved); Object.assign(camera, { dist: Math.max(0.15, 0.00125 * Math.hypot(...high.map((v, k) => v - low[k]))), target: high.map((v, k) => (v + low[k]) / 2000) }); ui.gone = 0; if (now) draw(); };
   /** The box round it as it stands at the start: a free body is drawn from the pins, so they count. */
   function around(q) { const rest = Object.fromEntries(q.joints.map((j) => [j.id, ed.result?.outputs[j.id]?.[0] || 0])), at = frames(q, rest), low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]; for (const o of q.solids) { const p = placed(o, at[o.rides] || at['']), r = Math.hypot(...o.dims) / 2; for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], p.at[k] - r); high[k] = Math.max(high[k], p.at[k] + r); } } return q.solids.length ? { low, high } : extent(q); }
