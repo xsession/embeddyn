@@ -108,8 +108,10 @@ class OpenOcdLink:
         """The result of a Tcl command; LinkError with OpenOCD's words when it fails."""
         try:
             self.sock.sendall(f"list [catch {{{text}}} _embeddyn] $_embeddyn".encode() + b"\x1a")
-            answer = bytearray()
+            answer, latest = bytearray(), time.monotonic() + 20
             while not answer.endswith(b"\x1a"):
+                if time.monotonic() > latest:                    # another port, which sends without an end
+                    raise LinkError("what answers is not OpenOCD's Tcl port")
                 if not (part := self.sock.recv(65536)):
                     raise LinkError("OpenOCD closed the connection")
                 answer += part

@@ -264,14 +264,14 @@ function renderStatus() {
 }
 
 let loggedLines = 0;
-/** ``options.measure``: count what the firmware executes, for the Performance workspace. */
+/** ``options.measure``: count what the firmware executes, for the Performance workspace; ``'memory'``: its accesses to memory too. */
 async function run(options) {
   if (!state.graph) return;
   emit('stop-replay');
   try {
     if (!(await validate(true)) || !(await designGate())) return;
     const body = { graph: state.graph, mock: $('opt-mock').checked, realtime: $('opt-realtime').checked, speed: Number($('opt-speed').value) || 1,
-      measure: options?.measure === true || localStorage.getItem('embeddynLabMeasureRuns') === '1' };
+      measure: options?.measure || localStorage.getItem('embeddynLabMeasureRuns') === '1' };
     const info = await api('run', body);
     data.reset(info.names || [], info.units || {});
     loggedLines = 0;

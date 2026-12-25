@@ -21,12 +21,12 @@ class RunSession:
     """
 
     def __init__(self, graph: dict[str, Any], mock: bool = False, realtime: bool = False, speed: float = 1.0,
-                 duration: float | None = None, measure: bool = False) -> None:
+                 duration: float | None = None, measure: bool | str = False) -> None:
         self.id = uuid.uuid4().hex[:12]
         self.graph = graph
         self.mock, self.realtime, self.speed = bool(mock), bool(realtime), max(float(speed or 1.0), 1e-3)
         self.duration = duration
-        self.measure = bool(measure)                   # count what the emulated chips execute (performance.py)
+        self.measure = measure                         # count what the emulated chips execute (performance.py); "memory": also what they read and write
         self.meters: dict[str, Any] = {}               # instance -> its Meter
         self.status = "starting"
         self.error: str | None = None
@@ -323,7 +323,7 @@ class RunSession:
             adapters = build_adapters(project, mock=self.mock)
             if self.measure:
                 for name, adapter in adapters.items():
-                    meter = adapter.measure_code() if hasattr(adapter, "measure_code") else None
+                    meter = adapter.measure_code(memory=self.measure == "memory") if hasattr(adapter, "measure_code") else None
                     if meter is not None:
                         self.meters[name] = meter
                 self.log.append(f"counting the code that runs in {', '.join(self.meters)}" if self.meters

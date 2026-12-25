@@ -554,13 +554,13 @@ class RenodeAdapter(SimulatorAdapter):
             self.uarts.append(_Uart(name, peripheral, str(spec.get("signal") or f"uart.{name}"), port))
 
     # ------------------------------------------------------------------ lifecycle
-    def measure_code(self) -> Any:
-        """Before the start: count what every core executes. Returns the Meter, which keeps the counts after the run;
+    def measure_code(self, memory: bool = False) -> Any:
+        """Before the start: count what every core executes, and with ``memory`` what it reads and writes. Returns the Meter, which keeps the counts after the run;
         None for a Renode that somebody else started."""
         if not self.launch:
             return None
         from ...local.codeheat import Meter
-        self.meter = Meter()
+        self.meter = Meter(memory)
         return self.meter
 
     def prepare(self, context: Mapping[str, Any]) -> None:

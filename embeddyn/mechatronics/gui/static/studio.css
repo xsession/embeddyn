@@ -1009,8 +1009,10 @@ input.pn-colour { flex: none; width: 26px; min-width: 0; height: 22px; padding: 
 .runs-where { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .runs-where button.same { opacity: .6; } .runs-where i { display: inline-block; height: 4px; margin-left: 6px; background: #ff9f43; vertical-align: middle; font-style: normal; }
 
 /* Performance: the heat map of the firmware (performance.js) */
-#ws-performance { --heat-0: #33261d; --heat-1: #6b3a17; --heat-2: #a9540f; --heat-3: #e76f24; --heat-4: #ffb27d; --cold: #22262b; --cold-line: #3a4048; }
-:root[data-theme=light] #ws-performance { --heat-0: #fbe6d8; --heat-1: #f6bb95; --heat-2: #ef8a4c; --heat-3: #cc5a12; --heat-4: #8a3605; --cold: #e4e7ea; --cold-line: #c3c9d0; }
+#ws-performance { --heat-0: #33261d; --heat-1: #6b3a17; --heat-2: #a9540f; --heat-3: #e76f24; --heat-4: #ffb27d; --cold: #22262b; --cold-line: #3a4048; --same: #4a4f55; --more: #ff9a5c; --less: #5cb0ff; }
+:root[data-theme=light] #ws-performance { --heat-0: #fbe6d8; --heat-1: #f6bb95; --heat-2: #ef8a4c; --heat-3: #cc5a12; --heat-4: #8a3605; --cold: #e4e7ea; --cold-line: #c3c9d0; --same: #d5d8db; --more: #c04f0c; --less: #1565b8; }
+/* in a nest: the part forge has classes of the same names */
+#ws-performance {
 .pf-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 38%); }
 .pf-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 6px 8px; gap: 6px; }
 .pf-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
@@ -1032,7 +1034,7 @@ input.pn-colour { flex: none; width: 26px; min-width: 0; height: 22px; padding: 
 .pf-code div > :first-child { color: var(--muted); text-align: right; } .pf-code div > :nth-child(2) { color: var(--text-soft); text-align: right; padding-right: 10px; }
 .pf-code .off { color: var(--muted); } .pf-code .here { background: var(--panel2); }
 .pf-table { flex: 1 1 40%; min-height: 120px; overflow: auto; } .pf-table table { width: 100%; table-layout: fixed; } .pf-table th { width: 12%; } .pf-table th:nth-child(1) { width: 29%; } .pf-table th:nth-child(2) { width: 16%; } .pf-table th:nth-child(3) { width: 20%; } .pf-table th:nth-child(6) { width: 11%; }
-.pf-table :is(td, th) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 6px 3px 8px; }
+.pf-table :is(td, th) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 4px 3px 6px; }
 .pf-table th { position: sticky; top: 0; background: var(--panel2); } .pf-table th button { border: 0; background: none; padding: 0; color: inherit; }
 .pf-table tbody tr { cursor: pointer; } .pf-table tr.on td { background: var(--panel2); }
 .pf-table :is(td, th):nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; } .pf-table :is(td, th):nth-child(2) { text-align: left; }
@@ -1040,3 +1042,21 @@ input.pn-colour { flex: none; width: 26px; min-width: 0; height: 22px; padding: 
 .pf-tip { position: fixed; z-index: 40; pointer-events: none; max-width: 340px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px #0006; }
 .pf-tip[hidden] { display: none; } .pf-tip b { display: block; font-family: var(--mono); overflow-wrap: anywhere; } .pf-tip span { display: block; color: var(--text-soft); overflow-wrap: anywhere; }
 @media (max-width: 900px) { .pf-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(340px, 60%) minmax(0, 1fr); } }
+.pf-state { color: var(--muted); }
+[hidden] { display: none !important; } #pf-export { width: 110px; } #pf-other { max-width: 170px; }
+.pf-views { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+.pf-views button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+.pf-views button[aria-selected=true] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+#pf-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; } #pf-canvas:focus-visible { outline: 1px solid var(--accent); }
+.pf-page { position: absolute; inset: 0; overflow: auto; } .pf-page h3 { font-size: 12px; margin: 10px 0 4px; } .pf-page small { color: var(--muted); }
+.pf-list { width: 100%; } .pf-list :is(td, th) { padding: 3px 8px; text-align: right; font-variant-numeric: tabular-nums; vertical-align: top; } .pf-list :is(td, th):first-child, .pf-list td:nth-child(n+3):last-child, .pf-list th:last-child { text-align: left; }
+.pf-list thead th { position: sticky; top: 0; background: var(--panel2); white-space: nowrap; } .pf-list td:first-child { white-space: normal; } .pf-list b { font: 11px var(--mono); overflow-wrap: anywhere; } .pf-list tr[data-index] { cursor: pointer; } .pf-list tr.on td { background: var(--panel2); }
+.pf-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } .pf-kinds [aria-pressed=true] { border-color: var(--accent); font-weight: 600; }
+.pf-memory td:first-child { min-width: 130px; } .pf-strip { display: inline-flex; flex-wrap: wrap; gap: 1px; max-width: 170px; } .pf-strip i { width: 9px; height: 9px; }
+.pf-link { fill: none; stroke: var(--muted); opacity: 0.6; } .pf-gsub { fill: var(--muted); font-size: 11px; } .pf-gnode { cursor: pointer; } .pf-gnode text { font: 11px var(--mono); } .pf-gnode .pf-gsmall { font-size: 10px; }
+.pf-gnode.on rect, .pf-gnode:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
+.pf-key-task, .pf-key-irq { width: 14px; height: 10px; background: var(--accent2); } .pf-key-irq { background: var(--heat-3); }
+.pf-both { background: linear-gradient(90deg, var(--less), var(--same), var(--more)); }
+#pf-connect { width: min(520px, 92vw); padding: 16px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; } #pf-connect::backdrop { background: #0008; }
+#pf-connect h2 { margin: 0 0 6px; font-size: 14px; } #pf-connect label { display: grid; gap: 3px; margin: 8px 0; } #pf-connect .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+}

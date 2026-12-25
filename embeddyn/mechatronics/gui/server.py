@@ -290,6 +290,7 @@ class LabState:
             session.join(10)
         if self._live is not None:
             self._live.stop()
+        self.performance.close()                         # before the OpenOCDs of the sessions end
         if self._studio is not None:
             self._studio.close()
         if self._states is not None:
@@ -2038,12 +2039,12 @@ def make_handler(state: LabState):
 
         def _post_run(self, body: dict[str, Any]) -> dict[str, Any]:
             session = RunSession(body["graph"], mock=bool(body.get("mock")), realtime=bool(body.get("realtime")),
-                                 speed=float(body.get("speed") or 1.0), duration=body.get("duration"), measure=bool(body.get("measure")))
+                                 speed=float(body.get("speed") or 1.0), duration=body.get("duration"), measure=body.get("measure") or False)
             state.new_session(session)
             return session.info()
 
         def _post_performance(self, body: dict[str, Any]) -> dict[str, Any]:
-            return state.performance.do(str(body.get("source") or ""), str(body.get("do") or ""))
+            return state.performance.do(str(body.get("source") or ""), str(body.get("do") or ""), body)
 
         def _post_runs(self, body: dict[str, Any]) -> dict[str, Any]:
             history, do = state.history, body.get("do")

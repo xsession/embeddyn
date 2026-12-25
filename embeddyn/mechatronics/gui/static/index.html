@@ -992,20 +992,37 @@
     <button id="pf-run" class="primary" title="Run the open project and count every instruction its firmware executes in Renode">▶ Run and measure</button>
     <button id="pf-measure" title="Begin to count in this running emulation session" hidden>Measure this session</button>
     <button id="pf-clear" title="Forget the counts and begin anew, for example after the start-up of the firmware" disabled>Count anew</button>
+    <button id="pf-chip" title="Record a real Cortex-M chip while it runs, through OpenOCD. It is not flashed, reset or halted">Real chip…</button>
+    <button id="pf-stop" title="End the recording of the chip and put its trace registers back" hidden>Stop recording</button>
+    <button id="pf-keep" title="Keep a copy of these numbers, to compare with a later run" disabled>Keep a copy</button>
     <label title="Count in every run that is started with Run (F5). It makes busy firmware slower to emulate"><input type="checkbox" id="pf-always"> every run</label>
     <span id="pf-state" class="small" role="status"></span>
     <span class="spacer"></span>
+    <label title="Colours the map by what became more and what became less, against another run or a kept copy">Compare with <select id="pf-other"><option value="">nothing</option></select></label>
+    <label>Export <select id="pf-export" title="A file for another tool"><option value="">choose…</option>
+      <option value="folded">stacks for flame graph tools</option><option value="callgrind">callgrind for KCachegrind</option><option value="lcov">coverage (LCOV)</option>
+      <option value="csv">table (CSV)</option><option value="trace">trace for Perfetto</option></select></label>
     <label>Colour <select id="pf-colour" title="What the colour of a function shows">
       <option value="instructions">instructions</option><option value="per">instructions per entry</option>
-      <option value="entered">times entered</option><option value="ran">part of its code that ran</option></select></label>
+      <option value="entered">times entered</option><option value="ran">part of its code that ran</option>
+      <option value="cycles">cycles</option><option value="stack">stack of one call</option><option value="commits">changes in git, one year</option></select></label>
     <label>Size <select id="pf-size" title="What the size of a function shows"><option value="size">code size</option><option value="instructions">instructions</option></select></label>
     <input type="search" id="pf-find" placeholder="Find a function or file…" aria-label="Find a function or file">
   </div>
   <div class="pf-body">
     <section class="pf-main">
       <div id="pf-stats" class="pf-stats"></div>
+      <div id="pf-views" class="pf-views" role="tablist" aria-label="View">
+        <button role="tab" data-view="map" aria-selected="true" title="All code as a map: how large, how busy">Map</button>
+        <button role="tab" data-view="flame" aria-selected="false" title="Who called whom, as wide as the instructions spent">Flame graph</button>
+        <button role="tab" data-view="time" aria-selected="false" title="Main program, tasks, interrupts and sleep on the clock">Timeline</button>
+        <button role="tab" data-view="timing" aria-selected="false" title="How regularly the main loop, interrupts and functions come, and the deepest stacks">Timing</button>
+        <button role="tab" data-view="calls" aria-selected="false" title="The functions around one function">Call graph</button>
+        <button role="tab" data-view="memory" aria-selected="false" title="Which code uses which variable and register">Memory</button>
+      </div>
       <nav id="pf-path" class="pf-path" aria-label="Part of the code that is shown"></nav>
       <div class="pf-map"><canvas id="pf-map" role="img" aria-label="Map of the firmware: folders, files and functions. The table beside it has the same numbers"></canvas>
+        <canvas id="pf-canvas" tabindex="0" role="img" aria-label="Flame graph or timeline" hidden></canvas><div id="pf-page" class="pf-page" hidden></div>
         <div id="pf-empty" class="pins-empty"><div></div></div></div>
       <div id="pf-legend" class="pf-legend"></div>
       <div class="pf-load"><span class="small" title="The share of the simulated time in which the core executed instructions and did not sleep">Load over time</span><canvas id="pf-load" role="img" aria-label="Load of the core over the simulated time"></canvas></div>
@@ -1016,6 +1033,16 @@
     </aside>
   </div>
   <div id="pf-tip" class="pf-tip" hidden></div>
+  <dialog id="pf-connect" aria-labelledby="pf-connect-title"><form method="dialog">
+    <h2 id="pf-connect-title">Record a real chip</h2>
+    <p>The chip goes on running: nothing is flashed, reset or halted. With the SWO pin wired to the probe you get exact times of interrupts and tasks, otherwise samples only.</p>
+    <label>Chip behind <select id="pf-probe"></select></label>
+    <label id="pf-config-row" hidden>OpenOCD configuration <input id="pf-config" type="text" data-browse="file" data-ext=".cfg" placeholder="board.cfg"></label>
+    <label id="pf-port-row" hidden>Tcl port <input id="pf-port" type="number" min="1" max="65535" value="6666"></label>
+    <label>Firmware on the chip (ELF) <input id="pf-elf" type="text" data-browse="file" data-ext=".elf,.axf,.out" placeholder="firmware.elf"></label>
+    <p id="pf-connect-state" class="small" role="status"></p>
+    <div class="row"><button type="submit" value="cancel" formnovalidate>Cancel</button><button id="pf-connect-go" class="primary" value="go">Record</button></div>
+  </form></dialog>
 </div>
 <div class="workspace" id="ws-states" aria-label="State machines">
   <div class="ws-toolbar">

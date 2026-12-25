@@ -35,7 +35,9 @@ def measured(status="done"):
     start = code.functions[0]["address"]
     meter.path.write_text(json.dumps({"version": 1, "skipped": [], "cores": [{
         "machine": "l476", "name": "sysbus.cpu", "model": "cortex-m4f", "architecture": "arm-m", "mips": 100, "start_us": 0, "now_us": 1000,
-        "instructions": 6, "files": [str(EXAMPLES / "firmware/rc-servo-l476.elf")], "blocks": [[start, 3, 2]], "edges": [], "interrupts": [], "history": []}]}))
+        "instructions": 6, "files": [str(EXAMPLES / "firmware/rc-servo-l476.elf")], "blocks": [[start, 3, 2]], "edges": [], "interrupts": [], "history": [], "nodes": [[-1, 1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, start, 6, 2, 9, 5, 5, 1, 6]], "loops": [], "task_variable": "", "tasks": [],
+        "memory_state": "off", "memory": [], "devices": []}]}))
+    meter.path.with_name(meter.path.name + ".time").write_text(json.dumps({"cores": [{"now_ns": 9, "moments_lost": False, "changes_lost": False, "moments": [[1, 1]], "changes": [[1, 0]]}]}))
     return SimpleNamespace(id="abc123", status=status, meters={"mcu": meter})
 
 
@@ -48,11 +50,48 @@ def test_questions_of_the_page():
     assert heat["heat"][0][:2] == [0, 6]
     text = page.get("source", {"source": source, "file": made["functions"][0]["source"]})
     assert sum(n for _, n in text["heat"]) == 6
+    assert page.get("tree", {"source": source})["nodes"][1][3:6] == [made["functions"][0]["name"], 6, 6]
+    assert page.get("timeline", {"source": source})["moments"] == [[1, 1]]
+    assert page.get("timing", {"source": source})["rows"][0]["count"] == 2 and page.get("memory", {"source": source})["state"] == "off"
+    assert "main.c" in page.get("history", {"source": source})["files"]
+    assert page.get("export", {"source": source, "as": "folded"}) == {"name": "l476-cpu.folded", "text": f"main program;{made['functions'][0]['name']} 6\n"}
     for wrong in ({"source": "run:abc123:other"}, {"source": "run:gone:mcu"}, {"source": source, "core": "4"}):
         with pytest.raises(LookupError):
             page.get("heat", wrong)
     with pytest.raises(ValueError):
         page.do(source, "measure")
+
+
+def test_a_kept_copy_stays_as_it_was():
+    run = measured("running")
+    page = performance.Performance(State(run))
+    source = "run:abc123:mcu"
+    kept = page.do(source, "keep")["source"]
+    assert [s["id"] for s in page.get("sources", {})["sources"]] == [source, kept]
+    data = json.loads(run.meters["mcu"].path.read_text())
+    data["cores"][0]["blocks"][0][2], data["cores"][0]["instructions"] = 20, 60
+    run.meters["mcu"].path.write_text(json.dumps(data))
+    os.utime(run.meters["mcu"].path, (1, 1))
+    assert (page.get("heat", {"source": source})["instructions"], page.get("heat", {"source": kept})["instructions"]) == (60, 6)
+    for what in ("clear", "memory", "stop"):
+        with pytest.raises(ValueError):
+            page.do(kept, what)
+
+
+def test_what_is_wrong_with_a_real_chip_is_told(tmp_path, monkeypatch):
+    page = performance.Performance(State())
+    text = tmp_path / "a.txt"
+    text.write_text("no firmware")
+    for more, words in (({"port": 0, "serial": ""}, "probe"), ({"port": 70000}, "port"), ({"port": "6666"}, "port"), ({"config": str(tmp_path / "gone.cfg")}, "no file"), ({"serial": "1; exec x"}, "probe"),
+                        ({"port": 9}, "OpenOCD|refused|port"), ({"port": 9, "firmware": str(tmp_path / "gone.elf")}, "no file"), ({"port": 9, "firmware": str(text)}, "ELF")):
+        with pytest.raises(ValueError, match=words):
+            page.do("", "connect", more)
+    monkeypatch.setattr("embeddyn.mechatronics.stm32debug.openocd", lambda: "")
+    text.with_suffix(".cfg").write_text("")
+    with pytest.raises(ValueError, match="OpenOCD was not found"):
+        page.do("", "connect", {"config": str(text.with_suffix(".cfg"))})
+    assert page.get("sources", {}) == {"sources": []}
+    page.close()
 
 
 def test_a_run_that_is_not_measured_is_not_offered():
@@ -65,12 +104,16 @@ def test_the_adapter_counts_only_when_asked():
     assert "CodeHeat" not in adapter.launch_command()[-1]
     adapter.measure_code()
     command = adapter.launch_command()[-1]
+    assert "CodeHeatMemory" not in command
+    adapter.measure_code(memory=True)
+    assert "CodeHeatMemory" in adapter.launch_command()[-1]
     assert command.index("include @") < command.index("CodeHeatStart") < command.index("CreateExternalControlServer")
     assert RenodeAdapter(launch=False, machine="m", executable="renode").measure_code() is None
 
 
 def test_page_has_what_its_script_uses():
-    html, script = (STATIC / "index.html").read_text(encoding="utf-8"), (STATIC / "performance.js").read_text(encoding="utf-8")
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    script = "".join((STATIC / name).read_text(encoding="utf-8") for name in ("performance.js", "performance-views.js"))
     for name in set(re.findall(r"\$\('([\w-]+)'\)", script)):
         assert f'id="{name}"' in html, name
     assert 'data-ws="performance"' in html and "'performance'" in (STATIC / "studio.js").read_text(encoding="utf-8")
