@@ -7,9 +7,10 @@ A mechanism is described in the editor of that name (gui/static/mechanismbuilder
               joint: fixed | hinge | slide | free, axis: x | y | z, low, high, start, damping, friction, spring, rotor,
               drive: none | position | speed | torque, strength, stiff, damp,
               parts: [{shape: box | cylinder | ball, size, at, turn, mass, color}], touches: floor | all | nothing, grip,
-              speed, load, touch, track, push: '' | x | y | z}],
+              speed, load, touch, track, push: '' | x | y | z,
+              model: "voron_0/bed", what it looks like once its CAD is here (gui/openmachines.py)}],
      ties: [{kind: gear | pin, a, b, ratio, at}], leads: [the cables over its joints: leads.py],
-     cameras: [what it sees with: cameras.py], lidars, sounds, mics: [what else it senses with: senses.py], floor, gravity}
+     cameras: [what it sees with: cameras.py], lidars, sounds, mics: [what else it senses with: senses.py], works: [what a tool makes: works.py], floor, gravity}
 
 Millimetres, kilograms and degrees; y is up, x is forward, z is to the right. ``at`` is where the link's joint is, seen from
 the joint of the link that carries it. Every number may be a formula (gui/partmath.py). A row with ``count`` stands for many
@@ -31,9 +32,9 @@ import numpy as np
 
 from . import cameras as seeing
 from . import leads as cabling
-from . import senses
+from . import senses, works
 from .adapters.renode_display import encode_png
-from .gui import partmath
+from .gui import openmachines, partmath
 from .gui.builder import BuilderError, _identifier
 
 JOINTS, DRIVES, SHAPES = ("fixed", "hinge", "slide", "free"), ("none", "position", "speed", "torque"), ("box", "cylinder", "ball")
@@ -115,7 +116,7 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
             moving = joint in ("hinge", "slide")
             link = {"name": name, "row": row["name"], "parent": parent, "joint": joint, "axis": str(row.get("axis") or "z"), "drive": drive if moving else "none",
                     "at": _three(row.get("at"), scope, f"{name}, place"), "turn": _three(row.get("turn"), scope, f"{name}, turned"),
-                    "touches": str(row.get("touches") or "floor"), "grip": _maybe(row, "grip", scope, f"{name}, grip", 0), "push": str(row.get("push") or ""),
+                    "touches": str(row.get("touches") or "floor"), "grip": _maybe(row, "grip", scope, f"{name}, grip", 0), "push": str(row.get("push") or ""), "model": str(row.get("model") or ""),
                     **{key: bool(row.get(key)) for key in ("speed", "load", "touch", "track")}}
             for key, what, least in (("low", "lowest", None), ("high", "highest", None), ("start", "start", None), ("damping", "damping", 0), ("friction", "friction", 0),
                                      ("spring", "spring", 0), ("rotor", "rotor", 0), ("strength", "strength", 0), ("work_low", "lowest at work", None), ("work_high", "highest at work", None), ("pace", "movements a minute", 0), ("stiff", "stiffness of the drive", 0), ("damp", "damping of the drive", 0)):
@@ -182,6 +183,7 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
             link["_axis"], link["_sign"] = AXES[k], 1.0 if along[k] > 0 else -1.0
     out = {"links": order, "ties": ties, "floor": floor, "gravity": gravity, "values": names, "leads": cabling.written_out(doc, names, stands, by), "cameras": seeing.written_out(doc, names, by),
            **senses.written_out(doc, names, by, [str(c.get("name")) for c in doc.get("cameras") or []]),
+           "works": works.written_out(doc, names, by, [str(c.get("name")) for key in ("cameras", "lidars", "sounds", "mics") for c in doc.get(key) or []]),
            "wear": 1.0 if doc.get("wear") in (None, "") else partmath.evaluate(doc["wear"], names, "how much faster the cables age")}
     taken = [p["name"] for p in [*inputs(out), *outputs(out)]]
     twice = sorted({n for n in taken if taken.count(n) > 1})
@@ -210,7 +212,7 @@ def _place(link: dict[str, Any]) -> str:
 
 def inputs(plan: dict[str, Any]) -> list[dict[str, str]]:
     out = [{"name": pin[0], "unit": pin[1]} for link in plan["links"] if (pin := _in(link))]
-    return out + [{"name": f"{link['name']}_push", "unit": "N"} for link in plan["links"] if link["push"] in AXES]
+    return out + [{"name": f"{link['name']}_push", "unit": "N"} for link in plan["links"] if link["push"] in AXES] + works.inputs(plan)
 
 
 def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
@@ -233,12 +235,12 @@ def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
             out.append({"name": f"{name}_touch", "unit": "N"})
     if any(link["drive"] != "none" for link in plan["links"]):
         out.append({"name": "power", "unit": "W"})
-    return out + cabling.outputs(plan) + seeing.outputs(plan) + senses.outputs(plan)
+    return out + cabling.outputs(plan) + seeing.outputs(plan) + senses.outputs(plan) + works.outputs(plan)
 
 
 def topics(plan: dict[str, Any]) -> list[str]:
     """The pins that carry pictures, scans and sounds."""
-    return seeing.pictures(plan) + senses.topics(plan)
+    return seeing.pictures(plan) + senses.topics(plan) + works.pictures(plan)
 
 
 # -- the physics --------------------------------------------------------------------------------------------------------------
@@ -407,6 +409,7 @@ class Mechanism:
         if self.event_outputs:                                # else it is only tried out: its senses stay at rest
             self.eyes = seeing.Eyes(self.plan, self.mujoco, self.model)
             self.senses = senses.Senses(self.plan, self.mujoco, self.model)
+            self.works = works.Works(self.plan, self.model)
 
     def _pins(self) -> tuple[list[Any], list[Any]]:
         mj, model, writers, readers = self.mujoco, self.model, [], []
@@ -509,17 +512,21 @@ class Mechanism:
         if self.eyes is not None:
             self.eyes.look(t, self.data)
             self.senses.look(t, self.data)
-            out.update({**self.eyes.pins(), **self.senses.pins()})
+            self.works.look(t, self.data, u)
+            out.update({**self.eyes.pins(), **self.senses.pins(), **self.works.pins()})
         else:
-            out.update({p["name"]: 0.0 for p in [*seeing.outputs(self.plan), *senses.outputs(self.plan)]})
+            out.update({p["name"]: 0.0 for p in [*seeing.outputs(self.plan), *senses.outputs(self.plan), *works.outputs(self.plan)]})
         return out
 
     def pop_events(self) -> list[tuple[float, str, Any]]:
-        return [*self.eyes.pop(), *self.senses.pop()] if self.eyes is not None else []
+        return [*self.eyes.pop(), *self.senses.pop(), *self.works.pop()] if self.eyes is not None else []
 
     def picture(self, name: str) -> Any:
         """The latest picture of a camera (rows, columns, RGB), None before the first."""
-        return self.eyes.picture(name) if self.eyes is not None else None
+        if self.eyes is None:
+            return None
+        found = self.eyes.picture(name)
+        return self.works.picture(name) if found is None else found
 
     def depth(self, name: str) -> Any:
         """The latest distances of a time-of-flight camera (rows, columns, mm)."""
@@ -538,7 +545,7 @@ class Mechanism:
 def generate(doc: dict[str, Any], class_name: str) -> str:
     """The Python file of the part: the description, its pins, and its design values as parameters."""
     plan = written_out(doc)
-    kept = {key: doc[key] for key in ("values", "links", "ties", "leads", "cameras", "lidars", "sounds", "mics", "wear", "floor", "gravity") if key in doc}
+    kept = {key: doc[key] for key in ("values", "links", "ties", "leads", "cameras", "lidars", "sounds", "mics", "works", "wear", "floor", "gravity") if key in doc}
     names = list(plan["values"])
     free = [row["name"] for row in doc.get("values") or [] if isinstance(row.get("value"), (int, float))]     # the others follow from these
     signature = "".join(f", {name}={plan['values'][name]!r}" for name in free)
@@ -560,6 +567,7 @@ def trial(doc: dict[str, Any], held: Mapping[str, float], duration: float, point
     now = plant.output(0.0, x, given)
     eyes, seen = seeing.Eyes(plan, plant.mujoco, plant.model, feed=False) if plan["cameras"] else None, {name: [] for name in seeing.pictures(plan)}
     ears = senses.Senses(plan, plant.mujoco, plant.model) if plan["lidars"] or plan["mics"] else None
+    made = works.Works(plan, plant.model)
     looks = max(1, points // 48)                                 # 48 pictures of a trial are enough to see what it looks at
 
     def look(k: int) -> None:
@@ -567,6 +575,11 @@ def trial(doc: dict[str, Any], held: Mapping[str, float], duration: float, point
             seen[c["name"]].append({"time": k * duration / points, "png": "data:image/png;base64," + base64.b64encode(encode_png(c["width"], c["height"], eyes.draw(c, plant.data).tobytes())).decode()})
         if eyes:
             now.update({name: value for name, value in eyes.pins().items() if name.endswith("_near")})
+        made.look(times[-1], plant.data, given)
+        for _, name, _ in made.pop():
+            rgb = made.picture(name)
+            seen.setdefault(name, []).append({"time": times[-1], "png": "data:image/png;base64," + base64.b64encode(encode_png(rgb.shape[1], rgb.shape[0], rgb.tobytes())).decode()})
+        now.update(made.pins())
         if ears:
             ears.look(times[-1], plant.data)
             ears.pop()
@@ -617,12 +630,17 @@ def body(plan: dict[str, Any]) -> dict[str, Any]:
         back = origin["_rot"].T if origin else np.eye(3)
         if origin and link["joint"] in ("hinge", "slide"):
             joints[-1]["at"] = [round(float(v), 4) for v in back @ (link["_at"] - shift)]
-        for number, part in enumerate(link["parts"], 1):
+        drawn = openmachines.model(link["model"]) if link["model"] else None
+        if drawn is not None:                                    # as its maker drew it, instead of the shapes that the physics has
+            size, middle = openmachines.box(drawn)
+            solids.append({"id": f"{name}__model", "shape": "file", "file": str(drawn), "size": size, "at": [round(float(v), 3) for v in back @ (link["_at"] + link["_rot"] @ np.array(middle) - shift)],
+                           "turn": [round(v, 4) for v in _angles(back @ link["_rot"])], "color": "#8a93a0", "fixed": True, "rides": rides[name]})
+        for number, part in enumerate(link["parts"] if drawn is None else (), 1):
             place = back @ (link["_at"] + link["_rot"] @ np.array(part["at"]) - shift)
             solids.append({"id": f"{name}__{number}", "shape": part["shape"], "size": [round(float(v), 4) or 1 for v in part["size"]], "at": [round(float(v), 3) for v in place],
                            "turn": [round(v, 4) for v in _angles(back @ link["_rot"] @ rotation(part["turn"]))], "color": part["color"], "fixed": True, "rides": rides[name], **({"looks": part["looks"]} if part["looks"] else {})})
         rest[name] = (rides[name], back @ link["_rot"], back @ (link["_at"] - shift))
-    return {"params": [], "solids": solids, "rules": [], "joints": joints, **cabling.view(plan, rest)}
+    return {"params": [], "solids": solids, "rules": [], "joints": joints, **cabling.view(plan, rest), **works.view(plan, rest)}
 
 
 def _free_above(link: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any] | None:
@@ -652,7 +670,10 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
         warnings.append("there is no floor: what is free falls for ever")
     if facts["inside"]:
         warnings.append(f"{', '.join(facts['inside'][:4])}: begins inside the floor. Put it higher, let it touch nothing, or take the floor away")
+    for which in openmachines.missing(link["model"] for link in plan["links"]):
+        warnings.append(f"the CAD of {openmachines.MACHINES[which]['name']} is not here yet: it is drawn as plain shapes until you fetch it")
     view, cables = body(plan), cabling.report(plan)
     if len(view["solids"]) > 400:
         warnings.append(f"{len(view['solids'])} shapes: the 3-D view shows bodies of at most 400")
-    return {"inputs": inputs(plan), "outputs": outputs(plan), "body": view, "about": facts, "warnings": warnings + cabling.warnings(cables), "cables": cables}
+    lacking = [openmachines.state(which) for which in openmachines.missing(link["model"] for link in plan["links"])]
+    return {"inputs": inputs(plan), "outputs": outputs(plan), "body": view, "about": facts, "lacking": lacking, "warnings": warnings + cabling.warnings(cables), "cables": cables}

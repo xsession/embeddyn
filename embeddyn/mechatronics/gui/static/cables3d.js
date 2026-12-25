@@ -24,10 +24,13 @@ function run(solved, section, a, b, at, stand, own) {
     }
     return out;
   }
-  const bend = solved.bends[section.bend], span = section.to - section.from, x = Math.max(0, Math.min(bend.length - 1, ((stand[section.pin] - section.from) / span) * (bend.length - 1)));
+  const bend = solved.bends[section.bend], span = section.to - section.from;
+  // a loop over two slides stays in the plane through its ends, and how far they are apart says how it is bent
+  const away = section.loop ? plus(sub(q, p), v, -dot(sub(q, p), v)) : null, place = away ? size(away) : stand[section.pin];
+  const x = Math.max(0, Math.min(bend.length - 1, ((place - section.from) / span) * (bend.length - 1)));
   const k = Math.min(Math.floor(x), bend.length - 2), one = bend[k], two = bend[k + 1], part = x - k;
   if ((!one && !two) || far >= section.length + 0.05) { for (let i = 0; i <= 8; i++) put(mix(p, q, i / 8), i / 8); return out; }      // pulled tight
-  const axis = direction(at[a.rides] || at[''], section.axis), along = normalize(plus(v, axis, -dot(v, axis))), up = cross(axis, along);
+  const axis = away && size(away) > 1e-6 ? normalize(cross(v, away)) : direction(at[a.rides] || at[''], section.axis), along = normalize(plus(v, axis, -dot(v, axis))), up = cross(axis, along);
   const off = dot(sub(q, p), axis), angles = (one || two).map((_, i) => ((one || two)[i] + ((two || one)[i] - (one || two)[i]) * (one && two ? part : 0)) / 1000);
   const step = section.length / angles.length, line = [[...p]];
   for (const t of angles) line.push(plus(plus(line.at(-1), along, Math.cos(t) * step), up, Math.sin(t) * step));
@@ -53,6 +56,21 @@ class Bunch {
   mesh() { return { raw: true, data: new Float32Array(this.data), index: new Uint32Array(this.index), box: [this.low, this.high] }; }
 }
 
+/** A drag chain round a cable: two side plates and a bridge for every link, `wide` mm across. */
+function links(points, wide, block) {
+  const high = wide * 0.72, pitch = wide * 0.8, along = [0];
+  for (let k = 1; k < points.length; k++) along.push(along[k - 1] + size(sub(points[k].p, points[k - 1].p)));
+  const whole = along.at(-1), n = Math.max(3, Math.round(whole / pitch)), at = (s) => {
+    let k = 1; while (k < points.length - 1 && along[k] < s) k++;
+    return mix(points[k - 1].p, points[k].p, Math.max(0, Math.min(1, (s - along[k - 1]) / Math.max(1e-6, along[k] - along[k - 1]))));
+  };
+  for (let i = 0; i < n; i++) {
+    const a = at((i * whole) / n), b = at(((i + 1) * whole) / n), x = normalize(sub(b, a)), across = points[0].across, z = normalize(plus(across, x, -dot(across, x))), y = cross(z, x), middle = mix(a, b, 0.5), long = size(sub(b, a));
+    for (const s of [-1, 1]) block(plus(middle, z, (s * (wide - 2)) / 2), x, y, z, [long * 0.94, high, 2], '#1b1c1f', { mat: 'rubber' });
+    for (const s of [-1, 1]) block(plus(middle, y, (s * (high - 1.6)) / 2), x, y, z, [long * 0.42, 1.6, wide - 3], '#232529', { mat: 'rubber' });
+  }
+}
+
 const drawn = new WeakMap();                                         // owner -> {key, bodies, meshes}: made again only when something moved
 /** The cables as bodies for paint(): {bodies, broken: [{name, feeds, p}]}. `owner` is any object that lives as long as the view of
  *  them; `left(name)` says how much of a cable's life is left, 0 … 1, or null when nobody knows. */
@@ -75,6 +93,7 @@ export function cableBodies(owner, solved, at, values, base = I(), left = () => 
         const tangent = normalize(sub(points[Math.min(k + 1, last)].p, points[Math.max(k - 1, 0)].p)), side = normalize(plus(across, tangent, -dot(across, tangent))), up = cross(side, tangent);
         return { p: plus(p, up, lane * thick * 1.1), side, up };
       });
+      if (section.chain && points.length > 2) links(points, section.chain, block);
       const tint = section.pin === undefined || life === null ? 0 : Math.round(Math.max(0, Math.min(1, (0.9 - life) / 0.9)) * 5) / 5;
       const pieces = j === worst ? [rails.slice(0, Math.ceil(last / 2)), rails.slice(Math.floor(last / 2) + 2)] : [rails];
       if (j === worst) broken.push({ name: cable.name, feeds: cable.feeds, p: world(rails[Math.round(last / 2)].p) });

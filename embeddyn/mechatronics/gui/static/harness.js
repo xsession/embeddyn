@@ -537,7 +537,7 @@ function init() {
   $('harness-connectors-body').addEventListener('change', onConnectorsInput);
   $('harness-connectors-body').addEventListener('click', onConnectorsClick);
   $('harness-joints-body').addEventListener('click', onJointsClick);
-  setInterval(() => { if (tab === 'joints' && joints && !joints.error && side && status?.running && $('ws-harness').classList.contains('active') && !document.hidden) lookAtJoints(); }, 1500);
+  setInterval(() => { if (tab === 'joints' && joints && side && status?.running && $('ws-harness').classList.contains('active') && !document.hidden) lookAtJoints(); }, 1500);
   $('harness-bom-reload').onclick = () => { bom = null; loadBom(); };
   $('harness-bom-csv').onclick = exportCsv;
   $('harness-bom-search').oninput = (e) => { bomQuery = e.target.value; renderBom(); };

@@ -1,6 +1,6 @@
 # The Lab, tab by tab
 
-The Lab is embeddyn in the browser: one window with twenty tabs ("workspaces") on the bar at the left. Each tab does
+The Lab is embeddyn in the browser: one window with twenty-two tabs ("workspaces") on the bar at the left. Each tab does
 one job of a product's engineering, and they all work on the same project. This section has one short page for each
 tab: what it is for, a first five minutes, what is on the screen and where to read more.
 
@@ -11,7 +11,9 @@ embeddyn lab examples/mechatronics/rc-servo-lab.yaml --open    # or: with a proj
 
 Both open the Lab at `http://127.0.0.1:8710`.
 
-![The Lab's 20 tabs, by the job they do](../diagrams/lab-tabs.drawio.svg)
+![The Lab's 22 tabs, by the job they do](../diagrams/lab-tabs.drawio.svg)
+
+New since you last looked? [What is new in the Lab](whats-new.md). Whole machines on video: [Machines](../machines/index.md).
 
 ## Which tab do I need?
 
@@ -24,7 +26,7 @@ Both open the Lab at `http://127.0.0.1:8710`.
 | look inside a firmware image without its source | [Firmware RE](firmware.md) | Alt+4 |
 | start and stop Renode, OpenOCD or native sessions | [Emulation](emulation.md) | Alt+5 |
 | find a sensor, display, actuator or programming target | [Catalog](catalog.md) | Alt+6 |
-| make a part of my own for the schematic | [Builder](builder.md) | Alt+7 |
+| make a part of my own for the schematic, or a whole machine | [Builder](builder.md) | Alt+7 |
 | assign the pins of a microcontroller and export a firmware project | [Pins](pins.md) | Alt+8 |
 | read the logs of a session and find why it crashed | [Logs](logs.md) | Alt+9 |
 | set folders, tools and defaults | [Settings](settings.md) | Alt+0 |

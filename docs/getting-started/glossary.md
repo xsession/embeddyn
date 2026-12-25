@@ -115,7 +115,7 @@ Digital twin
 ## The tools and their files
 
 The Lab
-:   embeddyn's browser workbench with twenty tabs. [The Lab, tab by tab](../lab/index.md)
+:   embeddyn's browser workbench with twenty-two tabs. [The Lab, tab by tab](../lab/index.md)
 
 Workspace
 :   One tab of the Lab.

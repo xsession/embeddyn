@@ -145,6 +145,7 @@ nav:
           - "23 · Firmware RE": lectures/23-firmware-re/index.md
   - The Lab:
       - lab/index.md
+      - What is new: lab/whats-new.md
       - Design and run:
           - Design: lab/design.md
           - Emulation: lab/emulation.md
@@ -172,6 +173,11 @@ nav:
           - Bench: lab/bench.md
           - SDR: lab/sdr.md
       - Settings: lab/settings.md
+  - Machines:
+      - machines/index.md
+      - The robot cat: machines/robot-cat/index.md
+      - The 3-D printer: machines/printer/index.md
+      - The laser cutter: machines/laser-cutter/index.md
   - How-to guides:
       - guides/index.md
       - Models and plants:

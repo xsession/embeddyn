@@ -1,0 +1,22 @@
+id: grblhal_f446
+name: Laser controller, grblHAL (Nucleo-F446RE)
+text: grblHAL on an emulated STM32F446 with two motor drivers and a G-code sender, examples/mechatronics/firmware/grblhal-f446 (make -C that folder). It moves x and y by
+  step pulses, sets the power of a laser, and looks for its zero with two end switches. Put send at 1 to run jobs/laser-coaster.gcode; another job with the monitor line
+  "sysbus.sender Load @/path/to/job.gcode". The serial port takes G-code and $-commands by hand.
+platform: ../renode/grblhal-f446.resc
+machine: f446
+firmware: ../firmware/grblhal-f446.elf
+quantum: 0.001
+signals:
+- {name: x_free, what: digital_in, pin: gpioPortC.7, initial: 1}      # 0 when the x axis is at its end switch
+- {name: y_free, what: digital_in, pin: gpioPortB.6, initial: 1}
+- {name: run_ok, what: digital_in, pin: gpioPortA.0, initial: 1}      # the emergency stop: 0 when it is pressed
+- {name: send, what: variable_in, address: 0x5F200000, format: uint32}
+- {name: x, what: variable_out, address: 0x5F100000, format: int32, scale: -0.04375, unit: mm}      # DIR is high for the way back; 140 mm a turn of 3200 steps
+- {name: y, what: variable_out, address: 0x5F100004, format: int32, scale: -0.025, unit: mm}        # 80 mm a turn
+- {name: laser, what: variable_out, address: 0x5F100100, format: uint32, scale: 1.0e-6}             # 0 … 1, the duty at PA7
+- {name: lines, what: variable_out, address: 0x5F200004, format: uint32}
+- {name: errors, what: variable_out, address: 0x5F200008, format: uint32}
+- {name: state, what: variable_out, address: 0x5F20000C, format: uint32}                            # 0 waits, 1 sends, 2 is done
+uarts:
+- {name: console, peripheral: usart2}

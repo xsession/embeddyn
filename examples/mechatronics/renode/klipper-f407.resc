@@ -1,0 +1,21 @@
+# The controller of the 3-D printer: an STM32F407 with Klipper (firmware/klipper-f407), and Klipper's host program beside it, which lives in
+# simulated time. The host reads renode/klipper-f407.cfg; its log is klippy.log beside the Klipper it runs.
+$tools?=$ORIGIN/../../../embeddyn/mechatronics/peripherals/MachineTools.cs
+include $tools
+$host?=$ORIGIN/../../../embeddyn/mechatronics/peripherals/KlipperHost.cs
+include $host
+mach create "f407"
+machine LoadPlatformDescription $ORIGIN/klipper-f407.repl
+$bin?=$ORIGIN/../firmware/klipper-f407.elf
+sysbus LoadELF $bin
+cpu VectorTableOffset 0x08000000
+logLevel 3
+# the end switches and stall outputs are high when their axis has arrived
+gpioPortE OnGPIO 0 false
+gpioPortE OnGPIO 1 false
+gpioPortE OnGPIO 2 false
+$script?=$ORIGIN/../../../embeddyn/mechatronics/klipperhost.py
+$config?=$ORIGIN/klipper-f407.cfg
+$jobs?=$ORIGIN/../jobs
+$job?="printer-tag.gcode"
+sysbus.klippy Start $script $config $jobs $job

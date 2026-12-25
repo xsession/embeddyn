@@ -2,12 +2,13 @@
 // Bodies come from "scene" parts on the schematic; their pose follows wired signals.
 import * as scope from './systree.js';
 import { data, on, signalUnit, signalValue, state } from './store.js';
-import { BOX, chain, CYL, decodeFrame, glassTexture, loadShapes, mul, paint, patternFor, primBodies, rgb, RX, RY, RZ, S, shapes, T } from './render3d.js';
+import { apply, BOX, chain, CYL, decodeFrame, glassTexture, loadShapes, mul, paint, patternFor, primBodies, rgb, RX, RY, RZ, S, shapes, T } from './render3d.js';
 import { cableBodies } from './cables3d.js';
 import { matrixPart } from './ledfx.js';
 import { mechPart } from './ledmech.js';
-import { extent, frames, solve } from './bodymodel.js';
+import { extent, frames, moved, solve } from './bodymodel.js';
 import { onMeshes, solidBodies } from './bodyshapes.js';
+import { newest } from './senses.js';
 
 const canvas = document.getElementById('scene');
 const HOME = { yaw: -0.7, pitch: 0.5, dist: 0.35, target: [0, 0.03, 0] };
@@ -152,11 +153,55 @@ function bodies(node) {
         const cables = cableBodies(node, solved, now, now.values, base, (name) => lifeLeft(node, name));
         out.push(...cables.bodies); out.broken = cables.broken;
       }
+      for (const work of solved.works) {               // what it makes lies on its table: the sheet it burns, the layers it lays down
+        const texture = workPicture(node, work), under = now[work.rides] || now[''];
+        if (texture) out.push({ quad: work.corners.map((c) => apply(base, moved(under, c).map((v) => v / 1000))), texture, lit: true });
+        const glow = texture && work.kind === 'burn' ? lightOn(node, work) : 0;
+        if (glow > 0) {                                // the light of a laser, from the lens down to the sheet
+          const tip = apply(base, moved(now[work.tool] || now[''], work.tip).map((v) => v / 1000)), floor = apply(base, moved(under, work.corners[0]).map((v) => v / 1000))[1], tall = tip[1] - floor;
+          if (tall > 0) out.push({ mesh: CYL, m: chain(T(tip[0], floor + tall / 2, tip[2]), S(0.0016, tall, 0.0016)), color: [255, 60, 40], emissive: true },
+            { mesh: CYL, m: chain(T(tip[0], floor + 0.0006, tip[2]), S(0.007, 0.0012, 0.007)), color: [255, 214, 120], emissive: true });
+        }
+      }
       break;
     }
     default: break;
   }
   return out;
+}
+/** The light on the work now, in W: what is wired to its pin on the mechanism that moves this body. */
+function lightOn(node, work) {
+  const moves = node.ports.find((p) => p.signal)?.signal, owner = state.graph?.nodes.find((n) => n.id === moves?.slice(0, moves.lastIndexOf('.')));
+  const signal = owner?.ports.find((p) => p.name === `${work.name}_power`)?.signal;
+  return forced === null && signal ? Number(signalValue(signal)) || 0 : 0;
+}
+/** The newest picture of what a machine makes, up to the time that is shown; the one before while it is on its way. Null: nothing made yet. */
+const made = new Map();         // node id and work -> {key, session, texture}
+function workPicture(node, work) {
+  const moves = node.ports.find((p) => p.signal)?.signal, session = state.session?.session;
+  if (forced !== null || !moves || !session) return null;
+  const signal = `${moves.slice(0, moves.lastIndexOf('.'))}.${work.name}`, last = newest(signal), at = `${node.id}:${work.name}`;
+  if (!last) return null;
+  let entry = made.get(at);
+  const key = `${session}:${last.payload?.frame}`;
+  if (entry?.session !== session) made.set(at, entry = { session, key: '', texture: null });
+  if (entry.key !== key && !entry.busy) {
+    entry.key = key; entry.busy = true;
+    const image = new Image();
+    image.onload = () => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height, smooth: true }), g = canvas.getContext('2d', { willReadFrequently: true });
+      g.drawImage(image, 0, 0);
+      if (work.kind === 'bead') {                      // where nothing was laid down the bed is seen
+        const dots = g.getImageData(0, 0, canvas.width, canvas.height);
+        for (let k = 0; k < dots.data.length; k += 4) if (dots.data[k] - dots.data[k + 2] < 40) dots.data[k + 3] = 0;
+        g.putImageData(dots, 0, 0);
+      }
+      Object.assign(entry, { texture: canvas, busy: false }); draw();
+    };
+    image.onerror = () => { entry.busy = false; };
+    image.src = `/api/display?session=${encodeURIComponent(session)}&signal=${encodeURIComponent(signal)}&f=${last.payload?.frame}`;
+  }
+  return entry.texture;
 }
 const solvedModels = new Map();       // node id -> {key, solved}: worked out again when the model changes, not for every picture
 function solvedOf(node) {

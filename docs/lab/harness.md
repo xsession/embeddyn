@@ -137,6 +137,8 @@ transceiver where the chip has only the controller.
 A [mechanism with cables](builder.md#cables-over-the-joints), such as the system **Servo cat with cables**, stands on RouteCore's
 3-D bench in its parts, with the plugs, the clips and every cable. There you lay the cables by hand.
 
+![The servo cat on the 3-D bench; beside it every cable, and how long it lasts](../images/lab-harness-machine.png)
+
 1. Place the machine on the schematic. In **Harness**, press **Panel**, choose **Machine**, and press **Put the machine on the bench**.
 2. Press **bench ⇢** at a cable to find it. Zoom with the wheel.
 3. Change it: drag a clip or an end over the parts, drag the cable itself to hold it at one more place, press Del on a clip to take it away, or type
@@ -150,6 +152,8 @@ What to know:
 - **The mechanism is the part in your library.** Taking a change over changes every machine made of that part, in this project and in others.
 - **A row of many** (`knee_lead` ×4) is written out one by one as soon as one of them is different. Names, pins and wires stay.
 - **A clip in the air** belongs to the nearest part that the cable is on. The tab says which.
+- **Free loops and drag chains** (the head cables of the printer) have five small guides more, so that the bench shows them as they hang.
+  They hold nothing: how a loop hangs follows from its two ends and its length. Drag the ends or type a length.
 - **The length is that of the whole cable.** What is longer or shorter goes to the free pieces over the joints next to your change.
 - **Making the harness again** puts the cables back as the machine has them. Take your changes over first.
 - On the bench the parts are not in the way of such a cable: it does not warn when a cable runs through a part. Look at it.

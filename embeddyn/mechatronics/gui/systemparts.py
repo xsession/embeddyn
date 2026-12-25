@@ -45,7 +45,7 @@ def _doc_ports(doc: dict[str, Any], library: dict[str, Any], stack: tuple[str, .
     found = partkinds.check({"id": "x", "name": "x", **doc})
     if found["errors"]:
         raise BuilderError(found["errors"][0])
-    seen = [{"name": f"uart:{c['name']}", "direction": "out", "unit": "", "kind": "event"} for key in ("cameras", "lidars", "mics") for c in doc.get(key) or [] if c.get("name")]     # pictures, scans, sounds
+    seen = [{"name": f"uart:{c['name']}", "direction": "out", "unit": "", "kind": "event"} for key in ("cameras", "lidars", "mics", "works") for c in doc.get(key) or [] if c.get("name")]     # pictures, scans, sounds
     return [*seen, *({"name": p["name"], "direction": "in", "unit": p.get("unit", "")} for p in found["inputs"]), *({"name": p["name"], "direction": "out", "unit": p.get("unit", "")} for p in found["outputs"])]
 
 

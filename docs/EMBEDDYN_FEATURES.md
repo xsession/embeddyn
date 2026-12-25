@@ -65,6 +65,11 @@ Embeddyn combines all implemented Phase 1-6 capabilities into one engineering pl
 - workspaces: LEDs (effects on addressable chains), States (CHSM state machines live from the run), Harness with real
   connectors and the BOM, Mechanical (SolidCraft), UI (screens), Debug probe (OpenOCD Studio), FPGA loader
 - large schematics: groups by block, bus or name, square wiring with trunks, system files built from blocks
+- one Add component window with an editor for every kind of part: circuits, masses, mechanisms, heat, equations, boards, instruments, 3-D bodies
+- whole machines from parts, with a machine tree and metrics by subsystem: humanoid, robot cat, CT twin, 3-D printer, laser cutter
+- cables over moving joints with their life, cables between boards, and both laid by hand on a 3-D bench
+- cameras, ToF cameras, lidars and microphones on a machine; pictures recorded, streamed, or fed to emulated firmware
+- a Performance tab: heat map, flame graph and timeline of the firmware, in Renode and on a real chip
 - Lab settings in one page; a standalone Linux/Windows program and installer
 
 ## Distributed execution and HIL

@@ -7,6 +7,8 @@ the CC button adds the same text as a subtitle track. Click a chapter time to ju
 The recorder that makes them is in `tools/tutorial_video/`: re-record after a GUI change with the commands in its
 README.
 
+Short films without narration, of a walking robot cat, a printer and a laser cutter, are under [Machines](../machines/index.md).
+
 ## Zero to hero
 
 Five short videos from installing embeddyn to your own board, narrated (Piper, `en_US-ljspeech-medium` voice). Every command shown runs during the take, in a demo home folder. Re-record them with `tools/tutorial_video/zero_to_hero.py --video N` (see its README).

@@ -49,7 +49,7 @@ Pick the line that sounds like you. Each one is a path with a first step you can
 | a control or mechatronics engineer | [Tutorial 1: DC motor speed loop](tutorials/dc-motor.md) | [tuning](tutorials/tuning.md), [tolerances](tutorials/tolerance.md) |
 | an electronics engineer | [Build a circuit on a breadboard](guides/breadboard.md) | [your own board in the Lab](guides/your-own-board.md) |
 | a student or a teacher | [the lecture series](lectures/index.md) | the homework of each lecture |
-| someone who prefers to watch | [the video tutorials](embeddyn-tutorial/index.md) | [the Lab, tab by tab](lab/index.md) |
+| someone who prefers to watch | [the machines at work](machines/index.md) and [the video tutorials](embeddyn-tutorial/index.md) | [the Lab, tab by tab](lab/index.md) |
 
 All paths, with what each one needs, are on [Choose your learning path](getting-started/learning-paths.md).
 
@@ -59,7 +59,8 @@ All paths, with what each one needs, are on [Choose your learning path](getting-
 
 - :material-rocket-launch: **[Start here](getting-started/index.md)** — install, run the first example, learn the five ideas everything else builds on, and a glossary.
 - :material-school: **[Learn](tutorials/index.md)** — fourteen tutorials in four stages, video tutorials, and a lecture series with slides, videos and homework.
-- :material-monitor-dashboard: **[The Lab](lab/index.md)** — one page for each of the twenty tabs of the browser workbench.
+- :material-monitor-dashboard: **[The Lab](lab/index.md)** — one page for each of the twenty-two tabs of the browser workbench.
+- :material-robot-industrial: **[Machines](machines/index.md)** — a robot cat, a 3-D printer and a laser cutter at work, on video, and how to run them.
 - :material-tools: **[How-to guides](guides/index.md)** — recipes by topic: models, firmware, boards, circuits, FPGA, existing products, scale.
 - :material-cog-outline: **[How it works](theory/index.md)** — the master algorithm, the adapters and the analysis methods, with the equations.
 - :material-book-open-variant: **[Reference](reference/index.md)** — every project-file key, command, adapter option and emulated part.

@@ -617,10 +617,10 @@ class HarnessStudio:
     def _with_models(self, bodies: list[dict[str, Any]], folder: Path) -> list[dict[str, Any]]:
         from . import boards
         out, files = [], {}
-        links = self._link_models([b for b in bodies if b.get("solids")], folder)
+        links = self._link_models([b for b in bodies if b.get("solids") and not b.get("model")], folder)
         for body in bodies:
             if "solids" in body:                       # a link of a mechanism
-                body = {k: v for k, v in body.items() if k != "solids"}
+                body = {k: v for k, v in body.items() if k != "solids"}        # with a model of its own (openmachines.py) or one that is drawn now
                 out.append({**body, **({"model": links[body["id"]]} if body["id"] in links else {})})
                 continue
             ident = body.get("board")

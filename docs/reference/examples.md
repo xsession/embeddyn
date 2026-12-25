@@ -27,6 +27,17 @@ All examples live in `examples/mechatronics/`. Run any of them with `embeddyn me
 | `serial-link.yaml` | 2 × **Renode** STM32F405 talking to each other over **UART**, a serial monitor on each | Renode ≥ 1.17, built firmware | [A serial line between boards](multiboard-comms.md#a-serial-line-between-boards-serial) |
 | `two-wheel-drive.yaml` | 2 × PI · 2 × DCMotorRL · **FMU** wheel · GearedDrivetrain wheel; multi-rate | built FMU | [Tutorial 6](../tutorials/instances-and-fmus.md) |
 
+## Whole machines
+
+These are made in the Lab or with `embeddyn mechatronics machine new`, not kept as files. See [Machines](../machines/index.md).
+
+| File | What it is |
+|---|---|
+| `emulations/cat_eye_h747.emulation.yaml`, `firmware/cat-eye-h747/` | the eye of the [robot cat](../machines/robot-cat/index.md): finds a red ball in the picture of a camera |
+| `emulations/klipper_f407.emulation.yaml`, `firmware/klipper-f407/`, `renode/klipper-f407.cfg` | Klipper for the [3-D printer](../machines/printer/index.md) |
+| `emulations/grblhal_f446.emulation.yaml`, `firmware/grblhal-f446/` | grblHAL for the [laser cutter](../machines/laser-cutter/index.md) |
+| `jobs/printer-tag.gcode`, `jobs/laser-coaster.gcode` | what they make |
+
 ## Light-curtain bench
 
 | File | Command | Shows |

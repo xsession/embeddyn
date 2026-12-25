@@ -13,6 +13,9 @@ little more. Links of a row go with cables of a row as links go with links: the 
 Two places that follow each other may be moved against each other by **one** joint. The cable has to cross a hinge beside
 its axis; a cable that runs along the axis is twisted, and that is not reckoned here.
 
+``chain`` at a place puts the cable from there to the next into a drag chain of so many mm across: it goes straight on, turns back in a half
+circle and comes back beside itself, so its two ends run against each other, as far apart as the chain is wide in its bend.
+
 ``feeds`` is the link whose drive has its current from this cable: when the copper has cracked, that drive is limp.
 ``end`` is what the cable goes to and ``start`` where it comes from (the servo driver or the sensor inputs, if it is empty), for the
 wiring diagram and the parts list. ``plug`` at a place draws a connector there: ``dupont`` (one row of 2.54 mm) or ``xt60``. ``wear`` of the mechanism makes the cables age so many times faster, so that a run of seconds shows what takes weeks.
@@ -30,7 +33,59 @@ from .gui import partmath
 from .gui.builder import BuilderError, _identifier
 
 BROKEN = 1.0
+SHEATH = "#26282c"
 PLUGS = ("", "dupont", "xt60", "ffc")
+
+
+
+def _loop(cable: dict[str, Any], what: str, a: dict[str, Any], b: dict[str, Any], by: dict[str, dict[str, Any]], left: list[str], right: list[str], moving: list[str]) -> dict[str, Any]:
+    """A cable that hangs free over two slides, as the one to the head of a printer. Both its ends stand square to the slides, so it stays in the
+    plane through them: what counts is only how far apart they are, and that takes the place of the joint."""
+    def seen(chain: list[str], point: dict[str, Any], stands: dict[str, float]) -> tuple[np.ndarray, np.ndarray]:
+        at, way = np.array(point["at"], dtype=float), np.array(point["way"], dtype=float)
+        for q in chain:
+            turned, place = _pose(by[q], stands.get(q, 0.0))
+            at, way = place + turned @ at, turned @ way
+        return at, way / (float(np.linalg.norm(way)) or 1.0)
+
+    def between(*places: float) -> np.ndarray:
+        stands = dict(zip(moving, places))
+        return seen(right, b, stands)[0] - seen(left, a, stands)[0]
+    one, two = seen(left, a, {})[1], seen(right, b, {})[1]
+    rest = between(0, 0)
+    ways = [between(1, 0) - rest, between(0, 1) - rest]
+    if abs(float(one @ two)) < 0.999 or any(abs(float(one @ w)) > 1e-3 for w in ways):
+        raise BuilderError(f"{what}: {' and '.join(moving)} move between them. Such a loop must leave and arrive square to both slides; else hold the cable once between two joints")
+    for q in moving:
+        if by[q]["low"] is None:
+            raise BuilderError(f"{what}: {q} slides without end. Give it a lowest and a highest place")
+    apart = lambda x, y: _apart((rest, *ways), one, x, y)        # noqa: E731
+    span = lambda low, high: [np.linspace(by[q][low] if by[q][low] is not None else by[q][low[5:]], by[q][high] if by[q][high] is not None else by[q][high[5:]], 25) for q in moving]      # noqa: E731
+    every, work = ([apart(x, y) for x in xs for y in ys] for xs, ys in (span("low", "high"), span("work_low", "work_high")))
+    places = tuple(float(v) for v in np.linspace(min(every), max(max(every), min(every) + 1), flexlife.PLACES))
+    ends = tuple((round(float(rest @ one), 3) + 0.0, round(r, 3), 0.0, 0.0 if float(one @ two) > 0 else round(math.pi, 6)) for r in places)
+    moves = ((min(work), max(work), 1.0),) if max(work) - min(work) > 1e-6 else ()
+    length = a["length"] if a["length"] is not None else math.ceil(flexlife.best_length(ends, places, moves, cable["wire"], cable["grip"], False))
+    away = rest - one * float(rest @ one)
+    away = away if np.linalg.norm(away) > 1e-6 else ways[0]
+    axis = np.cross(one, away / np.linalg.norm(away))
+    for q in left:
+        axis = _pose(by[q], 0.0)[0].T @ axis
+    return {"joint": moving[0], "row": " and ".join(by[q]["row"] for q in moving), "unit": "mm", "length": float(length), "given": a["length"] is not None, "flat": float(length), "off": 0.0, "chain": False,
+            "ends": ends, "places": places, "moves": moves, "pace": max((by[q]["pace"] or 0 for q in moving)) or None, "axis": axis, "loop": (tuple(moving), (rest, *ways), one)}
+
+
+def _apart(parts: tuple[np.ndarray, ...], way: np.ndarray, x: float, y: float) -> float:
+    d = parts[0] + x * parts[1] + y * parts[2]
+    return float(np.linalg.norm(d - way * float(d @ way)))
+
+
+def place_of(section: dict[str, Any], angle: Callable[[str], float]) -> float:
+    """Where a crossing is in its ``places``: the joint, or for a loop over two slides how far its ends are apart."""
+    if not section.get("loop"):
+        return angle(section["joint"])
+    names, parts, way = section["loop"]
+    return _apart(parts, way, *(angle(q) for q in names))
 
 
 def written_out(doc: dict[str, Any], names: dict[str, float], stands: dict[str, list[str]], by: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
@@ -62,7 +117,7 @@ def written_out(doc: dict[str, Any], names: dict[str, float], stands: dict[str, 
             scope = {**names, "i": float(k), "n": float(many)}
             number = lambda key, given, low: None if given.get(key) in (None, "") else _least(partmath.evaluate(given[key], scope, f"{one}, {key}"), low, f"{one}, {key}")      # noqa: E731,B023
             path = [{"link": link_of(str(p.get("link") or ""), k, f"{one}, place {j}"), "at": _three(p.get("at"), scope, f"{one}, place {j}"), "way": _three(p.get("way"), scope, f"{one}, way at place {j}"), "plug": _plug(p, f"{one}, place {j}"),
-                     "length": number("length", p, 1)} for j, p in enumerate(row["path"], 1)]
+                     "length": number("length", p, 1), "chain": number("chain", p, 0) or 0.0} for j, p in enumerate(row["path"], 1)]
             cable = {"name": one, "row": name, "wire": wire, "cores": int(number("cores", row, 1) or 3), "grip": number("grip", row, 0), "bend": bool(row.get("bend")), "end": str(row.get("end") or ""), "start": str(row.get("start") or ""),
                      "feeds": link_of(str(row["feeds"]), k, f"{one}, feeds") if row.get("feeds") else "", "path": path}
             if cable["grip"] is not None and cable["grip"] > 1:
@@ -117,6 +172,8 @@ def _section(cable: dict[str, Any], number: int, a: dict[str, Any], b: dict[str,
     what = f"{cable['name']}, from place {number} to {number + 1}"
     left, right = _over(a["link"], b["link"], by)
     moving = [q for q in left + right if by[q]["joint"] != "fixed"]
+    if len(moving) == 2 and all(by[q]["joint"] == "slide" for q in moving):
+        return _loop(cable, what, a, b, by, left, right, moving)
     if len(moving) > 1:
         raise BuilderError(f"{what}: {len(moving)} joints move between them ({', '.join(moving)}). Hold the cable once between two joints")
     if moving and by[moving[0]]["joint"] == "free":
@@ -153,8 +210,9 @@ def _section(cable: dict[str, Any], number: int, a: dict[str, Any], b: dict[str,
     axis = (carrier @ bare)[:, AXES.index(joint["axis"])]
     first = [seen(left, a, p) for p in places]
     last = [seen(right, b, p) for p in places]
-    if joint["joint"] == "slide":                       # the plane that the slide and the way of the cable make
+    if joint["joint"] == "slide":                       # the plane that the slide and the way of the cable make; when both are one, the slide and the other end
         side = np.cross(axis, first[0][1])
+        side = side if np.linalg.norm(side) > 1e-6 else np.cross(axis, last[0][0] - first[0][0])
         axis = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-6 else np.cross(axis, [0.0, 0.0, 1.0] if abs(axis[2]) < 0.9 else [1.0, 0.0, 0.0])
     axis = axis / np.linalg.norm(axis)
     u = np.cross([0.0, 1.0, 0.0] if abs(axis[1]) < 0.9 else [0.0, 0.0, 1.0], axis)
@@ -173,6 +231,9 @@ def _section(cable: dict[str, Any], number: int, a: dict[str, Any], b: dict[str,
         turn -= 2 * math.pi * round((turn - (before if before is not None else 0.0)) / (2 * math.pi))
         before = turn
         ends.append((c * x + s * y, -s * x + c * y, turn))
+    chain = bool(a["chain"])
+    if chain and (joint["joint"] != "slide" or any(abs(abs(t) - math.pi) > 0.05 or abs(y) < 4 for _, y, t in ends)):
+        raise BuilderError(f"{what}: a drag chain lies along a slide. Its two ends run against each other, side by side, some way apart")
     middle = ends[len(ends) // 2][2]                    # the short way round, in the middle of the travel
     whole = 2 * math.pi * round(middle / (2 * math.pi))
     flip = -1.0 if ends[-1][2] < ends[0][2] or (ends[-1][2] == ends[0][2] and ends[0][1] < 0) else 1.0      # left and right are alike too
@@ -185,10 +246,10 @@ def _section(cable: dict[str, Any], number: int, a: dict[str, Any], b: dict[str,
         whole_way = _pose(by[q], 0.0)[0] @ whole_way
     length = a["length"]
     if length is None:
-        length = flexlife.best_length(ends, places, moves, cable["wire"], cable["grip"])
+        length = flexlife.best_length(ends, places, moves, cable["wire"], cable["grip"], chain)
         length = math.ceil(math.hypot(length, off))
     flat = math.sqrt(max(length ** 2 - off ** 2, 1e-6))        # what is left of it in the plane
-    return {"joint": joint["name"], "row": joint["row"], "unit": "deg" if joint["joint"] == "hinge" else "mm", "length": float(length), "given": a["length"] is not None, "flat": round(flat, 3), "off": off,
+    return {"joint": joint["name"], "row": joint["row"], "unit": "deg" if joint["joint"] == "hinge" else "mm", "length": float(length), "given": a["length"] is not None, "flat": round(flat, 3), "off": off, "chain": chain,
             "ends": ends, "places": places, "moves": moves, "pace": joint["pace"], "axis": flip * (whole_way.T @ axis)}
 
 
@@ -231,15 +292,21 @@ def view(plan: dict[str, Any], rest: dict[str, tuple[str, np.ndarray, np.ndarray
             if not s["joint"]:
                 sections.append({})
                 continue
-            key = (s["ends"], round(s["flat"], 3))
+            key = (s["ends"], round(s["flat"], 3), s["chain"])
             if key not in known:
                 known[key] = len(bends)
                 bends.append([None if t is None else [round(1000 * float(a)) for a in t] for t in flexlife.crossing(*key)["lines"]])
             sections.append({"pin": f"{s['joint']}_{'angle' if s['unit'] == 'deg' else 'position'}", "from": s["places"][0], "to": s["places"][-1], "bend": known[key], "length": s["flat"],
-                             "axis": _short(rest[cable["path"][j]["link"]][1] @ s["axis"], 4)})
-        out.append({"name": cable["name"], "thick": flexlife.WIRES[cable["wire"]].get("pitch") or flexlife.WIRES[cable["wire"]]["outer"], "colors": [c for _, _, c in conductors(cable)], "places": places, "sections": sections,
+                             "axis": _short(rest[cable["path"][j]["link"]][1] @ s["axis"], 4), **({"loop": True} if s.get("loop") else {}), **({"chain": cable["path"][j]["chain"]} if s["chain"] and _first(plan, cable, j) else {})})
+        out.append({"name": cable["name"], "thick": flexlife.WIRES[cable["wire"]].get("pitch") or flexlife.thickness(flexlife.WIRES[cable["wire"]]), "colors": [SHEATH] if flexlife.WIRES[cable["wire"]].get("jacket") else [c for _, _, c in conductors(cable)], "places": places, "sections": sections,
                     "feeds": cable["feeds"], "wears": any(s["joint"] for s in cable["sections"])})
     return {"cables": out, "bends": bends}
+
+
+def _first(plan: dict[str, Any], cable: dict[str, Any], j: int) -> bool:
+    """Several cables lie in one chain: it is drawn with the first of them."""
+    place = lambda p: (p["link"], *(round(v) for v in p["at"]))      # noqa: E731
+    return next(c["name"] for c in plan["leads"] for p in c["path"] if p["chain"] and place(p) == place(cable["path"][j])) == cable["name"]
 
 
 def _short(v: Any, digits: int = 2) -> list[float]:
@@ -256,15 +323,15 @@ def report(plan: dict[str, Any]) -> list[dict[str, Any]]:
             if not s["joint"]:
                 continue
             places = np.array(s["places"])
-            now = flexlife.judged(s["ends"], places, s["flat"], s["moves"], wire, cable["grip"])
-            others = flexlife.lengths(s["ends"], s["places"], s["moves"], cable["wire"], cable["grip"])
-            good = math.ceil(math.hypot(flexlife.best_length(s["ends"], s["places"], s["moves"], cable["wire"], cable["grip"]), s["off"]))
-            seen = flexlife.crossing(s["ends"], round(s["flat"], 3))
+            now = flexlife.judged(s["ends"], places, s["flat"], s["moves"], wire, cable["grip"], s["chain"])
+            others = flexlife.lengths(s["ends"], s["places"], s["moves"], cable["wire"], cable["grip"], s["chain"])
+            good = math.ceil(math.hypot(flexlife.best_length(s["ends"], s["places"], s["moves"], cable["wire"], cable["grip"], s["chain"]), s["off"]))
+            seen = flexlife.crossing(s["ends"], round(s["flat"], 3), s["chain"])
             lines = [None if t is None else [[round(float(c), 1) for c in p] for p in flexlife.points(t, s["flat"])] for t in seen["lines"]]
             hours = [n / s["pace"] / 60 for n in now["cycles"]] if s["pace"] else None
-            needs = flexlife.reach(s["ends"])
+            needs = flexlife.reach(s["ends"], s["chain"])
             item = {"cable": cable["name"], "row": cable["row"], "section": number, "joint": s["joint"], "over": s["row"], "unit": s["unit"], "wire": wire["name"], "length": s["length"], "given": s["given"],
-                    "needs": round(math.hypot(needs, s["off"]), 1), "good": float(good), "radius": round(now["radius"], 1) if math.isfinite(now["radius"]) else None, "at": round(now["at"], 1), "rule": flexlife.RULE * wire["outer"],
+                    "needs": round(math.hypot(needs, s["off"]), 1), "good": float(good), "radius": round(now["radius"], 1) if math.isfinite(now["radius"]) else None, "at": round(now["at"], 1), "rule": flexlife.RULE * flexlife.thickness(wire),
                     "cycles": [float(f"{n:.3g}") for n in now["cycles"]], "hours": hours and [float(f"{n:.3g}") for n in hours], "work": [s["moves"][0][0], s["moves"][0][1]] if s["moves"] else None,
                     "lines": [lines[0], lines[len(lines) // 2], lines[-1]], "short": round(now["short"], 1),
                     "curve": [[math.hypot(length, s["off"]), None if r["short"] else round(r["radius"], 1), float(f"{r['cycles'][1]:.3g}")] for length, r in others if not r["bad"]]}
@@ -320,17 +387,17 @@ class Wear:
         self.over = [(c, s) for c in plan["leads"] for s in c["sections"] if s["joint"]]
         self.size = 3 * len(self.over)
         self.at = [np.array(s["places"]) for _, s in self.over]
-        self.shapes = [flexlife.crossing(s["ends"], round(s["flat"], 3)) for _, s in self.over]
+        self.shapes = [flexlife.crossing(s["ends"], round(s["flat"], 3), s["chain"]) for _, s in self.over]
         self.cables = {c["name"]: [k for k, (o, _) in enumerate(self.over) if o["name"] == c["name"]] for c, _ in self.over}
 
     def begin(self, angle: Callable[[str], float]) -> list[float]:
-        return [v for _, s in self.over for v in (angle(s["joint"]), angle(s["joint"]), 0.0)]
+        return [v for _, s in self.over for v in (place_of(s, angle), place_of(s, angle), 0.0)]
 
     def step(self, worn: Sequence[float], angle: Callable[[str], float]) -> list[float]:
         out: list[float] = []
         for k, (cable, s) in enumerate(self.over):
             back, far, used = worn[3 * k:3 * k + 3]
-            now = angle(s["joint"])
+            now = place_of(s, angle)
             grip = flexlife.GRIPS[1] if cable["grip"] is None else cable["grip"]
             if (far - back) * (now - far) >= 0:
                 far = now
@@ -353,7 +420,7 @@ class Wear:
         out = {f"{name}_left": 100 * max(0.0, 1 - self.used(worn, name)) for name in self.cables}
         for k, (cable, s) in enumerate(self.over):
             if cable["bend"]:
-                bent = flexlife.curvature(self.shapes[k], self.at[k], angle(s["joint"]))
+                bent = flexlife.curvature(self.shapes[k], self.at[k], place_of(s, angle))
                 radius = 0.0 if bent is None else min(1000.0, 1 / max(float(np.abs(bent).max()), 1e-6))
                 out[f"{cable['name']}_bend"] = min(out.get(f"{cable['name']}_bend", 1000.0), radius)
         return out

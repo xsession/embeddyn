@@ -1,0 +1,41 @@
+// Nucleo-F446RE as grblHAL sets it up: 180 MHz, the timers of APB1 at 90 MHz, those of APB2 at 180 MHz.
+using "platforms/cpus/st/stm32f446.repl"
+
+timer1:
+    frequency: 180000000
+timer2:
+    frequency: 90000000
+timer3:
+    frequency: 90000000
+timer4:
+    frequency: 90000000
+timer5: @ none
+    IRQ -> none
+
+// the step timer, which counts down
+stepTimer: Miscellaneous.DownTimer @ sysbus 0x40000C00
+    IRQ -> nvic@50
+    frequency: 90000000
+
+// inputs: 2n STEP, 2n+1 DIR of driver n, 16 /ENABLE
+steps: Miscellaneous.StepCounter @ sysbus 0x5F100000
+
+gpioPortA:
+    10 -> steps@0
+    9 -> steps@16
+gpioPortB:
+    4 -> steps@1
+    3 -> steps@2
+    10 -> steps@3
+
+dwt: Miscellaneous.DWT @ sysbus 0xE0001000
+    frequency: 180000000
+
+// how much of the time the laser is on: PA7 is the inverted output of timer 1, channel 1
+laser: Miscellaneous.PwmLevel @ sysbus 0x5F100100
+    timer: 0x40010000
+    channel: 1
+
+// a computer that sends the G-code of a job, one line after the other
+sender: Miscellaneous.GcodeSender @ sysbus 0x5F200000
+    uart: usart2

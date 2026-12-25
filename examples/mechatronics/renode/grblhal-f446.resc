@@ -1,0 +1,23 @@
+# The controller of the desktop laser cutter: a Nucleo-F446RE with grblHAL (firmware/grblhal-f446). The pins are those of grblHAL's
+# "Generic Uno" map. Its two motor drivers count the step pulses; a sender streams the G-code of the job over the serial port.
+$tools?=$ORIGIN/../../../embeddyn/mechatronics/peripherals/MachineTools.cs
+include $tools
+mach create "f446"
+machine LoadPlatformDescription $ORIGIN/grblhal-f446.repl
+sysbus Unregister sysbus.bitbandPeripherals
+machine LoadPlatformDescriptionFromString "pinbits: Miscellaneous.WordBitBand @ sysbus <0x42000000, +0x2000000> { peripheralBase: 0x40000000 }"
+$job?=$ORIGIN/../jobs/laser-coaster.gcode
+sysbus.sender Load $job
+$bin?=$ORIGIN/../firmware/grblhal-f446.elf
+sysbus LoadELF $bin
+# it mostly waits: fewer turns of its main loop make the run faster, the step pulses come from the timer
+cpu PerformanceInMips 40
+logLevel 3
+# the inputs are pulled up: emergency stop, feed hold, cycle start; the two end switches; the probe
+gpioPortA OnGPIO 0 true
+gpioPortA OnGPIO 1 true
+gpioPortA OnGPIO 4 true
+gpioPortC OnGPIO 7 true
+gpioPortB OnGPIO 6 true
+gpioPortA OnGPIO 6 true
+gpioPortC OnGPIO 0 true

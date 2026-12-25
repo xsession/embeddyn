@@ -137,7 +137,7 @@ def diagrams() -> list[Diagram]:
     d.box("py", "Python plants · FMUs\neverything else", 510, 252, 170, 54, "plain")
     d.box("out", "Run\nCSV · telemetry · manifest", 250, 290, 190, 54, "plain")
     d.box("an", "Analysis\nmetrics · tune · tolerance\nestimate · verify · faults", 250, 390, 190, 66, "analysis")
-    d.box("lab", "The Lab\n20 tabs in the browser", 0, 290, 190, 54, "plain")
+    d.box("lab", "The Lab\n22 tabs in the browser", 0, 290, 190, 54, "plain")
     d.box("bench", "Test bench\nthe real board", 0, 396, 190, 54, "money")
     d.link("proj", "master")
     for k in ("fw", "el", "me", "py"):
@@ -172,7 +172,7 @@ def diagrams() -> list[Diagram]:
     d.link("s1", "s2").link("s2", "s3").link("s3", "s4")
     out.append(d)
 
-    d = Diagram("lab-tabs", "The Lab's 20 tabs, by the job they do")
+    d = Diagram("lab-tabs", "The Lab's 22 tabs, by the job they do")
     d.box("design", "Design\nschematic · breadboard · 3-D\ninstruments · runs", 300, 170, 200, 70, "accent")
     d.group("g1", "Describe the hardware", 0, 0, 250, 150)
     for i, (k, t) in enumerate((("catalog", "Catalog"), ("builder", "Builder"), ("pins", "Pins"), ("harness", "Harness"))):
@@ -183,11 +183,11 @@ def diagrams() -> list[Diagram]:
     d.group("g3", "Design the behaviour", 550, 0, 250, 150)
     for i, (k, t) in enumerate((("control", "Control"), ("leds", "LEDs"), ("rf", "RF / EMC"))):
         d.box(k, t, 564 + (i % 2) * 116, 30 + (i // 2) * 56, 106, 44, "analysis")
-    d.group("g4", "Run and watch", 0, 262, 250, 150)
-    for i, (k, t) in enumerate((("emulation", "Emulation"), ("monitor", "Monitor"), ("logs", "Logs"), ("firmware", "Firmware RE"))):
+    d.group("g4", "Run and watch", 0, 262, 250, 206)
+    for i, (k, t) in enumerate((("emulation", "Emulation"), ("monitor", "Monitor"), ("performance", "Performance"), ("logs", "Logs"), ("firmware", "Firmware RE"))):
         d.box(k, t, 14 + (i % 2) * 116, 292 + (i // 2) * 56, 106, 44, "firmware")
     d.group("g5", "Reach the real hardware", 550, 262, 250, 150)
-    for i, (k, t) in enumerate((("probe", "Debug probe"), ("loader", "FPGA loader"), ("bench", "Bench"))):
+    for i, (k, t) in enumerate((("probe", "Debug probe"), ("loader", "FPGA loader"), ("bench", "Bench"), ("sdr", "SDR"))):
         d.box(k, t, 564 + (i % 2) * 116, 292 + (i // 2) * 56, 106, 44, "money")
     d.box("settings", "Settings", 347, 320, 106, 44)
     d.link("g1", "design", "parts, pins").link("g2", "design", "models, code").link("g3", "design", "gains, effects")
@@ -222,7 +222,7 @@ def diagrams() -> list[Diagram]:
     d = Diagram("business-model", "embeddyn: everything open, money from what surrounds it")
     d.out = OUT.parents[1] / "reports"                            # it belongs to the business plan, not to the site
     d.group("free", "Open source for everyone (Apache-2.0) — never held back", 0, 0, 900, 150)
-    for i, t in enumerate(("Co-simulation\nengine", "The Lab\nall 20 tabs", "Chip, board and\nsensor models", "The tools\n(submodules)", "Docs, tutorials\nlectures")):
+    for i, t in enumerate(("Co-simulation\nengine", "The Lab\nall 22 tabs", "Chip, board and\nsensor models", "The tools\n(submodules)", "Docs, tutorials\nlectures")):
         d.box(f"f{i}", t, 18 + i * 176, 40, 158, 80, "free")
     d.group("paid", "What customers pay for", 0, 200, 900, 300)
     d.box("p1", "Support subscription\nSLA · private help · LTS builds", 18, 240, 270, 60, "money")

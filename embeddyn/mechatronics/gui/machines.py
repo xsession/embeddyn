@@ -400,5 +400,6 @@ def starts() -> dict[str, list[dict[str, Any]]]:
              {"name": "arm", "parent": "base", "joint": "hinge", "axis": "z", "at": [0, 60, 0], "drive": "position", "strength": 5, "parts": [_box([200, 20, 30], [100, 0, 0], 0.3, BLUE)]}], "ties": [], "test": {"inputs": {"arm_target": 40}, "duration": 2}}
     empty = {"kind": "system", "name": "My system", "description": "", "values": [], "members": [], "wires": [], "pins": []}
     texts = {"My mechanism": "A base with one driven arm, to build on", "My system": "Empty: put parts of the library in it and wire them"}
-    out = {"mechanism": [blank, arm, humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
+    from .machinetools import laser_cutter, laser_mechanics, printer, printer_mechanics
+    out = {"mechanism": [blank, arm, humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics(), laser_mechanics(), printer_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), laser_cutter(), printer(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
     return {kind: [{**card(d), "text": texts.get(d["name"], d["description"])} for d in docs] for kind, docs in out.items()}

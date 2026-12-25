@@ -1,0 +1,112 @@
+# What is new in the Lab
+
+What was added to the Lab in December 2026, by what you can do with it. Each part links to its page.
+
+| New | In one line | Where |
+|---|---|---|
+| **Machines** | a walking robot cat, a 3-D printer and a laser cutter, on video | [Machines](../machines/index.md) |
+| **Add component** | one window for every part, with an editor for each kind | [Builder](builder.md) |
+| **System editor** | many parts as one machine, repeated and wired by patterns | [Build a whole machine](builder.md#build-a-whole-machine) |
+| **Mechanism editor** | links, joints, drives and contact with the floor | [The mechanism editor](builder.md#the-mechanism-editor) |
+| **3-D body editor** | shapes with parameters, constraints and joints | [The 3-D body editor](builder.md#the-3-d-body-editor) |
+| **Instrument editor** | front panels of your own | [The instrument editor](builder.md#the-instrument-editor) |
+| **Boards that talk** | serial and CAN links between emulated boards | [Design](design.md) |
+| **Cables** | between boards, over moving joints, and laid by hand | [Harness](harness.md) |
+| **Senses** | camera, ToF camera, lidar, microphone | [A camera, a lidar, a microphone](builder.md#a-camera-a-lidar-a-microphone) |
+| **Performance** tab | which code runs, how often, and when | [Performance](performance.md) |
+| **SDR** tab | the radio spectrum with a HackRF One | [SDR](sdr.md) |
+
+## Machines at work
+
+[![The robot cat walks to a ball: watch the video](../machines/video/robot-cat-poster.jpg)](../machines/index.md)
+
+**[Watch the three videos](../machines/index.md)**: the robot cat, the printer and the laser cutter.
+
+The [3-D printer](../machines/printer/index.md) and the [laser cutter](../machines/laser-cutter/index.md) work with real firmware: the first runs Klipper and the second
+grblHAL, both on an emulated STM32, and what they make lies on their table in the 3-D view.
+
+## Build parts and machines
+
+### One window for every part
+
+**＋ Add component…** holds the library and, on the left, an editor for each kind of part. Choose by what you have in hand: a circuit, a
+datasheet, a weight, a firmware file. Checks on the right say what is missing before the part goes onto the schematic.
+
+![Add component: the library, and an editor for every kind of part](../images/lab-add-component.png)
+
+- **Every part can be changed.** **✎ Change…** opens a placed part in its editor. A ready part stays as it is; you get one of your own.
+- **Parameters and formulas** work in every number field: `radius^2 * mass / 2`.
+
+### Whole machines
+
+A leg is a system of joints, a robot a system of legs. Write the leg once and say `4`.
+
+![The system editor with the humanoid robot](../images/lab-system-editor.png)
+
+- **Starts:** humanoid robot, three robot cats, CT scanner twin, 3-D printer, laser cutter, robot arm with firmware, and an empty one.
+- **⌂ Whole machine** in the status bar is the tree of all its parts. A click on a subsystem shows only that one: in the schematic, the 3-D
+  view, the instruments, the design rule check, **Metrics** and **Runs**.
+- **Twin monitor** compares a measured signal with the model and raises an alarm when they part.
+
+![The machine tree of the CT scanner](../images/lab-machine-tree.png)
+
+### Mechanisms and 3-D bodies
+
+The **mechanism editor** makes what moves under load: MuJoCo works out weight, drives, contact and friction. **What it makes** gives a
+machine a nozzle or a laser beam. The **3-D body editor** makes what only has to be seen: shapes held by constraints, moved by signals. It also
+reads assemblies from STEP, part by part.
+
+![The 3-D body editor with a robot arm of two links](../images/lab-body-editor.png)
+
+### Instruments
+
+Build a front panel from traces, dials, bars, lamps, spectra and tables, with channels that are calculated (`U*I`). The **LED array** has a
+lamp, a label and a time plot for each signal. Every instrument can be resized while the simulation runs: drag its edge.
+
+![The instrument editor with a dashboard for a machine](../images/lab-instrument-editor.png)
+
+## Boards and firmware
+
+- **The properties of a board are a form:** firmware, signals, communication, displays. A **pin map** and a search keep a board with a
+  hundred signals readable.
+- **＋ CAN, ＋ I2C, ＋ SPI, ＋ LINK** add communication to a placed board without a Renode script.
+- **Two boards talk to each other** over a serial line or a CAN bus. The **Analyzer** shows who sent what, and can zoom and filter by sender.
+- **Firmware in a machine:** a member of a system can be a board whose program runs in Renode.
+
+## Cables
+
+- **Between boards.** Boards that share a bus get a real cable in the [Harness](harness.md#cables-between-boards) tab, with type, length and BOM line.
+- **Plugged by hand.** Drag a plug on the 3-D bench: connectors it fits turn green. See [Plug in by hand](harness.md#plug-in-by-hand).
+- **Over joints.** The mechanism editor says for each cable whether it is too short, bent too tightly, or will crack, and after how many
+  movements. In a run it ages, and when its copper cracks the drive goes limp. See [Cables over the joints](builder.md#cables-over-the-joints).
+- **Laid by hand.** A machine stands on RouteCore's bench with all its cables. Drag a clip, and read how long the cable lasts now.
+
+![The servo cat on the 3-D bench; beside it every cable, and how long it lasts](../images/lab-harness-machine.png)
+
+## Senses
+
+A camera, a ToF camera, a lidar or a microphone sits on a link of a machine and gives what it would see or hear from there. The picture of a camera
+can go three ways: to an instrument, into an MP4 file or a live stream, and into the camera interface of an emulated microcontroller.
+
+## See what the firmware does
+
+The [Performance](performance.md) tab counts every instruction in Renode: a map of the code, a flame graph, a timeline of tasks and
+interrupts, and what never ran. On a real chip it samples through the debug probe, without stopping it.
+
+![The Performance tab](../images/lab-performance.png)
+
+## The Lab itself
+
+- **A tab in a window of its own**, for a second screen, and **several Labs** side by side: [The Lab, tab by tab](index.md#a-tab-in-a-window-of-its-own).
+- **A light theme**, and pages that fit one screen.
+- **Tools set themselves up** when their tab is first used, and a Lab that was updated offers to start itself again.
+- **SolidCraft** whole in the [Mechanical](mechanical.md) tab.
+- **[RF / EMC](rf.md):** fields in 3-D, a layout editor and a KiCad plugin.
+
+## Good to know
+
+These are models. Each page says what it leaves out; the three that matter most:
+
+- Step motors in the printer and the laser cutter do not lose steps.
+- The life of a cable is an estimate, often within a factor of 100.
+- Emulated firmware runs slower than real time, and each processor in a machine makes it slower again.

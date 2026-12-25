@@ -12,6 +12,7 @@ their formulas and their pins.
 from __future__ import annotations
 
 import copy
+import math
 import re
 from typing import Any
 
@@ -98,7 +99,7 @@ def _wires(document: dict[str, Any], node: str, name: str) -> list[dict[str, Any
     return [w for w in (document.get("wires") or {}).values() if (w.get("metadata") or {}).get("bundle") == f"{node}.{name}"]
 
 
-def seen(document: dict[str, Any], node: str, lead: dict[str, Any]) -> dict[str, Any] | None:
+def seen(document: dict[str, Any], node: str, lead: dict[str, Any], guides: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
     """How a cable lies on the bench: ``{length, places: [{was, link, at, way, moved, new}]}``, or None when it is not there."""
     bench, (first, last, key) = _bench(document), _names(node, lead["name"])
     bodies = {b["id"]: b for b in bench.get("bodies") or []}
@@ -109,6 +110,9 @@ def seen(document: dict[str, Any], node: str, lead: dict[str, Any]) -> dict[str,
     clips = list(own.get("clips") or [])
     if sorted((first, last))[0] == last:                 # RouteCore reads them from the other end
         clips.reverse()
+    drawn = {f"{node}.{lead['name']}.{g['after'] + 1}~{n}": g for after in {g["after"] for g in guides or ()} for n, g in enumerate((g for g in guides or () if g["after"] == after), 1)}
+    dragged = any(c["id"] in drawn and float(np.abs(_xyz(c["position"]) - np.array(drawn[c["id"]]["at"])).max()) > NEAR for c in clips)
+    clips = [c for c in clips if not re.fullmatch(re.escape(f"{node}.{lead['name']}.") + r"\d+~\d+", str(c["id"]))]      # they show the shape of a free loop and hold nothing
 
     def room(body: str | None, at: np.ndarray) -> np.ndarray:
         b = bodies.get(body or "")
@@ -121,7 +125,7 @@ def seen(document: dict[str, Any], node: str, lead: dict[str, Any]) -> dict[str,
     for p in raw:
         p["room"] = room(p["body"], p["at"])
         p["held"] = str(p["body"] or "").startswith(prefix) and p["body"] in bodies
-    notes = []
+    notes = ["how the free loop hangs follows from its length and its two ends: that you dragged it is not kept"] if dragged else []
     for k, p in enumerate(raw):
         if p["held"]:
             continue
@@ -231,10 +235,17 @@ def changed(doc: dict[str, Any], given: dict[str, float], lead: dict[str, Any], 
             for k in mine:
                 path[k]["length"] = max(1.0, round(rest * sections[k]["length"] / whole, 1))
         else:
-            if want < total - 1:
-                raise BuilderError(f"{lead['name']} is {want:g} mm, but its way is {total:.0f} mm")
-            k = max(range(len(sections)), key=lambda q: sections[q]["length"])
-            path[k]["length"] = round(max(sections[k]["length"], sections[k]["length"] + want - total), 1)
+            # nothing moves: between two places it may lie as straight as it likes, but no shorter than the way
+            far = [float(np.linalg.norm(b["room"] - a["room"])) for a, b in zip(places, places[1:])]
+            if want < sum(far):
+                raise BuilderError(f"{lead['name']} is {want:g} mm, but its way is {sum(far):.0f} mm")
+            if want < total:
+                slack = (want - sum(far)) / (total - sum(far))
+                for k, s in enumerate(sections):
+                    path[k]["length"] = math.ceil(10 * (far[k] + (s["length"] - far[k]) * slack)) / 10
+            else:
+                k = max(range(len(sections)), key=lambda q: sections[q]["length"])
+                path[k]["length"] = round(sections[k]["length"] + want - total, 1)
         plan = mechanism.written_out(doc, given)
     return doc, plan
 
@@ -299,7 +310,7 @@ def compare(graph: dict[str, Any], document: dict[str, Any]) -> list[dict[str, A
         for lead in plan["leads"]:
             item = {"key": f"{ident}/{lead['name']}", "node": ident, "name": lead["name"], "feeds": lead["feeds"], "end": lead["end"], "length": jointcables.whole(lead), "wire": f"{ident}_{lead['name']}_1", "bench": _names(ident, lead["name"])[2],
                     "clips": len(lead["path"]) - 2, "now": _judged(plan, lead["name"]), "changes": [], "notes": [], "then": None, "error": "", "others": len(_alike(plan, lead, {"places": [], "length": 0}))}
-            lies = seen(document, ident, lead)
+            lies = seen(document, ident, lead, jointcables.guides(plan, lead))
             if lies is None:
                 item["error"] = "it is not on the bench: make the harness from the schematic again"
             else:

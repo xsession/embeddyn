@@ -9,6 +9,8 @@ has an editor made for it.
 | **Needs** | nothing; circuits need ngspice, boards and emulations need Renode |
 | **Works on** | your parts folder: `$EMBEDDYN_PARTS_DIR`, else `parts/` in the Studio data folder |
 
+![Add component: the library, and an editor for every kind of part](../images/lab-add-component.png)
+
 ## Which editor
 
 Choose by what you have in hand. The rail on the left says the same.
@@ -87,16 +89,21 @@ machine is made from **members**, and what is the same is written once.
 An input that is fed twice, a pin that is not there, a unit that does not fit: **Checks** on the right names it before anything is
 placed. The parts a machine brings along stand in the library under **Parts of** *its name*.
 
+![The system editor with the humanoid robot: its members, their wires, and the checks](../images/lab-system-editor.png)
+
 What the starts do, and what they do not:
 
 | Start | What it shows |
 |---|---|
 | **Humanoid robot** | 1.6 m, 45 kg, 18 drives on a free body. It balances while it squats and waves; the drives draw on a battery and get warm. It does **not** walk |
 | **Robot cat** | 13 driven joints. It trots, and turns to the heading of a slider. It walks backwards at half speed at most |
+| **Servo cat that follows a ball** | the cat below, with a camera, a lidar and a microphone: an emulated STM32H747 finds a red ball in the picture and steers to it. See [The robot cat](../machines/robot-cat/index.md) |
 | **Servo cat with cables** | the same gait on twelve MG996R and one MG90S, with the cables over its joints, which age. See [Cables over the joints](#cables-over-the-joints) |
 | **CT scanner twin** | gantry, table and scan protocol of a helical scan, and the heat of the X-ray tube computed twice: as it should be, and as "measured" on a worn tube. The **Twin monitor** sees them part and raises an alarm |
 | **Boards on a serial line** | two emulated STM32F405 with the same program: each tells on its console what the other one sent. It needs Renode |
 | **Robot arm with firmware** | three joints. In the shoulder and the elbow an emulated STM32 runs the controller's program, the base is a model with the same pins. It needs Renode |
+| **Laser cutter with grblHAL** | an open-source desktop laser cutter that homes, engraves and cuts a coaster from G-code. See [A printer and a laser cutter](#a-printer-and-a-laser-cutter) |
+| **3-D printer with Klipper** | an open-source CoreXY printer that homes, warms up and prints a small tag. See the same section |
 
 ### Firmware inside a machine
 
@@ -116,6 +123,17 @@ any other. **Joint with firmware** shows how: a voltage and an encoder go in, tw
   takes about ten seconds for one. So give firmware to the joints you look at and take **Joint as a model** for the others: the pins
   are the same, and the arm moves the same way.
 
+### A printer and a laser cutter
+
+Two open-source machines with their own CAD, their own firmware and their cabling. Each has a page with a video, first steps and what is
+not as in the original:
+
+- **[Laser cutter with grblHAL](../machines/laser-cutter/index.md)**: the OLSK Small Laser V2 engraves and cuts a coaster out of plywood.
+- **[3-D printer with Klipper](../machines/printer/index.md)**: the Voron V0.2 homes, warms up and prints a small tag.
+
+**What it makes** in the mechanism editor gives any mechanism of yours a picture of its work: a laser needs a pin for its power (W), a nozzle
+one for the filament (mm). The instrument **Camera** shows it, and in the 3-D view it lies on its table, with the light of the laser when it is on.
+
 ### A digital twin
 
 The part **Twin monitor** compares what is measured with what the model says: `error`, its RMS, the slow `offset`, a `match` in
@@ -128,6 +146,8 @@ percent and an `alarm` from the tolerance on. In the CT start the measured side 
 check and a red dot where an alarm pin is on. A click on a subsystem shows it alone: the schematic steps back around it, and the 3-D
 view, the instruments, the design rule check, the LED chains, the list of signals, **Metrics** and **Runs** keep to it. A click on a part shows it. A group
 made by hand (**Group**) is a subsystem too, and so is a block of a system file.
+
+![The machine tree of the CT scanner](../images/lab-machine-tree.png)
 
 From the command line:
 
@@ -168,8 +188,14 @@ A cable that runs over a joint is bent at every movement, and its copper cracks 
 editor you say where each cable is held; the panel under the picture shows, for every joint it crosses, whether it lasts.
 **Servo cat body** and the system **Servo cat with cables** are ready examples: twelve MG996R, one MG90S, and 20 cables.
 
+![The mechanism editor: under the picture the cables over the joints, and how long each lasts](../images/lab-mechanism-cables.png)
+
 - **Places:** on which link the cable is held, where, and which way it runs there. **Free cable to the next** is the length
   between two places. Empty, the Lab takes a good one. Hold the cable once between two joints.
+- **Over two slides at once** a cable may hang free, as the one to the head of a printer: when it leaves and arrives square to both
+  slides, it is reckoned by how far its ends come apart.
+- **In a drag chain (mm across)** on a place lays the cable in a chain of that width to the next one: twice the radius of the chain.
+  The bend then has that radius wherever the slide is, and wanders along the cable.
 - **The panel** lists the crossings, the worst first: ✕ too short, ! will crack, · bent under the usual rule but lasts, ✓ lasts. A click shows the
   cable with the joint at its lowest, in the middle and at its highest; **Use 82 mm** puts in a length that lasts.
 - **At work:** *from*, *to* and *a minute* under **Friction, stiffness, readings** of a link say how it moves. Without them its whole
@@ -225,6 +251,8 @@ the camera in its head goes to an emulated STM32H747, whose program finds the re
 **Add component › 3-D body** starts from a template (one box, robot arm, gripper, box with a lid, pan and tilt) or a ready
 body: **✎ Edit its shape** makes its shapes yours. A lamp, a bar and a part with a live picture have no shapes to edit.
 
+![The 3-D body editor with a robot arm of two links](../images/lab-body-editor.png)
+
 | Tab | What you do there |
 |---|---|
 | **Shapes** | add box, cylinder, tube, cone, ball, wedge, prism or a model file; set size, place, turn, colour |
@@ -261,6 +289,8 @@ STEP and SolidCraft files need SolidCraft to be built, which the Lab does when t
 **Add component › Instrument** starts from a front panel of your own (marked ▤: scope that measures, power meter, machine
 dashboard, control loop, LED array with time plot, empty panel) or from a ready instrument; **✎ Edit its front panel** makes
 the ready one a panel of yours, where that is possible.
+
+![The instrument editor with a dashboard for a machine](../images/lab-instrument-editor.png)
 
 | Tab | What you do there |
 |---|---|

@@ -198,7 +198,7 @@ export function solve(model, held = '') {
     }
   }
   for (const s of solids) if (s.rides && !byId.has(s.rides)) { tell(`${s.id}: it moves with ${s.rides}, which is not there`, `solid:${s.id}`); s.rides = ''; }
-  const solved = { params, solids, rules: states, joints, findings, get, cables: model.cables || [], bends: model.bends || [] };
+  const solved = { params, solids, rules: states, joints, findings, get, cables: model.cables || [], bends: model.bends || [], works: model.works || [] };
   try { motion(solved, {}); } catch (error) { tell(error.message, error.of); }
   solids.forEach((s) => { if (!s.at.every(Number.isFinite)) s.at = [0, 0, 0]; });
   return solved;

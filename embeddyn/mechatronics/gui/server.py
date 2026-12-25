@@ -1545,6 +1545,13 @@ def make_handler(state: LabState):
             from . import partkinds
             return partkinds.check(dict(body["doc"]))
 
+        def _post_machine_models(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import openmachines                     # the CAD of an open machine: how far it is, or fetch it
+            which = str(body["id"])
+            if which not in openmachines.MACHINES:
+                raise ValueError(f"there is no machine {which!r}")
+            return openmachines.start(which) if body.get("fetch") else openmachines.state(which)
+
         def _post_partkind_test(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import partkinds
             return partkinds.test(dict(body["doc"]), dict(body.get("inputs") or {}), float(body.get("duration") or 1.0))

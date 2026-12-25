@@ -46,9 +46,10 @@ def cables(graph: dict[str, Any]) -> list[dict[str, Any]]:
     from .. import flexlife
     out = []
     for node, plan in plans(graph):
+        stands = stand(plan)
         for lead in plan["leads"]:
             out.append({"node": str(node["id"]), "name": lead["name"], "feeds": lead["feeds"], "end": lead["end"], "start": lead["start"], "wire": flexlife.WIRES[lead["wire"]], "cores": lead["cores"], "path": lead["path"],
-                        "length_mm": whole(lead)})
+                        "length_mm": whole(lead), "guides": guides(plan, lead, stands)})
     return out
 
 
@@ -78,6 +79,7 @@ def bodies(graph: dict[str, Any]) -> list[dict[str, Any]]:
     """The links of the mechanisms for RouteCore's bench: ``{id, name, components, place: {at, turn}, size_mm, solids}``. The body's own
     millimetres are those of the link, so a clip is where the mechanism says. Several mechanisms stand side by side."""
     from .. import mechanism
+    from . import openmachines
     out: list[dict[str, Any]] = []
     side = 0.0
     for node, plan in plans(graph):
@@ -87,9 +89,48 @@ def bodies(graph: dict[str, Any]) -> list[dict[str, Any]]:
             widest = max([widest, abs(float(at[2]) - side) + 150.0])
             solids = [{"id": f"s{k}", "shape": p["shape"], "size": [round(float(v), 4) or 1 for v in p["size"]], "at": [round(float(v), 4) for v in p["at"]], "turn": [round(float(v), 4) for v in p["turn"]], "color": p["color"],
                        "fixed": True, "rides": "", **({"looks": p["looks"]} if p["looks"] else {})} for k, p in enumerate(link["parts"], 1)]
-            out.append({"id": body_of(str(node["id"]), link["name"]), "name": link["name"], "components": [], "size_mm": 10, "solids": solids,
+            drawn = openmachines.model(link["model"]) if link["model"] else None
+            out.append({"id": body_of(str(node["id"]), link["name"]), "name": link["name"], "components": [], "size_mm": 10, "solids": solids, **({"model": str(drawn)} if drawn else {}),
                         "place": {"at": [round(float(v), 3) for v in at], "turn": [round(v, 4) for v in mechanism._angles(turn)]}})
         side += 2 * widest
+    return out
+
+
+def guides(plan: dict[str, Any], lead: dict[str, Any], stands: dict[str, tuple[Any, Any]] | None = None) -> list[dict[str, Any]]:
+    """Where a free loop and a drag chain lie between their two ends, in the pose the mechanism begins with: ``{after, link, at}``, five to
+    each, spread over the bend. RouteCore cannot know that shape and would pull the cable round the sharpest corner. They hold nothing."""
+    import math
+
+    import numpy as np
+
+    from .. import flexlife, leads
+    stands, out = stands or stand(plan), []
+    starts = {q["name"]: float(q.get("start") or 0.0) for q in plan["links"]}
+    for j, s in enumerate(lead["sections"]):
+        if not (s.get("loop") or s.get("chain")):
+            continue
+        a, b = lead["path"][j], lead["path"][j + 1]
+        (turn, base), (turned, other) = stands[a["link"]], stands[b["link"]]
+        p, q, v = base + turn @ np.array(a["at"], dtype=float), other + turned @ np.array(b["at"], dtype=float), turn @ np.array(a["way"], dtype=float)
+        v = v / np.linalg.norm(v)
+        away = q - p - v * float((q - p) @ v)
+        axis = np.cross(v, away) if s.get("loop") and np.linalg.norm(away) > 1e-6 else turn @ np.array(s["axis"], dtype=float)
+        axis = axis / np.linalg.norm(axis)
+        lines, places = flexlife.crossing(s["ends"], s["flat"], s["chain"])["lines"], s["places"]
+        near = int(np.argmin(np.abs(np.array(places) - leads.place_of(s, starts.__getitem__))))
+        line = lines[near]
+        if line is None:
+            continue
+        along = v - axis * float(v @ axis)
+        along = along / np.linalg.norm(along)
+        flat = flexlife.points(np.array(line), s["flat"])
+        room = p + flat[:, :1] * along + flat[:, 1:] * np.cross(axis, along)
+        room = room + np.linspace(0, 1, len(room))[:, None] * (q - room[-1])
+        bent = np.concatenate([[0], np.cumsum(np.abs(np.diff(line))), [math.inf]])
+        whole_bend = bent[-2] or 1.0
+        for part in (0.03, 0.25, 0.5, 0.75, 0.97):
+            k = min(int(np.searchsorted(bent, part * whole_bend)), len(room) - 2)
+            out.append({"after": j, "link": a["link"], "at": [round(float(w), 2) + 0.0 for w in turn.T @ (room[k] - base)]})
     return out
 
 
@@ -102,7 +143,17 @@ def dressed(cable: dict[str, Any]) -> dict[str, Any]:
     """How a cable looks and where it is held between its ends, for the netlist's ``cables``."""
     wire = cable["wire"]
     return {"bundle": f"{cable['node']}.{cable['name']}", "straight_mm": 2, "bend_mm": 3 if wire.get("pitch") else round(3 * wire["outer"], 2), **({"look": "ffc", "pitch_mm": wire["pitch"]} if wire.get("pitch") else {}),
-            "clips": [{"id": f"{cable['node']}.{cable['name']}.{k}", "body": body_of(cable["node"], p["link"]), "at": [round(v, 3) for v in p["at"]]} for k, p in enumerate(cable["path"][1:-1], 2)]}
+            "clips": clips(cable)}
+
+
+def clips(cable: dict[str, Any]) -> list[dict[str, Any]]:
+    """What holds a cable between its ends, and the guides of its free loops, whose names have a ~ in them."""
+    out = []
+    for k, p in enumerate(cable["path"], 1):
+        if 1 < k < len(cable["path"]):
+            out.append({"id": f"{cable['node']}.{cable['name']}.{k}", "body": body_of(cable["node"], p["link"]), "at": [round(v, 3) for v in p["at"]]})
+        out += [{"id": f"{cable['node']}.{cable['name']}.{k}~{n}", "body": body_of(cable["node"], g["link"]), "at": g["at"]} for n, g in enumerate((g for g in cable.get("guides") or () if g["after"] == k - 1), 1)]
+    return out
 
 
 def _mount(cable: dict[str, Any], last: bool) -> dict[str, Any]:
@@ -113,7 +164,7 @@ def _mount(cable: dict[str, Any], last: bool) -> dict[str, Any]:
 def conductors(cable: dict[str, Any]) -> list[tuple[str, str, str]]:
     if cable["feeds"] and cable["cores"] == 3:
         return list(SERVO)
-    if cable["wire"] == "silicone-16" or (isinstance(cable["wire"], dict) and cable["wire"]["awg"] < 20):       # it carries power
+    if cable["cores"] <= 2 and (cable["wire"] in ("silicone-16", "sheathed-1", "sheathed-15") or (isinstance(cable["wire"], dict) and cable["wire"]["awg"] < 18)):       # it carries power
         return [("+", "power", "#cc3333"), ("-", "ground", "#1c1c1e")][:cable["cores"]]
     if cable["wire"] == "ffc-05" or (isinstance(cable["wire"], dict) and cable["wire"].get("pitch")):
         return [(str(k + 1), "passive", "#eceae2") for k in range(cable["cores"])]

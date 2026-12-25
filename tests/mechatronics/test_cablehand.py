@@ -131,3 +131,44 @@ def test_routecore_holds_it_the_same_way(cat, tmp_path, monkeypatch):
         assert studio.joints({**cat[0], "name": "another"})["open"] is False
     finally:
         studio.stop()
+
+
+@pytest.fixture(scope="module")
+def printer(tmp_path_factory):
+    from embeddyn.mechatronics.gui import machinetools
+    patch = pytest.MonkeyPatch()
+    home = tmp_path_factory.mktemp("printer")
+    patch.setenv("EMBEDDYN_PARTS_DIR", str(home / "parts"))
+    patch.setenv("EMBEDDYN_LOCAL_DATA_DIR", str(home / "data"))
+    patch.setenv("EMBEDDYN_MACHINES_DIR", str(home / "machines"))
+    body = partkinds.save({**machinetools.printer_mechanics(), "id": "cat_body"})["part"]           # the name that clips_of() looks for
+    graph = {"name": "printer", "duration_seconds": 1, "step_seconds": 0.002, "root": str(home), "path": None, "signals": {}, "extra": {}, "wires": [],
+             "nodes": [{"id": "cat_body", "kind": "instance", "part": body, "spec": {"options": {}}, "ports": [], "x": 0, "y": 0}]}
+    yield graph, bench(graph)
+    patch.undo()
+
+
+def test_a_free_loop_lies_on_the_bench_as_it_hangs(printer):
+    clips = clips_of(printer[1], "hotend_power")
+    assert len([c for c in clips if "~" in c["id"]]) == 5 and len(clips) == 7
+    found = cablehand.compare(*printer)
+    assert len(found) == 16 and not [c for c in found if c["changes"] or c["error"] or c["notes"] or c["then"]]      # its guides are no clips of the machine
+
+
+def test_a_dragged_guide_is_said_and_not_kept(printer):
+    doc = copy.deepcopy(printer[1])
+    next(c for c in clips_of(doc, "hotend_power") if "~" in c["id"])["position"]["y"] += 15
+    cable = of(cablehand.compare(printer[0], doc), "hotend_power")
+    assert not cable["changes"] and "not kept" in cable["notes"][0]
+
+
+def test_a_still_cable_may_lie_straighter_but_no_shorter_than_its_way(printer):
+    graph, doc = printer[0], copy.deepcopy(printer[1])
+    was = of(cablehand.compare(graph, doc), "display_link")["length"]
+    for by, right in ((-12, True), (-150, False)):
+        for wire in cablehand._wires(doc, "cat_body", "display_link"):
+            wire["metadata"]["lengthMm"] = was + by
+        cable = of(cablehand.compare(graph, doc), "display_link")
+        assert (cable["error"] == "") is right
+        if right:
+            assert cable["then"]["length"] == pytest.approx(was + by, abs=1)

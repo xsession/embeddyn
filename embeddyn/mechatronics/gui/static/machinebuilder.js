@@ -8,7 +8,7 @@ import { askSure } from './browse.js';
 import { extent, faceHit, frames, placed, solve } from './bodymodel.js';
 import { solidBodies } from './bodyshapes.js';
 import { cameraFor, I, orbit, paint } from './render3d.js';
-import { DOMAIN_COLORS, KIND_COLORS, state as lab, toast } from './store.js';
+import { api, DOMAIN_COLORS, KIND_COLORS, state as lab, toast } from './store.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 let kit = null;                                    // the small helpers of partforms.js: h, field, heading, numberInput …
@@ -115,7 +115,7 @@ function mechanismForm(ed) {
       h('div', { class: 'be-row' }, select(names, t.a, (v) => { t.a = v; ed.changed(); }, { 'aria-label': 'First link' }), 'and', select(names, t.b, (v) => { t.b = v; ed.changed(); }, { 'aria-label': 'Second link' })),
       (t.kind || 'gear') === 'gear' ? field('Ratio', numberInput(t, 'ratio', ed), `${t.a} moves this many times as far as ${t.b}`) : [h('p', { class: 'pf-cap' }, `Where, from the joint of ${t.a} (mm)`), triple(t, 'at', ed, ['x', 'y', 'z'], 'Place in mm')])),
     names.length > 1 ? h('button', { onclick: () => { doc.ties.push({ kind: 'gear', a: names[1], b: names[0], ratio: 1, at: [0, 0, 0] }); redo(ed); } }, '＋ Tie') : null,
-    ...cableForm(ed), ...senseForm(ed), heading('behaves', 'Around it'), h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: doc.floor !== false, onchange: (e) => { doc.floor = e.target.checked; ed.changed(); } }), 'It stands on a floor'), field('Gravity (m/s²)', numberInput(doc, 'gravity', ed, { placeholder: '9.81' }), 'The Moon 1.62, in orbit 0'));
+    ...cableForm(ed), ...workForm(ed), ...senseForm(ed), heading('behaves', 'Around it'), h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: doc.floor !== false, onchange: (e) => { doc.floor = e.target.checked; ed.changed(); } }), 'It stands on a floor'), field('Gravity (m/s²)', numberInput(doc, 'gravity', ed, { placeholder: '9.81' }), 'The Moon 1.62, in orbit 0'));
   return out;
 }
 
@@ -132,7 +132,7 @@ function hit(solids, at, from, along) {
 
 // -- the cables over its joints (leads.py, flexlife.py) ----------------------------------------------------------------------------
 export const PLUGS = [['', 'held by a tie'], ['dupont', 'a 2.54 mm plug'], ['xt60', 'an XT60 power plug'], ['ffc', 'a socket for a flat cable']];
-export const WIRES = [['servo-26', 'Servo lead 26 AWG, 30 x 0.08'], ['servo-22', 'Servo lead 22 AWG, 60 x 0.08'], ['silicone-26', 'Silicone wire 26 AWG, 66 x 0.05'], ['silicone-16', 'Silicone wire 16 AWG, 252 x 0.08'], ['ffc-05', 'Flat flexible cable 0.5 mm pitch, copper 0.05 x 0.3'], ['hookup-26', 'Hook-up wire 26 AWG, 7 x 0.16'], ['solid-24', 'Solid wire 24 AWG, 1 x 0.51']];
+export const WIRES = [['servo-26', 'Servo lead 26 AWG, 30 x 0.08'], ['servo-22', 'Servo lead 22 AWG, 60 x 0.08'], ['silicone-26', 'Silicone wire 26 AWG, 66 x 0.05'], ['silicone-16', 'Silicone wire 16 AWG, 252 x 0.08'], ['ffc-05', 'Flat flexible cable 0.5 mm pitch, copper 0.05 x 0.3'], ['hookup-26', 'Hook-up wire 26 AWG, 7 x 0.16'], ['silicone-24', 'Silicone wire 24 AWG, 40 x 0.08'], ['silicone-18', 'Silicone wire 18 AWG, 150 x 0.08'], ['sheathed-025', 'Shielded cable, cores of 0.25 mm2, 14 x 0.15'], ['sheathed-05', 'Shielded cable, cores of 0.5 mm2, 16 x 0.2'], ['sheathed-1', 'Cable, cores of 1 mm2, 32 x 0.2'], ['sheathed-15', 'Mains cable, cores of 1.5 mm2, 30 x 0.25'], ['solid-24', 'Solid wire 24 AWG, 1 x 0.51']];
 function cableForm(ed) {
   const { h, field, heading, select, numberInput, howMany } = kit, { doc } = ed, names = doc.links.map((l) => l.name), leads = doc.leads || [], ui = viewOf(ed);
   const driven = doc.links.filter((l) => (l.drive || 'none') !== 'none');
@@ -140,7 +140,8 @@ function cableForm(ed) {
   const place = (c, p, k) => h('div', { class: 'mb-place' },
     h('div', { class: 'be-row pf-rowhead' }, h('b', {}, `${k + 1}`), select(holders(doc.links, p.link), p.link, (v) => { p.link = v; ed.changed(); }, { 'aria-label': `Place ${k + 1}, on which link` }), c.path.length > 2 ? h('button', { title: 'Do not hold it here', 'aria-label': `Remove place ${k + 1}`, onclick: () => { c.path.splice(k, 1); redo(ed); } }, '✕') : null),
     h('p', { class: 'pf-cap' }, `Where, from the joint of ${p.link} (mm)`), triple(p, 'at', ed, ['x', 'y', 'z'], 'Place in mm'), h('p', { class: 'pf-cap' }, 'Which way the cable runs there'), triple(p, 'way', ed, ['x', 'y', 'z'], 'Way of the cable'), field('Here it is', select(PLUGS, p.plug || '', (v) => { if (v) p.plug = v; else delete p.plug; ed.changed(); })),
-    k < c.path.length - 1 ? field('Free cable to the next (mm)', numberInput(p, 'length', ed, { placeholder: 'a good length' }), 'From this place to the next one. Empty: over a joint the shortest that lasts, else the straight way and a little more') : null);
+    k < c.path.length - 1 ? field('Free cable to the next (mm)', numberInput(p, 'length', ed, { placeholder: 'a good length' }), 'From this place to the next one. Empty: over a joint the shortest that lasts, else the straight way and a little more') : null,
+    k < c.path.length - 1 ? field('In a drag chain (mm across)', numberInput(p, 'chain', ed, { placeholder: 'none' }), 'Along a slide: straight, a half circle, straight back. Its two ends run against each other, twice its bending radius apart') : null);
   const out = [heading('connects', 'Cables'), h('p', { class: 'ps-soft' }, 'What runs over the joints: where each cable is held, and how much is free between. The picture shows how it is bent and how long its copper lasts.')];
   for (const [n, c] of leads.entries()) {
     c.path ??= [];
@@ -156,6 +157,42 @@ function cableForm(ed) {
   if (names.length > 1) out.push(h('button', { onclick: add }, '＋ Cable'));
   if (leads.length) out.push(field('Ages faster by', numberInput(doc, 'wear', ed, { placeholder: '1' }), 'In a run: 100000 shows in seconds what takes weeks'));
   return out;
+}
+
+// -- what it makes (works.py): a laser that marks and cuts, a nozzle that lays beads ---------------------------------------------------
+function workForm(ed) {
+  const { h, field, heading, select, numberInput } = kit, { doc } = ed, names = doc.links.map((l) => l.name), ui = viewOf(ed), works = doc.works || [];
+  const add = () => { const w = { name: kit.free('work', works.map((o) => o.name)), kind: 'burn', tool: (linkOf(ed) || doc.links.at(-1)).name, tip: [0, 0, 0], table: doc.links[0].name, at: [0, 0, 0], wide: 200, deep: 200, spot: 0.2 }; (doc.works ??= []).push(w); ui.work = w.name; redo(ed); };
+  return [heading('connects', 'What it makes'), works.length ? null : h('p', { class: 'ps-soft' }, 'A picture of a sheet under a laser, or of what a print head lays on a bed. The Camera instrument shows it.'),
+    ...works.map((w, n) => h('details', { class: 'pf-item mb-more', open: ui.work === w.name, ontoggle: (e) => { if (e.target.open) ui.work = w.name; else if (ui.work === w.name) ui.work = ''; } }, h('summary', {}, `${w.kind === 'bead' ? 'Printed' : 'Lasered'}: ${w.name}`),
+      field('Name', h('input', { value: w.name, onchange: (e) => { w.name = kit.free(kit.slug(e.target.value), works.map((o) => o.name).filter((o) => o !== w.name)); ui.work = w.name; redo(ed); } })),
+      field('Made by', select([['burn', 'a laser'], ['bead', 'a nozzle with filament']], w.kind, (v) => { w.kind = v; redo(ed); })),
+      field('Tool on', select(names, w.tool, (v) => { w.tool = v; ed.changed(); })), h('p', { class: 'pf-cap' }, `Its tip, from the joint of ${w.tool} (mm)`), triple(w, 'tip', ed, ['x', 'y', 'z'], 'Tip in mm'),
+      field('Lies on', select(names, w.table, (v) => { w.table = v; ed.changed(); })), h('p', { class: 'pf-cap' }, `Its left rear corner, from the joint of ${w.table} (mm)`), triple(w, 'at', ed, ['x', 'y', 'z'], 'Corner in mm'),
+      [['wide', 'Wide (mm)'], ['deep', 'Deep (mm)'], ['spot', w.kind === 'bead' ? 'Nozzle (mm)' : 'Spot (mm)'], ...(w.kind === 'bead' ? [['filament', 'Filament across (mm)']] : [['need', 'Cuts through above (J/mm)']]), ['rate', 'Pictures a second']].map(([k, label]) => field(label, numberInput(w, k, ed, { placeholder: 'usual' }))),
+      h('div', { class: 'be-row' }, h('button', { title: 'Remove what it makes', onclick: () => { works.splice(n, 1); redo(ed); } }, '✕ Remove')))),
+    names.length > 1 ? h('button', { onclick: add }, '＋ Work') : null];
+}
+
+/** The CAD of an open machine that is not on this computer: what it is, and a button that fetches it. */
+function fetchModels(ed) {
+  const { h } = kit;
+  return (ed.checked?.lacking || []).map((m) => {
+    const said = h('small', {}, m.state === 'working' ? m.said : `${m.license}, from ${new URL(m.source).host}${m.megabytes ? `, ${m.megabytes} MB` : ', already on this computer'}. Until then it is drawn as plain shapes.`);
+    const follow = async (first) => {
+      button.disabled = true;
+      try {
+        const now = await api('machine/models', { id: m.id, fetch: first });
+        said.textContent = now.said;
+        if (now.state === 'working') { setTimeout(() => said.isConnected && follow(false), 1500); return; }
+        if (now.state === 'ready') { ed.changed(); return; }
+      } catch (error) { said.textContent = error.message; }
+      button.disabled = false;
+    };
+    const button = h('button', { class: 'primary', onclick: () => follow(true) }, m.megabytes ? 'Fetch its CAD' : 'Use its CAD');
+    if (m.state === 'working') setTimeout(() => follow(false), 0);
+    return h('div', { class: 'be-row mb-lacking' }, h('b', {}, m.name), said, button);
+  });
 }
 
 // -- what it senses with (cameras.py, senses.py) -------------------------------------------------------------------------------------
@@ -240,8 +277,9 @@ function mechanismPicture(ed) {
   const camera = { ...cameraFor([600, 600, 600]) }, said = h('small', { class: 'mb-said', 'aria-live': 'polite' });
   const slide = h('input', { type: 'range', min: 0, max: 1, step: 0.001, value: 0, 'aria-label': 'Time in the test run', oninput: () => { stop(); ui.time = Number(slide.value); ed.machinePaint(); } });
   const play = h('button', { type: 'button', title: 'Play the test run', onclick: () => (ui.playing ? stop() : start()) }, '▶');
-  const clock = h('small', { class: 'mb-clock' });
-  box.replaceChildren(h('div', { class: 'be-row pf-bar' }, play, slide, clock, h('button', { type: 'button', title: 'The whole of it in the picture', onclick: () => { ed.machineFit(); } }, 'Fit')), h('div', { class: 'bb-stage' }, canvas, said), h('div', { class: 'mb-cables', hidden: true }));
+  const clock = h('small', { class: 'mb-clock' }), lacks = h('div', { class: 'mb-lacks' });
+  ed.machineLacks = () => lacks.replaceChildren(...fetchModels(ed));
+  box.replaceChildren(h('div', { class: 'be-row pf-bar' }, play, slide, clock, h('button', { type: 'button', title: 'The whole of it in the picture', onclick: () => { ed.machineFit(); } }, 'Fit')), h('div', { class: 'bb-stage' }, canvas, said), lacks, h('div', { class: 'mb-cables', hidden: true }));
   let view = null, waiting = 0, key = '', solved = null, begun = 0;
   const seconds = () => ed.result?.time.at(-1) || 0;
   function stop() { ui.playing = false; play.textContent = '▶'; play.title = 'Play the test run'; }
@@ -287,13 +325,13 @@ function mechanismPicture(ed) {
   orbit(canvas, camera, () => ed.machinePaint(), { min: 0.05, max: 40 });
   new ResizeObserver(() => ed.machinePaint()).observe(canvas);
   ed.machineRan = () => { slide.disabled = play.disabled = !ed.result; if (ui.fresh !== false) { ui.fresh = false; ed.machineFit(false); } if (!ui.playing) ed.machinePaint(); };
-  ed.machinePaint();
+  ed.machinePaint(); ed.machineLacks();
 }
 
 export const mechanism = {
   title: 'Mechanism', runs: true, values: true, duration: 2, good: 'Nothing missing. On the schematic it comes with a 3-D body that follows it.',
   intro: 'What moves in space: links and joints with weight, drives and contact with the floor. Robots, gantries, tables, linkages. It is simulated by MuJoCo.',
-  form: mechanismForm, picture: mechanismPicture, told: (ed) => ed.machinePaint?.(), ran: (ed) => ed.machineRan?.(), close: (ed) => { if (ed.machineDoc) viewsStop(ed); },
+  form: mechanismForm, picture: mechanismPicture, told: (ed) => { ed.machinePaint?.(); ed.machineLacks?.(); }, ran: (ed) => ed.machineRan?.(), close: (ed) => { if (ed.machineDoc) viewsStop(ed); },
 };
 function viewsStop(ed) { const ui = views.get(ed.machineDoc); if (ui) { ui.playing = false; cancelAnimationFrame(ui.frame); } ed.machineDoc = null; }
 
