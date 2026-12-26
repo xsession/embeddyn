@@ -17,9 +17,10 @@ from __future__ import annotations
 import copy
 import json
 import math
-import shutil
+import threading
+import time
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 import numpy as np
 
@@ -79,7 +80,8 @@ def electric_energy(setup: Mapping[str, Any]) -> float:
     return setup.get("repeats", 1) * sum(e["kv"] * e["ma"] * e["seconds"] for e in setup["exposures"])
 
 
-def solve(mechanical: Mechanical, design: str, setups: Mapping[str, Mapping[str, Any]], replace: bool = False) -> dict[str, dict[str, Any]]:
+def solve(mechanical: Mechanical, design: str, setups: Mapping[str, Mapping[str, Any]], replace: bool = False,
+          stopped: Callable[[], bool] = lambda: False, progress: Callable[[dict[str, Any]], None] = lambda row: None) -> dict[str, dict[str, Any]]:
     """Solve anode studies in one new design; {study: result}. The same settings are not solved twice: their results are kept
     beside the design."""
     target = data_dir() / _safe_name(design if design.endswith(".sc") else f"{design}.sc")
@@ -98,8 +100,11 @@ def solve(mechanical: Mechanical, design: str, setups: Mapping[str, Mapping[str,
     results = {}
     with mechanical.session() as s:
         for name, setup in setups.items():
+            if stopped():
+                raise RuntimeError("the study was stopped")
+            progress({"study": name})
             study = s.call("multiphysics.xray_anode.create", {"name": name, "setup": setup})["study"]["id"]
-            run_study(s, study)
+            run_study(s, study, stopped, lambda row, name=name: progress({**row, "study": name}))
             results[name] = s.call("multiphysics.xray_anode.result", {"id": study})["result"]
         part = target.with_name(f".{target.stem}.part.sc")
         s.save(part)
@@ -185,16 +190,109 @@ def fit(setup: Mapping[str, Any], result: Mapping[str, Any]) -> dict[str, float]
 
 
 def anode_circle(mechanical: Mechanical, case: Mapping[str, Any], design: str, kilovolt: float = 120.0, tube: Mapping[str, Any] | None = None,
-                 replace: bool = False) -> dict[str, Any]:
+                 replace: bool = False, stopped: Callable[[], bool] = lambda: False, progress: Callable[[dict[str, Any]], None] = lambda row: None) -> dict[str, Any]:
     """The whole way: a scan's load case, both studies, and the values for the Lab's CT."""
     scan = scan_setup(case, kilovolt, tube)
     again = fit_setup(scan)
-    results = solve(mechanical, design, {"Scan": scan, "Fit": again}, replace)
+    results = solve(mechanical, design, {"Scan": scan, "Fit": again}, replace, stopped, progress)
     values = fit(again, results["Fit"])
     seen = results["Scan"]
     return {"values": values, "electric_energy_j": electric_energy(scan), "exposures": scan["exposures"],
             "scan": {k: seen[k] for k in ("hottest_focal_c", "hottest_anode_c", "hottest_housing_c", "stored_peak_j", "passed")},
             "error": {"Scan": compare(values, scan, seen), "Fit": compare(values, again, results["Fit"])}, "notes": seen["notes"]}
+
+
+class TubeStudy:
+    """The whole way as one job in the background, for the Runs page: one at a time, and it can be stopped.
+    (Its error is a "problem": an answer with an "error" is a request that failed.)"""
+
+    def __init__(self, mechanical: Mechanical) -> None:
+        self.mechanical = mechanical
+        self.lock, self.stop = threading.Lock(), threading.Event()
+        self.state: dict[str, Any] = {"state": "idle"}
+
+    def status(self) -> dict[str, Any]:
+        with self.lock:
+            row = dict(self.state)
+        if row["state"] == "running":
+            row["seconds"] = round(time.time() - row["started"], 1)
+        return row
+
+    def start(self, case: Mapping[str, Any], design: str, kilovolt: float, replace: bool = False) -> dict[str, Any]:
+        if not (math.isfinite(kilovolt) and 10 <= kilovolt <= 500):
+            raise ValueError("the tube's voltage is 10 to 500 kV")
+        if not design.strip():
+            raise ValueError("give the design a name")
+        scan_setup(case, kilovolt)                                            # what is wrong with the run is said at once
+        name = _safe_name(design if design.endswith(".sc") else f"{design}.sc")
+        with self.lock:
+            if self.state["state"] == "running":
+                raise ValueError(f"the study {self.state['design']} is running")
+            self.stop.clear()
+            self.state = {"state": "running", "run": case["run"], "design": name, "kilovolt": kilovolt, "started": time.time()}
+        threading.Thread(target=self._work, args=(case, name, kilovolt, replace), daemon=True).start()
+        return self.status()
+
+    def cancel(self) -> dict[str, Any]:
+        self.stop.set()
+        return self.status()
+
+    def _progress(self, row: dict[str, Any]) -> None:
+        with self.lock:
+            self.state["progress"] = row
+
+    def _work(self, case: Mapping[str, Any], design: str, kilovolt: float, replace: bool) -> None:
+        began = time.time()
+        try:
+            end = {"state": "done", "found": anode_circle(self.mechanical, case, design, kilovolt, None, replace, self.stop.is_set, self._progress)}
+        except FileExistsError as error:
+            end = {"state": "failed", "exists": True, "problem": str(error)}
+        except Exception as error:                                           # noqa: BLE001 - shown on the page
+            end = {"state": "cancelled"} if self.stop.is_set() else {"state": "failed", "problem": str(error)}
+        with self.lock:
+            self.state = {**self.state, **end, "seconds": round(time.time() - began, 1)}
+
+
+FITTED = ("anode", "glow_area", "bearing")
+
+
+def tubes(graph: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The parts of a project that take the fitted values, and the document of each."""
+    from .partkinds import SUFFIX
+    from .builder import parts_dir
+    found = []
+    for node in graph.get("nodes") or []:
+        spec = node.get("spec") or {}
+        made, model = (spec.get("options") or {}).get("made"), str(spec.get("model") or "").partition(":")[0]
+        if node.get("kind") != "instance" or not made or not model:
+            continue
+        beside = (Path(str(graph.get("root") or ".")) / Path(model).expanduser()).parent
+        doc = next((folder / f"{made}{SUFFIX}" for folder in (beside, parts_dir()) if (folder / f"{made}{SUFFIX}").is_file()), None)
+        if doc is None:
+            continue
+        own = {str(row.get("name")): row.get("value") for row in json.loads(doc.read_text(encoding="utf-8")).get("values") or []}
+        if set(FITTED) <= set(own):
+            found.append({"node": node, "doc": doc, "made": made, "own": own})
+    return found
+
+
+def use_values(graph: dict[str, Any], values: Mapping[str, float]) -> dict[str, Any]:
+    """The project with the fitted values in its tubes; what else was set on them stays: {graph, changed: [names]}."""
+    from .partkinds import variant
+    given = {k: float(values[k]) for k in FITTED}
+    if not all(math.isfinite(v) and v > 0 for v in given.values()):
+        raise ValueError("the values are above 0")
+    graph = copy.deepcopy(graph)
+    found = tubes(graph)
+    if not found:
+        raise ValueError("the open project has no tube with the values anode, glow_area and bearing: place the CT scanner twin of the library")
+    for row in found:
+        spec = row["node"]["spec"]
+        cls = str(spec["model"]).partition(":")[2]
+        both = {**(spec["options"].get("values") or {}), **given}
+        spec["model"] = variant({"template": {"model": f"{row['doc'].parent / (row['made'] + '_part.py')}:{cls}"}, "nodeBase": row["made"]}, both, Path(str(graph.get("root") or ".")))
+        spec["options"]["values"] = both
+    return {"graph": graph, "changed": [row["node"]["id"] for row in found]}
 
 
 def read_tube(path: Path | None) -> dict[str, Any] | None:

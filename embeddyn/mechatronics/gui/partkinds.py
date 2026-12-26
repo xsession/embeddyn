@@ -108,6 +108,9 @@ def _thermal(doc: dict[str, Any]) -> dict[str, Any]:
             if pin not in [p["name"] for p in inputs]:
                 inputs.append({"name": pin, "unit": ""})
             by += f" * clamp({pin}, 0, 1)"
+            if path.get("power") not in (None, "", 1):   # the heat that moving air takes grows more slowly than its speed
+                parameters.append({"name": f"n{number}", "value": _number(path["power"], f"the power of the pin of heat path {number}", above=0), "unit": ""})
+                by += f" ** n{number}"
         if a != AIR and kind != "flow":
             flows[a].append(f"-{warm}{by}")
         if b != AIR:

@@ -335,6 +335,8 @@ with several circuits each one after the first runs in a process of its own.
 1. **Thermal**, **Chip on a heat sink**. Two bodies, a path between them, and one to the surroundings.
 2. The test run shows both temperatures for 10 W. Double the resistance to the air: the end temperature rises.
 3. Drag from a body's ○ to another body, or to the bar at the foot, for a further heat path.
+   A fan or a pump sets a path by a pin, 0 to 1. **Power of the pin** says how the heat follows it: 1 in step, 0.5 to 0.8 for
+   air that a fan blows at a hot body.
 4. **Add to the schematic** saves it under **My parts** and places it. Wire a power in W to `chip_heat`.
 
 ## The equation part

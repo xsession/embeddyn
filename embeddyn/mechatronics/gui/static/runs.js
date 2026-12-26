@@ -1,8 +1,8 @@
 // embeddyn Lab: the run history (gui/runs.py), the Runs page of the dock. A click on a run compares it with the reference
 // of its project, or else with the run before it: what changed in the project, the metrics, and every signal, the one
 // furthest apart first.
-import { api, data, emit, formatValue, on, state, toast } from './store.js';
-import { askSure, askText } from './browse.js';
+import { api, data, emit, formatValue, markDirty, on, state, toast } from './store.js';
+import { askSure, askText, pickPath, projectFolder } from './browse.js';
 import * as scope from './systree.js';
 
 const page = document.getElementById('dock-runs');
@@ -16,6 +16,7 @@ const h = (tag, attrs = {}, ...children) => {
   return node;
 };
 const COLORS = ['#3fd0ff', '#ff9f43'];                                        // the first run, the second one
+let panel = '', load = null, tube = null;                                     // what is open under the buttons: the load file, the tube study
 let runs = [], place = '', keep = 0, chosen = '', against = '', result = null, signal = '', curves = null, every = false, all = false, loading = 0;
 
 const mine = (run) => { const g = state.graph; return !!g && (run.path || g.path ? run.path === (g.path || '') : run.title === g.name); };
@@ -30,8 +31,8 @@ function take(answer) { ({ runs, keep, folder: place } = answer); }
 
 export async function refresh(choose = '') {
   take(await api('runs'));
-  if (choose && find(choose)) { chosen = choose; against = ''; }
-  if (!find(chosen)) { chosen = ''; result = null; }
+  if (choose && find(choose)) { if (chosen !== choose) panel = ''; chosen = choose; against = ''; }
+  if (!find(chosen)) { chosen = ''; result = null; panel = ''; }
   if (!page.classList.contains('hidden')) await compare(); else result = null;
 }
 
@@ -69,7 +70,7 @@ async function plot(my = ++loading) {
 const change = (run, values) => safely(async () => { take(await api('runs', { do: 'change', id: run.id, ...values })); await compare(); });
 
 function row(run) {
-  const pick = () => { if (chosen === run.id) return; chosen = run.id; against = ''; safely(compare)(); };
+  const pick = () => { if (chosen === run.id) return; chosen = run.id; against = ''; panel = ''; safely(compare)(); };
   return h('tr', { class: `${run.id === chosen ? 'chosen' : ''} ${run.id === against ? 'against' : ''}`, onclick: pick, title: run.error || run.note || '' },
     h('td', {}, h('button', { class: `runs-star ${run.reference ? 'on' : ''}`, title: run.reference ? 'The reference of its project: the others are compared with it' : 'Make it the reference of its project', 'aria-pressed': String(run.reference),
       onclick: (e) => { e.stopPropagation(); change(run, { reference: !run.reference })(); } }, run.reference ? '★' : '☆')),
@@ -83,7 +84,147 @@ function buttons(run) {
     h('button', { title: 'What was tried, what was seen', onclick: safely(async () => { const note = await askText({ title: 'Note to the run', label: 'Note', value: run.note }); if (note !== null) await change(run, { note })(); }) }, 'Note…'),
     h('button', { disabled: !run.rows, title: 'Fills the oscilloscopes, meters and the 3-D view with this run', onclick: safely(() => show(run)) }, 'Show in the instruments'),
     h('a', { class: 'button', href: `/api/runs/csv?id=${run.id}`, download: '' }, 'CSV'),
+    h('button', { class: panel === 'load' ? 'on' : '', 'aria-pressed': String(panel === 'load'), disabled: !run.rows, title: 'What this run put on the machine, as a file for a study of heat, stress or flow', onclick: safely(() => (panel === 'load' ? shut() : openLoad(run))) }, 'Load file…'),
+    h('button', { class: panel === 'tube' ? 'on' : '', 'aria-pressed': String(panel === 'tube'), disabled: !run.rows, title: "SolidCraft works out how hot this scan makes the X-ray tube's anode, and finds the values of the Lab's tube from it", onclick: safely(() => (panel === 'tube' ? shut() : openTube(run))) }, 'Tube study…'),
     h('button', { onclick: safely(async () => { if (await askSure(`Delete the run ${title(run)}? This cannot be undone.`, { ok: 'Delete' })) { take(await api('runs', { do: 'delete', id: run.id })); if (against === run.id) against = ''; if (chosen === run.id) { chosen = ''; against = ''; } await compare(); } }) }, 'Delete…'));
+}
+
+// -- a load file: what the run put on the machine (loadcase.py) ---------------------------------------------------------
+const SAYS = { energy: 'energy', square: 'integral of the square', mean: 'mean', rms: 'RMS', min: 'least', max: 'most', pulses: 'times it is on' };
+const shut = () => { panel = ''; render(); };
+const field = (label, input, title = '') => h('label', { class: 'small', title }, label, input);
+const choose = (options, value, change, label) => h('select', { 'aria-label': label, onchange: (e) => change(e.target.value) }, options.map(([v, text]) => h('option', { value: v, selected: v === value }, text)));
+const text = (value, change, attrs = {}) => h('input', { type: 'text', value, onchange: (e) => change(e.target.value.trim()), ...attrs });
+
+/** The number in a field; '' is left out, anything else is said to the user. */
+function number(value, what) {
+  if (value === '') return undefined;
+  const n = Number(value.replace(',', '.'));
+  if (!Number.isFinite(n)) throw new Error(`${what} is a number, not ${value}`);
+  return n;
+}
+
+async function openLoad(run) {
+  const about = await api('runs', { do: 'signals', id: run.id });
+  if (chosen !== run.id) return;
+  const powers = about.names.filter((n) => about.units[n] === 'W'), first = powers.length ? powers : about.names.slice(0, 1);
+  load = { run: run.id, about, window: '1', from: '', to: '', rows: first.slice(0, 6).map((signal) => ({ signal, statistic: 'energy', body: '', quantity: powers.length ? 'power_w' : '', scale: '1' })), seen: null, error: '' };
+  panel = 'load';
+  await look();
+}
+
+function mapping() {
+  const from = number(load.from, 'The start'), to = number(load.to, 'The end'), window = number(load.window, 'The window');
+  const column = (r) => `${r.signal.split('.').pop()}_${r.statistic}`, same = (r) => load.rows.filter((o) => column(o) === column(r)).length > 1;       // two of one name are numbered
+  return { ...(window === undefined ? {} : { window }), ...(from === undefined && to === undefined ? {} : { span: [from ?? 0, to ?? load.about.seconds] }),
+    loads: load.rows.map((r, i) => ({ signal: r.signal, statistic: r.statistic, quantity: r.quantity, scale: number(r.scale, 'The factor') ?? 1, name: same(r) ? `${column(r)}_${i + 1}` : column(r), ...(r.body ? { target: { body: r.body } } : {}) })) };
+}
+
+// A field that is left for a button redraws the page: not before the button is let go, or its click would be lost.
+let held = false;
+page.addEventListener('pointerdown', () => { held = true; }, true);
+for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => setTimeout(() => { held = false; }), true);
+const letGo = async () => { while (held) await new Promise((go) => setTimeout(go, 20)); };
+
+async function look() {
+  const mine = load;
+  try { mine.seen = mine.rows.length ? await api('runs', { do: 'loadcase', id: mine.run, mapping: mapping() }) : null; mine.error = ''; } catch (error) { mine.seen = null; mine.error = error.message; }
+  await letGo();
+  if (load === mine) render();
+}
+
+const joules = (v) => (Math.abs(v) >= 1e6 ? `${say(v / 1e6)} MJ` : Math.abs(v) >= 1e3 ? `${say(v / 1e3)} kJ` : `${say(v)} J`);
+const total = (row) => { const u = row.unit; return row.pulses !== undefined ? `${row.pulses} times, ${u === 'W' ? joules(row.total) : `${say(row.total)} ${u} s`}` : row.statistic === 'energy' ? (u === 'W' ? joules(row.total) : `${say(row.total)} ${u} s`) : row.statistic === 'square' ? `${say(row.total)} ${u}² s` : formatValue(row.total, u); };
+
+function loadPanel(run) {
+  const set = (row, key) => (value) => { row[key] = value; safely(look)(); }, signals = load.about.names.map((n) => [n, load.about.units[n] ? `${n} [${load.about.units[n]}]` : n]);
+  return h('div', { class: 'runs-panel' }, h('b', {}, 'Load file: what this run put on the machine'),
+    h('div', { class: 'small' }, 'Each row takes one signal to one body of the 3-D model. The file has a line for each window of time.'),
+    h('table', { class: 'runs-loads' }, h('tr', {}, ['Signal', 'What of it', 'Times', 'Body', 'Is there', 'Whole run', ''].map((t) => h('th', {}, t))),
+      load.rows.map((row, i) => h('tr', {}, h('td', {}, choose(signals, row.signal, set(row, 'signal'), `Signal ${i + 1}`)), h('td', {}, choose(load.about.statistics.map((s) => [s, SAYS[s] || s]), row.statistic, set(row, 'statistic'), `What of signal ${i + 1}`)),
+        h('td', {}, text(row.scale, set(row, 'scale'), { size: 5, 'aria-label': `Factor ${i + 1}`, title: "A factor. With the square of a current: the winding's resistance, for its heat" })),
+        h('td', {}, text(row.body, set(row, 'body'), { size: 14, placeholder: 'heater_block', 'aria-label': `Body ${i + 1}`, title: "The body's name in the 3-D model" })), h('td', {}, text(row.quantity, set(row, 'quantity'), { size: 10, placeholder: 'power_w', 'aria-label': `Quantity ${i + 1}`, title: 'What it is in the study: power_w, force_n, …' })),
+        h('td', { class: 'num' }, load.seen?.loads[i] ? total(load.seen.loads[i]) : ''), h('td', {}, h('button', { class: 'mini', title: 'Without this one', 'aria-label': `Remove load ${i + 1}`, onclick: () => { load.rows.splice(i, 1); safely(look)(); } }, '✕'))))),
+    h('div', { class: 'runs-do' }, h('button', { class: 'mini', onclick: () => { load.rows.push({ signal: load.about.names[0], statistic: 'energy', body: '', quantity: '', scale: '1' }); safely(look)(); } }, '+ Signal'),
+      field('Window [s] ', text(load.window, set(load, 'window'), { size: 5 }), 'The time of one line; empty: the whole run is one line'), field('From [s] ', text(load.from, set(load, 'from'), { size: 5, placeholder: '0' })), field('to [s] ', text(load.to, set(load, 'to'), { size: 5, placeholder: String(+load.about.seconds.toPrecision(5)) }))),
+    load.error && h('div', { class: 'problem' }, load.error),
+    h('div', { class: 'runs-do' }, h('button', { class: 'primary', disabled: !load.rows.length, onclick: safely(() => saveLoad(run)) }, 'Save…'), h('button', { onclick: shut }, 'Close'), load.seen && h('span', { class: 'small' }, `${load.seen.windows} line${load.seen.windows === 1 ? '' : 's'}, ${say(load.seen.span_s[0])} to ${say(load.seen.span_s[1])} s`)));
+}
+
+async function saveLoad(run) {
+  const what = mapping(), name = `${(run.name || run.title || 'run').replace(/[^\w-]+/g, '_')}.load.json`;
+  let path = await pickPath({ mode: 'save', ext: '.json', start: projectFolder(), title: 'Save the load file', name });
+  if (!path) return;
+  if (!/\.json$/i.test(path)) path += '.json';
+  let answer = await api('runs', { do: 'loadcase-save', id: run.id, mapping: what, path });
+  if (answer.exists) {
+    if (!(await askSure(`Replace ${answer.exists.join(' and ')}?`, { ok: 'Replace' }))) return;
+    answer = await api('runs', { do: 'loadcase-save', id: run.id, mapping: what, path, replace: true });
+  }
+  toast(`Saved: ${answer.saved.join(' and ')}`);
+}
+
+// -- the X-ray tube of a CT: solved by SolidCraft, and back into the Lab's tube (fieldlink.py) ---------------------------
+async function openTube(run) {
+  const [about, job] = await Promise.all([api('runs', { do: 'signals', id: run.id }), api('runs', { do: 'tube' })]);
+  if (chosen !== run.id) return;
+  const watts = about.names.filter((n) => about.units[n] === 'W');
+  tube = { run: run.id, names: watts.length ? watts : about.names, signal: watts.find((n) => /tube_power$/.test(n)) || watts[0] || about.names[0], kilovolt: '120', design: `${(run.name || run.title || 'scan').replace(/[^\w-]+/g, '_')}_anode`, job };
+  panel = 'tube';
+  render();
+  if (job.state === 'running') watch();
+}
+
+let watching = false;
+async function watch() {
+  if (watching) return;
+  watching = true;
+  try {
+    for (;;) {
+      await new Promise((go) => setTimeout(go, 700));
+      const job = await api('runs', { do: 'tube' });
+      await letGo();
+      if (tube) { tube.job = job; if (panel === 'tube' && !page.querySelector('.runs-panel :focus:not(button)')) render(); }
+      if (job.state !== 'running') { if (job.state === 'done') toast(`The tube study ${job.design} is solved`); return; }
+    }
+  } catch (error) { toast(error.message, true); } finally { watching = false; }
+}
+
+async function solveTube(run, replace = false) {
+  if (!tube.design) throw new Error('Give the design a name');
+  const { signal, design, kilovolt } = tube;
+  tube.job = { ready: true, ...await api('runs', { do: 'tube-start', id: run.id, signal, design, kilovolt: number(kilovolt, 'The voltage'), replace }) };
+  render();
+  watch();
+}
+
+async function useTube(values) {
+  const answer = await api('runs', { do: 'tube-use', graph: state.graph, values });
+  state.graph = answer.graph;
+  markDirty();
+  toast(`${answer.changed.join(' and ')}: the values of the study are set. Run again to see them`);
+}
+
+function tubePanel(run) {
+  const job = tube.job, here = job.run === run.id, busy = job.state === 'running', found = here && job.state === 'done' && job.found, at = job.progress || {};
+  const part = Number.isFinite(at.fraction) ? at.fraction : at.total ? (at.step ?? at.done ?? 0) / at.total : null;
+  return h('div', { class: 'runs-panel' }, h('b', {}, "Tube study: how hot this scan makes the X-ray tube's anode"),
+    h('div', { class: 'small' }, "SolidCraft solves the anode's cross-section in time, for this scan and for the same scan again and again. The Lab's tube then gets the values that follow it. The tube is an example of a common size, not one maker's."),
+    !job.ready && h('div', { class: 'problem' }, 'SolidCraft or its solver is not built yet: open the Mechanical workspace once, it sets them up.'),
+    h('div', { class: 'runs-do' }, field("The tube's power ", choose(tube.names.map((n) => [n, n]), tube.signal, (v) => { tube.signal = v; }, "The tube's power")), field('Voltage [kV] ', text(tube.kilovolt, (v) => { tube.kilovolt = v; }, { size: 5 })), field('Name of the design ', text(tube.design, (v) => { tube.design = v; }, { size: 24 }))),
+    h('div', { class: 'runs-do' }, h('button', { class: 'primary', disabled: busy || !job.ready, onclick: safely(() => solveTube(run)) }, 'Solve'), busy && h('button', { onclick: safely(async () => { tube.job = { ...await api('runs', { do: 'tube-stop' }), ready: true }; render(); }) }, 'Stop'), h('button', { onclick: shut }, 'Close'),
+      busy && h('span', { class: 'small' }, `${here ? '' : 'Another run: '}${job.design}, ${at.study === 'Fit' ? 'the scan again and again (2 of 2)' : 'the scan (1 of 2)'}${part === null ? '' : `, ${Math.round(100 * part)} %`}, ${Math.round(job.seconds)} s`)),
+    here && job.state === 'cancelled' && h('div', { class: 'small' }, 'The study was stopped. Nothing was kept.'),
+    here && job.state === 'failed' && h('div', { class: 'problem' }, job.problem, job.exists && [' ', h('button', { class: 'mini', onclick: safely(async () => { if (await askSure(`Replace the design ${job.design}? What it holds now is lost.`, { ok: 'Replace' })) await solveTube(run, true); }) }, 'Replace it…')]),
+    found && foundTube(run, job, found));
+}
+
+function foundTube(run, job, found) {
+  const { scan, values } = found, line = (name, value) => h('tr', {}, h('td', {}, name), h('td', { class: 'num' }, value)), c = (v) => `${Math.round(v * 10) / 10} °C`;
+  return [h('div', { class: 'runs-pair' },
+    h('table', {}, h('tr', {}, h('th', {}, 'The scan'), h('th', {}, '')), line('Energy from the generator', joules(found.electric_energy_j)), line('Focal spot, hottest', c(scan.hottest_focal_c)), line('Anode, hottest on the whole', c(scan.hottest_anode_c)), line('Housing, hottest', c(scan.hottest_housing_c)), typeof scan.passed === 'boolean' && line("Within the tube's limits", scan.passed ? 'yes' : 'no')),
+    h('table', {}, h('tr', {}, h('th', {}, "The Lab's tube"), h('th', {}, '')), line('Heat capacity (anode)', `${say(values.anode)} J/K`), line('Area that glows (glow_area)', `${say(values.glow_area)} m²`), line('Bearing (bearing)', `${say(values.bearing)} K/W`), line('Apart from the study, this scan', `${(100 * found.error.Scan.worst).toPrecision(2)} %`), line('Apart from it, a long day', `${(100 * found.error.Fit.worst).toPrecision(2)} %`))),
+    h('div', { class: 'runs-do' }, h('button', { disabled: !state.graph, title: 'Each tube of the open project gets the three values; Ctrl+Z takes them back', onclick: safely(() => useTube(values)) }, 'Use in the open project'), h('span', { class: 'small' }, `Both studies are in the design ${job.design} of the Mechanical workspace.`))];
 }
 
 async function show(run) {
@@ -127,6 +268,8 @@ function compared(run) {
   const options = runs.filter((r) => r.id !== run.id && r.rows), other = find(against);
   const choice = h('select', { 'aria-label': 'Compare with', onchange: (e) => { against = e.target.value; safely(compare)(); } }, options.map((r) => h('option', { value: r.id, selected: r.id === against }, `${r.reference ? '★ ' : ''}${title(r)}${r.title === run.title ? '' : ` · ${r.title}`}`)));
   const head = [h('div', { class: 'runs-head' }, h('b', { style: `color:${COLORS[1]}` }, title(run)), options.length ? ['compared with ', choice] : ' is the only run; run again to compare', run.note && h('span', { class: 'small' }, run.note)), buttons(run)];
+  if (panel === 'load' && load?.run === run.id) head.push(loadPanel(run));
+  if (panel === 'tube' && tube?.run === run.id) head.push(tubePanel(run));
   if (run.error) head.push(h('div', { class: 'problem' }, run.error));
   if (!result || !other) return head;
   const path = mine(run) ? scope.chosen() : '', here = result.signals.filter((s) => inside(whereOf(s), run)), differ = here.filter((s) => !s.same), shown = all ? here : differ;
@@ -183,19 +326,21 @@ function draw(c) {
 function render() {
   if (page.classList.contains('hidden')) return;
   const shown = every ? runs : runs.filter(mine), run = find(chosen), kept = [page.querySelector('.runs-list')?.scrollTop || 0, page.querySelector('.runs-compare')?.scrollTop || 0];
+  const fields = () => [...page.querySelectorAll('.runs-panel input, .runs-panel select')], at = fields().indexOf(document.activeElement);
   page.replaceChildren(!place ? h('div', { class: 'empty' }, 'The run history is switched off (EMBEDDYN_RUNS_DIR=off).') : h('div', { class: 'runs' },
     h('div', { class: 'runs-list' }, h('label', { class: 'small', title: `Kept in ${place}: the last ${keep}, and all that have a name or a star` }, h('input', { type: 'checkbox', checked: every, onchange: (e) => { every = e.target.checked; render(); } }), ' runs of every project'),
       shown.length ? h('table', {}, shown.map(row)) : h('div', { class: 'empty' }, 'No run of this project yet. Every run is kept here by itself.')),
     h('div', { class: 'runs-compare' }, run ? compared(run) : h('div', { class: 'empty' }, 'Click a run to compare it with the reference (★), or with the run before it.'))));
   const [a, b] = [page.querySelector('.runs-list'), page.querySelector('.runs-compare')];
   if (a) [a.scrollTop, b.scrollTop] = kept;
+  if (at >= 0) fields()[at]?.focus({ preventScroll: true });
 }
 
 /** The dock shows this page. */
 export const open = safely(() => refresh(chosen || (runs.length ? '' : state.session?.session)));
 on('run-kept', (id) => safely(() => refresh(id))());
 on('run-ended', (id) => safely(() => refresh(id))());
-on('graph-loaded', () => { chosen = against = ''; result = null; if (!page.classList.contains('hidden')) open(); });
+on('graph-loaded', () => { chosen = against = panel = ''; result = null; if (!page.classList.contains('hidden')) open(); });
 on('scope', () => {
   if (page.classList.contains('hidden') || !result) return;
   const run = find(chosen), here = result.signals.filter((s) => inside(whereOf(s), run));

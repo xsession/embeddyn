@@ -115,6 +115,7 @@ class LabState:
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
         self.harness: Any = None                     # the RouteCore process (Harness workspace)
         self.rffield: Any = None                     # antenna studies run for the RF workspace (rffield.py)
+        self.tube: Any = None                        # the anode study of a scan (fieldlink.py)
         self.mechanical: Any = None                  # SolidCraft: designs, CLI and window (Mechanical workspace)
         self.uidesign: Any = None                    # the UI designer process (UI workspace)
         self.bench: Any = None                       # the test bench process, pyontrust (Bench workspace)
@@ -301,6 +302,8 @@ class LabState:
             self.hdl.stop()
         if self.harness is not None:
             self.harness.stop()
+        if self.tube is not None:
+            self.tube.cancel()
         if self.rffield is not None:
             self.rffield.cancel()
         if self.mechanical is not None:
@@ -2065,7 +2068,50 @@ def make_handler(state: LabState):
                 return history.change(str(body["id"]), **{k: body[k] for k in ("name", "note", "reference") if k in body})
             if do == "delete":
                 return history.delete(str(body["id"]))
+            if do in ("signals", "loadcase", "loadcase-save"):
+                return self._load_case(str(body["id"]), do, body)
+            if do in ("tube", "tube-start", "tube-stop", "tube-use"):
+                return self._tube_study(do, body)
             raise ValueError(f"unknown action {do!r}")
+
+        def _load_case(self, run: str, do: str, body: dict[str, Any]) -> dict[str, Any]:
+            """What a run put on the machine, for a field study (loadcase.py): its signals, a look at the case, the files."""
+            from .. import loadcase
+            if do == "signals":
+                record = state.history.get(run)
+                return {"names": record["names"], "units": record["units"], "seconds": record["seconds"], "statistics": list(loadcase.STATISTICS)}
+            case = loadcase.make(loadcase.kept_run(state.history, run), body.get("mapping") or {})
+            if do == "loadcase-save":
+                path = Path(str(body.get("path") or "")).expanduser()
+                if not path.is_absolute() or path.suffix != ".json":
+                    raise ValueError("the load file is a .json in a folder")
+                there = [p.name for p in (path, path.with_suffix(".csv")) if p.exists()]
+                if there and not body.get("replace"):
+                    return {"exists": there}
+                try:
+                    return {"saved": [str(p) for p in (loadcase.write(case, path), path.with_suffix(".csv"))]}
+                except OSError as error:
+                    raise ValueError(f"the load file cannot be written: {error}") from error
+            return {"hash": case["hash"], "windows": len(case["table"]["start_s"]), "span_s": case["span_s"],
+                    "loads": [{k: row.get(k) for k in ("signal", "statistic", "unit", "total")} | ({"pulses": len(row["pulses"])} if "pulses" in row else {}) for row in case["loads"]]}
+
+        def _tube_study(self, do: str, body: dict[str, Any]) -> dict[str, Any]:
+            """The heat of a scan in the X-ray tube's anode, solved by SolidCraft, and its values for the Lab's tube (fieldlink.py)."""
+            from .. import loadcase
+            from . import fieldlink, mechanical
+            tool = self._mechanical()
+            with state.lock:
+                if state.tube is None:
+                    state.tube = fieldlink.TubeStudy(tool)
+            if do == "tube-stop":
+                return state.tube.cancel()
+            if do == "tube-use":
+                return fieldlink.use_values(body["graph"], body["values"])
+            if do == "tube-start":
+                case = loadcase.make(loadcase.kept_run(state.history, str(body["id"])),
+                                     {"loads": [{"signal": str(body["signal"]), "statistic": "pulses", "quantity": "electron_power_w"}]})
+                return self._mechanical_do(lambda: state.tube.start(case, str(body.get("design") or ""), float(body.get("kilovolt") or 120), bool(body.get("replace"))))
+            return {**state.tube.status(), "ready": bool(mechanical.cli() and mechanical.solver())}
 
         def _post_metrics(self, body: dict[str, Any]) -> dict[str, Any]:
             """The metrics of a run, also ones that were written after it: {name: {figures} or {error}}."""

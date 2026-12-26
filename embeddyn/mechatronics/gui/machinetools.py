@@ -147,8 +147,9 @@ def printer_mechanics() -> dict[str, Any]:
 def printer_heat() -> dict[str, Any]:
     return {"kind": "thermal", "name": "Hotend and bed", "description": "A 40 W heater in the hotend and 60 W under the bed. The two fans of the head take heat from the hotend while they turn. They warm up faster than they do: quick times the hotend, bed_quick times the bed; 1 is the true time.", "ambient": 25,
             "values": _v(("quick", 8, ""), ("bed_quick", 25, "")), "bodies": [{"name": "hotend", "capacity": "14/quick", "heat": True, "output": True, "alarm": 300}, {"name": "plate", "capacity": "190/bed_quick", "heat": True, "output": True, "alarm": 130}],
-            # what the fans add at full speed is estimated, not measured: 40 K/W by the one on the part, 60 K/W through the heat break by the one on the hotend
-            "paths": [{"a": "hotend", "b": "surroundings", "resistance": 12}, {"a": "hotend", "b": "surroundings", "resistance": 40, "pin": "part_fan"}, {"a": "hotend", "b": "surroundings", "resistance": 60, "pin": "hotend_fan"}, {"a": "plate", "b": "surroundings", "resistance": 2.2}], "test": {"inputs": {"hotend_heat": 20, "plate_heat": 30}, "duration": 60}}
+            # the part's fan: from an air flow study of the head's CAD at five fan speeds (docs/machines/printer, "How the fan cools the hotend");
+            # the hotend's fan (60 K/W through the heat break) and still air (12 K/W) are estimated
+            "paths": [{"a": "hotend", "b": "surroundings", "resistance": 12}, {"a": "hotend", "b": "surroundings", "resistance": 21, "pin": "part_fan", "power": 0.78}, {"a": "hotend", "b": "surroundings", "resistance": 60, "pin": "hotend_fan"}, {"a": "plate", "b": "surroundings", "resistance": 2.2}], "test": {"inputs": {"hotend_heat": 20, "plate_heat": 30}, "duration": 60}}
 
 
 def printer() -> dict[str, Any]:

@@ -102,8 +102,13 @@ The Lab takes this solver as soon as it is there. It needs a Vulkan driver, not 
 
 ## Loads from a run
 
-A field solver wants a few numbers for each stretch of time, not every sample of a run. A **load case** has them. Say in a file
-which signal acts on what:
+A field solver wants a few numbers for each stretch of time, not every sample of a run. A **load case** has them. Say
+which signal acts on what, in the Lab or in a file.
+
+In the **Runs** tab choose the run and press **Load file…**. Each line is one signal: its statistic, a factor, the body in the 3-D
+model and the quantity. The totals appear as you type. **Window** is the time of one row. **Save…** writes the `.json` and the `.csv`.
+
+The same as a file, for the command line:
 
 ```yaml
 window: 1.0            # seconds of one row; left out: the whole run is one row
@@ -132,7 +137,7 @@ loads have the same hash.
 ## From a CT scan to its anode, and back
 
 1. In the Lab, place **System › CT scanner twin** and run it for 20 s.
-2. Solve the heat in the anode:
+2. In the **Runs** tab press **Tube study…**, check the tube's voltage and press **Solve**. Or on the command line:
 
     ```bash
     embeddyn mechatronics anode-heat latest ct-anode
@@ -141,7 +146,7 @@ loads have the same hash.
     The beam's times become exposures of a SolidCraft study. Two studies land in the design `ct-anode.sc`: the scan as it ran, and
     the same scan 24 times, which makes the anode as hot as a day's work does.
 3. It prints how hot the focal spot, the anode and the housing get, and three values for the Lab's tube: `anode`, `glow_area` and
-   `bearing`. Set them on the CT, or make a new one with the command that it prints.
+   `bearing`. **Use in the open project** sets them on every tube of the project; the command prints how to make a new CT with them.
 
 One scan is 120 kV x 250 mA x 6 s = 180 kJ. With the anode of the example the focal spot reaches about 1260 °C and the anode 68 °C.
 The Lab's tube with the fitted values followed scans at 200 mA, which it was not fitted to, within 1 % of the rise.
@@ -167,6 +172,7 @@ runs any SolidCraft command in it.
 ## What is not connected yet
 
 - A Lab project does not name a design: the link from an exported MJCF or URDF to a plant is made by hand.
-- Flow and heat studies are started in the SolidCraft window, not from the Lab. Antenna studies run from both.
-- Results of a flow study do not flow back into a Lab run (a temperature into a component model, for one). Those of an anode
+- Flow and heat studies are started in the SolidCraft window. From the Lab run the study of a tube's anode and antenna studies.
+- Results of a flow study do not flow back into a Lab run by themselves. The printer's fan was fitted by hand
+  ([how](../machines/printer/index.md#how-the-fan-cools-the-hotend)). Those of an anode
   study do, as values that you set. An antenna study's do as well: its S-parameters and the estimated temperature go back into the RF design.

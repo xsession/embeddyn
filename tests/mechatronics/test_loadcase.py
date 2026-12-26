@@ -2,6 +2,8 @@
 import copy
 import json
 import math
+import threading
+import time
 
 import numpy as np
 import pytest
@@ -105,7 +107,18 @@ def test_the_hotend_cools_as_slowly_as_the_real_one():
     left = 25 + 175 / math.e
     assert cooling(14 * 12) == pytest.approx(left, abs=0.5) and cooling(14 * 12 / 8, quick=8) == pytest.approx(left, abs=0.5)
     assert cooling(14 * 12, hotend_fan=1, part_fan=1) < cooling(14 * 12, hotend_fan=1) < left - 5
-    assert cooling(14 * 12, part_fan=0.5) == pytest.approx(25 + 175 * math.exp(-12 * (1 / 12 + 0.5 / 40)), abs=0.5)
+    assert cooling(14 * 12, part_fan=0.5) == pytest.approx(25 + 175 * math.exp(-12 * (1 / 12 + 0.5 ** 0.78 / 21)), abs=0.5)
+
+
+def test_a_path_follows_a_power_of_its_pin():
+    """Air from a fan: at a quarter of its speed half the heat, when the power is 0.5."""
+    doc = {"kind": "thermal", "name": "Blown", "id": "blown", "ambient": 25, "bodies": [{"name": "block", "capacity": 10, "initial": 125, "output": True}],
+           "paths": [{"a": "block", "b": "surroundings", "resistance": 10, "pin": "fan", "power": 0.5}]}
+    left = lambda fan: (partkinds.test(copy.deepcopy(doc), {"fan": fan}, 100)["outputs"]["block_temp"][-1] - 25) / 100                          # noqa: E731
+    assert left(1) == pytest.approx(math.exp(-1), abs=0.005) and left(0.25) == pytest.approx(math.exp(-0.5), abs=0.005) and left(0) == pytest.approx(1)
+    doc["paths"][0]["power"] = -1
+    with pytest.raises(partkinds.BuilderError, match="power"):
+        partkinds.to_spec(partkinds.normal(doc))
 
 
 def test_the_printer_counts_the_time_its_heaters_and_fans_are_on():
@@ -158,6 +171,110 @@ def test_the_circle_of_a_ct_scan(tmp_path, monkeypatch):
     assert fieldlink.solve(cad, "other", {"Day": other})["Day"] == json.loads(json.dumps(solved))
     with pytest.raises(FileExistsError):
         fieldlink.solve(cad, "other", {"Day": fieldlink.scan_setup(a_scan())})
+
+
+def waited(study, seconds=60):
+    for _ in range(int(seconds * 50)):
+        if study.status()["state"] != "running":
+            break
+        time.sleep(0.02)
+    return study.status()
+
+
+def test_the_study_of_the_runs_page(tmp_path, monkeypatch):
+    """In the background, one at a time; it can be stopped, and says when a design of its name is there."""
+    begun, answer = threading.Event(), {"values": {"anode": 1.0}}
+
+    def circle(_cad, case, design, kilovolt, tube, replace, stopped, progress):
+        assert (design, kilovolt, tube) == ("scan 1.sc", 120.0, None)
+        if replace is None:
+            raise FileExistsError("there is already a design")
+        progress({"study": "Scan"})
+        begun.set()
+        while case["title"] == "slow" and not stopped():
+            time.sleep(0.01)
+        if stopped():
+            raise RuntimeError("cancelled")
+        return answer
+    monkeypatch.setattr(fieldlink, "anode_circle", circle)
+    study, scan = fieldlink.TubeStudy(None), a_scan()
+    study.start(scan, "scan 1", 120.0)
+    assert waited(study)["found"] == answer and study.status()["design"] == "scan 1.sc"
+    begun.clear()
+    study.start({**scan, "title": "slow"}, "scan 1", 120.0)
+    begun.wait(5)
+    with pytest.raises(ValueError, match="is running"):
+        study.start(scan, "scan 1", 120.0)
+    assert study.status()["progress"] == {"study": "Scan"}
+    study.cancel()
+    assert waited(study)["state"] == "cancelled"
+    study.start(scan, "scan 1", 120.0, None)
+    end = waited(study)
+    assert end["state"] == "failed" and end["exists"] and "error" not in end                # the page takes an "error" for a request that failed
+    for wrong in ({"kilovolt": 5.0}, {"design": " "}, {"design": "../../x/.y"}, {"case": loadcase.make(a_run(lambda t: 0.0), {"loads": [{"signal": "hotend_heat", "statistic": "pulses"}]})}):
+        with pytest.raises(ValueError):
+            study.start(**{"case": scan, "design": "scan 1", "kilovolt": 120.0, **wrong})
+
+
+def test_the_values_go_into_the_tubes_of_a_project(tmp_path, monkeypatch):
+    from embeddyn.mechatronics.gui import document
+    monkeypatch.setenv("EMBEDDYN_PARTS_DIR", str(tmp_path / "parts"))
+    from embeddyn.mechatronics.cli import mechatronics_app
+    from typer.testing import CliRunner
+    made = CliRunner().invoke(mechatronics_app, ["machine", "new", "CT scanner twin", str(tmp_path / "ct.yaml")])
+    assert made.exit_code == 0, made.output
+    graph = document.load_graph(tmp_path / "ct.yaml")
+    before, values = copy.deepcopy(graph), {"anode": 4148.13, "glow_area": 0.070944, "bearing": 5.8167}
+    done = fieldlink.use_values(graph, values)
+    assert graph == before and len(done["changed"]) == 2                                   # undo needs the old one whole
+    for node in done["graph"]["nodes"]:
+        if node["id"] in done["changed"]:
+            old = next(n for n in graph["nodes"] if n["id"] == node["id"])["spec"]["options"].get("values") or {}
+            assert node["spec"]["options"]["values"] == {**old, **values}
+            assert "4148.13" in (tmp_path / node["spec"]["model"].partition(":")[0]).read_text()
+    with pytest.raises(ValueError, match="no tube"):
+        fieldlink.use_values({**graph, "nodes": []}, values)
+    with pytest.raises(ValueError, match="above 0"):
+        fieldlink.use_values(graph, {**values, "bearing": 0})
+
+
+def test_the_load_file_of_the_runs_page(tmp_path, monkeypatch):
+    """What the page asks the Lab: the signals, a look, the files, and no file is written over unasked."""
+    import urllib.error
+    import urllib.request
+
+    from embeddyn.mechatronics.gui.server import serve
+    monkeypatch.setenv("EMBEDDYN_RUNS_DIR", str(tmp_path / "runs"))
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "aaaaaa1.json").write_text(json.dumps({"id": "aaaaaa1", "started": "2026-12-01", "names": ["x.p"], "units": {"x.p": "W"}, "seconds": 2.0, "name": ""}))
+    np.savez(tmp_path / "runs" / "aaaaaa1.npz", rows=np.array([[0.0, 5.0], [1.0, 5.0], [2.0, 5.0]]))
+    server = serve(port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def ask(**body):
+        request = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}/api/runs", json.dumps({"id": "aaaaaa1", **body}).encode(), {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request) as answer:
+                return json.load(answer)
+        except urllib.error.HTTPError as error:
+            return json.load(error)
+    try:
+        assert ask(do="signals")["names"] == ["x.p"]
+        mapping = {"window": 1, "loads": [{"signal": "x.p", "statistic": "energy", "target": {"body": "block"}}]}
+        seen = ask(do="loadcase", mapping=mapping)
+        assert seen["windows"] == 2 and seen["loads"][0]["total"] == pytest.approx(10)
+        path = str(tmp_path / "a.load.json")
+        assert len(ask(do="loadcase-save", mapping=mapping, path=path)["saved"]) == 2
+        assert ask(do="loadcase-save", mapping=mapping, path=path) == {"exists": ["a.load.json", "a.load.csv"]}
+        assert "saved" in ask(do="loadcase-save", mapping=mapping, path=path, replace=True)
+        assert loadcase.read(tmp_path / "a.load.json")["hash"] == seen["hash"]
+        assert "a .json in a folder" in ask(do="loadcase-save", mapping=mapping, path="a.json")["error"]
+        assert "no signal" in ask(do="loadcase", mapping={"loads": [{"signal": "gone"}]})["error"]
+        assert ask(do="tube")["state"] == "idle"
+        assert "name" in ask(do="tube-start", signal="x.p", design="", kilovolt=120)["error"]
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_the_ct_takes_the_values_of_the_fit():

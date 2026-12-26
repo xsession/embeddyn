@@ -59,9 +59,13 @@ def read_run(run: str | Path) -> dict[str, Any]:
     from .gui.runs import RunHistory
     history = RunHistory()
     kept = history.listing()["runs"]                                         # the newest first
-    chosen = next((r["id"] for r in kept if run == "latest" or run in (r["id"], r["name"])), str(run))
-    record = history.get(chosen)
-    return {"id": record["id"], "names": record["names"], "units": record["units"], "rows": history.rows(chosen), "title": record.get("title") or ""}
+    return kept_run(history, next((r["id"] for r in kept if run == "latest" or run in (r["id"], r["name"])), str(run)))
+
+
+def kept_run(history: Any, run: str) -> dict[str, Any]:
+    """A run of a history (gui/runs.py) by its id."""
+    record = history.get(run)
+    return {"id": record["id"], "names": record["names"], "units": record["units"], "rows": history.rows(run), "title": record.get("title") or ""}
 
 
 def _signal(names: list[str], wanted: str) -> str:

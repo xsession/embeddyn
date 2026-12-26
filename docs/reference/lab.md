@@ -1379,6 +1379,13 @@ Runs of other projects are always shown whole.
 **Show in the instruments** fills the oscilloscopes, meters and the 3-D view with a kept run. Events, such as serial text
 and bus frames, are not kept.
 
+**Load file…** makes a load case of the run, for a study of heat, stress or flow. Pick signals, the statistic of each and the
+body it acts on; the totals stand beside them. **Save…** writes a `.json` and a `.csv` and asks before it replaces a file.
+
+**Tube study…** solves in SolidCraft how hot a CT scan makes the X-ray tube's anode. It works in the background and **Stop** ends
+it. **Use in the open project** gives the fitted values to every tube of the project; Ctrl+Z takes them back. The
+[multiphysics guide](../guides/mechanical-multiphysics.md#loads-from-a-run) explains both.
+
 The last 200 runs stay, up to 1 GB; older ones are removed by themselves. A run with a name or the star stays until you
 delete it. They are in `runs` of the Lab's data folder. `EMBEDDYN_RUNS_DIR` names another folder; `off` keeps nothing.
 `embeddyn mechatronics run` on the command line has a store of its own (`.embeddyn/runs`), which this tab does not show.
