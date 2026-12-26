@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:01.500
+Voron V0.2, an open-source 3-D printer
+
+00:00:01.500 --> 00:00:04.733
+Klipper homes x and y, then the bed comes up
+
+00:00:04.733 --> 00:00:06.467
+Nozzle to 210 °C, bed to 60 °C
+
+00:00:06.467 --> 00:00:09.467
+The first layer: every step is a pulse from an emulated STM32
+
+00:00:09.467 --> 00:00:14.467
+Three layers of 0.2 mm, each across the last
+
+00:00:14.467 --> 00:00:16.567
+A star on top
+
+00:00:16.567 --> 00:00:20.300
+Done: the head drives away, the tag lies on the bed

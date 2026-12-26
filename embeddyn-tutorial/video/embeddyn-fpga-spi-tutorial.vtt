@@ -1,0 +1,76 @@
+WEBVTT
+
+00:00:00.001 --> 00:00:04.207
+An FPGA beside an MCU, on SPI - A Spartan-6 design and TMS320F28069 firmware, emulated together in the embeddyn Lab
+
+00:00:04.209 --> 00:00:09.101
+The HDL workspace holds the FPGA designer - Start runs it as a child process of the Lab
+
+00:00:09.101 --> 00:00:13.269
+Open the project - spartan6-spi-bridge: an SPI register bank for an XC6SLX9
+
+00:00:13.269 --> 00:00:16.970
+The top unit and its ports - clock, reset, four SPI pins, four buttons, eight LEDs and an interrupt line
+
+00:00:16.970 --> 00:00:21.288
+The Verilog - frame {write, address[6:0], data[7:0]}, answer {0xA6, register}
+
+00:00:21.288 --> 00:00:24.985
+Device and pins - Spartan-6 XC6SLX9 in TQG144, a 12 MHz clock; the pin table exports as UCF
+
+00:00:24.985 --> 00:00:29.465
+Compile: Yosys synthesises to Spartan-6 cells - place and route needs the vendor tool, so the flow stops after synthesis
+
+00:00:29.465 --> 00:00:33.165
+The design as device cells - flip-flops, LUTs, carry chains and I/O buffers
+
+00:00:33.165 --> 00:00:38.721
+Debug: run the synthesised netlist - the emulator simulates the device cells that Yosys produced
+
+00:00:38.721 --> 00:00:42.263
+An SPI master plays the microcontroller - frame 0x0000 reads the ID register
+
+00:00:42.263 --> 00:00:46.272
+Answer 0xA6A6: the ID
+
+00:00:46.272 --> 00:00:50.280
+Frame 0x8255 writes 0x55 to the LED register
+
+00:00:50.280 --> 00:00:53.381
+Reading it back gives 0xA655
+
+00:00:53.381 --> 00:00:57.663
+The LED pins show 0x55 - inputs can be driven from here: press btn[0]
+
+00:00:57.663 --> 00:01:04.296
+The irq output went high - the design reports a changed button until the MCU reads the register
+
+00:01:04.296 --> 00:01:07.991
+Every pin is recorded as a waveform
+
+00:01:07.991 --> 00:01:16.124
+Now the microcontroller - Use in the Lab makes this project the FPGA of the F28069M + Spartan-6 board
+
+00:01:16.124 --> 00:01:23.295
+Drop the board from Dev boards - a LAUNCHXL-F28069M with the FPGA on SPI-A (GPIO16-19), irq on GPIO25
+
+00:01:23.295 --> 00:01:26.108
+The FPGA pins arrive as parts - a lamp for each output, a switch for each input, and the serial console
+
+00:01:26.108 --> 00:01:32.656
+Run - the model is compiled with Verilator, Renode starts the firmware, both advance in step
+
+00:01:32.656 --> 00:01:37.588
+The firmware walks a light over the FPGA LEDs - every LED change is an SPI write from the F28069
+
+00:01:37.588 --> 00:01:41.528
+The console of the MCU - it read the FPGA ID over SPI and checked the scratch register
+
+00:01:41.528 --> 00:01:50.725
+Run again and switch FPGA button 0 on while it runs - the switch drives the FPGA input pin live
+
+00:01:50.725 --> 00:01:54.765
+The interrupt reached the firmware - irq on GPIO25: the line "irq: buttons 0x01" is the MCU reading the button register over SPI
+
+00:01:54.767 --> 00:01:58.321
+FPGA and MCU, emulated together - docs/guides/fpga-mcu-spi.md has every step and the command-line way

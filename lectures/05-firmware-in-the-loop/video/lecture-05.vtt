@@ -1,0 +1,196 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:01.688
+Welcome to lecture five.
+
+00:00:01.688 --> 00:00:04.782
+Until now the controller was a Python block.
+
+00:00:04.782 --> 00:00:18.003
+In this lecture the controller is real firmware: an ELF file for an STM32L476, running in the Renode emulator, reading its ADC and driving its timer while a model of a hobby servo answers.
+
+00:00:18.003 --> 00:00:25.950
+You learn how the pins become signals, how time is shared, and how to watch and debug the firmware while it runs.
+
+00:00:26.850 --> 00:00:30.613
+A Python controller tells you whether the design can work.
+
+00:00:30.613 --> 00:00:43.524
+The firmware is what actually goes into the product, and it has things the design does not: the scaling of its ADC, its rounding, its frame timing, its start-up code, its fault monitor, and its bugs.
+
+00:00:43.524 --> 00:00:51.505
+Firmware in the loop runs the unmodified program, the same file you would flash, against the model of everything around it.
+
+00:00:52.405 --> 00:01:01.878
+Renode emulates a whole microcontroller: the processor and its peripherals, timers, GPIO ports, the ADC and the serial ports.
+
+00:01:01.878 --> 00:01:06.803
+embeddyn talks to it over a TCP protocol called External Control.
+
+00:01:06.803 --> 00:01:15.822
+Every macro step it writes the inputs, tells Renode to run for exactly one step of virtual time, and reads the outputs.
+
+00:01:15.822 --> 00:01:21.657
+Virtual time only moves when embeddyn asks, so two runs give the same result.
+
+00:01:22.557 --> 00:01:26.072
+The firmware is an instance with the renode backend.
+
+00:01:26.072 --> 00:01:33.373
+The script is an ordinary Renode script: it creates the machine, loads the platform description and the ELF.
+
+00:01:33.373 --> 00:01:37.428
+The firmware option becomes the bin variable of that script.
+
+00:01:37.428 --> 00:01:44.999
+Launch true means embeddyn starts Renode itself, and port auto picks a free port, so two runs can go on at once.
+
+00:01:44.999 --> 00:01:48.176
+The bindings file says how pins become signals.
+
+00:01:49.076 --> 00:01:53.153
+A binding connects one signal to one thing in the machine.
+
+00:01:53.153 --> 00:02:03.625
+Outputs are read after every step: the width of the servo pulses from the timer's pin edges, the level of the LED pin, a float in the firmware's RAM.
+
+00:02:03.625 --> 00:02:09.811
+Inputs are written before every step: the two potentiometer voltages go to ADC channels.
+
+00:02:09.811 --> 00:02:11.076
+The scale matters.
+
+00:02:11.076 --> 00:02:15.996
+This ADC model takes microvolts, so volts are multiplied by a million.
+
+00:02:16.896 --> 00:02:24.168
+The servo is a Python model: a pulse decoder, a proportional amplifier, a motor with a gearbox, and the horn.
+
+00:02:24.168 --> 00:02:30.506
+Its feedback potentiometer gives a voltage that goes back to the firmware's second ADC channel.
+
+00:02:30.506 --> 00:02:43.849
+A recorded operator profile turns the command pot to plus forty five, minus forty five and plus thirty degrees, and puts a load of zero point three newton metres on the horn at one and a half seconds.
+
+00:02:44.749 --> 00:02:45.880
+Two times matter.
+
+00:02:45.880 --> 00:02:56.317
+The macro step is how often embeddyn and Renode exchange values, here one millisecond, twenty times finer than the firmware's twenty millisecond servo frame.
+
+00:02:56.317 --> 00:03:01.569
+The sync quantum is Renode's own: how often its processor stops to synchronise.
+
+00:03:01.569 --> 00:03:10.277
+On the build used for this lecture, the pulse widths came out to the microsecond with both a ten and a hundred microsecond quantum.
+
+00:03:10.277 --> 00:03:12.737
+The coarser one only saved wall time.
+
+00:03:13.637 --> 00:03:18.472
+Build the firmware once, point the Renode variable at the emulator, and run.
+
+00:03:18.472 --> 00:03:24.643
+Two and a half seconds of virtual time took about thirteen seconds here, Renode's start included.
+
+00:03:24.643 --> 00:03:30.623
+The move up overshoots by less than three percent and settles in under two tenths of a second.
+
+00:03:30.623 --> 00:03:39.657
+Under load the proportional servo would droop, but the firmware's trim integrator adds one and a half degrees and holds twenty nine point six.
+
+00:03:40.557 --> 00:03:43.765
+In the Lab the firmware is a part like any other.
+
+00:03:43.765 --> 00:03:45.533
+Its wires are the bindings.
+
+00:03:45.533 --> 00:03:52.277
+The scope shows the command voltage, the set point the firmware computed, the servo angle and the trim.
+
+00:03:52.277 --> 00:03:58.170
+The fault LED part lights when pin A5 goes high, and the multimeter shows the pulse width.
+
+00:03:59.070 --> 00:04:03.689
+The firmware prints a telemetry line on USART2 every hundred milliseconds.
+
+00:04:03.689 --> 00:04:07.123
+Each line becomes an event with its virtual time stamp.
+
+00:04:07.123 --> 00:04:13.427
+In the Lab the serial monitor shows them and can send text back: the letter R clears a latched fault.
+
+00:04:13.427 --> 00:04:20.980
+The console is the cheapest way to see inside the firmware, and it is the first thing to read when a binding looks wrong.
+
+00:04:21.880 --> 00:04:24.429
+A fault changes what the firmware sees.
+
+00:04:24.429 --> 00:04:29.527
+Here the feedback pot sticks at one point two seconds while the horn moves on.
+
+00:04:29.527 --> 00:04:38.351
+The firmware trips when the set point and the feedback disagree by more than twenty five degrees for twenty five frames, half a second.
+
+00:04:38.351 --> 00:04:40.639
+It did, at one point seven seconds.
+
+00:04:40.639 --> 00:04:45.607
+This is a test of the fault monitor that needs no bench and breaks no servo.
+
+00:04:46.507 --> 00:04:49.439
+Mock mode is useful, but know what it does.
+
+00:04:49.439 --> 00:04:55.168
+It swaps every firmware, electrical and mechanical instance for a built in stand in.
+
+00:04:55.168 --> 00:04:59.874
+The firmware stand in is a small PI controller on fixed signal names.
+
+00:04:59.874 --> 00:05:05.602
+For this servo nothing would be left: the angle stays at zero and every check fails.
+
+00:05:05.602 --> 00:05:13.240
+So the lecture's servo runs only with real Renode, and its tests only when the lecture's Renode variable is set.
+
+00:05:14.140 --> 00:05:24.704
+To debug, start Renode yourself with two servers: Renode's GDB stub and the External Control server, and set launch to false with the same port.
+
+00:05:24.704 --> 00:05:28.299
+cortex-debug in VS Code connects to the GDB stub.
+
+00:05:28.299 --> 00:05:33.507
+Breakpoints, stepping and variables work as on hardware, with no probe.
+
+00:05:33.507 --> 00:05:37.762
+A breakpoint freezes virtual time, so the plant waits too.
+
+00:05:38.662 --> 00:05:42.174
+Your homework is the same servo on a new test bench.
+
+00:05:42.174 --> 00:05:46.834
+The bindings are written into the project, and two of them are wrong.
+
+00:05:46.834 --> 00:05:51.629
+The servo does not follow the command, and the fault test sees nothing.
+
+00:05:51.629 --> 00:05:58.923
+Use the console, the scope and the firmware's pin list to find both mistakes, then make every scenario pass.
+
+00:05:59.823 --> 00:06:00.573
+To sum up.
+
+00:06:00.573 --> 00:06:04.098
+A renode instance runs the unmodified firmware.
+
+00:06:04.098 --> 00:06:11.749
+Bindings turn pins, ADC channels and RAM variables into signals, and their units must match the model.
+
+00:06:11.749 --> 00:06:15.950
+The macro step and the sync quantum are different times.
+
+00:06:15.950 --> 00:06:21.350
+The console, fault scenarios and GDB show what the firmware really does.
+
+00:06:21.350 --> 00:06:24.276
+Next time: sensors, encoders and buses.

@@ -1,0 +1,178 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.413
+Welcome to lecture nine of the series on mechatronics co-simulation with embeddyn.
+
+00:00:05.413 --> 00:00:18.879
+In this lecture the mechanics become a multibody model in MuJoCo: you drive a rotary table through a gearbox, compare it with its one-line stand-in, and see where SolidCraft's CAD and its studies come in.
+
+00:00:19.779 --> 00:00:26.626
+Until now the mechanics were one rotor: inertia times acceleration equals torque minus damping minus load.
+
+00:00:26.626 --> 00:00:32.052
+A real mechanism has links that move each other, gravity, joint limits and contacts.
+
+00:00:32.052 --> 00:00:36.058
+MuJoCo is a multibody physics engine that handles all of that.
+
+00:00:36.058 --> 00:00:44.391
+embeddyn runs it in the same process, and its whole state can be saved and restored, so a rerun gives the same result to the bit.
+
+00:00:44.391 --> 00:00:46.070
+The plant is an MJCF file.
+
+00:00:46.970 --> 00:00:48.730
+Here is the lecture's plant.
+
+00:00:48.730 --> 00:00:58.533
+A steel plate of four kilograms turns on a vertical hinge with a little bearing damping, and carries a two kilogram fixture twenty centimetres off the axis.
+
+00:00:58.533 --> 00:01:01.487
+A site on the fixture carries an accelerometer.
+
+00:01:01.487 --> 00:01:07.457
+The actuator is a plain motor with a gear of one: the project feeds it the torque at the table.
+
+00:01:07.457 --> 00:01:12.799
+Because the axis is vertical, gravity pulls along it and puts no torque on the joint.
+
+00:01:13.699 --> 00:01:18.382
+The instance names the MJCF file and maps model addresses to signals.
+
+00:01:18.382 --> 00:01:22.590
+Inputs are actuator controls and generalised forces on joints.
+
+00:01:22.590 --> 00:01:31.278
+Outputs are joint positions and speeds, actuator torques, sensors and body positions, with an index for a component of a vector.
+
+00:01:31.278 --> 00:01:37.455
+MuJoCo takes whole timesteps, so the macro step must be a multiple of the model's timestep.
+
+00:01:37.455 --> 00:01:39.695
+Here both are half a millisecond.
+
+00:01:40.595 --> 00:01:45.891
+The winding belongs to the electrical instance, the averaged model of lecture eight.
+
+00:01:45.891 --> 00:01:56.862
+The gearbox is two pairs of couplings: the motor torque times the ratio goes to the table, and the table speed times the ratio comes back as the motor speed for the back EMF.
+
+00:01:56.862 --> 00:02:00.393
+One parameter feeds both, so the two can never disagree.
+
+00:02:00.393 --> 00:02:06.446
+MuJoCo's own DC motor actuator would model the winding a second time, so it stays a plain motor.
+
+00:02:07.346 --> 00:02:15.920
+The mock flag replaces every firmware, electrical and mechanical instance, Python ones included, with a built-in stand-in.
+
+00:02:15.920 --> 00:02:22.526
+The mechanical stand-in is the one rotor equation, and it reads and writes fixed signal names.
+
+00:02:22.526 --> 00:02:32.857
+The lecture's project uses those names and gives the stand-in the table's inertia about its axis and the joint's damping, worked out from the MJCF.
+
+00:02:32.857 --> 00:02:37.846
+Zero point two zero six two is also what MuJoCo's own mass matrix says.
+
+00:02:38.746 --> 00:02:40.017
+Here are both runs.
+
+00:02:40.017 --> 00:02:47.974
+With the same inertia and damping the stand-in and MuJoCo agree to the fourth digit, which is how you check a stand-in.
+
+00:02:47.974 --> 00:02:59.075
+MuJoCo gives what one equation cannot: the accelerometer on the fixture reads minus twenty metres per second squared, omega squared times r at ten radians per second.
+
+00:02:59.075 --> 00:03:03.622
+Add a tilted axis, a link or a contact, and only MuJoCo stays right.
+
+00:03:04.522 --> 00:03:07.754
+The arm of tutorial three shows the other side.
+
+00:03:07.754 --> 00:03:11.261
+With MuJoCo its lift reaches one point two radians.
+
+00:03:11.261 --> 00:03:24.395
+With the mock flag every number is zero, because its controller, motor and arm all sit in core domains and are replaced, and the stand-ins read signal names that the arm project does not use.
+
+00:03:24.395 --> 00:03:31.133
+So decide early whether a project must also run with its stand-ins, and name its signals for them.
+
+00:03:32.033 --> 00:03:40.648
+In the Lab the table is a schematic: the set point, the mock speed controller, the averaged driver, the MuJoCo table and the load.
+
+00:03:40.648 --> 00:03:45.950
+The scope shows target and speed, the motor current and the torque at the table.
+
+00:03:45.950 --> 00:03:48.534
+The multimeter shows the current's RMS.
+
+00:03:48.534 --> 00:03:55.824
+Run it again with another gear ratio as a parameter override: the current under load falls as the ratio rises.
+
+00:03:56.724 --> 00:04:00.446
+The three D view shows the mechanism moving with the run.
+
+00:04:00.446 --> 00:04:07.237
+Scene bodies such as a pendulum or a servo horn follow a signal, here the arm's angle in tutorial three.
+
+00:04:07.237 --> 00:04:13.833
+You orbit, pan and zoom with the mouse, and the view follows the replay cursor like every instrument.
+
+00:04:13.833 --> 00:04:16.706
+The split view puts the schematic beside it.
+
+00:04:17.606 --> 00:04:19.823
+The mechanism comes from CAD.
+
+00:04:19.823 --> 00:04:28.538
+SolidCraft is a parametric CAD program, kept as a submodule, and the Lab's mechanical workspace holds its designs.
+
+00:04:28.538 --> 00:04:38.630
+One button exports a design for the other engines: STEP and meshes, URDF and SDF for Webots and Gazebo, and MJCF for a MuJoCo plant.
+
+00:04:38.630 --> 00:04:45.969
+The workspace also reads mass and volume, so the inertia of a stand-in can come from the design.
+
+00:04:45.969 --> 00:04:50.632
+Linking the exported MJCF to a project is still done by hand.
+
+00:04:51.532 --> 00:05:03.792
+SolidCraft's multiphysics workspace answers questions about the air and heat in the design: does the board stay under its limit in this enclosure with this fan, what if the inlet is half blocked.
+
+00:05:03.792 --> 00:05:07.691
+It also has studies of dust, sound, vibration modes and light.
+
+00:05:07.691 --> 00:05:12.029
+A study keeps a link to the design and a companion program solves it.
+
+00:05:12.029 --> 00:05:18.190
+The results do not flow into a Lab run yet; they are limits and margins for your component models.
+
+00:05:19.090 --> 00:05:20.944
+Your homework is the gearbox.
+
+00:05:20.944 --> 00:05:28.170
+The starter's forty to one ratio leaves the motor out of voltage before the table reaches ten radians per second.
+
+00:05:28.170 --> 00:05:34.052
+A small ratio fails the other way: the motor needs too much current under the cutting force.
+
+00:05:34.052 --> 00:05:42.172
+Work out both bounds from the motor constant, the supply and the load, then pick a ratio between them and check it with verify.
+
+00:05:43.072 --> 00:05:48.184
+To sum up: a MuJoCo plant is an MJCF file whose addresses map to signals.
+
+00:05:48.184 --> 00:05:53.506
+The winding and the gear stay in the project, and MuJoCo gets a plain motor.
+
+00:05:53.506 --> 00:06:01.839
+The mock stand-in is one rotor on fixed signal names; give it the right inertia and damping and compare it with MuJoCo.
+
+00:06:01.839 --> 00:06:05.270
+SolidCraft supplies the geometry and the studies.
+
+00:06:05.270 --> 00:06:11.223
+Next time we look at the logic and the operator: state machines, panels and displays.
