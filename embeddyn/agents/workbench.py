@@ -640,6 +640,8 @@ class Workbench:
                     if port["direction"] == "out" and port.get("mappable") and port.get("kind") != "event":
                         port["signal"] = spec["options"]["outputs"][port["name"]] = f"{name}.{port['name']}"
                         made["signals"][port["signal"]] = {"domain": domain, "unit": port.get("unit") or "", "initial": 0.0}
+            elif catalog[part].get("made") == "system":
+                return self._system(part, bool(parameters or settings))
             else:
                 made = instantiate_part(part, name, self._root(), graph["signals"])
                 node = made["node"]
@@ -666,6 +668,15 @@ class Workbench:
             node = self._node(name)
             return {"added": name, **self._describe(node, self._sources()), **({"also_added": beside} if beside else {})}
         return self._edit(work)
+
+    def _system(self, part: str, more: bool) -> dict[str, Any]:
+        """A system comes as all its parts, wired: they are named after it."""
+        from ..mechatronics.gui.systemparts import place
+        if more:
+            raise ToolError("a system has no values of its own once it is placed: place it, then change its parts with part_set")
+        done = place(self._need(), part)
+        self.graph = done["graph"]
+        return {"added": done["name"], "parts": done["made"][:MANY], "note": "a system: each of its parts stands in the project under its own name; project_show shows them", **({"notes": done["notes"]} if done["notes"] else {})}
 
     def _place(self, nodes: list[dict[str, Any]]) -> None:
         """Beside the parts of its kind: in the column of its domain, below what is there."""
@@ -749,6 +760,51 @@ class Workbench:
                 self._regraph()
             return {"removed": name}
         return self._edit(work)
+
+    # machines -----------------------------------------------------------------------------------------------------
+    @tool("Make a digital twin of a whole machine from its CAD (a STEP, zip or GLB assembly, or the folder of its repository) and the settings of its firmware (Klipper's printer.cfg, or what Grbl "
+          "lists for $$). It finds the moving links, joints, travel, motors and boards, lays cables, and lets an emulated controller run it. Call it first without `save`, read `look_at` and correct with "
+          "`links`, `joints` and `flip`; give all corrections again each time. Then call it with save=true: it becomes a part for part_add. Read the skill import-a-machine first.",
+          {"path": _s("the CAD file or folder, as the user gave it"), "name": _s("what the machine is called"), "settings": _s("the firmware's settings file; empty: one in the folder is taken"),
+           "control": {"type": "string", "enum": ["auto", "klipper", "grbl", "sweep"], "description": "who runs it; sweep moves every joint to and fro"},
+           "links": _o('assemblies that are in the wrong link: {"/machine/Head:1": "head"}; "" leaves one out'),
+           "joints": _o('what is wrong with a joint, or a new one: {"door": {"parent": "frame", "joint": "hinge", "axis": "y", "low": 0, "high": 90}}'),
+           "programs": _o('what runs on a board, by its id in `programmable`: {"panel": {"chip": "STM32F405", "firmware": "/path/panel.elf"}, "card": {"kind": "fpga", "design": "/path/of/verilog"}}; "runs": "motion" is the board that moves the axes'),
+           "wires": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}, "description": 'pins of boards that are joined: [["panel.usart1", "tool.usart1"]]'},
+           "flip": _list("axes (x, y) whose zero is at the other end"), "save": {"type": "boolean", "description": "write it to the library"}, "wait_seconds": _n("how long to wait, 90 if empty; a large STEP file takes minutes")}, ("path",))
+    def machine_import(self, path: str, name: str = "", settings: str = "", control: str = "auto", links: dict[str, str] | None = None, joints: dict[str, Any] | None = None, flip: list[str] | None = None, programs: dict[str, Any] | None = None, wires: list[list[str]] | None = None,
+                       save: bool = False, wait_seconds: float = 90) -> dict[str, Any]:
+        from ..mechatronics.gui import machineimport
+        try:
+            begun = machineimport.start({"path": path, "name": name, "settings": settings or None, "control": control, "links": links or {}, "joints": joints or {}, "flip": flip or [], "programs": programs or {}, "wires": wires or []}, save)
+        except (ValueError, OSError) as error:
+            raise ToolError(str(error)) from error
+        return self._imported(begun["cad"], wait_seconds)
+
+    @tool("How far the import of a machine is, when machine_import said that it is still at work.", {"cad": _s("`cad` from the answer of machine_import"), "wait_seconds": _n("how long to wait, 90 if empty")}, ("cad",))
+    def machine_import_state(self, cad: str, wait_seconds: float = 90) -> dict[str, Any]:
+        return self._imported(cad, wait_seconds)
+
+    def _imported(self, cad: str, wait: float) -> dict[str, Any]:
+        from ..mechatronics.gui import machineimport
+        until = time.monotonic() + max(1.0, min(float(wait), 600.0))
+        try:
+            while (now := machineimport.state(cad))["state"] == "working" and time.monotonic() < until and not self.stopping():
+                time.sleep(0.3)
+        except ValueError as error:
+            raise ToolError(str(error)) from error
+        if now["state"] == "failed":
+            raise ToolError(now["said"])
+        if now["state"] == "working":
+            return {"cad": cad, "state": "working", "at": now["said"], "next": "call machine_import_state with this cad"}
+        found = now["found"]
+        out = {"cad": cad, "state": "saved" if now["result"] else "a draft: nothing is saved yet", "name": found["name"], "control": found["control"], "settings": found["settings"] or "none: usual values", "size_mm": found["size"],
+               "links": [{k: v for k, v in q.items() if v not in (None, "")} for q in found["links"]], "axes": found["axes"], "programmable": [{k: v for k, v in q.items() if k in ("id", "name", "kind", "chip", "runs", "says") and v} for q in found["boards"]], "look_at": found["notes"], "warnings": [_short(w) for w in found["warnings"][:6]],
+               "devices": [f"{q['kind']}: {q['name']} on {q['link']}" for q in found["devices"]][:MANY], "cables": len(found["cables"]),
+               "assemblies": [{"path": q["path"], "link": "several" if q["link"] == "*" else q["link"] or "left out", "bodies": q["bodies"]} for q in found["tree"] if q["level"] > 0][:MANY]}
+        if now["result"]:
+            out.update(part=now["result"]["part"], folder=now["result"]["folder"], next="part_add with this part puts the whole machine into the project")
+        return out
 
     # wires --------------------------------------------------------------------------------------------------------
     @tool("Connect an output to an input. A wire that was on the input is replaced. Different units that embeddyn knows are converted by themselves.",

@@ -1,7 +1,7 @@
 # The Lab's tools for agents
 
 `embeddyn-lab` is an MCP server: an agent with a local model, such as Qwen3.8 27B, builds embeddyn projects with it, runs them and reads
-the results. Seven skills tell the model how. The [assistant in the Lab](../lab/assistant.md) uses the same tools and skills without
+the results. Eight skills tell the model how. The [assistant in the Lab](../lab/assistant.md) uses the same tools and skills without
 any setup; use the server when the agent should also write files, or work without the Lab's window.
 
 ## Install
@@ -86,6 +86,7 @@ They are made for small models:
 |---|---|
 | `start-here` | the order of steps, the rules, which skill fits which task |
 | `build-a-project` | from parts to a first run |
+| `import-a-machine` | a machine from its CAD, with its microcontrollers and FPGAs |
 | `control-loop` | closing a loop, tuning it, reading a step response |
 | `python-plant` | writing a model of your own |
 | `firmware-on-a-board` | firmware in Renode, its console, buses |

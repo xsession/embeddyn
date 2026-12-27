@@ -176,6 +176,7 @@ nav:
       - Settings: lab/settings.md
   - Machines:
       - machines/index.md
+      - Import your own machine: machines/import.md
       - The robot cat: machines/robot-cat/index.md
       - The 3-D printer: machines/printer/index.md
       - The laser cutter: machines/laser-cutter/index.md

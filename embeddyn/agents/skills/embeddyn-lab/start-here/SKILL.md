@@ -38,6 +38,7 @@ board, slider, scope). Parts have **pins**; a **wire** goes from an output to an
 | Task | Skill |
 |---|---|
 | build a machine or a circuit from parts | `build-a-project` |
+| a whole machine from its CAD file and firmware settings | `import-a-machine` |
 | a controller holds a speed, position or temperature; tune it | `control-loop` |
 | a part that the catalog does not have | `python-plant` |
 | real firmware on an emulated board, UART, CAN | `firmware-on-a-board` |

@@ -126,7 +126,7 @@ def test_inside_the_lab_no_file_tool_is_offered():
 
 def test_skills_name_only_tools_and_skills_that_exist():
     names = {p.parent.name for p in SKILLS.glob("*/SKILL.md")}
-    assert names == set(Workbench().call("skill", {})["skills"]) and len(names) == 7
+    assert names == set(Workbench().call("skill", {})["skills"]) and len(names) == 8
     for file in SKILLS.glob("*/SKILL.md"):
         text = file.read_text(encoding="utf-8")
         assert text.startswith(f"---\nname: {file.parent.name}\n") and len(text) < 9000

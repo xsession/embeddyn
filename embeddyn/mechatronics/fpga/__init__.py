@@ -185,8 +185,8 @@ def parse(data: dict[str, Any], folder: Path, path: Path | None = None) -> Desig
             flash=str(data.get("flash", "MT25QL256ABA")))
     except (KeyError, TypeError, ValueError) as error:
         raise FpgaError(f"incomplete FPGA design description: {error!r}") from None
-    if not design.spi and not design.uart:
-        raise FpgaError("the design needs an \"spi\" or a \"uart\" connection")
+    if not design.spi and not design.uart and not (design.inputs or design.outputs):
+        raise FpgaError("the design needs an \"spi\" or a \"uart\" connection, or inputs and outputs")
     names = [design.top, design.clock_port, *design.links]
     if design.reset_port:
         names.append(design.reset_port)
@@ -517,6 +517,120 @@ def from_designer(project: dict[str, Any], files: dict[str, str], folder: Path) 
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     load(path)                                   # refuse here what a build would refuse later
     return path
+
+
+_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+_MODULE = re.compile(r"\bmodule\s+(\w+)\s*(?:import[^;]*;\s*)?(#\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*)?\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*;(.*?)\bendmodule\b", re.S)
+
+
+def from_sources(sources: list[Path], name: str, part: str = "", hz: float | None = None, baud: int = 115200) -> tuple[dict[str, Any], list[str]]:
+    """(a design description, what was only guessed) for Verilog files that have none: the top module is the one that no other uses,
+    and its ports are known by their names. Give ``hz`` where neither a constraints file beside the HDL nor the clock's name says it."""
+    texts = {path: _defined(_COMMENT.sub(" ", path.read_text(encoding="utf-8", errors="replace"))) for path in sources}
+    modules = {m[1]: m for path, text in texts.items() for m in _MODULE.finditer(text) if not re.search(r"\$finish|\$dumpfile", m[4])}
+    if not modules:
+        raise FpgaError(f"{name}: no module with its ports in the heading (Verilog-2001) in {', '.join(p.name for p in sources) or 'no file'}")
+    uses = {m[1]: {q for q in modules if q != m[1] and re.search(rf"\b{q}\s*(#\s*\(|\w+\s*\()", m[4])} for m in modules.values()}
+    tops = [q for q in modules if not any(q in below for below in uses.values())]
+    places = {part.lower() for path in sources for part in path.resolve().parts[-4:-1]} | {name.lower()}
+
+    def below(q: str, seen: set[str]) -> set[str]:
+        for one in uses[q] - seen:
+            seen |= {one} | below(one, seen | {one})
+        return seen
+    top = max(tops or modules, key=lambda q: (bool(re.search(r"(^|_)top(_|$)", q, re.I)), q.lower() in places, len(below(q, {q})), len(modules[q][0])))
+    said = {k: int(v.replace("_", "")) for k, v in re.findall(r"\b(\w+)\s*=\s*([\d_]+)\b", modules[top][2] or "")}
+    ports: list[tuple[str, str, int]] = []
+    way, wide = "", 1
+    for piece in re.split(r",(?![^\[]*\])", modules[top][3]):
+        got = re.match(r"\s*(?:(input|output|inout)\b)?\s*(?:wire|reg|logic|signed|\s)*(?:\[([^\]]+)\])?\s*(\w+)\s*(?:=.*)?$", piece, re.S)
+        if not got:
+            if piece.strip():
+                raise FpgaError(f"{top}: the port {piece.strip()!r} is not understood: write a design description (docs/guides/fpga-mcu-spi.md)")
+            continue
+        if got[1]:
+            way, wide = got[1], 1
+        if got[2]:
+            ends = [re.sub(r"[A-Za-z_]\w*", lambda q: str(said.get(q[0], q[0])), e) for e in got[2].split(":")]
+            if len(ends) != 2 or not all(re.fullmatch(r"[\d\s+\-*]+", e) for e in ends):
+                raise FpgaError(f"{top}: the width of {got[3]} is not a number: write a design description")
+            numbers = [_whole(e) for e in ends]
+            wide = abs(numbers[0] - numbers[1]) + 1
+        if way == "inout":
+            raise FpgaError(f"{top}: {got[3]} goes both ways, which the model's pins do not")
+        if not way:
+            raise FpgaError(f"{top}: its ports have no direction in the heading: write a design description")
+        ports.append((got[3], way, wide))
+    notes: list[str] = []
+    taken: set[str] = set()
+
+    def find(pattern: str, way: str) -> str | None:
+        port = next((q for q, w, n in ports if w == way and n == 1 and q not in taken and re.search(pattern, q, re.I)), None)
+        taken.update({port} if port else ())
+        return port
+    clock = find(r"^(?!.*(spi|sck|sclk)).*(clk|clock|osc)", "input")
+    if clock is None:
+        raise FpgaError(f"{top}: no input is called clk or clock")
+    if hz is None:
+        for file in sorted(q for folder in {p.parent for p in sources} for q in folder.glob("*") if q.suffix.lower() in (".xdc", ".sdc", ".pcf", ".lpf", ".cst")):
+            text = file.read_text(encoding="utf-8", errors="replace")
+            period = re.search(r"create_clock\b[^\n]*-period\s+([\d.]+)", text)
+            rate = re.search(r"(?:FREQUENCY\s+PORT\s+\S+|set_frequency\s+\S+)\s+([\d.]+)", text)
+            if period or rate:
+                hz = 1e9 / float(period[1]) if period else float(rate[1]) * 1e6
+                break
+    if hz is None:
+        named = next((v for k, v in said.items() if re.search(r"(clk|clock|freq|hz)", k, re.I) and v >= 1_000_000), None)
+        mega = re.search(r"(\d+)\s*_?m(hz)?$", clock, re.I)
+        hz = named or (float(mega[1]) * 1e6 if mega else None)
+    if hz is None:
+        hz = 12e6
+        notes.append(f"{name}: nothing says how fast {clock} is; 12 MHz was taken")
+    reset = find(r"(^|_)(a?rst|reset|resetn|rstn|nrst|nreset)", "input")
+    data: dict[str, Any] = {"name": re.sub(r"\W+", "_", name).strip("_") or "design", "part": part, "top": top, "hdl": [str(p.resolve()) for p in sources], "clock": {"port": clock, "hz": round(hz)}}
+    if reset:
+        data["reset"] = {"port": reset, "active": "low" if re.search(r"(n|_ni|_l|_b)$|^n", reset, re.I) else "high"}
+    spi = {role: find(pattern, "output" if role == "miso" else "input") for role, pattern in SPI_NAMES.items()}
+    if all(spi.values()):
+        data["spi"] = {**spi, "mode": 0, "hz": min(1_000_000, int(hz // 8))}
+    else:
+        taken -= {q for q in spi.values() if q}
+        serial = {"rx": find(r"(^|_)(rx|rxd)(_|$)", "input"), "tx": find(r"(^|_)(tx|txd)(_|$)", "output")}
+        if all(serial.values()):
+            data["uart"] = {**serial, "baud": next((v for k, v in said.items() if re.search("baud", k, re.I)), baud)}
+        else:
+            taken -= {q for q in serial.values() if q}
+    data["inputs"], data["outputs"] = ([{"port": q, "width": n} for q, w, n in ports if w == way and q not in taken] for way in ("input", "output"))
+    data["model"] = "rtl"
+    return data, notes
+
+
+def _defined(text: str) -> str:
+    """Verilog with nothing defined: what stands under `ifdef goes, what stands under `ifndef or `else stays."""
+    out, keep = [], [True]
+    for line in text.splitlines():
+        word = re.match(r"\s*`(ifdef|ifndef|elsif|else|endif)\b", line)
+        if not word:
+            if all(keep):
+                out.append("" if re.match(r"\s*`(define|undef|timescale|default_nettype|include|resetall|celldefine|endcelldefine)\b", line) else line)
+        elif word[1] in ("ifdef", "ifndef"):
+            keep.append(word[1] == "ifndef")
+        elif word[1] == "endif" and len(keep) > 1:
+            keep.pop()
+        elif word[1] == "else" and len(keep) > 1:
+            keep[-1] = not keep[-1]
+    return "\n".join(out)
+
+
+def _whole(text: str) -> int:
+    """The value of a width such as 8-1 or 4*2-1."""
+    total = 0
+    for sign, term in re.findall(r"([+-]?)\s*([\d\s*]+)", text):
+        value = 1
+        for factor in term.split("*"):
+            value *= int(factor)
+        total += -value if sign == "-" else value
+    return total
 
 
 def platform_text(controller: str, design: Design, base: int = WINDOW_BASE, name: str = "fpga",

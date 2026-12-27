@@ -18,6 +18,7 @@ import * as actuator from './actuatorbuilder.js';
 import * as board from './boardbuilder.js';
 import * as display from './displaybuilder.js';
 import * as emulation from './emulationbuilder.js';
+import * as machine from './machineimport.js';
 import { editComponent } from './components.js';
 import { DOMAINS, KINDS as BOXES } from './legend.js';
 import { changer, EDITORS } from './partforms.js';
@@ -54,6 +55,9 @@ const BUILDERS = [
   { id: 'system', name: 'System', icon: '⧉', box: 'var(--accent)', group: 'machine', session: EDITORS.system.session, open: EDITORS.system.open,
     when: 'A whole machine', what: 'Many parts as one: members from the library or other systems, so many of each, wired by patterns. A humanoid, a robot cat, a CT.',
     needs: 'the parts it is made of', steps: ['Choose a start', 'Add its members', 'Wire them', 'Add it'] },
+  { id: 'machine', name: 'Machine from CAD', icon: '⛶', box: 'var(--accent)', group: 'machine', session: machine.session, open: machine.openMachineImport,
+    when: 'You have its CAD', what: 'A printer, a laser cutter, a CNC table from its STEP or GLB file and the settings of its firmware: moving parts, cables, and the controller that runs it.',
+    needs: 'the CAD, better with printer.cfg or the $$ list', steps: ['Choose the files', 'Correct what moves', 'Move it by hand', 'Add it'] },
   { id: 'electrical', name: 'Electrical', icon: '⏚', box: DOMAIN_COLORS.electrical, group: 'model', session: EDITORS.electrical.session, open: EDITORS.electrical.open,
     when: 'You have its circuit', what: 'A circuit as one part: drawn with symbols, or written as a SPICE script. ngspice runs it with the project.',
     needs: 'the circuit, or its netlist', steps: ['Choose a start', 'Describe it', 'Look at its test run', 'Add it'] },

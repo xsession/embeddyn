@@ -22,6 +22,10 @@ come with embeddyn (examples/mechatronics/emulations). The first of an id wins.
       - {name: console, peripheral: usart2}
     displays:                            # pictures of the program for an LCD instrument (adapters/renode_display.py)
       - {name: lcd, controller: ltdc, base: 0x50001000, period: 0.1}
+    fpga:                                # an FPGA on an SPI controller of the chip; without a platform it is alone (fpga/)
+      {design: gateware/design.json, controller: spi1, wires: {irq: gpioPortB@0}}
+
+The pins of an FPGA are variables of its window on the bus: :func:`fpga_signals` gives them.
 
 On the schematic it is the part ``emulation_<id>`` (gui/parts.py): the Renode backend launched with a script made from
 the platform, and one pin a signal.
@@ -183,6 +187,10 @@ def normal(raw: dict[str, Any]) -> dict[str, Any]:
         if isinstance(item, dict):
             doc["displays"].append({"name": str(item.get("name") or "display").strip(), "controller": str(item.get("controller") or "ltdc").strip().lower(),
                                     "base": _address(item.get("base")) or 0x50001000, "period": _number(item.get("period"), "a display's period", 0.1)})
+    beside = raw.get("fpga")
+    if isinstance(beside, dict) and beside.get("design"):
+        doc["fpga"] = {"design": str(beside["design"]).strip(), "controller": str(beside.get("controller") or "").strip().removeprefix("sysbus."),
+                       "wires": {str(k): str(v) for k, v in (beside.get("wires") or {}).items()}}
     return doc
 
 
@@ -347,7 +355,17 @@ def check(doc: dict[str, Any]) -> list[dict[str, str]]:
         note("error", "give it a name")
     if not _NAME.match(doc["machine"]):
         note("error", f"the machine name {doc['machine']!r}: letters, digits and _")
-    if not doc["platform"]:
+    if doc.get("fpga"):
+        from .. import fpga
+        try:
+            design = fpga.load(file_of(doc, doc["fpga"]["design"]))
+            for pin in doc["fpga"]["wires"]:
+                design.output(pin)
+            if doc["platform"] and design.spi and not doc["fpga"]["controller"]:
+                note("error", "on which SPI controller of the chip is the FPGA?", "fpga")
+        except fpga.FpgaError as error:
+            note("error", str(error), "fpga")
+    if not doc["platform"] and not doc.get("fpga"):
         note("error", "choose the platform: a chip or board Renode knows, a .repl or a .resc")
     if doc["quantum"] is not None and not 1e-7 <= doc["quantum"] <= 0.01:
         note("warning", f"a quantum of {doc['quantum']:g} s: 1e-6 to 1e-4 s is usual")
@@ -358,11 +376,11 @@ def check(doc: dict[str, Any]) -> list[dict[str, str]]:
         if doc["platform"]:
             note("error" if "Renode not found" not in str(error) else "warning", str(error), "platform")
     firmware = file_of(doc, doc["firmware"]) if doc["firmware"] else None
-    if firmware is None:
+    if firmware is None and doc["platform"]:
         note("info", "no firmware: the platform runs without a program until you choose one")
-    elif not firmware.is_file():
+    elif firmware is not None and not firmware.is_file():
         note("warning", f"firmware {firmware}: no such file yet", "firmware")
-    elif firmware.suffix.lower() == ".bin" and doc["load_address"] is None:
+    elif firmware is not None and firmware.suffix.lower() == ".bin" and doc["load_address"] is None:
         note("error", "a .bin file needs its load address (where the flash starts, e.g. 0x08000000)", "firmware")
     known = symbols(firmware) if firmware is not None and chips.is_elf(firmware) and firmware.is_file() else []
     by_name = {s["name"]: s for s in known}
@@ -425,6 +443,8 @@ def check(doc: dict[str, Any]) -> list[dict[str, str]]:
             if uart["peripheral"].removeprefix("sysbus.") not in found.peripherals:
                 note("error", f"console {uart['name']}: no {uart['peripheral']!r} on the platform"
                               + (f" (it has {', '.join(consoles)})" if consoles else ""), uart["name"])
+        if doc.get("fpga", {}).get("controller") and doc["fpga"]["controller"] not in found.peripherals:
+            note("error", f"the platform has no {doc['fpga']['controller']!r} for the FPGA (it has {', '.join(found.names('spi')) or 'no SPI controller'})", "fpga")
     if not doc["signals"] and not doc["uarts"]:
         note("info", "no signals yet: assign pins, analog inputs or variables, or a console")
     return out
@@ -510,10 +530,31 @@ def load_command(doc: dict[str, Any], found: chips.Chip | None) -> str:
     return "sysbus LoadHEX $bin" if firmware.suffix.lower() in (".hex", ".ihex") else "sysbus LoadELF $bin"
 
 
+def fpga_signals(design: Any, prefix: str = "") -> list[dict[str, Any]]:
+    """The pins of an FPGA design as signals of an emulation."""
+    return ([{"name": prefix + pin.name, "what": "variable_out", "address": design.output_address(pin.name), "format": "uint32"} for pin in design.outputs]
+            + [{"name": prefix + pin.name, "what": "variable_in", "address": design.input_address(pin.name), "format": "uint32", "initial": 0} for pin in design.inputs])
+
+
+def _fpga_lines(doc: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Monitor lines before the machine is made and after its platform is loaded. embeddyn compiles the model and passes it as $fpga."""
+    if not doc.get("fpga"):
+        return [], []
+    from .. import fpga
+    design = fpga.load(file_of(doc, doc["fpga"]["design"]))
+    at = doc["fpga"]["controller"]
+    rows = [line.strip() for line in fpga.platform_text(at, design, wires=doc["fpga"]["wires"]).splitlines() if not line.startswith("//")]
+    text = rows[0] + (f" {{ {'; '.join(rows[1:])} }}" if rows[1:] else "")
+    return [f"include @{fpga.PERIPHERAL}"], [f'machine LoadPlatformDescriptionFromString "{text}"', *fpga.script_lines(at, design)]
+
+
 def script_text(doc: dict[str, Any]) -> str:
     """The .resc embeddyn launches: the machine, its platform, the monitor lines and the program."""
     kind = platform_kind(doc["platform"])
-    if kind == "script":
+    before, after = _fpga_lines(doc)
+    if not doc["platform"]:
+        lines = [f'mach create "{doc["machine"]}"']
+    elif kind == "script":
         lines = [f"include @{file_of(doc, doc['platform']).resolve()}"]
     else:
         platform = (f"platforms/{doc['platform'].removeprefix('platforms/').removesuffix('.repl')}.repl" if kind == "renode"
@@ -521,7 +562,7 @@ def script_text(doc: dict[str, Any]) -> str:
         if doc["platform"].startswith("library/"):
             platform = str(libraries.platform_files().get(doc["platform"].removesuffix(".repl"), platform))
         lines = [f'mach create "{doc["machine"]}"', f"machine LoadPlatformDescription @{platform}"]
-    lines += doc["monitor"]
+    lines = [*before, *lines, *after, *doc["monitor"]]
     found = None
     try:
         found = chip(doc)
@@ -559,6 +600,8 @@ def options(doc: dict[str, Any], node: str) -> dict[str, Any]:
     if doc["uarts"]:
         out["uarts"] = [{"name": u["name"], "peripheral": f"sysbus.{u['peripheral'].removeprefix('sysbus.')}", "signal": f"{node}.{u['name']}"}
                         for u in doc["uarts"]]
+    if doc.get("fpga"):
+        out["fpga"] = {"design": str(file_of(doc, doc["fpga"]["design"]).resolve())}
     if doc["displays"]:
         out["displays"] = [{**d, "signal": f"{node}.{d['name']}"} for d in doc["displays"]]
     return out
@@ -568,7 +611,7 @@ def options(doc: dict[str, Any], node: str) -> dict[str, Any]:
 
 def trial(doc: dict[str, Any], seconds: float = 0.5, timeout: float = 150.0) -> dict[str, Any]:
     """Loads the platform and the firmware in Renode, runs ``seconds`` and reads what the signals point at:
-    {ok, error, values: {signal: what Renode answered}, console, messages, seconds}."""
+    {ok, error, values: {signal: what Renode answered}, console (of the first serial port), consoles: {serial port: lines}, messages, seconds}."""
     from ..devboards import renode_executable, renode_root
     from .check import _NOISE, _stop
     doc = normal({k: v for k, v in doc.items() if k != "_folder"}) | {"_folder": doc.get("_folder", "")}
@@ -578,19 +621,23 @@ def trial(doc: dict[str, Any], seconds: float = 0.5, timeout: float = 150.0) -> 
     firmware = file_of(doc, doc["firmware"]).resolve() if doc["firmware"] else None
     if firmware is not None and not firmware.is_file():
         return {"ok": False, "error": f"{firmware}: no such file", "values": {}, "console": [], "messages": []}
-    started = time.time()
+    started, model = time.time(), None
+    if doc.get("fpga"):
+        from .. import fpga
+        try:
+            model = fpga.build(file_of(doc, doc["fpga"]["design"]))["library"]
+        except fpga.FpgaError as error:
+            return {"ok": False, "error": f"the FPGA: {error}", "values": {}, "console": [], "messages": []}
     try:
         entries = bindings(doc, "x")
     except (EmulationError, ValueError, KeyError, AttributeError) as error:
         return {"ok": False, "error": f"the signals: {error}", "values": {}, "console": [], "messages": []}
     with tempfile.TemporaryDirectory(prefix="emulation-try-") as tmp:
         folder = Path(tmp)
-        console = folder / "console.txt"
         script = folder / "emulation.resc"
         script.write_text(script_text(doc).replace("logLevel 3", "logLevel 2"), encoding="utf-8")
-        lines = [f"$bin=@{firmware}" if firmware else "", f"include @{script}", 'echo "@@loaded"']
-        if doc["uarts"]:
-            lines.append(f"sysbus.{doc['uarts'][0]['peripheral'].removeprefix('sysbus.')} CreateFileBackend @{console} true")
+        lines = [f"$bin=@{firmware}" if firmware else "", f"$fpga=@{model}" if model else "", f"include @{script}", 'echo "@@loaded"']
+        lines += [f"sysbus.{uart['peripheral'].removeprefix('sysbus.')} CreateFileBackend @{folder / f'console{k}.txt'} true" for k, uart in enumerate(doc["uarts"])]
         lines += [f'emulation RunFor "{seconds}"', 'echo "@@ran"']
         for entry in entries:                              # the variables' values (asking for a peripheral the platform
             if entry["object"] != "sysbus":                # lacks stops the script: the pins are checked against its file)
@@ -611,7 +658,7 @@ def trial(doc: dict[str, Any], seconds: float = 0.5, timeout: float = 150.0) -> 
                     raise
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": f"no answer from Renode in {timeout:g} s", "values": {}, "console": [], "messages": []}
-        printed = console.read_text(errors="replace").splitlines()[-12:] if console.exists() else []
+        printed = {uart["name"]: (folder / f"console{k}.txt").read_text(errors="replace").splitlines()[-12:] if (folder / f"console{k}.txt").exists() else [] for k, uart in enumerate(doc["uarts"])}
     sections: dict[str, list[str]] = {}
     current = "load"
     for line in output.splitlines():
@@ -643,7 +690,7 @@ def trial(doc: dict[str, Any], seconds: float = 0.5, timeout: float = 150.0) -> 
                                                          else "the platform does not load")
         else:
             error = messages[-1] if messages else "Renode stopped early"
-    return {"ok": not error, "error": error, "values": values, "console": printed, "messages": messages,
+    return {"ok": not error, "error": error, "values": values, "console": next(iter(printed.values()), []), "consoles": printed, "messages": messages,
             "seconds": round(time.time() - started, 1)}
 
 
@@ -681,6 +728,8 @@ def save(doc: dict[str, Any], library: str | None = None) -> Path:
                 source = file_of({"_folder": folder}, doc[key])
                 if key == "firmware" or source.exists():
                     doc[key] = str(source.resolve())
+        if doc.get("fpga"):
+            doc["fpga"]["design"] = str(file_of({"_folder": folder}, doc["fpga"]["design"]).resolve())
     path = place / f"{doc['id']}{SUFFIX}"
     path.write_text(dump(doc), encoding="utf-8")
     return path

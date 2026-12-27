@@ -203,15 +203,18 @@ def sorted_out(machine: dict[str, Any], bodies: list[tuple[str, np.ndarray, np.n
     """The GLB of every link."""
     turn, zero = np.array(machine["turn"], dtype=float), np.array(machine["zero"], dtype=float)
     chosen = []
-    for name, corners, faces, paint in bodies:
-        link = link_of(machine, name) if float(np.ptp(corners, axis=0).max()) >= machine.get("small", 0) else ""
+    for k, (name, corners, faces, paint) in enumerate(bodies):
+        link = machine["of"][k] if "of" in machine else link_of(machine, name) if float(np.ptp(corners, axis=0).max()) >= machine.get("small", 0) else ""
         if link:
             paint = next((p for rule, p in machine["paint"] if re.search(rule, name)), paint)
+            paint = (*paint[:3], min(paint[3], machine.get("glass", {}).get(link, 1)))
             at = corners @ turn.T
-            at = at - _zero(machine, turn, zero) - np.array(machine["links"][link], dtype=float)
+            at = at - (np.array(machine["floor"], dtype=float) if "floor" in machine else _zero(machine, turn, zero)) - np.array(machine["links"][link], dtype=float)
             if link in machine.get("shut", {}):
                 c, s = (f(np.radians(machine["shut"][link])) for f in (np.cos, np.sin))
-                at = at @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
+                about = "xyz".index(machine.get("about", {}).get(link, "x"))
+                a, b = (about + 1) % 3, (about + 2) % 3
+                at[:, a], at[:, b] = at[:, a] * c - at[:, b] * s, at[:, a] * s + at[:, b] * c
             chosen.append((link, at, faces, tuple(round(float(v), 3) for v in paint)))
     cell = float(machine["cell"])
     thin = chosen
@@ -281,14 +284,20 @@ def make(which: str, say: Callable[[str], None] = lambda text: None) -> list[str
 
 
 def _converted(machine: dict[str, Any], work: Path, say: Callable[[str], None]) -> Path:
+    return converted(_fetched(machine, machine.get("archive") or machine["cad"], work, say), work, say)
+
+
+def converted(cad: Path, work: Path, say: Callable[[str], None]) -> Path:
+    """The GLB that SolidCraft makes of a STEP file, or of the one in a zip."""
     from . import mechanical
     program = mechanical.cli()
     if program is None:
         raise ValueError("SolidCraft reads the CAD, and is not built here yet: open the Mechanical workspace once")
-    cad = _fetched(machine, machine.get("archive") or machine["cad"], work, say)
     if cad.suffix == ".zip":
         with zipfile.ZipFile(cad) as archive:                     # one STEP file is taken from it, under a name of ours
-            inside = next(n for n in archive.namelist() if n.lower().endswith((".step", ".stp")))
+            inside = max((n for n in archive.infolist() if n.filename.lower().endswith((".step", ".stp"))), key=lambda n: n.file_size, default=None)
+            if inside is None:
+                raise ValueError(f"there is no STEP file in {cad.name}")
             with archive.open(inside) as src, (work / "cad.step").open("wb") as out:
                 shutil.copyfileobj(src, out)
         cad = work / "cad.step"

@@ -295,7 +295,7 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
       const center = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
       if (dot(n, sub(e, center)) <= 0) continue;
       const light = body.emissive ? 1.15 : 0.45 + 0.55 * Math.max(0, dot(n, LIGHT));
-      faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center, under: body.under });
+      faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center, under: body.under, alpha: body.alpha });
     }
   }
   const projected = faces.map((f) => {
@@ -310,8 +310,9 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
     f.p.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
     ctx.closePath();
     ctx.fillStyle = `rgb(${f.color[0]},${f.color[1]},${f.color[2]})`;
-    ctx.fill();
-    if (!f.floor) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.7; ctx.stroke(); }
+    ctx.globalAlpha = f.alpha ?? 1;                // glass, and what is made see-through
+    ctx.fill(); ctx.globalAlpha = 1;
+    if (!f.floor && !(f.alpha < 1)) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.7; ctx.stroke(); }
   }
   drawLabels(ctx, labels, project);
   return { ctx, project, ray, width: w, height: h };

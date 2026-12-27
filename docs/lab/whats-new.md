@@ -5,6 +5,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | New | In one line | Where |
 |---|---|---|
 | **Machines** | a walking robot cat, a 3-D printer and a laser cutter, on video | [Machines](../machines/index.md) |
+| **Machine from CAD** | a printer or a laser cutter from its STEP file and settings, with every microcontroller and FPGA in it | [Import your own machine](../machines/import.md) |
 | **Add component** | one window for every part, with an editor for each kind | [Builder](builder.md) |
 | **System editor** | many parts as one machine, repeated and wired by patterns | [Build a whole machine](builder.md#build-a-whole-machine) |
 | **Mechanism editor** | links, joints, drives and contact with the floor | [The mechanism editor](builder.md#the-mechanism-editor) |

@@ -30,7 +30,7 @@ computer, so that nothing leaves it.
 ## What it can do
 
 It has the same eighteen tools for every model: search and read parts, add, change, connect and remove them, check the project, run it,
-read runs and compare them, and look things up in this documentation. It also has seven **skills**: short recipes, for example for a
+read runs and compare them, and look things up in this documentation. It also has eight **skills**: short recipes, for example for a
 control loop or for firmware on a board, which it reads before it starts.
 
 - **Nothing is saved.** It works on the open project. Save it with Ctrl+S if you like the result.
@@ -45,8 +45,8 @@ It cannot write files: a [Python model of your own](../guides/python-plant.md) o
 [MCP server](../guides/agent-kit-lab.md) with the same tools and skills.
 
 !!! warning "Check what it says"
-    A language model can be wrong, and a small one more often. Clear tasks go well; with an open question (*what limits this loop?*) Qwen3.8
-    came to the right conclusion in our test, but mixed up some numbers on the way and took 8 minutes. The numbers in its answer should be the ones in the run: open the step, or look
+    A language model can be wrong, and a small one more often. Clear tasks go well; an open question can get a
+    confident answer that is wrong ([an example](#qwen4-35b-and-how-the-two-compare)). The numbers in its answer should be the ones in the run: open the step, or look
     at the plot.
 
 ## Which model
@@ -75,13 +75,19 @@ lms load qwen3.8-27b -c 32768 --gpu max
 
 Or let the Lab run it: card **Run by the Lab**, give LM Studio's models folder as **Folder**, and choose the file.
 
-What it did in our tests, with a Tesla V100 that was slowed by heat:
+### Qwen4 35B, and how the two compare
 
-| Task | Result | Time |
+Qwen4 35B A3B is larger, but uses only a small part of itself for each word, so it answers faster. The file `UD-Q4_K_S` from unsloth (34 GB) took
+23 GB of a 32 GB card and 2.4 GB of a second one, with a context of 32,768.
+
+The same four tasks, once each, on a Tesla V100 (which got hot and slowed down with Qwen3.8, but not with Qwen4):
+
+| Task | Qwen3.8 27B | Qwen4 35B A3B |
 |---|---|---|
-| build a motor with a PI speed loop, run it, report | 16 calls, none failed; the right numbers | 2 min |
-| put a NUCLEO board on the sheet, read its console, then hold its button | 7 calls, none failed; right | 1½ min |
-| *it runs to full speed whatever I set*: find the fault | swapped wires found, repaired, proved with two targets | 5 min |
+| build a motor with a PI speed loop, run it, report | right, 2 min 13 s | right, and tuned from bad gains by itself, 1 min 54 s |
+| *it runs to full speed whatever I set*: find the fault | right, 5 min 9 s | right, 43 s |
+| put a NUCLEO board on the sheet, read its console, hold its button | right, 1 min 20 s | right, 51 s |
+| *which part limits how fast this loop reacts?* | **wrong** (the motor's inertia), 8 min 19 s | right (the controller's `ki`), 2 min 35 s |
 
 ### Run by the Lab
 

@@ -1568,6 +1568,15 @@ def make_handler(state: LabState):
                 raise ValueError(f"there is no machine {which!r}")
             return openmachines.start(which) if body.get("fetch") else openmachines.state(which)
 
+        def _post_machine_import(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import machineimport                    # a machine from its CAD and the settings of its firmware
+            if body.get("do") == "look":
+                return machineimport.look(str(body["path"]))
+            if body.get("do") in ("draft", "save"):
+                return machineimport.start(dict(body["given"]), body["do"] == "save")
+            now = machineimport.state(str(body["cad"]))
+            return {**now, "parts": part_library()} if now.get("result") else now
+
         def _post_partkind_test(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import partkinds
             return partkinds.test(dict(body["doc"]), dict(body.get("inputs") or {}), float(body.get("duration") or 1.0))

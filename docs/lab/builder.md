@@ -19,6 +19,7 @@ Choose by what you have in hand. The rail on the left says the same.
 |---|---|---|
 | have its circuit | **Electrical** | a circuit, **drawn** or as a **SPICE script**, run by ngspice |
 | build a whole machine | **System** | many parts as one: a robot, a scanner, a test bench. See [Build a whole machine](#build-a-whole-machine) |
+| have the CAD of a machine | **Machine from CAD** | its moving parts, cables and boards with their firmware or FPGA design. See [Import your own machine](../machines/import.md) |
 | have links and joints that move in space | **Mechanism** | a robot, a gantry, a table: weight, drives, contact with the floor, and its 3-D body. See [The mechanism editor](#the-mechanism-editor) |
 | know what it weighs | **Mechanical** | inertias or masses on shafts, springs, dampers and gears |
 | have its datasheet | **Actuator** | a servo, motor, stepper, linear actuator or solenoid |

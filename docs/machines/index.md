@@ -4,6 +4,8 @@ Whole machines run in the Lab: body, motors, electronics, firmware, cables, and 
 video, recorded from the running Lab. Nothing in the pictures is an animation: the joints are worked out by a physics
 engine, and the firmware runs in an emulator.
 
+**Have a machine of your own?** [Import it from its CAD](import.md).
+
 ## A robot cat that walks
 
 Thirteen hobby servos, 20 cables, and a camera whose picture an emulated STM32H747 reads to find a red ball.
