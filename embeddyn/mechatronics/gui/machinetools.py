@@ -108,7 +108,11 @@ PRINTER_ZERO = {"head": (-60, 1), "bridge": (67.4, -1), "bed": (3.85, -1)}
 TIP = [0, 224.55, 24.6]                                          # the nozzle, from the CAD
 
 
-def printer_mechanics() -> dict[str, Any]:
+# what can be wrong with a spool (filament.py), as values that the printer shows: here it hung in a damp room, has bubbles and a thick place
+SPOOL = (("plastic", 1, ""), ("humidity", 85, "%"), ("days", 30, ""), ("dry_hours", 0, "h"), ("voids", 4, "%"), ("across", 1.75, "mm"), ("scatter", 0.02, "mm"), ("lump", 0.45, "mm"), ("lump_at", 42, "mm"), ("clog", 0, "%"))
+
+
+def printer_mechanics(spool: bool = False) -> dict[str, Any]:
     lead = lambda name, wire, cores, start, end, path, **more: {"name": name, "wire": wire, "cores": cores, "start": start, "end": end, "path": path, **more}       # noqa: E731
     still = lambda *at: _at("frame", list(at[:3]), list(at[3:]))                                          # noqa: E731
     # the free loop from the board on the head to the tie at the back, over x and y at once
@@ -119,7 +123,7 @@ def printer_mechanics() -> dict[str, Any]:
     board = lambda x, y: _at("frame", [x, y, -92], [0, 1 if y < 150 else -1, 0])                      # noqa: E731
     leaves = lambda x, y: _at("frame", [x, y, -92], [0, -1 if y < 150 else 1, 0])                     # noqa: E731
     return {"kind": "mechanism", "name": "3-D printer mechanics", "description": "Voron V0.2: 120 x 120 x 120 mm, CoreXY, the bed on a lead screw; with its cables: the free loop to the head, the bed's in a drag chain, and all that lie still.",
-            "values": _v(("ageing", 1, ""),), "wear": "ageing",
+            "values": _v(("ageing", 1, ""), *(SPOOL if spool else ())), "wear": "ageing",
             "links": [
                 {"name": "frame", "model": "voron_0/frame", "touches": "nothing", "parts": [
                     *(_box([15, 290, 15], [x, 155, z], 0.15, DARK) for x in (-107, 107) for z in (-107, 107)), *(_box([200, 15, 15], [0, y, z], 0.1, DARK) for y in (58, 243, 292) for z in (-107, 107)),
@@ -152,7 +156,7 @@ def printer_mechanics() -> dict[str, Any]:
                 lead("board_supply", "silicone-18", 2, "Supply 24 V", "SKR Pico, supply", [still(-58, 38, 40, -1, 0, 0), still(-74, 36, -20, 0, 0, -1), still(-70, 66, -84, 0, 1, 0), still(-54, 112, -91, 1, 0, 0)]),
                 lead("mains", "sheathed-1", 3, "Mains inlet and switch", "Supply 24 V", [still(-66, 29, -94, 0, 0, 1), still(-84, 28, -30, 0, 0, 1), still(-58, 32, 24, 1, 0, 0)]),
             ],
-            "works": [{"name": "part", "kind": "bead", "tool": "head", "tip": TIP, "table": "bed", "at": [-60, 25.7, -28], "wide": 120, "deep": 120, "spot": 0.4, "filament": 1.75, "rate": 5}],
+            "works": [{"name": "part", "kind": "bead", "tool": "head", "tip": TIP, "table": "bed", "at": [-60, 25.7, -28], "wide": 120, "deep": 120, "spot": 0.4, "filament": 1.75, "rate": 5, **({"spool": {"material": "plastic", "humidity": "humidity", "days": "days", "dry_hours": "dry_hours", "voids": "voids", "across": "across", "rough": "scatter", "lump": "lump", "lumps_every": "lump_at", "clog": "clog"}} if spool else {})}],
             "ties": [], "test": {"inputs": {"bridge_target": -40, "head_target": 40, "bed_target": -20}, "duration": 1}}
 
 
@@ -164,7 +168,7 @@ def printer_heat() -> dict[str, Any]:
             "paths": [{"a": "hotend", "b": "surroundings", "resistance": 12}, {"a": "hotend", "b": "surroundings", "resistance": 21, "pin": "part_fan", "power": 0.78}, {"a": "hotend", "b": "surroundings", "resistance": 60, "pin": "hotend_fan"}, {"a": "plate", "b": "surroundings", "resistance": 2.2}], "test": {"inputs": {"hotend_heat": 20, "plate_heat": 30}, "duration": 60}}
 
 
-def printer() -> dict[str, Any]:
+def printer(spool: bool = False) -> dict[str, Any]:
     zero, start = PRINTER_ZERO, {"head": 10, "bridge": 7.4, "bed": -96.15}
     level = lambda t: f"4095/(1 + 4700/(100000*exp(3950*(1/({t} + 273.15) - 1/298.15))))"                 # noqa: E731  a thermistor of 100 kOhm below 4.7 kOhm
     at = lambda joint: f"({joint} - {zero[joint][0]})*{zero[joint][1]}"                                      # noqa: E731
@@ -179,10 +183,12 @@ def printer() -> dict[str, Any]:
              ("wiring.head_target", "machine.head_target"), ("wiring.bridge_target", "machine.bridge_target"), ("wiring.bed_target", "machine.bed_target"), ("wiring.hotend_heat", "heat.hotend_heat"), ("wiring.plate_heat", "heat.plate_heat"),
              ("controller.part_fan", "heat.part_fan"), ("controller.hotend_fan", "heat.hotend_fan"), ("controller.feed", "machine.part_feed"), ("machine.uart:part", "part.A"), ("controller.uart:console", "says.A"), ("wiring.place_x", "motion.A"), ("wiring.place_y", "motion.B"), ("wiring.place_z", "motion.C"), ("controller.feed", "motion.D"),
              ("heat.hotend_temp", "warm.A"), ("heat.plate_temp", "warm.B"), ("machine.hotend_power_left", "cables.A"), ("machine.extruder_motor_left", "cables.B"), ("machine.bed_power_left", "cables.C"))
-    return {"kind": "system", "name": "3-D printer with Klipper", "description": "The Voron V0.2, an open-source CoreXY printer, run by Klipper: its firmware on an emulated STM32F407 and its host program beside it, both in simulated time. "
+    if spool:
+        wires += (("heat.hotend_temp", "machine.part_hot"), ("machine.part_wheel", "controller.spool"), ("machine.part_flow", "filament.A"), ("machine.part_force", "filament.B"), ("machine.part_across", "filament.C"), ("machine.part_stuck", "filament.D"))
+    return {"kind": "system", "name": "3-D printer with a bad spool" if spool else "3-D printer with Klipper", "description": ("With filament that hung in a damp room, has bubbles inside and a thick place that gets stuck: set its values and see what comes out. A sensor on the filament lets Klipper pause. " if spool else "") + "The Voron V0.2, an open-source CoreXY printer, run by Klipper: its firmware on an emulated STM32F407 and its host program beside it, both in simulated time. "
             "It homes, warms up (quick and bed_quick times as fast as the real one) and prints a small tag. The serial monitor is Klipper's console.",
-            "step": 0.002, "values": _v(("ageing", 1, ""), ("quick", 8, ""), ("bed_quick", 25, "")),
-            "members": [{"name": "print", "part": "slider", "set": {"minimum": 0, "maximum": 1, "value": 1}}, {"name": "controller", "part": "emulation_klipper_f407"}, {"name": "wiring", "doc": wiring}, {"name": "heat", "doc": printer_heat(), "set": {"quick": "quick", "bed_quick": "bed_quick"}},
-                        {"name": "machine", "doc": printer_mechanics(), "set": {"ageing": "ageing"}}, {"name": "part", "part": "camera_view"}, {"name": "says", "part": "serial_monitor"},
-                        {"name": "motion", "part": "oscilloscope"}, {"name": "warm", "part": "oscilloscope"}, {"name": "cables", "part": "oscilloscope"}],
+            "step": 0.002, "values": _v(("ageing", 1, ""), ("quick", 8, ""), ("bed_quick", 25, ""), *(SPOOL if spool else ())),
+            "members": [{"name": "print", "part": "slider", "set": {"minimum": 0, "maximum": 1, "value": 1}}, {"name": "controller", "part": "emulation_klipper_f407_spool" if spool else "emulation_klipper_f407"}, {"name": "wiring", "doc": wiring}, {"name": "heat", "doc": printer_heat(), "set": {"quick": "quick", "bed_quick": "bed_quick"}},
+                        {"name": "machine", "doc": printer_mechanics(spool), "set": {"ageing": "ageing", **({name: name for name, *_ in SPOOL} if spool else {})}}, {"name": "part", "part": "camera_view"}, {"name": "says", "part": "serial_monitor"},
+                        {"name": "motion", "part": "oscilloscope"}, {"name": "warm", "part": "oscilloscope"}, {"name": "cables", "part": "oscilloscope"}, *([{"name": "filament", "part": "oscilloscope"}] if spool else [])],
             "wires": [{"a": a, "b": b} for a, b in wires], "pins": []}

@@ -242,6 +242,20 @@ function solidRows(w, ed) {
     h('p', { class: 'ps-soft' }, 'Pins: speed, tool and clamping (from 1) in; what still has to go, what was cut away wrongly and collisions out. With a material also the pump of the coolant in; force, bending, heat, wear and chips out.')];
 }
 
+// -- a spool that is damp, full of bubbles, too thick or stuck (filament.py) -----------------------------------------------------------
+const PLASTICS = [['pla', 'PLA'], ['petg', 'PETG'], ['abs', 'ABS'], ['nylon', 'Nylon 6'], ['pc', 'Polycarbonate'], ['tpu', 'TPU 95A']];
+const SPOOL = [
+  ['Water: how it was stored and dried', [['humidity', 'Humidity of the air (%)', '40'], ['room', 'Temperature (°C)', '23'], ['days', 'Days there', '0'], ['dry_hours', 'Then dried for (h)', '0'], ['dry_at', 'Dried at (°C)', '50']]],
+  ['Bubbles from its making', [['voids', 'Air in it (%)', '0'], ['bubble', 'A bubble across (mm)', '0.6']]],
+  ['Diameter', [['across', 'True diameter (mm)', 'as set'], ['rough', 'Scatters by ± (mm)', '0'], ['wave', 'Waves by ± (mm)', '0'], ['every', 'A wave is long (mm)', '1000'], ['lump', 'Thick places: thicker by (mm)', '0'], ['lumps_every', 'One in every (mm)', '300'], ['lump_long', 'So long (mm)', '8']]],
+  ['Where it goes through', [['bore', 'Narrowest hole (mm)', '2.0'], ['clog', 'Nozzle closed by (%)', '0'], ['grip', 'The wheel pushes with (N)', '80'], ['drag', 'The spool pulls back with (N)', '2'], ['seed', 'Another number: other places', '1']]]];
+function spoolRows(w, ed) {
+  const { h, field, select, numberInput } = kit, own = w.spool?.material;
+  return [field('Filament', select([['', 'as it should be'], ...PLASTICS, ...(own && !PLASTICS.some(([k]) => k === own) ? [[own, `by formula: ${own}`]] : [])], own || '', (v) => { if (v) (w.spool ??= {}).material = v; else delete w.spool; redo(ed); }), 'With a plastic chosen it can be damp, have bubbles, be too thick or get stuck'),
+    w.spool ? [SPOOL.map(([title, rows]) => h('details', { class: 'pf-item mb-more', open: rows.some(([k]) => w.spool[k] !== undefined) }, h('summary', {}, title), rows.map(([k, label, usual]) => field(label, numberInput(w.spool, k, ed, { placeholder: usual }))))),
+      h('p', { class: 'ps-soft' }, `Pins: ${w.name}_hot takes the temperature of the nozzle. Out come flow, force, slip, diameter, water, voids, gaps, what truly moved, the signal of a filament sensor (wheel), and stuck.`)] : null];
+}
+
 // -- what it makes (works.py): a laser that marks and cuts, a nozzle that lays beads ---------------------------------------------------
 function workForm(ed) {
   const { h, field, heading, select, numberInput } = kit, { doc } = ed, names = doc.links.map((l) => l.name), ui = viewOf(ed), works = doc.works || [];
@@ -252,7 +266,7 @@ function workForm(ed) {
       field('Made by', select([['burn', 'a laser'], ['bead', 'a nozzle with filament'], ['mill', 'a milling cutter, from above'], ['solid', 'a milling cutter, from all sides'], ['cells', 'pumps under a film, felt by a finger']], w.kind, (v) => { w.kind = v; if (v === 'solid') solidStart(w); redo(ed); })),
       field('Tool on', select(names, w.tool, (v) => { w.tool = v; ed.changed(); })), h('p', { class: 'pf-cap' }, `Its tip, from the joint of ${w.tool} (mm)`), triple(w, 'tip', ed, ['x', 'y', 'z'], 'Tip in mm'),
       field(w.kind === 'solid' ? 'Clamped on' : 'Lies on', select(names, w.table, (v) => { w.table = v; ed.changed(); })), w.kind === 'solid' ? solidRows(w, ed) : [h('p', { class: 'pf-cap' }, `Its left rear corner, from the joint of ${w.table} (mm)`), triple(w, 'at', ed, ['x', 'y', 'z'], 'Corner in mm'),
-      [['wide', 'Wide (mm)'], ['deep', 'Deep (mm)'], ['spot', { bead: 'Nozzle (mm)', mill: 'Cutter across (mm)', cells: 'Cell across (mm)' }[w.kind] || 'Spot (mm)'], ...(w.kind === 'cells' ? [['columns', 'Cells along x'], ['rows', 'Cells along z'], ['pressure', 'Most pressure (kPa)'], ['fill', 'Pumps its volume in (s)'], ['volts', 'At (V)'], ['watts', 'Power of a cell (W)'], ['film', 'Film thick (mm)'], ['soft', 'Film’s E (MPa)']] : w.kind === 'bead' ? [['filament', 'Filament across (mm)']] : w.kind === 'mill' ? [['thick', 'Thick (mm)'], ['need', 'Energy to cut (J/mm³)']] : [['need', 'Cuts through above (J/mm)']]), ['rate', 'Pictures a second']].map(([k, label]) => field(label, numberInput(w, k, ed, { placeholder: 'usual' })))],
+      [['wide', 'Wide (mm)'], ['deep', 'Deep (mm)'], ['spot', { bead: 'Nozzle (mm)', mill: 'Cutter across (mm)', cells: 'Cell across (mm)' }[w.kind] || 'Spot (mm)'], ...(w.kind === 'cells' ? [['columns', 'Cells along x'], ['rows', 'Cells along z'], ['pressure', 'Most pressure (kPa)'], ['fill', 'Pumps its volume in (s)'], ['volts', 'At (V)'], ['watts', 'Power of a cell (W)'], ['film', 'Film thick (mm)'], ['soft', 'Film’s E (MPa)']] : w.kind === 'bead' ? [['filament', 'Filament across (mm)']] : w.kind === 'mill' ? [['thick', 'Thick (mm)'], ['need', 'Energy to cut (J/mm³)']] : [['need', 'Cuts through above (J/mm)']]), ['rate', 'Pictures a second']].map(([k, label]) => field(label, numberInput(w, k, ed, { placeholder: 'usual' }))), w.kind === 'bead' ? spoolRows(w, ed) : null],
       h('div', { class: 'be-row' }, h('button', { title: 'Remove what it makes', onclick: () => { works.splice(n, 1); redo(ed); } }, '✕ Remove')))),
     names.length > 1 ? h('button', { onclick: add }, '＋ Work') : null];
 }

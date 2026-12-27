@@ -1,0 +1,4 @@
+# klipper-f407.resc with a sensor on its filament, on PE3
+$config=$ORIGIN/klipper-f407-spool.cfg
+include $ORIGIN/klipper-f407.resc
+gpioPortE OnGPIO 3 false

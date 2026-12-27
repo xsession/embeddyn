@@ -6,6 +6,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 |---|---|---|
 | **Plugins** | add parts, simulators, workspaces, checks, AI tools and commands without changing embeddyn | [Plugins](../guides/plugins.md) |
 | **Machines** | a walking robot cat, a 3-D printer and a laser cutter, on video | [Machines](../machines/index.md) |
+| **A bad spool** | print with filament that is damp, full of bubbles, too thick or stuck, and see whether Klipper notices | [The 3-D printer](../machines/printer/index.md#print-with-a-bad-spool) |
 | **Machine from CAD** | a printer or a laser cutter from its STEP file and settings, with every microcontroller and FPGA in it | [Import your own machine](../machines/import.md) |
 | **Haptic panel** | 64 electroosmotic pumps that firmware shapes into keys and waves | [The haptic panel](../machines/haptic-panel/index.md) |
 | **Small CNC** | an open-source router whose firmware mills a plate from a block | [The small CNC](../machines/small-cnc/index.md) |

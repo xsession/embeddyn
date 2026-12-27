@@ -177,6 +177,17 @@ The page is a frame in the Lab. `/style.css` gives it the look of the Lab, and `
 To change the Lab's own page, name a JavaScript module of `web/` as `script:` in the manifest. It can import the Lab's modules,
 such as `/store.js`. These can change from one version of embeddyn to the next.
 
+### Python packages it needs
+
+Name them in `embeddyn-plugin.yaml`. Where pip has another name for a module, or you need a version, write both:
+
+```yaml
+packages: [scipy, {cv2: "opencv-python>=4.8"}]
+```
+
+Who uses the plugin then sees **Install packages** beside it. The button asks first, and pip installs them into the Python of embeddyn; what is
+there already keeps its version. In a terminal: `embeddyn plugin install motor-tests`.
+
 ### Test and share it
 
 ```bash
@@ -195,6 +206,7 @@ The complete examples are in `examples/mechatronics/plugins`: `energy`, and `pro
 ## Limits
 
 - A plugin is not shut off from the rest of the computer: there is no sandbox.
-- Python packages that a plugin needs are named (`packages:`) but not installed for you.
+- Packages are installed into the one Python of embeddyn. Two plugins that need different versions of the same package cannot both work,
+  and the finished desktop program takes no more packages.
 - A simulator gets values once per step of the project. It cannot ask for a shorter step in the middle of one.
 - Switching a plugin with a workspace on or off loads the Lab's page again. Your project stays, unsaved changes too.

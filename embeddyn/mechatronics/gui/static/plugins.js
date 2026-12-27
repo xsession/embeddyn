@@ -61,6 +61,13 @@ async function turnOn(p) {
   if (sure) change({ do: 'on', plugin: p.id });
 }
 
+async function install(p) {
+  const sure = await askSure(`Install ${p.missing.join(', ')}?\npip gets ${p.missing.length > 1 ? 'them' : 'it'} and what ${p.missing.length > 1 ? 'they need' : 'it needs'} from its package index (PyPI, unless you set another) into the Python of embeddyn.\nPackages that are there already keep their versions.`, { ok: 'Install' });
+  if (!sure) return;
+  toast(`Installing ${p.missing.join(', ')}. That can take minutes`);
+  change({ do: 'install', plugin: p.id });
+}
+
 function settingsOf(p) {
   if (!p.on || p.problem || !p.settings.length) return null;
   const edits = {};
@@ -78,10 +85,12 @@ function row(p) {
   const about = [SOURCES[p.source], p.author && `by ${p.author}`, p.path].filter(Boolean).join(' · ');
   return h('div', { class: 'pg-row', 'data-plugin': p.id },
     h('div', {}, h('p', {}, h('b', {}, p.name), ` ${p.version} `, p.on && !p.problem ? h('span', { class: 'pg-state' }, 'on') : null), p.description ? h('p', {}, p.description) : null,
+      p.missing.length && !p.problem ? h('p', { class: 'pg-problem' }, `needs the Python package${p.missing.length > 1 ? 's' : ''} ${p.missing.join(', ')}`) : null,
       p.problem ? h('p', { class: 'pg-problem' }, p.problem) : p.on && p.has.length ? h('small', {}, `${p.has.join(', ')}. `) : null, h('small', {}, about)),
     h('div', { class: 'pg-do' },
+      p.missing.length ? h('button', { class: 'primary', onclick: () => install(p) }, p.missing.length > 1 ? 'Install packages' : 'Install package') : null,
       p.on ? (p.source === 'environment' ? null : h('button', { onclick: () => change({ do: 'off', plugin: p.id }) }, 'Switch off'))
-        : h('button', { class: 'primary', disabled: Boolean(p.problem), onclick: () => turnOn(p) }, 'Switch on'),
+        : h('button', { class: p.missing.length ? '' : 'primary', disabled: Boolean(p.problem) || p.missing.length > 0, onclick: () => turnOn(p) }, 'Switch on'),
       p.git && p.source === 'folder' ? h('button', { title: 'git pull', onclick: () => change({ do: 'update', plugin: p.id }) }, 'Update') : null,
       p.source === 'folder' ? h('button', { title: 'embeddyn stops using it; its files stay', onclick: () => change({ do: 'remove', plugin: p.problem && !p.on ? p.path : p.id }) }, 'Remove') : null),
     settingsOf(p));

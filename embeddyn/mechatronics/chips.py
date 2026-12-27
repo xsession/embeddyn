@@ -24,8 +24,8 @@ import numpy as np
 # How it breaks: name; mm that a chip is long at most; loose volume / solid volume; Pa that hold it on a wall when dry; share of the melting point from
 # which it smears on the edge. Loose volumes: iron and aluminium from tables of loose chips, the others are estimates.
 FORMS = {
-    "foam": ("dust and beads", 0.6, 3.0, 2.0, 0.85), "pom": ("ribbons", 25.0, 12.0, 0.5, 0.90), "aluminium": ("curls", 8.0, 5.0, 0.0, 0.75),
-    "brass": ("needles", 2.0, 3.0, 0.0, 1.0), "iron": ("crumbs and dust", 1.0, 2.4, 0.0, 1.0), "steel": ("curls", 10.0, 8.0, 0.0, 0.80),
+    "foam": ("dust and beads", 0.6, 3.0, 2.0, 0.85), "pom": ("ribbons", 25.0, 12.0, 0.5, 0.90), "aluminium": ("curls", 8.0, 8.0, 0.0, 0.75),
+    "brass": ("needles", 2.0, 3.0, 0.0, 1.0), "iron": ("crumbs and dust", 1.0, 2.8, 0.0, 1.0), "steel": ("curls", 10.0, 8.0, 0.0, 0.80),
     "stainless": ("long curls", 15.0, 12.0, 0.0, 0.65), "titanium": ("saw-toothed curls", 6.0, 8.0, 0.0, 0.60)}
 TELLS = (("flute", "%"), ("piled", "mm3"), ("recut", "mm3"))
 PARCELS, SHOWN = 120000, 6000                                    # at most for the whole block, and at most in the 3-D view

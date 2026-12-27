@@ -133,7 +133,8 @@ not as in the original:
 - **[3-D printer with Klipper](../machines/printer/index.md)**: the Voron V0.2 homes, warms up and prints a small tag.
 
 **What it makes** in the mechanism editor gives any mechanism of yours a picture of its work: a laser needs a pin for its power (W), a nozzle
-one for the filament (mm), a milling cutter one for its speed (rpm). A [haptic panel](../machines/haptic-panel/index.md) is made there too. For a block that is milled from all sides, choose its **material** and **coolant** to get [heat, coolant and chips](../machines/mills/index.md#heat-coolant-and-chips). The instrument **Camera** shows it, and in the 3-D view it lies on its table, with the light of the laser when it is on.
+one for the filament (mm), a milling cutter one for its speed (rpm). Under a nozzle, **Filament** makes it
+[damp, bubbly, too thick or stuck](../machines/printer/index.md#print-with-a-bad-spool). A [haptic panel](../machines/haptic-panel/index.md) is made there too. For a block that is milled from all sides, choose its **material** and **coolant** to get [heat, coolant and chips](../machines/mills/index.md#heat-coolant-and-chips). The instrument **Camera** shows it, and in the 3-D view it lies on its table, with the light of the laser when it is on.
 
 ### A digital twin
 

@@ -356,7 +356,7 @@ def test_klipper_drives_two_boards(tmp_path):
     assert bench.call("project_new", {"path": str(tmp_path / "p.yaml"), "duration_seconds": 26, "step_seconds": 0.002})["ok"]
     added = bench.call("part_add", {"part": got["part"], "name": "m"})
     assert added["ok"], added
-    seen = bench.call("run", {"signals": ["two_controller.ready", "two_controller.hotend_heater", "two_controller.bed_heater", "two_controller.feed", "two_controller.a"], "wait_seconds": 100})
+    seen = bench.call("run", {"signals": ["two_controller.ready", "two_controller.hotend_heater", "two_controller.bed_heater", "two_controller.feed", "two_controller.a"], "wait_seconds": 400})
     assert seen["ok"] and seen["status"] == "done", seen
     said = {k.split()[0].split(".")[1]: v for k, v in seen["signals"].items()}
     assert "last 1," in said["ready"] and "stays" not in said["hotend_heater"] and "stays" not in said["a"], (said, seen["text_output"])

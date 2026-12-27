@@ -47,8 +47,19 @@ def test_a_cut_takes_the_power_of_kienzle():
     chip = 0.05 * 2 * 5 / (6 * inside)
     assert c["chip"] == pytest.approx(chip) and c["power"] == pytest.approx(1500 * chip ** -0.22 * 100 / 1000)
     assert c["part"] + c["tool"] < c["power"]
-    edges = {m: cutheat.cut_of(q, TOOL, 20, 5, 2, q["speed"] * 1000 / math.pi / 6)["edge"] for m, q in cutheat.MATERIALS.items()}
+    edges = {}
+    for m, q in cutheat.MATERIALS.items():                               # 3 mm of 6 mm wide, with the speed and the chip of the table
+        spin = q["speed"] * 1000 / math.pi / 6
+        feed = q["chip"] * 6 * 2 * spin / 60
+        edges[m] = cutheat.cut_of(q, TOOL, feed * 3 * 2, feed, 2, spin)["edge"]
     assert edges["foam"] < 100 and edges["pom"] < 165 and edges["aluminium"] < edges["steel"] < edges["titanium"]
+
+
+def test_pom_is_cut_with_the_forces_that_were_measured():
+    """Hakmi et al. 2024, table 3: feed mm, depth mm, angle of the edge, N."""
+    pom = cutheat.MATERIALS["pom"]
+    for f, a, x, force in ((0.08, 0.8, 45, 13.56), (0.14, 1.6, 45, 45.65), (0.20, 2.4, 75, 80.71), (0.24, 3.2, 75, 113.04), (0.08, 3.2, 45, 59.71), (0.24, 0.8, 75, 35.25)):
+        assert pom["kc"] * (f * math.sin(math.radians(x))) ** -pom["mc"] * a * f == pytest.approx(force, rel=0.2)
 
 
 def test_the_bare_surface_and_cooling_in_air():
@@ -98,7 +109,7 @@ def test_coolant_carries_the_heat_to_its_tank(kind):
 def test_foam_floats_and_iron_falls():
     foam, iron = chips.sinks(35, 0.1), chips.sinks(7200, 0.1)
     assert foam < 0.25 and iron > 3
-    assert chips.flutes("pom", TOOL, 30, 2, 24000) == pytest.approx(5 * chips.flutes("iron", TOOL, 30, 2, 24000))
+    assert chips.flutes("pom", TOOL, 30, 2, 24000) == pytest.approx(12 / 2.8 * chips.flutes("iron", TOOL, 30, 2, 24000))
     assert chips.flutes("pom", TOOL, 200, 30, 24000, True) > 0
 
 

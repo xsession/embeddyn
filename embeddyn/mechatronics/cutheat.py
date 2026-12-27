@@ -14,7 +14,7 @@ and each of its tools may say how many ``teeth`` it has. The pump runs while the
 material. Power is kc times what is removed in a second. The tool bends as a beam of carbide held at the holder.
 
 **Heat.** All of the power becomes heat, three quarters where the chip is sheared, one quarter where it rubs on the tool
-(a tenth with POM). Weiner's solution for a moving inclined plane (Trans. ASME 77, 1955) says how much of the first goes into the part; the
+(a twentieth with POM). Weiner's solution for a moving inclined plane (Trans. ASME 77, 1955) says how much of the first goes into the part; the
 chip takes the rest away. Chip and tool share the second as two bodies of the same mean temperature at their contact.
 
 **The block** conducts it on a grid of about 2 mm, each cell as full as the block fills it, and gives it to what holds it, to the air and to the
@@ -33,11 +33,16 @@ import numpy as np
 
 # kg/m3, J/(kg K), W/(m K), N/mm2, -, degC, degC the part should stay below, 1e-6/K, m/min of carbide for 45 min, feed of a tooth / diameter,
 # share of the power that rubs on the tool.
-# Typical values of handbooks and tool makers; an alloy, its temper and the tool's rake change kc by a fifth and more.
+# kc and mc: steel, stainless steel, brass and cast iron as ISCAR's table of material groups has them. POM is a fit to the 16 forces that
+# Hakmi et al. measured (Archive of Mechanical Engineering 71, 2024, doi 10.24425/ame.2024.149184, table 3), within 9 %. Aluminium: 800 and
+# 0.25 are published for AlMgSi1 with a rake of 0 degrees; the usual correction, 1 - 0.0153 a degree, makes it 600 for the 16 degrees of a
+# cutter for aluminium. Speed of POM: 200 to 400 m/min and 0.05 to 0.10 mm a tooth in guides for milling it. An alloy, its temper and the
+# tool's rake change kc by a fifth and more. What rubs with POM is set so that it does not smear at the speeds of those guides. The foam's kc and mc are ESTIMATES: nothing measured was found for polystyrene foam.
+THINNEST = {"pom": 0.05}                                          # mm: thinner chips were not measured, and kc is not made greater for them
 _COLUMNS = ("title", "density", "heat", "conducts", "kc", "mc", "melts", "keep", "grows", "speed", "chip", "rubs", "color")
-MATERIALS = {name: dict(zip(_COLUMNS, row)) for name, *row in (
+MATERIALS = {name: {**dict(zip(_COLUMNS, row)), "thinnest": THINNEST.get(name, 0.002)} for name, *row in (
     ("foam", "Polystyrene foam (XPS)", 35, 1300, 0.033, 1.5, 0.10, 100, 60, 70, 600, 0.030, 0.10, (150, 196, 226)),
-    ("pom", "POM (acetal)", 1410, 1470, 0.31, 100, 0.15, 165, 90, 110, 500, 0.020, 0.10, (226, 224, 214)),
+    ("pom", "POM (acetal)", 1410, 1470, 0.31, 112, 0.23, 165, 90, 110, 400, 0.015, 0.05, (226, 224, 214)),
     ("aluminium", "Aluminium 6061-T6", 2700, 896, 167, 600, 0.25, 582, 120, 23.6, 400, 0.012, 0.25, (196, 202, 208)),
     ("brass", "Brass CuZn39Pb3", 8470, 377, 123, 700, 0.27, 875, 150, 20.9, 250, 0.010, 0.25, (212, 178, 92)),
     ("iron", "Grey cast iron", 7200, 460, 50, 1150, 0.20, 1150, 200, 11.0, 130, 0.008, 0.25, (112, 114, 118)),
@@ -102,7 +107,7 @@ def cut_of(material: dict[str, Any], tool: dict[str, Any], removed: float, feed:
         wide = min(wide, round_)
         inside = math.acos(1 - 2 * wide / round_)
         chip, holds = bite * 2 * wide / (round_ * max(inside, 1e-3)), min(1.0, teeth * inside / (2 * math.pi))
-    kc = material["kc"] * max(chip, 0.002) ** -material["mc"]       # N/mm2
+    kc = material["kc"] * max(chip, material["thinnest"]) ** -material["mc"]       # N/mm2
     power = kc * removed / 1000
     force = power / max(speed, 1e-3) / max(holds, 0.05)            # while a tooth is in it
     stands, core = max(1.0, tool["long"] - (0 if straight_in else deep / 2)), 0.8 * across

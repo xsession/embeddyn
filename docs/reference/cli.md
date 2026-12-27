@@ -386,6 +386,7 @@ embeddyn plugin list [--json]
 embeddyn plugin new FOLDER [--name NAME]
 embeddyn plugin add SOURCE [--on]
 embeddyn plugin on|off|update|remove PLUGIN
+embeddyn plugin install PLUGIN [--yes]   # the Python packages it needs, with pip
 embeddyn plugin set PLUGIN [KEY=VALUE ...]
 embeddyn plugin check FOLDER
 embeddyn PLUGIN COMMAND            # what the plugin itself adds

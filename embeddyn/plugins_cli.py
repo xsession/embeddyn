@@ -26,7 +26,9 @@ def _say(one: plugins.Plugin) -> None:
     typer.echo(f"{'':20}      {row['path']}")
     if row["problem"]:
         typer.echo(f"{'':20}      ! {row['problem']}")
-    elif row["has"]:
+    if row["missing"]:
+        typer.echo(f"{'':20}      needs {', '.join(row['missing'])}: embeddyn plugin install {row['id']}")
+    if row["has"] and not row["problem"]:
         typer.echo(f"{'':20}      {', '.join(row['has'])}")
 
 
@@ -66,6 +68,19 @@ def on_command(plugin: str = typer.Argument(..., help="Its id.")) -> None:
     made = _do(lambda: plugins.switch(plugin, True))
     _say(made)
     raise typer.Exit(1 if made.problem else 0)
+
+
+@plugin_app.command("install")
+def install_command(plugin: str = typer.Argument(..., help="Its id."), yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask.")) -> None:
+    """Install the Python packages it needs with pip, into the Python of embeddyn."""
+    one = _do(lambda: plugins.find(plugin))
+    wanted = one.missing()
+    if not wanted:
+        typer.echo(f"{one.name} has all it needs")
+        return
+    if not yes and not typer.confirm(f"Install {', '.join(wanted)} with pip, and what they need?"):
+        raise typer.Exit(1)
+    _say(_do(lambda: plugins.install(plugin, note=typer.echo)))
 
 
 @plugin_app.command("off")

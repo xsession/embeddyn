@@ -406,7 +406,7 @@ def starts() -> dict[str, list[dict[str, Any]]]:
     from .machinetools import laser_cutter, laser_mechanics, printer, printer_mechanics, router, router_mechanics
     from .millmachines import machine as mill, mechanics as mill_mechanics
     from .gearmachines import all_of_them, crane_with_levers, excavator_with_levers
-    out = {"mechanism": [blank, arm, *all_of_them(), humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics(), laser_mechanics(), printer_mechanics(), router_mechanics(), *(mill_mechanics(n) for n in (3, 4, 5)), panel_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), laser_cutter(), printer(), router(), *(mill(n) for n in (3, 4, 5)), crane_with_levers(), excavator_with_levers(), panel(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
+    out = {"mechanism": [blank, arm, *all_of_them(), humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics(), laser_mechanics(), printer_mechanics(), router_mechanics(), *(mill_mechanics(n) for n in (3, 4, 5)), panel_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), laser_cutter(), printer(), printer(True), router(), *(mill(n) for n in (3, 4, 5)), crane_with_levers(), excavator_with_levers(), panel(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
     from ... import plugins
     for kind, docs in out.items():
         docs += [{"description": "", "values": [], **doc} for doc in plugins.starts(kind)]

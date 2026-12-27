@@ -35,6 +35,7 @@ These are made in the Lab or with `embeddyn mechatronics machine new`, not kept 
 |---|---|
 | `emulations/cat_eye_h747.emulation.yaml`, `firmware/cat-eye-h747/` | the eye of the [robot cat](../machines/robot-cat/index.md): finds a red ball in the picture of a camera |
 | `emulations/klipper_f407.emulation.yaml`, `firmware/klipper-f407/`, `renode/klipper-f407.cfg` | Klipper for the [3-D printer](../machines/printer/index.md) |
+| `emulations/klipper_f407_spool.emulation.yaml`, `renode/klipper-f407-spool.cfg` | the same with a filament sensor, for a [bad spool](../machines/printer/index.md#print-with-a-bad-spool) |
 | `emulations/grblhal_f446.emulation.yaml`, `firmware/grblhal-f446/` | grblHAL for the [laser cutter](../machines/laser-cutter/index.md) |
 | `jobs/printer-tag.gcode`, `jobs/laser-coaster.gcode` | what they make |
 

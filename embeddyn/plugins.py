@@ -46,6 +46,9 @@ EVENTS = ("run_started", "run_finished")
 KINDS = {"text": str, "number": float, "bool": bool, "file": str, "folder": str}
 _ID = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 _NAME = re.compile(r"^[a-z][a-z0-9_-]*$")
+_MODULE = re.compile(r"^[A-Za-z_]\w*(\.\w+)*$")
+# a name with extras and versions, as pip reads it from an index: no option, no address and no file
+_WANTED = re.compile(r"^[A-Za-z0-9]([\w.-]*[A-Za-z0-9])?(\[[\w.,\s-]+\])?\s*((===|[<>=!~]=|<|>)\s*[\w.*+!-]+\s*(,\s*(?=[<>=!~])|$))*$")
 _lock = threading.RLock()
 
 
@@ -65,7 +68,7 @@ class Plugin:
     code: str = ""                                         # its Python file, "" without one
     workspace: dict[str, str] = field(default_factory=dict)   # {name, about, page, icon}
     script: str = ""                                       # a JavaScript module of web/ that the Lab's page loads
-    packages: list[str] = field(default_factory=list)      # Python modules it needs
+    packages: dict[str, str] = field(default_factory=dict)  # Python modules it needs, and what pip calls each
     settings: list[dict[str, Any]] = field(default_factory=list)
     source: str = "folder"                                 # folder | environment | package | example
     on: bool = False
@@ -82,6 +85,11 @@ class Plugin:
     @property
     def package(self) -> str:
         return PACKAGE + self.id
+
+    def missing(self) -> list[str]:
+        """What pip has to install before the plugin can work."""
+        from importlib.util import find_spec
+        return [wanted for module, wanted in self.packages.items() if find_spec(module.partition(".")[0]) is None]
 
     def setting(self, key: str) -> Any:
         """The value of one of its settings (``settings`` in the manifest)."""
@@ -182,7 +190,7 @@ class Plugin:
         has += [f"workspace {self.workspace['name']}"] if self.workspace else []
         has += [name for name in FOLDERS if (self.path / name).is_dir()]
         return {"id": self.id, "name": self.name, "version": self.version, "description": self.description, "author": self.author, "path": str(self.path),
-                "source": self.source, "on": self.on, "problem": self.problem, "has": has, "code": bool(self.code or self.script or self.workspace),
+                "source": self.source, "on": self.on, "problem": self.problem, "missing": self.missing(), "has": has, "code": bool(self.code or self.script or self.workspace),
                 "page": bool(self.script or self.workspace), "git": (self.path / ".git").exists(),
                 "settings": [{**s, "value": self.setting(s["key"])} for s in self.settings]}
 
@@ -246,7 +254,7 @@ def read(path: Path, source: str = "folder") -> Plugin:
     if raw.get("api", API) != API:
         raise PluginError(f"{manifest}: made for version {raw['api']} of the plugin interface; this embeddyn has version {API}")
     made = Plugin(plugin_id, str(raw.get("name") or plugin_id), path, str(raw.get("version") or ""), " ".join(str(raw.get("description") or "").split()),
-                  str(raw.get("author") or ""), source=source, packages=[str(p) for p in raw.get("packages") or []])
+                  str(raw.get("author") or ""), source=source, packages=_wanted(manifest, raw.get("packages") or []))
     code = raw.get("code") or ("plugin.py" if (path / "plugin.py").is_file() else "")
     if code:
         made.code = _inside(path, str(code), "code")
@@ -273,6 +281,17 @@ def read(path: Path, source: str = "folder") -> Plugin:
         made.settings.append({"key": row["key"], "title": str(row.get("title") or row["key"]), "kind": kind, "default": _value(kind, default, row["key"]),
                               "hint": str(row.get("hint") or "")})
     return made
+
+
+def _wanted(manifest: Path, rows: Any) -> dict[str, str]:
+    """packages: [scipy, {cv2: opencv-python>=4.8}]: the module, and what pip calls it where that is another name."""
+    found: dict[str, str] = {}
+    for row in rows if isinstance(rows, list) else [rows]:
+        for module, wanted in (row.items() if isinstance(row, dict) else [(row, str(row).partition(".")[0])]):
+            if not _MODULE.match(str(module)) or not _WANTED.match(str(wanted)):
+                raise PluginError(f"{manifest}: packages has the name of a Python module, or module: name for pip, as in cv2: opencv-python>=4.8, not {row!r}")
+            found[str(module)] = str(wanted)
+    return found
 
 
 def _value(kind: str, value: Any, key: str) -> Any:
@@ -379,10 +398,9 @@ def reload() -> list[Plugin]:
 def _load(one: Plugin) -> Plugin:
     empty = {"plants": [], "extra_parts": [], "starts": [], "routes": {}, "tools": {}, "rules": {}, "commands": {}, "listeners": []}
     try:
-        from importlib.util import find_spec
-        missing = [p for p in one.packages if find_spec(p.partition(".")[0]) is None]
+        missing = one.missing()
         if missing:
-            raise PluginError(f"needs the Python package{'s' if len(missing) > 1 else ''} {', '.join(missing)}: install with pip into the Python of embeddyn")
+            raise PluginError(f"needs the Python package{'s' if len(missing) > 1 else ''} {', '.join(missing)}")
         package = types.ModuleType(one.package)
         package.__path__ = [str(one.path)]                 # so its files import each other, and a project can name a class of it
         sys.modules[one.package] = package
@@ -584,6 +602,28 @@ def switch(name: str, on: bool) -> Plugin:
     def change(known: dict[str, Any]) -> None:
         known["on"] = [p for p in known["on"] if p != str(one.path)] + ([str(one.path)] if on else [])
     _change(change)
+    return find(str(one.path))
+
+
+def install(name: str, note: Callable[[str], None] | None = None) -> Plugin:
+    """Let pip install what the plugin needs into the Python that runs embeddyn. Packages that are there keep their versions."""
+    from .mechatronics.gui import provision
+    one = find(name)
+    wanted = one.missing()
+    if not wanted:
+        return one
+    if getattr(sys, "frozen", False):
+        raise PluginError(f"{one.name} needs {', '.join(wanted)}. This embeddyn is a finished program that takes no more packages: use embeddyn from pip or from its repository")
+    lines: list[str] = []
+    try:
+        provision.run(f"plugin-{one.id}", one.name, provision.pip_install(sys.executable, wanted), lines, note)
+    except provision.SetupFailed as error:
+        raise PluginError(str(error)) from None
+    importlib.invalidate_caches()
+    if still := one.missing():
+        raise PluginError(f"pip installed what {one.name} asks for, but {', '.join(still)} cannot be found: the names in its {MANIFEST} do not fit")
+    if one.on:
+        reload()
     return find(str(one.path))
 
 

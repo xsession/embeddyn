@@ -1348,7 +1348,7 @@ def make_handler(state: LabState):
             return {**boards.library_change(body), "parts": part_library(), "designs": _designs()}
 
         def _post_plugins(self, body: dict[str, Any]) -> dict[str, Any]:
-            """{do: add | clone | new | on | off | remove | update | reload | settings, plugin, path, url, name, values}"""
+            """{do: add | clone | new | on | off | install | remove | update | reload | settings, plugin, path, url, name, values}"""
             from ... import plugins
             what, name = str(body.get("do") or ""), str(body.get("plugin") or "")
             path = str(body.get("path") or "").strip()
@@ -1367,6 +1367,9 @@ def make_handler(state: LabState):
             elif what in ("on", "off"):
                 made = plugins.switch(name, what == "on")
                 said = f"{made.name} is {what}"
+            elif what == "install":
+                made = plugins.install(name)
+                said = f"{made.name} has the packages it needs" + ("" if made.on else ". It is off until you switch it on")
             elif what == "remove":
                 said = f"no longer used; its files stay in {plugins.forget(name)}"
             elif what == "update":

@@ -187,29 +187,35 @@ def _klipper():
 
 @pytest.mark.skipif(renode_executable() is None or _klipper() is None or not (EXAMPLES / "firmware" / "klipper-f407.elf").is_file(), reason="needs Renode, Klipper and its firmware")
 def test_klipper_gets_ready_and_homes_in_renode(tmp_path):
-    """The real firmware and the real host program: ready, then the head drives until its end switch says stop."""
+    """The real firmware and the real host program: ready, then the head drives until its end switch says stop. The host runs in real time, so the
+    board goes on until each has come about, not for a time that a busy computer makes too short."""
     script = tmp_path / "k.resc"
     script.write_text(f"""include @{EXAMPLES}/renode/klipper-f407.resc
 emulation SetGlobalQuantum "0.0005"
 sysbus WriteDoubleWord 0x40012200 3900
 sysbus WriteDoubleWord 0x40012204 3900
-emulation RunFor "3"
-sysbus ReadDoubleWord 0x5F300004
+python
+\"\"\"
+def mc_until(address, low, high, most):
+    for _ in range(most * 5):
+        monitor.Parse('emulation RunFor "0.2"')
+        value = monitor.Machine["sysbus"].ReadDoubleWord(address)
+        if low <= value <= high:
+            break
+    print("got %d" % value)
+\"\"\"
+until 0x5F300004 1 2 60
 sysbus WriteDoubleWord 0x5F300000 1
-emulation RunFor "1.2"
-sysbus ReadDoubleWord 0x5F100000
+until 0x5F100000 1 0x7FFFFFFF 30
 gpioPortE OnGPIO 0 true
 emulation RunFor "0.3"
 sysbus ReadDoubleWord 0x5F300004
 quit
 """)
-    for _ in range(3):                                           # the host runs in real time: on a busy computer 3 s of the board can be too few for it
-        done = subprocess.run([renode_executable(), "--disable-xwt", "--console", "--plain", str(script)], capture_output=True, text=True, timeout=110, stdin=subprocess.DEVNULL)
-        said = [int(row, 16) for row in done.stdout.splitlines() if row.startswith("0x")]
-        if said and said[0] == 1:
-            break
-    assert said[0] == 1 and said[2] == 1, done.stdout[-1500:]
-    assert 0 < said[1] < 0x7FFFFFFF                              # towards the end of x, both belts forward
+    done = subprocess.run([renode_executable(), "--disable-xwt", "--console", "--plain", str(script)], capture_output=True, text=True, timeout=240, stdin=subprocess.DEVNULL)
+    ready, moved = (int(row.split("got ")[1]) for row in done.stdout.splitlines() if "got " in row)
+    assert ready == 1 and "0x00000001" in done.stdout, done.stdout[-1500:]
+    assert 0 < moved < 0x7FFFFFFF                                # towards the end of x, both belts forward
 
 
 def test_what_is_made_lies_on_its_table_in_the_3d_body():

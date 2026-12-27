@@ -156,6 +156,44 @@ def test_a_manifest_is_checked(tmp_path):
         plugins.add(other)
 
 
+def wheel(folder: Path, name: str, module: str) -> None:
+    """The smallest package that pip takes."""
+    import zipfile
+    folder.mkdir(exist_ok=True)
+    info = f"{name}-1.0.dist-info"
+    with zipfile.ZipFile(folder / f"{name}-1.0-py3-none-any.whl", "w") as file:
+        for path, text in ((f"{module}.py", "SPEED = 7\n"), (f"{info}/METADATA", f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n"),
+                           (f"{info}/WHEEL", "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n"), (f"{info}/RECORD", "")):
+            file.writestr(path, text)
+
+
+def test_packages_of_a_plugin_are_installed(tmp_path, monkeypatch):
+    """Offline: pip gets the package from a folder and puts it into another one, not into the Python that runs the tests."""
+    wheel(tmp_path / "index", "embeddyn_test_speeds", "speeds_of_a_test")
+    target = tmp_path / "target"
+    target.mkdir()
+    for key, value in {"PIP_NO_INDEX": "1", "PIP_FIND_LINKS": str(tmp_path / "index"), "PIP_TARGET": str(target), "PIP_NO_CACHE_DIR": "1"}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.syspath_prepend(str(target))
+    plugins.add(write(tmp_path / "fast", "from speeds_of_a_test import SPEED\ndef setup(plugin): plugin.command('speed')(lambda: SPEED)",
+                      "packages: [json, {speeds_of_a_test: 'embeddyn-test-speeds>=1.0,<2'}]\n"))
+    one = plugins.switch("fast", True)
+    assert one.missing() == ["embeddyn-test-speeds>=1.0,<2"] and "embeddyn-test-speeds" in one.problem
+    said = []
+    one = plugins.install("fast", said.append)
+    assert not one.problem and not one.missing() and "speed" in one.commands and any("install the Python packages" in s for s in said)
+    assert plugins.install("fast").path == one.path                       # nothing left to do
+    plugins.add(write(tmp_path / "lost", "def setup(plugin): pass", "packages: [surely_not_there]\n"))
+    with pytest.raises(plugins.PluginError, match="surely_not_there"):
+        plugins.install("lost")
+
+
+@pytest.mark.parametrize("row", ["--index-url=http://x", "{cv2: '-r file.txt'}", "{cv2: 'git+https://x.org/y'}", "{cv2: 'x @ https://x.org/y.whl'}", "{cv2: ../x.whl}", "a b", "{a: 'x; echo'}"])
+def test_packages_are_names_only(tmp_path, row):
+    with pytest.raises(plugins.PluginError, match="packages has the name"):
+        plugins.read(write(tmp_path / "bad", "", f"packages: [{row}]\n"))
+
+
 def test_boards_and_parts_of_a_plugin_are_used_but_not_written(tmp_path):
     from embeddyn.mechatronics.gui import machines, partkinds
     folder = write(tmp_path / "kit")

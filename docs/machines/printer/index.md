@@ -47,6 +47,50 @@ run by [Klipper](https://github.com/Klipper3d/klipper) (GPL-3.0).
 and its name in the line `$job?="printer-tag.gcode"` of `examples/mechatronics/renode/klipper-f407.resc`. Begin with a small one: every
 step is a pulse in the emulation.
 
+## Print with a bad spool
+
+**＋ Add component… › System › 3-D printer with a bad spool** is the same printer with filament that hung in a damp room, has bubbles inside and a
+thick place that gets stuck. Change its values before you add it:
+
+| Value | What it is | Try |
+|---|---|---|
+| `plastic` | 1 PLA, 2 PETG, 3 ABS, 4 nylon, 5 polycarbonate, 6 TPU | 4: nylon drinks most |
+| `humidity`, `days` | % in the room, and how long the spool hung there | 90 and 30 |
+| `dry_hours` | hours in a dryer at 50 °C, before the print | 8 |
+| `voids` | % of air in the filament, from its making | 12 |
+| `across`, `scatter` | its true diameter, and by how much it varies, mm | 1.65 |
+| `lump`, `lump_at` | a place so much thicker, once in so many mm | 0.2: it just passes |
+| `clog` | % of the nozzle that is closed | 70 |
+
+What you then see:
+
+| Fault | What happens | On the scope **filament** |
+|---|---|---|
+| **Damp** | the water turns to steam in the nozzle: bubbles burst and tear the line. The plastic also runs thinner | gaps in the picture; less force |
+| **Bubbles inside** | too little plastic comes out, and gaps | flow under 100 % |
+| **Too thin or too thick** | too little or too much plastic, by the square of the diameter | flow |
+| **A thick place** | it does not go through the hole of 2 mm above the nozzle. The wheel pushes with all it has, slips and grinds | force at its limit, then flow 0 and stuck 1 |
+| **Nozzle partly closed** | good while it prints slowly, too little when it prints fast | force |
+
+A small wheel on the filament tells Klipper whether it moves. In the example the thick place gets stuck after 42 mm. The motor turns on for some
+millimetres, then Klipper **pauses the print** and says so in the serial monitor. Set `lump` to 0 and the tag is finished, with gaps.
+
+![The tag has gaps and ends in its second layer; Klipper says that the filament does not move](../../images/lab-bad-spool.png)
+
+**For your own printer:** in the mechanism editor, **What it makes › a nozzle with filament › Filament**. Choose a plastic there and the rest opens: also
+drying temperature, waves of the diameter, the narrowest hole, the force of the feed wheel, and a spool that turns hard.
+
+??? note "Where the numbers come from"
+
+    | What | Source |
+    |---|---|
+    | Force against flow at 200 and 250 °C, PLA, 0.4 mm | measured by [Serdeczny et al. 2019](https://www.euspen.eu/knowledge-base/AM19117.pdf); the model is within 25 % |
+    | Slip and grip of the feed wheel | measured by [Nienhaus et al. 2021](https://www.mdpi.com/2504-4494/5/2/53) |
+    | How fast water goes in | measured by [Aniskevich et al. 2023](https://www.mdpi.com/2073-4360/15/12/2600) |
+    | Voids and thinner melt of damp PLA | measured by [Lendvai et al. 2024](https://real.mtak.hu/206271/) |
+    | Voids of damp polycarbonate | measured by [Fang et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7579282) |
+    | Melt of PETG, ABS, nylon, polycarbonate and TPU, their voids, all of TPU, the force on a thick place, how fast the wheel grinds | **estimates** |
+
 ## Its CAD
 
 The CAD is not part of embeddyn. Without it the printer is drawn as plain shapes and moves just the same. To get it, open the
@@ -113,4 +157,7 @@ heater off, and log the temperature with the fan off and with it on.
   still air (12 K/W) are estimated. Nothing of it is measured.
 - **The cable routes** were laid by embeddyn after the wiring documents, because the CAD shows none.
 - **Plastic does not flow, sag or stick.** A print that works here may still come off a real bed.
+- **Damp filament** also makes strings between the parts and weaker layers. Neither is shown. Each turn of the spool is taken to hang free in the
+  air; on a real one the inner turns stay dry for longer.
+- **A thick place** gets stuck where it comes to the feed wheel. In the real head that is some centimetres later.
 - **The panel at the back** is drawn see-through, to show the electronics.

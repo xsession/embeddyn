@@ -10,7 +10,8 @@ A mechanism (mechanism.py) lists them beside its links::
 * ``burn``: the pin ``<name>_power`` is the light on the work in W. What a place gets is power / speed, in J for every mm of the way;
   with ``need`` it is cut through. ``<name>_cut`` is the length that was cut, ``<name>_marked`` what was only marked (mm).
 * ``bead``: the pin ``<name>_feed`` is how much filament was pushed so far (mm). It becomes a bead between the places where the tip was; the
-  picture shows how high it is. ``<name>_volume`` (mm3) is what was laid down, ``<name>_height`` (mm) the highest place.
+  picture shows how high it is. ``<name>_volume`` (mm3) is what was laid down, ``<name>_height`` (mm) the highest place. With a ``spool`` the
+  filament can be damp, full of bubbles, too thick or stuck, and there are more pins: filament.py.
 * ``mill``: a block ``thick`` high whose underside is at ``at``; ``spot`` is the diameter of a flat cutter, ``tip`` the middle of its end. The pin
   ``<name>_spin`` is the speed of the spindle in rpm. Where the cutter passes, what stands higher than its end goes. ``<name>_removed`` (mm3) is
   what it cut away, ``<name>_load`` (W) what that takes at the cutter with ``need`` J for every mm3, smoothed over 50 ms, and ``<name>_crash``
@@ -30,8 +31,9 @@ from typing import Any, Mapping
 
 import numpy as np
 
-from . import cutheat, haptics, solidwork
+from . import cutheat, filament, haptics, solidwork
 
+from .gui import partmath
 from .gui.builder import BuilderError, _identifier
 from .senses import reader
 
@@ -62,6 +64,14 @@ def written_out(doc: dict[str, Any], names: dict[str, float], by: dict[str, dict
             continue
         out.append({"name": name, "kind": kind, "tool": row["tool"], "table": row["table"], "tip": three("tip", "tip"), "at": three("at", "place"), "wide": number("wide", 300, 1, 3000, "width"), "deep": number("deep", 200, 1, 3000, "depth"),
                     "spot": number("spot", 0.4, 0.02, 20, "spot or nozzle"), "need": number("need", 0.05 if kind == "mill" else 4, 1e-3, 1e4, "J/mm3 that cut it" if kind == "mill" else "J/mm that cut it"), "thick": number("thick", 12, 0.1, 1000, "thickness"), "filament": number("filament", 1.75, 0.5, 5, "filament"), "rate": number("rate", 5 if kind != "cells" else 20, 0.1, 60, "pictures a second")})
+        if kind == "bead" and row.get("spool"):
+            what = f"the spool of {name}"
+            try:
+                out[-1]["spool"] = filament.written_out(row["spool"], lambda raw, *how: reader(raw, names, what)[0](*how), lambda v: partmath.evaluate(v, names, f"{what}, material"), out[-1]["filament"])
+            except BuilderError:
+                raise
+            except ValueError as error:
+                raise BuilderError(f"{what}: {error}") from None
         if kind == "cells":
             out[-1].update({key: round(number(key, usual, 1, 8 if key == "columns" else 32, key)) for key, usual in (("columns", 8), ("rows", 8))}, spot=number("spot", 5, 0.5, 20, "cell"), film=number("film", 0.15, 0.01, 2, "film"),
                            soft=number("soft", 0.5, 0.01, 100, "film's E (MPa)"), pressure=number("pressure", 50, 1, 1000, "pressure (kPa)"), fill=number("fill", 1, 0.01, 100, "time to fill (s)"),
@@ -74,7 +84,7 @@ def inputs(plan: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def _pins(row: dict[str, Any]) -> list[tuple[str, str]]:
-    return haptics.inputs(row) if row["kind"] == "cells" else solidwork.inputs(row) if row["kind"] == "solid" else [PINS[row["kind"]]]
+    return haptics.inputs(row) if row["kind"] == "cells" else solidwork.inputs(row) if row["kind"] == "solid" else [PINS[row["kind"]], *([("hot", "degC")] if row.get("spool") else [])]
 
 
 def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
@@ -82,7 +92,7 @@ def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def _tells(row: dict[str, Any]) -> tuple[tuple[str, str], ...]:
-    return solidwork.tells(row) if row["kind"] == "solid" else TELLS[row["kind"]]
+    return solidwork.tells(row) if row["kind"] == "solid" else (*TELLS[row["kind"]], *(filament.TELLS if row.get("spool") else ()))
 
 
 def pictures(plan: dict[str, Any]) -> list[str]:
@@ -113,16 +123,19 @@ class Work:
         self.row = row
         self.pixel = max(row["wide"], row["deep"]) / MOST          # mm
         self.width, self.height = (max(4, 4 * round(row[k] / self.pixel / 4)) for k in ("wide", "deep"))
+        self.spool = filament.Spool(row["spool"], row["filament"], row["spot"]) if row.get("spool") else None
         self.clear()
 
     def clear(self) -> None:
+        if self.spool:
+            self.spool.clear()
         self.map = np.full((self.height, self.width), self.row["thick"] if self.row["kind"] == "mill" else 0, dtype=np.float32)       # J/mm, or mm of height
         self.most = 0.0
         self.last: tuple[float, float, float, float, float] | None = None      # t, x, y (above the table), z, the pin
         self.sums, self.dirty, self.taken, self.frame = [0.0] * len(TELLS[self.row["kind"]]), True, 0, 0
         self.rgb: np.ndarray | None = None
 
-    def go(self, t: float, x: float, y: float, z: float, pin: float) -> None:
+    def go(self, t: float, x: float, y: float, z: float, pin: float, hot: float = 0.0) -> None:
         """The tip is at (x, z) on the work, y above it."""
         before, self.last = self.last, (t, x, y, z, pin)
         if before is None:
@@ -140,6 +153,8 @@ class Work:
             self.sums[0 if energy >= self.row["need"] * max(far, 0.01) else 1] += far
             return
         pushed, self.most = pin - self.most, max(self.most, pin)     # what was drawn back comes again before anything flows
+        if self.spool:
+            return self._lay(before, t, x, y, z, max(0.0, pushed), far, hot)
         if pushed <= 1e-6:
             return
         volume = pushed * math.pi / 4 * self.row["filament"] ** 2
@@ -147,6 +162,21 @@ class Work:
         wide = max(self.row["spot"], volume / max(far, 0.05) / max(0.05, min(y, self.row["spot"]))) if 0 < y < 400 else self.row["spot"]
         self.sums[1] = max(self.sums[1], y)
         self._stamp(before, x, z, far, min(wide, 4 * self.row["spot"]), lambda here, soft: np.where(soft > 0.3, np.maximum(here, y), here))
+
+    def _lay(self, before: tuple[float, ...], t: float, x: float, y: float, z: float, pushed: float, far: float, hot: float) -> None:
+        """The line with what came out of the nozzle, piece by piece: thin where little came, none where a bubble burst."""
+        pieces = min(40, max(1, math.ceil(far / 0.2)))
+        high = max(0.05, min(y, self.row["spot"])) if 0 < y < 400 else self.row["spot"]
+        for k, volume in enumerate(self.spool.push(pushed, t - before[0], hot, pieces)):
+            if volume <= 0:
+                continue
+            self.sums[0] += volume
+            wide = min(volume / max(far / pieces, 0.05) / high, 4 * self.row["spot"])
+            if wide < 0.1 * self.row["spot"] and far > 0.05:
+                continue                                         # a thread that tears
+            self.sums[1] = max(self.sums[1], y)
+            a, b = (tuple(p + (q - p) * j / pieces for p, q in ((before[1], x), (before[3], z))) for j in (k, k + 1))
+            self._stamp((0, a[0], y, a[1]), b[0], b[1], far / pieces, wide, lambda here, soft: np.where(soft > 0.3, np.maximum(here, y), here))
 
     def _mill(self, before: tuple[float, ...], t: float, x: float, y: float, z: float, spin: float, far: float) -> None:
         gone, end = [0.0], max(0.0, y)
@@ -227,7 +257,7 @@ class Works:
                     nozzle = back @ (data.xpos[tool] * 1000 + data.xmat[tool].reshape(3, 3) @ np.array(row["coolant"]["at"]) - data.xpos[table] * 1000) if row.get("material") else None
                     w.go(t, here, back @ data.xmat[tool].reshape(3, 3)[:, 1], pins, (back.T.copy(), data.xpos[table] * 1000), nozzle)
                 else:
-                    w.go(t, float(here[0]), float(here[1]), float(here[2]), pins if row["kind"] == "cells" else pins[0])
+                    w.go(t, float(here[0]), float(here[1]), float(here[2]), pins if row["kind"] == "cells" else pins[0], *pins[1:] if row.get("spool") else ())
             if row.get("material"):                              # it gets warm and cools without being cut
                 w.dirty = w.dirty or w.heat.lively()
             if w.dirty and t + 1e-9 >= w.taken / row["rate"]:
@@ -236,7 +266,7 @@ class Works:
                 self.events.append((t, row["name"], {"frame": w.frame, "width": w.width, "height": w.height, "camera": row["name"], **({"clamping": w.held + 1, "tool": w.tool + 1, **({"color": cutheat.MATERIALS[row["material"]]["color"]} if row.get("material") else {})} if row["kind"] == "solid" else {})}))
 
     def pins(self) -> dict[str, float]:
-        return {f"{w.row['name']}_{key}": value for w in self.rows for key, value in zip((k for k, _ in _tells(w.row)), [*w.sums, *([*w.heat.tells(), *w.chips.tells()] if getattr(w, "heat", None) else [])])}
+        return {f"{w.row['name']}_{key}": value for w in self.rows for key, value in zip((k for k, _ in _tells(w.row)), [*w.sums, *([*w.heat.tells(), *w.chips.tells()] if getattr(w, "heat", None) else w.spool.tells() if getattr(w, "spool", None) else [])])}
 
     def pop(self) -> list[tuple[float, str, dict[str, Any]]]:
         events, self.events = self.events, []

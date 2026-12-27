@@ -114,12 +114,19 @@ The way of the tool is never changed. Results for the valve body, on a spindle o
 | Job | As it was | New | What changes |
 |---|---|---|---|
 | 3 axes, foam, suction | 168 s | **128 s** | faster everywhere; the machine is the limit |
-| 3 axes, POM | 168 s | **145 s** | the tool bends 0.10 instead of 0.14 mm |
+| 3 axes, POM, dry | 168 s | **162 s** | power 334 instead of 551 W, the tool bends 0.10 instead of 0.20 mm |
 | 4 axes, aluminium, emulsion | 161 s | 368 s | power 795 instead of 3125 W, bending 0.25 instead of 1.14 mm |
 | 3 axes, cast iron, layers of 3 mm, dry | 205 s | 48 min | power 332 instead of 4065 W |
+| 3 axes, steel, layers of 3 mm, emulsion | 205 s | 43 min | power 401 instead of 6059 W, edge 831 instead of 1188 °C; the tool still bends too much in 13 places |
+| 3 axes, steel, layers of 1 mm, emulsion | 336 s | 64 min | the same: up to 0.15 mm in the pocket and the bores |
 
 In metal the new program is **slower**, because the old one cannot be done: it asks the spindle for six to eight times its power. What does not fit
 even with the thinnest chip is named with its line, here the layers of 7 mm in aluminium. Make those layers thinner in your CAM program.
+
+**Steel** is too much for this mill and this program. The pocket and the bores are cut in steps of 3 to 3.5 mm of their
+own, with a tool of 6 mm that sticks out 45 mm. Take a shorter or thicker tool there, or smaller steps. The long curls gather
+over the drain of the pan: empty it in between. Heat and power of steel were replayed in cells of 1 mm, not 0.5 mm, and only for layers of 3 mm; no run with
+the firmware was made in steel.
 
 The optimizer replays a program without the controller. In a run with the real firmware short peaks can be higher: the aluminium job on five axes took up to
 1160 W for a moment. It was still milled to the end without a wrong cut.
@@ -160,8 +167,11 @@ flowchart LR
 - **Heat** is worked out in cells of about 2 mm. The hottest place of the part is a mean over such a cell; the thin skin under the edge is hotter.
 - **Coolant and chips** are parcels that do not push each other. Good to see where they go and where they stay, not to the last gram.
 - **Numbers of the materials:** cutting forces of steel, stainless, brass and cast iron follow a
-  [table of ISCAR](https://www.iscar.com/lms/wp-content/uploads/2021/04/Materials-group.pdf). Those of foam, POM and aluminium, the shapes of the chips
-  and how loosely they lie are **estimates**. Try a new job on a spare block first.
+  [table of ISCAR](https://www.iscar.com/lms/wp-content/uploads/2021/04/Materials-group.pdf). POM is fitted to
+  [16 measured forces](https://journals.pan.pl/Content/130026/PDF/AME_2024_149184.pdf), within 9 %. Aluminium is a published value, corrected for the sharp edge of a
+  cutter for aluminium. How loosely aluminium and iron chips lie comes from tables of [loose goods](https://plan4-engineering.de/en/bulk-material-table/) and
+  [chip shapes](https://www.chemie.de/lexikon/Span.html).
+  The cutting force of **foam**, the heat between POM and the tool, the length of the chips and how they stick are **estimates**. Try a new job on a spare block first.
 - **The optimizer** sets one speed for each tool. It reads G0 to G3, G20/21, G90/91 and tool changes; cycles (G81) and radius compensation (G41) it refuses.
 - **RTCP** is a plugin that its author calls experimental. One line of it is corrected here, in a copy, so that it builds with today's grblHAL.
 - **The turning axes have no end switches.** They stand at 0 when the machine is switched on.
