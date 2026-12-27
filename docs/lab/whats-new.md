@@ -23,6 +23,9 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Cables** | between boards, over moving joints, and laid by hand | [Harness](harness.md) |
 | **Senses** | camera, ToF camera, lidar, microphone | [A camera, a lidar, a microphone](builder.md#a-camera-a-lidar-a-microphone) |
 | **Loads for field studies** | a run as the loads of a heat or flow study; a CT scan and its anode, there and back; the printer's fan from an air flow study | [Guide](../guides/mechanical-multiphysics.md#loads-from-a-run) |
+| **Power** tab | where, when and for what a machine needs power, as a tree | [Power](power.md) |
+| **Hardware** tab | real boards, chips, serial ports and CAN adapters beside the emulated and simulated ones | [Real hardware](hardware.md) |
+| **Hall** tab | a whole production hall over weeks: when the orders are ready, the tools they take, what holds them up | [Production hall](hall.md) |
 | **Performance** tab | which code runs, how often, and when | [Performance](performance.md) |
 | **AI assistant** | explains, wires and runs the open project, with a model on this computer | [AI assistant](assistant.md) |
 | **SDR** tab | the radio spectrum with a HackRF One | [SDR](sdr.md) |

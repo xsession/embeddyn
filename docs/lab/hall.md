@@ -1,0 +1,80 @@
+# Production hall
+
+Put a whole hall of machines on its floor, give it its orders, and see when they are ready, how many tools they take, and
+what holds them up.
+
+| | |
+|---|---|
+| **Open it** | the button with the factory in the **RUN** group of the activity bar |
+| **Needs** | nothing. **Example** opens a job shop of 44 machines |
+| **Also** | `embeddyn mechatronics hall`, and the tool `hall` of the AI assistants |
+
+![The Hall tab with a job shop that makes three products](../images/lab-hall.png)
+
+## Your first five minutes
+
+1. Press **Example**, then **Estimate**. Each program is worked out first, then the hall runs through its orders 20 times,
+   each time with other failures, tool lives and hand times.
+2. **When it is ready** has the answer: the middle of all runs, and between which days eight of ten runs lie.
+3. **What if** has the same hall with one thing changed: a machine more, a person more, faster or slower cutting.
+4. **Hour by hour** has one of the runs. Turn the wheel to zoom, click to see that moment on the floor, press **▶** to play it.
+5. Drag a machine to move it. Choose anything in the list at the left to change it at the right, and press **Estimate** again.
+
+![What each machine does over the time of a run](../images/lab-hall-hours.png)
+
+## Why the hall takes longer than the sum
+
+A planner adds up the times of the programs. The first tab shows how the answer grows from there:
+
+| Bar | What is in it |
+|---|---|
+| **The programs as written** | the feeds of the programs, in the hours of the shifts, for the slowest machines alone |
+| **… with ramps and measured times** | what the machines really need: they speed up and brake at every corner |
+| **… with loading and change-overs** | still each row of machines alone |
+| **The hall** | everything: lots that wait for a machine, machines that wait for a person or a cart, failures, tool changes, scrap |
+
+## Where the times come from
+
+| A program that is | Its time and wear |
+|---|---|
+| **G-code that mills a block** | is cut out of the block, as in [one part on three mills](../machines/mills/index.md): the time with ramps, and for each tool how long it cuts and how fast. Give the corners of the block and the cutters T1, T2, … |
+| **G-code of a printer, a laser, a plotter** | the time with ramps. Heating and homing are not in it |
+| **said by hand** | the seconds of a part, and how many parts a tool lasts |
+
+A program is worked out once. After that its answer is kept until the program, the block or the material changes.
+
+## Make it yours: measured times and tools
+
+The estimate is as good as what you put in. Two things make it better at once:
+
+- **Measured times of a part** (in a program): the estimate moves to their mean and takes their spread.
+- **Tools that were worn out** (in a tool): the cutting speed and the minutes that each one lasted. One speed moves the life
+  from the table to yours. Two speeds that differ by 10 % or more also give how fast the life falls with speed.
+
+!!! warning "Tool life from a table is a guess"
+    Without your own tools, the life comes from a table for each material. For your cutter, coating and clamping it can differ
+    by a factor of two and more. The **Tools** tab says which tools that is true for.
+
+## How it is worked out
+
+- **Tool life** follows Taylor's line: `minutes = usual minutes × (usual speed / speed) ^ exponent`. Single tools differ round
+  it (a Weibull distribution). A tool is changed at the share of its life that you set, or breaks before. A break can cost the part.
+- **Failures** come after so many hours of work on average, and take a random time to repair. Repairs go on outside the shifts.
+- **People** belong to a group with its shifts. A machine that does not need somebody beside it goes on after the shift, until
+  its load is done.
+- **What if** gives every line the same chances. A difference comes from the change more than from luck, but a few hours can
+  still be luck.
+
+What is not in it: people who walk from machine to machine, breaks within a shift, holidays, new parts for those that were
+scrapped, and tools that are shared or sharpened again. The estimate has been checked against sums that can be done by hand,
+not against a real hall.
+
+## From the command line
+
+```bash
+embeddyn mechatronics hall --example my.hall.yaml
+embeddyn mechatronics hall my.hall.yaml
+```
+
+Halls that you save in the Lab are files too, in `~/.local/share/embeddyn/halls` (or `$EMBEDDYN_HALLS_DIR`). Paths of programs in
+them count from that folder.

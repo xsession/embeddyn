@@ -61,7 +61,7 @@ function bindWindowMenu() {
 }
 
 // -- library ------------------------------------------------------------------------
-const CATEGORY_ORDER = ['Dev boards', 'My parts', 'Displays', 'Controllers', 'Electrical', 'Mechanical', 'Motors', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
+const CATEGORY_ORDER = ['Dev boards', 'My parts', 'Real hardware', 'Displays', 'Controllers', 'Electrical', 'Mechanical', 'Motors', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
   'Sources', 'Instruments', '3-D bodies'];
 
 function renderLibrary() {

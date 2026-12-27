@@ -111,6 +111,8 @@ class LabState:
         self._studio: Any = None                     # the Studio workspaces' services, started on first use
         from .performance import Performance
         self.performance = Performance(self)
+        from .power import Power
+        self.power = Power(self)                     # where, when and for what a run needs power (power.py)
         self.pins: Any = None                        # the pin configurator process (Pins workspace)
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
         self.harness: Any = None                     # the RouteCore process (Harness workspace)
@@ -2196,6 +2198,17 @@ def make_handler(state: LabState):
 
         def _post_performance(self, body: dict[str, Any]) -> dict[str, Any]:
             return state.performance.do(str(body.get("source") or ""), str(body.get("do") or ""), body)
+
+        def _post_power(self, body: dict[str, Any]) -> dict[str, Any]:
+            return state.power.look(body)
+
+        def _post_hall(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import hall                              # a production hall: run time and tool wear (mechatronics/hall/)
+            return hall.do(body)
+
+        def _post_hardware(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import hardware
+            return hardware.look(state, body)
 
         def _post_runs(self, body: dict[str, Any]) -> dict[str, Any]:
             history, do = state.history, body.get("do")

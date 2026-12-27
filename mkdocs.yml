@@ -151,6 +151,9 @@ nav:
           - Emulation: lab/emulation.md
           - Monitor: lab/monitor.md
           - Performance: lab/performance.md
+          - Power: lab/power.md
+          - Real hardware: lab/hardware.md
+          - Production hall: lab/hall.md
           - Logs: lab/logs.md
           - Firmware RE: lab/firmware.md
       - Describe the hardware:

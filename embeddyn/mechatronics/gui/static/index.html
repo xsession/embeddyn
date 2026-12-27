@@ -95,6 +95,9 @@
   <button data-ws="leds" title="LEDs: effects, palettes, segments, presets and playlists on addressable LED chains (WS2812, SK6812, APA102), live on the project's chains"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17c3-1 4-6 7-6s4 5 6 5 4-4 7-5"/><circle cx="5" cy="7" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="7" r="1.6"/><path d="M5 3v1M12 1.5v1M19 3v1"/></svg></button>
   <button data-ws="control" title="Control: design a controller for a plant: PID (with IMC tuning), LQR, LQI, pole placement and a Kalman estimator; step response, margins and poles; C code and schematic parts"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3"/><circle cx="7" cy="12" r="2"/><path d="M9 12h3"/><rect x="12" y="9" width="5" height="6" rx="1"/><path d="M17 12h5M19.5 12v6H7v-4"/></svg></button>
   <button data-ws="performance" title="Performance: heat map of the firmware: where the emulated chip spends its instructions, and what never ran"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16"/><path d="M12 4v16M12 11h9M16.5 11v9M3 14h9"/><path d="M5 7h4M5 10h3"/></svg></button>
+  <button data-ws="power" title="Power: where, when and for what the machine needs power, as a tree over the time of a run"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 9-12h-6z"/></svg></button>
+  <button data-ws="realparts" title="Hardware: real boards, sensors and motors in a run beside the emulated and simulated ones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v5M12 4v5M5 9h9v3a4.5 4.5 0 0 1-9 0zM9.5 16.5V18a3 3 0 0 0 3 3h2a4 4 0 0 0 4-4v-3"/><circle cx="18.5" cy="11.5" r="2.2"/></svg></button>
+  <button data-ws="hall" title="Hall: a whole production hall. When the orders are ready, how many tools go, and what holds things up"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l6 4v-4l6 4V5h6v15zM7 17h2M12 17h2"/></svg></button>
   <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
   <button data-ws="settings" title="Settings (Alt+0)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -985,6 +988,75 @@
     </section>
   </div>
 </div>
+<div class="workspace" id="ws-realparts" aria-label="Hardware">
+  <div class="ws-toolbar">
+    <b>Hardware</b>
+    <button id="hw-start" class="primary" title="Run the open project (F5). The hardware is read, and gets the safe values until you arm it">▶ Run</button>
+    <button id="hw-safe" class="danger" title="All real parts get their safe values now, and nothing else until you arm them again">■ Make all safe</button>
+    <button id="hw-look" title="Look again at what is plugged in">Look again</button>
+    <span id="hw-run" class="hw-run" role="status"></span>
+  </div>
+  <div class="hw-body">
+    <aside class="hw-side" aria-label="What is plugged in"><h3>Plugged in</h3><div id="hw-devices"></div></aside>
+    <div class="hw-main" id="hw-parts"></div>
+  </div>
+</div>
+<div class="workspace" id="ws-hall" aria-label="Hall">
+  <div class="ws-toolbar">
+    <b>Hall</b>
+    <select id="hl-pick" aria-label="Hall" title="Your halls"></select>
+    <button id="hl-new" title="A new hall with two machines">New</button>
+    <button id="hl-ready" title="A job shop of 44 machines to try and to change">Example</button>
+    <button id="hl-save">Save</button><button id="hl-saveas">Save as…</button>
+    <button id="hl-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button id="hl-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+    <button id="hl-run" class="primary" title="Works out every program and runs the hall through all its orders many times">Estimate</button>
+    <button id="hl-stop" hidden>Stop</button>
+    <button id="hl-csv" title="The estimate as a CSV file">Save CSV</button>
+    <span id="hl-dirty" class="hl-note"></span><span id="hl-said" class="hl-note" role="status"></span>
+  </div>
+  <div id="hl-empty" class="hl-empty"><h2>How long will it take, and how many tools?</h2><p>Put the machines of a hall on its floor, say who works when and which orders come. The Lab works out each program, and runs the hall through its weeks.</p>
+    <div class="btn-row"><button id="hl-ready2" class="primary">Open the example</button><button id="hl-new2">Begin with an empty hall</button></div></div>
+  <div id="hl-body" class="hl-body" hidden>
+    <nav id="hl-tree" class="hl-tree" aria-label="What the hall has"></nav>
+    <div class="hl-main">
+      <svg id="hl-floor" class="hl-floor" role="group" aria-label="The floor of the hall. Drag machines to move them"></svg>
+      <div class="hl-play"><button id="hl-play" title="Play one run back" aria-label="Play">▶</button><input id="hl-time" type="range" min="0" max="1" step="1" value="0" aria-label="Time of the run"><span id="hl-clock"></span>
+        <select id="hl-pace" aria-label="Pace"><option value="900">15 min a second</option><option value="3600" selected>1 h a second</option><option value="14400">4 h a second</option><option value="86400">1 day a second</option></select></div>
+      <div id="hl-tabs" class="hl-tabs" role="tablist"></div><div id="hl-answer" class="hl-answer"></div>
+    </div>
+    <aside id="hl-form" class="hl-form" aria-label="What is chosen"></aside>
+  </div>
+  <div id="hl-tip" class="hl-tip" hidden></div>
+</div>
+<div class="workspace" id="ws-power" aria-label="Power">
+  <div class="ws-toolbar">
+    <b>Power</b>
+    <select id="pw-run" aria-label="Run" title="The run that is shown"></select>
+    <button id="pw-start" class="primary" title="Run the open project (F5) and follow what it takes">▶ Run</button>
+    <button id="pw-all" title="The whole run again (double click on the curve)" hidden>Whole run</button>
+    <input id="pw-find" type="search" placeholder="Find a part…" aria-label="Find a part">
+    <label title="What the colours of a row are measured against">Colours <select id="pw-scale"><option value="row">of each row's own highest</option><option value="machine">of the whole machine's</option></select></label>
+    <label title="Heat and sums that are in another row already"><input type="checkbox" id="pw-aside"> also what is not counted</label>
+    <label title="How much energy the battery holds, to see how long it lasts">Battery <input id="pw-battery" type="number" min="0" step="any" placeholder="none"> Wh</label>
+    <button id="pw-add" title="Something that takes power and is not in the model">＋ Load</button>
+    <button id="pw-csv" title="The table and the curves as a CSV file" disabled>Save CSV</button>
+  </div>
+  <div class="pw-body">
+    <div class="pw-main">
+      <div class="pw-stats" id="pw-stats"></div>
+      <p class="pw-warn" id="pw-warn" role="status" hidden></p>
+      <div class="pw-empty" id="pw-empty" role="status"></div>
+      <div class="pw-table" id="pw-table" role="treegrid" aria-label="Power of the machine and its parts" hidden>
+        <div class="pw-top"><div class="pw-hint">The whole machine. Point at the curve to read every row at that moment, click to hold it, drag to zoom.</div>
+          <div class="pw-over"><canvas id="pw-curve" tabindex="0" role="img" aria-label="Power of the whole machine over time. Left and right move the cursor"></canvas><i id="pw-mark" hidden></i></div></div>
+        <div class="pw-row pw-head" id="pw-head" role="row"></div>
+        <div id="pw-rows" role="rowgroup"></div>
+      </div>
+      <div class="pw-legend" id="pw-legend" hidden><span>nothing</span><i style="background: var(--cold)"></i><i style="background: var(--heat-0)"></i><i style="background: var(--heat-1)"></i><i style="background: var(--heat-2)"></i><i style="background: var(--heat-3)"></i><i style="background: var(--heat-4)"></i><span>highest. A short spike of more than 3 times the usual does not set the scale.</span></div>
+    </div>
+    <aside class="pw-side" id="pw-side" aria-label="How it is worked out"></aside>
+  </div>
+</div>
 <div class="workspace" id="ws-performance" aria-label="Performance">
   <div class="ws-toolbar">
     <b>Performance</b>
@@ -1320,6 +1392,9 @@
 <script type="module" src="/leds.js"></script>
 <script type="module" src="/control.js"></script>
 <script type="module" src="/performance.js"></script>
+<script type="module" src="/power.js"></script>
+<script type="module" src="/realparts.js"></script>
+<script type="module" src="/hall.js"></script>
 <script type="module" src="/rfdesign.js"></script>
 <script type="module" src="/panels.js"></script>
 <script type="module" src="/ai.js"></script>

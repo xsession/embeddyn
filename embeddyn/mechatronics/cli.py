@@ -1507,6 +1507,62 @@ def library_update(library: Optional[str] = typer.Argument(None, help="Its id (d
         typer.echo(f"{one.name}: {_library(lambda: libraries.update(one))}")
 
 
+@mechatronics_app.command("hall")
+def production_hall(
+    hall: str = typer.Argument("", help="A hall's file (.hall.yaml), or the name of one of the Lab's halls."),
+    example: Optional[Path] = typer.Option(None, "--example", help="Write the example hall into this file, to begin from."),
+    compare: bool = typer.Option(True, help="Also say what one more machine, other cutting speeds and so on would do."),
+    as_json: bool = typer.Option(False, "--json", help="Everything."),
+) -> None:
+    """When the orders of a production hall are ready, and how many tools they take."""
+    import yaml
+    from .gui import hall as halls
+    from .hall import ready, study
+    if example:
+        if example.exists():
+            raise typer.BadParameter(f"{example} is there already")
+        example.write_text(yaml.safe_dump(ready.shop(), sort_keys=False, allow_unicode=True), encoding="utf-8")
+        typer.echo(f"wrote {example}")
+        return
+    if not hall:
+        typer.echo("\n".join(halls.names()) or "no hall is saved yet: --example FILE writes one to begin from")
+        return
+    path = Path(hall)
+    try:
+        path = path if path.is_file() else halls.path_of(hall)
+        said = {"what": ""}
+
+        def tell(what: str, share: float) -> None:
+            if what != said["what"]:
+                said["what"] = what
+                typer.echo(f"working out {what} ...", err=True)
+        answer = study.study(halls.read(path), path.parent, tell, compare=compare)
+    except (LookupError, ValueError, FileNotFoundError) as error:
+        raise typer.BadParameter(str(error)) from None
+    typer.echo(json.dumps({k: v for k, v in answer.items() if k not in ("trace", "moves")}, indent=1) if as_json else "\n".join(study.lines(answer)))
+
+
+@mechatronics_app.command("power")
+def power_of_a_run(
+    run: str = typer.Argument("", help="The id of a run of the Lab's history (default: the latest)."),
+    start: Optional[float] = typer.Option(None, "--from", help="Only from this time on, in seconds."),
+    end: Optional[float] = typer.Option(None, "--to", help="Only until this time."),
+    as_json: bool = typer.Option(False, "--json", help="Everything, with the curves over time."),
+) -> None:
+    """Where, when and for what a run needed power: the tree of the Lab's Power workspace."""
+    from .gui import power
+    from .gui.runs import RunHistory
+    history = RunHistory()
+    try:
+        run = run or next((r["id"] for r in history.listing()["runs"]), "")
+        if not run:
+            raise LookupError("no run is kept yet")
+        found = power.of_record(history.get(run), history.rows(run), None, start=start, end=end)
+    except LookupError as error:
+        raise typer.BadParameter(str(error)) from None
+    typer.echo(json.dumps(found, indent=1) if as_json else "\n".join(power.lines(found)))
+
+
 @mechatronics_app.command("gcode-optimize")
 def gcode_optimize(
     project: Path = typer.Argument(..., help="The project with the milling machine (its .yaml)."),

@@ -23,6 +23,9 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | plot what a running firmware sends, read and write its variables | [Monitor](monitor.md) | Alt+2 |
 | design a filter, a match or an amplifier; analyse an antenna or a noise spectrum | [RF / EMC](rf.md) | Alt+3 |
 | see which code of the firmware runs, how often, and what never runs | [Performance](performance.md) | |
+| see where, when and for what a machine needs power | [Power](power.md) | |
+| let a real board, sensor or motor take part in a run | [Hardware](hardware.md) | |
+| know when the orders of a whole production hall are ready, and how many tools they take | [Hall](hall.md) | |
 | look inside a firmware image without its source | [Firmware RE](firmware.md) | Alt+4 |
 | start and stop Renode, OpenOCD or native sessions | [Emulation](emulation.md) | Alt+5 |
 | find a sensor, display, actuator or programming target | [Catalog](catalog.md) | Alt+6 |

@@ -936,7 +936,8 @@ class Workbench:
             raise ToolError("the project has no part that simulates anything: add one with part_add")
         if duration_seconds is not None and not duration_seconds > 0:
             raise ToolError("duration_seconds must be larger than 0")
-        session = RunSession(graph, duration=duration_seconds)
+        from ..mechatronics.gui.hardware import by_hand
+        session = RunSession(by_hand(graph), duration=duration_seconds)    # only a person lets a run drive real hardware
         sliders = {n["id"]: n["ports"][0]["signal"] for n in graph["nodes"] if n["kind"] == "source" and n.get("ports") and n["ports"][0].get("signal")}
         for key, value in (inputs or {}).items():
             signal = sliders.get(key, key)
@@ -1041,6 +1042,38 @@ class Workbench:
         return {"runs": [{"id": r["id"], "project": r.get("title"), "started": str(r.get("started"))[:19], "status": r.get("status"), "seconds": r.get("seconds"),
                           **({"name": r["name"]} if r.get("name") else {}), **({"metrics": dict(list(r["metrics"].items())[:6])} if r.get("metrics") else {})} for r in rows[:15]],
                 "kept": len(rows)}
+
+    @tool("A production hall: when its orders are ready, how many tools they take, what holds it up and what changes would do. Without a name: the saved halls. "
+          "To make or change one, write its file: hall_example gives one with all fields.",
+          {"name": _s("a saved hall, or the path of a .hall.yaml file")})
+    def hall(self, name: str = "") -> dict[str, Any]:
+        from pathlib import Path
+
+        from ..mechatronics.gui import hall as halls
+        from ..mechatronics.hall import study
+        if not name:
+            return {"halls": halls.names(), "folder": str(halls.folder())}
+        path = Path(name) if name.endswith((".yaml", ".yml")) else halls.path_of(name)
+        return {"estimate": study.lines(study.study(halls.read(path), path.parent))}
+
+    @tool("The example of a production hall as YAML, with machines, people, shifts, programs, tools and orders.", {})
+    def hall_example(self) -> dict[str, Any]:
+        import yaml
+
+        from ..mechatronics.hall import ready
+        return {"yaml": yaml.safe_dump(ready.shop(), sort_keys=False, allow_unicode=True)}
+
+    @tool("Where, when and for what a run needs power: average, peak and its time, energy and share of every part, as a tree.",
+          {"run": _s("the run's id, from run_list; empty: the latest")})
+    def power(self, run: str = "") -> dict[str, Any]:
+        from ..mechatronics.gui import power
+        runs = self.history.listing()["runs"]
+        if not run and not runs:
+            raise ValueError("there is no run yet: use run first")
+        record = self.history.get(run or runs[0]["id"])
+        found = power.of_record(record, self.history.rows(record["id"]), self.graph, bins=1)
+        return {"run": record["id"], "project": record.get("title"), "seconds": found["seconds"], "tree": power.lines(found),
+                "note": "estimate: a usual rating, not a measurement. not counted: heat or a sum that is counted elsewhere."}
 
     @tool("Compare two runs: which signals and metrics differ, and what was changed in the project between them.",
           {"first": _s("the earlier run's id"), "second": _s("the later run's id")}, ("first", "second"))

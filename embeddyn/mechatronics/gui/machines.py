@@ -242,8 +242,8 @@ def seeing_cat() -> dict[str, Any]:
     room["sounds"] = [{"name": "beeper", "link": "ball", "at": [0, 0, 0], "kind": "beep", "frequency": 2000, "level": 80}]
     room["mics"] = [{"name": "ear", "link": "head", "at": [28, 66, 17], "loudest": 94, "servos": 38}]
     room["links"] += [
-        {"name": "rail", "joint": "slide", "axis": "x", "at": [0, 2, 0], "low": 300, "high": 6000, "start": 1600, "drive": "position", "strength": 40, "touches": "nothing", "parts": [_box([12, 3, 4000], [0, 0, 0], 0.4, DARK)]},
-        {"name": "ball", "parent": "rail", "joint": "slide", "axis": "z", "at": [0, 81, 0], "low": -1800, "high": 1800, "start": 350, "drive": "position", "strength": 20, "touches": "nothing", "parts": [_ball(160, [0, 0, 0], 0.2, "#d01818")]},
+        {"name": "rail", "meter": False, "joint": "slide", "axis": "x", "at": [0, 2, 0], "low": 300, "high": 6000, "start": 1600, "drive": "position", "strength": 40, "touches": "nothing", "parts": [_box([12, 3, 4000], [0, 0, 0], 0.4, DARK)]},
+        {"name": "ball", "meter": False, "parent": "rail", "joint": "slide", "axis": "z", "at": [0, 81, 0], "low": -1800, "high": 1800, "start": 350, "drive": "position", "strength": 20, "touches": "nothing", "parts": [_ball(160, [0, 0, 0], 0.2, "#d01818")]},
         still("crate", [2600, 0, -1100], _box([400, 400, 400], [0, 200, 0], 0, "#2f6fdf")), still("post", [3000, 0, 900], _rod(160, 900, [0, 450, 0], 0, "#2e9e5b")),
         still("shelf", [4200, 0, 0], _box([200, 700, 1200], [0, 350, 0], 0, "#c9b48a"))]
     body["doc"] = room
@@ -389,6 +389,16 @@ def serial_boards() -> dict[str, Any]:
             "wires": [{"a": "left.usart1", "b": "right.usart1"}, {"a": "left.uart:console", "b": "left_hears.A"}, {"a": "right.uart:console", "b": "right_hears.A"}], "pins": []}
 
 
+def _metered(doc: dict[str, Any]) -> None:
+    """Every drive of the ready machines says what it takes, for the Power workspace."""
+    for link in doc.get("links") or [] if doc.get("kind") == "mechanism" else ():
+        if link.get("drive", "none") != "none":
+            link.setdefault("meter", True)
+    for member in doc.get("members") or []:
+        if isinstance(member.get("doc"), dict):
+            _metered(member["doc"])
+
+
 def starts() -> dict[str, list[dict[str, Any]]]:
     """What the editors offer to begin with: {kind: [{name, text, doc}]}."""
     def card(doc: dict[str, Any]) -> dict[str, Any]:
@@ -407,6 +417,9 @@ def starts() -> dict[str, list[dict[str, Any]]]:
     from .millmachines import machine as mill, mechanics as mill_mechanics
     from .gearmachines import all_of_them, crane_with_levers, excavator_with_levers
     out = {"mechanism": [blank, arm, *all_of_them(), humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics(), laser_mechanics(), printer_mechanics(), router_mechanics(), *(mill_mechanics(n) for n in (3, 4, 5)), panel_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), laser_cutter(), printer(), printer(True), router(), *(mill(n) for n in (3, 4, 5)), crane_with_levers(), excavator_with_levers(), panel(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
+    for docs in out.values():
+        for doc in docs:
+            _metered(doc)
     from ... import plugins
     for kind, docs in out.items():
         docs += [{"description": "", "values": [], **doc} for doc in plugins.starts(kind)]

@@ -31,3 +31,6 @@
 [submodule "externals/pyontrust"]
 	path = externals/pyontrust
 	url = ../pyontrust.git
+[submodule "externals/system_monitor"]
+	path = externals/system_monitor
+	url = https://github.com/xsession/system_monitor.git

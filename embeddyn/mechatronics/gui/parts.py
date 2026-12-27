@@ -111,6 +111,15 @@ _BOARDS = [
      {"tx": "rs485", "rx": "rs485"}),
     (_C + "ethernet:EthPlc", "eth_plc", "Ethernet PLC (Modbus/TCP)", "Wired boards", "chip", "", {"tx": "eth", "rx": "eth"}),
     (_C + "ethernet:EthIo", "eth_io", "Ethernet remote I/O", "Wired boards", "chip", "", {"tx": "eth", "rx": "eth"}),
+    # hardware on this computer (hil/): the Hardware workspace sets them up
+    ("embeddyn.mechatronics.hil.real:RealBoard", "real_board", "Real board (serial or network)", "Real hardware", "board",
+     "A board, sensor or motor drive that prints and reads lines name=value. It gets safe values until you arm it.", {}),
+    ("embeddyn.mechatronics.hil.probe:RealChip", "real_chip", "Real microcontroller (debug probe)", "Real hardware", "mcu",
+     "Variables of the firmware on a real chip, read and written over an ST-LINK or another OpenOCD probe while it runs.", {}),
+    ("embeddyn.mechatronics.hil.real:RealSerial", "real_serial", "Real serial port", "Real hardware", "terminal",
+     "A serial port of this computer as a UART line: a real device talks with the emulated firmware.", {"tx": "uart", "rx": "uart"}),
+    ("embeddyn.mechatronics.hil.real:RealCan", "real_can", "Real CAN adapter", "Real hardware", "bus",
+     "A CAN adapter of this computer as a CAN bus: real nodes and emulated ones on one bus.", {"tx": "can", "rx": "can"}),
 ]
 
 _PLANTS = [

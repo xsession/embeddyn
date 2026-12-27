@@ -291,7 +291,7 @@ function instancePanel(node) {
 }
 
 // A simulator of a plugin: what it no longer has loses its signal, and a new output gets one, as when the part was placed.
-async function fitPins(node) {
+export async function fitPins(node) {
   const options = node.spec.options, { pins } = await api('enginepins', { spec: node.spec, root: state.graph.root });
   if (!pins) return [];
   const before = Object.values(options.outputs || {});

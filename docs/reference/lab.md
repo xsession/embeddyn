@@ -86,6 +86,9 @@ If the browser blocks a window, allow pop-ups for the Lab address.
 | **Control** | design a controller for a plant (a template, a transfer function, a state space, a [motor](#motors) or one of your actuators): PID with IMC tuning, LQR, LQI, pole placement and a Kalman estimator; step response, margins and poles; code in Rust, TypeScript or C. See [Control workspace](#control-workspace) |
 | **Bench** | the test bench (`externals/pyontrust`): measurements of the real board, put beside the emulated runs. See [Bench workspace](#bench-workspace) |
 | **Performance** | the firmware as a heat map: folders, files and functions, coloured by the instructions that the emulated core executed in them; code that never ran, who enters whom, counts for every source line, the load over time. See [Performance](../lab/performance.md) |
+| **Power** | a tree of machine, subsystem, part and load with average, peak, energy and share, and a strip that says when; own efficiencies, ratings and loads. See [Power](../lab/power.md) |
+| **Hardware** | what is plugged into the computer; real boards, microcontrollers, serial ports and CAN adapters as parts of a run, with ranges, safe values and arming by hand; a real part in the place of a simulated one and back; an Arduino sketch for the other end. See [Real hardware](../lab/hardware.md) |
+| **Hall** | the floor of a production hall with its machines, people, shifts, carts, programs, tools and orders; an estimate of time, tool use and costs from many runs, what a change would do, and one run to play back. See [Production hall](../lab/hall.md) |
 | **Logs** | session logs filtered by session, level, source and text; live reading, the first error, [why a Cortex-M crashed](#logs-workspace); CSV export |
 | **Settings** | [Lab settings](#settings) (saving locations, new projects, running, tools), "Local only", the Studio data folder, toolchain, downloads (Renode component models, catalog), keyboard |
 

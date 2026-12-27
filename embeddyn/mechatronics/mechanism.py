@@ -121,7 +121,7 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
             link = {"name": name, "row": row["name"], "parent": parent, "joint": joint, "axis": str(row.get("axis") or "z"), "drive": drive if moving else "none",
                     "at": _three(row.get("at"), scope, f"{name}, place"), "turn": _three(row.get("turn"), scope, f"{name}, turned"),
                     "touches": str(row.get("touches") or "floor"), "grip": _maybe(row, "grip", scope, f"{name}, grip", 0), "push": str(row.get("push") or ""), "model": str(row.get("model") or ""),
-                    **{key: bool(row.get(key)) for key in ("speed", "load", "touch", "track", "forces")}}
+                    **{key: bool(row.get(key)) for key in ("speed", "load", "touch", "track", "forces", "meter")}}
             if joint == "six":
                 link["ways"] = _six(row.get("ways") or {}, scope, name)
             for key, what, least in (("low", "lowest", None), ("high", "highest", None), ("start", "start", None), ("damping", "damping", 0), ("friction", "friction", 0),
@@ -259,6 +259,8 @@ def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
                 out.append({"name": f"{name}_speed", "unit": "deg/s" if hinge else "mm/s"})
             if link["load"]:
                 out.append({"name": f"{name}_load", "unit": "N*m" if hinge else "N"})
+            if link["meter"] and link["drive"] != "none":
+                out.append({"name": f"{name}_power", "unit": "W"})
         elif link["joint"] == "free":
             out += [{"name": f"{name}_{key}", "unit": unit} for key, unit in POSE]
             if link["speed"]:
@@ -496,6 +498,8 @@ class Mechanism:
                     readers.append((f"{name}_speed", lambda d, v=v, k=scale: d.qvel[v] / k))
                 if link["load"]:
                     readers.append((f"{name}_load", lambda d, v=v: d.qfrc_actuator[v]))
+                if link["meter"] and link["drive"] != "none":              # as "power" adds them up: braking costs as much as driving
+                    readers.append((f"{name}_power", lambda d, a=ids(mj.mjtObj.mjOBJ_ACTUATOR, name): abs(d.actuator_force[a] * d.actuator_velocity[a])))
             elif link["joint"] == "free":
                 for k, axis in enumerate(AXES):
                     readers.append((f"{name}_{axis}", lambda d, b=body, k=k: d.xpos[b][k] * 1000))
