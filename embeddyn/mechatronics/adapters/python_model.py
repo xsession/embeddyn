@@ -68,9 +68,13 @@ def load_plant_class(reference: str, root: Path | None = None) -> type:
             plugins.needed_for(location)                   # loads the plugins that are on, and names one that is missing
         module = importlib.import_module(location)
     try:
-        return getattr(module, class_name)
+        found = getattr(module, class_name)
     except AttributeError as error:
         raise ValueError(f"{location} has no class {class_name}") from error
+    from .engine import Engine
+    if root is not None and isinstance(found, type) and issubclass(found, Engine):       # its files are relative to the project
+        found = type(found.__name__, (found,), {"folder": Path(root), "__module__": found.__module__, "__doc__": found.__doc__})
+    return found
 
 
 class PythonModelAdapter(SimulatorAdapter):
@@ -97,8 +101,8 @@ class PythonModelAdapter(SimulatorAdapter):
         self.state: list[float] = []
         self.time = 0.0
         plant_class = load_plant_class(model, self.root)
-        unknown_in = set(self.input_map) - set(getattr(plant_class, "inputs", ()))
-        unknown_out = set(self.output_map) - set(getattr(plant_class, "outputs", ()))
+        pins_in, pins_out = self._pins(plant_class)
+        unknown_in, unknown_out = set(self.input_map) - set(pins_in), set(self.output_map) - set(pins_out)
         if unknown_in or unknown_out:
             raise ValueError(f"{model}: unknown plant inputs {sorted(unknown_in)} / outputs {sorted(unknown_out)}")
         unknown_events = (set(self.event_map) - set(getattr(plant_class, "event_outputs", ()))) | \
@@ -106,6 +110,9 @@ class PythonModelAdapter(SimulatorAdapter):
         if unknown_events:
             raise ValueError(f"{model}: unknown event ports {sorted(unknown_events)}")
         self.plant_class = plant_class
+
+    def _pins(self, plant_class: type) -> tuple[Any, Any]:
+        return getattr(plant_class, "inputs", ()), getattr(plant_class, "outputs", ())
 
     def _resolve_parameters(self, values: Mapping[str, float]) -> dict[str, Any]:
         resolved = {}
@@ -141,15 +148,23 @@ class PythonModelAdapter(SimulatorAdapter):
             for port in ports.get(event.topic, []):
                 self._inbox.append((float(event.time_seconds), port, event.payload))
 
-    def step(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, float]) -> StepResult:
-        if self.plant is None:
-            raise RuntimeError("python model adapter is not started")
-        u = self._plant_inputs(inputs)
+    def _hand_over_events(self) -> None:
         receive = getattr(self.plant, "receive", None)
         if self._inbox and receive is not None:
             for t_event, port, payload in sorted(self._inbox, key=lambda item: item[0]):
                 receive(t_event, port, payload)
         self._inbox.clear()
+
+    def _collect_events(self) -> list[dict[str, Any]]:
+        pop = getattr(self.plant, "pop_events", None)
+        return [{"time_seconds": float(t), "topic": self.event_map[port], "payload": payload}
+                for t, port, payload in (pop() if pop is not None else ()) if port in self.event_map]
+
+    def step(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, float]) -> StepResult:
+        if self.plant is None:
+            raise RuntimeError("python model adapter is not started")
+        u = self._plant_inputs(inputs)
+        self._hand_over_events()
         advance = getattr(self.plant, "advance", None)
         if advance is not None:                  # discrete-event plants: timers between the step's ends
             advance(self.time, float(time_seconds), u)
@@ -176,15 +191,9 @@ class PythonModelAdapter(SimulatorAdapter):
         self.state, self.time = x, float(time_seconds)
         plant_outputs = self.plant.output(self.time, self.state, u)
         diagnostics: dict[str, Any] = {"substeps": substeps}
-        pop = getattr(self.plant, "pop_events", None)
-        if pop is not None:
-            events = []
-            for t_event, port, payload in pop():
-                topic = self.event_map.get(port)
-                if topic is not None:
-                    events.append({"time_seconds": float(t_event), "topic": topic, "payload": payload})
-            if events:
-                diagnostics["events"] = events
+        events = self._collect_events()
+        if events:
+            diagnostics["events"] = events
         return StepResult({signal: float(plant_outputs[name]) for name, signal in self.output_map.items()},
                           diagnostics)
 

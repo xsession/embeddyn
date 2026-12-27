@@ -1,6 +1,6 @@
 // Property inspector: project, part, wire.
 import * as scope from './systree.js';
-import { deleteNode, deleteWire, refreshPorts, regraph, renameBus } from './ops.js';
+import { deleteNode, deleteWire, dropSignal, refreshPorts, regraph, renameBus } from './ops.js';
 import { FAULT_PRESETS } from './analyzer.js';
 import { inspectorPanel } from './breadboard.js';
 import { groupTools } from './groups.js';
@@ -259,7 +259,7 @@ function instancePanel(node) {
           state.dirty = true;
           // a model whose pins follow its parameters (a motor's drive, an encoder's kind): ask for them again
           const before = node.ports.map((port) => port.name).join();
-          try { await refreshPorts(node); } catch (error) { toast(error.message, true); return; }
+          try { const left = await fitPins(node); await refreshPorts(node); left.forEach(dropSignal); } catch (error) { toast(error.message, true); return; }
           if (node.ports.map((port) => port.name).join() !== before) render();
         };
         table.append(h('tr', { class: current === undefined ? '' : 'nf-own', title: current === undefined ? '' : `Changed: the part's own value is ${Array.isArray(def) ? def.join(', ') : def}. Empty it to go back` }, h('td', {}, name), h('td', {}, el)));
@@ -288,6 +288,22 @@ function instancePanel(node) {
   body.append(fold(node, 'how', 'How it is simulated', () => howSimulated(node), { hint: 'Which program works this part out, and its place in the project' }),
     fold(node, 'text', 'Options as text (YAML)', () => optionsText(node), { hint: 'Everything the part has, also what the form has no field for' }),
     h('div', { class: 'btn-row' }, builderButton(node), h('button', { class: 'danger', onclick: () => { deleteNode(node.id); emit('selection'); } }, 'Delete part')));
+}
+
+// A simulator of a plugin: what it no longer has loses its signal, and a new output gets one, as when the part was placed.
+async function fitPins(node) {
+  const options = node.spec.options, { pins } = await api('enginepins', { spec: node.spec, root: state.graph.root });
+  if (!pins) return [];
+  const before = Object.values(options.outputs || {});
+  for (const side of ['inputs', 'outputs']) {
+    options[side] = Object.fromEntries(Object.entries(options[side] || {}).filter(([name]) => name in pins[side]));
+  }
+  for (const [name, unit] of Object.entries(pins.outputs)) {
+    if (options.outputs[name]) continue;
+    const signal = options.outputs[name] = `${node.id}.${name}`;
+    state.graph.signals[signal] ??= { domain: node.domain || 'environment', unit, initial: 0 };
+  }
+  return before.filter((signal) => signal.startsWith(`${node.id}.`) && !Object.values(options.outputs).includes(signal));
 }
 
 const BACKENDS = [['python', 'Python model'], ['renode', 'Renode: firmware'], ['renode-part', 'part of another Renode'], ['ngspice-shared', 'ngspice: circuit'], ['ngspice', 'ngspice, a run of its own'],

@@ -105,6 +105,13 @@ class Plugin:
         self.plants.append({"model": f"{self.package}.{module}:{cls}", "id": f"{self.id}_{_id(id or cls.lower(), 'the part')}", "name": name,
                             "category": category or self.name, "domain": domain, "icon": icon, "description": description})
 
+    def backend(self, model: str, name: str, *, id: str = "", category: str = "", domain: str = "mechanical", icon: str = "box",
+                description: str = "") -> None:
+        """A simulator of its own: ``model`` is ``file:Class`` of a class made from ``embeddyn.mechatronics.adapters.engine.Engine``.
+        It is in the library as a part; placing it is using it."""
+        self.part(model, name, id=id, category=category, domain=domain, icon=icon, description=description)
+        self.plants[-1]["engine"] = True
+
     def raw_part(self, part: dict[str, Any]) -> None:
         """A part as the library holds it (gui/parts.py), for what `part` cannot say."""
         self.extra_parts.append({"category": self.name, "ports": [], **part, "id": f"{self.id}_{_id(part.get('id'), 'the part')}"})
@@ -169,7 +176,8 @@ class Plugin:
 
     def as_dict(self) -> dict[str, Any]:
         """For the Lab's Settings and ``embeddyn plugin list``."""
-        has = [text for text, count in (("parts", len(self.plants) + len(self.extra_parts)), ("checks", len(self.rules)), ("AI tools", len(self.tools)),
+        has = [text for text, count in (("parts", len([p for p in self.plants if not p.get("engine")]) + len(self.extra_parts)),
+                                        ("simulators", len([p for p in self.plants if p.get("engine")])), ("checks", len(self.rules)), ("AI tools", len(self.tools)),
                                         ("commands", len(self.commands))) if count for text in [f"{count} {text if count > 1 else text[:-1]}"]]
         has += [f"workspace {self.workspace['name']}"] if self.workspace else []
         has += [name for name in FOLDERS if (self.path / name).is_dir()]
@@ -640,7 +648,12 @@ def check(path: Path) -> list[str]:
         for p in one.plants:
             try:
                 needed = importlib.import_module(p["model"].partition(":")[0])
-                getattr(needed, p["model"].partition(":")[2])()
+                cls = getattr(needed, p["model"].partition(":")[2])
+                cls()
+                if p.get("engine"):
+                    from .mechatronics.adapters.engine import Engine
+                    if not issubclass(cls, Engine) or cls.step is Engine.step:
+                        raise PluginError("it must be made from embeddyn.mechatronics.adapters.engine.Engine and have a step")
                 _plant_part(p["model"], p["id"], p["name"], p["category"], p["domain"], p["icon"], p["description"])
             except Exception as error:                     # noqa: BLE001
                 wrong.append(f"the part {p['name']}: {type(error).__name__}: {error}")

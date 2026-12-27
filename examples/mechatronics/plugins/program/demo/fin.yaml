@@ -1,0 +1,20 @@
+name: cooling-fin
+description: A cooling fin that a program of its own calculates (rod.py), 10 W at one end. Needs the plugin Program.
+duration_seconds: 60.0
+step_seconds: 0.1
+signals:
+  heater.power: {domain: electrical, unit: W, initial: 10.0}
+  fin.hot_end: {domain: thermal, unit: degC, initial: 25.0}
+  fin.cold_end: {domain: thermal, unit: degC, initial: 25.0}
+instances:
+  fin:
+    domain: thermal
+    model: embeddyn_plugin_program.engine:Program
+    options:
+      backend: python
+      parameters:
+        command: python3 rod.py
+        takes: "power [W]"
+        gives: "hot_end [degC], cold_end [degC]"
+      inputs: {power: heater.power}
+      outputs: {hot_end: fin.hot_end, cold_end: fin.cold_end}

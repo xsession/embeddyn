@@ -1750,6 +1750,12 @@ def make_handler(state: LabState):
             return {"ports": instance_ports(spec, Path(str(body.get("root") or os.getcwd())),
                                             dict(body.get("signals") or {}), list(body.get("couplings") or []))}
 
+        def _post_enginepins(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The pins that a simulator of a plugin has with the settings in `spec`; {"pins": None} for another part."""
+            from ..adapters.engine import pins
+            spec = dict(body["spec"])
+            return {"pins": pins(str(spec.get("model") or ""), (spec.get("options") or {}).get("parameters") or {}, Path(str(body.get("root") or os.getcwd())))}
+
         def _post_regraph(self, body: dict[str, Any]) -> dict[str, Any]:
             """The graph re-derived from its project document (after bus edits): bus nodes and wires follow
             the boards' event options; layout, view and the path are kept."""

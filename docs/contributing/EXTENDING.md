@@ -62,6 +62,8 @@ Validation: syntax check, API/UI contract tests, browser console, representative
 
 ## Add a mechatronics simulator adapter
 
+Most simulators need no change of embeddyn: a [plugin](../guides/plugins.md#add-a-simulator) can bring one. For one that belongs into embeddyn itself:
+
 Implement `SimulatorAdapter` from `embeddyn/mechatronics/adapters/base.py`:
 
 ```python

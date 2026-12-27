@@ -112,7 +112,11 @@ class ProcessAdapterProxy(SimulatorAdapter):
         self._request("prepare", context=dict(context))
 
     def start(self, initial_signals: Mapping[str, float]) -> None:
-        self._request("start", signals=dict(initial_signals))
+        try:
+            self._request("start", signals=dict(initial_signals))
+        except Exception:
+            self._terminate()                              # nobody stops an adapter that did not start
+            raise
 
     def step(self, time_seconds: float, step_seconds: float, inputs: Mapping[str, float]) -> StepResult:
         result = self._request("step", time_seconds=time_seconds, step_seconds=step_seconds, inputs=dict(inputs))

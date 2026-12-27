@@ -27,12 +27,12 @@ def validate_integrations(project: MechatronicProject) -> dict[str, Any]:
         warnings: list[str] = []
         if backend == "python":
             # model is `module:Class` or `file.py:Class`: check it imports and matches the bindings.
-            from .adapters.python_model import PythonModelAdapter
+            from .adapters.engine import python_adapter
             from .factory import python_model_kwargs
             model = None
             try:
                 kwargs = python_model_kwargs(project, config)
-                PythonModelAdapter(**kwargs)
+                python_adapter(**kwargs)
                 known = set(project.signals) | set(project.parameters)
                 for name in [*kwargs["inputs"].values(), *kwargs["outputs"].values()]:
                     if name not in known:

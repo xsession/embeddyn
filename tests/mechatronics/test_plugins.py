@@ -1,6 +1,8 @@
 """Plugins (embeddyn/plugins.py): found, off until switched on, and everything they can add."""
 import json
+import math
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -278,3 +280,144 @@ def test_the_command_line(tmp_path):
     assert call("plugin", "add", str(tmp_path / "broken"), "--on").returncode == 0
     assert "Energy" in call("plugin", "list").stdout and call("energy", "--help").returncode == 0
     assert call("plugin", "remove", "broken").returncode == 0
+
+
+# -- simulators (adapters/engine.py) -----------------------------------------------------------------------------------
+PROGRAM = Path(__file__).parents[2] / "examples" / "mechatronics" / "plugins" / "program"
+
+
+def program(folder, command, takes="power [W]", gives="temperature [degC]", until=1.0, **more):
+    """A project in `folder` with one program."""
+    from embeddyn.mechatronics.gui.document import graph_from_raw
+    names = [[w.split()[0] for w in text.split(",")] for text in (takes, gives)]
+    return graph_from_raw({"name": "p", "duration_seconds": until, "step_seconds": 0.1,
+                           "signals": {**{f"in.{n}": {"domain": "electrical", "initial": 10.0} for n in names[0]}, **{f"out.{n}": {"domain": "thermal"} for n in names[1]}},
+                           "instances": {"it": {"domain": "thermal", "model": "embeddyn_plugin_program.engine:Program", "options": {
+                               "backend": "python", "parameters": {"command": command, "takes": takes, "gives": gives},
+                               "inputs": {n: f"in.{n}" for n in names[0]}, "outputs": {n: f"out.{n}" for n in names[1]}, **more}}}}, folder)
+
+
+def ended(graph):
+    session = RunSession(graph)
+    session.start().join(60)
+    return session
+
+
+def test_a_program_of_its_own_simulates_a_cooling_fin():
+    from embeddyn.mechatronics.gui.document import load_graph
+    plugins.switch("program", True)
+    assert plugins.find("program").as_dict()["has"] == ["1 simulator"]
+    graph = load_graph(PROGRAM / "demo" / "fin.yaml")
+    assert [(p["name"], p["direction"], p["unit"]) for p in graph["nodes"][0]["ports"]] == [("power", "in", "W"), ("hot_end", "out", "degC"), ("cold_end", "out", "degC")]
+    session = run_of(graph)
+    hot, cold = (session.rows[-1][1 + session.names.index(f"fin.{end}")] for end in ("hot_end", "cold_end"))
+    # a fin with an insulated tip: P / (sqrt(h p k A) tanh(m L)) at the hot end, 1 / cosh(m L) of it at the cold one
+    h, p, k, a, length = 200, 0.024, 205, 2e-5, 0.06
+    m = (h * p / (k * a)) ** 0.5
+    rise = 10 / ((h * p * k * a) ** 0.5 * math.tanh(m * length))
+    assert hot - 25 == pytest.approx(rise, rel=0.02) and cold - 25 == pytest.approx(rise / math.cosh(m * length), rel=0.02)
+
+
+@pytest.mark.skipif(not shutil.which("cc"), reason="no C compiler")
+def test_a_program_in_c(tmp_path):
+    plugins.switch("program", True)
+    subprocess.run(["cc", str(PROGRAM / "demo" / "lag.c"), "-o", str(tmp_path / "lag"), "-lm"], check=True)
+    session = run_of(program(tmp_path, "lag", "x", "y"))
+    assert session.rows[-1][1 + session.names.index("out.y")] == pytest.approx(10 * (1 - math.exp(-session.rows[-1][0] / 0.5)), rel=1e-9)
+
+
+@pytest.mark.parametrize("code, says", [
+    ("raise SystemExit('no licence')", "no licence"), ("input(); print('hello', flush=True)", 'answered "hello"'), ("input(); print('1 2', flush=True)", "1 numbers are expected"),
+    ("input(); print('nan', flush=True); input(); print('nan', flush=True); input()", "temperature is nan"), ("import time; time.sleep(30)", "no answer"), (None, "does not start"), ("", "no command")])
+def test_a_program_that_goes_wrong_is_named_and_ended(tmp_path, code, says):
+    plugins.switch("program", True)
+    plugins.save_settings("program", {"patience": 1})
+    (tmp_path / "bad.py").write_text(code or "")
+    session = ended(program(tmp_path, "" if code == "" else "not_there_at_all" if code is None else f'"{sys.executable}" bad.py'))
+    assert session.status == "error" and says in session.error, session.error
+    left = subprocess.run(["pgrep", "-f", f"{sys.executable} bad.py"], capture_output=True, text=True).stdout.split()
+    assert [p for p in left if os.path.realpath(f"/proc/{p}/cwd") == str(tmp_path)] == []
+
+
+ENGINE = """from embeddyn.mechatronics.adapters.engine import Engine
+import os
+import shutil
+class Count(Engine):
+    outputs = ("steps", "process")
+    own_process = OWN
+    @classmethod
+    def port_names(cls, settings):
+        return (), (*cls.outputs, *(cls.folder / settings.get("file", "")).read_text().split())      # pins from a file of the project
+    def __init__(self, file: str = ""):
+        self.n = 0
+    def start(self, values):
+        if (self.folder / "fail").exists(): raise ValueError("no start")
+    def step(self, now, until, values):
+        self.n += 1
+        return {"steps": self.n, "process": os.getpid(), "more": until}
+    def stop(self):
+        with open(self.folder / "stopped", "a") as f: f.write("x")
+    def save(self): return self.n
+    def load(self, value): self.n = value
+"""
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_simulator_with_pins_from_a_file_in_its_own_process(tmp_path, own):
+    from embeddyn.mechatronics.factory import build_adapters
+    from embeddyn.mechatronics.gui.document import graph_from_raw, project_from_graph
+    from embeddyn.mechatronics.integration import validate_integrations
+    folder = write(tmp_path / "counter", "def setup(plugin): plugin.backend('count:Count', 'Counter')\n", count=ENGINE.replace("OWN", str(own)))
+    plugins.add(folder)
+    assert not plugins.switch("counter", True).problem
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "pins.txt").write_text("more")
+    outputs = {"steps": "o.steps", "process": "o.process", "more": "o.more"}
+    graph = graph_from_raw({"name": "p", "duration_seconds": 0.5, "step_seconds": 0.1, "signals": {s: {"domain": "thermal"} for s in outputs.values()}, "instances": {
+        "it": {"domain": "thermal", "model": "embeddyn_plugin_counter.count:Count", "options": {"backend": "python", "parameters": {"file": "pins.txt"}, "outputs": outputs}}}}, home)
+    assert [p["name"] for p in graph["nodes"][0]["ports"]] == ["steps", "process", "more"]
+    assert validate_integrations(project_from_graph(graph))["valid"]
+    session = run_of(graph)
+    last = dict(zip(session.names, session.rows[-1][1:]))
+    assert last["o.steps"] >= 5 and (last["o.process"] == os.getpid()) is not own and (home / "stopped").read_text() == "x"
+    for isolate in (False, True):                          # a checkpoint goes on where it was, also in another process
+        one = build_adapters(project_from_graph(graph), isolate=isolate)["it"]
+        assert one.capabilities()["checkpoint"]
+        one.start({})
+        one.step(0.1, 0.1, {})
+        kept = one.checkpoint()
+        one.step(0.2, 0.1, {})
+        one.restore(kept)
+        assert one.step(0.2, 0.1, {}).outputs["o.steps"] == 2
+        one.stop()
+    (home / "fail").write_text("")
+    session = ended(graph)
+    assert session.status == "error" and "no start" in session.error
+
+
+def test_pins_follow_the_settings():
+    from embeddyn.mechatronics.adapters.engine import pins
+    plugins.switch("program", True)
+    model = "embeddyn_plugin_program.engine:Program"
+    assert pins(model, {}, Path(".")) == {"inputs": {"power": "W"}, "outputs": {"temperature": "degC"}}
+    assert pins(model, {"takes": "a, b [V]", "gives": "c [1/min]"}, Path(".")) == {"inputs": {"a": "", "b": "V"}, "outputs": {"c": "1/min"}}
+    assert pins("embeddyn.mechatronics.plants:ThermalRC", {}, Path(".")) is None
+    with pytest.raises(ValueError, match="there twice"):
+        pins(model, {"gives": "a, a"}, Path("."))
+
+
+def test_the_simulator_of_the_guide(tmp_path):
+    text = (Path(__file__).parents[2] / "docs" / "guides" / "plugins.md").read_text()
+    code = next(block for block in text.split("```python\n")[1:] if "class Solver" in block).split("```")[0]
+    (tmp_path / "solver.py").write_text(code)
+    from embeddyn.mechatronics.gui.document import graph_from_raw
+    session = run_of(graph_from_raw({"name": "p", "duration_seconds": 1.0, "step_seconds": 0.1, "signals": {"p": {"domain": "electrical", "initial": 50.0}, "t": {"domain": "thermal"}},
+        "instances": {"it": {"domain": "thermal", "model": "solver.py:Solver", "options": {"backend": "python", "inputs": {"power": "p"}, "outputs": {"temperature": "t"}}}}}, tmp_path))
+    assert session.rows[-1][1 + session.names.index("t")] == pytest.approx(25 + session.rows[-1][0], abs=0.11)
+
+
+def test_check_of_a_simulator(tmp_path):
+    wrong = plugins.check(write(tmp_path / "half", "def setup(plugin): plugin.backend('x:Half', 'Half')\n", x="class Half:\n    pass\n"))
+    assert len(wrong) == 1 and "Engine" in wrong[0]
+    assert plugins.check(PROGRAM) == []

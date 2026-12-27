@@ -134,7 +134,8 @@ def _build_instance(project: MechatronicProject, cfg: SimulatorConfig, mock: boo
     if mock and core:
         backend = "mock"
     if backend == "python":
-        return PythonModelAdapter(**python_model_kwargs(project, cfg))
+        from .adapters.engine import python_adapter
+        return python_adapter(timeout=float(options.get("worker_timeout", 30.0)), **python_model_kwargs(project, cfg))
     if backend == "fmu":
         from .adapters.fmu import FmuAdapter
         return FmuAdapter(**fmu_kwargs(project, cfg))
@@ -233,7 +234,9 @@ def use_private_endpoints(project: MechatronicProject) -> None:
 
 def worker_spec(project: MechatronicProject, cfg, adapter):
     """How to build `adapter` again in another process or on another machine: module, class and keyword arguments."""
-    from .runtime import AdapterWorkerSpec
+    from .runtime import AdapterWorkerSpec, ProcessAdapterProxy
+    if isinstance(adapter, ProcessAdapterProxy):           # an engine that runs in a process of its own anyway
+        return adapter.spec
     kwargs = {}
     if isinstance(adapter, (LTspiceAdapter, NgspiceAdapter)):
         kwargs = {"netlist": adapter.netlist, "executable": adapter.executable,

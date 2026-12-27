@@ -1,0 +1,9 @@
+id: program
+name: Program
+version: "1.0"
+description: Your own simulation program, in any language, as a part of a project. It reads and writes lines of numbers.
+author: embeddyn
+api: 1
+code: plugin.py
+settings:
+  - {key: patience, title: Longest wait (s), kind: number, default: 20.0, hint: How long a program may take for one answer before the run is stopped}
