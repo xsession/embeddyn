@@ -115,6 +115,7 @@ class LabState:
         self.hdl: Any = None                         # the OpenHDL Designer process (HDL workspace)
         self.harness: Any = None                     # the RouteCore process (Harness workspace)
         self.rffield: Any = None                     # antenna studies run for the RF workspace (rffield.py)
+        self._assistant: Any = None                  # the AI assistant's conversation (embeddyn/agents/assistant.py)
         self.tube: Any = None                        # the anode study of a scan (fieldlink.py)
         self.mechanical: Any = None                  # SolidCraft: designs, CLI and window (Mechanical workspace)
         self.uidesign: Any = None                    # the UI designer process (UI workspace)
@@ -274,6 +275,13 @@ class LabState:
             session.history = self.history
         return session.start()
 
+    def assistant(self) -> Any:
+        from ...agents.assistant import Assistant
+        with self.lock:
+            if self._assistant is None:
+                self._assistant = Assistant(self.history, self.new_session, lambda: any(not s.finished for s in list(self.sessions.values())))
+            return self._assistant
+
     def runs(self) -> dict[str, Any]:
         for session in list(self.sessions.values()):     # one that has just ended is still being written
             if session.finished:
@@ -285,6 +293,11 @@ class LabState:
         provision.cancel()                               # a build that runs must not outlive the Lab
         if self.instance is not None:
             self.instance.close()
+        if self._assistant is not None:                  # before its run and its model end
+            self._assistant.stop()
+            from ...agents import llama
+            llama.download.cancel()
+            llama.server.stop()
         for session in self.sessions.values():
             session.stop()
         for session in self.sessions.values():
@@ -2052,6 +2065,56 @@ def make_handler(state: LabState):
                                  speed=float(body.get("speed") or 1.0), duration=body.get("duration"), measure=body.get("measure") or False)
             state.new_session(session)
             return session.info()
+
+        def _post_ai(self, body: dict[str, Any]) -> dict[str, Any]:
+            """The AI assistant (embeddyn/agents): its conversation, its settings, and the model that embeddyn runs itself."""
+            from ...agents import llama, llm
+            do, assistant = str(body.get("do") or ""), state.assistant()
+            if do == "poll":
+                return assistant.poll(int(body.get("since") or 0), int(body.get("graph_since") or 0))
+            if do == "ask":
+                return assistant.ask(str(body.get("text") or ""), body.get("graph"))
+            if do == "stop":
+                assistant.stop()
+                return {"stopped": True}
+            if do == "clear":
+                return assistant.clear()
+            if do == "settings":
+                return llm.shown()
+            if do == "nearby":
+                return {"servers": llm.nearby()}
+            if do == "save":
+                return llm.save(dict(body.get("values") or {}))
+            use = {**llm.stored(), **{k: v for k, v in dict(body.get("values") or {}).items() if k in ("provider", "net_url", "ollama_url", "models_dir")}}
+            try:
+                if do == "models":                       # the key goes only to the address it was saved for
+                    for key in ("net_url", "ollama_url"):
+                        use[key] = llm.address(str(use[key]), "the server's address")
+                    if use["net_url"] != llm.stored()["net_url"]:
+                        use.pop("net_key", None)
+                    return {"models": llm.models(use)}
+                if do == "test":
+                    if use["provider"] == "llamacpp":
+                        llama.server.ensure(use)
+                    return llm.test(use)
+                if do == "llama-start":
+                    llama.server.ensure(use)
+            except llm.ModelError as error:
+                raise ValueError(str(error)) from error
+            if do == "llama-stop":
+                llama.server.stop()
+            elif do == "llama-builds":
+                return {k: v for k, v in llama.builds().items() if k != "runtimes"}
+            elif do == "llama-get-engine":
+                llama.get_engine(use, str(body.get("name") or ""))
+            elif do == "llama-get-model":
+                llama.get_model(use, str(body.get("url") or ""))
+            elif do == "llama-cancel":
+                llama.download.cancel()
+            elif do not in ("llama", "llama-start"):
+                raise ValueError(f"unknown action {do!r}")
+            return {"server": llama.server.status(), "log": list(llama.server.log)[-80:], "download": llama.download.status(), "engines": llama.engines(use),
+                    "binary": llama.binary(use), "models": llama.model_files(use), "models_dir": str(llama.models_dir(use)), "presets": llama.PRESETS}
 
         def _post_performance(self, body: dict[str, Any]) -> dict[str, Any]:
             return state.performance.do(str(body.get("source") or ""), str(body.get("do") or ""), body)

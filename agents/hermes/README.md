@@ -1,5 +1,8 @@
 # Hermes Agent kit: full MCU emulation
 
+> Building and running embeddyn *projects* (motors, controllers, boards) is a kit of its own, the `embeddyn-lab` server with seven skills:
+> `python -m embeddyn.agents.lab --install hermes`. See `docs/guides/agent-kit-lab.md`.
+
 Skills and an MCP server that let an agent, running a 27B-class open model in
 [Hermes Agent](https://hermes-agent.nousresearch.com/docs), repeat the workflow that brought the
 dsPIC30F5011 into Renode:

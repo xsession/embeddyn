@@ -172,6 +172,7 @@ nav:
           - FPGA loader: lab/loader.md
           - Bench: lab/bench.md
           - SDR: lab/sdr.md
+      - AI assistant: lab/assistant.md
       - Settings: lab/settings.md
   - Machines:
       - machines/index.md
@@ -212,6 +213,7 @@ nav:
           - Run many simulations in parallel: guides/parallel-runs.md
           - One system across servers and GPUs: guides/cluster.md
           - 'Agent kit: full MCU emulation with Hermes': guides/agent-kit-mcu-emulation.md
+          - "The Lab's tools for agents": guides/agent-kit-lab.md
           - Rebuild these docs and figures: guides/docs.md
   - How it works:
       - theory/index.md

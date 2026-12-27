@@ -15,6 +15,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Senses** | camera, ToF camera, lidar, microphone | [A camera, a lidar, a microphone](builder.md#a-camera-a-lidar-a-microphone) |
 | **Loads for field studies** | a run as the loads of a heat or flow study; a CT scan and its anode, there and back; the printer's fan from an air flow study | [Guide](../guides/mechanical-multiphysics.md#loads-from-a-run) |
 | **Performance** tab | which code runs, how often, and when | [Performance](performance.md) |
+| **AI assistant** | explains, wires and runs the open project, with a model on this computer | [AI assistant](assistant.md) |
 | **SDR** tab | the radio spectrum with a HackRF One | [SDR](sdr.md) |
 
 ## Machines at work

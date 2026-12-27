@@ -74,6 +74,8 @@ Start with `/mcu-emulation-workflow`, then load the skill of the current phase. 
 session, and end each session with a written status. Details and model advice are in
 `agents/hermes/README.md`.
 
+To build and run *projects* with an agent, use the other kit: [the Lab's tools for agents](agent-kit-lab.md).
+
 ## Tests
 
 `tests/agents/test_mcu_emu.py` covers:

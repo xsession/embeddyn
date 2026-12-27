@@ -700,6 +700,21 @@ name to see which). **Save settings** sets them for the running Lab, so the next
 tool or service already running keeps what it had. A variable set before the Lab started wins over the file, and the
 page shows it as set by the environment.
 
+## AI assistant
+
+**AI** in the toolbar (Alt+A) opens a panel in which a language model works on the open project; see [AI assistant](../lab/assistant.md).
+
+- **Code:** `embeddyn/agents/workbench.py` (the tools), `assistant.py` (the conversation), `llm.py` (the providers and their settings),
+  `llama.py` (llama.cpp run by the Lab), `gui/static/ai.js` (the panel and the settings card).
+- **API:** `POST /api/ai` with `do`: `ask` (`text`, `graph`), `poll` (`since`, `graph_since`), `stop`, `clear`, `settings`, `save`, `test`,
+  `models`, `nearby`, `llama`, `llama-start`, `llama-stop`, `llama-builds`, `llama-get-engine`, `llama-get-model`, `llama-cancel`.
+- **Settings:** `ai.json` in the Lab's data folder, readable by its owner only. `ANTHROPIC_API_KEY` is used if no Claude key is saved.
+- **Files of the Lab's own llama.cpp:** `models/` in the data folder unless another folder is set; downloaded builds are in `llama.cpp/` in it.
+- **Limits:** 40 steps for a question (setting), 9,000 characters for one tool result, the same call at most twice without a change. When the
+  conversation reaches 72 % of the context, old tool results are dropped first, then whole old questions.
+
+The same tools are an MCP server for other agents: [the Lab's tools for agents](../guides/agent-kit-lab.md).
+
 ## Renode emulations of your own
 
 **＋ Add component…**, **Emulation** (above the parts list) makes a schematic component out of a Renode emulation. You choose:

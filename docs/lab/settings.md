@@ -38,9 +38,10 @@ Tell the Lab where to save things, how new projects start, how runs start, and w
 | **Running** | real time, speed and mock hardware as the toolbar starts, and whether the workspace services start with the Lab |
 | **Tools** | the paths of Renode, OpenOCD, GDB, Arm GCC, Node.js, ngspice and Webots |
 | **Save settings** | writes the file and applies it to the running Lab |
+| **AI assistant** | which model answers in the [assistant](assistant.md): a local server, llama.cpp run by the Lab, Ollama or Claude |
 | **Studio data** | the health of the local store |
 | **Toolchain** | how the engines of the Emulation workspace are found (`PATH`, or their environment variables) |
-| **Local only** | what stays on this computer: the Lab binds to 127.0.0.1 and makes no external requests |
+| **Local only** | what stays on this computer: the Lab binds to 127.0.0.1; the AI assistant asks only the model chosen for it |
 | **Downloads** | **Renode component models (.zip)** and **Component catalog (.csv)** |
 | **Keyboard** | the shortcuts: Alt+1 … Alt+9 and Alt+0 switch workspace, F5 runs, Ctrl+S saves |
 

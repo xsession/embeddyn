@@ -40,6 +40,7 @@ include = ["embeddyn*", "vsd*"]
 [tool.setuptools.package-data]
 embeddyn = [
     "templates/*",
+    "agents/skills/embeddyn-lab/*/*.md",
     "spec_mods/*.json",
     "local/static/*",
     "local/assets/*",

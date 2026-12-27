@@ -29,6 +29,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | make a part of my own for the schematic, or a whole machine | [Builder](builder.md) | Alt+7 |
 | assign the pins of a microcontroller and export a firmware project | [Pins](pins.md) | Alt+8 |
 | read the logs of a session and find why it crashed | [Logs](logs.md) | Alt+9 |
+| ask about the project, or let a model build and test | [AI assistant](assistant.md) | Alt+A |
 | set folders, tools and defaults | [Settings](settings.md) | Alt+0 |
 | design the logic inside an FPGA | [HDL](hdl.md) | |
 | draw the wiring harness between the boards | [Harness](harness.md) | |

@@ -55,6 +55,7 @@
   </div>
   <div class="group right">
     <button id="btn-search" title="Search functions, workspaces and the documentation (Ctrl+K)"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg> Search <kbd>Ctrl K</kbd></button>
+    <button id="btn-ai" title="AI assistant: ask about the project, or let it build and test (Alt+A)">AI</button>
     <div class="dropdown" id="help-picker">
       <button id="btn-help" aria-expanded="false" aria-haspopup="menu" aria-controls="help-menu" title="Documentation, help for the open workspace (F1), shortcuts">Help ▾</button>
       <div class="menu" id="help-menu" role="menu"></div>
@@ -1248,6 +1249,7 @@
 <div class="workspace ws-studio" id="ws-settings" aria-label="Settings">
     <section id="settings" class="panel-view active split-view">
       <div class="ws-card ls-card" id="labSettings"><h2>Lab settings</h2><p class="note">Loading…</p></div>
+      <div class="ws-card ls-card" id="aiSettings"></div>
       <div class="ws-card">
         <h2>Studio data</h2>
         <div id="healthDetails"></div>
@@ -1260,7 +1262,7 @@
         <h2>Local only</h2>
         <ul class="note">
           <li>The Lab binds to 127.0.0.1 and refuses cross-origin requests.</li>
-          <li>No CDN, cloud database, analytics or external requests.</li>
+          <li>No CDN, cloud database or analytics. The AI assistant asks only the model chosen for it.</li>
           <li>Assets are deduplicated by SHA-256 and referenced from SQLite in the Studio data folder.</li>
           <li>Firmware analysis, RF analysis and plots run on this computer.</li>
         </ul>
@@ -1319,5 +1321,6 @@
 <script type="module" src="/performance.js"></script>
 <script type="module" src="/rfdesign.js"></script>
 <script type="module" src="/panels.js"></script>
+<script type="module" src="/ai.js"></script>
 </body>
 </html>

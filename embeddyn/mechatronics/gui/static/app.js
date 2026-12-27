@@ -283,6 +283,21 @@ async function run(options) {
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
 }
 
+/** Show a run that the Lab's assistant started (ai.js) like one that was started here. */
+on('follow-run', async (session) => {
+  if (secondary) return;
+  emit('stop-replay');
+  try {
+    const info = await api(`session?session=${session}`);
+    data.reset(info.names || [], info.units || {});
+    loggedLines = 0;
+    setStatus(info);
+    emit('run-started');
+    log(`run ${session} started by the assistant`);
+    openStream(session);
+  } catch (error) { log(error.message, 'warn'); }
+});
+
 function openStream(session) {
   if (stream) stream.close();
   stream = new EventSource(`/api/stream?session=${session}&from=0`);
