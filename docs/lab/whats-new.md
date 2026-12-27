@@ -6,6 +6,12 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 |---|---|---|
 | **Machines** | a walking robot cat, a 3-D printer and a laser cutter, on video | [Machines](../machines/index.md) |
 | **Machine from CAD** | a printer or a laser cutter from its STEP file and settings, with every microcontroller and FPGA in it | [Import your own machine](../machines/import.md) |
+| **Haptic panel** | 64 electroosmotic pumps that firmware shapes into keys and waves | [The haptic panel](../machines/haptic-panel/index.md) |
+| **Small CNC** | an open-source router whose firmware mills a plate from a block | [The small CNC](../machines/small-cnc/index.md) |
+| **3, 4 and 5 axes** | one part milled in seven, two and one clampings, by real firmware | [One part on three mills](../machines/mills/index.md) |
+| **Heat, coolant, chips** | what a cut does to part and tool, from foam to titanium, where chips clog, and G-code fitted to it | [Heat, coolant and chips](../machines/mills/index.md#heat-coolant-and-chips) |
+| **Gears, ropes, springs** | complex mechanics, with the force and torque in every part of it | [Gears and forces](builder.md#gears-ropes-springs) |
+| **Flow solver, checked** | SolidCraft against published numbers | [Guide](../guides/mechanical-multiphysics.md#how-good-is-the-flow-solver) |
 | **Add component** | one window for every part, with an editor for each kind | [Builder](builder.md) |
 | **System editor** | many parts as one machine, repeated and wired by patterns | [Build a whole machine](builder.md#build-a-whole-machine) |
 | **Mechanism editor** | links, joints, drives and contact with the floor | [The mechanism editor](builder.md#the-mechanism-editor) |
@@ -46,7 +52,7 @@ A leg is a system of joints, a robot a system of legs. Write the leg once and sa
 
 ![The system editor with the humanoid robot](../images/lab-system-editor.png)
 
-- **Starts:** humanoid robot, three robot cats, CT scanner twin, 3-D printer, laser cutter, robot arm with firmware, and an empty one.
+- **Starts:** humanoid robot, three robot cats, CT scanner twin, 3-D printer, laser cutter, four CNC mills, a crane, an excavator arm, robot arm with firmware, and an empty one.
 - **⌂ Whole machine** in the status bar is the tree of all its parts. A click on a subsystem shows only that one: in the schematic, the 3-D
   view, the instruments, the design rule check, **Metrics** and **Runs**.
 - **Twin monitor** compares a measured signal with the model and raises an alarm when they part.
@@ -58,6 +64,10 @@ A leg is a system of joints, a robot a system of legs. Write the leg once and sa
 The **mechanism editor** makes what moves under load: MuJoCo works out weight, drives, contact and friction. **What it makes** gives a
 machine a nozzle or a laser beam. The **3-D body editor** makes what only has to be seen: shapes held by constraints, moved by signals. It also
 reads assemblies from STEP, part by part.
+
+Links can be held together by gears, racks, belts, screws, ropes, rods and springs. Arrows and a table show **what each of them bears**, live.
+
+![A crane at work: the force at every tooth and bearing, and the greatest of each](../images/lab-forces.png)
 
 ![The 3-D body editor with a robot arm of two links](../images/lab-body-editor.png)
 

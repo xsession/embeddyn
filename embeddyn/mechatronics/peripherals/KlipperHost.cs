@@ -124,6 +124,12 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 info.ArgumentList.Add(word);
             }
+            foreach(var board in Boards)
+            {
+                info.ArgumentList.Add("--board");
+                info.ArgumentList.Add(board.Key + "=" + board.Value);
+            }
+            Boards.Clear();
             process = Process.Start(info);
             // the first time it compiles its C code: the simulation begins when it is there
             for(var waited = 0; waited < 1200 && !console.Connected && !process.HasExited; waited++)
@@ -263,7 +269,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         }
 
         // One connection on this computer, served by two threads of its own.
-        private sealed class Link : IDisposable
+        internal sealed class Link : IDisposable
         {
             public Link()
             {
@@ -365,6 +371,77 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private readonly StringBuilder heard = new StringBuilder();
         private readonly ConcurrentQueue<byte> outgoing = new ConcurrentQueue<byte>();
 
-        private const ulong Period = 100;
+        // The other microcontrollers of the printer, each on a machine of its own: name and port. They open before the host starts.
+        internal static readonly ConcurrentDictionary<string, int> Boards = new ConcurrentDictionary<string, int>();
+        internal const ulong Period = 100;
+    }
+
+    // Another microcontroller with Klipper, such as the one on a tool head: its serial line to the host that KlipperHost starts.
+    //
+    //   line: Miscellaneous.KlipperBoard @ sysbus 0x5F300000
+    //       uart: usart2
+    //   line Open "toolhead"        (in the monitor, before "klippy Start"; the host's serial port is then a path that ends in /toolhead)
+    public sealed class KlipperBoard : IDoubleWordPeripheral, IKnownSize, IDisposable
+    {
+        public KlipperBoard(IMachine machine, IUART uart)
+        {
+            this.uart = uart;
+            uart.CharReceived += b => { if(outgoing.Count < 65536) { outgoing.Enqueue(b); } };
+            tick = new LimitTimer(machine.ClockSource, 1000000, this, "tick", KlipperHost.Period, enabled: false, eventEnabled: true, autoUpdate: true);
+            tick.LimitReached += Tick;
+        }
+
+        public long Size => 0x100;
+
+        public void Open(string name)
+        {
+            Dispose();
+            link = new KlipperHost.Link();
+            KlipperHost.Boards[name] = link.Port;
+            tick.Enabled = true;
+        }
+
+        public uint ReadDoubleWord(long offset)
+        {
+            return offset == 0 && link != null && link.Connected ? 1u : 0;
+        }
+
+        public void WriteDoubleWord(long offset, uint value)
+        {
+        }
+
+        public void Reset()
+        {
+        }
+
+        public void Dispose()
+        {
+            tick.Enabled = false;
+            link?.Dispose();
+            link = null;
+        }
+
+        private void Tick()
+        {
+            var line = link;
+            if(line == null)
+            {
+                return;
+            }
+            for(var i = 0; i < 3 && line.In.TryDequeue(out var b); i++)
+            {
+                uart.WriteChar(b);
+            }
+            while(outgoing.TryDequeue(out var b))
+            {
+                line.Out.Enqueue(b);
+            }
+            line.Wake();
+        }
+
+        private KlipperHost.Link link;
+        private readonly IUART uart;
+        private readonly LimitTimer tick;
+        private readonly ConcurrentQueue<byte> outgoing = new ConcurrentQueue<byte>();
     }
 }

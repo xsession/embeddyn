@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Logging;
@@ -326,11 +327,24 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             Read();
         }
 
+        // the same from a text: the variable "job" of an emulation comes in quotes
+        public void Load(string path)
+        {
+            file = path.TrimStart('@');
+            if(!File.Exists(file))
+            {
+                throw new Antmicro.Renode.Exceptions.RecoverableException($"There is no program {file}");
+            }
+            Read();
+        }
+
         public long Size => 0x100;
 
         public void Reset()
         {
-            next = done = errors = 0;
+            next = done = errors = tool = 0;
+            clamping = 1;
+            asked = "";
             state = 0;
             heard.Clear();
         }
@@ -343,6 +357,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             case 0x8: return (uint)errors;
             case 0xC: return (uint)state;
             case 0x10: return (uint)lines.Count;
+            case 0x14: return (uint)tool;
+            case 0x18: return (uint)clamping;
             default: return state == 1 ? 1u : 0;
             }
         }
@@ -362,7 +378,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             if(on)
             {
                 Read();
-                next = done = errors = 0;
+                next = done = errors = tool = 0;
+                clamping = 1;
+                asked = "";
                 state = 1;
                 // the controller may still be starting: its greeting comes first
                 machine.ScheduleAction(TimeInterval.FromMilliseconds(greeted ? 1u : 400u), _ => Send(), "g-code");
@@ -400,11 +418,42 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 state = 2;
                 return;
             }
-            foreach(var b in Encoding.ASCII.GetBytes(lines[next] + "\n"))
+            var stop = Regex.Match(lines[next], @"^M0\s*\((tool|clamping)\s+(\d+)\)$", RegexOptions.IgnoreCase);
+            foreach(var b in Encoding.ASCII.GetBytes((stop.Success ? "M0" : lines[next]) + "\n"))
             {
                 uart.WriteChar(b);
             }
             next++;
+            if(stop.Success)
+            {
+                asked = stop.Groups[1].Value.ToLowerInvariant();
+                wish = int.Parse(stop.Groups[2].Value);
+                machine.ScheduleAction(TimeInterval.FromMilliseconds(50), _ => Look(), "operator");
+            }
+        }
+
+        // the program waits for the operator, who first looks whether the machine stands still
+        private void Look()
+        {
+            if(state == 1 && asked.Length > 0)
+            {
+                uart.WriteChar((byte)'?');
+                machine.ScheduleAction(TimeInterval.FromMilliseconds(50), _ => Look(), "operator");
+            }
+        }
+
+        private void Change()
+        {
+            if(asked == "tool")
+            {
+                tool = wish;
+            }
+            else
+            {
+                clamping = wish;
+            }
+            asked = "";
+            machine.ScheduleAction(TimeInterval.FromMilliseconds(200), _ => uart.WriteChar((byte)'~'), "operator");
         }
 
         private void Hear(byte value)
@@ -422,6 +471,11 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             if(line.StartsWith("GrblHAL", StringComparison.OrdinalIgnoreCase))
             {
                 greeted = true;
+            }
+            if(asked.Length > 0 && !changing && line.StartsWith("<Hold:0", StringComparison.Ordinal))
+            {
+                changing = true;                       // the axes trail what they are told a little: they come to rest first
+                machine.ScheduleAction(TimeInterval.FromMilliseconds(200), _ => { Change(); changing = false; }, "operator");
             }
             var failed = line.StartsWith("error", StringComparison.Ordinal);
             if(state != 1 || next == done || !(line == "ok" || failed))
@@ -442,7 +496,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private string file;
         private readonly StringBuilder heard = new StringBuilder();
         private List<string> lines = new List<string>();
-        private int next, done, errors, state;
-        private bool wanted, greeted;
+        private string asked = "";
+        private int next, done, errors, state, tool, clamping = 1, wish;
+        private bool wanted, greeted, changing;
     }
 }

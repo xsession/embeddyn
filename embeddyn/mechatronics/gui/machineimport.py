@@ -27,6 +27,7 @@ from typing import Any, Callable
 
 import numpy as np
 
+from .. import works
 from ..devboards import EXAMPLES
 from . import machinecad, machinefirmware, machineprograms, openmachines
 from .builder import BuilderError
@@ -149,7 +150,14 @@ def machine_axes(draft: dict[str, Any], bodies: list[machinecad.Body]) -> dict[s
             joints[axis] = {"link": best["name"], "way": way if best["name"] in chain else -way, "tool": best["name"] in chain}
     carried = [q["link"] for q in joints.values() if not q["tool"]]
     table = max(carried, key=lambda n: len(_above(draft, n)), default="frame")
-    return {"tool": tool, "table": table, "tip": tip["at"] if tip else None, "kind": tip["kind"] if tip else "", "top": machinecad.table_top(bodies, draft, table) if table != "frame" else None, "joints": joints}
+    return {"tool": tool, "table": table, "tip": tip["at"] if tip else None, "kind": tip["kind"] if tip else "", "top": machinecad.table_top(bodies, draft, table) if table != "frame" else None,
+            "bed": _bed(bodies, draft, tip["at"]) if tip and table == "frame" else None, "joints": joints}
+
+
+def _bed(bodies: list[machinecad.Body], draft: dict[str, Any], tip: list[float]) -> float | None:
+    """How high the bed is on a machine whose table stands still: the upper side of the large plate below the tool."""
+    top = machinecad.table_top(bodies, draft, "frame")
+    return top["high"][1] if top and all(top["low"][k] < tip[k] < top["high"][k] for k in (0, 2)) and top["high"][1] < tip[1] else None
 
 
 def _fitted(draft: dict[str, Any], axes: dict[str, Any], settings: dict[str, Any], flip: list[str], notes: list[str], told: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
@@ -238,8 +246,8 @@ def mechanics(name: str, ref: str, draft: dict[str, Any], axes: dict[str, Any], 
                            "links": links, "leads": [], "ties": [], "test": {"inputs": inputs, "duration": 1.5}}
     doc["leads"] = cables(draft, doc, notes)
     if settings and axes["tip"] and "x" in fitted and "y" in fitted:
-        doc["works"] = _works(draft, doc, axes, fitted, settings)
-        inputs.update({"plate_power": 20} if settings["kind"] == "grbl" and doc["works"] else {})
+        doc["works"] = _works(draft, doc, axes, fitted, settings, notes)
+        inputs.update({f"plate_{works.PINS[doc['works'][0]['kind']][0]}": 20} if settings["kind"] == "grbl" and doc["works"] else {})
     return doc
 
 
@@ -252,12 +260,23 @@ def _spot(draft: dict[str, Any], axes: dict[str, Any], fitted: dict[str, dict[st
     return tip
 
 
-def _works(draft: dict[str, Any], doc: dict[str, Any], axes: dict[str, Any], fitted: dict[str, dict[str, Any]], settings: dict[str, Any]) -> list[dict[str, Any]]:
+def _works(draft: dict[str, Any], doc: dict[str, Any], axes: dict[str, Any], fitted: dict[str, dict[str, Any]], settings: dict[str, Any], notes: list[str]) -> list[dict[str, Any]]:
     tip = [round(float(v), 2) for v in np.array(axes["tip"]) - _place(draft, axes["tool"])]
     wide, deep = fitted["x"]["high"], fitted["y"]["high"]
     if settings["kind"] == "grbl":
-        if axes["kind"] == "spindle" or not settings["laser"]:
-            return []
+        if not settings["laser"]:
+            if not machinefirmware.mills(settings) or "z" not in fitted:
+                return []
+            b = machinefirmware.block_of(settings)
+            corners = np.array([_spot(draft, axes, fitted, x=x, y=y) for x in (b["x"], b["x"] + b["wide"]) for y in (b["y"], b["y"] + b["deep"])])
+            at = [round(float(v), 2) for v in (corners[:, 0].min(), corners[0][1], corners[:, 2].min())]
+            doc["links"].append({"name": "block", "parent": axes["table"], "touches": "nothing", "at": at,
+                                 "parts": [{"shape": "box", "size": [round(b["wide"], 1), round(b["thick"], 2), round(b["deep"], 1)], "at": [round(b["wide"] / 2, 1), round(b["thick"] / 2, 2), round(b["deep"] / 2, 1)], "turn": [0, 0, 0], "mass": 0.1, "color": "#c9a878"}]})
+            gap = at[1] - axes["bed"] if axes.get("bed") is not None else 0.0
+            if 0.5 < gap < 0.6 * settings["axes"]["z"]["high"]:      # the CAD's tool is short: a board brings the block up to it
+                doc["links"][-1]["parts"].append({"shape": "box", "size": [round(1.3 * b["wide"], 1), round(gap, 2), round(1.3 * b["deep"], 1)], "at": [round(b["wide"] / 2, 1), round(-gap / 2, 2), round(b["deep"] / 2, 1)], "turn": [0, 0, 0], "mass": 0.2, "color": "#8b9199"})
+                notes.append(f"With z at its lowest the tool of the CAD ends {gap:.0f} mm above the bed: a board of that thickness lies below the block.")
+            return [{"name": "plate", "kind": "mill", "tool": axes["tool"], "tip": tip, "table": "block", "at": [0, 0, 0], "wide": round(b["wide"], 1), "deep": round(b["deep"], 1), "thick": round(b["thick"], 2), "spot": b["tool"], "need": 0.05, "rate": 5}]
         wide, deep = min(wide, 300.0), min(deep, 200.0)
     corners = np.array([_spot(draft, axes, fitted, x=x, y=y) for x in (0.0, wide) for y in (0.0, deep)])
     corner = [round(float(corners[:, 0].min()), 2), round(float(corners[0][1]), 2), round(float(corners[:, 2].min()), 2)]
@@ -272,7 +291,7 @@ def _works(draft: dict[str, Any], doc: dict[str, Any], axes: dict[str, Any], fit
 # what a cable to a device is: (wire, cores) on a machine of up to half a metre, on a larger one
 LEADS = {"motor": (("silicone-26", 4), ("sheathed-05", 4)), "heater": (("silicone-18", 2), ("sheathed-1", 2)), "hotend": (("silicone-24", 4), ("silicone-24", 4)), "fan": (("silicone-26", 2), ("sheathed-025", 2)),
          "switch": (("silicone-26", 3), ("sheathed-025", 3)), "sensor": (("silicone-26", 2), ("sheathed-025", 2)), "driver": (("silicone-26", 4), ("sheathed-05", 4)), "supply": (("silicone-18", 2), ("sheathed-1", 2)), "laser_supply": (("silicone-26", 3), ("sheathed-025", 3)),
-         "display": (("silicone-26", 4), ("sheathed-025", 4)), "computer": (("silicone-26", 4), ("sheathed-025", 4)), "stop": (("sheathed-15", 2), ("sheathed-15", 2)), "spindle": (("sheathed-15", 4), ("sheathed-15", 4)), "mains": (("sheathed-1", 3), ("sheathed-15", 3))}
+         "display": (("silicone-26", 4), ("sheathed-025", 4)), "computer": (("silicone-26", 4), ("sheathed-025", 4)), "stop": (("sheathed-15", 2), ("sheathed-15", 2)), "spindle": (("sheathed-1", 4), ("sheathed-1", 4)), "mains": (("sheathed-1", 3), ("sheathed-15", 3))}
 
 
 def cables(draft: dict[str, Any], doc: dict[str, Any], notes: list[str]) -> list[dict[str, Any]]:
@@ -351,8 +370,9 @@ def _v(*rows: tuple[str, Any, str]) -> list[dict[str, Any]]:
     return [{"name": n, "value": v, "unit": u} for n, v, u in rows]
 
 
-def _ready(kind: str) -> bool:
-    return (EXAMPLES / "firmware" / ("klipper-f407.elf" if kind == "klipper" else "grblhal-f446.elf")).is_file()
+def _program(settings: dict[str, Any]) -> Path:
+    """What the controller runs. A machine that mills has its own build of grblHAL, whose z switch is not on the pin of the spindle."""
+    return (EXAMPLES / ("milling" if machinefirmware.mills(settings) else "firmware") / ("klipper-f407.elf" if settings["kind"] == "klipper" else "grblhal-f446.elf")).resolve()
 
 
 def controller_files(ref: str, name: str, settings: dict[str, Any], folder: Path) -> tuple[dict[str, str], dict[str, Any]]:
@@ -377,12 +397,32 @@ def controller_files(ref: str, name: str, settings: dict[str, Any], folder: Path
         script = re.sub(r"\$jobs\?=.*", f"$jobs?=@{folder.as_posix()}", script)
         script = script.replace('$job?="printer-tag.gcode"', '$job?="test.gcode"')
         scale = {"a": each["x"], "b": each["y"], "z": each["z"], "feed": each["e"]}
+        others = machinefirmware.boards_of(settings)
+        if others:                                                   # the same chip once more for each, without the host program
+            plan = (EXAMPLES / "renode" / f"{stem}.repl").read_text(encoding="utf-8")
+            files["board.repl"] = plan.replace("klippy: Miscellaneous.KlipperHost @", "line: Miscellaneous.KlipperBoard @")
+            lines = []
+            for k, board in enumerate(others):
+                lines += [f'mach create "board{k + 1}"', f"machine LoadPlatformDescription @{(folder / 'board.repl').as_posix()}", "sysbus LoadELF $bin", "cpu VectorTableOffset 0x08000000",
+                          *(f"gpioPortE OnGPIO {pin} false" for pin in range(3)), f'sysbus.line Open "{board}"']
+            script = script.replace("$script?=", "\n".join([*lines, 'mach set "f407"', "logLevel 3", "$script?="]), 1)
+            for signal in doc["signals"]:
+                board = settings["places"].get(signal["name"])
+                if board:
+                    signal["machine"] = f"board{others.index(board) + 1}"
     else:
         axes = settings["axes"]
-        job = (EXAMPLES / "jobs" / "laser-coaster.gcode").read_text(encoding="utf-8")
-        _, far = machinefirmware.reach_of(job)
-        size = min(1.0, 0.95 * min(axes["x"]["high"], 300) / far[0], 0.95 * min(axes["y"]["high"], 200) / far[1])
-        files = {"test.gcode": "\n".join(machinefirmware.grbl_lines(settings)) + "\n" + machinefirmware.moved_job(job, (0, 0), size)}
+        if machinefirmware.mills(settings):
+            job = machinefirmware.milling_job(settings)
+            doc["signals"].append({"name": "z_free", "what": "digital_in", "pin": "gpioPortA.6", "initial": 1})
+            for signal in doc["signals"]:
+                if signal["name"] == "laser":
+                    signal["name"] = "spindle"                       # the same output: how much of its full speed it is told to turn
+        else:
+            job = (EXAMPLES / "jobs" / "laser-coaster.gcode").read_text(encoding="utf-8")
+            _, far = machinefirmware.reach_of(job)
+            job = machinefirmware.moved_job(job, (0, 0), min(1.0, 0.95 * min(axes["x"]["high"], 300) / far[0], 0.95 * min(axes["y"]["high"], 200) / far[1]))
+        files = {"test.gcode": "\n".join(machinefirmware.grbl_lines(settings)) + "\n" + job}
         plan = (EXAMPLES / "renode" / f"{stem}.repl").read_text(encoding="utf-8")
         if "z" in axes:                                              # its z driver, which the laser cutter does not have
             plan = plan.replace("    9 -> steps@16\n", "    9 -> steps@16\n    8 -> steps@5\n").replace("    4 -> steps@1\n", "    4 -> steps@1\n    5 -> steps@4\n")
@@ -395,7 +435,7 @@ def controller_files(ref: str, name: str, settings: dict[str, Any], folder: Path
     for signal in doc["signals"]:
         if signal["name"] in scale:
             signal["scale"] = scale[signal["name"]]
-    doc.update(id=f"{ref}_controller", name=f"{name}: controller", platform=str(folder / "controller.resc"), firmware=str((EXAMPLES / "firmware" / f"{stem}.elf").resolve()),
+    doc.update(id=f"{ref}_controller", name=f"{name}: controller", platform=str(folder / "controller.resc"), firmware=str(_program(settings)),
                text=f"{'Klipper on an emulated STM32F407, with its host program' if kind == 'klipper' else 'grblHAL on an emulated STM32F446'}, with the settings of {settings['file'] or 'a usual machine'}. Its files are in {folder}.")
     return files, doc
 
@@ -490,18 +530,23 @@ def _system(ref: str, name: str, machine: dict[str, Any], fitted: dict[str, dict
             wires.append((f"controller.{axis}", f"wiring.{axis}"))
         inputs.update({"duty": "", "stopped": ""})
         shut = " or ".join(["stopped > 0.5", *(f"abs({q['name']}) > 2" for q in doors)])
-        signals.update(x_free=(f"0 if {place('x')} < -5 else 1", ""), y_free=(f"0 if {place('y')} < -5 else 1", ""), run_ok=("0 if stopped > 0.5 else 1", ""), light=(f"0 if {shut} else tube*duty", "W"))
+        mills = machinefirmware.mills(settings)
+        signals.update(x_free=(f"0 if {place('x')} < -5 else 1", ""), y_free=(f"0 if {place('y')} < -5 else 1", ""), run_ok=("0 if stopped > 0.5 else 1", ""))
+        signals.update({"spin": (f"0 if {shut} else fastest*duty", "rpm"), "z_free": (f"0 if {place('z')} > {settings['axes']['z']['high'] + 5} else 1", "")} if mills else {"light": (f"0 if {shut} else tube*duty", "W")})
         members.append({"name": "stop", "part": "slider", "set": {"minimum": 0, "maximum": 1, "value": 0}})
-        wires += [("run.value", "controller.send"), ("stop.value", "wiring.stopped"), ("controller.laser", "wiring.duty"), ("wiring.x_free", "controller.x_free"), ("wiring.y_free", "controller.y_free"), ("wiring.run_ok", "controller.run_ok"), ("wiring.light", "motion.D")]
+        wires += [("run.value", "controller.send"), ("stop.value", "wiring.stopped"), ("controller.spindle" if mills else "controller.laser", "wiring.duty"), ("wiring.x_free", "controller.x_free"), ("wiring.y_free", "controller.y_free"), ("wiring.run_ok", "controller.run_ok"), ("wiring.spin" if mills else "wiring.light", "motion.D"), *([("wiring.z_free", "controller.z_free")] if mills else [])]
         work = "plate"
-        text = "run by grblHAL on an emulated STM32F446. It looks for its zero with its end switches and then runs a test job."
+        text = f"run by grblHAL on an emulated STM32F446. It looks for its zero with its end switches and then {'mills a round plate from a block' if mills else 'runs a test job'}."
     if klipper:
         members.append({"name": "warm", "part": "oscilloscope"})
     if machine.get("works"):
         members.append({"name": work, "part": "camera_view"})
-        wires += [(f"machine.uart:{work}", f"{work}.A"), ("controller.feed", "machine.part_feed") if klipper else ("wiring.light", "machine.plate_power")]
+        wires += [(f"machine.uart:{work}", f"{work}.A"), ("controller.feed", "machine.part_feed") if klipper else ("wiring.spin", "machine.plate_spin") if mills else ("wiring.light", "machine.plate_power")]
+        if not klipper and mills:
+            members.append({"name": "cutting", "part": "oscilloscope"})
+            wires += [("machine.plate_load", "cutting.A"), ("machine.plate_removed", "cutting.B"), ("machine.plate_crash", "cutting.C")]
     wires.append(("controller.uart:console", "says.A"))
-    wiring = _formulas(f"{name}: switches and drives", "What lies between the controller and the machine: where the motors want the axes, and what the end switches say.", _v(("tube", 40, "W")) if not klipper else [], inputs, signals)
+    wiring = _formulas(f"{name}: switches and drives", "What lies between the controller and the machine: where the motors want the axes, and what the end switches say.", [] if klipper else _v(("fastest", settings["power"], "rpm")) if mills else _v(("tube", 40, "W")), inputs, signals)
     return _joined(name, f"Made from its CAD by Import a machine, {text}", [*members, {"name": "wiring", "doc": wiring}, member, {"name": "says", "part": "serial_monitor"}, {"name": "motion", "part": "oscilloscope"}], wires, machine, values)
 
 
@@ -518,7 +563,7 @@ def drafted(bodies: list[machinecad.Body], given: dict[str, Any], say: Callable[
     control = str(given.get("control") or "auto")
     if control not in CONTROLS:
         raise ValueError(f"control is one of {', '.join(CONTROLS)}")
-    settings = machinefirmware.read(Path(given["settings"])) if given.get("settings") else None
+    settings = machinefirmware.read(Path(given["settings"]), axes["kind"] == "spindle") if given.get("settings") else None
     kinds = {q["kind"] for q in draft["devices"]}
     if control == "auto":
         control = settings["kind"] if settings else "klipper" if kinds & {"hotend", "nozzle"} else "grbl" if kinds & {"tube", "lens", "spindle"} else "sweep"
@@ -537,19 +582,19 @@ def drafted(bodies: list[machinecad.Body], given: dict[str, Any], say: Callable[
                 far = min(far, axes["top"]["high"][k] - axes["top"]["low"][k])
             travel[axis] = max(10.0, float(int(far / 10) * 10))
         if {"x", "y"} <= set(travel) and (control == "grbl" or "z" in travel):
-            settings = machinefirmware.usual(control, travel, draft["crossed"], bool(axes["joints"].get("z")) and not axes["joints"]["z"]["tool"])
+            settings = machinefirmware.usual(control, travel, draft["crossed"], bool(axes["joints"].get("z")) and not axes["joints"]["z"]["tool"], axes["kind"] == "spindle")
         else:
             notes.append(f"A controller needs x and y{' and z' if control == 'klipper' else ''}, and the CAD shows {', '.join(travel) or 'no axis'}: every joint is taken on a tour instead.")
             control = "sweep"
-    if control != "sweep" and not _ready(control):
-        notes.append(f"The controller's program is not built here (examples/mechatronics/firmware/{'klipper-f407' if control == 'klipper' else 'grblhal-f446'}): every joint is taken on a tour instead.")
+    if control != "sweep" and not _program(settings).is_file():
+        notes.append(f"The controller's program is not built here (make -C {(_program(settings).parent / ('klipper-f407' if control == 'klipper' else 'grblhal' if machinefirmware.mills(settings) else 'grblhal-f446')).relative_to(EXAMPLES.resolve().parent.parent)}): every joint is taken on a tour instead.")
         control, settings = "sweep", None
     if settings:
         notes += settings["notes"]
         if settings["kind"] == "klipper" and not settings["file"] and settings["kinematics"] == "corexy":
             notes.append("Two belts go round the whole machine: it was taken for a CoreXY.")
-        if axes["kind"] == "spindle":
-            notes.append("What a milling tool cuts is not simulated: the axes move and the spindle's speed is a signal.")
+        if settings["kind"] == "grbl" and not settings["laser"] and not {"z"} <= set(settings["axes"]) & set(axes["joints"]):
+            notes.append("Nothing lifts the cutter along z: the axes move, and it cuts nothing.")
     fitted = _fitted(draft, axes, settings, list(given.get("flip") or []), notes, given.get("joints")) if settings else {}
     say("weighing it and laying its cables")
     machine = mechanics(name, ref, draft, axes, fitted, settings, notes)
@@ -565,7 +610,7 @@ def _models(bodies: list[machinecad.Body], made: dict[str, Any]) -> dict[str, by
     many = sum(1 for link in draft["of"] if link)
     return openmachines.sorted_out({"turn": draft["turn"], "zero": [0, 0, 0], "floor": draft["zero"], "of": draft["of"], "links": {n: q["at"] for n, q in links.items()}, "budget": 130_000 if many > 400 else 90_000, "cell": max(0.6, max(draft["size"]) / 420),
                                     "shut": {n: q["shut"] for n, q in links.items() if q.get("shut")}, "about": {n: q["axis"] for n, q in links.items() if q.get("shut")}, "glass": {"covers": 0.16},
-                                    "paint": [(r"acryl|plexi|polycarb|window|\bglass", (0.75, 0.82, 0.88, 0.25))]}, bodies)
+                                    "paint": [(r"(?i)acryl|plexi|polycarb|\bglass", (0.75, 0.82, 0.88, 0.25))]}, bodies)
 
 
 def _write_models(bodies: list[machinecad.Body], made: dict[str, Any], home: Path) -> None:
@@ -711,7 +756,7 @@ def told(work: dict[str, Any]) -> dict[str, Any]:
             "links": [{**{k: q.get(k) for k in ("name", "parent", "joint", "axis", "why", "bodies", "mass", "low_why", "high_why")}, "low": by[q["name"]].get("low"), "high": by[q["name"]].get("high"), "start": by[q["name"]].get("start"), "of_machine": axis_of.get(q["name"], "")} for q in draft["links"]],
             "axes": {a: {**{k: f[k] for k in ("link", "zero", "way", "high")}} for a, f in made["fitted"].items()}, "tip": draft["tip"],
             "devices": [{k: q[k] for k in ("kind", "name", "of", "link", "middle")} for q in draft["devices"]], "cables": [{"name": r["name"], "to": r["end"], "over": len(r["path"]) > 2} for r in made["mechanism"]["leads"]],
-            "boards": [{k: q.get(k) for k in ("id", "name", "link", "kind", "chip", "runs", "file", "why", "says", "beside", "spi", "console")} for q in made["boards"]],
+            "boards": [{k: q.get(k) for k in ("id", "name", "link", "kind", "chip", "runs", "file", "why", "says", "beside", "spi", "select", "console")} for q in made["boards"]],
             "tree": machinecad.tree(work["bodies"], draft["all"])}
 
 

@@ -1,4 +1,4 @@
-"""Two open-source machine tools for the editors: the OLSK Small Laser and the Voron V0.2, with their cables and their controllers.
+"""Open-source machine tools for the editors: the OLSK Small Laser, the OLSK Small CNC and the Voron V0.2, with their cables and their controllers.
 
 The shapes are the machines' own CAD (openmachines.py fetches it; without it plain shapes stand there), the places of motors, switches,
 supplies and drag chains are read off it. Where the CAD has no cable the way of it is ours, its kind and cores are the makers' lists.
@@ -6,8 +6,10 @@ Coordinates are those of the machine: mm, x to the right, y up, z to the front, 
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 
+from ..devboards import EXAMPLES
 from .machines import BONE, DARK, _box, _rod, _v
 
 STEEL, GREEN, BLUE, RED = "#9aa3ad", "#17603a", "#1f5fd0", "#c8261c"
@@ -88,6 +90,16 @@ def laser_cutter() -> dict[str, Any]:
                 ("wiring.head_target", "machine.head_target"), ("wiring.gantry_target", "machine.gantry_target"), ("wiring.lid_target", "machine.lid_target"), ("wiring.light", "machine.plate_power"),
                 ("machine.uart:plate", "plate.A"), ("controller.uart:console", "says.A"), ("wiring.place_x", "motion.A"), ("wiring.place_y", "motion.B"), ("wiring.light", "motion.C"), ("controller.lines", "motion.D"),
                 ("machine.x_motor_left", "cables.A"), ("machine.x_end_left", "cables.B"), ("machine.plate_cut", "cables.C"))], "pins": []}
+
+
+# -- the router ----------------------------------------------------------------------------------------------------------------
+def router() -> dict[str, Any]:
+    """The OLSK Small CNC, as the import (machineimport.py) made it of its CAD and its settings: examples/mechatronics/milling/olsk-small-cnc/make.py."""
+    return json.loads((EXAMPLES / "milling" / "olsk-small-cnc" / "system.json").read_text(encoding="utf-8"))
+
+
+def router_mechanics() -> dict[str, Any]:
+    return next(m["doc"] for m in router()["members"] if m["name"] == "machine")
 
 
 # -- the printer --------------------------------------------------------------------------------------------------------------

@@ -185,3 +185,11 @@ def test_a_copy_of_the_shipped_emulation_can_be_placed(mine):
 def test_an_input_says_what_it_has_until_it_is_wired(mine):
     doc = emulations.normal({"id": "x", "name": "x", "platform": "p.resc", "signals": [{"name": "gain", "what": "variable_in", "address": 0x20000000, "initial": "1.5"}]})
     assert doc["signals"][0]["initial"] == 1.5 and "initial: 1.5" in emulations.dump(doc)
+
+
+def test_two_emulations_of_one_name_do_not_share_their_start_script(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    docs = [emulations.normal({"id": "same", "name": "Same", "platform": "cpus/stm32f4", "monitor": [f"cpu PerformanceInMips {k}"]}) for k in (10, 20)]
+    first, second = (emulations.script_path(d) for d in docs)
+    assert first != second and "PerformanceInMips 10" in first.read_text() and "PerformanceInMips 20" in second.read_text()
+    assert emulations.script_path(docs[0]) == first

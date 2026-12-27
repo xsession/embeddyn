@@ -206,6 +206,10 @@ class PythonModelAdapter(SimulatorAdapter):
         """The latest distances of a time-of-flight camera, mm (rows, columns); None before the first."""
         return self._sensed("depth", signal)
 
+    def solid_shape(self, signal: str, view: str = "") -> bytes | None:
+        """The surface of a block that the plant mills from several sides (solidwork.py), or its heat, or its liquid and chips."""
+        return self._sensed("shape", signal, *([view] if view else []))
+
     def audio_track(self, signal: str) -> Any:
         """What a microphone of the plant (senses.py) has heard so far."""
         track = self._sensed("track", signal)
@@ -213,15 +217,15 @@ class PythonModelAdapter(SimulatorAdapter):
             raise KeyError(f"no microphone on {signal!r}")
         return track
 
-    def _sensed(self, what: str, signal: str) -> Any:
+    def _sensed(self, what: str, signal: str, *more: str) -> Any:
         port = next((port for port, topic in self.event_map.items() if topic == signal), None)
         read = getattr(self.plant, what, None)
         if port is None or (read is None and signal not in self._last.get(what, {})):
             raise KeyError(f"nothing senses {signal!r}")
-        return read(port) if read is not None else self._last[what][signal]
+        return read(port, *more) if read is not None else self._last[what][signal]
 
     def stop(self) -> None:
         if hasattr(self.plant, "picture"):       # they stay readable after the run, as those of a display do
-            self._last = {what: {topic: getattr(self.plant, what)(port) for port, topic in self.event_map.items()} for what in ("picture", "depth", "track")}
+            self._last = {what: {topic: getattr(self.plant, what)(port) for port, topic in self.event_map.items()} for what in ("picture", "depth", "track", "shape")}
             self.plant.close()
         self.plant = None

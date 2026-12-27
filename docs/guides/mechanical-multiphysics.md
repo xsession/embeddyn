@@ -100,6 +100,24 @@ The Lab takes this solver as soon as it is there. It needs a Vulkan driver, not 
 - Measured on a Tesla V100: the CT gantry of `examples/ct-scanner/01-gantry-cooling.json`, 2.4 million cells, 578 million cell
   updates a second, 5 minutes for 4 s of air. Its temperatures had not settled by then, and nothing of it is compared with a real gantry.
 
+## How good is the flow solver { #how-good-is-the-flow-solver }
+
+Checked against the table of Ghia, Ghia and Shin (1982) for a box of air whose lid slides, one of the
+[CFD validation data sets](https://github.com/atrettel/cfd-validation-data-sets). The worst error of all their places (30 for each flow), in percent of the lid's speed, on 64 x 64 cells:
+
+| Solver | Re 100 | Re 400 | Re 1000 |
+|---|---|---|---|
+| finite volumes, as a case gets it if it says nothing | 1.1 | 7.9 | 12.5 |
+| finite volumes with `"bounded_convection": true` | 0.9 | 0.6 | 2.0 |
+| on the graphics card (each cell 4 x 4 x 4 finer) | 1.6 | 2.1 | 2.7 |
+
+!!! warning "Fast air on the processor"
+    SolidCraft turns `bounded_convection` on by itself only when parts turn in the air. Other studies on the processor make vortices too weak. Use the
+    graphics card for them, or put `"bounded_convection": true` into `config` of the case.
+
+This is laminar flow without heat. Natural convection is among SolidCraft's own benchmarks; turbulence has not been compared with measurements.
+All runs, the tables and the script: `examples/solidcraft/cfd-validation`.
+
 ## Loads from a run
 
 A field solver wants a few numbers for each stretch of time, not every sample of a run. A **load case** has them. Say

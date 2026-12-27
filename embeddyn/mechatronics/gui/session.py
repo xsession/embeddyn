@@ -168,6 +168,16 @@ class RunSession:
                 continue
         raise LookupError(f"no display publishes {signal}")
 
+    def solid_shape(self, signal: str, view: str = "") -> bytes | None:
+        """The surface of a block that is milled from several sides, for the 3-D view (solidwork.py). Readable after the run too."""
+        for adapter in (self._orchestrator.adapters if self._orchestrator else {}).values():
+            try:
+                if hasattr(adapter, "solid_shape"):
+                    return adapter.solid_shape(signal, view)
+            except KeyError:
+                continue
+        raise LookupError(f"nothing is milled on {signal}")
+
     def record(self, signal: str, on: bool) -> dict[str, Any]:
         """Begin or end recording the pictures on ``signal``: {recording, recordings, made}."""
         if on:

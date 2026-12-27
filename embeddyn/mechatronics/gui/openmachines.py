@@ -8,7 +8,8 @@ the link is drawn as its plain shapes; those are what the physics has in either 
     python -m embeddyn.mechatronics.gui.openmachines olsk_small_laser      # or voron_0
 
 ``$EMBEDDYN_MACHINES_DIR``, else ``~/.local/share/embeddyn/machines``. Files that are in ``$EMBEDDYN_VENDOR/open_machines`` already
-are not fetched again. A STEP file is read by SolidCraft; for the printer that takes ten minutes or more and 6 GB of memory.
+are not fetched again. A STEP file is read by SolidCraft; for the printer that takes ten minutes or more and 6 GB of memory, for
+the router half an hour and 7 GB.
 
 The models: metres, y up, z to the front, about the place where the link stands (:data:`MACHINES`, ``links``: in the machine's mm).
 """
@@ -62,6 +63,17 @@ MACHINES: dict[str, dict[str, Any]] = {
                   (r"Bed Assembly|/Z Axis.*MGN7H", "bed"), (r"Extrusion Tophat|Side Panels|Door Assembly", "covers"), (r"", "frame")],
         "paint": [(r"Tophat (Side|Top) Panel|Door Panel|/Side Panel", (0.75, 0.82, 0.88, 0.14)), (r"/(Lower|Upper) Rear Panel$", (0.2, 0.22, 0.26, 0.3)),      # black in the original: seen through here, for the cabling is behind it
                   (r"Build Plate", (0.16, 0.14, 0.10, 1))],
+    },
+    "olsk_small_cnc": {
+        "name": "OLSK Small CNC V3", "about": "CNC router with a tool changer, 400 x 600 x 150 mm, by InMachines Ingrassia GmbH / Open Lab Starter Kit",
+        "source": "https://github.com/Open-Lab-Starter-Kit/OLSK-Small-CNC", "license": "CERN-OHL-W-2.0", "folder": "olsk-small-cnc",
+        "files": {"Small CNC V3 ATC Update.step.zip": ("https://raw.githubusercontent.com/Open-Lab-Starter-Kit/OLSK-Small-CNC/main/cad/step/Small%20CNC%20V3%20ATC%20Update.step.zip", 62_625_520)},
+        "archive": "Small CNC V3 ATC Update.step.zip", "cad": "Small CNC V3 ATC Update.step.zip", "made": ".embeddyn/Small CNC V3 ATC Update.step.glb",
+        # sorted by the import (machineimport.py) and not by rules of its own: what a person corrects in it
+        "given": {"links": {"/cad/Small CNC V3 ATC Update:1/X Axis:1/SFU1605 600mm GTech:1": "gantry", "/cad/Small CNC V3 ATC Update:1/Housing:1": "covers"},
+                  # between the front window and the back plate the head has its 600 mm; the end of the x screw leaves 400
+                  "joints": {"gantry": {"low": -316, "high": 284}, "slide": {"low": -200, "high": 200}}},
+        "links": {"frame": [0, 0, 0], "covers": [0, 0, 0], "gantry": [0, 0, 0], "slide": [0, 0, 0], "head": [0, 0, 0]},
     },
 }
 _LOCK, _JOBS = threading.Lock(), {}                              # id -> {"state", "said"}
@@ -270,7 +282,12 @@ def make(which: str, say: Callable[[str], None] = lambda text: None) -> list[str
         if ready is None:
             ready = _converted(machine, work, say)
         say("sorting its parts into links")
-        models = sorted_out(machine, parts(ready))
+        if "given" in machine:
+            from . import machinecad, machineimport
+            bodies = [b for b in parts(ready) if len(b[1]) and len(b[2])]
+            models = machineimport._models(bodies, {"draft": machinecad.understood(bodies, say, None, machine["given"])})
+        else:
+            models = sorted_out(machine, parts(ready))
         for link, data in models.items():
             (work / f"{link}.glb.new").write_bytes(data)
             (work / f"{link}.glb.new").replace(home / f"{link}.glb")

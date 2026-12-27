@@ -4,12 +4,14 @@ A mechanism is described in the editor of that name (gui/static/mechanismbuilder
 
     {values: [{name, value, unit}],
      links: [{name, count, chain, parent, at: [x, y, z], turn: [x, y, z],
-              joint: fixed | hinge | slide | free, axis: x | y | z, low, high, start, damping, friction, spring, rotor,
+              joint: fixed | hinge | slide | free | six, axis: x | y | z, low, high, start, damping, friction, spring, rotor,
               drive: none | position | speed | torque, strength, stiff, damp,
-              parts: [{shape: box | cylinder | ball, size, at, turn, mass, color}], touches: floor | all | nothing, grip,
+              ways: {x | y | z | yaw | pitch | roll: {low, high, spring, damping}} of a joint ``six``: what is not named there is held,
+              forces: with pins for what its carrier gives it at the joint, rated_force, rated_torque,
+              parts: [{shape: box | cylinder | ball | gear | rack, size, at, turn, mass, color}], touches: floor | all | nothing, grip,
               speed, load, touch, track, push: '' | x | y | z,
               model: "voron_0/bed", what it looks like once its CAD is here (gui/openmachines.py)}],
-     ties: [{kind: gear | pin, a, b, ratio, at}], leads: [the cables over its joints: leads.py],
+     ties: [{kind: gear | pin, a, b, ratio, at}, and toothed gears, racks, belts, screws, ropes, rods, springs: couplings.py], leads: [the cables over its joints: leads.py],
      cameras: [what it sees with: cameras.py], lidars, sounds, mics: [what else it senses with: senses.py], works: [what a tool makes: works.py], floor, gravity}
 
 Millimetres, kilograms and degrees; y is up, x is forward, z is to the right. ``at`` is where the link's joint is, seen from
@@ -32,15 +34,17 @@ import numpy as np
 
 from . import cameras as seeing
 from . import leads as cabling
-from . import senses, works
+from . import couplings, senses, works
 from .adapters.renode_display import encode_png
 from .gui import openmachines, partmath
 from .gui.builder import BuilderError, _identifier
 
-JOINTS, DRIVES, SHAPES = ("fixed", "hinge", "slide", "free"), ("none", "position", "speed", "torque"), ("box", "cylinder", "ball")
+JOINTS, DRIVES, SHAPES = ("fixed", "hinge", "slide", "free", "six"), ("none", "position", "speed", "torque"), ("box", "cylinder", "ball", "gear", "rack")
 AXES = ("x", "y", "z")
 MOST = 200
+_ABOUT = {"yaw": "y", "pitch": "z", "roll": "x"}
 POSE = (("x", "mm"), ("y", "mm"), ("z", "mm"), ("yaw", "deg"), ("pitch", "deg"), ("roll", "deg"))
+FORCES = (("fx", "N"), ("fy", "N"), ("fz", "N"), ("tx", "N*m"), ("ty", "N*m"), ("tz", "N*m"))      # what the carrier gives a link at its joint
 _TURN90 = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])         # MuJoCo's cylinders stand along z, those here along y
 
 
@@ -117,9 +121,11 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
             link = {"name": name, "row": row["name"], "parent": parent, "joint": joint, "axis": str(row.get("axis") or "z"), "drive": drive if moving else "none",
                     "at": _three(row.get("at"), scope, f"{name}, place"), "turn": _three(row.get("turn"), scope, f"{name}, turned"),
                     "touches": str(row.get("touches") or "floor"), "grip": _maybe(row, "grip", scope, f"{name}, grip", 0), "push": str(row.get("push") or ""), "model": str(row.get("model") or ""),
-                    **{key: bool(row.get(key)) for key in ("speed", "load", "touch", "track")}}
+                    **{key: bool(row.get(key)) for key in ("speed", "load", "touch", "track", "forces")}}
+            if joint == "six":
+                link["ways"] = _six(row.get("ways") or {}, scope, name)
             for key, what, least in (("low", "lowest", None), ("high", "highest", None), ("start", "start", None), ("damping", "damping", 0), ("friction", "friction", 0),
-                                     ("spring", "spring", 0), ("rotor", "rotor", 0), ("strength", "strength", 0), ("work_low", "lowest at work", None), ("work_high", "highest at work", None), ("pace", "movements a minute", 0), ("stiff", "stiffness of the drive", 0), ("damp", "damping of the drive", 0)):
+                                     ("spring", "spring", 0), ("rotor", "rotor", 0), ("strength", "strength", 0), ("work_low", "lowest at work", None), ("work_high", "highest at work", None), ("pace", "movements a minute", 0), ("stiff", "stiffness of the drive", 0), ("damp", "damping of the drive", 0), ("rated_force", "rated force", 0), ("rated_torque", "rated torque", 0)):
                 link[key] = _maybe(row, key, scope, f"{name}, {what}", least)
             if (link["low"] is None) != (link["high"] is None):
                 raise BuilderError(f"{name}: give both the lowest and the highest place, or neither")
@@ -132,12 +138,15 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
                 what, shape = f"{name}, shape {number}", str(part.get("shape") or "box")
                 if shape not in SHAPES:
                     raise BuilderError(f"{what}: no shape {shape!r}")
-                size = _three(part.get("size"), scope, f"{what}, size", 0)
-                need = size[:1] if shape == "ball" else size[:2] if shape == "cylinder" else size
+                teeth: dict[str, Any] = {}
+                if shape in ("gear", "rack"):
+                    teeth = couplings.size_of({**part, "shape": shape}, senses.reader(part, scope, what)[0], what)
+                size = teeth.pop("size") if teeth else _three(part.get("size"), scope, f"{what}, size", 0)
+                need = size[:1] if shape == "ball" else size[:2] if shape in ("cylinder", "gear") else size
                 if min(need) <= 0:
                     raise BuilderError(f"{what}: its size must be above 0")
                 parts.append({"shape": shape, "size": size, "at": _three(part.get("at"), scope, f"{what}, place"), "turn": _three(part.get("turn"), scope, f"{what}, turned"),
-                              "mass": _maybe(part, "mass", scope, f"{what}, mass", 0) or 0.0, "color": part.get("color") or "#8a93a0", "looks": str(part.get("looks") or "")})
+                              "mass": _maybe(part, "mass", scope, f"{what}, mass", 0) or 0.0, "color": part.get("color") or "#8a93a0", "looks": str(part.get("looks") or ""), **teeth})
             link["parts"] = parts
             links.append(link)
     by = {link["name"]: link for link in links}
@@ -158,6 +167,8 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
             carried[link["parent"]] += carried[link["name"]]
     ties = []
     for number, tie in enumerate(doc.get("ties") or [], 1):
+        if tie.get("kind") in couplings.KINDS:
+            continue
         what = f"tie {number}"
         for a, b in partmath.join(tie, stands, what):
             if a not in by or b not in by or a == b:
@@ -181,7 +192,14 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
             if abs(along[k]) < 0.9999:
                 raise BuilderError(f"{link['name']}: its axis is slanted. Turn the links that carry a joint by 90 degrees only; a slope can be a start angle")
             link["_axis"], link["_sign"] = AXES[k], 1.0 if along[k] > 0 else -1.0
-    out = {"links": order, "ties": ties, "floor": floor, "gravity": gravity, "values": names, "leads": cabling.written_out(doc, names, stands, by), "cameras": seeing.written_out(doc, names, by),
+        elif link["joint"] == "six" and np.sort(abs(link["_rot"]), axis=None)[-3] < 0.9999:
+            raise BuilderError(f"{link['name']}: it stands slanted. Turn the links that carry a joint by 90 degrees only")
+    coupled = couplings.written_out([(k, tie) for k, tie in enumerate(doc.get("ties") or [], 1) if tie.get("kind") in couplings.KINDS], names, order, stands, [])
+    if coupled:                                                    # a motor that may pull hard is not without weight itself
+        for link in order:
+            if link["drive"] in ("speed", "position") and link["rotor"] is None:
+                link["rotor"] = link["strength"] * (0.0005 if link["joint"] == "hinge" else 0.01)
+    out = {"links": order, "ties": ties, "couplings": coupled, "fine": 0.0 if doc.get("fine") in (None, "") else partmath.evaluate(doc["fine"], names, "the step of the physics (ms)"), "floor": floor, "gravity": gravity, "values": names, "leads": cabling.written_out(doc, names, stands, by), "cameras": seeing.written_out(doc, names, by),
            **senses.written_out(doc, names, by, [str(c.get("name")) for c in doc.get("cameras") or []]),
            "works": works.written_out(doc, names, by, [str(c.get("name")) for key in ("cameras", "lidars", "sounds", "mics") for c in doc.get(key) or []]),
            "wear": 1.0 if doc.get("wear") in (None, "") else partmath.evaluate(doc["wear"], names, "how much faster the cables age")}
@@ -189,6 +207,22 @@ def written_out(doc: dict[str, Any], given: dict[str, float] | None = None) -> d
     twice = sorted({n for n in taken if taken.count(n) > 1})
     if twice:
         raise BuilderError(f"two pins would be called {', '.join(twice)}: rename a link")
+    return out
+
+
+def _six(ways: dict[str, Any], names: dict[str, float], name: str) -> dict[str, dict[str, float | None]]:
+    """The ways of a joint that is free, held between two places or by a spring in each of six directions; mm and degrees, N/mm and N*m/deg."""
+    if odd := set(ways) - {key for key, _ in POSE}:
+        raise BuilderError(f"{name}: a joint has the ways x, y, z, yaw, pitch and roll, not {', '.join(sorted(odd))}")
+    out = {}
+    for key, unit in POSE:
+        if key in ways:
+            row = ways[key] or {}
+            out[key] = {k: _maybe(row, k, names, f"{name}, {key}, {k}", 0 if k in ("spring", "damping") else None) for k in ("low", "high", "spring", "damping")}
+            if (out[key]["low"] is None) != (out[key]["high"] is None) or (out[key]["low"] is not None and out[key]["low"] >= out[key]["high"]):
+                raise BuilderError(f"{name}, {key}: give a lowest and a higher highest place ({unit}), or neither")
+    if not out:
+        raise BuilderError(f"{name}: all six ways of its joint are held. Then it is fixed; free one of them")
     return out
 
 
@@ -212,7 +246,7 @@ def _place(link: dict[str, Any]) -> str:
 
 def inputs(plan: dict[str, Any]) -> list[dict[str, str]]:
     out = [{"name": pin[0], "unit": pin[1]} for link in plan["links"] if (pin := _in(link))]
-    return out + [{"name": f"{link['name']}_push", "unit": "N"} for link in plan["links"] if link["push"] in AXES] + works.inputs(plan)
+    return out + [{"name": f"{link['name']}_push", "unit": "N"} for link in plan["links"] if link["push"] in AXES] + couplings.inputs(plan) + works.inputs(plan)
 
 
 def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
@@ -229,13 +263,17 @@ def outputs(plan: dict[str, Any]) -> list[dict[str, str]]:
             out += [{"name": f"{name}_{key}", "unit": unit} for key, unit in POSE]
             if link["speed"]:
                 out += [{"name": f"{name}_{key}_speed", "unit": f"{unit}/s"} for key, unit in POSE]
-        if link["track"] and link["joint"] != "free":
+        elif link["joint"] == "six":
+            out += [{"name": f"{name}_{key}", "unit": unit} for key, unit in POSE if key in link["ways"]]
+        if link["forces"]:
+            out += [{"name": f"{name}_{key}", "unit": unit} for key, unit in FORCES]
+        if link["track"] and link["joint"] not in ("free", "six"):
             out += [{"name": f"{name}_{key}", "unit": "mm"} for key in AXES]
         if link["touch"]:
             out.append({"name": f"{name}_touch", "unit": "N"})
     if any(link["drive"] != "none" for link in plan["links"]):
         out.append({"name": "power", "unit": "W"})
-    return out + cabling.outputs(plan) + seeing.outputs(plan) + senses.outputs(plan) + works.outputs(plan)
+    return out + couplings.outputs(plan) + cabling.outputs(plan) + seeing.outputs(plan) + senses.outputs(plan) + works.outputs(plan)
 
 
 def topics(plan: dict[str, Any]) -> list[str]:
@@ -253,6 +291,8 @@ def mjcf(plan: dict[str, Any], timestep: float = 0.002) -> str:
     """The MuJoCo model. Its axes are ours (y up): gravity points along -y."""
     n = lambda *v: " ".join(f"{x:.9g}" for x in v)                         # noqa: E731
     before, around = seeing.scenery(plan)
+    sites, tendons, equal = couplings.mjcf(plan)
+    around = [*around, *sites.get("", ())]
     looked = bool(before)                                                  # colours matter only to a camera
     by: dict[str, list[dict[str, Any]]] = {}
     for link in plan["links"]:
@@ -267,6 +307,12 @@ def mjcf(plan: dict[str, Any], timestep: float = 0.002) -> str:
         out.append(f"<body name={quoteattr(name)} pos=\"{n(*(v / 1000 for v in link['at']))}\" quat=\"{_quat(rotation(link['turn']))}\">")
         if joint == "free":
             out.append(f"<freejoint name={quoteattr(name)}/>")
+        elif joint == "six":
+            for key, q in link["ways"].items():
+                hinge = key in _ABOUT
+                k, scale = AXES.index(_ABOUT.get(key, key)), math.pi / 180 if hinge else 1e-3
+                limits = f' range="{n(q["low"] * scale, q["high"] * scale)}"' if q["low"] is not None else ""
+                out.append(f"<joint name={quoteattr(f'{name}:{key}')} type=\"{'hinge' if hinge else 'slide'}\" axis=\"{n(*(1 if q_ == k else 0 for q_ in range(3)))}\"{limits} damping=\"{q['damping'] or 0:.9g}\" stiffness=\"{(q['spring'] or 0) / scale:.9g}\"/>")
         elif joint != "fixed":
             hinge = joint == "hinge"
             k, scale = AXES.index(link["axis"]), math.pi / 180 if hinge else 1e-3
@@ -279,11 +325,14 @@ def mjcf(plan: dict[str, Any], timestep: float = 0.002) -> str:
         for number, part in enumerate(link["parts"], 1):
             x, y, z = (v / 1000 for v in part["size"])
             turned = rotation(part["turn"])
-            shape = f'type="box" size="{n(x / 2, y / 2, z / 2)}"' if part["shape"] == "box" else f'type="sphere" size="{n(x / 2)}"' if part["shape"] == "ball" else f'type="cylinder" size="{n(x / 2, y / 2)}"'
-            quat = _quat(turned @ _TURN90.T if part["shape"] == "cylinder" else turned)
+            shape = f'type="box" size="{n(x / 2, y / 2, z / 2)}"' if part["shape"] in ("box", "rack") else f'type="sphere" size="{n(x / 2)}"' if part["shape"] == "ball" else f'type="cylinder" size="{n(x / 2, y / 2)}"'
+            quat = _quat(turned @ _TURN90.T if part["shape"] in ("cylinder", "gear") else turned)
             out.append(f"<geom name={quoteattr(f'{name}.{number}')} {shape} pos=\"{n(*(v / 1000 for v in part['at']))}\" quat=\"{quat}\" mass=\"{part['mass']:.9g}\" "
                        f"contype=\"{kind}\" conaffinity=\"{takes}\" friction=\"{1.0 if link['grip'] is None else link['grip']:.9g} 0.02 0.001\"" + (f' rgba="{_rgba(part["color"])}"' if looked else "") + "/>")
         out.extend(seeing.on_link(plan, name))
+        out.extend(sites.get(name, ()))
+        if link["forces"]:
+            out.append(f'<site name={quoteattr(f"joint {name}")} size="0.001"/>')
         for child in by.get(name, []):
             write(child)
         out.append("</body>")
@@ -291,7 +340,9 @@ def mjcf(plan: dict[str, Any], timestep: float = 0.002) -> str:
     for link in by.get("", []):
         write(link)
     out.append("</worldbody>")
-    if plan["ties"]:
+    if tendons:
+        out += ["<tendon>", *tendons, "</tendon>"]
+    if plan["ties"] or equal:
         joints = {link["name"]: link for link in plan["links"]}
         out.append("<equality>")
         for tie in plan["ties"]:
@@ -300,7 +351,9 @@ def mjcf(plan: dict[str, Any], timestep: float = 0.002) -> str:
                 out.append(f"<joint joint1={quoteattr(tie['a'])} joint2={quoteattr(tie['b'])} polycoef=\"0 {tie['ratio'] * scale[0] / scale[1]:.9g} 0 0 0\"/>")
             else:
                 out.append(f"<connect body1={quoteattr(tie['a'])} body2={quoteattr(tie['b'])} anchor=\"{n(*(v / 1000 for v in tie['at']))}\"/>")
-        out.append("</equality>")
+        out += [*equal, "</equality>"]
+    if any(link["forces"] for link in plan["links"]):
+        out += ["<sensor>", *(f'<{kind} name={quoteattr(f"{kind} {link["name"]}")} site={quoteattr(f"joint {link["name"]}")}/>' for link in plan["links"] if link["forces"] for kind in ("force", "torque")), "</sensor>"]
     drives = [link for link in plan["links"] if link["drive"] != "none"]
     if drives:
         out.append("<actuator>")
@@ -332,25 +385,33 @@ def _mujoco() -> Any:
 def compiled(plan: dict[str, Any], timestep: float = 0.002) -> Any:
     """The MuJoCo model with the drives set: how stiff they are follows from their strength and what they carry, unless it is given."""
     mujoco = _mujoco()
+    timestep = plan["fine"] / 1000 or (couplings.FINE if plan["couplings"] else timestep)
     try:
         model = mujoco.MjModel.from_xml_string(mjcf(plan, timestep))
     except ValueError as error:
         raise BuilderError(f"the mechanism cannot be simulated: {re.sub(chr(10) + '.*', '', str(error))}") from None
+    felt = couplings.felt(plan, mujoco, model) if plan["couplings"] else {}
     for link in plan["links"]:
         if link["drive"] == "none":
             continue
         actuator = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, link["name"])
         joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, link["name"])
-        weighs, hinge = float(model.dof_M0[model.jnt_dofadr[joint]]), link["joint"] == "hinge"
+        weighs, hinge = felt.get(link["name"], float(model.dof_M0[model.jnt_dofadr[joint]])), link["joint"] == "hinge"
         gain, bias = model.actuator_gainprm[actuator], model.actuator_biasprm[actuator]
         gain[:], bias[:] = 0, 0
         if link["drive"] == "torque":
             gain[0] = 1
         elif link["drive"] == "speed":
             kv = link["damp"] if link["damp"] is not None else weighs / 0.05          # there in a few times 50 ms
+            if felt and link["damp"] is None:
+                # What hangs on a gear or a rope must not run away with it: it gives all it has when it is 6 degrees or mm a second off, or
+                # a little more than all it has can change in one step, or it would push to and fro.
+                kv = max(kv, link["strength"] / max(math.radians(6) if hinge else 0.006, 1.2 * link["strength"] * timestep / weighs))
             gain[0], bias[2] = kv, -kv
         else:
             kp = (link["stiff"] * (180 / math.pi if hinge else 1000)) if link["stiff"] is not None else link["strength"] / (math.radians(4) if hinge else 0.004)
+            if felt and link["stiff"] is None:                                         # a strong motor on a light gear: not stiffer than the steps of the physics can follow
+                kp = min(kp, weighs * (0.3 / timestep) ** 2)
             kv = link["damp"] if link["damp"] is not None else 1.4 * math.sqrt(kp * weighs)
             gain[0], bias[1], bias[2] = kp, -kp, -kv
     return model
@@ -366,8 +427,10 @@ def about(plan: dict[str, Any]) -> dict[str, Any]:
     floor = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor")
     within = lambda c: model.body(model.geom_bodyid[c.geom2 if c.geom1 == floor else c.geom1]).name            # noqa: E731
     inside = sorted({within(c) for c in data.contact[:data.ncon] if floor in (c.geom1, c.geom2) and c.dist < -0.002}) if floor >= 0 else []
-    return {"inside": inside, "mass": float(model.body_mass.sum()), "links": len(plan["links"]), "freedoms": int(model.nv), "drives": int(model.nu),
-            "middle": [float(v) * 1000 for v in data.subtree_com[0]]}
+    own = [model.body(link["name"]).id for link in plan["links"]]                        # without the helpers of a drum (couplings.py)
+    mass = float(model.body_mass[own].sum())
+    return {"inside": inside, "mass": mass, "links": len(plan["links"]), "freedoms": int(model.nv) - 2 * sum(bool(c.get("drum")) for c in plan["couplings"]), "drives": int(model.nu),
+            "middle": [float(v) * 1000 for v in model.body_mass[own] @ data.xipos[own] / (mass or 1.0)]}
 
 
 def _begin(plan: dict[str, Any], mujoco: Any, model: Any, data: Any) -> None:
@@ -375,6 +438,8 @@ def _begin(plan: dict[str, Any], mujoco: Any, model: Any, data: Any) -> None:
         if link["start"] is not None and link["joint"] in ("hinge", "slide"):
             joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, link["name"])
             data.qpos[model.jnt_qposadr[joint]] = link["start"] * (math.pi / 180 if link["joint"] == "hinge" else 1e-3)
+    if plan["couplings"]:
+        couplings.begin(plan, mujoco, model, data)
 
 
 class Mechanism:
@@ -389,6 +454,7 @@ class Mechanism:
     text_outputs: tuple[str, ...] = ()
     eyes: Any = None
     senses: Any = None
+    works: Any = None
 
     def __init__(self, **values: float) -> None:
         self.plan = written_out(self.doc, {k: float(v) for k, v in values.items()})
@@ -440,11 +506,21 @@ class Mechanism:
                     v = model.jnt_dofadr[joint]
                     readers += [(f"{name}_{axis}_speed", lambda d, v=v + k: d.qvel[v] * 1000) for k, axis in enumerate(AXES)]
                     readers += [(f"{name}_{key}_speed", lambda d, v=v + 3 + k: math.degrees(d.qvel[v])) for key, k in (("yaw", 1), ("pitch", 2), ("roll", 0))]
-            if link["track"] and link["joint"] != "free":
+            elif link["joint"] == "six":
+                for key in link["ways"]:
+                    q = model.jnt_qposadr[ids(mj.mjtObj.mjOBJ_JOINT, f"{name}:{key}")]
+                    readers.append((f"{name}_{key}", lambda d, q=q, k=math.pi / 180 if key in _ABOUT else 1e-3: d.qpos[q] / k))
+            if link["track"] and link["joint"] not in ("free", "six"):
                 readers += [(f"{name}_{axis}", lambda d, b=body, k=k: d.xpos[b][k] * 1000) for k, axis in enumerate(AXES)]
             if link["touch"]:
                 mine = {g for g in range(model.ngeom) if model.geom_bodyid[g] == body}
                 readers.append((f"{name}_touch", lambda d, mine=mine: self._touch(d, mine)))
+        coupled = couplings.readers(self.plan, mj, model)
+        readers += coupled
+        self.bearings = couplings.Bearings(self.plan, mj, model, coupled) if any(link["forces"] for link in self.plan["links"]) else None
+        for c in self.plan["couplings"]:
+            if c.get("winch"):
+                writers.append(("rope", ids(mj.mjtObj.mjOBJ_TENDON, f"tie {c['name']}"), f"{c['name']}_long", 1e-3, c["long"]))
         if model.nu:
             readers.append(("power", lambda d: float(np.abs(d.actuator_force * d.actuator_velocity).sum())))
         return writers, readers
@@ -485,6 +561,8 @@ class Mechanism:
             value = float(u.get(pin, resting)) * scale               # a pin that nothing is wired to keeps its joint where it began
             if kind == "ctrl":
                 self.data.ctrl[slot] = value
+            elif kind == "rope":
+                self.model.tendon_range[slot][1] = max(value, 1e-4)
             else:
                 self.data.xfrc_applied[slot[0]][slot[1]] = value
 
@@ -509,6 +587,8 @@ class Mechanism:
         self._given(u)
         self.mujoco.mj_forward(self.model, self.data)
         out = {**{name: float(read(self.data)) for name, read in self._readers}, **self.worn.read(x[self.moves:], self._angle)}
+        if self.bearings is not None:
+            out.update(self.bearings.read(self.data))
         if self.eyes is not None:
             self.eyes.look(t, self.data)
             self.senses.look(t, self.data)
@@ -528,6 +608,10 @@ class Mechanism:
         found = self.eyes.picture(name)
         return self.works.picture(name) if found is None else found
 
+    def shape(self, name: str, view: str = "") -> bytes | None:
+        """The surface of a block that is milled from several sides (solidwork.py), None if there is none of this name."""
+        return self.works.shape(name, view) if self.works is not None else None
+
     def depth(self, name: str) -> Any:
         """The latest distances of a time-of-flight camera (rows, columns, mm)."""
         return self.eyes.depth(name) if self.eyes is not None else None
@@ -545,7 +629,7 @@ class Mechanism:
 def generate(doc: dict[str, Any], class_name: str) -> str:
     """The Python file of the part: the description, its pins, and its design values as parameters."""
     plan = written_out(doc)
-    kept = {key: doc[key] for key in ("values", "links", "ties", "leads", "cameras", "lidars", "sounds", "mics", "works", "wear", "floor", "gravity") if key in doc}
+    kept = {key: doc[key] for key in ("values", "links", "ties", "leads", "cameras", "lidars", "sounds", "mics", "works", "wear", "floor", "gravity", "fine") if key in doc}
     names = list(plan["values"])
     free = [row["name"] for row in doc.get("values") or [] if isinstance(row.get("value"), (int, float))]     # the others follow from these
     signature = "".join(f", {name}={plan['values'][name]!r}" for name in free)
@@ -606,6 +690,7 @@ def trial(doc: dict[str, Any], held: Mapping[str, float], duration: float, point
 def body(plan: dict[str, Any]) -> dict[str, Any]:
     """The 3-D body that follows the mechanism's pins: a model of gui/bodymodel.py, a joint for every pin that moves it."""
     solids, joints, rides, rest = [], [], {"": ""}, {}
+    turned_teeth = couplings.phases(plan)
     for link in plan["links"]:
         name, at = link["name"], [round(float(v), 4) for v in link["_at"]]
         under = rides[link["parent"]]
@@ -620,6 +705,16 @@ def body(plan: dict[str, Any]) -> dict[str, Any]:
                 under = f"{name}_{key}"
             for key, axis in (("yaw", "y"), ("pitch", "z"), ("roll", "x")):
                 joints.append({"id": f"{name}_{key}", "type": "turn", "axis": axis, "of": "", "at": [0, 0, 0], "rides": under, "min": "", "max": "", "reverse": False, "drive": "pin"})
+                under = f"{name}_{key}"
+            rides[name] = under
+        elif link["joint"] == "six":
+            over = _free_above(link, plan)
+            seen = (over["_rot"].T if over else np.eye(3)) @ link["_rot"]
+            place = [round(float(v), 4) for v in ((over["_rot"].T @ (link["_at"] - over["_at"])) if over else link["_at"])]
+            for key in link["ways"]:
+                along = seen[:, AXES.index(_ABOUT.get(key, key))]
+                k = int(np.argmax(abs(along)))
+                joints.append({"id": f"{name}_{key}", "type": "turn" if key in _ABOUT else "slide", "axis": AXES[k], "of": "", "at": place, "rides": under, "min": "", "max": "", "reverse": bool(along[k] < 0), "drive": "pin"})
                 under = f"{name}_{key}"
             rides[name] = under
         else:
@@ -637,10 +732,23 @@ def body(plan: dict[str, Any]) -> dict[str, Any]:
                            "turn": [round(v, 4) for v in _angles(back @ link["_rot"])], "color": "#8a93a0", "fixed": True, "rides": rides[name]})
         for number, part in enumerate(link["parts"] if drawn is None else (), 1):
             place = back @ (link["_at"] + link["_rot"] @ np.array(part["at"]) - shift)
-            solids.append({"id": f"{name}__{number}", "shape": part["shape"], "size": [round(float(v), 4) or 1 for v in part["size"]], "at": [round(float(v), 3) for v in place],
-                           "turn": [round(v, 4) for v in _angles(back @ link["_rot"] @ rotation(part["turn"]))], "color": part["color"], "fixed": True, "rides": rides[name], **({"looks": part["looks"]} if part["looks"] else {})})
+            solids.append({"id": f"{name}__{number}", "shape": part["shape"], "size": [round(float(v), 4) or 1 for v in _across(part)], "at": [round(float(v), 3) for v in place],
+                           "turn": [round(v, 4) for v in _angles(back @ link["_rot"] @ rotation(part["turn"]))], "color": part["color"], "fixed": True, "rides": rides[name], **({"looks": part["looks"]} if part["looks"] else {}),
+                           **({"teeth": part["teeth"], "module": part["module"], "inside": part["inside"], "phase": turned_teeth.get((name, number - 1), 0.0)} if "teeth" in part else {})})
         rest[name] = (rides[name], back @ link["_rot"], back @ (link["_at"] - shift))
-    return {"params": [], "solids": solids, "rules": [], "joints": joints, **cabling.view(plan, rest), **works.view(plan, rest)}
+    return {"params": [], "solids": solids, "rules": [], "joints": joints, **cabling.view(plan, rest), **works.view(plan, rest), **couplings.view(plan, rest), **_loads(plan, rest)}
+
+
+def _across(part: dict[str, Any]) -> list[float]:
+    """Its size along x, y and z: what is round is as wide as it is deep."""
+    x, y, z = part["size"]
+    return [x, x, x] if part["shape"] == "ball" else [x, y, x] if part["shape"] in ("cylinder", "gear") else [x, y, z]
+
+
+def _loads(plan: dict[str, Any], rest: dict[str, tuple[str, np.ndarray, np.ndarray]]) -> dict[str, Any]:
+    """Where the 3-D view draws the forces and torques of the joints (static/loads3d.js)."""
+    out = [{"name": q["name"], "rides": rest[q["name"]][0], "at": [round(float(v), 3) for v in rest[q["name"]][2]], "rated_force": q["rated_force"] or 0, "rated_torque": q["rated_torque"] or 0} for q in plan["links"] if q["forces"]]
+    return {"loads": out} if out else {}
 
 
 def _free_above(link: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any] | None:

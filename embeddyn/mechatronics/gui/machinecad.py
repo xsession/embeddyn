@@ -31,8 +31,8 @@ import numpy as np
 Body = tuple[str, np.ndarray, np.ndarray, tuple[float, ...]]         # openmachines.parts
 
 _I = re.IGNORECASE
-CARRIAGE = re.compile(r"carriage|linear.{0,3}(ball.{0,3})?bearing|bearing.?block|slide.?block|runner|\bMGN\d+[HC]|\b[HQE]G?[HW]H?\d+C|\bLML?\d+\w*UU|\bSCE?S?\d+\w*UU|\bSBR\d+\w*UU|bushing", _I)
-GUIDE = re.compile(r"\brail|linear.?(guide|shaft|rod)|guide.?(rail|rod|shaft)|\bshaft|smooth.?rod|\brods?\b|\b(MGN|HGR|EGR|SBR|LFS)\d+|welle|schiene|f[uü]hrung", _I)
+CARRIAGE = re.compile(r"carriage|linear.{0,3}(ball.{0,3})?bearing|bearing.?block|slide.?block|runner|\bMGN\d+[HC]|\b(MGN|HG|EG)\w*\W?(cart|block)\b|\b[HQE]G?[HW]H?\d+C|\bLML?\d+\w*UU|\bSCE?S?\d+\w*UU|\bSBR\d+\w*UU|bushing", _I)
+GUIDE = re.compile(r"\brail|linear.?(guide|shaft|rod)|guide.?(rail|rod|shaft)|\bshaft|smooth.?rod|\brods?\b|\b(MGN|HGR|EGR|SBR|LFS) ?\d+|welle|schiene|f[uü]hrung", _I)
 NOT_GUIDE = re.compile(r"screw|threaded|leadscrew|spindle|coupl|clamp|mount|holder|support|bracket|cover|spacer|adapter|adaptor", _I)
 FIXING = re.compile(r"\b(DIN|ISO)[ _]?\d|washer|\b(hex|lock|t|m\d+|heat.?set|threaded)[ -]?(nut|insert)|\bnuts?\b(?! ?block)|heat.?set|\bscrews?\b|\bbolts?\b|\b[BSF]HCS\b|\bfasteners?\b|\brivets?\b|\bM\d(\.\d)?x\d+", _I)
 LOOSE = re.compile(r"cable.?(chain|carrier)|drag.?chain|e.?chain|energy.?chain|igus|\bcables?\b(?!.*(clip|guide|holder|cover|organi|mount|tie))|\bhose|\bwires?\b|\bwiring|filament.?(path|tube|guide path)|bowden|\bbeam\b(?!.*(extrusion|profile))", _I)
@@ -46,15 +46,15 @@ STRUT = re.compile(r"piston|gas.?(spring|strut)|damper", _I)
 # what the electronics and the drives of a machine are called; the first that fits
 DEVICES: list[tuple[str, str]] = [
     ("driver", r"motor.?driver|stepper.?driver|\bDM\d{3}|\bTB6600|\bTMC\d{4}"), ("supply", r"power.?supply|\bPSU\b|\b[LRHUD][RS]S?P?-\d+|meanwell|mean.?well"),
-    ("laser_supply", r"laser.?(power|psu|supply)|\bMYJG"), ("tube", r"laser.?tube|CO2.?(40|50|60|80)"), ("spindle", r"\bspindle(?!.*mount)|router.?motor"),
-    ("computer", r"raspberry|\bpi ?[2345]\b|orange.?pi|jetson"), ("display", r"display|\bLCD\b|touch.?screen"),
+    ("laser_supply", r"laser.?(power|psu|supply)|\bMYJG"), ("tube", r"laser.?tube|CO2.?(40|50|60|80)"), ("spindle", r"\bspindle(?!.*(mount|block))|router.?motor|\bAMB ?\d{3,4}(?!\d)|\bkress\b"),
+    ("computer", r"raspberry|\bpi ?[2345]\b|orange.?pi|jetson|\b(m|mini.?|micro.?)?(ATX|ITX)\b"), ("display", r"display|\bLCD\b|touch.?screen"),
     ("board", r"controller|main.?board|mother.?board|\bSKR\b|\bBTT\b|octopus|spider|duet|\brambo|ramps|nucleo|arduino|grbl|\bPCBA?\b"),
     ("fan", r"\bfans?\b|blower"), ("heater", r"heater(?!.?block)|heat.?bed|silicone.?(bed|heat)"), ("sensor", r"thermistor|\bPT100"),
     ("switch", r"end.?stop|limit.?switch|micro.?switch|inductive|proximity|\bLJ\d+A|\bPS-3150|(window|door|run.?out).?sens"), ("stop", r"emergency|e.?stop\b"),
-    ("motor", r"stepper|step.?motor|\bnema.?\d+|\b(14|17|23|24)HS\d+|servo.?motor|\bLDO-\d+|\bmotors?\b"),
-    ("nozzle", r"nozzle(?!.?led)"), ("hotend", r"hot.?end(?!.*mount)|\bE3D\b|\bV6\b|\brevo\b|dragon(fly)?\b|rapido"), ("lens", r"laser.?head|focus.?lens"), ("mains", r"\bIEC\b|mains|power.?(inlet|socket|switch)|\bC14\b"),
+    ("motor", r"stepper|step.?motor|\bnema.?\d+|\b(14|17|23|24)HS\d+|servo.?motor|\bLDO-\d+|\bmotors?\b|\bi?H?SV\d{2}T?\b"),
+    ("nozzle", r"^(?!.*(coolant|\bair\b|mist|spray)).*nozzle(?!.?led)"), ("hotend", r"hot.?end(?!.*mount)|\bE3D\b|^\W*V6\b|\brevo\b|dragon(fly)?\b|rapido"), ("lens", r"laser.?head|focus.?lens"), ("mains", r"\bIEC\b|mains|power.?(inlet|socket|switch)|\bC14\b"),
 ]
-_HOLDS = re.compile(r"mount|holder|bracket|cover|clip|spacer|plate|panel|feet|foot\b|adapter|adaptor|screw\b|leadscrew nut|pulley|support|\bduct|guide|faceplate|housing(?!.*fan)|organizer|belt|magnet|\bLEDs?\b|3D.?print|_x\d", _I)
+_HOLDS = re.compile(r"mount|holder|bracket|cover|clip|spacer|plate|panel|feet|foot\b|adapter|adaptor|screw\b|leadscrew nut|pulley|support|\bduct|guide|faceplate|housing(?!.*fan)|pocket|attach|organizer|belt|magnet|\bLEDs?\b|3D.?print|_x\d", _I)
 _DEVICES = [(kind, re.compile(rule, _I)) for kind, rule in DEVICES]
 DENSITY = [(r"alumin|\balu\b|extrusion|profile|MIC6", 2.7e-6), (r"steel|rail|shaft|rod|bearing|screw|carriage|stepper|motor|nema|\bMGN", 7.8e-6), (r"acryl|glass|print|_x\d|panel|abs\b|pla\b|petg", 1.2e-6)]
 STEPS = {(1, 0, 0): "x", (0, 1, 0): "y", (0, 0, 1): "z"}
@@ -236,6 +236,30 @@ def _nearest(near: dict[int, dict[int, int]], seeds: dict[int, Any], stop: set[i
     return out
 
 
+def _rails_move(found: list[dict[str, Any]], near: dict[int, dict[int, int]], shapes: list[Shape], floor: float) -> set[int]:
+    """The joints whose rails move and whose carriages stand still, as on the z axis of many milling machines: their carriages sit on the
+    same plate as those of the joint that carries them. Of two such joints it is the one whose rails lead nowhere else: not to the ground
+    and not to a third joint."""
+    ends = {k: j for j, row in enumerate(found) for k in (*row["guides"], *row["carriages"])}
+
+    def met(rows: Sequence[int]) -> dict[int, tuple[float, Any]]:
+        return _nearest(near, {k: 0 for k in rows}, set(ends), shapes)
+    beside = set()                                                 # (j, i): from the carriages of j those of i are nearer than its rails
+    for j, row in enumerate(found):
+        reach = met(row["carriages"])
+        for i, other in enumerate(found):
+            ride, rail = (min((reach[k][0] for k in other[what] if k in reach), default=math.inf) for what in ("carriages", "guides"))
+            if i != j and ride < rail:
+                beside.add((j, i))
+    pairs = {(j, i) for j, i in beside if j < i and (i, j) in beside}
+    out = set()
+    for pair in sorted(pairs):
+        held = [min((far for k, (far, _) in met(found[j]["guides"]).items() if ends.get(k, pair[0]) not in pair or shapes[k].low[1] < floor), default=math.inf) for j in pair]
+        if max(held) > 1.4 * min(held):
+            out.add(pair[held.index(max(held))])
+    return out
+
+
 # -- all of it ------------------------------------------------------------------------------------------------------------------
 def understood(bodies: Sequence[Body], say: Callable[[str], None] = lambda text: None, turn: Any = None, change: dict[str, Any] | None = None, kept_from: dict[str, Any] | None = None) -> dict[str, Any]:
     """The draft. ``change`` is what a person says is otherwise: {"links": {path of an assembly: link, "" to leave it out},
@@ -276,15 +300,25 @@ def understood(bodies: Sequence[Body], say: Callable[[str], None] = lambda text:
     riders = {k: j for j, row in enumerate(found) for k in row["carriages"]}
     for a in list(near):                                          # cut: a guide from its carriages, a lead screw from what it moves
         for b in list(near[a]):
-            if (a in guides and riders.get(b) == guides[a]) or (SCREW.search(_tail(shapes[a].name)) and re.search(r"\bnut|carriage", _tail(shapes[b].name), _I)):
+            if (a in guides and riders.get(b) == guides[a]) or (SCREW.search(_tail(shapes[a].name)) and re.search(r"\bnut|carriage|spindle.?block", _tail(shapes[b].name), _I)):
                 near[a].pop(b, None)
                 near[b].pop(a, None)
+
+    turned_round = _rails_move(found, near, shapes, float(low[1]) + 0.02 * extent)
+    for j in turned_round:
+        found[j]["rails_move"] = True
+        for k in found[j]["guides"]:
+            guides.pop(k, None)
+            riders[k] = j
+        for k in found[j]["carriages"]:
+            riders.pop(k, None)
+            guides[k] = j
 
     # what carries each joint: the first thing one meets from its guides
     parent: dict[int, int | None] = {}
     ends = set(guides) | set(riders)
     for j, row in enumerate(found):
-        reach = _nearest(near, {k: 0 for k in row["guides"]}, ends, shapes)
+        reach = _nearest(near, {k: 0 for k in row["carriages" if j in turned_round else "guides"]}, ends, shapes)
         met = sorted((far, riders[k]) for k, (far, _) in reach.items() if k in riders and riders[k] != j and far > 0)
         level = sorted((far, guides[k]) for k, (far, _) in reach.items() if k in guides and guides[k] != j and far > 0)
         parent[j] = met[0][1] if met and (not level or met[0][0] < level[0][0]) else None
@@ -570,7 +604,7 @@ def _named(shapes: list[Shape], found: list[dict[str, Any]], parent: dict[int, i
     for j in order:
         row = found[j]
         links.append({"name": names[j], "parent": "frame" if parent[j] is None else names[int(parent[j])], "joint": "slide", "axis": "xyz"[row["axis"]], "origin": np.mean([shapes[k].middle for k in row["carriages"]], axis=0).tolist(),
-                      "why": f"{len(row['guides'])} guide{'s' if len(row['guides']) > 1 else ''}: {_clean(shapes[row['guides'][0]].name)}", "guides": [k for k in row["guides"]]})
+                      "why": f"{len(row['guides'])} guide{'s' if len(row['guides']) > 1 else ''}: {_clean(shapes[row['guides'][0]].name)}{', which move; the carriages stand' if row.get('rails_move') else ''}", "guides": [k for k in row["guides"]]})
     for lid in lids:
         lid["name"] = free("lid" if lid["axis"] != 1 else "door")
         links.append({"name": lid["name"], "parent": "frame", "joint": "hinge", "axis": "xyz"[lid["axis"]], "origin": lid["origin"].tolist(), "shut": lid["shut"], **_opens(lid["shut"]), "why": "a plate on hinges"})
@@ -603,13 +637,15 @@ def _travels(shapes: list[Shape], found: list[dict[str, Any]], links: list[dict[
         ride_low, ride_high = min(shapes[k].low[axis] for k in row["carriages"]), max(shapes[k].high[axis] for k in row["carriages"])
         low = max(shapes[k].low[axis] for k in row["guides"]) - ride_low
         high = min(shapes[k].high[axis] for k in row["guides"]) - ride_high
+        if row.get("rails_move"):
+            low, high = -high, -low
         mine = [k for k in use if where[k] in below[link["name"]] and shapes[k].size.max() >= small]
         # only what the link meets on its way: its own guides and what it touches as it stands lie along its way
         carried, at = {"frame"}, link["parent"]
         while at:
             carried.add(at)
             at = by[at]["parent"]
-        rest = [k for k in use if where[k] in carried and not _slides(shapes[k]) and k not in row["guides"] and shapes[k].size.max() >= small]
+        rest = [k for k in use if where[k] in carried and not _slides(shapes[k]) and k not in row["guides"] and k not in row["carriages"] and shapes[k].size.max() >= small]
         link["guide_low"], link["guide_high"] = round(float(min(low, 0)), 1), round(float(max(high, 0)), 1)
         link["low"], link["high"] = link["guide_low"], link["guide_high"]
         if not mine or not rest:

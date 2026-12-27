@@ -17,6 +17,9 @@ embeddyn/__pycache__/
 # Example firmware build outputs
 examples/mechatronics/firmware/*.elf
 examples/mechatronics/firmware/*/build/
+examples/mechatronics/milling/*.elf
+examples/mechatronics/milling/*/build/
+examples/mechatronics/haptics/*/build/
 __pycache__/
 examples/mechatronics/fmus/*.fmu
 .cache/

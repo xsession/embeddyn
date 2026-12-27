@@ -3,7 +3,7 @@
 //
 // The design is a native library with the pin interface of the FPGA emulation runner (fpga_create, fpga_advance,
 // fpga_drive, fpga_outputs). Input lanes 0, 1 and 2 are SCLK, MOSI and chip select (active low); output lane 0
-// is MISO. Every byte the controller sends is clocked into the design bit by bit, at SpiHz, in the design's own
+// is MISO. A controller that does not tell the end of a frame needs its chip select pin wired to input lane 2. Every byte the controller sends is clocked into the design bit by bit, at SpiHz, in the design's own
 // time, which may run a few bit times ahead of the machine's virtual time and waits for it afterwards.
 //
 // A design with a serial port has its RX on input lane 31 and its TX on output lane 31: with a baud rate the
@@ -241,7 +241,17 @@ namespace Antmicro.Renode.Peripherals.SPI
                     return;
                 }
                 Synchronize();
+                if(number == ChipSelect && value && selected)
+                {
+                    FinishTransmission();                           // a pin of the microcontroller selects it: the frame ends here
+                    return;
+                }
                 Set(number, value);
+                if(number == ChipSelect)
+                {
+                    Step(half);
+                    selected = !value;
+                }
                 Publish();
             }
         }

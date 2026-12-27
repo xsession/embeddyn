@@ -1,0 +1,79 @@
+id: mill_3axis_f446
+name: 3-axis mill controller, grblHAL (Nucleo-F446RE)
+text: grblHAL for 3 axes on an emulated STM32F446. Build it with make -C examples/mechatronics/milling/grblhal. Put send at 1 to mill the valve body; another job
+  with the monitor line "sysbus.sender Load @/path/to/job.gcode". A line M0 (tool 2) or M0 (clamping 2) in it waits until the machine stands, then the tool or the
+  clamping is changed.
+platform: ../milling/valve-body/controller-3axis.resc
+machine: f446
+firmware: ../milling/grblhal-f446.elf
+quantum: 0.001
+signals:
+- name: x_free
+  what: digital_in
+  pin: gpioPortC.7
+  initial: 1
+- name: y_free
+  what: digital_in
+  pin: gpioPortB.6
+  initial: 1
+- name: run_ok
+  what: digital_in
+  pin: gpioPortA.0
+  initial: 1
+- name: send
+  what: variable_in
+  address: 1595932672
+  format: uint32
+- name: spindle
+  what: variable_out
+  address: 1594884352
+  format: uint32
+  scale: 1.0e-06
+- name: lines
+  what: variable_out
+  address: 1595932676
+  format: uint32
+- name: errors
+  what: variable_out
+  address: 1595932680
+  format: uint32
+- name: state
+  what: variable_out
+  address: 1595932684
+  format: uint32
+- name: z_free
+  what: digital_in
+  pin: gpioPortA.6
+  initial: 1
+- name: x
+  what: variable_out
+  address: 1594884096
+  format: int32
+  scale: -0.005
+  unit: mm
+- name: y
+  what: variable_out
+  address: 1594884100
+  format: int32
+  scale: -0.005
+  unit: mm
+- name: z
+  what: variable_out
+  address: 1594884104
+  format: int32
+  scale: -0.005
+  unit: mm
+- name: tool
+  what: variable_out
+  address: 1595932692
+  format: uint32
+- name: clamping
+  what: variable_out
+  address: 1595932696
+  format: uint32
+- name: coolant
+  what: digital_out
+  pin: gpioPortB.0
+uarts:
+- name: console
+  peripheral: usart2

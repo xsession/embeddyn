@@ -1,6 +1,8 @@
 """A machine from its CAD (gui/machinecad.py, machinefirmware.py, machineimport.py). The machine here is made up: a printer whose bed goes
 to and fro under a bridge, which neither of the Lab's own two machines does, drawn as CAD programs do it, with z upwards."""
 import json
+import re
+import math
 import os
 import shutil
 import struct
@@ -302,12 +304,117 @@ def test_three_controllers_run_one_machine(tmp_path):
     assert panel["uarts"][0]["peripheral"] == "usart2"          # it sends raw bytes on usart1 and text on usart2
     assert {q["id"]: q["runs"] for q in got["programmable"]} == {"skr_mini_mainboard": "motion", "panel_pcb": "own", "encoder_pcb": "own", "raspberry_pi_4": "nothing"}
     assert bench.call("project_new", {"path": str(tmp_path / "p.yaml"), "duration_seconds": 2, "step_seconds": 0.002})["ok"]
-    assert bench.call("part_add", {"part": got["part"], "name": "m"})["ok"]
+    added = bench.call("part_add", {"part": got["part"], "name": "m"})
+    assert added["ok"], added
     seen = bench.call("run", {"signals": ["slinger_controller.ready", "slinger_encoder_pcb.led0"], "wait_seconds": 90})
     assert seen["ok"] and seen["status"] == "done", seen
     talks = {k: " ".join(v) for k, v in seen["text_output"].items()}
     assert any("panel_pcb" in k and v.strip() for k, v in talks.items()) and any("encoder_pcb" in k and v.strip() for k, v in talks.items()), talks
     assert "last 1" in str(seen["signals"]["slinger_controller.ready"])
+
+
+TOOLHEAD = """
+[mcu toolhead]
+canbus_uuid: 0123456789ab
+[extruder]
+step_pin: toolhead:PD0
+dir_pin: !toolhead:PD1
+rotation_distance: 22.6789511
+gear_ratio: 50:10
+nozzle_diameter: 0.6
+filament_diameter: 1.75
+heater_pin: toolhead:PB13
+sensor_pin: toolhead:PA3
+max_temp: 280
+[fan]
+pin: toolhead: PA8
+"""
+
+
+def test_what_hangs_on_a_second_klipper_board_is_known(tmp_path):
+    (tmp_path / "printer.cfg").write_text(CONFIG.split("[extruder]")[0] + TOOLHEAD)
+    settings = machinefirmware.read(tmp_path / "printer.cfg")
+    assert settings["places"] == {"feed": "toolhead", "hotend_heater": "toolhead", "hotend_level": "toolhead", "part_fan": "toolhead"}
+    config = machinefirmware.klipper_config(settings, "x")
+    assert "[mcu toolhead]\nserial: /tmp/klipper_host_mcu/toolhead" in config and "heater_pin: toolhead:PE8" in config and "heater_pin: PE9" in config
+    files, doc = machineimport.controller_files("x", "x", settings, tmp_path)
+    assert files["controller.resc"].index('line Open "toolhead"') < files["controller.resc"].index("klippy Start")
+    assert {s["name"]: s.get("machine") for s in doc["signals"]}["feed"] == "board1" and emulations.normal(doc)["signals"][0].get("machine") is None
+
+
+@pytest.mark.skipif(renode_executable() is None, reason="no Renode")
+def test_klipper_drives_two_boards(tmp_path):
+    """The heater and the extruder are on a tool head with a chip of its own."""
+    pytest.importorskip("mujoco")
+    from embeddyn.agents.workbench import Workbench
+    (tmp_path / "robot").mkdir()
+    glb(tmp_path / "robot" / "slinger.glb", slinger())
+    (tmp_path / "robot" / "printer.cfg").write_text(CONFIG.split("[extruder]")[0] + TOOLHEAD)
+    bench = Workbench()
+    got = bench.call("machine_import", {"path": str(tmp_path / "robot"), "name": "Two", "save": True, "wait_seconds": 60})
+    assert got["ok"], got
+    assert bench.call("project_new", {"path": str(tmp_path / "p.yaml"), "duration_seconds": 26, "step_seconds": 0.002})["ok"]
+    added = bench.call("part_add", {"part": got["part"], "name": "m"})
+    assert added["ok"], added
+    seen = bench.call("run", {"signals": ["two_controller.ready", "two_controller.hotend_heater", "two_controller.bed_heater", "two_controller.feed", "two_controller.a"], "wait_seconds": 100})
+    assert seen["ok"] and seen["status"] == "done", seen
+    said = {k.split()[0].split(".")[1]: v for k, v in seen["signals"].items()}
+    assert "last 1," in said["ready"] and "stays" not in said["hotend_heater"] and "stays" not in said["a"], (said, seen["text_output"])
+
+
+def router():
+    """The same frame with a spindle in place of the hot end."""
+    return [*(b for b in slinger() if not any(w in b[0] for w in ("Head/", "heater"))), box("Head/Head plate", (-25, -20, 150), (25, -16, 230)), box("Head/Spindle 500 W ER11", (-20, -60, 130), (20, -20, 230)), box("Head/Spindle collet", (-8, -48, 112), (8, -32, 130))]
+
+
+def test_rails_that_move_are_told_from_carriages_that_move():
+    """A z axis as many milling machines have it: its carriages stand on the plate of x, and its rails go up and down with the spindle."""
+    bodies = [b for b in router() if not b[0].startswith("/slinger/Head")]
+    bodies += [box("X axis/Z middle plate", (-24, -20, 196), (24, -16, 228)), *(box(f"Z slide/MGN9 cart {n}", (x, -26, 200), (x + 12, -20, 224)) for n, x in enumerate((-22, 10))),
+               *(box(f"Z slide/MGN9 rail {n}", (x, -32, 130), (x + 6, -26, 270)) for n, x in enumerate((-19, 13))), box("Z slide/Z front plate", (-24, -36, 120), (24, -32, 275)),
+               box("Z slide/Spindle 500 W ER11", (-20, -76, 130), (20, -36, 230)), box("Z slide/Spindle collet", (-8, -64, 112), (8, -48, 130))]
+    draft = machinecad.understood(bodies)
+    by = links(draft)
+    lifted = next(q for q in by.values() if q.get("axis") == "y" and q["parent"] not in ("", "frame"))
+    assert "which move" in lifted["why"] and by[lifted["parent"]]["axis"] == "x" and draft["tip"]["link"] == lifted["name"]
+    assert lifted["guide_low"] == pytest.approx(-46, abs=1) and lifted["guide_high"] == pytest.approx(70, abs=1)       # the rail from 130 to 270, the cart from 200 to 224
+
+
+GRBL = "$30=24000\n$32=0\n$100=80\n$101=80\n$102=400\n$110=6000\n$111=6000\n$112=2400\n$120=500\n$121=500\n$122=200\n$130=180\n$131=170\n$132=60\n"
+
+
+def test_a_mill_cuts_the_block_that_lies_on_its_table(tmp_path):
+    (tmp_path / "grbl.txt").write_text(GRBL)
+    made = machineimport.drafted(router(), {"path": "x.glb", "name": "Router", "settings": str(tmp_path / "grbl.txt")})
+    assert made["control"] == "grbl" and machinefirmware.mills(made["settings"])
+    work = made["mechanism"]["works"][0]
+    assert work["kind"] == "mill" and work["thick"] == 12
+    job = machinefirmware.milling_job(made["settings"])
+    assert min(float(z) for z in re.findall(r"^G[01] Z(-?[\d.]+)", job, re.M)) == pytest.approx(-12.3) and "M3 S18000" in job
+    ends = {(w["a"], w["b"]) for w in made["system"]["wires"]}
+    assert ("wiring.z_free", "controller.z_free") in ends and ("wiring.spin", "machine.plate_spin") in ends
+
+
+@pytest.mark.skipif(renode_executable() is None or not (EXAMPLES / "milling" / "grblhal-f446.elf").is_file(), reason="needs Renode and grblHAL")
+def test_grblhal_mills_a_round_plate(tmp_path):
+    pytest.importorskip("mujoco")
+    from embeddyn.agents.workbench import Workbench
+    (tmp_path / "robot").mkdir()
+    glb(tmp_path / "robot" / "router.glb", router())
+    (tmp_path / "robot" / "grbl.txt").write_text(GRBL.replace("$130=180", "$130=40").replace("$131=170", "$131=40").replace("$132=60", "$132=20"))      # a small block is milled sooner
+    bench = Workbench()
+    got = bench.call("machine_import", {"path": str(tmp_path / "robot"), "name": "Router", "save": True, "wait_seconds": 60})
+    assert got["ok"], got
+    assert bench.call("project_new", {"path": str(tmp_path / "p.yaml"), "duration_seconds": 28, "step_seconds": 0.002})["ok"]
+    added = bench.call("part_add", {"part": got["part"], "name": "m"})
+    assert added["ok"], added
+    seen = bench.call("run", {"signals": ["router_machine.plate_removed", "router_machine.plate_crash", "router_machine.plate_load", "router_controller.errors", "router_controller.state", "router_controller.z"], "wait_seconds": 280})
+    assert seen["ok"] and seen["status"] == "done", seen
+    said = {k.split()[0].split(".")[1]: {w: float(v) for w, v in re.findall(r"(first|last|min|max|mean|at) (-?[\d.e+-]+)", str(v))} for k, v in seen["signals"].items()}
+    assert said["errors"] == {"at": 0} and said["state"]["last"] == 2 and said["plate_crash"] == {"at": 0}, said
+    # with a cutter of 3.2 mm: the pocket, 2 deep, four holes, and the ring that the cutter takes round the rim, 6 deep
+    pocket, holes, ring = math.pi * (16 * 0.32 + 1.6) ** 2 * 2, 4 * math.pi * 1.6 ** 2 * 6, math.pi * (16 ** 2 - 12.8 ** 2) * 6
+    assert said["plate_removed"]["last"] == pytest.approx(pocket + holes + ring, rel=0.03), said
 
 
 @pytest.mark.skipif(renode_executable() is None, reason="no Renode")

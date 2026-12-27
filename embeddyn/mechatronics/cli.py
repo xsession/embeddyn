@@ -1507,6 +1507,48 @@ def library_update(library: Optional[str] = typer.Argument(None, help="Its id (d
         typer.echo(f"{one.name}: {_library(lambda: libraries.update(one))}")
 
 
+@mechatronics_app.command("gcode-optimize")
+def gcode_optimize(
+    project: Path = typer.Argument(..., help="The project with the milling machine (its .yaml)."),
+    out: Path = typer.Option(..., "--out", "-o", help="Where the new program goes. A file that exists is not overwritten."),
+    job: Optional[Path] = typer.Option(None, "--job", help="The G-code (default: what the controller of the project sends)."),
+    material: Optional[str] = typer.Option(None, help="foam, pom, aluminium, brass, iron, steel, stainless or titanium (default: the project's)."),
+    coolant: Optional[str] = typer.Option(None, help="none, air, mist, suction, emulsion or oil (default: the project's)."),
+    power: Optional[float] = typer.Option(None, help="What the spindle can give, W."),
+    quick: bool = typer.Option(False, "--quick", help="Do not try both programs with heat, coolant and chips."),
+) -> None:
+    """Fit feed, speed and coolant of a milling job to its material, and try the old and the new program."""
+    import time
+    from .gui import millingjobs
+    from .gui.document import load_graph
+    try:
+        if out.exists():
+            raise ValueError(f"{out} exists already")
+        graph = load_graph(project)
+        body = millingjobs.of_project(graph)
+        body.update({k: v for k, v in (("job", str(job.resolve()) if job else None), ("material", material), ("coolant", coolant), ("power", power)) if v}, verify=not quick)
+        name, last = millingjobs.do({**body, "do": "start"})["id"], ""
+        while (now := millingjobs.do({"do": "status", "id": name}))["state"] == "working":
+            if now["what"] != last:
+                typer.echo(last := now["what"], err=True)
+            time.sleep(0.3)
+        if now["state"] != "done":
+            raise ValueError(now.get("error") or now["state"])
+        out.write_text(millingjobs.text_of(name), encoding="utf-8")
+    except (ValueError, OSError) as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from None
+    made = now["result"]
+    for title, side in (("before", made["before"]), ("after", made["after"])):
+        most = side.get("most")
+        typer.echo(f"{title:7}{side['seconds']:8.1f} s" + (f"   {most['load']:6.0f} W   bend {most['bend']:.3f} mm   edge {most['edge']:5.0f} C   part {most['hottest']:4.0f} C   left {side['left']:.1f}   wrong {side['gouge']:.1f} mm3" if most else ""))
+        for c in side.get("clogs") or []:
+            typer.echo(f"         {'CLOGS' if c['risk'] >= 1 else 'watch' if c['risk'] >= 0.6 else 'note '} {c['where']}: {c['says']} ({c['do']})")
+    for w in made["wrong"]:
+        typer.echo(f"too much even with the thinnest chip: {w['name']} (line {w['line']}): {w['what']} {w['value']:.3g}, at most {w['limit']:.3g}")
+    typer.echo(f"wrote {out}")
+
+
 @library_app.command("put")
 def library_put(
     what: str = typer.Argument(..., help="A board (id or folder), a part of the component builder (id) or a Lab project (.yaml)."),

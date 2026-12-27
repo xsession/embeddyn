@@ -58,11 +58,13 @@ Programs in the same folder are matched by name. Give the rest with `programs`, 
 |---|---|
 | this board moves the axes (only one can) | `"runs": "motion"` |
 | this board does nothing | `"runs": "nothing"` |
-| the firmware talks to the FPGA over SPI | on the FPGA: `"beside": "panel_pcb", "spi": "spi1"` |
+| the firmware talks to the FPGA over SPI | on the FPGA: `"beside": "panel_pcb", "spi": "spi1", "select": "PA4"` (the pin that selects it; without it frames run together) |
 | the serial port with its messages | `"console": "usart2"` |
 | two boards are joined | `"wires": [["panel_pcb.usart1", "tool.usart1"]]`, beside `programs` |
 
 `design` is a Verilog file, a folder of them, or a `design.json`. A bitstream alone is not enough. A Raspberry Pi is not emulated.
+Boards that Klipper drives itself (`[mcu toolhead]` in printer.cfg) need nothing here: each gets a chip of its own.
+A milling machine (`$32=0`, or a spindle in the CAD) mills a test plate: watch `plate_removed` (mm3), `plate_load` (W) and `plate_crash` (mm, must stay 0).
 Each board becomes `<name>_<id>` in the project, and its messages are in `text_output` of the run.
 
 ## Say this to the user

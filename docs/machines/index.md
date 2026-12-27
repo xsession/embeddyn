@@ -58,6 +58,10 @@ Each one is a start in **＋ Add component… › System**.
 | **[Servo cat that follows a ball](robot-cat/index.md)** | sees a ball and walks to it | STM32H747 | MuJoCo, Renode |
 | **[3-D printer with Klipper](printer/index.md)** | homes, heats, prints | STM32F407 with Klipper | MuJoCo, Renode, a build of Klipper |
 | **[Laser cutter with grblHAL](laser-cutter/index.md)** | homes, engraves, cuts | STM32F446 with grblHAL | MuJoCo, Renode, a build of grblHAL |
+| **[Small CNC with grblHAL](small-cnc/index.md)** | homes, mills a plate with a pocket and holes | STM32F446 with grblHAL | MuJoCo, Renode, a build of grblHAL for milling |
+| **[3-, 4- and 5-axis mill with grblHAL](mills/index.md)** | mill the same valve body in seven, two and one clampings | STM32F446 with grblHAL | MuJoCo, Renode, builds of grblHAL |
+| **[Haptic panel with its firmware](haptic-panel/index.md)** | raises keys, waves and letters under a finger | STM32F405 | MuJoCo, Renode |
+| **[Winch crane, excavator arm with levers](../lab/builder.md#gears-ropes-springs)** | lift, swing and dig by hand, with the force in every gear, rope and bearing | none | MuJoCo |
 | **Humanoid robot** | stands, squats, waves. It does not walk | none | MuJoCo, ngspice |
 | **CT scanner twin** | a helical scan, and a worn X-ray tube that a monitor tells from a good one | none | MuJoCo |
 | **Robot arm with firmware** | three joints, two of them with a controller each | 2 × STM32L476 | MuJoCo, Renode |

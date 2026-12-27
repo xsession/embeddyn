@@ -55,7 +55,15 @@ and of the chips on them (*STM32F405*, *RP2040*, *XC7A35T*, *iCE40*, *LFE5U*, �
 
 Click a board to set its chip, its program or its part in the machine. **＋ Board** adds one that the CAD does not show.
 
-**An FPGA beside a microcontroller:** choose the board under **Beside** and the SPI controller under **On**. The firmware then talks to the FPGA over SPI.
+**An FPGA beside a microcontroller:** choose the board under **Beside**, the SPI controller under **On** and the pin that selects the FPGA under
+**Chip select**. The firmware then talks to the FPGA over SPI. Several FPGAs can be beside one microcontroller, each on an SPI controller of its own.
+
+**Klipper on several boards**, such as a tool head with its own chip (`[mcu toolhead]`): each board becomes a chip of its own, and Klipper drives them together
+as `printer.cfg` says. A board on a CAN bus is reached over a serial line instead.
+
+**A milling machine** (`$32=0` in the settings, or a spindle in the CAD): its z axis looks for its upper end first, then the test job mills a round plate with a
+pocket and four holes from a block. The picture shows what is cut away; `plate_load` is the power at the cutter, `plate_crash` tells when the tool goes
+through material without turning. It needs its own build of grblHAL: `make -C examples/mechatronics/milling/grblhal`.
 
 **Boards that talk to each other:** open **Wires between them** and join two pins, such as `tool.usart1` and `panel.usart1`. Serial and CAN lines work.
 
@@ -70,13 +78,15 @@ Click a board to set its chip, its program or its part in the machine. **＋ Boa
 - **Strength and heat.** The CAD does not say how strong a motor or a heater is. Usual values are taken.
 - **Weight** comes from the volume and from materials in the names.
 - **Cables** are a first proposal. A warning about cracked strands belongs to that proposal: give the cable a wider loop in [Harness](../lab/harness.md).
+- **Rails or carriages.** On most axes the carriages move; on some z axes the rails do. The import tells them apart by where they are bolted, and says so.
+- **The bed.** When the tool of the CAD does not reach the bed, a board is put under the block and said.
 - **Names.** Rails, motors and boards are known by their names and shapes. A file whose parts are called *Solid 1* … *Solid 900* needs your help.
 
 ## What it does not do
 
-- It removes no material in milling: a CNC machine moves, but the workpiece stays whole.
-- Klipper with several boards: one emulated chip does the work of all boards that Klipper drives. Boards with firmware of their own do run by themselves.
-- One FPGA can be beside each microcontroller.
+- Milling is geometry and energy: the cutter does not bend, chatter or get dull, and it is flat at its end.
+- Every board that Klipper drives is emulated as an STM32F407, whatever chip is on the real one.
+- Two FPGAs cannot share one SPI controller.
 - It downloads nothing.
 
 ## With the AI assistant

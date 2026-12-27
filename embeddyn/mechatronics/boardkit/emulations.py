@@ -32,6 +32,7 @@ the platform, and one pin a signal.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import struct
@@ -144,6 +145,15 @@ def _address(value: Any) -> int | None:
         raise EmulationError(f"{value!r} is not an address (write 0x20000010)") from None
 
 
+def _beside(raw: dict[str, Any]) -> dict[str, Any]:
+    out = {"design": str(raw["design"]).strip(), "controller": str(raw.get("controller") or "").strip().removeprefix("sysbus."), "wires": {str(k): str(v) for k, v in (raw.get("wires") or {}).items()}}
+    return out | ({"select": str(raw["select"]).strip()} if raw.get("select") else {})
+
+
+def _fpgas(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    return [*([doc["fpga"]] if doc.get("fpga") else []), *(doc.get("fpga_more") or [])]
+
+
 def normal(raw: dict[str, Any]) -> dict[str, Any]:
     """The description with every key in place and its values in their types."""
     if not isinstance(raw, dict):
@@ -164,7 +174,7 @@ def normal(raw: dict[str, Any]) -> dict[str, Any]:
             continue
         what = str(item.get("what") or "digital_out")
         signal: dict[str, Any] = {"name": str(item.get("name") or "").strip(), "what": what}
-        for key in ("pin", "symbol", "format", "unit", "label"):
+        for key in ("pin", "symbol", "format", "unit", "label", "machine"):
             if item.get(key) not in (None, ""):
                 signal[key] = str(item[key]).strip()
         if item.get("address") not in (None, ""):
@@ -189,8 +199,10 @@ def normal(raw: dict[str, Any]) -> dict[str, Any]:
                                     "base": _address(item.get("base")) or 0x50001000, "period": _number(item.get("period"), "a display's period", 0.1)})
     beside = raw.get("fpga")
     if isinstance(beside, dict) and beside.get("design"):
-        doc["fpga"] = {"design": str(beside["design"]).strip(), "controller": str(beside.get("controller") or "").strip().removeprefix("sysbus."),
-                       "wires": {str(k): str(v) for k, v in (beside.get("wires") or {}).items()}}
+        doc["fpga"] = _beside(beside)
+    more = [_beside(q) for q in raw.get("fpga_more") or [] if isinstance(q, dict) and q.get("design")]
+    if more:
+        doc["fpga_more"] = more
     return doc
 
 
@@ -355,13 +367,13 @@ def check(doc: dict[str, Any]) -> list[dict[str, str]]:
         note("error", "give it a name")
     if not _NAME.match(doc["machine"]):
         note("error", f"the machine name {doc['machine']!r}: letters, digits and _")
-    if doc.get("fpga"):
+    for row in _fpgas(doc):
         from .. import fpga
         try:
-            design = fpga.load(file_of(doc, doc["fpga"]["design"]))
-            for pin in doc["fpga"]["wires"]:
+            design = fpga.load(file_of(doc, row["design"]))
+            for pin in row["wires"]:
                 design.output(pin)
-            if doc["platform"] and design.spi and not doc["fpga"]["controller"]:
+            if doc["platform"] and design.spi and not row["controller"]:
                 note("error", "on which SPI controller of the chip is the FPGA?", "fpga")
         except fpga.FpgaError as error:
             note("error", str(error), "fpga")
@@ -443,8 +455,17 @@ def check(doc: dict[str, Any]) -> list[dict[str, str]]:
             if uart["peripheral"].removeprefix("sysbus.") not in found.peripherals:
                 note("error", f"console {uart['name']}: no {uart['peripheral']!r} on the platform"
                               + (f" (it has {', '.join(consoles)})" if consoles else ""), uart["name"])
-        if doc.get("fpga", {}).get("controller") and doc["fpga"]["controller"] not in found.peripherals:
-            note("error", f"the platform has no {doc['fpga']['controller']!r} for the FPGA (it has {', '.join(found.names('spi')) or 'no SPI controller'})", "fpga")
+        for row in _fpgas(doc):
+            if row["controller"] and row["controller"] not in found.peripherals:
+                note("error", f"the platform has no {row['controller']!r} for the FPGA (it has {', '.join(found.names('spi')) or 'no SPI controller'})", "fpga")
+            if row.get("select"):
+                try:
+                    found.pin(row["select"])
+                except ValueError as error:
+                    note("error", f"the pin that selects the FPGA: {error}", "fpga")
+        taken = [row["controller"] for row in _fpgas(doc) if row["controller"]]
+        if len(set(taken)) < len(taken):
+            note("error", "each FPGA needs an SPI controller of its own", "fpga")
     if not doc["signals"] and not doc["uarts"]:
         note("info", "no signals yet: assign pins, analog inputs or variables, or a console")
     return out
@@ -461,6 +482,8 @@ def bindings(doc: dict[str, Any], node: str) -> list[dict[str, Any]]:
     for signal in doc["signals"]:
         what = WHATS[signal["what"]]
         entry: dict[str, Any] = {"signal": f"{node}.{signal['name']}", "property": what["property"], "direction": what["direction"]}
+        if signal.get("machine"):                                 # of another chip that the script makes
+            entry["machine"] = str(signal["machine"])
         if what["where"] == "pins":
             pins = []
             for one in [x.strip() for x in str(signal["pin"]).split(",") if x.strip()]:
@@ -530,22 +553,35 @@ def load_command(doc: dict[str, Any], found: chips.Chip | None) -> str:
     return "sysbus LoadHEX $bin" if firmware.suffix.lower() in (".hex", ".ihex") else "sysbus LoadELF $bin"
 
 
-def fpga_signals(design: Any, prefix: str = "") -> list[dict[str, Any]]:
-    """The pins of an FPGA design as signals of an emulation."""
-    return ([{"name": prefix + pin.name, "what": "variable_out", "address": design.output_address(pin.name), "format": "uint32"} for pin in design.outputs]
-            + [{"name": prefix + pin.name, "what": "variable_in", "address": design.input_address(pin.name), "format": "uint32", "initial": 0} for pin in design.inputs])
+def _window(k: int) -> int:
+    """Where the k-th FPGA beside a chip has its window on the bus."""
+    from .. import fpga
+    return fpga.WINDOW_BASE + 0x1000 * k
+
+
+def fpga_signals(design: Any, prefix: str = "", k: int = 0) -> list[dict[str, Any]]:
+    """The pins of an FPGA design as signals of an emulation, whose k-th FPGA it is."""
+    return ([{"name": prefix + pin.name, "what": "variable_out", "address": design.output_address(pin.name, _window(k)), "format": "uint32"} for pin in design.outputs]
+            + [{"name": prefix + pin.name, "what": "variable_in", "address": design.input_address(pin.name, _window(k)), "format": "uint32", "initial": 0} for pin in design.inputs])
 
 
 def _fpga_lines(doc: dict[str, Any]) -> tuple[list[str], list[str]]:
-    """Monitor lines before the machine is made and after its platform is loaded. embeddyn compiles the model and passes it as $fpga."""
+    """Monitor lines before the machine is made and after its platform is loaded. embeddyn compiles the first model and passes it as $fpga;
+    those of the others are compiled here (they are kept, so only once)."""
     if not doc.get("fpga"):
         return [], []
     from .. import fpga
-    design = fpga.load(file_of(doc, doc["fpga"]["design"]))
-    at = doc["fpga"]["controller"]
-    rows = [line.strip() for line in fpga.platform_text(at, design, wires=doc["fpga"]["wires"]).splitlines() if not line.startswith("//")]
-    text = rows[0] + (f" {{ {'; '.join(rows[1:])} }}" if rows[1:] else "")
-    return [f"include @{fpga.PERIPHERAL}"], [f'machine LoadPlatformDescriptionFromString "{text}"', *fpga.script_lines(at, design)]
+    out = []
+    for k, row in enumerate(_fpgas(doc)):
+        design = fpga.load(file_of(doc, row["design"]))
+        at, name = row["controller"], f"fpga{k + 1}" if k else "fpga"
+        rows = [line.strip() for line in fpga.platform_text(at, design, _window(k), name, row["wires"]).splitlines() if not line.startswith("//")]
+        out.append(f'machine LoadPlatformDescriptionFromString "{rows[0]}{f" {{ {"; ".join(rows[1:])} }}" if rows[1:] else ""}"')
+        if row.get("select"):
+            block, pin = chip(doc).pin(row["select"])
+            out.append(f'machine LoadPlatformDescriptionFromString "{block}: {{ {pin} -> {name}@2 }}"')
+        out += fpga.script_lines(at, design, f"@{fpga.build(design)['library']}" if k else "$fpga", name)
+    return [f"include @{fpga.PERIPHERAL}"], out
 
 
 def script_text(doc: dict[str, Any]) -> str:
@@ -579,14 +615,17 @@ def script_text(doc: dict[str, Any]) -> str:
 
 
 def script_path(doc: dict[str, Any]) -> Path:
-    """Writes the script (when it changed) into the Studio's cache and gives its path."""
+    """Writes the script into the Studio's cache and gives its path. What it says is in its name: two Labs can run emulations of the same
+    id at the same time, and neither may start with the machine of the other."""
     from embeddyn.local.config import LocalConfig
     folder = LocalConfig.from_env().data_dir / "cache" / "emulations"
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{doc['id']}.resc"
     text = script_text(doc)
+    path = folder / f"{doc['id']}-{hashlib.sha256(text.encode()).hexdigest()[:10]}.resc"
     if not path.is_file() or path.read_text(encoding="utf-8") != text:
-        path.write_text(text, encoding="utf-8")
+        fresh = path.with_suffix(f".{os.getpid()}.new")
+        fresh.write_text(text, encoding="utf-8")
+        fresh.replace(path)
     return path
 
 
@@ -728,8 +767,8 @@ def save(doc: dict[str, Any], library: str | None = None) -> Path:
                 source = file_of({"_folder": folder}, doc[key])
                 if key == "firmware" or source.exists():
                     doc[key] = str(source.resolve())
-        if doc.get("fpga"):
-            doc["fpga"]["design"] = str(file_of({"_folder": folder}, doc["fpga"]["design"]).resolve())
+        for row in _fpgas(doc):
+            row["design"] = str(file_of({"_folder": folder}, row["design"]).resolve())
     path = place / f"{doc['id']}{SUFFIX}"
     path.write_text(dump(doc), encoding="utf-8")
     return path

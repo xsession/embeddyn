@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 PART = "scene_model"
-SHAPES = ("box", "cylinder", "tube", "cone", "ball", "wedge", "prism", "file")
+SHAPES = ("box", "cylinder", "tube", "cone", "ball", "wedge", "prism", "file", "gear", "rack")
 AXES, FACES = ("x", "y", "z"), ("low", "mid", "high")
 MOST = 400                                               # shapes in one body
 _NAME = re.compile(r"^[A-Za-z_]\w*$")

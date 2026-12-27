@@ -156,7 +156,7 @@ function linkRow(q) {
         moves ? [field(j.joint === 'hinge' ? 'About' : 'Along', select([['x', 'x: right'], ['y', 'y: up'], ['z', 'z: to the front']], j.axis, (v) => setJoint(q, { axis: v }))), number('low', `From, ${unit}`), number('high', `To, ${unit}`),
           q.low_why || q.high_why ? h('p', { class: 'ps-soft' }, [q.low_why && `Stops below at ${q.low_why}`, q.high_why && `above at ${q.high_why}`].filter(Boolean).join(', ')) : null] : null] : null] : null);
 }
-const boardOf = (q) => ({ kind: q.kind, chip: q.chip, runs: q.runs, file: q.file, beside: q.beside, spi: q.spi, console: q.console, ...tidy(m.given.programs[q.id]) });
+const boardOf = (q) => ({ kind: q.kind, chip: q.chip, runs: q.runs, file: q.file, beside: q.beside, spi: q.spi, select: q.select, console: q.console, ...tidy(m.given.programs[q.id]) });
 const tidy = (said = {}) => ({ ...said, ...(said.firmware || said.design ? { file: said.firmware || said.design } : {}) });
 function setBoard(q, change) {
   const { file, ...now } = { ...boardOf(q), ...change }, said = Object.fromEntries(Object.entries(now).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -175,7 +175,7 @@ function boardRow(q) {
     open ? [field('It is', select(PROGRAMS, b.kind, (v) => { setBoard(q, { kind: v, ...(v === b.kind ? {} : { file: '', runs: 'nothing' }) }); draw(); })),
       takes ? [text('chip', 'Chip', 'What is printed on it', fpga ? 'e.g. XC7A35T' : 'e.g. STM32G0B1'), field('Runs', select(fpga ? RUNS.slice(1) : RUNS, b.runs, (v) => { setBoard(q, { runs: v }); draw(); })),
         b.runs === 'own' ? [h('div', { class: 'mi-file' }, field(fpga ? 'Design' : 'Firmware', file), pick('file', 'File…'), fpga ? pick('dir', 'Folder…') : null),
-          fpga ? [field('Beside', select([['', 'on its own'], ...m.found.boards.filter((o) => boardOf(o).kind === 'mcu' && boardOf(o).runs === 'own').map((o) => [o.id, o.name])], b.beside || '', (v) => { setBoard(q, { beside: v }); draw(); }), 'The board whose firmware talks to it over SPI'), b.beside ? text('spi', 'On', 'The SPI controller of that chip', 'e.g. spi1') : null]
+          fpga ? [field('Beside', select([['', 'on its own'], ...m.found.boards.filter((o) => boardOf(o).kind === 'mcu' && boardOf(o).runs === 'own').map((o) => [o.id, o.name])], b.beside || '', (v) => { setBoard(q, { beside: v }); draw(); }), 'The board whose firmware talks to it over SPI'), b.beside ? [text('spi', 'On', 'The SPI controller of that chip', 'e.g. spi1'), text('select', 'Chip select', 'The pin of that chip that selects the FPGA', 'e.g. PA4')] : null]
             : text('console', 'Talks on', 'The serial port of its messages. Empty: it is listened for when the machine is saved', 'found by listening')] : null] : null] : null);
 }
 function addBoard() {

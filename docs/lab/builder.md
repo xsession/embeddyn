@@ -133,7 +133,7 @@ not as in the original:
 - **[3-D printer with Klipper](../machines/printer/index.md)**: the Voron V0.2 homes, warms up and prints a small tag.
 
 **What it makes** in the mechanism editor gives any mechanism of yours a picture of its work: a laser needs a pin for its power (W), a nozzle
-one for the filament (mm). The instrument **Camera** shows it, and in the 3-D view it lies on its table, with the light of the laser when it is on.
+one for the filament (mm), a milling cutter one for its speed (rpm). A [haptic panel](../machines/haptic-panel/index.md) is made there too. For a block that is milled from all sides, choose its **material** and **coolant** to get [heat, coolant and chips](../machines/mills/index.md#heat-coolant-and-chips). The instrument **Camera** shows it, and in the 3-D view it lies on its table, with the light of the laser when it is on.
 
 ### A digital twin
 
@@ -182,6 +182,37 @@ friction on the floor; the Lab installs it the first time you need it.
   outputs `knee_angle` and, if you ask for them, `knee_speed` and `knee_load`.
 - The picture plays the **test run** with the values you give its pins on the right. A click on the machine chooses the link.
 - On the schematic it comes with its 3-D body, which follows it. In the 3-D view **Follow** keeps a machine that walks in sight.
+
+### Gears, ropes, springs
+
+Under **Ties** two links are held together by more than a joint. To begin with: **Winch crane**, **Excavator arm**, **Differential** and **Steered front axle**. As a
+system, **Winch crane with levers** and **Excavator arm with levers** have sliders to work them while they run.
+
+![The differential in the mechanism editor: the test run plays in the picture](../images/lab-gears.png)
+
+| Tie | What it needs |
+|---|---|
+| **Gears: their teeth meet** | a **Gear** among the shapes of both links: teeth and module. The ratio comes from the teeth |
+| **Gear on a rack**, **Worm and gear**, **Screw and nut** | a gear and a **Rack**, the starts of the worm, the lead of the screw |
+| **Belt or chain** | the two pulleys in mm; without them the gears are the sprockets |
+| **Rope** | its two ends, guides it runs over; on a **drum** that winds it up, or with its length on a pin |
+| **Rod**, **Spring and damper** | two points; stiffness and damping |
+| **Moves with**, **Pinned together** | only a ratio; only a place |
+
+- **Planets and differentials** need nothing more than their gears: put the axles of the planets on the carrier.
+- **Gears must touch.** Two that do not are told how far apart their axles have to be. Two at a right angle meet where their pitch circles touch.
+- **Play at the teeth**, a friction that does not depend on the load, and a rated force can be given for each.
+- **Six ways** is a joint for the rest: each direction and each turn is held, limited, or on a spring.
+
+**Forces and torques.** Tick **Forces and torques at its joint** on a link, and what carries it is measured: six pins (`drum_fx` … `drum_tz`), an arrow for the force and a bent
+arrow for the torque. Teeth, ropes and springs always say theirs. The button **Forces** shows or hides arrows and table, in the editor and in the 3-D view.
+
+- **The table** has the value now, the greatest so far, and what the part is rated for: orange from 70 %, red above it.
+- **The force** is what the carrier gives the link, in the directions of the room. Teeth push gears apart as well, at the usual angle of 20°.
+- **A step on a drive is a jerk.** The greatest value often comes from the first moment, as on a real machine without a ramp.
+
+What to know: teeth do not bend or wear, there is no efficiency, and gears at a right angle are drawn with straight teeth. A drive without a **Rotor** gets one from its
+strength when there are gears or ropes. The physics then takes steps of 0.5 ms.
 
 ### Cables over the joints
 

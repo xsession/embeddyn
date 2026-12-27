@@ -42,7 +42,9 @@ get_monotonic(void)
 '''
 
 
-SOCKET = "import socket; fd = socket.create_connection(('127.0.0.1', int(os.environ['EMBEDDYN_MCU']))).detach()"
+# the main board, or the one whose name ends the path of its serial port
+SOCKET = ("import socket; fd = socket.create_connection(('127.0.0.1', int(dict(q.split('=') for q in os.environ.get('EMBEDDYN_BOARDS', '').split())"
+          ".get(filename.rsplit('/', 1)[-1], os.environ['EMBEDDYN_MCU'])))).detach()")
 
 
 def klipper() -> Path:
@@ -99,6 +101,7 @@ def main() -> int:
     ask = argparse.ArgumentParser()
     for name in ("config", "jobs", "mcu", "console", "clock", "folder"):
         ask.add_argument(f"--{name}", required=True)
+    ask.add_argument("--board", action="append", default=[], help="name=port of another microcontroller")
     given = ask.parse_args()                                     # this one ends when the simulation closes its connection
     if os.getpgrp() != os.getpid():
         os.setsid()                                              # it outlives a kill of the simulation's process group by a moment, to clean up
@@ -123,7 +126,7 @@ def main() -> int:
             log = folder / "klippy.log"
         log.unlink(missing_ok=True)                              # klippy would add to it
         child = subprocess.Popen([python(source), str(code / "klippy" / "klippy.py"), given.config, "-I", str(tty), "-l", str(log)], cwd=given.jobs, preexec_fn=_with_me,
-                                 env={**os.environ, "EMBEDDYN_CLOCK": given.clock, "EMBEDDYN_MCU": given.mcu}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                                 env={**os.environ, "EMBEDDYN_CLOCK": given.clock, "EMBEDDYN_MCU": given.mcu, "EMBEDDYN_BOARDS": " ".join(given.board)}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         until = time.time() + 60
         while not tty.exists() and child.poll() is None and time.time() < until:
             time.sleep(0.05)

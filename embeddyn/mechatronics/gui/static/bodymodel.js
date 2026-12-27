@@ -11,8 +11,8 @@
 // and, in a joint's drive, other joints. A place that is a number is where the shape was put: constraints may push it. One
 // that is a formula holds. A joint's drive is 'pin' (a signal moves it) or a formula (a gear, the second jaw of a gripper).
 
-export const SHAPES = { box: 'Box', cylinder: 'Cylinder', tube: 'Tube', cone: 'Cone', ball: 'Ball', wedge: 'Wedge', prism: 'Prism', file: 'Model file' };
-export const ROUND = new Set(['cylinder', 'tube', 'cone', 'prism']);        // x is the diameter, y the height
+export const SHAPES = { box: 'Box', cylinder: 'Cylinder', tube: 'Tube', cone: 'Cone', ball: 'Ball', wedge: 'Wedge', prism: 'Prism', file: 'Model file' };          // and gear and rack, which mechanisms have (couplings.py)
+export const ROUND = new Set(['cylinder', 'tube', 'cone', 'prism', 'gear']);        // x is the diameter, y the height
 export const AXES = ['x', 'y', 'z'];
 /** What the three places on a shape are called along each axis. */
 export const FACES = { x: { low: 'left side', mid: 'middle', high: 'right side' }, y: { low: 'bottom', mid: 'middle', high: 'top' }, z: { low: 'back', mid: 'middle', high: 'front' } };
@@ -69,7 +69,7 @@ export const rotation = ([x, y, z]) => times(times(turnAbout('x', x), turnAbout(
 /** How far a shape reaches along a direction (in its own frame) from its centre. */
 function reach(s, d) {
   const [x, y, z] = s.dims.map((v) => v / 2), flat = Math.hypot(d[0] * x, d[2] * z);
-  if (s.shape === 'cylinder' || s.shape === 'tube') return Math.abs(d[1]) * y + flat;
+  if (s.shape === 'cylinder' || s.shape === 'tube' || s.shape === 'gear') return Math.abs(d[1]) * y + flat;
   if (s.shape === 'ball') return Math.hypot(d[0] * x, d[1] * y, d[2] * z);
   if (s.shape === 'cone') return Math.max(flat - d[1] * y, flat * s.top / Math.max(1e-9, s.dims[0]) + d[1] * y);
   if (s.shape === 'wedge' || s.shape === 'prism') return Math.max(...corners(s).map((p) => p[0] * d[0] + p[1] * d[1] + p[2] * d[2]));
@@ -120,6 +120,7 @@ export function solve(model, held = '') {
     const of = `solid:${s.id}`, dims = [0, 1, 2].map((k) => value(size(s, k), of, `${s.id}, ${k === 0 && ROUND.has(s.shape) ? 'diameter' : `size ${AXES[k]}`}`, 10));
     dims.forEach((v, k) => { if (v <= 0) { tell(`${s.id}: its size along ${AXES[k]} is ${clean(v)}; it must be above 0`, of); dims[k] = 0.1; } });
     const out = { id: s.id, shape: s.shape, dims, color: s.color || '#8a93a0', finish: s.finish || '', rides: s.rides || '', file: s.file || '', piece: s.piece || '', unit: s.unit || '', looks: s.looks || '' };
+    if (s.shape === 'gear' || s.shape === 'rack') Object.assign(out, { teeth: s.teeth, module: s.module, inside: Boolean(s.inside), phase: s.phase || 0 });
     if (s.shape === 'tube') { out.wall = value(s.wall ?? 2, of, `${s.id}, wall`, 1); if (out.wall <= 0 || out.wall >= dims[0] / 2) { tell(`${s.id}: a wall of ${clean(out.wall)} does not fit a diameter of ${clean(dims[0])}`, of); out.wall = dims[0] / 4; } }
     if (s.shape === 'cone') { out.top = value(empty(s.top) ? 0 : s.top, of, `${s.id}, top diameter`); if (out.top < 0) { tell(`${s.id}: its top diameter is below 0`, of); out.top = 0; } }
     if (s.shape === 'prism') out.sides = Math.max(3, Math.min(24, Math.round(value(s.sides ?? 6, of, `${s.id}, sides`, 6))));
@@ -198,7 +199,7 @@ export function solve(model, held = '') {
     }
   }
   for (const s of solids) if (s.rides && !byId.has(s.rides)) { tell(`${s.id}: it moves with ${s.rides}, which is not there`, `solid:${s.id}`); s.rides = ''; }
-  const solved = { params, solids, rules: states, joints, findings, get, cables: model.cables || [], bends: model.bends || [], works: model.works || [] };
+  const solved = { params, solids, rules: states, joints, findings, get, cables: model.cables || [], bends: model.bends || [], works: model.works || [], lines: model.lines || [], tooth_forces: model.tooth_forces || [], loads: model.loads || [] };
   try { motion(solved, {}); } catch (error) { tell(error.message, error.of); }
   solids.forEach((s) => { if (!s.at.every(Number.isFinite)) s.at = [0, 0, 0]; });
   return solved;

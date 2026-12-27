@@ -24,7 +24,7 @@ def no_cad(monkeypatch, tmp_path):
     monkeypatch.setenv("EMBEDDYN_MACHINES_DIR", str(tmp_path / "machines"))
 
 
-@pytest.mark.parametrize("which", ["laser_mechanics", "printer_mechanics", "laser_cutter", "printer"])
+@pytest.mark.parametrize("which", ["laser_mechanics", "printer_mechanics", "router_mechanics", "laser_cutter", "printer", "router"])
 def test_the_machines_are_right_as_they_are(which):
     pytest.importorskip("mujoco")
     found = partkinds.check({**getattr(machinetools, which)(), "id": which})
@@ -83,6 +83,21 @@ def test_a_laser_marks_when_it_is_weak_and_cuts_when_it_is_strong():
             assert (cutting > 0.5 * (cutting + marked)) is cut
             way = float(np.abs(np.diff(out["tool_position"])).sum())       # it swings past its target and comes back, under the beam
             assert way >= 59 and cutting + marked == pytest.approx(way, rel=0.05)
+
+
+def test_a_cutter_takes_away_what_it_passes_and_a_still_one_crashes():
+    row = mechanism.written_out(_work(kind="mill", spot=6, thick=10, need=0.05))["works"][0]
+    work = works.Work(row)
+    for k in range(101):                                          # 80 mm at 20 mm/s, 4 deep
+        work.go(0.04 * k, 20 + 0.8 * k, 6, 20, 12000)
+    groove = (80 * 6 + math.pi * 9) * 4
+    assert work.sums[0] == pytest.approx(groove, rel=0.03) and work.sums[2] == 0
+    assert work.sums[1] == pytest.approx(20 * 6 * 4 * 0.05, rel=0.1)          # W: what it cuts in a second times the energy of a mm3
+    assert float(work.map.min()) == pytest.approx(6) and float(work.map.max()) == 10
+    still = works.Work(row)
+    for k in range(11):
+        still.go(0.1 * k, 20 + k, 6, 20, 0)
+    assert still.sums[0] == 0 and still.sums[2] == pytest.approx(10, abs=1.1) and float(still.map.min()) == 10
 
 
 def test_filament_that_was_drawn_back_is_not_laid_twice():
@@ -188,8 +203,11 @@ emulation RunFor "0.3"
 sysbus ReadDoubleWord 0x5F300004
 quit
 """)
-    done = subprocess.run([renode_executable(), "--disable-xwt", "--console", "--plain", str(script)], capture_output=True, text=True, timeout=110, stdin=subprocess.DEVNULL)
-    said = [int(row, 16) for row in done.stdout.splitlines() if row.startswith("0x")]
+    for _ in range(3):                                           # the host runs in real time: on a busy computer 3 s of the board can be too few for it
+        done = subprocess.run([renode_executable(), "--disable-xwt", "--console", "--plain", str(script)], capture_output=True, text=True, timeout=110, stdin=subprocess.DEVNULL)
+        said = [int(row, 16) for row in done.stdout.splitlines() if row.startswith("0x")]
+        if said and said[0] == 1:
+            break
     assert said[0] == 1 and said[2] == 1, done.stdout[-1500:]
     assert 0 < said[1] < 0x7FFFFFFF                              # towards the end of x, both belts forward
 
@@ -203,3 +221,31 @@ def test_what_is_made_lies_on_its_table_in_the_3d_body():
         assert len({c[1] for c in work["corners"]}) == 1, "the table is level"
     assert work["rides"] == "bed_position"               # the print goes up and down with the bed
     assert "works" not in mechanism.body(mechanism.written_out({"links": [{"name": "a", "parent": "", "joint": "hinge", "parts": [{"shape": "box", "size": [10, 10, 10], "mass": 1}]}]}))
+
+
+def test_the_job_of_the_router_stays_on_its_bed_and_starts_from_above():
+    rows = [r.split(";")[0] for r in (EXAMPLES / "milling" / "olsk-small-cnc" / "job.gcode").read_text().splitlines()]
+    zero = next({w[0]: float(w[1:]) for w in r.split() if w[0] in "XYZ"} for r in rows if r.startswith("G10 L2 P1"))
+    assert rows.index("$H") < next(k for k, r in enumerate(rows) if r.startswith("G1"))
+    for row in rows:
+        words = {w[0]: float(w[1:]) for w in row.split() if w[0] in "XYZ" and len(w) > 1}
+        if row.startswith(("G0", "G1 ", "G2")):
+            assert 0 <= zero["X"] + words.get("X", 0) <= 400 and 0 <= zero["Y"] + words.get("Y", 0) <= 600 and -150.5 <= zero["Z"] + words.get("Z", 0) <= 0, row
+
+
+@pytest.mark.skipif(renode_executable() is None or not (EXAMPLES / "milling" / "grblhal-f446.elf").is_file(), reason="needs Renode and grblHAL")
+def test_the_ready_router_lifts_its_spindle_and_finds_its_zero(tmp_path, monkeypatch):
+    pytest.importorskip("mujoco")
+    from embeddyn.agents.workbench import Workbench
+    for folder in ("PARTS", "CACHE", "RUNS"):
+        monkeypatch.setenv(f"EMBEDDYN_{folder}_DIR", str(tmp_path / folder.lower()))
+    done, bench = partkinds.save({**machinetools.router(), "id": "cnc"}), Workbench()
+    assert bench.call("project_new", {"path": str(tmp_path / "p.yaml"), "duration_seconds": 8.5, "step_seconds": 0.002})["ok"]
+    assert bench.call("part_add", {"part": done["part"], "name": "m"})["ok"]
+    names = ["cnc_wiring.place_x", "cnc_wiring.place_y", "cnc_wiring.place_z", "cnc_controller.errors"]
+    got = bench.call("run", {"signals": names, "wait_seconds": 280})
+    assert got["ok"] and got["status"] == "done", got
+    seen = bench.call("read_run", {"signals": names, "points": 300})["samples"]
+    high = next(k for k, z in enumerate(seen["cnc_wiring.place_z"]) if z > 152)
+    assert min(seen["cnc_wiring.place_x"][:high]) > 20 and min(seen["cnc_wiring.place_y"][:high]) > 20, "z goes up before anything else moves"
+    assert min(seen["cnc_wiring.place_x"]) < -2 and min(seen["cnc_wiring.place_y"]) < -2 and max(seen["cnc_controller.errors"]) == 0

@@ -55,6 +55,9 @@ const el = (tag, attrs = {}, ...children) => {
 const size = (n) => n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 1024 ** 2).toFixed(1)} MiB`;
 const isAbsolute = (p) => /^([a-zA-Z]:[\\/]|[\\/]|~)/.test(p);
 
+/** Where a window of this file belongs: in the open modal dialog, which covers everything outside it, else on the page. */
+const top = () => [...document.querySelectorAll('dialog:modal')].pop() || document.body;
+
 /** A small dialog with one text field per entry of ``fields``; resolves with their values, or null on Cancel/Esc. */
 export function askFields({ title = '', fields = [], ok = 'OK' } = {}) {
   return new Promise((resolve) => {
@@ -81,7 +84,7 @@ export function askFields({ title = '', fields = [], ok = 'OK' } = {}) {
         el('div', { class: 'picker-head' }, el('span', {}, title), el('button', { title: 'Cancel (Esc)', onclick: () => done(null) }, '✕')),
         ...fields.map((f, i) => el('label', {}, f.label || '', inputs[i])),
         el('div', { class: 'picker-foot' }, el('button', { onclick: () => done(null) }, 'Cancel'), el('button', { class: 'primary', onclick: accept }, ok))));
-    document.body.append(overlay);
+    top().append(overlay);
     document.addEventListener('keydown', keys, true);
     inputs[0]?.focus();
     inputs[0]?.select?.();
@@ -123,7 +126,7 @@ export function askSure(message, { ok = '', no = 'Cancel' } = {}) {
       el('div', { class: 'picker-head' }, el('span', {}, question)),
       ...more.map((line) => el('div', { class: 'ask-more' }, line)),
       el('div', { class: 'picker-foot' }, cancel, yes)));
-    document.body.append(overlay);
+    top().append(overlay);
     document.addEventListener('keydown', keys, true);
     yes.focus();
   });
@@ -247,7 +250,7 @@ export function pickPath({ mode = 'file', ext = '', start = '', title = '', name
         rows, error,
         mode === 'save' ? el('div', { class: 'picker-bar' }, el('span', { class: 'small' }, 'File name'), nameBox) : null,
         el('div', { class: 'picker-foot' }, chosen, ext ? filterBox : null, hiddenBox, el('button', { onclick: () => done(null) }, 'Cancel'), ok)));
-    document.body.append(overlay);
+    top().append(overlay);
     document.addEventListener('keydown', keys, true);
     (async () => {
       await go(start && !isAbsolute(start) && project ? joinPath(project, start) : start || project || '');

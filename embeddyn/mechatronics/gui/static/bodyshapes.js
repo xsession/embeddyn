@@ -3,6 +3,7 @@ import { corners, placed } from './bodymodel.js';
 import { meshOf } from './exact3d.js';
 import { forget, usable } from './gl3d.js';
 import { BOX, lathe, mul, rgb } from './render3d.js';
+import { toothed } from './loads3d.js';
 import { looksOf } from './looks3d.js';
 import { api, state } from './store.js';
 
@@ -27,6 +28,7 @@ function meshFor(s) {
     case 'ball': return [kept('b', () => lathe(Array.from({ length: 19 }, (_, i) => { const a = (i / 18 - 0.5) * Math.PI; return [i % 18 ? Math.cos(a) / 2 : 0, Math.sin(a) / 2]; }), 32)), s.dims];
     case 'wedge': return [kept(`w${s.dims}`, () => ({ v: corners(s), f: [[0, 2, 1], [3, 4, 5], [0, 1, 4, 3], [0, 3, 5, 2], [1, 2, 5, 4]] })), one];
     case 'prism': return [kept(`p${s.dims},${s.sides}`, () => { const n = s.sides, all = [...Array(n).keys()]; return { v: corners(s), f: [...all.map((i) => [2 * i, 2 * i + 1, 2 * ((i + 1) % n) + 1, 2 * ((i + 1) % n)]), all.map((i) => 2 * i), all.map((i) => 2 * (n - 1 - i) + 1)] }; }), one];
+    case 'gear': case 'rack': return [kept(`g${s.shape},${s.teeth},${s.module},${s.dims},${s.inside},${s.phase}`, () => toothed(s)), one];
     default: return [BOX, [x, y, z]];
   }
 }

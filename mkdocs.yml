@@ -180,6 +180,9 @@ nav:
       - The robot cat: machines/robot-cat/index.md
       - The 3-D printer: machines/printer/index.md
       - The laser cutter: machines/laser-cutter/index.md
+      - The small CNC: machines/small-cnc/index.md
+      - One part on three mills: machines/mills/index.md
+      - The haptic panel: machines/haptic-panel/index.md
   - How-to guides:
       - guides/index.md
       - Models and plants:

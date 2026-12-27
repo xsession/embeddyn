@@ -9,6 +9,8 @@ import { mechPart } from './ledmech.js';
 import { extent, frames, moved, solve } from './bodymodel.js';
 import { onMeshes, solidBodies } from './bodyshapes.js';
 import { newest } from './senses.js';
+import { heatScale, showHeat, solidWork } from './solidwork.js';
+import { gauges, greatest, loadBodies, loadTable } from './loads3d.js';
 
 const canvas = document.getElementById('scene');
 const HOME = { yaw: -0.7, pitch: 0.5, dist: 0.35, target: [0, 0.03, 0] };
@@ -153,9 +155,19 @@ function bodies(node) {
         const cables = cableBodies(node, solved, now, now.values, base, (name) => lifeLeft(node, name));
         out.push(...cables.bodies); out.broken = cables.broken;
       }
+      if (solved.lines.length || solved.loads.length || solved.tooth_forces.length) {
+        const pins = loadPins(node), box = extent(solved), seen = loadBodies(solved, now, base, pins.read, pins.most, Math.max(...box.low.map((v, k) => box.high[k] - v)) / 1000, forces);
+        out.push(...seen.bodies); out.loads = seen.labels;
+      }
       for (const work of solved.works) {               // what it makes lies on its table: the sheet it burns, the layers it lays down
+        if (work.kind === 'solid') {
+          const moves = node.ports.find((p) => p.signal)?.signal, topic = moves ? `${moves.slice(0, moves.lastIndexOf('.'))}.${work.name}` : '';
+          out.push(...solidWork(node, work, forced === null && state.session?.session && topic ? newest(topic) : null, topic, base, now, draw));
+          continue;
+        }
         const texture = workPicture(node, work), under = now[work.rides] || now[''];
         if (texture) out.push({ quad: work.corners.map((c) => apply(base, moved(under, c).map((v) => v / 1000))), texture, lit: true });
+        if (texture && work.grid) out.push(...cellBodies(work, texture, base, under));
         const glow = texture && work.kind === 'burn' ? lightOn(node, work) : 0;
         if (glow > 0) {                                // the light of a laser, from the lens down to the sheet
           const tip = apply(base, moved(now[work.tool] || now[''], work.tip).map((v) => v / 1000)), floor = apply(base, moved(under, work.corners[0]).map((v) => v / 1000))[1], tall = tip[1] - floor;
@@ -166,6 +178,18 @@ function bodies(node) {
       break;
     }
     default: break;
+  }
+  return out;
+}
+/** The cells of a haptic panel as they stand: their heights are the red in the middle of each in its picture (haptics.py). */
+function cellBodies(work, texture, base, under) {
+  const [columns, rows, wide, most, dots] = work.grid, [a, b, , d] = work.corners, out = [];
+  const image = texture.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, texture.width, texture.height).data;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
+    const k = 4 * ((r * dots + (dots >> 1)) * texture.width + c * dots + (dots >> 1)), tall = Math.max(0, (image[k] - 64) / 190) * most;
+    if (tall < 0.05) continue;
+    const at = a.map((v, i) => v + (b[i] - v) * (c + 0.5) / columns + (d[i] - v) * (r + 0.5) / rows), spot = apply(base, moved(under, at).map((v) => v / 1000));
+    for (const [size, high] of [[1, 0.36], [0.86, 0.64], [0.62, 0.86], [0.32, 1]]) out.push({ mesh: CYL, m: chain(T(spot[0], spot[1] + tall * high / 2000, spot[2]), S(wide * size / 1000, tall * high / 1000, wide * size / 1000)), color: [image[k], image[k + 1], image[k + 2]] });
   }
   return out;
 }
@@ -226,6 +250,36 @@ function lifeLeft(node, name) {
   const left = data.value(`${moves.slice(0, moves.lastIndexOf('.'))}.${name}_left`);
   return left === null || left === undefined ? null : Number(left) / 100;
 }
+/** The forces and torques of a mechanism, on the pins beside those that move its body. */
+function loadPins(node) {
+  const moves = node.ports.find((p) => p.signal)?.signal, from = forced === null && moves && state.session ? moves.slice(0, moves.lastIndexOf('.')) : null;
+  const read = (pin) => { const v = from === null ? null : data.value(`${from}.${pin}`); return v === null || v === undefined ? null : Number(v); };
+  return { read, most: (keys) => (from === null ? null : greatest(keys.map((k) => data.column(`${from}.${k}`)), data.cursor)) };
+}
+// The button "Forces": arrows with their values, and the table with the greatest of each.
+const forcesButton = document.getElementById('scene-forces'), forcesTable = document.getElementById('scene-loads');
+let forces = true;
+forcesButton?.addEventListener('click', () => { forces = !forces; forcesButton.classList.toggle('on', forces); draw(); });
+// The button "Heat": the temperature of what is milled, and its scale.
+const heatButton = document.getElementById('scene-heat'), heatBox = document.getElementById('scene-scale');
+let warm = false;
+heatButton?.addEventListener('click', () => { warm = !warm; showHeat(warm); heatButton.classList.toggle('on', warm); draw(); });
+function showScale(nodes) {
+  if (!heatButton) return;
+  heatButton.hidden = !nodes.some((n) => n.icon === 'model' && solvedOf(n).works.some((w) => w.material));
+  const scale = warm && !heatButton.hidden && state.session ? heatScale() : null;
+  heatBox.hidden = !scale;
+  if (!scale) return;
+  const [low, bar, high] = heatBox.children;
+  low.textContent = `${scale.low.toFixed(0)} °C`; high.textContent = `${scale.high.toFixed(0)} °C`; bar.style.background = scale.css;
+}
+function showLoads(nodes) {
+  showScale(nodes);
+  if (!forcesButton) return;
+  const rows = nodes.filter((n) => n.icon === 'model').flatMap((n) => { const pins = loadPins(n); return gauges(solvedOf(n)).map((g) => { const all = g.keys.map(pins.read); return { ...g, now: all.includes(null) ? null : Math.hypot(...all), most: pins.most(g.keys) }; }); });
+  forcesButton.hidden = !rows.length; forcesTable.hidden = !rows.length || !forces;
+  if (!forcesTable.hidden) loadTable(forcesTable, rows);
+}
 /** The box around the bodies of one's own as they stand now, in metres; null without any. */
 function boxNow(nodes) {
   const own = nodes.filter((n) => n.icon === 'model');
@@ -272,15 +326,15 @@ on('scope', () => { framed = ''; draw(); });
 
 /** The bodies that stand on the floor now, and what is written beside them. Also what a camera in the scene sees (camera3d.js). */
 export function sceneBodies(nodes) {
-  const out = [], labels = [], broken = [];
+  const out = [], labels = [], broken = [], loads = [];
   for (const node of nodes) {
     const mine = bodies(node);
-    out.push(...mine); broken.push(...(mine.broken || []));
+    out.push(...mine); broken.push(...(mine.broken || [])); loads.push(...(mine.loads || []));
     if (node.icon === 'model') { const own = boxNow([node]); labels.push({ text: node.label || node.id, p: [own.centre[0], own.high[1] + 0.02, own.centre[2]] }); continue; }
     const tall = node.icon === 'part' ? ((shapes()?.[node.settings.component]?.size_mm[1] || 30) * Number(node.settings.scale || 1)) / 1000 + 0.015 : 0.17;
     labels.push({ text: node.label || node.id, p: [Number(node.settings.x || 0), tall, Number(node.settings.z || 0)] });
   }
-  return { bodies: out, labels: [...labels, ...broken.slice(0, 6).map((b) => ({ text: `${b.name} cracked${b.feeds ? `: ${b.feeds} is limp` : ''}`, p: b.p, color: 'rgba(190,30,30,.88)' }))] };
+  return { bodies: out, labels: [...labels, ...loads, ...broken.slice(0, 6).map((b) => ({ text: `${b.name} cracked${b.feeds ? `: ${b.feeds} is limp` : ''}`, p: b.p, color: 'rgba(190,30,30,.88)' }))] };
 }
 export function sceneNodes() {
   const all = (state.graph?.nodes || []).filter((n) => n.kind === 'scene'), some = scope.only(all);
@@ -294,9 +348,10 @@ export function draw() {
   if (key !== framed) { framed = key; frame(nodes); }
   goAlong(box);
   // called for every picture of the browser: while nothing moves a few a second are enough
-  const look = `${data.now()}|${JSON.stringify(camera)}|${canvas.clientWidth}|${canvas.clientHeight}|${key}`, now = performance.now();
+  const look = `${warm}|${forces}|${data.now()}|${JSON.stringify(camera)}|${canvas.clientWidth}|${canvas.clientHeight}|${key}`, now = performance.now();
   if (look === painted && now - when < 200) return;
   painted = look; when = now;
+  showLoads(nodes);
   const { bodies: all, labels } = sceneBodies(nodes), tile = box && box.size > 0.8 ? 0.5 : 0.1;
   const view = paint(canvas, camera, all, { labels: camera.dist < 0.45 * (box?.size || 0) ? labels.slice(nodes.length) : labels, floor: { size: Math.max(20 * tile, 4 * camera.dist), tile, y: 0, goes: true, color: '#878d95' } });
   if (!view) return;

@@ -320,11 +320,18 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
 
 function drawLabels(ctx, labels, project) {
   ctx.font = '12px system-ui'; ctx.textAlign = 'center';
-  for (const label of labels) {
-    const q = project(label.p); if (q.z <= 0) continue;
-    const tw = ctx.measureText(label.text).width + 12;
-    ctx.fillStyle = label.color || 'rgba(20,26,34,.78)'; ctx.beginPath(); ctx.roundRect(q.x - tw / 2, q.y - 14, tw, 19, 5); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(label.text, q.x, q.y);
+  const taken = [], all = labels.map((label) => ({ ...label, q: project(label.p) })).filter((l) => l.q.z > 0).map((l) => ({ ...l, wide: ctx.measureText(l.text).width + 12, x: l.q.x, y: l.q.y }));
+  // those that say `apart` move up or down until they cover no other, with a line to the place they speak of
+  for (const l of all.sort((a, b) => Boolean(a.apart) - Boolean(b.apart) || a.y - b.y)) {
+    const free = (y) => taken.every((o) => Math.abs(o.x - l.x) >= (o.wide + l.wide) / 2 + 2 || Math.abs(o.y - y) >= 21);
+    if (l.apart) for (let k = 0; k < 40 && !free(l.y); k++) l.y = l.q.y + (k % 2 ? 1 : -1) * 21 * Math.ceil((k + 1) / 2);
+    taken.push(l);
+  }
+  ctx.lineWidth = 1;
+  for (const l of all) if (Math.abs(l.y - l.q.y) > 1) { ctx.strokeStyle = l.color || 'rgba(20,26,34,.78)'; ctx.beginPath(); ctx.moveTo(l.q.x, l.q.y); ctx.lineTo(l.x, l.y - 5); ctx.stroke(); }
+  for (const l of all) {
+    ctx.fillStyle = l.color || 'rgba(20,26,34,.78)'; ctx.beginPath(); ctx.roundRect(l.x - l.wide / 2, l.y - 14, l.wide, 19, 5); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(l.text, l.x, l.y);
   }
   ctx.textAlign = 'left';
 }

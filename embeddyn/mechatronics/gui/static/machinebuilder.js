@@ -7,6 +7,7 @@ import { LOOKS } from './looks3d.js';
 import { askSure } from './browse.js';
 import { extent, faceHit, frames, placed, solve } from './bodymodel.js';
 import { solidBodies } from './bodyshapes.js';
+import { gauges, greatest, loadBodies, loadTable } from './loads3d.js';
 import { cameraFor, I, orbit, paint } from './render3d.js';
 import { api, DOMAIN_COLORS, KIND_COLORS, state as lab, toast } from './store.js';
 
@@ -26,10 +27,45 @@ function triple(o, key, ed, names, title) {
 }
 
 // -- mechanism ---------------------------------------------------------------------------------------------------------------
-const JOINT = [['fixed', 'stays where it is'], ['hinge', 'turns: a hinge'], ['slide', 'slides'], ['free', 'free: it stands, falls or walks']];
+const JOINT = [['fixed', 'stays where it is'], ['hinge', 'turns: a hinge'], ['slide', 'slides'], ['six', 'six ways: each held, limited or on a spring'], ['free', 'free: it stands, falls or walks']];
+const WAYS = [['x', 'along x', 'mm'], ['y', 'along y', 'mm'], ['z', 'along z', 'mm'], ['yaw', 'about y', '°'], ['pitch', 'about z', '°'], ['roll', 'about x', '°']];
 const DRIVE = [['none', 'none: it moves by itself'], ['position', 'goes to a place'], ['speed', 'keeps a speed'], ['torque', 'gives a torque or force']];
-const LOOK = [['box', 'Box'], ['cylinder', 'Cylinder'], ['ball', 'Ball']];
+const LOOK = [['box', 'Box'], ['cylinder', 'Cylinder'], ['ball', 'Ball'], ['gear', 'Gear'], ['rack', 'Rack']];
 const COLORS = { box: '#8a93a0', cylinder: '#c9ced6', ball: '#3a4049' };
+// What holds two links together (couplings.py): what it is called, and what it says of the first and the second.
+const TIES = [['mesh', 'Gears: their teeth meet'], ['rack', 'Gear on a rack'], ['worm', 'Worm and gear'], ['belt', 'Belt or chain'], ['screw', 'Screw and nut'], ['rope', 'Rope'], ['rod', 'Rod between two points'], ['spring', 'Spring and damper'], ['gear', 'Moves with: only a ratio'], ['pin', 'Pinned together']];
+const TIE_TELLS = { mesh: 'Both need a gear of the same module among their shapes. The ratio comes from the teeth, also when a third link carries an axle round: planets, differentials.', rack: 'The gear is on the first, the rack on the second, which slides.', worm: 'The first is the worm, the second has the gear.', belt: 'Pulleys on the axles of the two; without a size their gears are the sprockets.', screw: 'The first turns, the second slides along its axle.', rope: 'It pulls and never pushes. It may run over guides.', rod: 'Keeps two points as far apart as they are at the start: a tie rod, a push rod.', spring: 'Pulls or pushes back to its length.' };
+/** A tie of the many kinds, without a name yet: what to fill in. */
+function tieRows(ed, t, names) {
+  const { h, field, select, numberInput } = kit, { doc } = ed, kind = t.kind || 'gear', line = ['rope', 'rod', 'spring'].includes(kind);
+  if (kind === 'gear') return [field('Ratio', numberInput(t, 'ratio', ed), `${t.a} moves this many times as far as ${t.b}`)];
+  if (kind === 'pin') return [h('p', { class: 'pf-cap' }, `Where, from the joint of ${t.a} (mm)`), triple(t, 'at', ed, ['x', 'y', 'z'], 'Place in mm')];
+  const n = (key, label, unit, about, attrs = {}) => field(label, numberInput(t, key, ed, attrs), about || unit);
+  return [field('Name', h('input', { value: t.name || '', onchange: (e) => { t.name = kit.free(kit.slug(e.target.value), doc.ties.filter((o) => o !== t).map((o) => o.name)); redo(ed); } }), 'Its force is a pin: name_force'), h('p', { class: 'ps-soft' }, TIE_TELLS[kind]),
+    line ? [h('p', { class: 'pf-cap' }, `Its end on ${t.a} (mm)`), triple(t, 'at', ed, ['x', 'y', 'z'], 'First end'), kind === 'rope' ? guides(ed, t, names) : null, h('p', { class: 'pf-cap' }, `Its end on ${t.b} (mm)`), triple(t, 'at_b', ed, ['x', 'y', 'z'], 'Second end')] : null,
+    ['rope', 'spring'].includes(kind) ? n('long', kind === 'rope' ? 'Length (mm)' : 'Length at rest (mm)', '', 'Empty: as far as it is at the start', { placeholder: 'as it stands' }) : null,
+    kind === 'rope' ? h('div', { class: 'be-row' }, tick(t, 'winch', ed, 'On a winch', 'A pin says how long it is')) : null,
+    kind === 'rope' ? n('drum', `Wound on ${t.a}, a drum (mm across)`, '', 'The drum winds it up, and its pull turns the drum. Its first end is where it leaves the drum', { placeholder: 'no drum' }) : null,
+    kind === 'spring' ? [n('stiff', 'Stiffness (N/mm)'), n('damp', 'Damping (N·s/m)', '', '', { placeholder: '0' })] : null,
+    kind === 'belt' ? [n('across_a', `Pulley of ${t.a} (mm)`, '', '', { placeholder: 'its gear' }), n('across_b', `Pulley of ${t.b} (mm)`, '', '', { placeholder: 'its gear' })] : null,
+    kind === 'worm' ? n('starts', 'Starts of the worm', '', 'The gear moves on by so many teeth a turn', { placeholder: '1' }) : null, kind === 'screw' ? n('lead', 'Lead (mm a turn)', '', '', { placeholder: '5' }) : null,
+    ['belt', 'worm', 'screw'].includes(kind) ? h('div', { class: 'be-row' }, tick(t, 'reverse', ed, kind === 'belt' ? 'Crossed: it turns the other way' : 'Left-handed', '')) : null,
+    line ? null : [n('play', 'Play at the teeth (mm)', '', '', { placeholder: '0' }), n('drag', 'Friction (N)', '', 'At the teeth, whatever the load', { placeholder: '0' })],
+    n('rated', 'Stands up to (N)', '', 'Only for the display: orange from 70 %, red above', { placeholder: 'not known' })];
+}
+function guides(ed, t, names) {
+  const { h, select } = kit;
+  return [...(t.over || []).map((g, k) => h('div', { class: 'mb-place' }, h('div', { class: 'be-row pf-rowhead' }, 'over', select(names, g.link, (v) => { g.link = v; ed.changed(); }, { 'aria-label': `Guide ${k + 1}, on which link` }), h('button', { title: 'Without this guide', 'aria-label': `Remove guide ${k + 1}`, onclick: () => { t.over.splice(k, 1); redo(ed); } }, '✕')), triple(g, 'at', ed, ['x', 'y', 'z'], 'Guide in mm'))),
+    h('button', { onclick: () => { (t.over ??= []).push({ link: t.a, at: [0, 0, 0] }); redo(ed); } }, '＋ Guide')];
+}
+/** The six ways of a joint: which are open, how far, and what brings them back. */
+function wayRows(ed, link) {
+  const { h, numberInput } = kit;
+  link.ways ??= { y: { spring: 10, damping: 100 } };
+  return [h('p', { class: 'ps-soft' }, 'What is not ticked is held. Without a lowest and a highest it moves freely; a spring brings it back to 0.'), WAYS.map(([key, label, unit]) => { const w = link.ways[key]; return h('div', { class: 'mb-place' }, h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: Boolean(w), onchange: (e) => { if (e.target.checked) link.ways[key] = {}; else delete link.ways[key]; redo(ed); } }), label),
+    w ? h('div', { class: 'mb-three' }, [['low', `lowest, ${unit}`], ['high', `highest, ${unit}`]].map(([k, n]) => h('label', {}, h('small', {}, n), numberInput(w, k, ed, { placeholder: 'free', 'aria-label': `${label}: ${n}` })))) : null,
+    w ? h('div', { class: 'mb-three' }, [['spring', unit === 'mm' ? 'spring, N/mm' : 'spring, N·m/°'], ['damping', unit === 'mm' ? 'damping, N·s/m' : 'damping, N·m·s/rad']].map(([k, n]) => h('label', {}, h('small', {}, n), numberInput(w, k, ed, { placeholder: '0', 'aria-label': `${label}: ${n}` })))) : null); })];
+}
 
 const linkOf = (ed) => ed.doc.links.find((l) => l.name === viewOf(ed).sel);
 /** The links as a tree: [[link, depth]]. */
@@ -47,13 +83,20 @@ function renameLink(ed, link, to) {
   to = kit.free(kit.slug(to), taken);
   link.name = to;
   for (const l of ed.doc.links) if (l.parent === from) l.parent = to;
-  for (const t of ed.doc.ties || []) for (const k of ['a', 'b']) if (t[k] === from) t[k] = to;
+  for (const t of ed.doc.ties || []) { for (const k of ['a', 'b']) if (t[k] === from) t[k] = to; for (const g of t.over || []) if (g.link === from) g.link = to; }
   for (const key of Object.keys(SENSES)) for (const c of ed.doc[key] || []) if (c.link === from) c.link = to;
   const renamed = (name) => (name === from ? to : link.count && String(name).startsWith(`${from}_`) && /^\d+$/.test(name.slice(from.length + 1)) ? to + name.slice(from.length) : name);
   for (const c of ed.doc.leads || []) { if (c.feeds) c.feeds = renamed(c.feeds); for (const p of c.path || []) p.link = renamed(p.link); }
   for (const pin of Object.keys(ed.doc.test.inputs)) if (pin.startsWith(`${from}_`)) kit.keepInput(ed, pin, to + pin.slice(from.length));
   viewOf(ed).sel = to;
   redo(ed);
+}
+
+const toothy = (p) => ['gear', 'rack'].includes(p.shape);
+/** Two links with gears are most likely meant to turn each other. */
+function newTie(doc, names) {
+  const geared = doc.links.filter((l) => (l.parts || []).some((p) => p.shape === 'gear')).map((l) => l.name), pairs = geared.flatMap((a, k) => geared.slice(k + 1).map((b) => [a, b])), free = pairs.find(([a, b]) => !doc.ties.some((t) => t.kind === 'mesh' && [t.a, t.b].includes(a) && [t.a, t.b].includes(b)));
+  return free ? { kind: 'mesh', name: kit.free('mesh', doc.ties.map((t) => t.name || '')), a: free[0], b: free[1] } : { kind: 'gear', a: names[1], b: names[0], ratio: 1, at: [0, 0, 0] };
 }
 
 function mechanismForm(ed) {
@@ -71,11 +114,11 @@ function mechanismForm(ed) {
     const below = new Set([link.name]);
     for (const [l] of treeOf(doc.links)) if (below.has(l.parent)) below.add(l.name);
     if (below.size > 1 && !await askSure(`Remove ${link.name} and the ${below.size - 1} link${below.size > 2 ? 's' : ''} it carries?`)) return;
-    doc.links = doc.links.filter((l) => !below.has(l.name)); doc.ties = doc.ties.filter((t) => !below.has(t.a) && !below.has(t.b));
+    doc.links = doc.links.filter((l) => !below.has(l.name)); doc.ties = doc.ties.filter((t) => !below.has(t.a) && !below.has(t.b) && !(t.over || []).some((g) => below.has(g.link)));
     pick(link.parent || doc.links[0]?.name || ''); ed.changed();
   };
   const row = ([l, depth]) => h('button', { type: 'button', class: `mb-link${l === link ? ' sel' : ''}`, 'data-link': l.name, style: `padding-left:${6 + depth * 13}px`, 'aria-pressed': String(l === link), onclick: () => pick(l.name) },
-    h('i', { 'aria-hidden': 'true' }, { hinge: '⟲', slide: '↔', free: '✥' }[l.joint] || '▪'), h('span', {}, l.name + (l.count ? ` ×${l.count}` : '')), l.drive && l.drive !== 'none' && ['hinge', 'slide'].includes(l.joint) ? h('small', {}, 'driven') : null);
+    h('i', { 'aria-hidden': 'true' }, { hinge: '⟲', slide: '↔', free: '✥', six: '✣' }[l.joint] || '▪'), h('span', {}, l.name + (l.count ? ` ×${l.count}` : '')), l.drive && l.drive !== 'none' && ['hinge', 'slide'].includes(l.joint) ? h('small', {}, 'driven') : null);
   const out = [heading('connects', 'Links'), h('div', { class: 'mb-tree', role: 'group', 'aria-label': 'The links, each below the one that carries it' }, treeOf(doc.links).map(row)),
     h('div', { class: 'be-row' }, h('button', { title: link ? `A link carried by ${link.name}` : 'A link', onclick: () => add(link?.name || '') }, link ? '＋ On this one' : '＋ Link'), h('button', { title: 'A link that nothing carries', onclick: () => add('') }, '＋ On the ground'),
       link ? h('button', { title: 'The same once more', onclick: copy }, 'Copy') : null, link ? h('button', { title: 'Remove it, with what it carries', onclick: remove }, '✕ Remove') : null)];
@@ -99,22 +142,23 @@ function mechanismForm(ed) {
           h('p', { class: 'pf-cap' }, 'What it does at work, for the life of the cables over it'),
           h('div', { class: 'mb-three' }, [['work_low', `from, ${unit}`, 'lowest'], ['work_high', `to, ${unit}`, 'highest'], ['pace', 'a minute', 'no hours']].map(([k, n, none]) => h('label', {}, h('small', {}, n), numberInput(link, k, ed, { placeholder: none, 'aria-label': { work_low: 'At work, from', work_high: 'At work, to', pace: 'Movements a minute' }[k] })))),
           h('div', { class: 'be-row' }, tick(link, 'speed', ed, 'Speed out', 'A pin for its speed'), tick(link, 'load', ed, 'Load out', 'A pin for what its drive gives'), tick(link, 'track', ed, 'Place out', 'Pins for where it is in the room')))] : null,
+      link.joint === 'six' ? wayRows(ed, link) : null,
       link.joint === 'free' ? tick(link, 'speed', ed, 'Gyroscope: its speeds as pins', 'Its speed, and its turning about its own axes') : null,
-      h('div', { class: 'be-row' }, tick(link, 'touch', ed, 'Touch out', 'A pin for how hard it presses on something')),
+      h('div', { class: 'be-row' }, tick(link, 'touch', ed, 'Touch out', 'A pin for how hard it presses on something'), h('label', { class: 'pf-tick', title: 'What carries it gives it so much force and torque: pins, arrows in the picture, and the table' }, h('input', { type: 'checkbox', checked: Boolean(link.forces), onchange: (e) => { link.forces = e.target.checked; redo(ed); } }), 'Forces and torques at its joint')),
+      link.forces ? h('div', { class: 'mb-three' }, [['rated_force', 'stands up to, N'], ['rated_torque', 'stands up to, N·m']].map(([k, n]) => h('label', {}, h('small', {}, n), numberInput(link, k, ed, { placeholder: 'not known', 'aria-label': n })))) : null,
       field('Touches', select([['floor', 'the floor'], ['all', 'the floor and other links'], ['nothing', 'nothing']], link.touches || 'floor', (v) => { link.touches = v; ed.changed(); })), field('Grip', numberInput(link, 'grip', ed, { placeholder: '1' }), 'Friction on the floor: rubber 1, ice 0.05'),
       field('Pushed from outside', select([['', 'no'], ['x', 'a pin for a force along x'], ['y', 'along y'], ['z', 'along z']], link.push || '', (v) => { link.push = v; ed.changed(); }), 'For wind, a knock, a load'),
       heading('looks', 'Its shapes'), h('p', { class: 'ps-soft' }, 'They are what it looks like, what it weighs and what touches. Without a mass a shape is only seen.'),
-      (link.parts ??= []).map((p, k) => h('div', { class: 'pf-item' }, h('div', { class: 'be-row pf-rowhead' }, select(LOOK, p.shape, (v) => { p.shape = v; redo(ed); }, { 'aria-label': 'Shape' }), h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#8a93a0', 'aria-label': 'Colour', oninput: (e) => { p.color = e.target.value; ed.changed(); } }), h('button', { title: 'Remove it', 'aria-label': 'Remove the shape', onclick: () => { link.parts.splice(k, 1); redo(ed); } }, '✕')),
-        triple(p, 'size', ed, p.shape === 'box' ? ['long', 'high', 'wide'] : p.shape === 'ball' ? ['across'] : ['across', 'long'], 'Size in mm'), triple(p, 'at', ed, ['x', 'y', 'z'], 'Its middle, from the joint, in mm'), field('Mass (kg)', numberInput(p, 'mass', ed)), p.shape === 'box' ? field('Drawn as', select(LOOKS.some(([v]) => v === (p.looks || '')) ? LOOKS : [...LOOKS, [p.looks, p.looks]], p.looks || '', (v) => { if (v) p.looks = v; else delete p.looks; ed.changed(); }), 'Only the picture: the physics takes the box') : null,
+      (link.parts ??= []).map((p, k) => h('div', { class: 'pf-item' }, h('div', { class: 'be-row pf-rowhead' }, select(LOOK, p.shape, (v) => { p.shape = v; if (toothy(p)) { p.teeth ||= 20; p.module ||= 2; p.wide ||= 10; if (v === 'gear' && !p.turn?.some(Number)) p.turn = { x: [0, 0, 90], z: [90, 0, 0] }[link.axis || 'z'] || [0, 0, 0]; } redo(ed); }, { 'aria-label': 'Shape' }), h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#8a93a0', 'aria-label': 'Colour', oninput: (e) => { p.color = e.target.value; ed.changed(); } }), h('button', { title: 'Remove it', 'aria-label': 'Remove the shape', onclick: () => { link.parts.splice(k, 1); redo(ed); } }, '✕')),
+        toothy(p) ? [h('div', { class: 'mb-three' }, [['teeth', 'teeth'], ['module', 'module, mm'], ['wide', 'wide, mm']].map(([k, n]) => h('label', {}, h('small', {}, n), numberInput(p, k, ed, { 'aria-label': n })))), p.shape === 'gear' ? h('div', { class: 'be-row' }, tick(p, 'inside', ed, 'A ring: teeth on the inside', ''), h('small', {}, Number(p.teeth) && Number(p.module) ? `pitch circle ${kit.short(p.teeth * p.module)} mm` : '')) : null] : triple(p, 'size', ed, p.shape === 'box' ? ['long', 'high', 'wide'] : p.shape === 'ball' ? ['across'] : ['across', 'long'], 'Size in mm'), triple(p, 'at', ed, ['x', 'y', 'z'], 'Its middle, from the joint, in mm'), field('Mass (kg)', numberInput(p, 'mass', ed)), p.shape === 'box' ? field('Drawn as', select(LOOKS.some(([v]) => v === (p.looks || '')) ? LOOKS : [...LOOKS, [p.looks, p.looks]], p.looks || '', (v) => { if (v) p.looks = v; else delete p.looks; ed.changed(); }), 'Only the picture: the physics takes the box') : null,
         p.shape === 'ball' ? null : h('details', { class: 'mb-more' }, h('summary', {}, 'Turned'), triple(p, 'turn', ed, ['x', 'y', 'z'], 'Turned in degrees')))),
       h('button', { onclick: () => { link.parts.push({ shape: 'box', size: [50, 50, 50], at: [0, 0, 0], turn: [0, 0, 0], mass: 0.5, color: COLORS.box }); redo(ed); } }, '＋ Shape'));
   }
   const names = doc.links.map((l) => l.name);
-  out.push(heading('connects', 'Ties'), doc.ties.length ? null : h('p', { class: 'ps-soft' }, 'Two links that a gear, a belt or a rod holds together: grippers, linkages.'),
-    doc.ties.map((t, k) => h('div', { class: 'pf-item' }, h('div', { class: 'be-row pf-rowhead' }, select([['gear', 'Gear: moves with'], ['pin', 'Pinned together']], t.kind || 'gear', (v) => { t.kind = v; redo(ed); }), h('button', { title: 'Remove it', 'aria-label': 'Remove the tie', onclick: () => { doc.ties.splice(k, 1); redo(ed); } }, '✕')),
-      h('div', { class: 'be-row' }, select(names, t.a, (v) => { t.a = v; ed.changed(); }, { 'aria-label': 'First link' }), 'and', select(names, t.b, (v) => { t.b = v; ed.changed(); }, { 'aria-label': 'Second link' })),
-      (t.kind || 'gear') === 'gear' ? field('Ratio', numberInput(t, 'ratio', ed), `${t.a} moves this many times as far as ${t.b}`) : [h('p', { class: 'pf-cap' }, `Where, from the joint of ${t.a} (mm)`), triple(t, 'at', ed, ['x', 'y', 'z'], 'Place in mm')])),
-    names.length > 1 ? h('button', { onclick: () => { doc.ties.push({ kind: 'gear', a: names[1], b: names[0], ratio: 1, at: [0, 0, 0] }); redo(ed); } }, '＋ Tie') : null,
+  out.push(heading('connects', 'Ties'), doc.ties.length ? null : h('p', { class: 'ps-soft' }, 'Two links that gears, a belt, a screw, a rope, a rod or a spring hold together. The force in each is shown.'),
+    doc.ties.map((t, k) => h('div', { class: 'pf-item' }, h('div', { class: 'be-row pf-rowhead' }, select(TIES, t.kind || 'gear', (v) => { t.kind = v; if (!['gear', 'pin'].includes(v)) t.name ||= kit.free(v, doc.ties.map((o) => o.name || '')); if (v === 'spring') t.stiff ??= 10; redo(ed); }, { 'aria-label': 'What holds them together' }), h('button', { title: 'Remove it', 'aria-label': 'Remove the tie', onclick: () => { doc.ties.splice(k, 1); redo(ed); } }, '✕')),
+      h('div', { class: 'be-row' }, select(names, t.a, (v) => { t.a = v; redo(ed); }, { 'aria-label': 'First link' }), 'and', select(names, t.b, (v) => { t.b = v; redo(ed); }, { 'aria-label': 'Second link' })), tieRows(ed, t, names))),
+    names.length > 1 ? h('button', { onclick: () => { doc.ties.push(newTie(doc, names)); redo(ed); } }, '＋ Tie') : null,
     ...cableForm(ed), ...workForm(ed), ...senseForm(ed), heading('behaves', 'Around it'), h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: doc.floor !== false, onchange: (e) => { doc.floor = e.target.checked; ed.changed(); } }), 'It stands on a floor'), field('Gravity (m/s²)', numberInput(doc, 'gravity', ed, { placeholder: '9.81' }), 'The Moon 1.62, in orbit 0'));
   return out;
 }
@@ -159,17 +203,56 @@ function cableForm(ed) {
   return out;
 }
 
+// -- a block that is milled from all sides (solidwork.py) -------------------------------------------------------------------------------
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** How the part lies when its side `up` (in its own axes) looks up: rows of a matrix, to x right, y up, z to the front. */
+const lying = (up) => { const side = Math.abs(up[2]) > 0.99 ? [1, 0, 0] : cross(up, [0, 0, 1]); return [side, up, cross(side, up)].map((q) => q.map((v) => v + 0)); };
+const SIDES = [['0,0,1', 'its top'], ['1,0,0', 'its right side (+x)'], ['-1,0,0', 'its left side (−x)'], ['0,1,0', 'its back (+y)'], ['0,-1,0', 'its front (−y)'], ['0,0,-1', 'its underside']];
+const WANTED = { box: [['low', 'Lowest corner'], ['high', 'Highest corner']], cylinder: [['at', 'Middle of its foot'], ['along', 'Its direction']], slot: [['at', 'Middle of its foot'], ['along', 'Its direction'], ['way', 'Goes on to']], ball: [['at', 'Middle']], groove: [['at', 'Middle at its start']] };
+const WANTED_NUMBERS = { box: [], cylinder: [['radius', 'Radius'], ['tall', 'Long']], slot: [['radius', 'Radius'], ['tall', 'Deep']], ball: [['radius', 'Radius']], groove: [['far', 'From the axis'], ['radius', 'Radius of the ball'], ['rise', 'Rises a turn'], ['turns', 'Turns']] };
+const wantedStart = (shape) => ({ box: { low: [-20, -20, 0], high: [20, 20, 20] }, cylinder: { at: [0, 0, 0], along: [0, 0, 1], radius: 10, tall: 20 }, slot: { at: [0, 0, 10], along: [0, 0, 1], way: [10, 0, 0], radius: 3, tall: 20 }, ball: { at: [0, 0, 10], radius: 10 }, groove: { at: [0, 0, 10], far: 20, radius: 3, rise: 6, turns: 1 } })[shape];
+const MILLED = [['foam', 'Polystyrene foam'], ['pom', 'POM (acetal)'], ['aluminium', 'Aluminium 6061'], ['brass', 'Brass'], ['iron', 'Grey cast iron'], ['steel', 'Steel C45'], ['stainless', 'Stainless steel 304'], ['titanium', 'Titanium Ti-6Al-4V']];
+const COOLED = [['none', 'none'], ['air', 'air jet'], ['mist', 'oil mist'], ['suction', 'suction hose'], ['emulsion', 'emulsion'], ['oil', 'cutting oil']];
+function solidStart(w) {
+  w.stock ??= [[-20, -20, 0], [20, 20, 30]]; w.clampings ??= [{ name: 'top', at: [0, 0, 0], turn: lying([0, 0, 1]), hold: [] }];
+  w.tools ??= [{ name: 'flat 6', shape: 'flat', across: 6, long: 30, holder: 24 }]; w.wanted ??= [{ op: 'add', shape: 'box', ...wantedStart('box') }];
+}
+function solidRows(w, ed) {
+  const { h, field, select, numberInput } = kit;
+  solidStart(w);
+  const list = (title, rows, name, body, start) => h('details', { class: 'pf-item mb-more' }, h('summary', {}, `${title}: ${rows.length}`),
+    rows.map((q, n) => h('details', { class: 'pf-item mb-more' }, h('summary', {}, `${n + 1}. ${name(q)}`), body(q), h('div', { class: 'be-row' }, h('button', { title: `Remove it`, onclick: () => { rows.splice(n, 1); redo(ed); } }, '✕ Remove')))),
+    h('div', { class: 'be-row' }, h('button', { onclick: () => { rows.push(start()); redo(ed); } }, '＋ One more')));
+  const named = (q) => field('Name', h('input', { value: q.name || '', onchange: (e) => { q.name = e.target.value; redo(ed); } }));
+  const upOf = (turn) => SIDES.find(([k]) => k.split(',').every((v, i) => Math.abs(turn[1][i] - v) < 1e-6))?.[0] || '';
+  return [h('p', { class: 'pf-cap' }, 'The part has axes of its own, z up as on its drawing (mm). The block, lowest and highest corner'), triple(w.stock, 0, ed, ['x', 'y', 'z'], 'Lowest corner in mm'), triple(w.stock, 1, ed, ['x', 'y', 'z'], 'Highest corner in mm'),
+    list('Clampings', w.clampings, (c) => c.name || 'clamping', (c) => [named(c), field('Looks up', select([...SIDES, ...(upOf(c.turn) ? [] : [['', 'a slanted side']])], upOf(c.turn), (v) => { if (v) { c.turn = lying(v.split(',').map(Number)); ed.changed(); } })), h('p', { class: 'pf-cap' }, `The part’s zero, from the joint of ${w.table} (mm)`), triple(c, 'at', ed, ['x', 'y', 'z'], 'Zero in mm')],
+      () => ({ name: `clamping ${w.clampings.length + 1}`, at: [0, 0, 0], turn: lying([0, 0, 1]), hold: [] })),
+    list('Tools', w.tools, (q) => q.name || 'tool', (q) => [named(q), field('Its end', select([['flat', 'flat'], ['ball', 'round']], q.shape, (v) => { q.shape = v; ed.changed(); })), [['across', 'Across (mm)'], ['long', 'Stands out (mm)'], ['holder', 'Holder across (mm)'], ['teeth', 'Teeth']].map(([k, label]) => field(label, numberInput(q, k, ed)))],
+      () => ({ name: `tool ${w.tools.length + 1}`, shape: 'flat', across: 4, long: 30, holder: 24 })),
+    list('The wanted part', w.wanted, (q) => `${{ add: 'add', cut: 'cut out', keep: 'keep only what is in' }[q.op]} a ${q.shape}`, (q) => [field('It', select([['add', 'is added'], ['cut', 'is cut out'], ['keep', 'keeps what is in it']], q.op, (v) => { q.op = v; redo(ed); })),
+      field('Shape', select([['box', 'box'], ['cylinder', 'cylinder'], ['slot', 'slot'], ['ball', 'ball'], ['groove', 'groove round z']], q.shape, (v) => { const { op } = q; for (const k of Object.keys(q)) delete q[k]; Object.assign(q, { op, shape: v, ...wantedStart(v) }); redo(ed); })),
+      WANTED[q.shape].map(([k, label]) => [h('p', { class: 'pf-cap' }, label), triple(q, k, ed, ['x', 'y', 'z'], label)]), WANTED_NUMBERS[q.shape].map(([k, label]) => field(label, numberInput(q, k, ed)))], () => ({ op: 'cut', shape: 'cylinder', ...wantedStart('cylinder') })),
+    field('Material', select([['', 'none: no heat, no chips'], ...MILLED, ...(w.material && !MILLED.some(([k]) => k === w.material) ? [[w.material, `by formula: ${w.material}`]] : [])], w.material || '', (v) => { if (v) { w.material = v; w.coolant ??= { kind: 'none', at: [40, 20, 30] }; } else { delete w.material; delete w.coolant; } redo(ed); }), 'Its cutting force, heat and chips; a formula gives its number from 1'),
+    w.material ? [field('Coolant', select(COOLED, w.coolant?.kind || 'none', (v) => { (w.coolant ??= { at: [40, 20, 30] }).kind = v; delete w.coolant.flow; delete w.coolant.nozzle; redo(ed); })),
+      (w.coolant?.kind || 'none') !== 'none' ? [h('p', { class: 'pf-cap' }, `The mouth of its nozzle, from the joint of ${w.tool} (mm); it looks at the tip`), triple(w.coolant, 'at', ed, ['x', 'y', 'z'], 'Nozzle in mm'), [['flow', 'Flow (l/min)'], ['nozzle', 'Nozzle across (mm)'], ['tank', 'Tank (l)']].map(([k, label]) => field(label, numberInput(w.coolant, k, ed, { placeholder: 'usual' })))] : null,
+      [['room', 'Room (°C)', '22'], ['power', 'Spindle gives (W)', '500']].map(([k, label, usual]) => field(label, numberInput(w, k, ed, { placeholder: usual }))),
+      h('p', { class: 'pf-cap' }, 'The machine’s x, y and z when the tip stands on the joint of the table: the optimizer of the G-code needs it'), triple(w, 'machine', ed, ['x', 'y', 'z'], 'Place in mm')] : null,
+    [['cell', 'Cell (mm)', '0.5'], ['tolerance', 'Tolerance (mm)', '0.25'], ...(w.material ? [] : [['need', 'Energy to cut (J/mm³)', '0.05']]), ['rate', 'Pictures a second', '2']].map(([k, label, usual]) => field(label, numberInput(w, k, ed, { placeholder: usual }))),
+    h('p', { class: 'ps-soft' }, 'Pins: speed, tool and clamping (from 1) in; what still has to go, what was cut away wrongly and collisions out. With a material also the pump of the coolant in; force, bending, heat, wear and chips out.')];
+}
+
 // -- what it makes (works.py): a laser that marks and cuts, a nozzle that lays beads ---------------------------------------------------
 function workForm(ed) {
   const { h, field, heading, select, numberInput } = kit, { doc } = ed, names = doc.links.map((l) => l.name), ui = viewOf(ed), works = doc.works || [];
   const add = () => { const w = { name: kit.free('work', works.map((o) => o.name)), kind: 'burn', tool: (linkOf(ed) || doc.links.at(-1)).name, tip: [0, 0, 0], table: doc.links[0].name, at: [0, 0, 0], wide: 200, deep: 200, spot: 0.2 }; (doc.works ??= []).push(w); ui.work = w.name; redo(ed); };
-  return [heading('connects', 'What it makes'), works.length ? null : h('p', { class: 'ps-soft' }, 'A picture of a sheet under a laser, or of what a print head lays on a bed. The Camera instrument shows it.'),
-    ...works.map((w, n) => h('details', { class: 'pf-item mb-more', open: ui.work === w.name, ontoggle: (e) => { if (e.target.open) ui.work = w.name; else if (ui.work === w.name) ui.work = ''; } }, h('summary', {}, `${w.kind === 'bead' ? 'Printed' : 'Lasered'}: ${w.name}`),
+  return [heading('connects', 'What it makes'), works.length ? null : h('p', { class: 'ps-soft' }, 'A picture of a sheet under a laser, of what a print head lays on a bed, of a block under a milling cutter, or a panel whose cells rise under a finger. The Camera instrument shows it.'),
+    ...works.map((w, n) => h('details', { class: 'pf-item mb-more', open: ui.work === w.name, ontoggle: (e) => { if (e.target.open) ui.work = w.name; else if (ui.work === w.name) ui.work = ''; } }, h('summary', {}, `${{ bead: 'Printed', mill: 'Milled', solid: 'Milled from all sides', cells: 'Haptic panel' }[w.kind] || 'Lasered'}: ${w.name}`),
       field('Name', h('input', { value: w.name, onchange: (e) => { w.name = kit.free(kit.slug(e.target.value), works.map((o) => o.name).filter((o) => o !== w.name)); ui.work = w.name; redo(ed); } })),
-      field('Made by', select([['burn', 'a laser'], ['bead', 'a nozzle with filament']], w.kind, (v) => { w.kind = v; redo(ed); })),
+      field('Made by', select([['burn', 'a laser'], ['bead', 'a nozzle with filament'], ['mill', 'a milling cutter, from above'], ['solid', 'a milling cutter, from all sides'], ['cells', 'pumps under a film, felt by a finger']], w.kind, (v) => { w.kind = v; if (v === 'solid') solidStart(w); redo(ed); })),
       field('Tool on', select(names, w.tool, (v) => { w.tool = v; ed.changed(); })), h('p', { class: 'pf-cap' }, `Its tip, from the joint of ${w.tool} (mm)`), triple(w, 'tip', ed, ['x', 'y', 'z'], 'Tip in mm'),
-      field('Lies on', select(names, w.table, (v) => { w.table = v; ed.changed(); })), h('p', { class: 'pf-cap' }, `Its left rear corner, from the joint of ${w.table} (mm)`), triple(w, 'at', ed, ['x', 'y', 'z'], 'Corner in mm'),
-      [['wide', 'Wide (mm)'], ['deep', 'Deep (mm)'], ['spot', w.kind === 'bead' ? 'Nozzle (mm)' : 'Spot (mm)'], ...(w.kind === 'bead' ? [['filament', 'Filament across (mm)']] : [['need', 'Cuts through above (J/mm)']]), ['rate', 'Pictures a second']].map(([k, label]) => field(label, numberInput(w, k, ed, { placeholder: 'usual' }))),
+      field(w.kind === 'solid' ? 'Clamped on' : 'Lies on', select(names, w.table, (v) => { w.table = v; ed.changed(); })), w.kind === 'solid' ? solidRows(w, ed) : [h('p', { class: 'pf-cap' }, `Its left rear corner, from the joint of ${w.table} (mm)`), triple(w, 'at', ed, ['x', 'y', 'z'], 'Corner in mm'),
+      [['wide', 'Wide (mm)'], ['deep', 'Deep (mm)'], ['spot', { bead: 'Nozzle (mm)', mill: 'Cutter across (mm)', cells: 'Cell across (mm)' }[w.kind] || 'Spot (mm)'], ...(w.kind === 'cells' ? [['columns', 'Cells along x'], ['rows', 'Cells along z'], ['pressure', 'Most pressure (kPa)'], ['fill', 'Pumps its volume in (s)'], ['volts', 'At (V)'], ['watts', 'Power of a cell (W)'], ['film', 'Film thick (mm)'], ['soft', 'Film’s E (MPa)']] : w.kind === 'bead' ? [['filament', 'Filament across (mm)']] : w.kind === 'mill' ? [['thick', 'Thick (mm)'], ['need', 'Energy to cut (J/mm³)']] : [['need', 'Cuts through above (J/mm)']]), ['rate', 'Pictures a second']].map(([k, label]) => field(label, numberInput(w, k, ed, { placeholder: 'usual' })))],
       h('div', { class: 'be-row' }, h('button', { title: 'Remove what it makes', onclick: () => { works.splice(n, 1); redo(ed); } }, '✕ Remove')))),
     names.length > 1 ? h('button', { onclick: add }, '＋ Work') : null];
 }
@@ -278,8 +361,9 @@ function mechanismPicture(ed) {
   const slide = h('input', { type: 'range', min: 0, max: 1, step: 0.001, value: 0, 'aria-label': 'Time in the test run', oninput: () => { stop(); ui.time = Number(slide.value); ed.machinePaint(); } });
   const play = h('button', { type: 'button', title: 'Play the test run', onclick: () => (ui.playing ? stop() : start()) }, '▶');
   const clock = h('small', { class: 'mb-clock' }), lacks = h('div', { class: 'mb-lacks' });
+  const table = h('div', { class: 'loads-table', hidden: true }), forces = h('button', { type: 'button', hidden: true, 'aria-pressed': String(ui.forces !== false), title: 'Forces and torques at the joints, gears and ropes', onclick: () => { ui.forces = ui.forces === false; forces.setAttribute('aria-pressed', String(ui.forces)); ed.machinePaint(); } }, 'Forces');
   ed.machineLacks = () => lacks.replaceChildren(...fetchModels(ed));
-  box.replaceChildren(h('div', { class: 'be-row pf-bar' }, play, slide, clock, h('button', { type: 'button', title: 'The whole of it in the picture', onclick: () => { ed.machineFit(); } }, 'Fit')), h('div', { class: 'bb-stage' }, canvas, said), lacks, h('div', { class: 'mb-cables', hidden: true }));
+  box.replaceChildren(h('div', { class: 'be-row pf-bar' }, play, slide, clock, h('button', { type: 'button', title: 'The whole of it in the picture', onclick: () => { ed.machineFit(); } }, 'Fit'), forces), h('div', { class: 'bb-stage' }, canvas, said, table), lacks, h('div', { class: 'mb-cables', hidden: true }));
   let view = null, waiting = 0, key = '', solved = null, begun = 0;
   const seconds = () => ed.result?.time.at(-1) || 0;
   function stop() { ui.playing = false; play.textContent = '▶'; play.title = 'Play the test run'; }
@@ -305,7 +389,12 @@ function mechanismPicture(ed) {
     camera.target[0] += (go / 1000) - (ui.gone || 0); ui.gone = go / 1000;                // the camera goes along with what walks
     const shown = solidBodies(solved, at, I(), chosen ? (q) => (rowOf(ed, q.id) === chosen ? { color: tinted(q.color) } : null) : null), wrong = new Map((ed.checked?.cables || []).filter((c) => ['short', 'tight'].includes(c.state)).map((c) => [c.cable, c.state === 'short' ? 0.02 : 0.45]));
     shown.push(...cableBodies(canvas, solved, at, values(), I(), (name) => wrong.get(name) ?? null).bodies);
-    view = paint(canvas, camera, shown, { floor: { size: size + 2 * Math.abs(ui.gone), tile: size > 6 ? 0.5 : size > 2 ? 0.2 : 0.05, y: 0 } });
+    const box = extent(solved), long = Math.max(...box.low.map((v, k) => box.high[k] - v)) / 1000, pin = (name) => { const list = ed.result?.outputs[name]; if (!list) return null; const x = ui.time * (list.length - 1), k = Math.floor(x), b = list[Math.min(k + 1, list.length - 1)]; return list[k] + (b - list[k]) * (x - k); };
+    const lists = (keys) => keys.map((k) => ed.result?.outputs[k]), most = (keys) => greatest(lists(keys), (ed.result?.time.length || 1) - 1), loads = loadBodies(solved, at, I(), pin, most, long, ui.forces !== false), rows = gauges(solved);
+    shown.push(...loads.bodies);
+    table.hidden = !rows.length || !ed.result || ui.forces === false; forces.hidden = !rows.length;
+    if (!table.hidden) loadTable(table, rows.map((g) => { const all = g.keys.map(pin); return { ...g, now: all.includes(null) ? null : Math.hypot(...all), most: most(g.keys) }; }));
+    view = paint(canvas, camera, shown, { labels: loads.labels, floor: { size: size + 2 * Math.abs(ui.gone), tile: size > 6 ? 0.5 : size > 2 ? 0.2 : 0.05, y: 0 } });
     showEyes(ed, ui.time * seconds());
     clock.textContent = ed.result ? `${(ui.time * seconds()).toFixed(2)} s` : '';
     const a = ed.checked?.about;

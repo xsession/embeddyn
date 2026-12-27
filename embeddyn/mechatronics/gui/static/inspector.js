@@ -7,6 +7,7 @@ import { groupTools } from './groups.js';
 import { HAND, stacked } from './clusters.js';
 import { editComponent } from './components.js';
 import { changeNode } from './partforms.js';
+import { jobButton, mills } from './gcodeui.js';
 import { firmwareForm, fold, modelForm, useTools } from './nodeform.js';
 import { api, data, emit, findNode, formatValue, markDirty, nodeColor, on, signalUnit, state, toast } from './store.js';
 import { deleteSelection, groupInfo, groupSelection, renameGroup, revealNode, selectedNodeIds, stackView, toggleGroup, ungroup } from './schematic.js';
@@ -234,6 +235,7 @@ function instancePanel(node) {
     spec.options?.emulation ? h('div', { class: 'btn-row' },                         // an emulation of the assigner (parts.py)
       h('button', { title: 'Open it in the emulation assigner: its platform, firmware and signals', onclick: () => document.dispatchEvent(new CustomEvent('emulation-editor', { detail: { id: spec.options.emulation } })) }, 'Edit the emulation')) : '',
     editableBoard(options.board) ? h('div', { class: 'btn-row' }, boardButton(options.board, node.id)) : '',   // a board of the board editor
+    mills(node) ? h('div', { class: 'btn-row' }, jobButton(node)) : '',               // what it mills can be tried and its program improved
     field('label', input(node.label, (v) => { node.label = v || node.id; markDirty(); })),
   );
   if (options.backend === 'python') {

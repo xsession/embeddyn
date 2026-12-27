@@ -1,0 +1,26 @@
+id: haptic_panel_f405
+name: Haptic panel controller (STM32F405)
+text: Shapes a panel of 8 x 8 electroosmotic cells, examples/mechatronics/haptics/panel-f405 (make -C that folder). shape 0 is flat, 1 a wave, 2 a key that
+  gives way when it is pressed, 3 two letters. row0 to row7 hold the cells, four bits each, as they would go to high-voltage driver chips; force is
+  what a finger feels.
+platform: cpus/st/stm32f405
+machine: mcu
+firmware: ../haptics/haptic-panel-f405.elf
+quantum: 0.002
+# it mostly waits for the next millisecond: fewer turns of that loop make the run faster
+monitor:
+- cpu PerformanceInMips 10
+signals:
+- {name: shape, what: variable_in, symbol: shape, format: uint32, initial: 1}
+- {name: force, what: variable_in, symbol: force_mn, format: uint32, scale: 1000, unit: N, initial: 0}
+- {name: presses, what: variable_out, symbol: presses, format: uint32}
+- {name: row0, what: variable_out, symbol: rows, format: uint32}
+- {name: row1, what: variable_out, symbol: rows+4, format: uint32}
+- {name: row2, what: variable_out, symbol: rows+8, format: uint32}
+- {name: row3, what: variable_out, symbol: rows+12, format: uint32}
+- {name: row4, what: variable_out, symbol: rows+16, format: uint32}
+- {name: row5, what: variable_out, symbol: rows+20, format: uint32}
+- {name: row6, what: variable_out, symbol: rows+24, format: uint32}
+- {name: row7, what: variable_out, symbol: rows+28, format: uint32}
+uarts:
+- {name: console, peripheral: usart2}

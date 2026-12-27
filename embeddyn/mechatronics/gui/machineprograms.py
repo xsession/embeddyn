@@ -8,7 +8,7 @@ alone or on an SPI controller of a microcontroller. A person can say all of it o
 
     "programs": {id: {"kind": mcu | fpga | computer | none, "chip": "STM32G0B1", "runs": motion | own | nothing, "firmware": "tool.elf",
                       "load_address": 0x08000000, "design": "design.json, a Verilog file or a folder of them", "clock_hz": 25000000,
-                      "beside": id of the microcontroller, "spi": "spi1", "wires": {"irq": "gpioPortB@0"},
+                      "beside": id of the microcontroller, "spi": "spi1", "select": "PA4", "wires": {"irq": "gpioPortB@0"},
                       "console": "usart2", "signals": [as in an emulation]}}
 
 ``runs: motion`` is the board that moves the axes: Klipper or grblHAL runs in its place. A new id adds a board that the CAD does not show.
@@ -153,7 +153,7 @@ def matched(boards: list[dict[str, Any]], programs: list[dict[str, Any]], said: 
             by[ident] = {"id": ident, "name": ident.replace("_", " "), "path": "", "link": "", "kind": "fpga" if words.get("design") else "mcu", "chip": "", "size": None, "middle": None, "why": "told by hand", "runs": "nothing", "file": ""}
             out.append(by[ident])
         row = by[ident]
-        row.update({k: words[k] for k in ("kind", "chip", "link", "beside", "spi", "wires", "console", "signals", "clock_hz", "load_address") if words.get(k) not in (None, "")})
+        row.update({k: words[k] for k in ("kind", "chip", "link", "beside", "spi", "select", "wires", "console", "signals", "clock_hz", "load_address") if words.get(k) not in (None, "")})
         row["file"] = str(words.get("design") if row["kind"] == "fpga" else words.get("firmware") or "") or ""
         row["runs"] = words.get("runs") or ("own" if row["file"] else "nothing")
         row["told"] = True
@@ -194,7 +194,8 @@ def matched(boards: list[dict[str, Any]], programs: list[dict[str, Any]], said: 
         else:
             q["says"] = "takes no program"
     for extra in (settings or {}).get("mcus") or []:
-        notes.append(f"The settings name a second Klipper board, {extra}: what hangs on it is done by the one emulated board too.")
+        does = [s.replace("_", " ") for s, b in (settings["places"]).items() if b == extra]
+        notes.append(f"Klipper's board {extra} is emulated too, as an STM32F407: {', '.join(does)}." if does else f"The settings name a Klipper board {extra}, but nothing that is emulated hangs on it.")
     return out
 
 
@@ -255,14 +256,24 @@ def emulations_of(ref: str, name: str, rows: list[dict[str, Any]], folder: Path,
             if design.spi and beside is None and not design.uart:
                 notes.append(f"{q['name']}: its SPI pins are free. Say beside which board it is, and on which SPI controller, to let that firmware talk to it.")
             if beside is not None:
-                if beside["doc"].get("fpga"):
-                    raise ValueError(f"{q['beside']} has an FPGA already: one can be beside a board")
                 spi = str(q.get("spi") or "").removeprefix("sysbus.")
                 there = chips.load(beside["doc"]["platform"]).names("spi")
                 if design.spi and spi not in there:
                     raise ValueError(f"on which SPI controller of {q['beside']}? It has {', '.join(there) or 'none'}")
-                beside["doc"]["fpga"] = {"design": path, "controller": spi, "wires": dict(q.get("wires") or {})}
-                beside["doc"]["signals"] += emulations.fpga_signals(design, f"{q['id']}_")
+                before = [beside["doc"]["fpga"], *beside["doc"].get("fpga_more", [])] if beside["doc"].get("fpga") else []
+                if design.spi and any(o["controller"] == spi for o in before):
+                    raise ValueError(f"{spi} of {q['beside']} has an FPGA already: each needs an SPI controller of its own")
+                row = {"design": path, "controller": spi, "wires": dict(q.get("wires") or {})}
+                if q.get("select"):
+                    chips.load(beside["doc"]["platform"]).pin(q["select"])          # says what is wrong with it
+                    row["select"] = q["select"]
+                elif design.spi:
+                    notes.append(f"{q['name']}: which pin of {q['beside']} selects it (its chip select, such as PA4)? Without it the FPGA may take all transfers for one.")
+                if before:
+                    beside["doc"].setdefault("fpga_more", []).append(row)
+                else:
+                    beside["doc"]["fpga"] = row
+                beside["doc"]["signals"] += emulations.fpga_signals(design, f"{q['id']}_", len(before))
                 beside["files"].update(made)
                 continue
             doc = {"id": f"{ref}_{q['id']}", "name": f"{name}: {q['name']}", "platform": "", "machine": "fpga", "firmware": "", "fpga": {"design": path}, "signals": emulations.fpga_signals(design),
@@ -277,7 +288,7 @@ def emulations_of(ref: str, name: str, rows: list[dict[str, Any]], folder: Path,
     return list(out.values())
 
 
-MEMBERS = {"run", "controller", "door", "stop", "plate", "part", "wiring", "machine", "says", "motion", "cables", "warm", "heat", "tour"}      # the names that machineimport.system gives
+MEMBERS = {"run", "controller", "door", "stop", "plate", "part", "wiring", "machine", "says", "motion", "cables", "warm", "heat", "tour", "cutting"}      # the names that machineimport.system gives
 
 
 def listened(doc: dict[str, Any], serial: list[str], say: Any = lambda text: None) -> str:

@@ -700,6 +700,11 @@ def make_handler(state: LabState):
                     if png is None:
                         return self._json({"error": "no frame yet"}, 404)
                     return self._send(200, png, "image/png", {"Cache-Control": "no-store"})
+                if url.path == "/api/solid":                     # a block that is milled from several sides (solidwork.py)
+                    made = state.session(query.get("session", "")).solid_shape(query.get("signal", ""), query.get("view", ""))
+                    if made is None:
+                        return self._json({"error": "nothing yet"}, 404)
+                    return self._send(200, made, "application/octet-stream", {"Cache-Control": "no-store"})
                 if url.path == "/api/depth":                     # a time-of-flight camera: mm, 16 bits, low byte first
                     mm = state.session(query.get("session", "")).depth(query.get("signal", ""))
                     if mm is None:
@@ -1548,6 +1553,10 @@ def make_handler(state: LabState):
         def _post_nodeform_attach(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import nodeform                         # CAN bridges and chips on its buses
             return nodeform.attach(body)
+
+        def _post_milling(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import millingjobs                      # the G-code optimizer (gcodeopt.py)
+            return millingjobs.do(body)
 
         def _post_nodeform_devices(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import nodeform                         # the chips there are models of
