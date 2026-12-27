@@ -1,0 +1,15 @@
+# A plugin of embeddyn. Everything but the id may be left out.
+id: @ID@
+name: "@NAME@"
+version: "0.1"
+description: ""
+author: ""
+api: 1                     # the version of embeddyn's plugin interface
+code: plugin.py            # its setup(plugin) registers what the plugin adds
+packages: []               # Python packages it needs, e.g. [scipy]
+workspace:                 # a page of its own in the Lab, from the folder web/
+  name: "@NAME@"
+  about: what it is for
+  page: index.html
+settings:                  # shown in the Lab under Settings > Plugins; kinds: text, number, bool, file, folder
+  - {key: limit, title: Limit, kind: number, default: 1.0}

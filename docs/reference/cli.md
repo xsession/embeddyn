@@ -379,6 +379,20 @@ colours read from the files ([the exact 3-D board](../guides/pcb-files.md#the-ex
 `SOURCE` is a project folder, a `.zip`, a `.kicad_pcb`, an `.ioc` or the name of a Renode board. `check` loads the board in
 Renode, asks every part for an answer, starts the firmware and ends with 1 when something does not work.
 
+## Plugins
+
+```text
+embeddyn plugin list [--json]
+embeddyn plugin new FOLDER [--name NAME]
+embeddyn plugin add SOURCE [--on]
+embeddyn plugin on|off|update|remove PLUGIN
+embeddyn plugin set PLUGIN [KEY=VALUE ...]
+embeddyn plugin check FOLDER
+embeddyn PLUGIN COMMAND            # what the plugin itself adds
+```
+
+See [Plugins](../guides/plugins.md). `EMBEDDYN_PLUGINS` names folders of plugins that are on; `EMBEDDYN_NO_PLUGINS=1` loads none.
+
 ## library
 
 Private libraries of a company's boards, parts and designs, kept outside embeddyn, usually in git ([guide](../guides/private-library.md)).

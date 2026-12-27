@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { padding: 14px 18px; overflow: auto; }
+  h2 { font-size: 15px; margin: 0 0 4px; } p { color: var(--muted); margin: 0 0 12px; }
+  .wide { overflow-x: auto; } table { border-collapse: collapse; width: 100%; max-width: 980px; }
+  th, td { padding: 5px 10px 5px 0; text-align: right; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; } td { font-family: var(--mono); }
+  :is(th, td):first-child { text-align: left; } .bar { width: 30%; min-width: 90px; }
+  .bar i { display: block; height: 8px; background: var(--accent2); border-radius: 0 2px 2px 0; }
+</style>
+</head>
+<body>
+<h2>Energy of the run</h2>
+<p id="said" role="status">…</p>
+<div class="wide"><table hidden><thead><tr><th>Signal</th><th>Energy</th><th>Average</th><th>Peak</th><th>Battery lasts</th><th class="bar"></th></tr></thead><tbody></tbody></table></div>
+<script type="module">
+  import { on, plugin } from '/plugin-api.js';
+  const said = document.getElementById('said'), table = document.querySelector('table'), body = document.querySelector('tbody');
+  function number(value, unit) {
+    const size = Math.abs(value);
+    for (const [step, sign] of [[1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ']]) if (size >= step) return `${(value / step).toPrecision(3)} ${sign}${unit}`;
+    return `0 ${unit}`;
+  }
+  const time = (hours) => hours === null ? '–' : hours >= 48 ? `${(hours / 24).toPrecision(3)} days` : hours >= 1 ? `${hours.toPrecision(3)} h` : `${(hours * 60).toPrecision(3)} min`;
+  async function show() {
+    try {
+      const now = await plugin('summary');
+      const most = Math.max(...now.rows.map((r) => Math.abs(r.joules)), 1e-30);
+      table.hidden = !now.rows.length;
+      said.textContent = !now.run ? 'No run yet. Start one with F5 in the Design workspace.'
+        : !now.rows.length ? 'No signal of this run has a unit of power (W, mW, kW).'
+          : `Every signal of the last run that is a power. The battery holds ${now.battery_wh} Wh (Settings > Plugins).`;
+      body.replaceChildren(...now.rows.map((r) => {
+        const line = document.createElement('tr');
+        for (const text of [r.signal, number(r.joules, 'J'), number(r.average_w, 'W'), number(r.peak_w, 'W'), time(r.battery_hours)]) line.insertCell().textContent = text;
+        const bar = document.createElement('i'), cell = line.insertCell();
+        bar.style.width = `${100 * Math.abs(r.joules) / most}%`; cell.className = 'bar'; cell.append(bar);
+        return line;
+      }));
+    } catch (error) { said.textContent = error.message; }
+  }
+  on('run-ended', show);
+  show();
+</script>
+</body>
+</html>

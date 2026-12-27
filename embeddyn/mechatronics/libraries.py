@@ -75,6 +75,7 @@ class Library:
     path: Path
     default: bool = False                                  # new boards and parts go here
     problem: str = ""                                      # why it cannot be used now (a drive that is not there)
+    plugin: bool = False                                   # the folders of a plugin (embeddyn/plugins.py): used, never written to
 
     def folder(self, what: str) -> Path:
         return self.path / what
@@ -137,8 +138,9 @@ def read(path: Path, default: bool = False) -> Library:
     return Library(library_id, str(raw.get("name") or library_id), path, default)
 
 
-def libraries(usable: bool = True) -> list[Library]:
-    """The libraries embeddyn knows. ``usable=False``: also the ones that cannot be read now, with their ``problem``."""
+def libraries(usable: bool = True, plugins: bool = True) -> list[Library]:
+    """The libraries embeddyn knows. ``usable=False``: also the ones that cannot be read now, with their ``problem``. Last the
+    folders of the plugins that are on; ``plugins=False`` where a library is chosen, changed or saved to."""
     known = _known()
     paths = [p for p in os.environ.get("EMBEDDYN_LIBRARIES", "").split(os.pathsep) if p] + known["paths"]
     out: dict[str, Library] = {}
@@ -157,21 +159,28 @@ def libraries(usable: bool = True) -> list[Library]:
                 out[str(path)] = Library(path.name, path.name, path, str(path) == known["default"], str(error))
             continue
         out[library.id] = library
+    if plugins:
+        from .. import plugins as added
+        for library in added.libraries():
+            out.setdefault(library.id, library)
     return list(out.values())
 
 
 def find(name: str) -> Library:
     """By id, name or folder."""
-    for library in libraries():
+    for library in libraries(plugins=False):
         if name in (library.id, library.name) or Path(name).expanduser().resolve() == library.path:
             return library
     if (Path(name).expanduser() / MANIFEST).is_file():
         return read(Path(name))
-    raise LibraryError(f"no library called {name!r}" + (f" (known: {', '.join(x.id for x in libraries())})" if libraries() else ": make one with `library new`"))
+    known = libraries(plugins=False)
+    if name in (x.id for x in libraries()):
+        raise LibraryError(f"{name.removeprefix('plugin-')} is a plugin: what it brings is not changed here")
+    raise LibraryError(f"no library called {name!r}" + (f" (known: {', '.join(x.id for x in known)})" if known else ": make one with `library new`"))
 
 
 def default() -> Library | None:
-    return next((library for library in libraries() if library.default), None)
+    return next((library for library in libraries(plugins=False) if library.default), None)
 
 
 def around(path: Path) -> Library | None:
@@ -217,7 +226,7 @@ def new(path: Path, name: str = "", library_id: str = "", git: bool = True, make
     library_id = library_id or slug(name)
     if not _ID.match(library_id):
         raise LibraryError(f"the id {library_id!r}: use lower case letters, digits, - and _, starting with a letter")
-    taken = next((x for x in libraries() if x.id == library_id), None)
+    taken = next((x for x in libraries(plugins=False) if x.id == library_id), None)
     if taken:
         raise LibraryError(f"{taken.path} has the id {library_id} already: choose another name or id")
     for folder in FOLDERS:
@@ -241,7 +250,7 @@ def add(path: Path, make_default: bool = False) -> Library:
     _outside(library.path)
     with _lock:
         known = _known()
-        clash = next((x for x in libraries() if x.id == library.id and x.path != library.path), None)
+        clash = next((x for x in libraries(plugins=False) if x.id == library.id and x.path != library.path), None)
         if clash:
             raise LibraryError(f"{clash.path} has the id {library.id} too: change one in its {MANIFEST}")
         if str(library.path) not in known["paths"]:
@@ -277,7 +286,7 @@ def forget(name: str) -> Path:
     """Stop using a library. Its folder stays as it is."""
     with _lock:
         known = _known()
-        path = next((x.path for x in libraries(usable=False) if name in (x.id, x.name) or Path(name).expanduser().resolve() == x.path), None)
+        path = next((x.path for x in libraries(usable=False, plugins=False) if name in (x.id, x.name) or Path(name).expanduser().resolve() == x.path), None)
         if path is None:
             raise LibraryError(f"no library called {name!r}")
         stay = [p for p in known["paths"] if Path(p).expanduser().resolve() != path]

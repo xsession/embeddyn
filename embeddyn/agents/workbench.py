@@ -89,7 +89,8 @@ class Workbench:
 
     # the interface to a model -------------------------------------------------------------------------------------
     def tools(self) -> dict[str, dict[str, Any]]:
-        return {n: t for n, t in TOOLS.items() if not (self.hosted and t["only"] == "files")}
+        from .. import plugins
+        return {**plugins.tools(), **{n: t for n, t in TOOLS.items() if not (self.hosted and t["only"] == "files")}}
 
     def call(self, name: str, arguments: Any) -> dict[str, Any]:
         """Do one tool call. The answer always has ``ok``; what went wrong is in ``error``."""
@@ -99,7 +100,10 @@ class Workbench:
         schema = offered[name]["schema"]
         try:
             given = self._arguments(arguments, schema)
-            value = getattr(self, name)(**given)
+            call = offered[name].get("call")          # a plugin's, else a method of this class
+            value = call(self, **given) if call else getattr(self, name)(**given)
+            if not isinstance(value, dict):
+                raise ToolError(f"{name} gave no answer that can be read (a plugin's tool gives a dict)")
             return {"ok": True, **_round(value)}
         except (ToolError, LookupError, ValueError, OSError) as error:
             text = str(error.args[0]) if isinstance(error, KeyError) and error.args else str(error)
@@ -322,12 +326,13 @@ class Workbench:
     @tool("Read a skill: a short, tested recipe for a kind of task. Without a name: the list of skills. Read the fitting one before you start a task.",
           {"name": _s("the skill's name, from the list")})
     def skill(self, name: str = "") -> dict[str, Any]:
+        from .. import plugins
         found = {}
-        for file in sorted(SKILLS.glob("*/SKILL.md")):
+        for own, file in [*((f.parent.name, f) for f in sorted(SKILLS.glob("*/SKILL.md"))), *plugins.skills().items()]:
             text = file.read_text(encoding="utf-8")
             match = re.match(r"---\n(.*?)\n---\n", text, re.S)
             about = re.search(r"^description: (.*)$", match.group(1) if match else "", re.M)
-            found[file.parent.name] = (about.group(1).strip() if about else "", text[match.end():].strip() if match else text)
+            found[own] = (about.group(1).strip() if about else "", text[match.end():].strip() if match else text)
         if not name:
             return {"skills": {k: v[0] for k, v in found.items()}}
         if name not in found:

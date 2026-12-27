@@ -20,6 +20,7 @@ from embeddyn.init import init, embeddyn_update_workspace, embeddyn_workspace_in
 from embeddyn.library.cli import library_app
 from embeddyn.local.cli import studio_app
 from embeddyn.mechatronics.cli import gui_command, mechatronics_app
+from embeddyn.plugins_cli import plugin_app
 from embeddyn.rf.cli import rf_app
 from embeddyn.services import apply_env as _services_env
 from embeddyn.services_cli import services_app
@@ -34,6 +35,7 @@ app.add_typer(studio_app)
 app.add_typer(mechatronics_app)
 app.add_typer(rf_app)
 app.add_typer(services_app)
+app.add_typer(plugin_app)
 
 # The original Embeddyn commands depend on Git-pinned Pipeline Manager, dts2repl and
 # pyrenode packages. Keep them available in a full workspace without making
@@ -72,6 +74,11 @@ def main():
     logging.addLevelName(logging.INFO, "\033[1;34m%s\033[1;0m" % logging.getLevelName(logging.INFO))
     logging.addLevelName(logging.WARNING, "\033[1;33m%s\033[1;0m" % logging.getLevelName(logging.WARNING))
     logging.addLevelName(logging.ERROR, "\033[1;31m%s\033[1;0m" % logging.getLevelName(logging.ERROR))
+    from embeddyn import plugins
+    try:
+        plugins.commands(app)                # `embeddyn <plugin> <command>`
+    except Exception as error:               # noqa: BLE001 - embeddyn works without them
+        logging.getLogger(__name__).warning("the commands of the plugins are left out: %s", error)
     app()
 
 

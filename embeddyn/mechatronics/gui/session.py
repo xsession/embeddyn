@@ -341,6 +341,8 @@ class RunSession:
             orchestrator = CoSimulationOrchestrator(project, adapters)
             orchestrator.forced = self.forced            # shared dict: live controls apply at the next step
             sound.attach({name: a for name, a in orchestrator.adapters.items()})
+            from ... import plugins
+            plugins.tell("run_started", self)
             self._sound = sound
             self._orchestrator = orchestrator
             generator = orchestrator.iterate()
@@ -385,6 +387,7 @@ class RunSession:
                             self.log.append(f"metric {name}: {found['error']}")
                 except Exception as error:   # noqa: BLE001 - metrics are a bonus, keep the run
                     self.log.append(f"metrics: {error}")
+            plugins.tell("run_finished", self)     # before the run is kept: a plugin may add metrics
             self.status = "stopped" if stopped else "done"
         except Exception as error:           # noqa: BLE001 - reported to the UI
             self.error = f"{type(error).__name__}: {error}"

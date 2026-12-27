@@ -199,6 +199,7 @@ nav:
           - Your own board in the Lab: guides/your-own-board.md
           - Import a board project (KiCad + CubeMX): guides/import-a-board.md
           - A private library for your company: guides/private-library.md
+          - Plugins: guides/plugins.md
           - Light shows on addressable LEDs: guides/leds.md
       - Circuits:
           - Build a circuit on a breadboard: guides/breadboard.md

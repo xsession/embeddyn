@@ -331,6 +331,11 @@ def part_library(made: bool = True) -> list[dict[str, Any]]:
         parts += control_parts()                     # the Control workspace's designs: a controller and its plant
     except Exception:                                  # noqa: BLE001 - numpy is optional for the library
         pass
+    try:
+        from ... import plugins
+        parts += plugins.parts()
+    except Exception:                                  # noqa: BLE001 - a plugin must not break the library
+        pass
     if made:
         try:                                           # those of the specialised editors, and versions of the ones above
             from .partkinds import library_parts as made_parts

@@ -63,6 +63,9 @@ def load_plant_class(reference: str, root: Path | None = None) -> type:
         sys.modules[module_name] = module
         spec.loader.exec_module(module)
     else:
+        if location.startswith("embeddyn_plugin_"):
+            from ... import plugins
+            plugins.needed_for(location)                   # loads the plugins that are on, and names one that is missing
         module = importlib.import_module(location)
     try:
         return getattr(module, class_name)

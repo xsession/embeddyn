@@ -1,0 +1,22 @@
+"""Parts: classes with inputs, outputs and states, and the equations between them."""
+
+
+class Lag:
+    inputs = ("value",)
+    outputs = ("smooth",)
+    states = ("smooth",)
+    units = {"value": "V", "smooth": "V"}
+
+    def __init__(self, time_constant: float = 0.1) -> None:
+        if time_constant <= 0:
+            raise ValueError("time_constant must be positive")
+        self.time_constant = time_constant
+
+    def initial_state(self):
+        return [0.0]
+
+    def derivatives(self, t, x, u):
+        return [(u.get("value", 0.0) - x[0]) / self.time_constant]
+
+    def output(self, t, x, u):
+        return {"smooth": x[0]}

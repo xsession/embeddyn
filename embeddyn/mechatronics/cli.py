@@ -1466,7 +1466,7 @@ def library_add(
 def library_list(as_json: bool = typer.Option(False, "--json", help="Print everything as JSON.")) -> None:
     """Show your private libraries and the state of their repositories."""
     from . import libraries
-    rows = [{**x.as_dict(), **({} if x.problem else libraries.state(x))} for x in libraries.libraries(usable=False)]
+    rows = [{**x.as_dict(), **({} if x.problem else libraries.state(x))} for x in libraries.libraries(usable=False, plugins=False)]
     if as_json:
         typer.echo(json.dumps(rows, indent=2))
         return
@@ -1502,7 +1502,7 @@ def library_remove(library: str = typer.Argument(..., help="Its id or folder."))
 def library_update(library: Optional[str] = typer.Argument(None, help="Its id (default: every library that is in git).")) -> None:
     """Get what others pushed to a library (git pull, fast-forward only)."""
     from . import libraries
-    chosen = [_library(lambda: libraries.find(library))] if library else [x for x in libraries.libraries() if libraries.state(x).get("remote")]
+    chosen = [_library(lambda: libraries.find(library))] if library else [x for x in libraries.libraries(plugins=False) if libraries.state(x).get("remote")]
     for one in chosen:
         typer.echo(f"{one.name}: {_library(lambda: libraries.update(one))}")
 
@@ -1561,7 +1561,7 @@ def library_put(
     def target() -> "libraries.Library":
         if library:
             return libraries.find(library)
-        known = libraries.libraries()
+        known = libraries.libraries(plugins=False)
         if libraries.default() or len(known) == 1:
             return libraries.default() or known[0]
         raise libraries.LibraryError("which library? (--library)" if known else "there is no library yet: make one with `library new`")

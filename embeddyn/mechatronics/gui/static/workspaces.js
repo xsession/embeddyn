@@ -16,6 +16,7 @@ export const GROUPS = [
   ['fpga', 'FPGA', 'FPGA', 'Logic: design, simulate, build and program it', ['hdl', 'loader']],
   ['hardware', 'Electronics and mechanics', 'HW', 'Wiring, the enclosure and its physics, antennas and EMC', ['harness', 'mechanical', 'rf']],
   ['test', 'Test and measure', 'TEST', 'The real board on the bench, and the radio spectrum', ['bench', 'sdr']],
+  ['plugins', 'Plugins', 'PLUG', 'Workspaces that plugins add', [...document.querySelectorAll('#activity [data-ws^="plugin-"]')].map((button) => button.dataset.ws)],
 ];
 /** Kinds of work, and the workspaces each needs in the bar. */
 export const PRESETS = [
@@ -148,7 +149,8 @@ export function openLauncher() {
       h('header', { class: 'overlay-head' }, h('b', {}, 'All workspaces'), filter, h('button', { type: 'button', title: 'Close (Esc)', onclick: closeLauncher }, '✕')),
       h('div', { class: 'wl-presets', role: 'group', 'aria-label': 'Workspaces in the bar, by kind of work' }),
       h('div', { class: 'wl-body' }),
-      h('footer', { class: 'wl-foot' }, 'A workspace taken out of the bar stays in the Lab: it opens from here and from the search (Ctrl+K), with its project and its state.')));
+      h('footer', { class: 'wl-foot' }, 'A workspace taken out of the bar stays in the Lab: it opens from here and from the search (Ctrl+K), with its project and its state. ',
+        h('button', { type: 'button', title: 'Add workspaces, parts and tools that others made', onclick: () => { closeLauncher(); document.dispatchEvent(new CustomEvent('plugins-open')); } }, 'Plugins…'))));
   launcher.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); closeLauncher(); }
     if (e.key === 'Enter' && e.target === filter) launcher.querySelector('.wl-open')?.click();

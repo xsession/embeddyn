@@ -1,0 +1,35 @@
+"""What @NAME@ adds to embeddyn. After a change: Settings > Plugins > Load again."""
+from embeddyn.mechatronics.drc import found
+
+
+def setup(plugin):
+    # a part: the class Lag in parts.py
+    plugin.part("parts:Lag", "First-order lag", description="Follows its input with a time constant")
+
+    # a design rule, for the Check button
+    @plugin.rule("empty", "Empty project", severity="info", text="A project without parts does nothing.")
+    def empty(context):
+        if not context.nodes:
+            yield found("the project has no parts", "empty")
+
+    # called when a run has finished; what goes into run.metrics is kept with the run
+    @plugin.on_run("run_finished")
+    def count(run):
+        run.metrics["@ID@.samples"] = len(run.rows)
+
+    # GET /api/plugin/@ID@/status, for web/index.html
+    @plugin.get("status")
+    def status(query):
+        run = plugin.run()
+        return {"limit": plugin.setting("limit"), "samples": len(run.rows) if run else 0}
+
+    # a tool for the AI assistant
+    @plugin.tool("How many samples the last run of the Lab has.")
+    def samples(bench):
+        return status({})
+
+    # embeddyn @ID@ hello
+    @plugin.command("hello")
+    def hello():
+        """Say hello."""
+        print("hello from @NAME@")

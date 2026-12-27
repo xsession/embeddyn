@@ -121,6 +121,9 @@ The way of the tool is never changed. Results for the valve body, on a spindle o
 In metal the new program is **slower**, because the old one cannot be done: it asks the spindle for six to eight times its power. What does not fit
 even with the thinnest chip is named with its line, here the layers of 7 mm in aluminium. Make those layers thinner in your CAM program.
 
+The optimizer replays a program without the controller. In a run with the real firmware short peaks can be higher: the aluminium job on five axes took up to
+1160 W for a moment. It was still milled to the end without a wrong cut.
+
 The same in a terminal:
 
 ```bash

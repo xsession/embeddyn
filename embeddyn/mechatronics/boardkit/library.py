@@ -126,7 +126,7 @@ def owner_of(folder: Path) -> str | None:
     place = Path(folder).resolve().parent
     if place == boards_dir().resolve():
         return ""
-    return next((x.id for x in libraries.libraries() if x.folder("boards").resolve() == place), None)
+    return next((x.id for x in libraries.libraries(plugins=False) if x.folder("boards").resolve() == place), None)
 
 
 def save(raw: dict[str, Any], files: dict[str, Path] | None = None, folder: Path | None = None, library: str | None = None) -> tuple[Path, spec.Built]:

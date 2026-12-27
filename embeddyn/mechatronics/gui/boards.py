@@ -37,7 +37,7 @@ def status() -> dict[str, Any]:
 
 
 def library_list() -> list[dict[str, Any]]:
-    return [x.as_dict() for x in libraries.libraries(usable=False)]
+    return [x.as_dict() for x in libraries.libraries(usable=False, plugins=False)]
 
 
 def library_change(body: dict[str, Any]) -> dict[str, Any]:

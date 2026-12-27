@@ -114,7 +114,7 @@ def owner_of(path: Path) -> str | None:
     place = Path(path).resolve().parent
     if place == displays_dir().resolve():
         return ""
-    return next((x.id for x in libraries.libraries() if x.folder("displays").resolve() == place), None)
+    return next((x.id for x in libraries.libraries(plugins=False) if x.folder("displays").resolve() == place), None)
 
 
 def stamp() -> tuple:

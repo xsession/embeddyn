@@ -892,7 +892,8 @@ def delete(part_id: str, folder: Path | None = None) -> bool:
 
 def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     from .parts import _plant_part
-    parts, taken, bases = [], set(), _bases()
+    from .. import libraries
+    parts, taken, bases, plugins = [], set(), _bases(), {x.folder("parts"): x.name for x in libraries.libraries() if x.plugin}
     if ready:
         import time
         _ready.update(at=time.monotonic(), parts={p["id"]: p for p in ready})
@@ -900,7 +901,7 @@ def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, A
         for doc in saved(folder):
             if doc["id"] in taken:
                 continue
-            common = {"id": PREFIX + doc["id"], "name": doc["name"], "category": "My parts", "nodeBase": doc["id"], "made": doc["kind"],
+            common = {"id": PREFIX + doc["id"], "name": doc["name"], "category": plugins.get(folder, "My parts"), "nodeBase": doc["id"], "made": doc["kind"],
                       "description": doc["description"] or doc["name"]}
             try:
                 if doc["kind"] in MODELLED:

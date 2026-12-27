@@ -1,0 +1,14 @@
+id: energy
+name: Energy
+version: "1.0"
+description: What a run consumed. Adds up every signal in watts, and says how long a battery lasts.
+author: embeddyn
+api: 1
+code: plugin.py
+workspace:
+  name: Energy
+  about: what a run consumed, by signal, and how long a battery lasts
+  page: index.html
+  icon: icon.svg
+settings:
+  - {key: battery_wh, title: Battery (Wh), kind: number, default: 10.0, hint: How much energy the battery holds}

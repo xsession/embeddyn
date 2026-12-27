@@ -129,6 +129,9 @@ def clean(raw: Any, where: str = "drc", *, waivers: bool = True) -> dict[str, An
     rules: dict[str, Any] = {}
     for rule_id, change in (raw.get("rules") or {}).items():
         known = RULES.get(rule_id)
+        if known is None and str(rule_id).startswith("plugin.") and isinstance(change, (dict, str, bool)):
+            rules[rule_id] = change                       # of a plugin that is not on: kept as it is, for when it is
+            continue
         if known is None:
             raise ValueError(f"{where}: there is no rule {rule_id!r}")
         if change is False or isinstance(change, str):    # short form: "logic.undriven: off"
@@ -204,16 +207,25 @@ def layers(graph: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
 
 def settings(graph: dict[str, Any]) -> dict[str, Any]:
     """The layers put together: {before_run, rules: {id: {severity, params…, from}}, custom, waivers}."""
+    _with_plugins()
     result: dict[str, Any] = {"before_run": "off", "custom": [], "waivers": {},
                               "rules": {r.id: {"severity": r.severity, **{p.name: p.default for p in r.params}, "from": "built-in"} for r in RULES.values()}}
     for where, layer in layers(graph):
         result["before_run"] = layer.get("before_run", result["before_run"])
         for rule_id, change in (layer.get("rules") or {}).items():
+            if rule_id not in result["rules"]:
+                continue
             result["rules"][rule_id].update(change, **{"from": where})
         for item in layer.get("custom") or []:
             result["custom"] = [c for c in result["custom"] if c["id"] != item["id"]] + [{**item, "origin": where}]        # "from" is a pattern of theirs
         result["waivers"].update(layer.get("waivers") or {})
     return result
+
+
+def _with_plugins() -> None:
+    """The rules of the plugins that are on come into RULES when those are loaded."""
+    from ... import plugins
+    plugins.active()
 
 
 def settings_to_keep(graph: dict[str, Any]) -> dict[str, Any]:
@@ -261,7 +273,7 @@ def run(graph: dict[str, Any], only: Iterable[str] | None = None) -> dict[str, A
             key = "|".join([rule_id, *item.pop("objects")])
             findings.append({"key": key, "rule": rule_id, "title": title, "group": group,
                              **item, "severity": item.get("severity") or level})
-    for r in RULES.values():
+    for r in [r for r in RULES.values() if r.id in chosen["rules"]]:
         use = chosen["rules"][r.id]
         collect(r.id, r.title, r.group, use["severity"], lambda r=r, use=use: r.check(context, use))
     for item in chosen["custom"]:
@@ -286,6 +298,7 @@ def run(graph: dict[str, Any], only: Iterable[str] | None = None) -> dict[str, A
 def describe() -> dict[str, Any]:
     """The rules and own-rule types, for the rule editor."""
     from . import custom
+    _with_plugins()
     return {"rules": [{"id": r.id, "title": r.title, "group": r.group, "severity": r.severity, "text": r.text,
                        "params": [{"name": p.name, "default": p.default, "title": p.title, "hint": p.hint} for p in r.params]}
                       for r in RULES.values()],

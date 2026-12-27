@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from socketserver import TCPServer
 from typing import Any
-from urllib.parse import parse_qs, quote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 
 import yaml
 
@@ -394,6 +394,14 @@ def make_handler(state: LabState):
             port = self.headers.get("Host", "").rpartition(":")[2]
             return f"{COOKIE}_{port}" if port.isdigit() else COOKIE
 
+        def _plugin_answer(self, method: str, path: str, given: dict[str, Any]) -> None:
+            """What a route of a plugin gives (embeddyn/plugins.py): JSON, or (bytes, content type)."""
+            from ... import plugins
+            made = plugins.answer(method, path, given)
+            if isinstance(made, tuple) and len(made) == 2 and isinstance(made[0], bytes):
+                return self._send(200, made[0], str(made[1]))
+            return self._json(made)
+
         def _discard_body(self) -> None:
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -486,7 +494,6 @@ def make_handler(state: LabState):
                 if url.path == "/api/health":
                     return self._json({"ok": True, "app": "embeddyn-lab", "version": _version()})
                 if url.path.startswith(("/api/help/", "/help/files/")):   # the documentation in the Lab (helpdocs.py)
-                    from urllib.parse import unquote
 
                     from . import helpdocs
                     try:
@@ -580,6 +587,14 @@ def make_handler(state: LabState):
                 if url.path == "/api/board":
                     from . import boards
                     return self._json(boards.open_board(query.get("id", "")))
+                if url.path == "/api/plugins":
+                    from ... import plugins
+                    return self._json({"plugins": plugins.listing()})
+                if url.path.startswith("/api/plugin/"):
+                    return self._plugin_answer("GET", url.path.removeprefix("/api/plugin/"), query)
+                if url.path.startswith("/plugin/"):
+                    from ... import plugins
+                    return self._file(plugins.web_file(unquote(url.path.removeprefix("/plugin/"))))
                 if url.path == "/api/labsettings":           # the Settings workspace (labsettings.py)
                     from . import labsettings
                     return self._json(labsettings.status())
@@ -760,6 +775,8 @@ def make_handler(state: LabState):
                 return self._mechanical_save({k: v[-1] for k, v in parse_qs(url.query).items()}.get("name", ""))
             try:
                 body = self._body()
+                if url.path.startswith("/api/plugin/"):
+                    return self._plugin_answer("POST", url.path.removeprefix("/api/plugin/"), body)
                 handler = getattr(self, "_post_" + url.path.removeprefix("/api/").replace("/", "_"), None)
                 if not url.path.startswith("/api/") or handler is None:
                     return self._json({"error": "not found"}, 404)
@@ -1329,6 +1346,40 @@ def make_handler(state: LabState):
         def _post_libraries(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import boards
             return {**boards.library_change(body), "parts": part_library(), "designs": _designs()}
+
+        def _post_plugins(self, body: dict[str, Any]) -> dict[str, Any]:
+            """{do: add | clone | new | on | off | remove | update | reload | settings, plugin, path, url, name, values}"""
+            from ... import plugins
+            what, name = str(body.get("do") or ""), str(body.get("plugin") or "")
+            path = str(body.get("path") or "").strip()
+            if what in ("add", "new") and not path:
+                raise ValueError("enter the folder of the plugin")
+            made, said = None, ""
+            if what == "add":
+                made = plugins.add(Path(path))
+                said = f"{made.name} added. It is off until you switch it on"
+            elif what == "new":
+                made = plugins.new(Path(path), str(body.get("name") or ""))
+                said = f"{made.name} is in {made.path}. It is off until you switch it on"
+            elif what == "clone":
+                made = plugins.clone(str(body.get("url") or "").strip())
+                said = f"{made.name} is in {made.path}. It is off until you switch it on"
+            elif what in ("on", "off"):
+                made = plugins.switch(name, what == "on")
+                said = f"{made.name} is {what}"
+            elif what == "remove":
+                said = f"no longer used; its files stay in {plugins.forget(name)}"
+            elif what == "update":
+                said = plugins.update(name)
+            elif what == "reload":
+                plugins.reload()
+                said = "The plugins are loaded again"
+            elif what == "settings":
+                made = plugins.save_settings(name, dict(body.get("values") or {}))
+                said = f"The settings of {made.name} are saved"
+            else:
+                raise ValueError(f"unknown: {what}")
+            return {"said": said, "plugins": plugins.listing(), "parts": part_library(), "designs": _designs()}
 
         def _post_board_delete(self, body: dict[str, Any]) -> dict[str, Any]:
             from ..boardkit import library
@@ -2281,12 +2332,44 @@ def make_handler(state: LabState):
             file = (STATIC / relative).resolve()
             if STATIC not in file.parents or not file.is_file():
                 return self._json({"error": "not found"}, 404)
+            if file == STATIC / "index.html":
+                return self._send(200, _with_plugins(file.read_text(encoding="utf-8")).encode(), "text/html; charset=utf-8")
+            self._file(file)
+
+        def _file(self, file: Path) -> None:
             content_type = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-            if file.suffix == ".js":
+            if file.suffix in (".js", ".mjs"):
                 content_type = "text/javascript"
             self._send(200, file.read_bytes(), content_type + ("; charset=utf-8" if content_type.startswith("text") else ""))
 
     return Handler
+
+
+_PUZZLE = ('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+           '<path d="M4 8h5V6.5a2 2 0 1 1 4 0V8h5v4.5h1.500a2 2 0 1 1 0 4H18V21H4z"/></svg>')
+
+
+def _with_plugins(page: str) -> str:
+    """The Lab's page with the workspaces and scripts of the plugins that are on: a button in the activity bar and a frame,
+    so everything that knows workspaces (the bar, the search, windows of their own) knows these too."""
+    from html import escape
+    from ... import plugins
+    buttons, frames, scripts = [], [], []
+    for one in plugins.working():
+        if one.workspace:
+            ws, title = f"plugin-{one.id}", escape(f"{one.workspace['name'].replace(':', ' ')}: {one.workspace['about']}")
+            icon = ""
+            if one.workspace["icon"]:
+                text = (one.path / "web" / one.workspace["icon"]).read_text(encoding="utf-8", errors="replace")
+                icon = text[text.find("<svg"):] if "<svg" in text else ""
+            buttons.append(f'  <button data-ws="{ws}" title="{title}">{icon or _PUZZLE}</button>\n')
+            frames.append(f'<div class="workspace ws-plugin" id="ws-{ws}" aria-label="{escape(one.workspace["name"])}">'
+                          f'<iframe title="{escape(one.workspace["name"])}" data-src="/plugin/{one.id}/{escape(quote(one.workspace["page"]))}"></iframe></div>\n')
+        if one.script:
+            scripts.append(f'<script type="module" src="/plugin/{one.id}/{escape(quote(one.script))}"></script>\n')
+    for mark, added in (('  <span class="act-spacer"></span>', buttons), ('<div class="workspace ws-studio" id="ws-settings"', frames), ("</body>", scripts)):
+        page = page.replace(mark, "".join(added) + mark, 1)
+    return page
 
 
 def _analyzer_config(session: RunSession) -> dict[str, Any]:
@@ -2415,6 +2498,8 @@ def serve(project: Path | None = None, host: str = "127.0.0.1", port: int = 8710
     state.token = token or None
     server = LabServer((host, port), make_handler(state))
     server.lab_state = state                     # type: ignore[attr-defined]
+    from ... import plugins
+    plugins.hosted(state)                        # Plugin.run: the runs of this Lab
     from . import instances
     state.instance = instances.Instance(server.server_address[1], host, name, project).register()
     return server

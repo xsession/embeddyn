@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>@NAME@</title>
+<link rel="stylesheet" href="/style.css">
+<style>body { padding: 16px; overflow: auto; }</style>
+</head>
+<body>
+<h2>@NAME@</h2>
+<p id="said">…</p>
+<script type="module">
+  import { on, plugin } from '/plugin-api.js';
+  async function show() {
+    const now = await plugin('status');
+    document.getElementById('said').textContent = `The last run has ${now.samples} samples. The limit is ${now.limit}.`;
+  }
+  on('run-ended', show);
+  show();
+</script>
+</body>
+</html>

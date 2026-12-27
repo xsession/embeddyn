@@ -58,7 +58,7 @@ def path_of(design_id: str) -> Path | None:
 
 def mine(path: Path) -> bool:
     place = Path(path).resolve().parent
-    return place == controls_dir().resolve() or any(x.folder("controls").resolve() == place for x in libraries.libraries())
+    return place == controls_dir().resolve() or any(x.folder("controls").resolve() == place for x in libraries.libraries(plugins=False))
 
 
 def read(path: Path) -> dict[str, Any]:
