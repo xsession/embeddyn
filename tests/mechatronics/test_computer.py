@@ -14,7 +14,7 @@ from embeddyn.mechatronics.gui import computer, provision
 
 # Stands in for the Rust program: answers what the Lab asks, and tells what it was given.
 FAKE = '''#!{python}
-import http.server, json, sys
+import http.server, json, socketserver, sys
 if sys.argv[1] == "sensors":
     print(json.dumps({{"sensors": [{{"id": "once", "device": "CPU", "name": "Package", "kind": "temperature", "category": "cpu", "value": 50.0, "unit": "C"}}]}})); sys.exit()
 class H(http.server.BaseHTTPRequestHandler):
@@ -28,8 +28,10 @@ class H(http.server.BaseHTTPRequestHandler):
                      ("Content-Security-Policy", "default-src 'self'"), ("Set-Cookie", "a=b"), ("Content-Disposition", "attachment; filename=x")): self.send_header(k, v)
         self.end_headers(); self.wfile.write(body)
     do_POST = do_PUT = do_DELETE = do_GET
+class Server(http.server.ThreadingHTTPServer):
+    server_bind = socketserver.TCPServer.server_bind      # http.server's own looks up a host name, which can take macOS half a minute
 print("fake monitor", flush=True)
-http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), H).serve_forever()
+Server(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), H).serve_forever()
 '''
 
 
