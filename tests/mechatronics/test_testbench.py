@@ -124,7 +124,7 @@ def test_the_bench_runs_a_profile_and_the_lab_takes_its_result(lab, place):
         profile = place / "data" / "profiles" / "short.json"
         profile.write_text(json.dumps({"name": "short", "instruments": {"power_meter": {"type": "simulated"}},
                                        "limits": {"steps": {"a": {"max_current_a": {"max": 10}}}}, "steps": [{"name": "a", "duration_s": 0.3}]}))
-        assert "data/profiles/short.json" in call(f"{bench}/hil/api/profiles")
+        assert "data/profiles/short.json" in json.dumps(call(f"{bench}/hil/api/profiles"))
         call(f"{bench}/hil/api/start", {"profile": "data/profiles/short.json"})
         until = time.monotonic() + 30
         while (state := call(f"{bench}/hil/api/status"))["state"] == "running" and time.monotonic() < until:
