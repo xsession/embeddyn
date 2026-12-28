@@ -3,13 +3,13 @@
 //
 // One WebGL context serves every 3-D view of the page: a frame is rendered off screen and copied into the view's own 2-D
 // canvas, where the caller draws its labels. Without WebGL2 (or with ?painter in the address) render() returns null and
-// paint() falls back to its flat-shaded painter.
+// paint() lets the processor draw the same picture (soft3d.js: a change of the light here belongs there too).
 //
-// A body may say more than the painter understands:
+// A body may say more than its mesh, place and colour:
 //   mat: 'metal' | 'gloss' | 'matte' | 'rubber' | 'lens'; alpha: 0..1 (a lens); light: 0..n (it lights what is around it);
 //   bevel: edge radius in metres; lit: a textured quad that takes the light (a board's photo) instead of glowing itself.
 
-const MATERIAL = { metal: [0.3, 1], gloss: [0.22, 0], plastic: [0.46, 0], matte: [0.8, 0], rubber: [0.62, 0], lens: [0.08, 0] };
+export const MATERIALS = { metal: [0.3, 1], gloss: [0.22, 0], plastic: [0.46, 0], matte: [0.8, 0], rubber: [0.62, 0], lens: [0.08, 0] };
 const FLOATS = 24;                                     // an instance: matrix, colour + alpha, roughness + metal + glow + bevel
 const MAX_LIGHTS = 8;
 
@@ -23,7 +23,7 @@ void main() {
   float r = min(iMat.w, 0.3 * min(s.x, min(s.y, s.z)));
   vec3 local = aPos * s + aOff * r;
   mat3 R = mat3(iM[0].xyz / s.x, iM[1].xyz / s.y, iM[2].xyz / s.z);
-  vPos = R * local + iM[3].xyz; vNor = R * aNor; vColor = iColor; vMat = iMat; vUv = vec2(0.0);
+  vPos = R * local + iM[3].xyz; vNor = R * normalize(aNor / s); vColor = iColor; vMat = iMat; vUv = vec2(0.0);
   gl_Position = uView * vec4(vPos, 1.0);
 }`;
 const QUAD_VERTEX = `${HEAD}
@@ -38,12 +38,13 @@ uniform vec2 uSize; uniform float uTexel; uniform int uMode; uniform bool uHasAo
 uniform vec4 uLightPos[${MAX_LIGHTS}]; uniform vec3 uLightColor[${MAX_LIGHTS}]; uniform vec4 uFloor; uniform float uRoom;
 vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 float box(vec3 d, vec3 at, float size, float soft) { return smoothstep(size - soft, size + soft, dot(d, normalize(at))); }
-// a photo studio: a bright ceiling, two soft boxes, a dim floor
+// a photo studio: bright walls all round, so that metal is light from each side, two soft boxes, a dim floor. Nothing in it is
+// so bright that a face which mirrors it burns out: a thing is turned, and each of its faces does that once
 vec3 studio(vec3 d, float rough) {
-  vec3 c = mix(vec3(0.13, 0.125, 0.12), mix(vec3(0.36, 0.38, 0.42), vec3(0.62, 0.65, 0.7), clamp(d.y, 0.0, 1.0)), smoothstep(-0.25 - rough * 0.5, 0.25 + rough * 0.5, d.y));
-  float soft = 0.02 + rough * 0.3;
-  c += vec3(2.4, 2.3, 2.15) * box(d, vec3(0.45, 0.9, 0.25), 0.93, soft) * (1.0 - rough * 0.75);
-  c += vec3(0.9, 1.0, 1.15) * box(d, vec3(-0.9, 0.5, -0.5), 0.95, soft) * (1.0 - rough * 0.8);
+  vec3 c = mix(vec3(0.24, 0.235, 0.23), mix(vec3(0.78, 0.8, 0.84), vec3(0.58, 0.61, 0.66), clamp(d.y, 0.0, 1.0)), smoothstep(-0.25 - rough * 0.5, 0.25 + rough * 0.5, d.y));
+  float soft = 0.03 + rough * 0.3;
+  c += vec3(0.7, 0.68, 0.64) * box(d, vec3(0.45, 0.9, 0.25), 0.93, soft) * (1.0 - rough * 0.75);
+  c += vec3(0.4, 0.45, 0.52) * box(d, vec3(-0.9, 0.5, -0.5), 0.95, soft) * (1.0 - rough * 0.8);
   return c;
 }
 float shadow(vec3 p, vec3 n) {
@@ -74,10 +75,10 @@ void main() {
   vec3 F = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
   float ao = uHasAo ? texture(uAo, gl_FragCoord.xy / uSize).r : 1.0;
   float lightHere = nl > 0.0 ? shadow(vPos, N) : 0.0;
-  vec3 c = (diffuse * 0.33 + min(D * G, 12.0) * F) * vec3(2.5, 2.42, 2.28) * nl * lightHere;
-  vec3 sky = mix(vec3(0.2, 0.19, 0.18), vec3(0.6, 0.63, 0.7), N.y * 0.5 + 0.5);
+  vec3 c = (diffuse * 0.33 + min(D * G, 0.5) * F) * vec3(2.3, 2.23, 2.12) * nl * lightHere;
+  vec3 sky = mix(vec3(0.24, 0.235, 0.23), vec3(0.6, 0.63, 0.7), N.y * 0.5 + 0.5);
   vec3 FR = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
-  c += (diffuse * sky * 0.62 + studio(reflect(-V, N), rough) * FR * mix(1.0, 1.15, metal)) * ao;
+  c += (diffuse * sky * 0.72 + studio(reflect(-V, N), rough) * FR * mix(1.0, 1.1, metal)) * ao;
   c *= uRoom;
   for (int i = 0; i < uLights; i++) {
     vec3 to = uLightPos[i].xyz - vPos; float r2 = dot(to, to), reach = uLightPos[i].w;
@@ -110,7 +111,7 @@ const BLUR_FRAGMENT = `${HEAD}in vec2 uv; out vec4 color; uniform sampler2D uIma
 void main() {
   if (uKind == 0) { vec4 s = vec4(0.0); for (int x = 0; x < 4; x++) for (int y = 0; y < 4; y++) s += texture(uImage, uv + (vec2(x, y) - 1.5) * uStep); color = s / 16.0; return; }
   vec3 s = vec3(0.0); float w = 0.0;
-  for (int i = -5; i <= 5; i++) { float g = exp(-float(i * i) / 10.0); vec3 c = texture(uImage, uv + uStep * float(i)).rgb; if (uKind == 2) c = max(c - 1.15, 0.0); s += min(c, 8.0) * g; w += g; }
+  for (int i = -5; i <= 5; i++) { float g = exp(-float(i * i) / 10.0); vec3 c = texture(uImage, uv + uStep * float(i)).rgb; if (uKind == 2) c = max(c - 2.2, 0.0); s += min(c, 8.0) * g; w += g; }
   color = vec4(s / w, 1.0);
 }`;
 const FINAL_FRAGMENT = `${HEAD}in vec2 uv; out vec4 color; uniform sampler2D uImage; uniform sampler2D uNear; uniform sampler2D uWide; uniform bool uBloom;
@@ -166,7 +167,7 @@ function start() {
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.bindFramebuffer(gl.FRAMEBUFFER, buffer); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
     shadowMap = { texture, buffer, size };
-    canvas.addEventListener('webglcontextlost', () => { gl = null; failed = true; });        // the painter takes over
+    canvas.addEventListener('webglcontextlost', () => { gl = null; failed = true; });        // the processor takes over (soft3d.js)
   } catch (error) { console.warn('3-D without WebGL:', error.message); gl = null; failed = true; }
   return !!gl;
 }
@@ -230,16 +231,28 @@ function ownGeometry(mesh) {
   return { data, index };
 }
 
+const forms = new WeakMap();
+/** The points of a mesh: {data: 9 floats a vertex (above), index, box: [low, high]}. */
+export function geometryOf(mesh) {
+  let form = forms.get(mesh);
+  if (form) return form;
+  // a mesh made elsewhere (exact3d.js): its vertices already in this layout
+  const { data, index } = mesh.raw ? mesh : mesh.kind === 'box' ? boxGeometry() : mesh.kind === 'round' ? roundGeometry(mesh.sides) : ownGeometry(mesh);
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < data.length; k += 9) for (let c = 0; c < 3; c++) { if (data[k + c] < low[c]) low[c] = data[k + c]; if (data[k + c] > high[c]) high[c] = data[k + c]; }
+  form = { data: data instanceof Float32Array ? data : new Float32Array(data), index: index instanceof Uint32Array ? index : new Uint32Array(index), box: [low, high] };
+  forms.set(mesh, form);
+  return form;
+}
 function geometry(mesh) {
   let g = meshes.get(mesh);
   if (g) return g;
-  // a mesh made elsewhere (exact3d.js): its vertices already in this layout
-  const { data, index } = mesh.raw ? mesh : mesh.kind === 'box' ? boxGeometry() : mesh.kind === 'round' ? roundGeometry(mesh.sides) : ownGeometry(mesh);
+  const { data, index } = geometryOf(mesh);
   g = { array: gl.createVertexArray(), count: index.length, buffers: [gl.createBuffer(), gl.createBuffer()] };
   gl.bindVertexArray(g.array);
-  gl.bindBuffer(gl.ARRAY_BUFFER, g.buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, data instanceof Float32Array ? data : new Float32Array(data), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, g.buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 36, k * 12); }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index instanceof Uint32Array ? index : new Uint32Array(index), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
   for (let k = 0; k < 6; k++) { gl.enableVertexAttribArray(3 + k); gl.vertexAttribDivisor(3 + k, 1); }
   gl.bindVertexArray(null);
   meshes.set(mesh, g);
@@ -260,7 +273,7 @@ function pictureGeometry(tri) {
   return g;
 }
 
-/** Is there a graphics processor to draw with? Without one the painter of render3d.js does it: keep it simple for him. */
+/** Is there a graphics processor to draw with? Without one soft3d.js does it: keep it simple for it. */
 export const usable = () => start();
 
 /** Free the buffers of a mesh made for one drawing (a wire that moved). */
@@ -335,7 +348,7 @@ const viewMatrix = (right, up, fwd, e, sx, sy, zz, zw, perspective) => [
 
 // silver, tin, gold and bare copper of the catalog shapes, which only carry a colour
 const metalTone = new Map();
-function looksMetal([r, g, b]) {
+export function metalLook([r, g, b]) {
   const key = (r << 16) | (g << 8) | b;
   if (!metalTone.has(key)) {
     const high = Math.max(r, g, b), low = Math.min(r, g, b);
@@ -345,14 +358,15 @@ function looksMetal([r, g, b]) {
 }
 
 function material(body) {
-  if (body.mat) return MATERIAL[body.mat] || MATERIAL.plastic;
-  return looksMetal(body.color) ? MATERIAL.metal : MATERIAL.plastic;
+  if (body.mat) return MATERIALS[body.mat] || MATERIALS.plastic;
+  return metalLook(body.color) ? MATERIALS.metal : MATERIALS.plastic;
 }
 
 /** Render bodies as paint() describes them. view: {eye, fwd, right, up, focal (pixels)}. Returns the canvas with the picture, or null. */
 export function render(bodies, view, w, h, dpr, { sky, floor, room = 1 }) {
   if (!start()) return null;
   frame += 1;
+  if (!simple && w * h * dpr * dpr < 9e5) dpr *= 2;       // four points to a pixel: thin edges and bright rims stay whole lines
   const W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr));
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   const t = targetFor(W, H), { eye, fwd, right, up } = view;
@@ -366,13 +380,11 @@ export function render(bodies, view, w, h, dpr, { sky, floor, room = 1 }) {
     if (body.quad) { quads.push(body); continue; }
     if (body.light > 0) lights.push(body);
     const m = body.m;
-    if (body.mesh.box) {                               // a mesh of its own size: the corners of its box
-      const [a, b] = body.mesh.box;
-      for (const x of [a[0], b[0]]) for (const y of [a[1], b[1]]) for (const z of [a[2], b[2]]) {
-        const p = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
-        for (let k = 0; k < 3; k++) { low[k] = Math.min(low[k], p[k]); high[k] = Math.max(high[k], p[k]); }
-      }
-    } else for (let k = 0; k < 3; k++) { const reach = body.mesh.reach ? 0 : (Math.abs(m[k]) + Math.abs(m[4 + k]) + Math.abs(m[8 + k])) / 2; low[k] = Math.min(low[k], m[12 + k] - reach); high[k] = Math.max(high[k], m[12 + k] + reach); }
+    const [a, b] = body.mesh.box || geometryOf(body.mesh).box;     // a mesh may be of its own size: the corners of its box
+    for (let n = 0; n < 8; n++) {
+      const x = n & 1 ? b[0] : a[0], y = n & 2 ? b[1] : a[1], z = n & 4 ? b[2] : a[2];
+      for (let k = 0; k < 3; k++) { const p = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]; if (p < low[k]) low[k] = p; if (p > high[k]) high[k] = p; }
+    }
     if (body.alpha !== undefined && body.alpha < 1) { clear.push(body); continue; }
     if (!groups.has(body.mesh)) groups.set(body.mesh, []);
     groups.get(body.mesh).push(body); count += 1;
@@ -403,7 +415,7 @@ export function render(bodies, view, w, h, dpr, { sky, floor, room = 1 }) {
   // the camera, and the sun's camera around what is drawn
   const centre = low.map((v, k) => (v + high[k]) / 2), radius = Math.max(0.005, Math.hypot(...low.map((v, k) => (high[k] - v) / 2)));
   const away = Math.hypot(...centre.map((v, k) => v - eye[k])), desk = floor ? floor.size * 0.9 : 0;
-  const near = Math.max(0.0015, Math.min(away - radius, away) * 0.5, away * 0.02), far = away + Math.max(radius, desk) * 2 + 0.05;
+  const near = Math.max(1e-4, (away - radius) * 0.5, away * 0.01), far = away + Math.max(radius, desk) * 2 + 0.05;
   const lens = [near, far, (2 * view.focal) / w, (2 * view.focal) / h];
   const camera = viewMatrix(right, up, fwd, eye, lens[2], lens[3], (far + near) / (far - near), (-2 * far * near) / (far - near), true);
   const sun = [0.42, 0.86, 0.3].map((v) => v / Math.hypot(0.42, 0.86, 0.3)), sf = sun.map((v) => -v), sr = [sun[2], 0, -sun[0]].map((v) => v / Math.hypot(sun[2], sun[0]));
@@ -489,7 +501,7 @@ export function render(bodies, view, w, h, dpr, { sky, floor, room = 1 }) {
     }
   }
   gl.depthMask(true); gl.disable(gl.POLYGON_OFFSET_FILL);
-  if (clearRuns.length) { setup(programs.body); gl.depthMask(false); clearRuns.forEach(draw); gl.depthMask(true); }
+  if (clearRuns.length) { setup(programs.body); gl.depthMask(false); gl.enable(gl.CULL_FACE); for (const run of clearRuns) for (const side of [gl.FRONT, gl.BACK]) { gl.cullFace(side); draw(run); } gl.disable(gl.CULL_FACE); gl.depthMask(true); }      // its far side, then its near one
   gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
 
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.main); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.result.buffer);

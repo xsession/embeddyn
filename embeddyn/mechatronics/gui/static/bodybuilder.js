@@ -4,6 +4,7 @@
 import { askSure, pickPath, projectFolder } from './browse.js';
 import { AXES, direction, evaluate, extent, faceHit, FACES, frames, fromReady, HOLDS, moved, pins, plain, placed, rename, ROUND, said, settle, SHAPES, snap, solve, TEMPLATES, uses } from './bodymodel.js';
 import { modelFile, onMeshes, readAgain, solidBodies } from './bodyshapes.js';
+import { ALL_LOOKS } from './looks3d.js';
 import { cameraFor, I, loadShapes, orbit, paint } from './render3d.js';
 import { api, state, toast } from './store.js';
 
@@ -93,6 +94,10 @@ function measure(ed, key, value, set, { title = '', placeholder = '', unit = 'mm
     } });
   return h('span', { class: 'bb-measure' }, input, formula && !wrong ? h('small', { title: `${value} is ${result} ${unit}` }, `= ${result}`) : null);
 }
+/** The looks that have something printed on them: kind, face, the words, how many. */
+const LETTERS = /^(print|screen|pcb|ic|qfp|to220|electrolytic|radio|motor|stepper|cell)(?::([+-][xyz] )?(.*?)(:\d+)?)?$/;
+const lookName = (looks) => ALL_LOOKS.find(([v]) => v.split(':')[0] === looks.split(':')[0])?.[1] || looks;      // with other words on it, it is still that part
+const lettering = (looks) => LETTERS.exec(looks)?.[3] || '';
 const choose = (key, options, value, set, title = '') => h('select', { 'data-k': key, title, 'aria-label': title, onchange: (e) => set(e.target.value) }, options.map(([v, t]) => h('option', { value: v, selected: v === value }, t)));
 const nameField = (ed, kind, name) => row('Name', h('input', { value: name, 'data-k': `${kind}-name`, spellcheck: false, 'aria-label': 'Name', onchange: (e) => {
   const to = e.target.value.trim(), ui = viewOf(ed);
@@ -187,6 +192,8 @@ function solidsTab(ed, ui, m) {
     h('small', { class: `bb-held ${tied.length ? 'on' : ''}` }, s.fixed ? 'Fixed where it is.' : tied.length === 3 ? `Held in every direction${holding ? ` by ${holding} constraint${holding > 1 ? 's' : ''}` : ''}.` : tied.length ? `Held along ${tied.join(' and ')}; free along ${AXES.filter((a) => !tied.includes(a)).join(' and ')}.` : 'Free: nothing holds it yet.'),
     row('Turned (°)', ...AXES.map((axis, k) => measure(ed, `turn${k}`, s.turn?.[k] || 0, put('turn', k), { title: `Turned about ${axis}, degrees`, unit: '°' }))),
     row('Moves with', choose('rides', [['', 'nothing: it stands still'], ...m.joints.map((j) => [j.id, j.id])], s.rides || '', put('rides'), 'The joint that carries it')),
+    s.shape === 'box' ? row('Drawn as', choose('looks', ALL_LOOKS.some(([v]) => v === (s.looks || '')) ? ALL_LOOKS : ALL_LOOKS.filter(([, name]) => name !== lookName(s.looks)).concat([[s.looks, lookName(s.looks)]]), s.looks || '', put('looks'), 'Draw the box as a part one knows, stretched to its size')) : null,
+    s.shape === 'box' && LETTERS.test(s.looks || '') ? row('Printed on it', h('input', { type: 'text', class: 'bb-print', value: lettering(s.looks), maxLength: 60, 'data-k': 'print', 'aria-label': 'What is printed on it', title: 'What is printed on it; | begins a new line', onchange: (e) => put('looks')(s.looks.replace(LETTERS, (_, kind, face, _old, n = '') => `${kind}:${face || ''}${e.target.value.replace(/:\d+$/, '')}${n}`)) })) : null,
     row('Colour', h('input', { type: 'color', value: s.color || '#8a93a0', 'data-k': 'color', 'aria-label': 'Colour', oninput: (e) => change(ed, (q) => { q.solids.find((x) => x.id === s.id).color = e.target.value; }, { key: 'color', quiet: true }), onchange: () => redrawForm(ed) }),
       choose('finish', [['', 'plastic'], ['metal', 'metal'], ['gloss', 'glossy'], ['rubber', 'rubber'], ['glass', 'clear']], s.finish || '', put('finish'), 'Surface')),
     h('label', { class: 'pf-tick' }, h('input', { type: 'checkbox', checked: Boolean(s.fixed), 'data-k': 'fixed', onchange: (e) => put('fixed')(e.target.checked) }), 'Fixed: constraints move the others, not this one'),

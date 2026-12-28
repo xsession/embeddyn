@@ -54,7 +54,7 @@ export async function prepare(scene) {
     const j = scene.meshes[face.mesh], image = await picture(face.texture);
     const [x0, y0, , x1, y1] = [j.box[0], j.box[1], j.box[2], j.box[3], j.box[4]];
     const z = side === 'top' ? scene.thickness : 0, at = (x, y) => apply(world, [x, y, z]);
-    // the painter's stand-in: the picture on the face's rectangle, seen from its own side
+    // the face's rectangle, seen from its own side
     const quad = side === 'top' ? [at(x0, y1), at(x1, y1), at(x1, y0), at(x0, y0)] : [at(x1, y1), at(x0, y1), at(x0, y0), at(x1, y0)];
     if (image) image.smooth = true;
     faces[side] = { tri: meshOf(j, world).tri, texture: image, plain: meshOf({ ...j, uv: undefined }), color: face.color, quad };

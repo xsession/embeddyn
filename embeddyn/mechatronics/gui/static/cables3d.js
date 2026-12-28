@@ -2,22 +2,22 @@
 // ties that hold them. Over a joint a cable has the very shape its life is worked out from (flexlife.py), for where the joint
 // stands now. A cable that wears turns orange, and red; one that has cracked is drawn in two pieces.
 import { motion, moved, direction } from './bodymodel.js';
-import { forget, usable } from './gl3d.js';
-import { apply, BOX, cross, dot, I, mul, normalize, rgb, sub, tube } from './render3d.js';
+import { forget } from './gl3d.js';
+import { apply, BOX, cross, dot, I, mul, normalize, rgb, sub } from './render3d.js';
 
 const mix = (a, b, t) => a.map((c, k) => c + (b[k] - c) * t);
 const plus = (a, b, k = 1) => a.map((c, i) => c + b[i] * k);
 const size = (v) => Math.hypot(...v);
 
 /** Where the cable runs from place a to place b: [{p, across, lane}], millimetres. */
-function run(solved, section, a, b, at, stand, own) {
+function run(solved, section, a, b, at, stand) {
   const [p, q] = [a, b].map((e) => moved(at[e.rides] || at[''], e.at)), [v, w] = [a, b].map((e) => direction(at[e.rides] || at[''], e.way));
   let [c, d] = [a, b].map((e) => direction(at[e.rides] || at[''], e.across));
   if (dot(c, d) < 0) d = d.map((x) => -x);
   const far = size(sub(q, p)), out = [];
   const put = (point, t) => out.push({ p: point, across: normalize(mix(c, d, t)), lane: a.lane + (b.lane - a.lane) * t });
   if (section.pin === undefined) {                                   // the same curve as laid() in leads.py
-    const n = own ? 14 : 6;
+    const n = 14;
     for (let k = 0; k <= n; k++) {
       const t = k / n, t2 = t * t, t3 = t2 * t;
       put([0, 1, 2].map((i) => (2 * t3 - 3 * t2 + 1) * p[i] + (t3 - 2 * t2 + t) * far * v[i] + (3 * t2 - 2 * t3) * q[i] + (t3 - t2) * far * w[i]), t);
@@ -76,7 +76,7 @@ const drawn = new WeakMap();                                         // owner ->
  *  them; `left(name)` says how much of a cable's life is left, 0 … 1, or null when nobody knows. */
 export function cableBodies(owner, solved, at, values, base = I(), left = () => null) {
   if (!solved.cables?.length) return { bodies: [], broken: [] };
-  const own = usable(), lives = solved.cables.map((c) => (c.wears ? left(c.name) : null)), key = JSON.stringify([values, lives.map((l) => l === null ? l : Math.round(l * 50)), base, own]), had = drawn.get(owner);
+  const lives = solved.cables.map((c) => (c.wears ? left(c.name) : null)), key = JSON.stringify([values, lives.map((l) => l === null ? l : Math.round(l * 50)), base]), had = drawn.get(owner);
   if (had?.solved === solved && had.key === key) return had;
   had?.meshes.forEach(forget);
   let stand;
@@ -88,7 +88,7 @@ export function cableBodies(owner, solved, at, values, base = I(), left = () => 
     const n = cable.colors.length, thick = cable.thick, life = lives[number], gone = life !== null && life <= 0;
     const worst = gone ? cable.sections.reduce((b, s, k) => (s.pin !== undefined && (b < 0 || spread(solved, s) > spread(solved, cable.sections[b])) ? k : b), -1) : -1;
     cable.sections.forEach((section, j) => {
-      const points = run(solved, section, cable.places[j], cable.places[j + 1], at, stand, own), last = points.length - 1;
+      const points = run(solved, section, cable.places[j], cable.places[j + 1], at, stand), last = points.length - 1;
       const rails = points.map(({ p, across, lane }, k) => {
         const tangent = normalize(sub(points[Math.min(k + 1, last)].p, points[Math.max(k - 1, 0)].p)), side = normalize(plus(across, tangent, -dot(across, tangent))), up = cross(side, tangent);
         return { p: plus(p, up, lane * thick * 1.1), side, up };
@@ -102,10 +102,9 @@ export function cableBodies(owner, solved, at, values, base = I(), left = () => 
         cable.colors.forEach((hex, c) => {
           const color = tint ? mix(rgb(hex), tint < 0.7 ? [255, 150, 20] : [235, 30, 30], 0.35 + 0.6 * tint).map(Math.round) : rgb(hex), name = color.join();
           const line = piece.map((r) => ({ p: world(plus(r.p, r.side, (c - (n - 1) / 2) * thick)), side: turned(r.side), up: turned(r.up) }));
-          if (!own) { if (c === (n >> 1)) bodies.push({ mesh: tube(line.map((q) => q.p), (thick * Math.sqrt(n)) / 2000, 4), m: I(), color }); return; }
           if (!bunches.has(name)) bunches.set(name, { color, bunch: new Bunch() });
           bunches.get(name).bunch.add(line, (thick * 0.52) / 1000);
-          if (piece.length < rails.length && own) {                  // the bare copper where it has broken
+          if (piece.length < rails.length) {                  // the bare copper where it has broken
             if (!bunches.has('copper')) bunches.set('copper', { color: [200, 110, 50], bunch: new Bunch() });
             const [e, f] = piece === pieces[0] ? line.slice(-2).reverse() : line.slice(0, 2), way = normalize(sub(e.p, f.p));
             bunches.get('copper').bunch.add([e, { ...e, p: plus(e.p, way, 0.0016) }], (thick * 0.22) / 1000);
@@ -121,7 +120,7 @@ export function cableBodies(owner, solved, at, values, base = I(), left = () => 
       if (place.plug === 'xt60') { block(plus(p, way, 8 * into), across, up, way, [16, 8.2, 16], '#f0c020'); return; }
       if (place.plug === 'ffc') { block(plus(p, way, 1.6 * into), across, up, way, [n * thick + 4, 2, 4.4], '#e9e4d6'); block(plus(p, way, 0.2 * into), across, up, way, [n * thick + 4.6, 2.3, 1.4], '#26282c'); return; }
       block(plus(p, way, 7 * into), across, up, way, [n * 2.54, 2.54, 14], '#1b1c1f');
-      if (own) cable.colors.forEach((_, c) => block(plus(plus(plus(p, way, 5.5 * into), across, (c - (n - 1) / 2) * 2.54), up, 1.2), across, up, way, [1.3, 0.3, 3.4], '#c9ccd2', { mat: 'metal', bevel: 0.0001 }));      // the crimp shows in its window
+      cable.colors.forEach((_, c) => block(plus(plus(plus(p, way, 5.5 * into), across, (c - (n - 1) / 2) * 2.54), up, 1.2), across, up, way, [1.3, 0.3, 3.4], '#c9ccd2', { mat: 'metal', bevel: 0.0001 }));      // the crimp shows in its window
     });
   });
   for (const { color, bunch } of bunches.values()) bodies.push({ mesh: bunch.mesh(), m: I(), color, mat: 'rubber' });

@@ -29,6 +29,7 @@ axis is y; ``s`` is diameter, height, diameter.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -63,25 +64,39 @@ def lying(d: float, length: float, x: float, y: float, z: float, c: str = METAL,
     return {"t": "cyl", "s": [d, length, d], "p": [x, y, z], "c": c, "r": [0, 0, 90] if axis == "x" else [90, 0, 0], **extra}
 
 
+def seen(prim: Prim, look: str, size: tuple[float, float, float] | None = None, at: tuple[float, float, float] | None = None, face: int = 0) -> Prim:
+    """The same piece, but the Lab draws it as what it is (gui/static/modulelooks.js): ``look`` is ``kind:words:number``, `size` and
+    `at` say where when that is more than this piece, `face` turns it (degrees). ``-`` is not drawn: another piece's look has it.
+    Everything else (Webots, sizes) keeps the plain primitive."""
+    prim["look"] = look
+    if size:
+        prim["look_s"] = [round(v, 3) for v in size]
+    if at:
+        prim["look_p"] = [round(v, 3) for v in at]
+    if face:
+        prim["face"] = face
+    return prim
+
+
 def header(n: int, x: float, z: float, y: float = 1.6, along: str = "x", pins_up: bool = True) -> list[Prim]:
     """A 2.54 mm pin header of n pins centred at (x, z)."""
     length = n * 2.54
     size = (length, 2.5, 2.54) if along == "x" else (2.54, 2.5, length)
-    out = [box(*size, x, y, z, HEADER)]
+    out = [box(*size, x, y, z, HEADER, look="strip")]
     if pins_up:
         pin = (length - 1.2, 6, 0.64) if along == "x" else (0.64, 6, length - 1.2)
-        out.append(box(*pin, x, y + 2.5, z, GOLD))
+        out.append(box(*pin, x, y + 2.5, z, GOLD, look="pins"))
     return out
 
 
 def socket(n: int, x: float, z: float, along: str = "x") -> list[Prim]:
     """A female header (the sockets of an Uno)."""
     size = (n * 2.54, 8.5, 2.54) if along == "x" else (2.54, 8.5, n * 2.54)
-    return [box(*size, x, 1.6, z, HEADER)]
+    return [box(*size, x, 1.6, z, HEADER, look="sockets")]
 
 
 def pcb(length: float, width: float, color: str = BLUE, thick: float = 1.6) -> list[Prim]:
-    return [box(length, thick, width, 0, 0, 0, color)]
+    return [box(length, thick, width, 0, 0, 0, color, **({"look": "pcb"} if thick <= 2 else {}))]
 
 
 # --- shape templates ---------------------------------------------------------------------------------------------
@@ -90,21 +105,21 @@ def board_uno(length: float = 68.6, width: float = 53.4, color: str = TEAL, usb:
     out = pcb(length, width, color)
     left = -length / 2
     if usb == "b":
-        out.append(box(16, 11, 12, left + 6, 1.6, width / 2 - 15, METAL))
+        out.append(box(16, 11, 12, left + 6, 1.6, width / 2 - 15, METAL, look="usb:b"))
     else:
-        out.append(box(9, 3.2, 9, left + 3, 1.6, width / 2 - 15, METAL))
-    out.append(box(14, 11, 9, left + 5, 1.6, -width / 2 + 9, "#101010"))                    # barrel jack
+        out.append(box(9, 3.2, 9, left + 3, 1.6, width / 2 - 15, METAL, look="usb:c"))
+    out.append(box(14, 11, 9, left + 5, 1.6, -width / 2 + 9, "#101010", look="jack"))                    # barrel jack
     out += socket(10, 9, width / 2 - 2.5) + socket(8, 17, width / 2 - 2.5 - 0.01)[:0]       # digital side
     out += socket(8, -6, -width / 2 + 2.5) + socket(6, 16, -width / 2 + 2.5)
     out += socket(8, -14, width / 2 - 2.5)
     if chip == "dip":
-        out.append(box(35, 4, 8, 12, 1.6, -9, CHIP))
+        out.append(box(35, 4, 8, 12, 1.6, -9, CHIP, look="ic:ATMEGA328P:14"))
     else:
-        out.append(box(10, 1.2, 10, 10, 1.6, -4, CHIP))
-    out.append(box(6, 3.5, 6, left + 8, 1.6, width / 2 - 4, "#b0b0b0"))                     # reset
+        out.append(box(10, 1.2, 10, 10, 1.6, -4, CHIP, look="qfp::12"))
+    out.append(box(6, 3.5, 6, left + 8, 1.6, width / 2 - 4, "#b0b0b0", look="button"))                     # reset
     out.append(box(2, 0.8, 1.2, 0, 1.6, 12, "#ffb000", e=True))                             # L LED
     if wifi:
-        out.append(box(18, 3, 25, length / 2 - 11, 1.6, 0, METAL))
+        out.append(box(18, 3, 25, length / 2 - 11, 1.6, 0, METAL, look="radio"))
     if matrix:
         out.append(box(22, 1.2, 16, 14, 1.6, 6, "#2a0c0c"))
     return out
@@ -112,8 +127,8 @@ def board_uno(length: float = 68.6, width: float = 53.4, color: str = TEAL, usb:
 
 def board_mega(length: float = 101.5, width: float = 53.3, color: str = TEAL, usb: str = "b") -> list[Prim]:
     out = board_uno(68.6, width, color, usb, chip="smd")
-    out[0] = box(length, 1.6, width, (length - 68.6) / 2, 0, 0, color)
-    out += [box(2 * 2.54, 8.5, 18 * 2.54, length - 34.3 - 4, 1.6, 0, HEADER), box(14, 1.4, 14, 24, 1.6, -2, CHIP)]
+    out[0] = box(length, 1.6, width, (length - 68.6) / 2, 0, 0, color, look="pcb")
+    out += [box(2 * 2.54, 8.5, 18 * 2.54, length - 34.3 - 4, 1.6, 0, HEADER, look="sockets"), box(14, 1.4, 14, 24, 1.6, -2, CHIP, look="qfp:ATMEGA2560:18")]
     out += socket(8, 40, width / 2 - 2.5) + socket(8, 38, -width / 2 + 2.5)
     return out
 
@@ -123,14 +138,14 @@ def board_nano(length: float = 45, width: float = 18, color: str = BLUE, usb: st
     out = pcb(length, width, color)
     n = int((length - 6) // 2.54)
     for z in (width / 2 - 1.27, -width / 2 + 1.27):
-        out.append(box(n * 2.54, 2.5, 2.54, 0, -2.5, z, HEADER))
-        out.append(box(n * 2.54 - 1.2, 6, 0.64, 0, -8.5, z, GOLD))
+        out.append(box(n * 2.54, 2.5, 2.54, 0, -2.5, z, HEADER, look="strip"))
+        out.append(box(n * 2.54 - 1.2, 6, 0.64, 0, -8.5, z, GOLD, look="pins"))
     usb_w = {"mini": 7.7, "micro": 7.5, "c": 9}[usb]
-    out.append(box(7 if usb != "mini" else 9, 3 if usb != "mini" else 4, usb_w, -length / 2 + 3, 1.6, 0, METAL))
+    out.append(box(7 if usb != "mini" else 9, 3 if usb != "mini" else 4, usb_w, -length / 2 + 3, 1.6, 0, METAL, look=f"usb:{usb}"))
     if can:
-        out.append(box(12, 2.2, 10, length / 2 - 8, 1.6, 0, METAL))
-    out.append(box(chip, 1.1, chip, 2 if can else 6, 1.6, 0, CHIP))
-    out.append(box(3, 1.6, 3, -6, 1.6, 0, "#b0b0b0"))
+        out.append(box(12, 2.2, 10, length / 2 - 8, 1.6, 0, METAL, look="radio"))
+    out.append(box(chip, 1.1, chip, 2 if can else 6, 1.6, 0, CHIP, look="qfp::8"))
+    out.append(box(3, 1.6, 3, -6, 1.6, 0, "#b0b0b0", look="button"))
     out.append(box(1.6, 0.7, 0.8, -length / 2 + 10, 1.6, 4, "#ffb000", e=True))
     return out
 
@@ -141,7 +156,7 @@ def board_devkit(length: float, width: float, color: str = BLACK_PCB, can: tuple
     if not rows:
         out = [p for p in out if p["c"] not in (HEADER, GOLD)]
     if can:
-        out.append(box(can[0], 3.2, can[1], length / 2 - can[0] / 2 - 1, 1.6, 0, METAL))
+        out.append(box(can[0], 3.2, can[1], length / 2 - can[0] / 2 - 1, 1.6, 0, METAL, look="radio"))
     return out
 
 
@@ -150,7 +165,7 @@ def module(length: float, width: float, color: str = BLUE, pins: int = 4, chip: 
     """A breakout: a PCB (or, with ``thick``, a body), a chip and a pin header on one edge."""
     out = pcb(length, width, color, thick)
     if chip:
-        out.append(box(chip[0], chip[1], chip[2], 1.5, thick, 0, CHIP))
+        out.append(box(chip[0], chip[1], chip[2], 1.5, thick, 0, CHIP, look=f"qfp::{max(4, round(min(chip[0], chip[2]) / 0.8))}"))
     if pins:
         if side == "x-":
             out += header(pins, -length / 2 + 1.5, 0, along="z")
@@ -162,8 +177,8 @@ def module(length: float, width: float, color: str = BLUE, pins: int = 4, chip: 
 def hcsr04() -> list[Prim]:
     out = pcb(45, 20, BLUE)
     for x in (-13, 13):
-        out.append(cyl(16, 12, x, 1.6, 0, METAL))
-        out.append(cyl(13.5, 0.4, x, 13.6, 0, "#30343a"))
+        out.append(seen(cyl(16, 12, x, 1.6, 0, METAL), "sonar"))
+        out.append(cyl(13.5, 0.4, x, 13.6, 0, "#30343a", look="-"))
     out += [box(10, 3.5, 4, 0, 1.6, 7, METAL)] + header(4, 0, -8.5)
     return out
 
@@ -177,7 +192,7 @@ def dht(color: str = WHITE, length: float = 15.1, height: float = 25) -> list[Pr
 
 def pir() -> list[Prim]:
     out = pcb(32, 24, GREEN)
-    out += [box(23, 3, 23, 0, 1.6, 0, WHITE), cyl(23, 10, 0, 4.6, 0, "#f6f6f2"), cyl(16, 5, 0, 13, 0, "#fbfbf8")]
+    out += [box(23, 3, 23, 0, 1.6, 0, WHITE), seen(cyl(23, 10, 0, 4.6, 0, "#f6f6f2"), "dome", (23, 13.4, 23), (0, 11.3, 0)), cyl(16, 5, 0, 13, 0, "#fbfbf8", look="-")]
     return out + [box(7.6, 8, 2.5, 0, -8, -10, HEADER)]
 
 
@@ -193,20 +208,21 @@ def probe_ds18b20() -> list[Prim]:
 
 def servo(length: float = 22.8, width: float = 12.6, height: float = 22.7, color: str = "#2b6fd6", horn: float = 32) -> list[Prim]:
     top = height + 4
-    return [box(length, height, width, 0, 0, 0, color), box(length + 9.4, 2.5, width, 0, height * 0.7, 0, color),
-            cyl(width * 0.92, 4, -length / 2 + width / 2, height, 0, color),
-            cyl(4.8, 3.2, -length / 2 + width / 2, top, 0, WHITE),
-            box(horn, 1.6, 5.5, -length / 2 + width / 2 + horn / 2 - 4, top + 3.2, 0, WHITE, m=True, o=[-length / 2 + width / 2, 0])]
+    whole = (length, top + 3.2, width)
+    return [seen(box(length, height, width, 0, 0, 0, color), "servo", whole, (0, whole[1] / 2, 0)), box(length + 9.4, 2.5, width, 0, height * 0.7, 0, color, look="-"),
+            cyl(width * 0.92, 4, -length / 2 + width / 2, height, 0, color, look="-"),
+            cyl(4.8, 3.2, -length / 2 + width / 2, top, 0, WHITE, look="-"),
+            box(horn, 1.6, 5.5, -length / 2 + width / 2 + horn / 2 - 4, top + 3.2, 0, WHITE, m=True, o=[-length / 2 + width / 2, 0], look="arm")]
 
 
 def dc_motor(d: float = 24, length: float = 31, shaft: float = 2, color: str = METAL) -> list[Prim]:
     y = d / 2
-    return [lying(d, length, 0, y, 0, color), lying(d * 0.42, 3, length / 2 + 1.5, y, 0, "#e0e0e0"),
+    return [seen(lying(d, length, 0, y, 0, color), "motor", (d, d, length), face=90), lying(d * 0.42, 3, length / 2 + 1.5, y, 0, "#e0e0e0"),
             lying(shaft, 9, length / 2 + 7.5, y, 0, "#e8e8e8", m=True, a="x"), lying(d, 3.5, -length / 2 - 1.7, y, 0, WHITE)]
 
 
 def tt_motor() -> list[Prim]:
-    return [box(37, 22.5, 19, 9, 0, 0, "#f2c300"), lying(21, 27, -23, 11.2, 0, METAL),
+    return [box(37, 22.5, 19, 9, 0, 0, "#f2c300"), seen(lying(21, 27, -23, 11.2, 0, METAL), "motor", (21, 21, 27), face=90),
             lying(5.4, 9, 20, 11.2, 14, WHITE, axis="z", m=True, a="z"), lying(5.4, 9, 20, 11.2, -14, WHITE, axis="z", m=True, a="z")]
 
 
@@ -216,7 +232,7 @@ def gear_stepper() -> list[Prim]:                               # 28BYJ-48
 
 
 def nema(size: float = 42.3, length: float = 40, shaft: float = 5) -> list[Prim]:
-    return [box(size, length, size, 0, 0, 0, "#202226"), box(size, 8, size, 0, 0, 0, METAL), box(size, 8, size, 0, length - 8, 0, METAL),
+    return [box(size, length, size, 0, 0, 0, "#202226", look="stepper:NEMA 17" if size < 45 else "stepper"), box(size, 8, size, 0, 0, 0, METAL, look="-"), box(size, 8, size, 0, length - 8, 0, METAL, look="-"),
             cyl(22, 2, 0, length, 0, METAL), cyl(shaft, 22, 0, length + 2, 0, "#e6e6e6", m=True)]
 
 
@@ -225,7 +241,7 @@ def relay(channels: int = 1) -> list[Prim]:
     out = pcb(length, width, BLUE if channels == 1 else "#12306b")
     for i in range(channels):
         z = (i - (channels - 1) / 2) * 17.5 if channels > 1 else 0
-        out += [box(19, 15.5, 15.3, 6, 1.6, z, "#2a66c8"), box(8, 10, 15, length / 2 - 4.5, 1.6, z, "#2d7fd0")]
+        out += [box(19, 15.5, 15.3, 6, 1.6, z, "#2a66c8", look="print:+y RELAY 5 V|10 A 250 V~"), seen(box(8, 10, 15, length / 2 - 4.5, 1.6, z, "#2d7fd0"), "terminal::3", face=90)]
     return out + header(2 + channels, -length / 2 + 1.5, 0, along="z")
 
 
@@ -269,7 +285,7 @@ def round_lcd(d: float = 40, screen: float = 32.4, color: str = BLACK_PCB, pins:
 def seven_segment(digits: int = 4) -> list[Prim]:
     out = pcb(42, 24, "#12306b")
     out.append(box(30, 7, 14, 2, 1.6, 0, "#1a1a1c"))
-    out += [box(4.5, 0.3, 9, 2 - 11.2 + i * 7.5, 8.6, 0, "#c81818", e=True) for i in range(digits)]
+    out += [box(4.5, 0.3, 9, 2 - 11.2 + i * 7.5, 8.6, 0, "#c81818", e=True, look="digit") for i in range(digits)]
     return out + header(4, -19.5, 0, along="z")
 
 
@@ -289,7 +305,7 @@ def neopixel_ring(count: int = 16, diameter: float = 44.5) -> list[Prim]:
     radius = diameter / 2 - 3.3
     for i in range(count):
         a = 2 * math.pi * i / count
-        out.append(box(5, 1.5, 5, round(radius * math.cos(a), 2), 1.6, round(radius * math.sin(a), 2), WHITE, e=True,
+        out.append(box(5, 1.5, 5, round(radius * math.cos(a), 2), 1.6, round(radius * math.sin(a), 2), WHITE, e=True, look="pixel",
                        r=[0, round(-math.degrees(a), 1), 0], px=i))
     return out
 
@@ -297,11 +313,12 @@ def neopixel_ring(count: int = 16, diameter: float = 44.5) -> list[Prim]:
 def neopixel_strip(count: int = 8) -> list[Prim]:
     length = count * 6.5 + 1
     out = pcb(length, 10.2, BLACK_PCB)
-    return out + [box(5, 1.5, 5, -length / 2 + 3.75 + i * 6.5, 1.6, 0, WHITE, e=True, px=i) for i in range(count)]
+    return out + [box(5, 1.5, 5, -length / 2 + 3.75 + i * 6.5, 1.6, 0, WHITE, e=True, px=i, look="pixel") for i in range(count)]
 
 
 def led(color: str = "#e02020", d: float = 5) -> list[Prim]:
-    return [cyl(d + 0.8, 1, 0, 14, 0, color, e=True), cyl(d, d + 2.6, 0, 15, 0, color, e=True), cyl(d * 0.98, d * 0.5, 0, 15 + d + 1.4, 0, color, e=True),
+    tall = d * 1.5 + 2.4
+    return [seen(cyl(d + 0.8, 1, 0, 14, 0, color, e=True), "led", (d + 0.8, tall, d + 0.8), (0, 14 + tall / 2, 0)), cyl(d, d + 2.6, 0, 15, 0, color, e=True, look="-"), cyl(d * 0.98, d * 0.5, 0, 15 + d + 1.4, 0, color, e=True, look="-"),
             box(0.5, 14, 0.5, -1.27, 0, 0, METAL), box(0.5, 14, 0.5, 1.27, 0, 0, METAL)]
 
 
@@ -317,7 +334,7 @@ def potentiometer() -> list[Prim]:
 
 def joystick() -> list[Prim]:
     out = pcb(34, 26, BLACK_PCB)
-    out += [box(16, 12, 16, 2, 1.6, 0, "#3a3c40"), cyl(8, 8, 2, 13.6, 0, "#151515"), cyl(20, 6, 2, 21.6, 0, "#151515", m=True)]
+    out += [box(16, 12, 16, 2, 1.6, 0, "#3a3c40"), cyl(8, 8, 2, 13.6, 0, "#151515"), cyl(20, 6, 2, 21.6, 0, "#151515", m=True, look="dome")]
     return out + header(5, -15.5, 0, along="z")
 
 
@@ -335,7 +352,8 @@ def buzzer(active: bool = True) -> list[Prim]:
 def keypad(cols: int = 4, rows: int = 4) -> list[Prim]:
     length, width = 17.5 * cols, 19 * rows + 1
     out = [box(length, 0.9, width, 0, 0, 0, "#1a1a1a")]
-    out += [box(12, 0.3, 11, -length / 2 + 8.7 + 17.5 * i, 0.9, -width / 2 + 10 + 19 * j, "#2f6fdb" if i < 3 else "#d83a2e")
+    out += [box(12, 0.3, 11, -length / 2 + 8.7 + 17.5 * i, 0.9, -width / 2 + 10 + 19 * j, "#2f6fdb" if i < 3 else "#d83a2e",
+                look=f"print:+y {('123A', '456B', '789C', '*0#D')[j][i]}" if i < 4 and j < 4 else "")
             for i in range(cols) for j in range(rows)]
     return out + [box(2.54 * (cols + rows), 0.3, 80, 0, 0, -width / 2 - 40, "#e8e8e8")]
 
@@ -359,7 +377,8 @@ def solenoid() -> list[Prim]:
 
 
 def fan(size: float = 40) -> list[Prim]:
-    return [box(size, 10, size, 0, 0, 0, "#1a1a1c"), cyl(size - 3, 0.6, 0, 10, 0, "#2c2c30"), cyl(size * 0.42, 1.2, 0, 10.2, 0, "#111111", m=True)]
+    return [box(size, 10, size, 0, 0, 0, "#1a1a1c", look="casing"), cyl(size - 3, 0.6, 0, 10, 0, "#2c2c30", look="-"),
+            seen(cyl(size * 0.42, 1.2, 0, 10.2, 0, "#111111", m=True), "wheel", (size * 0.88, 8, size * 0.88), (0, 5.5, 0))]
 
 
 def speaker(d: float = 40) -> list[Prim]:
@@ -375,13 +394,13 @@ def breadboard_shape(columns: int = 63) -> list[Prim]:
 def shield(top: list[Prim] | None = None, color: str = TEAL) -> list[Prim]:
     out = pcb(68.6, 53.4, color)
     for n, x, z in ((10, 9, 24.2), (8, -14, 24.2), (8, -6, -24.2), (6, 16, -24.2)):
-        out += [box(n * 2.54, 8.5, 2.54, x, 1.6, z, HEADER), box(n * 2.54 - 1.2, 9, 0.64, x, -9, z, GOLD)]
+        out += [box(n * 2.54, 8.5, 2.54, x, 1.6, z, HEADER, look="sockets"), box(n * 2.54 - 1.2, 9, 0.64, x, -9, z, GOLD, look="pins")]
     return out + (top or [])
 
 
 def camera_module() -> list[Prim]:
-    return pcb(35, 35, BLACK_PCB) + [box(14, 8, 14, 0, 1.6, 0, "#1a1a1c"), cyl(12, 10, 0, 9.6, 0, "#111111"), cyl(7, 0.4, 0, 19.6, 0, "#333355")] + \
-        [box(2 * 2.54, 2.5, 9 * 2.54, -15, -2.5, 0, HEADER)]
+    return pcb(35, 35, BLACK_PCB) + [box(14, 8, 14, 0, 1.6, 0, "#1a1a1c"), cyl(12, 10, 0, 9.6, 0, "#111111", look="lens"), cyl(7, 0.4, 0, 19.6, 0, "#333355", look="-")] + \
+        [box(2 * 2.54, 2.5, 9 * 2.54, -15, -2.5, 0, HEADER, look="strip")]
 
 
 def gps() -> list[Prim]:
@@ -401,8 +420,9 @@ def sd_module() -> list[Prim]:
 
 
 def motor_driver_l298() -> list[Prim]:
-    return pcb(43, 43, RED) + [box(20, 4.5, 16, 0, 1.6, -14, CHIP), box(24, 25, 15, 0, 1.6, -15, "#202020"),
-                               box(8, 10, 10, -17, 1.6, 4, "#2d7fd0"), box(8, 10, 10, 17, 1.6, 4, "#2d7fd0"), box(15, 10, 8, 0, 1.6, 17, "#2d7fd0")]
+    return pcb(43, 43, RED) + [box(20, 4.5, 16, 0, 1.6, -14, CHIP), box(24, 25, 15, 0, 1.6, -15, "#202020", look="fins::9"),
+                               seen(box(8, 10, 10, -17, 1.6, 4, "#2d7fd0"), "terminal::2", face=-90), seen(box(8, 10, 10, 17, 1.6, 4, "#2d7fd0"), "terminal::2", face=90),
+                               box(15, 10, 8, 0, 1.6, 17, "#2d7fd0", look="terminal::3")]
 
 
 SHAPES: dict[str, Callable[..., list[Prim]]] = {
@@ -1176,12 +1196,63 @@ def _screen(prims: list[Prim]) -> Prim | None:
         (p for p in prims if p.get("e") and p["t"] == "box" and p["s"][1] <= 0.5 and not p.get("r") and "px" not in p), None)
 
 
+def _known(prims: list[Prim]) -> None:
+    """Say what the pieces are that the parts' own lists add: terminals, chips, servo pins, a transistor, a gas sensor's can."""
+    for prim in prims:
+        if "px" in prim:
+            prim["look"] = "pixel"
+        if prim.get("look") or prim.get("m") or prim.get("e"):
+            continue
+        (length, height, width), (x, _, z) = prim["s"], prim["p"]
+        if prim["t"] == "cyl":
+            if prim["c"] == METAL and (length, height) == (19, 15):   # a gas sensor: the can with its mesh
+                seen(prim, "sonar")
+            elif prim["c"] == "#9a6a2a" and length == 15:
+                seen(prim, "-")
+        elif prim["c"] == "#2d7fd0":                                # screw terminals, their wires come from the nearer edge
+            along_x = length > width if length != width else abs(z) > abs(x)
+            seen(prim, f"terminal::{max(2, round(max(length, width) / 5))}", face=(0 if z > 0 else 180) if along_x else (90 if x > 0 else -90))
+        elif prim["c"] == HEADER and 2 <= height <= 3 and min(length, width) < 3:
+            seen(prim, "strip")
+        elif prim["c"] == HEADER and height == 8.5 and width > 5:
+            seen(prim, "pinblock")
+        elif prim["c"] == CHIP and height == 15:
+            seen(prim, "to220")
+        elif prim["c"] == CHIP and height <= 4 and min(length, width) >= 3:
+            legs = max(4, round(max(length, width) / 1.27))
+            seen(prim, f"ic::{min(legs, 14)}" if max(length, width) > 1.3 * min(length, width) else f"qfp::{legs}", face=90 if width > 1.3 * length else 0)
+
+
+def _short(model: str) -> str:
+    """What fits on the board: the name's first words. A colon would end it."""
+    out = ""
+    for word in model.replace(":", " ").split():
+        if out and len(out) + len(word) > 14:
+            break
+        out = f"{out} {word}".strip()
+    return out
+
+
 def shape(part: dict[str, Any] | str) -> list[Prim]:
     """The part's primitives, in millimetres. A display's screen primitive has exactly the size of its active area."""
     if isinstance(part, str):
         part = BY_ID[part]
     name, args = part["shape"]
     prims = SHAPES[name](**args)
+    _known(prims)
+    legs = re.search(r"DIP-(\d+)", part["model"])
+    if legs and name == "module":                                   # a chip by itself, on its legs
+        for prim in prims[1:]:
+            seen(prim, "-")
+        seen(prims[0], f"ic:{_short(part['model'])}:{int(legs[1]) // 2}", (prims[0]["s"][0], 6.6, 8.2), (0, 0.3, 0))
+        prims[0]["c"] = CHIP
+    elif name == "module" and "look" not in prims[0] and prims[0]["t"] == "box":     # a closed box: its name is on it
+        seen(prims[0], f"print:+y {_short(part['model'])}")
+    board, radio = (next((p for p in prims if p.get("look") == kind), None) for kind in ("pcb", "radio"))
+    if board:
+        board["look"] = f"pcb:{_short(part['model'])}"
+    if radio:
+        radio["look"] = f"radio:{next((n for n in ('ESP32-C3', 'ESP32-S3', 'ESP32', 'ESP8266', 'NINA', 'nRF52840') if n.lower() in part['model'].lower()), 'RF')}"
     spec = PANELS.get(part["id"])
     if spec:
         along_x, along_z = spec["active_mm"] if spec["mount"] % 2 == 0 else spec["active_mm"][::-1]

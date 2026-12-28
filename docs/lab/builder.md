@@ -338,7 +338,7 @@ body: **✎ Edit its shape** makes its shapes yours. A lamp, a bar and a part wi
 
 | Tab | What you do there |
 |---|---|
-| **Shapes** | add box, cylinder, tube, cone, ball, wedge, prism or a model file; set size, place, turn, colour |
+| **Shapes** | add box, cylinder, tube, cone, ball, wedge, prism or a model file; set size, place, turn, colour. **Drawn as** turns a box into a part you know (a board, a chip, a motor, a fan, a screen), **Printed on it** writes on it |
 | **Parameters** | name a measure (`length = 120`), give it limits, move it with a slider |
 | **Constraints** | say what must stay true: *stands in the middle of*, *is right of*, a distance |
 | **Motion** | add a **Hinge** or a **Slide**, tick what rides on it. Each one moved by a signal is a pin on the schematic |

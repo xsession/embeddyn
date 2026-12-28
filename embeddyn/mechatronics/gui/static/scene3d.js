@@ -2,12 +2,13 @@
 // Bodies come from "scene" parts on the schematic; their pose follows wired signals.
 import * as scope from './systree.js';
 import { data, on, signalUnit, signalValue, state } from './store.js';
-import { apply, BOX, chain, CYL, decodeFrame, glassTexture, loadShapes, mul, paint, patternFor, primBodies, rgb, RX, RY, RZ, S, shapes, T } from './render3d.js';
+import { apply, BOX, chain, CYL, CYL8, decodeFrame, glassTexture, lathe, loadShapes, mul, paint, patternFor, primBodies, rgb, RX, RY, RZ, S, shapes, T } from './render3d.js';
 import { cableBodies } from './cables3d.js';
 import { matrixPart } from './ledfx.js';
 import { mechPart } from './ledmech.js';
 import { extent, frames, moved, solve } from './bodymodel.js';
 import { onMeshes, solidBodies } from './bodyshapes.js';
+import { drawnAs } from './looks3d.js';
 import { newest } from './senses.js';
 import { heatScale, showHeat, solidWork } from './solidwork.js';
 import { gauges, greatest, loadBodies, loadTable } from './loads3d.js';
@@ -70,61 +71,82 @@ function picture(node, part) {
   return entry;
 }
 
+const round = (n, r, from = 0) => Array.from({ length: n + 1 }, (_, k) => { const a = from + (Math.PI - from) * (k / n); return [Math.max(0, Math.sin(a) * r), -Math.cos(a) * 0.5]; });
+const ORB = lathe(round(14, 0.5)), BULB = lathe([[0, -0.5], [0.34, -0.5], [0.34, -0.5], ...round(14, 0.5, 0.9).slice(1)]);
+const ring = (inside, bevel) => lathe([[inside, -0.5], [0.5 - bevel, -0.5], [0.5, -0.5 + bevel * 4], [0.5, 0.5 - bevel * 4], [0.5 - bevel, 0.5], [inside, 0.5], [inside, 0.5], [inside, -0.5]], 48);
+const TYRE = ring(0.38, 0.04), RIM = ring(0.38, 0.01), BOB = lathe([[0, -0.5], [0.44, -0.5], [0.5, -0.3], [0.5, 0.3], [0.44, 0.5], [0, 0.5]], 48);
 function bodies(node) {
   const s = node.settings, base = chain(T(Number(s.x || 0), 0, Number(s.z || 0)), RY((Number(s.yaw || 0) * Math.PI) / 180));
   const color = s.color || '#888';
   const out = [];
   const add = (mesh, m, c, emissive = false) => out.push({ mesh, m: mul(base, m), color: rgb(c), emissive });
+  /** A thing from the detail kit, its middle where `m` says. Its size is in millimetres. */
+  const look = (name, dims, c, m) => { const at = chain(base, m, S(0.001, 0.001, 0.001)); for (const b of drawnAs(name, dims, c)) out.push(b.quad ? { ...b, quad: b.quad.map((p) => apply(at, p)) } : { ...b, m: mul(at, b.m), color: rgb(b.color) }); };
   switch (node.icon) {
     case 'servo': {
       const a = angleOf(node, 'angle'), L = Number(s.length || 0.12);
-      add(BOX, chain(T(0, 0.019, 0), S(0.04, 0.038, 0.02)), '#1d2733');
-      add(BOX, chain(T(0, 0.03, 0), S(0.055, 0.003, 0.02)), '#1d2733');
-      add(CYL, chain(T(0.01, 0.041, 0), S(0.012, 0.006, 0.012)), '#dddddd');
-      const arm = chain(T(0.01, 0.046, 0), RY(-a));
-      add(BOX, mul(arm, chain(T(L / 2 - 0.01, 0, 0), S(L, 0.005, 0.012))), color);
-      add(CYL, mul(arm, chain(T(L - 0.012, 0.008, 0), S(0.014, 0.012, 0.014))), '#ffffff');
+      look('servo', [40, 41, 20], '#1d2733', T(0, 0.0205, 0));
+      look('arm', [L * 1000 + 2, 5, 12], s.color || '#2f6fdf', chain(T(-0.01, 0.0435, 0), RY(-a), T(L / 2 - 0.005, 0, 0)));
       break;
     }
     case 'motor': {
-      const a = angleOf(node, 'angle'), R = Number(s.radius || 0.05);
-      add(BOX, chain(T(0, 0.005, 0), S(0.09, 0.01, 0.07)), '#444b55');
-      add(CYL, chain(T(0, R + 0.01, 0), RZ(Math.PI / 2), S(0.05, 0.08, 0.05)), color);
-      const shaft = chain(T(0.05, R + 0.01, 0), RX(a));
-      add(CYL, mul(shaft, chain(RZ(Math.PI / 2), S(0.01, 0.04, 0.01))), '#cccccc');
-      add(CYL, mul(shaft, chain(T(0.03, 0, 0), RZ(Math.PI / 2), S(2 * R, 0.012, 2 * R))), '#7d8794');
-      add(BOX, mul(shaft, chain(T(0.037, R * 0.6, 0), S(0.004, R * 0.5, 0.01))), '#ff5c5c');
+      const a = angleOf(node, 'angle'), R = Number(s.radius || 0.05), y = R + 0.01, shaft = chain(T(0.05, y, 0), RX(a));
+      add(BOX, chain(T(0, 0.004, 0), S(0.09, 0.008, 0.07)), '#3b424b');
+      for (const x of [-0.034, 0.034]) { add(BOX, chain(T(x * 0.75, (y - 0.02) / 2 + 0.004, 0), S(0.008, y - 0.02, 0.046)), '#4b535e'); for (const z of [-0.028, 0.028]) look('screw', [8, 8, 4], '#c4c9cf', chain(T(x * 1.1, 0.01, z), RX(-Math.PI / 2))); }
+      look('motor', [50, 50, 80], color, chain(T(0, y, 0), RY(Math.PI / 2)));
+      add(CYL, mul(shaft, chain(RZ(Math.PI / 2), S(0.008, 0.06, 0.008))), '#c9ced4');
+      add(RIM, mul(shaft, chain(T(0.03, 0, 0), RZ(Math.PI / 2), S(2 * R, 0.014, 2 * R))), '#8b949f');
+      add(CYL, mul(shaft, chain(T(0.03, 0, 0), RZ(Math.PI / 2), S(R * 0.4, 0.02, R * 0.4))), '#5d656f');
+      for (let k = 0; k < 5; k++) add(BOX, mul(shaft, chain(T(0.03, 0, 0), RX((k * 2 * Math.PI) / 5), T(0, R * 0.47, 0), S(0.007, R * 0.66, R * 0.16))), '#8b949f');
+      add(BOX, mul(shaft, chain(T(0.0375, R * 0.9, 0), S(0.0014, R * 0.16, 0.007))), '#ff5c5c');                       // the mark that shows the turn
       break;
     }
     case 'pendulum': {
       const a = angleOf(node, 'angle') + (Number(s.offset || 0) * Math.PI) / 180, L = Number(s.length || 0.25), H = L + 0.08;
       add(BOX, chain(T(0, 0.005, 0), S(0.12, 0.01, 0.08)), '#3d434c');
-      add(BOX, chain(T(0, H / 2, -0.03), S(0.015, H, 0.015)), '#59616b');
+      add(BOX, chain(T(0, H / 2 + 0.005, -0.03), S(0.015, H - 0.01, 0.015)), '#59616b');
+      add(CYL, chain(T(0, H, -0.03), RX(Math.PI / 2), S(0.026, 0.018, 0.026)), '#4a515b');
+      add(CYL, chain(T(0, H, -0.008), RX(Math.PI / 2), S(0.007, 0.036, 0.007)), '#c9ced4');
       const rod = chain(T(0, H, 0), RZ(a));
-      add(BOX, mul(rod, chain(T(0, -L / 2, 0), S(0.008, L, 0.008))), '#bbbbbb');
-      add(CYL, mul(rod, chain(T(0, -L, 0), RX(Math.PI / 2), S(0.045, 0.02, 0.045))), color);
+      add(CYL, mul(rod, chain(RX(Math.PI / 2), S(0.016, 0.011, 0.016))), '#8b949f');
+      add(CYL, mul(rod, chain(T(0, -L / 2, 0), S(0.0065, L, 0.0065))), '#c4c9cf');
+      add(BOB, mul(rod, chain(T(0, -L, 0), RX(Math.PI / 2), S(0.045, 0.02, 0.045))), color);
       break;
     }
     case 'cart': {
-      const x = valueOf(node, 'position'), r = Number(s.wheel_radius || 0.04), heading = angleOf(node, 'heading');
-      const body = chain(T(x, 0, 0), RY(heading));
-      add(BOX, mul(body, chain(T(0, r + 0.02, 0), S(0.16, 0.04, 0.1))), color);
-      for (const z of [-0.06, 0.06]) add(CYL, mul(body, chain(T(0, r, z), RX(Math.PI / 2), RY(-x / r), S(2 * r, 0.02, 2 * r))), '#222222');
-      for (const z of [-0.06, 0.06]) add(BOX, mul(body, chain(T(0, r, z * 1.17), RZ(-x / r), S(0.01, 2 * r * 0.9, 0.003))), '#bbbbbb');
+      const x = valueOf(node, 'position'), r = Number(s.wheel_radius || 0.04), heading = angleOf(node, 'heading'), body = chain(T(x, 0, 0), RY(heading));
+      add(BOX, mul(body, chain(T(0, r + 0.012, 0), S(0.16, 0.016, 0.1))), color);
+      add(BOX, mul(body, chain(T(0, r + 0.0225, 0), S(0.15, 0.005, 0.092))), '#2a2f36');
+      look('battery', [62, 18, 40], '#23262c', mul(body, T(-0.036, r + 0.034, 0)));
+      look('pcb:cart', [58, 1.6, 52], '#14573a', mul(body, T(0.038, r + 0.0302, 0)));
+      look('qfp:MCU:12', [14, 1.8, 14], '#1d2024', mul(body, T(0.034, r + 0.0319, 0)));
+      add(ORB, mul(body, chain(T(0.062, 0.012, 0), S(0.024, 0.024, 0.024))), '#c4c9cf');                                // the ball it leans on
+      add(BOX, mul(body, chain(T(0.062, 0.02 + (r - 0.016) / 2, 0), S(0.02, Math.max(0.002, r - 0.016), 0.02))), '#2a2f36');
+      add(CYL, mul(body, chain(T(0, r, 0), RX(Math.PI / 2), S(0.007, 0.13, 0.007))), '#c9ced4');
+      for (const side of [-1, 1]) {
+        const wheel = mul(body, chain(T(0, r, side * 0.06), RZ(-x / r), RX(Math.PI / 2)));
+        add(TYRE, mul(wheel, S(2 * r, 0.02, 2 * r)), '#1b1d20'); out[out.length - 1].mat = 'rubber';
+        add(CYL, mul(wheel, S(r * 0.42, 0.021, r * 0.42)), '#d8dce0');
+        for (let k = 0; k < 5; k++) add(BOX, mul(wheel, chain(RY((k * 2 * Math.PI) / 5), T(r * 0.46, 0, 0), S(r * 0.62, 0.012, r * 0.2))), k ? '#c4c9cf' : '#e8703a');      // one spoke shows the turn
+      }
       break;
     }
     case 'linear': {
-      const stroke = Number(s.stroke || 0.3), x = Math.max(-stroke / 2, Math.min(stroke / 2, valueOf(node, 'position') - stroke / 2));
-      add(BOX, chain(T(0, 0.01, 0), S(stroke + 0.06, 0.02, 0.04)), '#59616b');
-      add(BOX, chain(T(x, 0.035, 0), S(0.05, 0.03, 0.06)), color);
+      const stroke = Number(s.stroke || 0.3), x = Math.max(-stroke / 2, Math.min(stroke / 2, valueOf(node, 'position') - stroke / 2)), long = stroke + 0.07;
+      add(BOX, chain(T(0, 0.005, 0), S(long, 0.01, 0.05)), '#4b535e');
+      add(BOX, chain(T(0, 0.014, 0), S(long, 0.008, 0.008)), '#c4c9cf'); add(BOX, chain(T(0, 0.02, 0), S(long, 0.004, 0.012)), '#c4c9cf');       // the rail
+      for (const side of [-1, 1]) add(BOX, chain(T(side * (long / 2 - 0.004), 0.018, 0), S(0.008, 0.026, 0.05)), '#2a2f36');
+      const holes = Math.max(2, Math.min(24, Math.round(long / 0.03)));
+      for (let k = 0; k < holes; k++) add(CYL8, chain(T(((k + 0.5) / holes - 0.5) * (long - 0.02), 0.0221, 0), S(0.005, 0.0004, 0.005)), '#22262b');
+      add(BOX, chain(T(x, 0.0275, 0), S(0.048, 0.017, 0.034)), '#9aa2ab'); add(BOX, chain(T(x, 0.039, 0), S(0.05, 0.006, 0.056)), color);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) look('screw', [5, 5, 2.4], '#c4c9cf', chain(T(x + a * 0.017, 0.0432, b * 0.02), RX(-Math.PI / 2)));
       break;
     }
     case 'lamp': {
-      const v = valueOf(node, 'value'), th = Number(s.threshold ?? 0.5);
-      const level = Math.max(0, Math.min(1, th > 0 && th < 1 ? v : v > th ? 1 : 0));
-      add(BOX, chain(T(0, 0.04, 0), S(0.01, 0.08, 0.01)), '#59616b');
-      const c = rgb(color), dim = c.map((x) => Math.round(40 + (x - 40) * level));
-      out.push({ mesh: CYL, m: mul(base, chain(T(0, 0.095, 0), S(0.035, 0.03, 0.035))), color: dim, emissive: level > 0.05 });
+      const v = valueOf(node, 'value'), th = Number(s.threshold ?? 0.5), level = Math.max(0, Math.min(1, th > 0 && th < 1 ? v : v > th ? 1 : 0));
+      add(CYL, chain(T(0, 0.004, 0), S(0.05, 0.008, 0.05)), '#3d434c'); add(CYL, chain(T(0, 0.04, 0), S(0.008, 0.07, 0.008)), '#8b949f'); add(CYL, chain(T(0, 0.08, 0), S(0.03, 0.012, 0.03)), '#c4c9cf');
+      const c = rgb(color), dim = c.map((q) => Math.round(40 + (q - 40) * level));
+      out.push({ mesh: BULB, m: mul(base, chain(T(0, 0.106, 0), S(0.036, 0.04, 0.036))), color: dim, emissive: level > 0.05, glow: 0.4 + level, mat: 'lens', alpha: 0.86 });
       break;
     }
     case 'bar': {

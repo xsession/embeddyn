@@ -132,8 +132,7 @@ function build(h, load) {
     const quad = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)], back = document.createElement('canvas');
     back.width = nu; back.height = nv; back.smooth = true;                                   // seen from behind: the picture the other way round
     const b = back.getContext('2d'); b.translate(nu, 0); b.scale(-1, 1); b.drawImage(c, 0, 0);
-    const under = s.view === 'layer';                                                         // for the painter, which draws far to near
-    return [{ quad, texture: c, cells: 10, under }, { quad: [quad[1], quad[0], quad[3], quad[2]], texture: back, cells: 10, under }];
+    return [{ quad, texture: c }, { quad: [quad[1], quad[0], quad[3], quad[2]], texture: back }];
   }
   function arrows() {
     const { m, axis, n, where, u, v } = plane(), re = array(m, `${s.kind}_re_${tag()}`), im = array(m, `${s.kind}_im_${tag()}`), out = [];

@@ -198,3 +198,15 @@ def test_the_page_has_the_3d_pieces():
     if shutil.which("node"):
         for name in ("render3d.js", "breadboard3d.js", "scene3d.js", "breadboard.js", "studio.js"):
             assert subprocess.run(["node", "--check", str(STATIC / name)], capture_output=True).returncode == 0, name
+
+
+def test_every_look_of_a_module_can_be_drawn():
+    """A piece says what it is; the Lab draws that (detail3d.js). An unknown word would leave a plain box."""
+    import re
+    from pathlib import Path
+
+    from embeddyn.mechatronics import arduino_parts as ap
+
+    static = Path(ap.__file__).parent / "gui" / "static"
+    known = set(re.findall(r"\w+", re.search(r"export const DETAILS = \{(.*?)\};", (static / "detail3d.js").read_text()).group(1))) | {"servo", "-"}
+    assert {prim["look"].split(":")[0] for part in ap.parts() for prim in ap.shape(part) if prim.get("look")} - known == set()

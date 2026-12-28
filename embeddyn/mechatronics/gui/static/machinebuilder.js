@@ -3,7 +3,7 @@
 //              3-D body the server makes of it; it plays the test run.
 //   system     parts of the library and other systems, so many of each, wired by patterns (gui/systemparts.py).
 import { cableBodies } from './cables3d.js';
-import { LOOKS } from './looks3d.js';
+import { ALL_LOOKS as LOOKS } from './looks3d.js';
 import { askSure } from './browse.js';
 import { extent, faceHit, frames, placed, solve } from './bodymodel.js';
 import { solidBodies } from './bodyshapes.js';

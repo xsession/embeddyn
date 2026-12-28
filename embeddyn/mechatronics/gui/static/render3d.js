@@ -1,6 +1,6 @@
 // A dependency-free 3-D drawing kit shared by the catalog's part preview, the boards, the breadboard's 3-D view and the
-// "Arduino part" body of the Design workspace's 3-D view. paint() draws with WebGL (gl3d.js); where there is none, with a
-// flat-shaded painter on the 2-D canvas.
+// "Arduino part" body of the Design workspace's 3-D view. paint() draws with WebGL (gl3d.js); where there is none, with the
+// processor (soft3d.js).
 //
 // Catalog parts carry their shape as primitives in millimetres (embeddyn/mechatronics/arduino_parts.py):
 //   { t: 'box' | 'cyl', s: [x, y, z], p: [x, y, z], c: '#rrggbb', r?: [rx, ry, rz] deg, e?: glows, m?: moves,
@@ -8,6 +8,7 @@
 // x is the part's length, y is up, z its width. A cylinder's axis is y.
 import { api } from './store.js';
 import { render } from './gl3d.js';
+import { render as byProcessor } from './soft3d.js';
 
 // -- math (column-major 4x4) --------------------------------------------------------------------------------------
 export const normalize = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
@@ -37,7 +38,7 @@ export const BOX = (() => {
   const f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 4, 7, 3]];
   return { v, f, kind: 'box' };
 })();
-function cylinder(n, sides) {
+export function cylinder(n, sides) {
   const v = [], f = [];
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; v.push([Math.cos(a) * .5, -.5, Math.sin(a) * .5], [Math.cos(a) * .5, .5, Math.sin(a) * .5]); }
   for (let i = 0; i < n; i++) { const j = (i + 1) % n; f.push([2 * i, 2 * i + 1, 2 * j + 1, 2 * j]); }
@@ -179,6 +180,9 @@ export function patternFor(id, panel) {
   return patterns.get(id);
 }
 
+let dress = null;
+/** looks3d.js says here how a piece with a `look` is drawn: (look, size in mm, colour) -> bodies about its middle, or null. */
+export const dressing = (how) => { dress = how; };
 /** Primitives as bodies for paint(). base places the part; unit is metres per shape unit (0.001: the shape is in mm).
  *  value turns (radians) or slides (metres) the moving pieces; lit scales how strongly glowing pieces glow (0..1).
  *  panel + texture put the display's picture on its glass, dot for dot; leds colours LED n ("px": n) of a NeoPixel
@@ -192,6 +196,7 @@ export function primBodies(prims, base = I(), { unit = 0.001, value = 0, lit = 1
   }
   for (const prim of prims || []) {
     if (prim.hide) continue;                     // e.g. the square behind a round glass
+    if (prim.look === '-' && dress) continue;    // another piece's look shows it
     let m = I();
     if (prim.m && value) {
       const [px, pz] = prim.o || [prim.p[0], prim.p[2]];
@@ -199,6 +204,16 @@ export function primBodies(prims, base = I(), { unit = 0.001, value = 0, lit = 1
       else if (prim.a === 'x') m = chain(T(0, prim.p[1], prim.p[2]), RX(value), T(0, -prim.p[1], -prim.p[2]));
       else if (prim.a === 'z') m = chain(T(prim.p[0], prim.p[1], 0), RZ(value), T(-prim.p[0], -prim.p[1], 0));
       else m = chain(T(px, 0, pz), RY(-value), T(-px, 0, -pz));
+    }
+    const known = prim.look && dress?.(prim.look, prim.look_s || (Math.abs(prim.face || 0) === 90 ? [prim.s[2], prim.s[1], prim.s[0]] : prim.s), prim.look.startsWith('radio') ? '#1c1d20' : prim.c);
+    if (known) {                                 // drawn as what it is (detail3d.js), in the place of the plain piece
+      const at = mul(world, chain(m, T(...(prim.look_p || prim.p)), RY((prim.face || (prim.look_s ? 0 : prim.r?.[1]) || 0) * RAD))), told = leds && prim.px !== undefined ? leds[prim.px] : null;
+      for (const b of known) {
+        if (b.quad) { out.push({ ...b, quad: b.quad.map((q) => apply(at, q)) }); continue; }
+        const glows = b.lamp && (told ? Math.max(...told) > 12 : prim.e && lit > 0.05), tint = b.lamp && told ? told.map((c) => Math.round(40 + c * 0.84)) : rgb(b.color);
+        out.push({ ...b, m: mul(at, b.m), color: b.lamp && !told && prim.e && lit < 1 ? tint.map((c) => Math.round(c * (0.35 + 0.65 * lit))) : tint, ...(b.lamp ? { emissive: Boolean(glows) } : {}) });
+      }
+      continue;
     }
     const r = prim.r || [0, 0, 0];
     m = chain(m, T(...prim.p), RX(r[0] * RAD), RY(r[1] * RAD), RZ(r[2] * RAD), S(...prim.s));
@@ -225,29 +240,11 @@ export const eye = (camera) => {
   const { yaw, pitch, dist, target } = camera;
   return [target[0] + dist * Math.cos(pitch) * Math.sin(yaw), target[1] + dist * Math.sin(pitch), target[2] + dist * Math.cos(pitch) * Math.cos(yaw)];
 };
-const LIGHT = normalize([0.4, 0.9, 0.3]);
 
 /** Draw bodies ({mesh, m, color, emissive}) on the canvas; one with `under` (a board) comes before all that stands on it. options: sky [top, bottom], floor {size, tile, y} or null,
- *  labels [{text, p}], room (how bright it is, 1: daylight). Returns the projection so a caller can place its own overlays. */
-const boxes = new WeakMap();
-export function facesOf(raw) {
-  let mesh = boxes.get(raw);
-  if (!mesh) {
-    const v = [], f = [], d = raw.data;
-    for (let k = 0; k < d.length; k += 9) v.push([d[k], d[k + 1], d[k + 2]]);
-    for (let k = 0; k < raw.index.length; k += 3) f.push([raw.index[k], raw.index[k + 1], raw.index[k + 2]]);
-    mesh = { v, f };
-    boxes.set(raw, mesh);
-  }
-  return mesh;
-}
-function boxOf([a, b]) {
-  let box = boxes.get(a);
-  if (!box) { box = { v: BOX.v.map((p) => p.map((c, k) => (c < 0 ? a[k] : b[k]))), f: BOX.f }; boxes.set(a, box); }
-  return box;
-}
-
-export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], floor = null, labels = [], room = 1 } = {}) {
+ *  labels [{text, p}], room (how bright it is, 1: daylight), fine (a picture that stays). Returns the projection so a caller can place its own overlays. */
+const painted = new WeakMap();                                       // canvas -> when
+export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], floor = null, labels = [], room = 1, fine = false } = {}) {
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return null;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
@@ -261,59 +258,12 @@ export function paint(canvas, camera, bodies, { sky = ['#9cc3e6', '#e8eef3'], fl
   };
   /** The way from the eye through a point of the view: {from, along}. */
   const ray = (x, y) => ({ from: e, along: normalize(fwd.map((c, k) => c + (right[k] * (x - w / 2)) / focal - (up[k] * (y - h / 2)) / focal)) });
-  const picture = render(bodies, { eye: e, fwd, right, up, focal }, w, h, dpr, { sky: sky.map((c) => rgb(c).map((v) => v / 255)), floor, room });
-  if (picture) {
-    ctx.drawImage(picture, 0, 0, w, h);
-    drawLabels(ctx, labels, project);
-    return { ctx, project, ray, width: w, height: h };
-  }
-  const gradient = ctx.createLinearGradient(0, 0, 0, h);
-  gradient.addColorStop(0, sky[0]); gradient.addColorStop(1, sky[1]);
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
-  const faces = [];
-  if (floor) {
-    const n = Math.min(24, Math.round(floor.size / floor.tile / 2)), t = floor.tile, y = floor.y || 0, [oi, oj] = [0, 2].map((k) => (floor.goes ? Math.round(camera.target[k] / t) : 0));
-    for (let i = oi - n; i < oi + n; i++) for (let j = oj - n; j < oj + n; j++) {
-      const shade = (i + j) & 1 ? 205 : 228;
-      faces.push({ pts: [[i * t, y, j * t], [(i + 1) * t, y, j * t], [(i + 1) * t, y, (j + 1) * t], [i * t, y, (j + 1) * t]], color: [shade, shade, shade - 6], floor: true });
-    }
-  }
-  for (const body of bodies) {
-    if (body.quad) {                              // a display's glass: its picture, drawn over the screen primitive
-      const pts = body.quad, n = normalize(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0])));
-      const center = pts.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4, a[2] + p[2] / 4], [0, 0, 0]);
-      // dot (0,0) -> u -> v is clockwise seen from the front, so the front is -(u x v)
-      if (dot(n, sub(e, center)) < 0) faces.push({ pts, center, texture: body.texture, bias: 2e-4, under: body.under, cells: body.cells });
-      continue;
-    }
-    if (!body.mesh) continue;                     // a textured mesh without a stand-in
-    // a mesh of its own (exact3d.js): small ones face by face, large ones as their box (the painter sorts faces)
-    const mesh = body.mesh.raw ? (body.mesh.index.length <= 1200 ? facesOf(body.mesh) : boxOf(body.mesh.box)) : body.mesh;
-    for (const face of mesh.f) {
-      const pts = face.map((k) => apply(body.m, mesh.v[k]));
-      const n = normalize(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
-      const center = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
-      if (dot(n, sub(e, center)) <= 0) continue;
-      const light = body.emissive ? 1.15 : 0.45 + 0.55 * Math.max(0, dot(n, LIGHT));
-      faces.push({ pts, color: body.color.map((c) => Math.min(255, Math.round(c * light))), center, under: body.under, alpha: body.alpha });
-    }
-  }
-  const projected = faces.map((f) => {
-    const p = f.pts.map(project);
-    // far-to-near by the face centre: small parts on a large board sort right, which the farthest corner does not give
-    return { ...f, p, depth: f.floor ? Infinity : (f.under ? 1e3 : 0) + dot(sub(f.center, e), fwd) - (f.bias || 0) };
-  }).filter((f) => f.p.every((q) => q.z > 1e-4));
-  projected.sort((a, b) => b.depth - a.depth);
-  for (const f of projected) {
-    if (f.texture) { drawGlass(ctx, f.texture, f.pts, project, f.cells); continue; }
-    ctx.beginPath();
-    f.p.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
-    ctx.closePath();
-    ctx.fillStyle = `rgb(${f.color[0]},${f.color[1]},${f.color[2]})`;
-    ctx.globalAlpha = f.alpha ?? 1;                // glass, and what is made see-through
-    ctx.fill(); ctx.globalAlpha = 1;
-    if (!f.floor && !(f.alpha < 1)) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.7; ctx.stroke(); }
-  }
+  // with no graphics processor: quickly while it moves, finely when it stands (orbit() paints once more then)
+  const view = { eye: e, fwd, right, up, focal }, options = { sky: sky.map((c) => rgb(c).map((v) => v / 255)), floor, room }, now = performance.now();
+  const picture = render(bodies, view, w, h, dpr, options) || byProcessor(bodies, view, w, h, dpr, { ...options, fine: fine || now - (painted.get(canvas) || 0) > 250 });
+  painted.set(canvas, performance.now());
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(picture, 0, 0, w, h);
   drawLabels(ctx, labels, project);
   return { ctx, project, ray, width: w, height: h };
 }
@@ -336,41 +286,11 @@ function drawLabels(ctx, labels, project) {
   ctx.textAlign = 'left';
 }
 
-// The glass picture on its quad: the quad is cut into cells, each drawn as two triangles with an affine map, which
-// follows the perspective closely enough at this size. Texels are not smoothed when magnified: a dot stays a dot.
-export function drawGlass(ctx, texture, quad, project, N = 6) {
-  const tw = texture.width, th = texture.height;
-  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-  const at = (s, t) => project(lerp(lerp(quad[0], quad[1], s), lerp(quad[3], quad[2], s), t));
-  const grid = [];
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) grid.push(at(i / N, j / N));
-  if (grid.some((q) => q.z <= 1e-4)) return;
-  const span = Math.hypot(grid[N].x - grid[0].x, grid[N].y - grid[0].y);
-  ctx.imageSmoothingEnabled = span < tw;        // smooth only when the picture is shown smaller than its texels
-  const triangle = (p0, p1, p2, s0, t0, s1, t1, s2, t2) => {
-    const d = (s1 - s0) * (t2 - t0) - (s2 - s0) * (t1 - t0);
-    if (!d) return;
-    const a = ((p1.x - p0.x) * (t2 - t0) - (p2.x - p0.x) * (t1 - t0)) / d, c = ((p2.x - p0.x) * (s1 - s0) - (p1.x - p0.x) * (s2 - s0)) / d;
-    const b = ((p1.y - p0.y) * (t2 - t0) - (p2.y - p0.y) * (t1 - t0)) / d, dd = ((p2.y - p0.y) * (s1 - s0) - (p1.y - p0.y) * (s2 - s0)) / d;
-    // a hair of overlap between neighbouring triangles hides the seams of the clip paths
-    const cx = (p0.x + p1.x + p2.x) / 3, cy = (p0.y + p1.y + p2.y) / 3, grow = (p) => [p.x + Math.sign(p.x - cx) * 0.6, p.y + Math.sign(p.y - cy) * 0.6];
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(...grow(p0)); ctx.lineTo(...grow(p1)); ctx.lineTo(...grow(p2)); ctx.closePath(); ctx.clip();
-    ctx.transform(a, b, c, dd, p0.x - a * s0 - c * t0, p0.y - b * s0 - dd * t0);
-    ctx.drawImage(texture, 0, 0);
-    ctx.restore();
-  };
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const p00 = grid[j * (N + 1) + i], p10 = grid[j * (N + 1) + i + 1], p01 = grid[(j + 1) * (N + 1) + i], p11 = grid[(j + 1) * (N + 1) + i + 1];
-    const s0 = (i / N) * tw, s1 = ((i + 1) / N) * tw, t0 = (j / N) * th, t1 = ((j + 1) / N) * th;
-    triangle(p00, p10, p11, s0, t0, s1, t0, s1, t1);
-    triangle(p00, p11, p01, s0, t0, s1, t1, s0, t1);
-  }
-  ctx.imageSmoothingEnabled = true;
-}
-
-/** Mouse orbit (drag), pan (shift or right drag) and zoom (wheel) for a camera; redraw is called after each change. */
-export function orbit(canvas, camera, redraw, { min = 0.02, max = 6 } = {}) {
+/** Mouse orbit (drag), pan (shift or right drag) and zoom (wheel) for a camera; redraw is called after each change, and once more
+ *  when it stands still. `under`: one may look at it from below, too. */
+export function orbit(canvas, camera, redraw, { min = 0.02, max = 6, under = false } = {}) {
+  let still = 0, asked = 0;
+  const now = () => { clearTimeout(still); still = setTimeout(redraw, 300); if (!asked) asked = requestAnimationFrame(() => { asked = 0; redraw(); }); };
   canvas.addEventListener('mousedown', (ev) => {
     const sx = ev.clientX, sy = ev.clientY, start = { ...camera, target: [...camera.target] };
     const pan = ev.shiftKey || ev.button === 2;
@@ -381,15 +301,15 @@ export function orbit(canvas, camera, redraw, { min = 0.02, max = 6 } = {}) {
         camera.target = [start.target[0] - Math.cos(camera.yaw) * dx * s, start.target[1] + dy * s, start.target[2] + Math.sin(camera.yaw) * dx * s];
       } else {
         camera.yaw = start.yaw - dx * 0.008;
-        camera.pitch = Math.max(0.05, Math.min(1.5, start.pitch + dy * 0.006));
+        camera.pitch = Math.max(under ? -1.5 : 0.05, Math.min(1.5, start.pitch + dy * 0.006));
       }
-      redraw();
+      now();
     };
     const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); camera.dist = Math.max(min, Math.min(max, camera.dist * Math.exp(e.deltaY * 0.001))); redraw(); }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); camera.dist = Math.max(min, Math.min(max, camera.dist * Math.exp(e.deltaY * 0.001))); now(); }, { passive: false });
 }
 
 /** A camera that looks at a shape of the given size (mm) from the usual three-quarter angle. */

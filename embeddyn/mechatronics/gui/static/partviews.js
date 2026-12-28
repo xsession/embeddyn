@@ -7,7 +7,7 @@
 import { extent, frames, pins, solve } from './bodymodel.js';
 import { onMeshes, solidBodies } from './bodyshapes.js';
 import { miniature } from './circuitsketch.js';
-import { I, orbit, paint, shapes } from './render3d.js';
+import { I, loadShapes, orbit, paint, shapes } from './render3d.js';
 import { previewBodies } from './scene3d.js';
 import { api, GLYPHS, nodeColor, state } from './store.js';
 
@@ -136,9 +136,9 @@ function curves(doc) {
 
 // -- drawing ------------------------------------------------------------------------------------------------------------------------
 /** A camera from which all of a box (mm) is seen, as large as it goes. */
-function cameraOn({ low, high }, aspect) {
+export function cameraOn({ low, high }, aspect, pitched = 0.42) {
   const mid = low.map((v, k) => (v + high[k]) / 2000), size = low.map((v, k) => (high[k] - v) / 1000);
-  const camera = { yaw: -0.65, pitch: 0.42, dist: Math.max(0.001, Math.hypot(...size)) * 1.6, target: mid };
+  const camera = { yaw: -0.65, pitch: pitched, dist: Math.max(0.001, Math.hypot(...size)) * 1.6, target: mid };
   const s = Math.sin, c = Math.cos, { yaw, pitch } = camera, back = [c(pitch) * s(yaw), s(pitch), c(pitch) * c(yaw)], right = [c(yaw), 0, -s(yaw)], up = [-s(pitch) * s(yaw), c(pitch), -s(pitch) * c(yaw)];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tan = Math.tan(0.45);
   let far = 0;
@@ -196,11 +196,12 @@ async function draw(look) {
     try { view = await boardOn(canvas, look); await view.ready; view.now(); return copied(canvas); } catch { return await draw(plainOf(look)); } finally { view?.dispose(); canvas.remove(); }
   }
   if (!known) await looks();
+  if (look.node?.icon === 'part' && !shapes()) await loadShapes();      // the catalogue has its shape
   bench ||= easel();
   const { bodies, box, waits } = scene(look);
-  if (!paint(bench, cameraOn(box, WIDE / HIGH), bodies, { sky: SKY })) throw new Error('nothing to draw on');
+  if (!paint(bench, cameraOn(box, WIDE / HIGH), bodies, { sky: SKY, fine: true })) throw new Error('nothing to draw on');
   if (waits && !look.again) {                                        // its files come later: drawn again then, on the same place
-    look.again = () => { const kept = done.get(look.key); if (!kept || !document.contains(kept.last)) return; const { bodies: more, box: room } = scene(look); if (paint(bench, cameraOn(room, WIDE / HIGH), more, { sky: SKY })) { kept.picture = copied(bench); kept.shown.forEach((c) => c.isConnected ? show(c, kept.picture) : kept.shown.delete(c)); } };
+    look.again = () => { const kept = done.get(look.key); if (!kept || !document.contains(kept.last)) return; const { bodies: more, box: room } = scene(look); if (paint(bench, cameraOn(room, WIDE / HIGH), more, { sky: SKY, fine: true })) { kept.picture = copied(bench); kept.shown.forEach((c) => c.isConnected ? show(c, kept.picture) : kept.shown.delete(c)); } };
     moving.add(look.again);
   }
   return copied(bench);
@@ -273,7 +274,7 @@ const large = new WeakMap();                                         // host -> 
 /** The part in the round, in `host`: drag to look round it, the wheel to come nearer, a slider for each joint. */
 export function picture(host, look) {
   large.get(host)?.stop();
-  const mine = { stop() { mine.gone = true; mine.view?.dispose(); moving.delete(mine.draw); mine.watch?.disconnect(); } }, tip = h('p', { class: 'ps-soft' }, 'Drag to look round it, turn the wheel to come nearer.');
+  const mine = { stand() { clearTimeout(mine.later); mine.later = setTimeout(() => mine.draw?.(), 300); }, stop() { mine.gone = true; mine.view?.dispose(); moving.delete(mine.draw); mine.watch?.disconnect(); } }, tip = h('p', { class: 'ps-soft' }, 'Drag to look round it, turn the wheel to come nearer.');
   large.set(host, mine);
   if (look.svg) { host.replaceChildren(h('div', { class: 'pv-large pv-line' }, look.svg())); return; }
   const canvas = h('canvas', { class: 'pv-large', role: 'img', 'aria-label': 'The part in 3-D; drag to look round it' });
@@ -291,7 +292,7 @@ export function picture(host, look) {
     mine.draw = () => {
       if (mine.gone || !canvas.clientWidth) return;
       const now = scene(look, values);
-      if (!camera) { camera = cameraOn(now.box, canvas.clientWidth / canvas.clientHeight); orbit(canvas, camera, mine.draw, { min: camera.dist * 0.15, max: camera.dist * 5 }); }
+      if (!camera) { camera = cameraOn(now.box, canvas.clientWidth / canvas.clientHeight); orbit(canvas, camera, mine.draw, { min: camera.dist * 0.15, max: camera.dist * 5, under: true }); }
       paint(canvas, camera, now.bodies, { sky: SKY });
     };
     moving.add(mine.draw);
@@ -299,10 +300,10 @@ export function picture(host, look) {
     const params = look.model ? pins(look.model()) : [];
     for (const j of first.joints.slice(0, 4)) {
       const reach = Math.max(...first.box.high.map((v, k) => v - first.box.low[k])), [low, high] = j.type === 'turn' ? [j.min ?? -180, j.max ?? 180] : [j.min ?? 0, j.max ?? (j.id === 'opening' ? 1000 : reach / 2)];
-      if (params.length) host.append(h('label', { class: 'pv-move' }, h('span', {}, j.id.replace(/_/g, ' ')), h('input', { type: 'range', min: low, max: high, step: (high - low) / 200, value: Math.min(high, Math.max(low, 0)), 'aria-label': `Move ${j.id}`, oninput: (e) => { values[j.id] = Number(e.target.value); mine.draw(); } })));
+      if (params.length) host.append(h('label', { class: 'pv-move' }, h('span', {}, j.id.replace(/_/g, ' ')), h('input', { type: 'range', min: low, max: high, step: (high - low) / 200, value: Math.min(high, Math.max(low, 0)), 'aria-label': `Move ${j.id}`, oninput: (e) => { values[j.id] = Number(e.target.value); mine.draw(); mine.stand(); } })));
     }
     const still = look.node?.icon === 'part' && !shapes()?.[look.node.settings.component]?.shape.some((p) => p.m);
-    if (look.node && !still && first.bodies.length && ['servo', 'motor', 'pendulum', 'part', 'linear', 'cart', 'bar', 'lamp'].includes(look.node.icon)) host.append(h('label', { class: 'pv-move' }, h('span', {}, 'its signal'), h('input', { type: 'range', min: look.node.icon === 'linear' || look.node.icon === 'lamp' ? 0 : -3.1, max: look.node.icon === 'linear' ? 0.1 : look.node.icon === 'lamp' ? 1 : 3.1, step: 0.005, value: 0.5, 'aria-label': 'Move it', oninput: (e) => { values.value = Number(e.target.value); mine.draw(); } })));
+    if (look.node && !still && first.bodies.length && ['servo', 'motor', 'pendulum', 'part', 'linear', 'cart', 'bar', 'lamp'].includes(look.node.icon)) host.append(h('label', { class: 'pv-move' }, h('span', {}, 'its signal'), h('input', { type: 'range', min: look.node.icon === 'linear' || look.node.icon === 'lamp' ? 0 : -3.1, max: look.node.icon === 'linear' ? 0.1 : look.node.icon === 'lamp' ? 1 : 3.1, step: 0.005, value: 0.5, 'aria-label': 'Move it', oninput: (e) => { values.value = Number(e.target.value); mine.draw(); mine.stand(); } })));
     mine.draw();
   }).catch(failed);
 }

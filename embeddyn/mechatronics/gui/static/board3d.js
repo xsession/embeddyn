@@ -98,8 +98,7 @@ export function boardView(canvas, panel, solid, { photo = true, camera = null, s
     if (prim.t === 'model') {                             // a module's model: its foot on the place of the piece
       const m = chain(S(MM, MM, MM), T(prim.p[0], prim.p[1] - prim.s[1] / 2, prim.p[2]), RY((prim.r?.[1] || 0) * RAD));
       coming.push(modelOf(prim.url).then((parts) => {
-        // under: the painter (no WebGL) draws it before the glass and parts that lie on it
-        for (const part of parts) fixed.push({ mesh: part.decoded, m, color: rgb(part.color), mat: part.metal ? 'metal' : undefined, bevel: 0, under: true, ...(part.alpha < 0.99 ? { alpha: part.alpha } : {}) });
+        for (const part of parts) fixed.push({ mesh: part.decoded, m, color: rgb(part.color), mat: part.metal ? 'metal' : undefined, bevel: 0, ...(part.alpha < 0.99 ? { alpha: part.alpha } : {}) });
         redraw();
       }).catch(() => { fixed.push(...primBodies([{ ...prim, t: 'box', c: '#3a3f46' }], base)); redraw(); }));
       continue;

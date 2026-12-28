@@ -1,6 +1,7 @@
 // What a box of a body looks like: a shape with `looks` is drawn as the thing it stands for, stretched to its box. A servo's
-// shaft points along y, at the end of low x. `arduino:<id>` is a part of the catalogue (arduino_parts.py), to scale.
-import { BOX, chain, CYL, CYL8, lathe, loadShapes, primBodies, rgb, S, shapes, T, mul, apply } from './render3d.js';
+// shaft points along y, at the end of low x. The parts of machines and boards are in detail3d.js. `arduino:<id>` is a part of the catalogue (arduino_parts.py), to scale.
+import { DETAIL_NAMES, DETAILS } from './detail3d.js';
+import { BOX, chain, CYL, CYL8, dressing, lathe, loadShapes, primBodies, rgb, S, shapes, T, mul, apply } from './render3d.js';
 
 export const LOOKS = [['', 'as it is'], ['servo', 'Hobby servo'], ['horn', 'Servo horn'], ['controller', 'Robot controller board'], ['battery', 'Lithium battery'], ['camera', 'Camera module'], ['lidar', 'Lidar'], ['tof', 'ToF sensor board'], ['arduino:hc-sr04', 'HC-SR04 ultrasonic sensor'], ['arduino:arduino-nano', 'Arduino Nano'],
   ['arduino:pca9685-servo-driver', 'PCA9685 servo driver']];
@@ -93,6 +94,21 @@ function controller([l, h, w]) {
 }
 
 const MADE = { servo, horn, battery, controller, camera, lidar, tof }, kept = new Map();
+/** One of detail3d.js: `kind:what is printed on it:how many`. */
+function detail(kind, s) {
+  const rest = s.looks.slice(kind.length + 1), [, text, n] = /^(.*?)(?::(\d+))?$/.exec(rest);
+  return DETAILS[kind](s.dims, s.color, text, n);
+}
+/** A thing about its middle, in millimetres: bodies whose colours are words, or null when nobody knows the look. */
+export function drawnAs(looks, dims, color) {
+  const [kind] = looks.split(':'), key = `${looks}|${dims}|${color}`;
+  if (!MADE[kind] && !DETAILS[kind]) return null;
+  if (!kept.has(key)) { if (kept.size > 1500) kept.clear(); kept.set(key, MADE[kind] ? MADE[kind](dims, color) : detail(kind, { looks, dims, color })); }
+  return kept.get(key);
+}
+dressing(drawnAs);
+/** What the 3-D body editor offers for a shape. */
+export const ALL_LOOKS = [...LOOKS, ...DETAIL_NAMES];
 /** A shape as the thing it looks like: bodies for paint(), or null: draw it as it is. `matrix(scale, lift)` is where its box is, in metres. */
 export function looksOf(s, matrix, redraw) {
   const [kind, id] = s.looks.split(':');
@@ -101,9 +117,6 @@ export function looksOf(s, matrix, redraw) {
     if (!table) { loadShapes().then(redraw).catch(() => undefined); return null; }
     return table[id] ? primBodies(table[id].shape, matrix([1000, 1000, 1000], -s.dims[1] / 2)) : null;
   }
-  if (!MADE[kind]) return null;
-  const key = `${s.looks}|${s.dims}|${s.color}`;
-  if (!kept.has(key)) { if (kept.size > 200) kept.clear(); kept.set(key, MADE[kind](s.dims, s.color)); }
-  const base = matrix([1, 1, 1]);
-  return kept.get(key).map((b) => (b.quad ? { ...b, quad: b.quad.map((p) => apply(base, p)) } : { ...b, m: mul(base, b.m), color: rgb(b.color) }));
+  const made = drawnAs(s.looks, s.dims, s.color), base = matrix([1, 1, 1]);
+  return made && made.map((b) => (b.quad ? { ...b, quad: b.quad.map((p) => apply(base, p)) } : { ...b, m: mul(base, b.m), color: rgb(b.color) }));
 }

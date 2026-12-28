@@ -2,8 +2,9 @@
 // their noise, and held against the first fan at equal cooling; a search adds fans of its own.
 import { askFields, askSure } from './browse.js';
 import { api, on, toast } from './store.js';
-import { forget, usable } from './gl3d.js';
-import { cameraFor, I, orbit, paint } from './render3d.js';
+import { forget } from './gl3d.js';
+import { cameraOn } from './partviews.js';
+import { I, orbit, paint } from './render3d.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (node, attrs, children) => {
@@ -126,10 +127,14 @@ async function body3d() {
     });
     return { mesh: { raw: true, data, index, box: [low, high], v: [], f: [] }, m: I(), color: b.part === 'impeller' ? [64, 122, 188] : [150, 156, 164], mat: 'matte' };
   });
-  camera ||= { ...cameraFor([look.outer_mm[0], look.outer_mm[2], look.outer_mm[1]]), pitch: 0.9 };
+  camera ||= framed();
+}
+/** The whole fan fills the picture, seen from above. */
+function framed() {
+  const canvas = $('fn-canvas'), ends = [0, 1].map((k) => [0, 1, 2].map((a) => 1000 * Math[k ? 'max' : 'min'](...solid.map((b) => b.mesh.box[k][a]))));
+  return cameraOn({ low: ends[0], high: ends[1] }, canvas.clientWidth / canvas.clientHeight || 1.6, 0.9);
 }
 async function mode(to3d) {
-  if (to3d && !usable()) { toast('The 3-D view needs WebGL 2, which this browser does not have. The cut view shows the same shape.', true); return; }
   $('fn-flat').setAttribute('aria-pressed', !to3d); $('fn-solid').setAttribute('aria-pressed', to3d); for (const id of ['fn-cut', 'fn-ghost-label']) $(id).hidden = to3d;
   if (to3d) await body3d(); else clear();
   picture();
@@ -266,7 +271,7 @@ $('fn-singles').onclick = trying(async () => { take(await ask({ do: 'singles' })
 $('fn-start').onclick = trying(async () => { take(await ask({ do: 'start' })); draw(); });
 $('fn-stop').onclick = trying(async () => { const now = progress.runs.find((r) => r.state === 'running'); if (now?.share > 0.05 && !await askSure(`The run of ${fanOf(now.fan)?.name} is ${Math.round(100 * now.share)} % done and would begin anew.\nStop it?`, { ok: 'Stop' })) return; take(await ask({ do: 'stop' })); draw(); });
 $('fn-report').onclick = trying(async () => { const { text } = await ask({ do: 'report' }), url = URL.createObjectURL(new Blob([text], { type: 'text/html' })); h('a', { href: url, download: `${name.replace(/[^\w.-]+/g, '-')}-report.html` }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000); });
-$('fn-flat').onclick = trying(() => mode(false)); $('fn-solid').onclick = trying(() => mode(true)); $('fn-z').oninput = picture; $('fn-ghost').onchange = picture; $('fn-fit').onclick = () => { view.k = 0; camera = camera && Object.assign(camera, cameraFor([look.outer_mm[0], look.outer_mm[2], look.outer_mm[1]]), { pitch: 0.9 }); picture(); };
+$('fn-flat').onclick = trying(() => mode(false)); $('fn-solid').onclick = trying(() => mode(true)); $('fn-z').oninput = picture; $('fn-ghost').onchange = picture; $('fn-fit').onclick = () => { view.k = 0; if (camera && solid) camera = framed(); picture(); };
 {
   const canvas = $('fn-canvas'); let from = null, asks = 0; const eye = {}; const again = () => { if (!solid) return; cancelAnimationFrame(asks); asks = requestAnimationFrame(picture); };
   for (const k of ['yaw', 'pitch', 'dist', 'target']) Object.defineProperty(eye, k, { enumerable: true, get: () => (camera ? camera[k] : k === 'target' ? [0, 0, 0] : 0), set: (v) => { if (camera && solid) camera[k] = v; } });

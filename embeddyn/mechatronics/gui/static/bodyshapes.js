@@ -1,8 +1,8 @@
 // The shapes of a 3-D body of one's own (bodymodel.js) as meshes for paint() of render3d.js and the 3-D view.
 import { corners, placed } from './bodymodel.js';
 import { meshOf } from './exact3d.js';
-import { forget, usable } from './gl3d.js';
-import { BOX, lathe, mul, rgb } from './render3d.js';
+import { forget } from './gl3d.js';
+import { BOX, cylinder, lathe, mul, rgb } from './render3d.js';
 import { toothed } from './loads3d.js';
 import { looksOf } from './looks3d.js';
 import { api, state } from './store.js';
@@ -16,15 +16,17 @@ function kept(key, make) {
   if (made.size > MOST) { const [first, old] = made.entries().next().value; made.delete(first); forget(old); }
   return mesh;
 }
+const ROUND = cylinder(24, 64), SIDES = 64;
 const twice = (points) => points.flatMap((p) => [p, p]);             // sharp edges
 
 /** The mesh of a shape in millimetres, and the scale it wants on top. */
 function meshFor(s) {
   const [x, y, z] = s.dims, h = y / 2, one = [1, 1, 1];
   switch (s.shape) {
-    case 'cylinder': return [kept('y', () => lathe([[0, -0.5], ...twice([[0.5, -0.5], [0.5, 0.5]]), [0, 0.5]], 40)), s.dims];
-    case 'tube': { const r = x / 2, q = r - s.wall; return [kept(`t${x},${y},${s.wall}`, () => lathe([[q, -h], ...twice([[r, -h], [r, h], [q, h]]), [q, -h]], 40)), one]; }
-    case 'cone': { const r = x / 2, t = s.top / 2; return [kept(`c${x},${y},${s.top}`, () => lathe([[0, -h], ...twice([[r, -h], [t, h]]), [0, h]], 40)), one]; }
+    case 'cylinder': return [ROUND, s.dims];                         // its rims are rounded like the edges of a box (bevel)
+    case 'tube': { const r = x / 2, q = r - s.wall, e = Math.min(0.4, s.wall * 0.2, y * 0.1);          // a ring with broken edges
+      return [kept(`t${x},${y},${s.wall}`, () => lathe([[q, -h + e], ...twice([[q + e, -h], [r - e, -h], [r, -h + e], [r, h - e], [r - e, h], [q + e, h], [q, h - e]]), [q, -h + e]], SIDES)), one]; }
+    case 'cone': { const r = x / 2, t = s.top / 2; return [kept(`c${x},${y},${s.top}`, () => lathe([[0, -h], ...twice([[r, -h], [t, h]]), [0, h]], SIDES)), one]; }
     case 'ball': return [kept('b', () => lathe(Array.from({ length: 19 }, (_, i) => { const a = (i / 18 - 0.5) * Math.PI; return [i % 18 ? Math.cos(a) / 2 : 0, Math.sin(a) / 2]; }), 32)), s.dims];
     case 'wedge': return [kept(`w${s.dims}`, () => ({ v: corners(s), f: [[0, 2, 1], [3, 4, 5], [0, 1, 4, 3], [0, 3, 5, 2], [1, 2, 5, 4]] })), one];
     case 'prism': return [kept(`p${s.dims},${s.sides}`, () => { const n = s.sides, all = [...Array(n).keys()]; return { v: corners(s), f: [...all.map((i) => [2 * i, 2 * i + 1, 2 * ((i + 1) % n) + 1, 2 * ((i + 1) % n)]), all.map((i) => 2 * i), all.map((i) => 2 * (n - 1 - i) + 1)] }; }), one];
@@ -80,10 +82,10 @@ export function solidBodies(solved, frames, base, looks = null) {
       for (const m of file.meshes) out.push({ mesh: m.mesh, m: matrix(scale, -s.dims[1] / 2), color: own.color ? rgb(own.color) : file.meshes.length === 1 ? rgb(s.color) : m.color, alpha: own.alpha ?? (m.alpha < 1 ? m.alpha : undefined), solid: s.id });
       continue;
     }
-    const seen = s.looks && usable() ? looksOf(s, matrix, () => waiting.forEach((f) => f())) : null;
+    const seen = s.looks ? looksOf(s, matrix, () => waiting.forEach((f) => f())) : null;
     if (seen) { for (const b of seen) out.push({ ...b, solid: s.id, ...(own.color && b.color ? { color: rgb(own.color).map((c, k) => Math.round(0.6 * c + 0.4 * b.color[k])) } : {}) }); continue; }
     const [mesh, scale] = meshFor(s);
-    out.push({ mesh, m: matrix(scale), color: rgb(own.color || s.color), emissive: false, solid: s.id, bevel: s.shape === 'box' ? Math.min(0.0008, Math.min(...s.dims) * 0.0001) : undefined, ...(FINISH[s.finish] || {}), ...(own.alpha ? { mat: 'lens', alpha: own.alpha } : {}) });
+    out.push({ mesh, m: matrix(scale), color: rgb(own.color || s.color), emissive: false, solid: s.id, bevel: s.shape === 'box' || s.shape === 'cylinder' ? Math.min(0.0008, Math.min(...s.dims) * 0.0001) : undefined, ...(FINISH[s.finish] || {}), ...(own.alpha ? { mat: 'lens', alpha: own.alpha } : {}) });
   }
   return out;
 }

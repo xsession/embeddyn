@@ -1,7 +1,7 @@
 // A block that a machine mills from several sides (solidwork.py), in the 3-D view: what is left of it, what holds it, the tool.
 import { state } from './store.js';
 import { BOX, chain, CYL, mul, S, T } from './render3d.js';
-import { forget, usable } from './gl3d.js';
+import { forget } from './gl3d.js';
 
 const KINDS = [[222, 178, 112], [150, 176, 196], [226, 62, 48]];      // still too much, as wanted, cut away wrongly
 const shown = new Map();         // node id and work -> {session, key, meshes}
@@ -67,13 +67,13 @@ export function solidWork(node, work, last, signal, base, now, redraw) {
   let entry = shown.get(id);
   if (last && entry?.session !== session) { entry?.meshes.forEach((m) => forget(m.mesh)); entry?.loose?.forEach((m) => forget(m.mesh)); shown.set(id, entry = { session, key: '', meshes: [], loose: [] }); }
   const warm = heat && Boolean(work.material), key = `${session}:${last?.payload?.frame}:${warm}`;
-  if (last && usable() && entry.key !== key && !entry.busy) {
+  if (last && entry.key !== key && !entry.busy) {
     entry.key = key; entry.busy = true;
     fetch(`/api/solid?session=${encodeURIComponent(session)}&signal=${encodeURIComponent(signal)}${warm ? '&view=heat' : ''}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
       if (b) { entry.meshes.forEach((m) => forget(m.mesh)); entry.meshes = read(b, warm); entry.heat = entry.meshes.heat || null; }
     }).catch(() => undefined).finally(() => { entry.busy = false; redraw(); });
   }
-  if (last && work.material && usable() && !entry.asked && performance.now() - (entry.at || 0) > 120) {
+  if (last && work.material && !entry.asked && performance.now() - (entry.at || 0) > 120) {
     entry.asked = true; entry.at = performance.now();
     fetch(`/api/solid?session=${encodeURIComponent(session)}&signal=${encodeURIComponent(signal)}&view=loose`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
       if (b?.byteLength) { entry.loose.forEach((m) => forget(m.mesh)); entry.loose = loose(b, last.payload?.color || work.color); }
