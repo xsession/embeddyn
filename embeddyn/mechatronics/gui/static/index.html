@@ -88,8 +88,10 @@
   <button data-ws="loader" title="FPGA loader: program FPGAs and their flash (openFPGALoader Control Center)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="14" height="11"/><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M8 16h2M14 16h2"/></svg></button>
   <button data-ws="bench" title="Bench: measure and test the real board, and compare it with the emulated one (pyontrust)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M6 11c1.5-5 3-5 4 0s2.5 5 4 0"/><circle cx="17.5" cy="8" r="1"/><circle cx="17.5" cy="12" r="1"/><path d="M7 16v3M17 16v3M4 20h16"/></svg></button>
   <button data-ws="sdr" title="SDR: HackRF One: live spectrum and waterfall, sweeps, IQ recordings, FM / AM reception; the same radio as blocks in FlowLab (pyontrust)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8M8 21h8"/><circle cx="12" cy="11" r="1.6"/><path d="M8.3 14.2a5 5 0 0 1 0-6.4M15.7 7.8a5 5 0 0 1 0 6.4M5.4 16.6a9 9 0 0 1 0-11.2M18.6 5.4a9 9 0 0 1 0 11.2"/></svg></button>
+  <button data-ws="computer" title="Computer: temperatures, clocks, power, load, drivers and health of this computer, stability tests and benchmarks (System Monitor)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12.5" rx="1.5"/><path d="M9 20.5h6M12 16.5v4M6 10.5h3l1.6-3 2.6 5.5 1.6-2.5H18"/></svg></button>
   <button data-ws="harness" title="Harness: wiring harness editor (RouteCore)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="5" height="14"/><rect x="17" y="8" width="5" height="8"/><path d="M7 8h4c2 0 2 2 4 2h2M7 12h10M7 16h4c2 0 2-2 4-2h2"/></svg></button>
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+  <button data-ws="fan" title="Fan: shape the blades and the chamber of a blower, simulate its noise, and let a search find a quieter one"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C10 7 11 3.5 14.5 3.5c2.500 0 3 3-2.500 6.700M13.600 12.900c3.800-.1 6.300 2.500 4.500 5.500-1.300 2.200-4.100 1.100-4.500-5.500M10.400 12.900c-1.700 3.300-5.300 4.200-7 1.200-1.200-2.200 1.100-4.100 7-1.200"/></svg></button>
   <button data-ws="states" title="States: state machines as a drawing and a linear statechart; checks, simulation, code, live from a run or a board (CHSM)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="8" height="6" rx="1.6"/><rect x="13" y="14.5" width="8" height="6" rx="1.6"/><path d="M7 9.5v8h6M11 6.5h6v8"/><path d="m11.2 15.7 1.8 1.8-1.8 1.8M15.2 12.7l1.8 1.8 1.8-1.8"/></svg></button>
   <button data-ws="uidesign" title="UI: visual designer for operator panels and display screens (Universal UI Designer)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 8h18M7 12h6M7 15h3M16 11v5"/><path d="M9 21h6"/></svg></button>
   <button data-ws="leds" title="LEDs: effects, palettes, segments, presets and playlists on addressable LED chains (WS2812, SK6812, APA102), live on the project's chains"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17c3-1 4-6 7-6s4 5 6 5 4-4 7-5"/><circle cx="5" cy="7" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="7" r="1.6"/><path d="M5 3v1M12 1.5v1M19 3v1"/></svg></button>
@@ -1028,6 +1030,31 @@
   </div>
   <div id="hl-tip" class="hl-tip" hidden></div>
 </div>
+<div class="workspace" id="ws-fan" aria-label="Fan">
+  <div class="ws-toolbar">
+    <b>Fan</b>
+    <select id="fn-pick" aria-label="Study" title="Your fan studies"></select>
+    <button id="fn-new" title="A new study, from a ready blower">New</button>
+    <button id="fn-singles" title="Add each quietening change by itself: tongue, spacing, notches, ribs, dents, grooves, step, gap">Add single changes</button>
+    <button id="fn-start" class="primary" title="Simulate what waits, one run after another. It goes on when the Lab is closed">Simulate</button>
+    <button id="fn-stop" title="End at once. The run that is on begins anew next time" hidden>Stop</button>
+    <button id="fn-report" title="All finished runs as a page: tables, spectra, ranking">Report</button>
+    <span id="fn-said" class="hl-note" role="status"></span>
+  </div>
+  <div id="fn-empty" class="hl-empty"><h2>Which shape makes the fan quieter?</h2><p>Shape the blades' surface, the chamber's walls and the tongue. The Lab simulates the turning fan and the sound it sends out, and a search looks for the quietest at equal cooling.</p>
+    <div class="btn-row"><button id="fn-new2" class="primary">Begin a study</button><button id="fn-build" hidden>Build the fan model</button></div><pre id="fn-log" hidden></pre></div>
+  <div id="fn-body" class="hl-body fn-body" hidden>
+    <nav id="fn-tree" class="hl-tree" aria-label="The fans of the study"></nav>
+    <div class="hl-main">
+      <div class="fn-view"><canvas id="fn-canvas" tabindex="0" aria-label="The fan from above, cut at a height"></canvas>
+        <div class="fn-tools"><button id="fn-flat" aria-pressed="true" title="From above, cut open at a height">Cut</button><button id="fn-solid" aria-pressed="false" title="In three dimensions, without the upper cover">3-D</button>
+          <label id="fn-cut" title="The height that is shown">Height <input id="fn-z" type="range" min="0" max="1" step="0.005" value="0.5"><output id="fn-zed"></output></label><label id="fn-ghost-label"><input id="fn-ghost" type="checkbox" checked> original</label><button id="fn-fit" title="The whole fan">Fit</button></div></div>
+      <div id="fn-tabs" class="hl-tabs" role="tablist"></div><div id="fn-answer" class="hl-answer"></div>
+    </div>
+    <aside id="fn-form" class="hl-form" aria-label="The measures of the fan"></aside>
+  </div>
+  <div id="fn-tip" class="hl-tip" hidden></div>
+</div>
 <div class="workspace" id="ws-power" aria-label="Power">
   <div class="ws-toolbar">
     <b>Power</b>
@@ -1156,6 +1183,31 @@
         HTML), Qt Quick, Python GUIs and LVGL screens for embedded displays, with prototypes and a simulation of the
         designed screens.<br><br>
         Press <b>Start</b>: it runs on this computer next to the Lab and stops with it.</div></div>
+    </section>
+  </div>
+</div>
+<div class="workspace" id="ws-computer" aria-label="Computer">
+  <div class="ws-toolbar">
+    <b>Computer</b><span id="pc-state" class="pill">—</span><span id="pc-version" class="small"></span>
+    <span class="spacer"></span>
+    <button id="pc-side" title="Show or hide the setup panel (program, address, process output)">Setup</button>
+    <button id="pc-check" title="Look for System Monitor again">Check again</button>
+    <button id="pc-start" class="primary" disabled title="Start System Monitor on this computer, or join the one that runs already">▶ Start</button>
+    <button id="pc-stop" disabled title="Stop the monitor that the Lab started">■ Stop</button>
+    <button id="pc-reload" disabled title="Reload its page">⟳</button>
+    <button id="pc-window" disabled title="Open it in a browser window of its own">⧉ Window</button>
+  </div>
+  <div class="pins-body hdl-body" id="pc-body">
+    <aside class="pins-side">
+      <div class="bd-group">Setup</div><div id="pc-setup" class="pins-setup"></div>
+      <details class="pins-logbox"><summary class="bd-group">Process output</summary><pre id="pc-log"></pre></details>
+    </aside>
+    <section class="pins-main">
+      <iframe id="pc-frame" title="System Monitor" src="about:blank"></iframe>
+      <div id="pc-empty" class="pins-empty"><div>System Monitor (<code>externals/system_monitor</code>) shows what this computer
+        does while your simulations run: temperatures, clocks, power, fans, load and drives, with history and alerts. It also
+        checks drivers and health, tests stability and compares benchmarks.<br><br>
+        Press <b>Start</b>: it runs on this computer next to the Lab, and nothing it measures is sent anywhere unless you set that up in it.</div></div>
     </section>
   </div>
 </div>
@@ -1395,6 +1447,8 @@
 <script type="module" src="/power.js"></script>
 <script type="module" src="/realparts.js"></script>
 <script type="module" src="/hall.js"></script>
+<script type="module" src="/fan.js"></script>
+<script type="module" src="/computer.js"></script>
 <script type="module" src="/rfdesign.js"></script>
 <script type="module" src="/panels.js"></script>
 <script type="module" src="/ai.js"></script>

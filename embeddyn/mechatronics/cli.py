@@ -1542,6 +1542,52 @@ def production_hall(
     typer.echo(json.dumps({k: v for k, v in answer.items() if k not in ("trace", "moves")}, indent=1) if as_json else "\n".join(study.lines(answer)))
 
 
+@mechatronics_app.command("fan")
+def quieter_fan(
+    study: str = typer.Argument("", help="The name of a fan study (none: lists them)."),
+    new: str = typer.Option("", "--new", help="Make it, from one of: laptop, legion."),
+    look_for: int = typer.Option(0, "--search", help="Let the search try so many fans."),
+    start: bool = typer.Option(False, "--start", help="Simulate what waits. It goes on in the background."),
+    stop: bool = typer.Option(False, "--stop", help="End the simulation; the run that is on begins anew next time."),
+    as_json: bool = typer.Option(False, "--json", help="Every fan with its numbers."),
+) -> None:
+    """Blades and chamber of a blower: which shape is quieter at equal cooling (the Lab's Fan workspace)."""
+    from . import fans
+    if not study:
+        typer.echo("\n".join(fans.names()) or "no study yet: embeddyn mechatronics fan NAME --new legion")
+        return
+    try:
+        if new and new not in fans.STARTS:
+            raise ValueError(f"begin from one of: {', '.join(fans.STARTS)}")
+        path = fans.create(study, fans.STARTS[new][1]) if new else fans.path_of(study)
+        fans.load(path)
+        if stop:
+            fans.stop(path)
+        if look_for:
+            with fans.changing(path) as doc:
+                doc["search"].update(on=True, runs=look_for)
+        if start:
+            fans.start(path)
+        told = fans.compare(fans.load(path), fans.rows(path)) if as_json else None
+    except (LookupError, ValueError) as error:
+        raise typer.BadParameter(str(error)) from None
+    typer.echo(json.dumps(told, indent=1) if as_json else "\n".join(fans.lines(path)))
+
+
+@mechatronics_app.command("computer")
+def this_computer(
+    about: str = typer.Argument("", help="Only sensors with these words, for example: gpu temperature (default: temperatures, load, power, fans)."),
+    as_json: bool = typer.Option(False, "--json", help="The sensors with their lowest and highest values."),
+) -> None:
+    """What this computer's sensors read now (System Monitor, the Lab's Computer workspace)."""
+    from .gui import computer
+    try:
+        found = computer.readings()
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from None
+    typer.echo(json.dumps(computer.digest(found, about, 1000), indent=1) if as_json else "\n".join(computer.lines(found, about)) or "no such sensor")
+
+
 @mechatronics_app.command("power")
 def power_of_a_run(
     run: str = typer.Argument("", help="The id of a run of the Lab's history (default: the latest)."),

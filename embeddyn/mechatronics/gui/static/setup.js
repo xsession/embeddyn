@@ -53,7 +53,7 @@ export const userStopped = (workspace, value = true) => {
 export function startable(status) {
   if (!status) return false;
   const missing = status.missing || [];
-  if (missing.some((m) => /^(node|python|a pyontrust)/.test(m))) return false;
+  if (missing.some((m) => /^(node|python|cargo|a pyontrust)/.test(m))) return false;
   return !(status.auto_setup === false && (status.available === false || missing.length > 0));
 }
 
@@ -63,18 +63,24 @@ export function startable(status) {
  *  every visit; after it has run, a later visit may start it again.
  *  While a set-up runs that someone else began (the Lab's own start), the panel is refreshed so the step is seen. */
 export function autoStart(workspace, { status, busy, start, refresh }) {
-  let tried = false;
+  let tried = false, waiting;
   document.addEventListener('workspace', (event) => {
+    clearTimeout(waiting);                   // another workspace was opened, or this one again
     if (event.detail !== workspace) return;
-    setTimeout(() => {                       // after the panel's own refresh has the status
+    let left = 60;
+    const look = () => {                     // after the panel's own refresh has the status
       const now = status();
-      if (!now) return;
+      if (!now) {                            // a busy drive can take seconds to answer
+        if (left--) waiting = setTimeout(look, 500);
+        return;
+      }
       if (now.running) { tried = false; return; }
       if (now.setup || now.starting || busy()) return;
       if (tried || now.auto_start === false || stoppedNow().has(workspace) || !startable(now)) return;
       tried = true;
       start();
-    }, 700);
+    };
+    waiting = setTimeout(look, 700);
   });
   setInterval(() => {
     const now = status();

@@ -9,7 +9,7 @@ digest) before they are unpacked; they can be built for either platform from Lin
 submodule this checkout pins, so build them on the OS they are for:
 
     renode, openocd (Windows: in Docker, from Linux), gdb-mcu, openfpgaloader, pin-configurator,
-    openhdl, routecore, uidesigner, openocd-studio, solidcraft
+    openhdl, routecore, uidesigner, openocd-studio, solidcraft, system-monitor
 
 --prebuilt DIR starts from a folder a step before made (on Windows the MSYS2 shell builds gdb-mcu and openFPGALoader
 and copies their DLLs; this script then adds the rest and packs). The archive goes to --out (see pack.py).
@@ -365,10 +365,19 @@ def solidcraft(stage: Path, platform: str, work: Path) -> str:
     return f"SolidCraft {commit(source)}"
 
 
+def system_monitor(stage: Path, platform: str, work: Path) -> str:
+    source = EXTERNALS / "system_monitor"
+    exe = ".exe" if platform.startswith("windows") else ""
+    run(["cargo", "build", "--release", "--locked", "--target-dir", str(work / "target")], cwd=source)
+    (stage / "bin").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(work / "target" / "release" / f"system-monitor{exe}", stage / "bin")
+    return f"System Monitor {commit(source)}"
+
+
 RECIPES = {"node": node, "arm-gcc": arm_gcc, "fpga-tools": fpga_tools, "ngspice": ngspice,
            "pin-configurator": pin_configurator, "pyontrust": pyontrust, "renode": renode, "openocd": openocd, "gdb-mcu": gdb_mcu,
            "openfpgaloader": openfpgaloader, "openhdl": openhdl, "routecore": routecore, "uidesigner": uidesigner,
-           "openocd-studio": openocd_studio, "solidcraft": solidcraft}
+           "openocd-studio": openocd_studio, "solidcraft": solidcraft, "system-monitor": system_monitor}
 CROSS = {"node", "arm-gcc", "fpga-tools", "ngspice"}            # downloaded: any host can pack them for any platform
 
 

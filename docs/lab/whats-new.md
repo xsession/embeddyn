@@ -26,9 +26,11 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Power** tab | where, when and for what a machine needs power, as a tree | [Power](power.md) |
 | **Hardware** tab | real boards, chips, serial ports and CAN adapters beside the emulated and simulated ones | [Real hardware](hardware.md) |
 | **Hall** tab | a whole production hall over weeks: when the orders are ready, the tools they take, what holds them up | [Production hall](hall.md) |
+| **Fan** tab | shape blades and chamber of a blower, simulate the noise, let a search find a quieter one | [Quieter fan](fan.md) |
 | **Performance** tab | which code runs, how often, and when | [Performance](performance.md) |
 | **AI assistant** | explains, wires and runs the open project, with a model on this computer | [AI assistant](assistant.md) |
 | **SDR** tab | the radio spectrum with a HackRF One | [SDR](sdr.md) |
+| **Computer** tab | temperatures, load, disk space, bad sectors, drivers, health and stability tests of the computer the simulations run on | [Computer](computer.md) |
 
 ## Machines at work
 

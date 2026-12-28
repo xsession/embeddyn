@@ -122,6 +122,7 @@ class LabState:
         self.mechanical: Any = None                  # SolidCraft: designs, CLI and window (Mechanical workspace)
         self.uidesign: Any = None                    # the UI designer process (UI workspace)
         self.bench: Any = None                       # the test bench process, pyontrust (Bench workspace)
+        self.computer: Any = None                    # System Monitor: this computer (Computer workspace)
         self._states: Any = None                     # CHSM's editor (States workspace), in this process
         self.programmers: dict[str, Any] = {}        # OpenOCD Studio and openFPGALoader Control Center processes
         self.token: str | None = None                # access token: required when the Lab listens beyond localhost
@@ -327,6 +328,8 @@ class LabState:
             self.uidesign.stop()
         if self.bench is not None:
             self.bench.stop()
+        if self.computer is not None:
+            self.computer.stop()
         for tool in self.programmers.values():
             tool.stop()
 
@@ -404,6 +407,27 @@ def make_handler(state: LabState):
                 return self._send(200, made[0], str(made[1]))
             return self._json(made)
 
+        def _computer_page(self) -> None:
+            """System Monitor's dashboard and its API, under the Lab's own address (computer.py)."""
+            from . import computer
+            rest = self.path.removeprefix("/computer")
+            if not rest.startswith("/"):
+                return self._send(302, b"", "text/plain", {"Location": "/computer/"})
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > computer.LARGEST:
+                self.close_connection = True
+                return self._json({"error": "request too large"}, 413)
+            body = self.rfile.read(length) if length else None
+            try:
+                status, headers, answer = self._computer().pass_on(self.command, rest.lstrip("/"), self.headers, body)
+            except OSError as error:
+                return self._json({"error": f"System Monitor does not answer: {error}"}, 502)
+            self.send_response(status)
+            for key, value in {"Cache-Control": "no-store", **headers, "Content-Length": str(len(answer))}.items():
+                self.send_header(key, value)
+            self.end_headers()
+            self.wfile.write(answer)
+
         def _discard_body(self) -> None:
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -464,6 +488,18 @@ def make_handler(state: LabState):
                 return self._refuse_origin()
             if self.path.startswith("/api/studio/"):
                 return self._studio("DELETE")
+            if self.path.startswith("/computer/"):
+                return self._computer_page()
+            self._json({"error": "not found"}, 404)
+
+        def do_PUT(self) -> None:                      # only System Monitor's page uses it
+            if not self._authorized():
+                return self._refuse()
+            if not self._same_origin():
+                return self._refuse_origin()
+            if self.path.startswith("/computer/"):
+                return self._computer_page()
+            self._discard_body()
             self._json({"error": "not found"}, 404)
 
         def _live_pictures(self, query: dict[str, str]) -> None:
@@ -492,6 +528,8 @@ def make_handler(state: LabState):
             query = {k: v[-1] for k, v in parse_qs(url.query).items()}
             if url.path.startswith("/api/studio/"):
                 return self._studio("GET")
+            if url.path == "/computer" or url.path.startswith("/computer/"):
+                return self._computer_page()
             try:
                 if url.path == "/api/health":
                     return self._json({"ok": True, "app": "embeddyn-lab", "version": _version()})
@@ -568,6 +606,8 @@ def make_handler(state: LabState):
                     return self._send(200, picture.read_bytes(), "image/png", {"Cache-Control": "no-store"})
                 if url.path == "/api/uidesign":
                     return self._json(self._uidesign().status(refresh=query.get("refresh") == "1"))
+                if url.path == "/api/computer":
+                    return self._json(self._computer().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/bench":
                     from .testbench import measurements
                     return self._json({**self._bench().status(refresh=query.get("refresh") == "1"), "measurements": measurements()})
@@ -771,6 +811,8 @@ def make_handler(state: LabState):
             url = urlparse(self.path)
             if url.path.startswith("/api/studio/"):
                 return self._studio("POST")
+            if url.path.startswith("/computer/"):
+                return self._computer_page()
             if url.path.startswith("/chsm/api/"):
                 return self._states_post(url.path.removeprefix("/chsm/api/"))
             if url.path == "/api/mechanical/file":
@@ -796,7 +838,23 @@ def make_handler(state: LabState):
             if tool in ("probe", "loader"):
                 return self._programmer(tool).status()
             return {"pins": self._pins, "hdl": self._hdl, "harness": self._harness, "uidesign": self._uidesign,
-                    "bench": self._bench}[tool]().status()
+                    "bench": self._bench, "computer": self._computer}[tool]().status()
+
+        def _computer(self) -> Any:
+            from .computer import Computer
+            with state.lock:
+                if state.computer is None:
+                    state.computer = Computer()
+                return state.computer
+
+        def _post_computer_start(self, body: dict[str, Any]) -> dict[str, Any]:
+            try:
+                return self._computer().start()
+            except (FileNotFoundError, RuntimeError, TimeoutError, OSError) as error:
+                raise ValueError(str(error)) from error
+
+        def _post_computer_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            return {"stopped": self._computer().stop(), **self._computer().status()}
 
         def _pins(self) -> Any:
             from .pins import PinConfigurator
@@ -2205,6 +2263,10 @@ def make_handler(state: LabState):
         def _post_hall(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import hall                              # a production hall: run time and tool wear (mechatronics/hall/)
             return hall.do(body)
+
+        def _post_fan(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import fan                               # quieter blowers: shapes, runs and search (mechatronics/fans/)
+            return fan.do(body)
 
         def _post_hardware(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import hardware

@@ -1063,6 +1063,42 @@ class Workbench:
         from ..mechatronics.hall import ready
         return {"yaml": yaml.safe_dump(ready.shop(), sort_keys=False, allow_unicode=True)}
 
+    @tool("A study of a quieter blower: its fans and how much louder or quieter each is at equal cooling. Without a name: the studies. With `changes` it adds a fan with other blades, "
+          "chamber walls or tongue and queues it; a simulation takes the better part of an hour on the graphics card and goes on in the background.",
+          {"name": _s("a study"), "changes": {"type": "object", "description": "measures of the new fan, mm and degrees, for example {\"tongue_gap\": 3.5, \"notch_depth\": 1}; the others are the first fan's"},
+           "start": {"type": "boolean", "description": "simulate what waits"}})
+    def fan(self, name: str = "", changes: dict[str, Any] | None = None, start: bool = False) -> dict[str, Any]:
+        from ..mechatronics import fans
+        from ..mechatronics.gui import fan as desk
+        if not name:
+            return {"studies": fans.names(), "measures": {k: f"{v[1]}{f', {v[2]}' if v[2] else ''}{f': {v[4]}' if v[4] else ''}" for k, v in fans.FIELDS.items() if v[0] != "openings"}}
+        path, out = fans.path_of(name), {}
+        if changes:
+            unknown = set(changes) - set(fans.FIELDS)
+            if unknown:
+                raise ValueError(f"a fan has no {', '.join(sorted(unknown))}; it has {', '.join(fans.FIELDS)}")
+            with fans.changing(path) as doc:
+                look = fans.ask(do="change", base=doc["fans"][0]["design"], changes=[changes], run=doc["run"])["designs"][0]
+                if look["problem"]:
+                    raise ValueError(look["problem"])
+                key = fans.new_id(doc, "ai")
+                doc["fans"].append({"id": key, "name": ", ".join(f"{fans.FIELDS[k][1]} {v}" for k, v in changes.items())[:80], "basis": "Proposed by the AI assistant.", "design": look["design"], "by": "ai"})
+                fans.queue(doc, key)
+                fans.sync(path, doc)
+            out = {"added": key, "outer_mm": look["outer_mm"], "too_small_for_the_cells": [d["what"] for d in look["details"] if d["cells"] < fans.LEAST_CELLS - 1e-6]}
+        if start:
+            desk.do({"do": "start", "name": name})
+        return {**out, "study": fans.lines(path)}
+
+    @tool("What the computer that embeddyn runs on is doing: temperatures, load, power, fans, memory, and the busiest programs. For questions such as why a simulation is slow "
+          "or whether the graphics card is too hot. It is about this computer, not about the project's parts.",
+          {"about": _s("only sensors with these words, for example: gpu temperature; empty: the ones that matter most")})
+    def computer(self, about: str = "") -> dict[str, Any]:
+        from ..mechatronics.gui import computer
+        found = computer.readings()
+        busy = [{k: p.get(k) for k in ("name", "cpu", "memory") if k in p} for p in (found.get("processes") or [])[:6]]
+        return {"sensors": computer.digest(found, about), "busiest_programs": busy, "alerts": (found.get("alerts") or [])[:10], "cannot_be_read": (found.get("notes") or [])[:5]}
+
     @tool("Where, when and for what a run needs power: average, peak and its time, energy and share of every part, as a tree.",
           {"run": _s("the run's id, from run_list; empty: the latest")})
     def power(self, run: str = "") -> dict[str, Any]:

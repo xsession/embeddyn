@@ -90,6 +90,7 @@ jobs:
           - {name: uidesigner, submodule: externals/astro_ui_designer, recursive: false, optional: false}
           - {name: openocd-studio, submodule: externals/openocd, recursive: false, optional: false}
           - {name: solidcraft, submodule: externals/solidcraft, recursive: true, optional: true}
+          - {name: system-monitor, submodule: externals/system_monitor, recursive: false, optional: false}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -156,6 +157,7 @@ jobs:
           - {name: uidesigner, submodule: externals/astro_ui_designer, recursive: false, msys: false, optional: false}
           - {name: openocd-studio, submodule: externals/openocd, recursive: false, msys: false, optional: false}
           - {name: solidcraft, submodule: externals/solidcraft, recursive: true, msys: false, optional: true}
+          - {name: system-monitor, submodule: externals/system_monitor, recursive: false, msys: false, optional: false}
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

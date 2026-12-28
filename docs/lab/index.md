@@ -1,6 +1,6 @@
 # The Lab, tab by tab
 
-The Lab is embeddyn in the browser: one window with twenty-two tabs ("workspaces") on the bar at the left. Each tab does
+The Lab is embeddyn in the browser: one window with twenty-four tabs ("workspaces") on the bar at the left. Each tab does
 one job of a product's engineering, and they all work on the same project. This section has one short page for each
 tab: what it is for, a first five minutes, what is on the screen and where to read more.
 
@@ -11,7 +11,7 @@ embeddyn lab examples/mechatronics/rc-servo-lab.yaml --open    # or: with a proj
 
 Both open the Lab at `http://127.0.0.1:8710`.
 
-![The Lab's 22 tabs, by the job they do](../diagrams/lab-tabs.drawio.svg)
+![The Lab's tabs, by the job they do](../diagrams/lab-tabs.drawio.svg)
 
 New since you last looked? [What is new in the Lab](whats-new.md). Whole machines on video: [Machines](../machines/index.md).
 
@@ -37,6 +37,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | design the logic inside an FPGA | [HDL](hdl.md) | |
 | draw the wiring harness between the boards | [Harness](harness.md) | |
 | design the enclosure and the mechanism, check air flow and heat | [Mechanical](mechanical.md) | |
+| make a blower quieter by the shape of its blades and chamber | [Fan](fan.md) | |
 | draw the state machine of the firmware and watch it run | [States](states.md) | |
 | design the operator's screens | [UI](uidesign.md) | |
 | design a controller and get its code | [Control](control.md) | |
@@ -45,12 +46,13 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | load a real FPGA | [FPGA loader](loader.md) | |
 | measure the real board and compare it with the emulation | [Bench](bench.md) | |
 | see the radio spectrum, record it, test a transmitter (HackRF One) | [SDR](sdr.md) | |
+| see how hot, how busy and how full this computer is, and test it | [Computer](computer.md) | |
 
 ## Finding your way
 
 The bar orders the tabs by the kind of work, with a small caption above each group: **PROJ** (Design, Catalog,
 Builder), **FW** (Pins, States, UI, LEDs, Control, Firmware RE), **RUN** (Emulation, Monitor, Performance, Debug probe, Logs),
-**FPGA** (HDL, FPGA loader), **HW** (Harness, Mechanical, RF / EMC) and **TEST** (Bench, SDR).
+**FPGA** (HDL, FPGA loader), **HW** (Harness, Mechanical, RF / EMC) and **TEST** (Bench, SDR, Computer).
 
 | I want to… | Do this |
 |---|---|

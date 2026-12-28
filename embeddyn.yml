@@ -201,6 +201,16 @@
           "tools"
         ],
         "submodule": true
+      },
+      {
+        "name": "system_monitor",
+        "path": "externals/system_monitor",
+        "url": "https://github.com/xsession/system_monitor.git",
+        "revision": "HEAD",
+        "groups": [
+          "tools"
+        ],
+        "submodule": true
       }
     ],
     "system": {

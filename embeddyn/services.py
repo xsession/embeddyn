@@ -95,6 +95,8 @@ CATALOG: tuple[Service, ...] = (
     Service("solidcraft", "SolidCraft", "the Mechanical workspace: CAD and the flow solver",
             {"SOLIDCRAFT_APP": "bin/solidcraft{exe}", "SOLIDCRAFT_CLI": "bin/solidcraft-cli{exe}",
              "SOLIDCRAFT_CFD_SOLVE": "bin/cfd-solve{exe}"}, recommended=False),
+    Service("system-monitor", "System Monitor", "the Computer workspace: sensors, health and tests of this computer",
+            {"SYSTEM_MONITOR_BIN": "bin/system-monitor{exe}"}),
     Service("fpga-tools", "OSS CAD Suite", "Yosys, nextpnr and the FPGA build flow (about 1.5 GB unpacked)",
             {"OSS_CAD_SUITE_ROOT": "."}, ("bin",), recommended=False, windows_path=("lib",)),
 )

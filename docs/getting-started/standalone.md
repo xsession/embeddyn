@@ -94,6 +94,7 @@ embeddyn services env                        # the variables, to use the tools f
 | `openocd-studio`, `openfpgaloader` | the Debug probe and FPGA loader workspaces (openFPGALoader itself included) | yes |
 | `ngspice` | ngspice 47 for the analog parts (Windows; on Linux: `sudo apt install libngspice0`) | yes |
 | `solidcraft` | the Mechanical workspace (CAD and the flow solver) | no |
+| `system-monitor` | the Computer workspace (sensors, health and tests of this computer) | yes |
 | `fpga-tools` | the YosysHQ OSS CAD Suite: Yosys, nextpnr (about 1.5 GB unpacked) | no |
 
 The tools go into `services/<tool>` of the data folder (`~/.local/share/embeddyn/services`,

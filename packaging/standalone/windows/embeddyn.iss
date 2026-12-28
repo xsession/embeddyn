@@ -72,6 +72,7 @@ Name: "tools\openfpgaloader"; Description: "openFPGALoader and its Control Cente
 Name: "tools\ngspice"; Description: "ngspice 47: the circuit simulator behind the analog parts"; Types: full custom
 Name: "tools\pyontrust"; Description: "Test bench: the Bench workspace, measures real boards"; Types: custom; Flags: dontinheritcheck
 Name: "tools\solidcraft"; Description: "SolidCraft: the Mechanical workspace: CAD and the flow solver"; Types: custom; Flags: dontinheritcheck
+Name: "tools\system_monitor"; Description: "System Monitor: the Computer workspace: sensors, health and tests of this computer"; Types: full custom
 Name: "tools\fpga_tools"; Description: "OSS CAD Suite: Yosys, nextpnr and the FPGA build flow (about 1.5 GB unpacked)"; Types: custom; Flags: dontinheritcheck
 
 [Tasks]
@@ -121,6 +122,7 @@ begin
   if WizardIsComponentSelected('tools\ngspice') then Result := Result + ' ngspice';
   if WizardIsComponentSelected('tools\pyontrust') then Result := Result + ' pyontrust';
   if WizardIsComponentSelected('tools\solidcraft') then Result := Result + ' solidcraft';
+  if WizardIsComponentSelected('tools\system_monitor') then Result := Result + ' system-monitor';
   if WizardIsComponentSelected('tools\fpga_tools') then Result := Result + ' fpga-tools';
   Result := Trim(Result);
 end;

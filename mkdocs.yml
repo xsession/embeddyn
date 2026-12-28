@@ -164,6 +164,7 @@ nav:
       - Design the product's parts:
           - HDL: lab/hdl.md
           - Mechanical: lab/mechanical.md
+          - Quieter fan: lab/fan.md
           - States: lab/states.md
           - UI: lab/uidesign.md
       - Design the behaviour:
@@ -175,6 +176,7 @@ nav:
           - FPGA loader: lab/loader.md
           - Bench: lab/bench.md
           - SDR: lab/sdr.md
+          - This computer: lab/computer.md
       - AI assistant: lab/assistant.md
       - Settings: lab/settings.md
   - Machines:

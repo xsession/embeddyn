@@ -20,7 +20,7 @@ embeddyn runs each part of a product in the simulator that suits it and keeps th
 
 On top of a run it **measures**, **tunes** (Nelder–Mead, CMA-ES), computes **yield and sensitivity** under component
 tolerances, **estimates** parameters from bench recordings, **verifies** the model and **injects faults** that the
-real firmware sees. The **Lab** is the same thing in the browser: twenty-two tabs from schematic and instruments to pins,
+real firmware sees. The **Lab** is the same thing in the browser: twenty-four tabs from schematic and instruments to pins,
 FPGA, harness, CAD, state machines, RF design, debug probes and a bench for the real board.
 
 ![One project file, every domain in step, one run to analyse](docs/diagrams/overview.drawio.svg)
@@ -93,6 +93,7 @@ shown by a tab of the Lab. None is required; a tab says what it is missing.
 | chsm | States | hierarchical state machines, code in ten languages |
 | openocd | Debug probe | flashing and debugging real chips |
 | pyontrust | Bench | measuring the real board beside the emulated one |
+| system_monitor | Computer | temperatures, load, disk space, health and stability tests of the computer the simulations run on |
 | renode | Emulation | the emulator itself, with embeddyn's extra cores and peripherals |
 
 ```bash

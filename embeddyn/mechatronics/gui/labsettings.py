@@ -84,6 +84,8 @@ FIELDS: list[dict[str, Any]] = [
     {"key": "arm_gcc", "group": "Tools", "title": "Arm GCC (arm-none-eabi-gcc)", "kind": "file", "env": "ARM_GCC",
      "default": _which("arm-none-eabi-gcc")},
     {"key": "node", "group": "Tools", "title": "Node.js", "kind": "file", "env": "EMBEDDYN_NODE", "default": _which("node")},
+    {"key": "system_monitor", "group": "Tools", "title": "System Monitor", "kind": "file", "env": "SYSTEM_MONITOR_BIN", "default": _default("gui.computer", "program"),
+     "hint": "the Computer workspace; empty: the Lab builds it"},
     {"key": "ngspice_home", "group": "Tools", "title": "ngspice folder", "kind": "folder", "env": "NGSPICE_HOME", "default": ""},
     {"key": "webots_home", "group": "Tools", "title": "Webots folder", "kind": "folder", "env": "WEBOTS_HOME", "default": ""},
 ]

@@ -49,6 +49,7 @@ flowchart TB
 | [SolidCraft](solidcraft.md) | `externals/solidcraft` | Mechanical | parametric 3-D CAD; exports to MuJoCo, Webots, FEM | Rust |
 | [SolidCraft Multiphysics](solidcraft-multiphysics.md) | (same) | Mechanical | airflow, heat, natural convection, dust, acoustics, vibration modes, optics, X-ray scintillators, ionic wind and more in the design | Rust + `cfd-solve` |
 | [Universal UI Designer](ui-designer.md) | `externals/astro_ui_designer` | UI | operator panels and display screens (web, Qt, Python, LVGL) | Node 22+ |
+| [System Monitor](../lab/computer.md) | `externals/system_monitor` | Computer | sensors, health, drivers and stability tests of the computer itself | Rust, to build it |
 | [CHSM](chsm.md) | `externals/chsm` | States | hierarchical state machines: drawing and linear view, checks, simulation, code in ten languages, live view, cortex-debug | Python |
 | [OpenOCD](openocd.md) | `externals/openocd` (with its own submodules) | Debug probe; Emulation for debug launches | hardware debug and programming, TI C2000/MSPM0, Microchip PICkit/ICD, dsPIC30F, AVR8; OpenOCD Studio GUI | C, TypeScript GUI |
 | [Test bench](pyontrust.md) | `externals/pyontrust` | Bench | measuring real boards: power, oscilloscope, CAN, cameras; test profiles with limits; results beside the emulated runs | Python (Flask) |
