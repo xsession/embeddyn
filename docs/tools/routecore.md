@@ -32,6 +32,12 @@ revisions and manufacturing exports. A project is one SQLite file, `<name>.route
 
 The server binds to loopback only, has no telemetry, accounts or cloud API, and no runtime package dependencies.
 
+A harness can be laid into the product, and its cables ordered by their drawing:
+
+![Product fit: the conductors as cables in space](../images/lab/harness-fit.png)
+
+![The Cable Creator: cores, shields and jacket of a cable](../images/lab/harness-cable-creator.png)
+
 ## Running it
 
 RouteCore needs Node 22.5 or newer (it uses Node's built-in SQLite). Its compiled files are in the repository, so

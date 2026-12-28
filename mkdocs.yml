@@ -295,6 +295,8 @@ nav:
               - "First session (command line)": services/openocd/usage-first-session.md
               - "Support matrix": services/openocd/reference-support-matrix.md
               - "Debugging in VS Code": services/openocd/usage-vscode-cortex-debug-openocd-mcus.md
+              - "dsPIC in VS Code": services/openocd/usage-vscode-dspic-cortex-debug-tools.md
+              - "F28M35x, both cores in VS Code": services/openocd/usage-vscode-f28m35x-dual-core.md
               - "Example configurations": services/openocd/examples-overview.md
       - "FPGA":
           - "OpenHDL Designer":
@@ -324,6 +326,13 @@ nav:
               - "Install and command line": services/solidcraft/book-src-guide-getting-started.md
               - "Tour of the window": services/solidcraft/book-src-guide-ui-tour.md
               - "Sketching": services/solidcraft/book-src-guide-sketching.md
+              - "Features": services/solidcraft/book-src-guide-features.md
+              - "Parameters": services/solidcraft/book-src-guide-parameters.md
+              - "Assemblies and joints": services/solidcraft/book-src-guide-assemblies.md
+              - "Sheet metal": services/solidcraft/book-src-guide-sheet-metal.md
+              - "Plastic parts": services/solidcraft/book-src-guide-plastic.md
+              - "Files, import and export": services/solidcraft/book-src-guide-files.md
+              - "Keys": services/solidcraft/book-src-guide-shortcuts.md
               - "Multiphysics: getting started": services/solidcraft/multiphysics-site-docs-getting-started.md
               - "Multiphysics: a board in a duct": services/solidcraft/multiphysics-site-docs-tutorials-board-in-duct.md
               - "Multiphysics: troubleshooting": services/solidcraft/multiphysics-site-docs-troubleshooting.md
@@ -343,6 +352,10 @@ nav:
               - "A tour of the screen": services/astro_ui_designer/tutorials-screen-tour.md
               - "Import a project": services/astro_ui_designer/tutorials-import-project.md
               - "Export and simulate": services/astro_ui_designer/tutorials-export-and-simulate.md
+              - "Video: build a screen from zero": services/astro_ui_designer/tutorials-zero-to-hero-build-from-zero.md
+              - "Video: rework an existing GUI": services/astro_ui_designer/tutorials-zero-to-hero-rework-existing-gui.md
+              - "Edit a tkinter program live": services/astro_ui_designer/tutorials-tkinter-live-editing.md
+              - "Simulation": services/astro_ui_designer/how-to-simulation.md
               - "Files": services/astro_ui_designer/reference-files-and-exports.md
               - "Troubleshooting": services/astro_ui_designer/how-to-troubleshooting.md
           - "Test bench (pyontrust)":
@@ -355,6 +368,24 @@ nav:
               - "Reference": services/pyontrust/reference.md
               - "Troubleshooting": services/pyontrust/troubleshooting.md
               - "Analog Discovery 3 wiring": services/pyontrust/hardware-ad3-wiring-guide.md
+              - "SDR with a HackRF": services/pyontrust/modules-sdr-hackrf.md
+      - "The computer itself":
+          - "System Monitor":
+              - "In embeddyn": tools/system-monitor.md
+              - "Overview": services/system_monitor/index.md
+              - "Install": services/system_monitor/install.md
+              - "Tutorial": services/system_monitor/tutorial-index.md
+              - "1. First look": services/system_monitor/tutorial-first-look.md
+              - "2. Watch and record": services/system_monitor/tutorial-watch.md
+              - "3. Test the PC": services/system_monitor/tutorial-test.md
+              - "4. Find problems": services/system_monitor/tutorial-problems.md
+              - "5. Get told": services/system_monitor/tutorial-alerts.md
+              - "6. Watch the network": services/system_monitor/tutorial-network.md
+              - "Sensors": services/system_monitor/sensors.md
+              - "Disks": services/system_monitor/disks.md
+              - "Health": services/system_monitor/health.md
+              - "Command line": services/system_monitor/cli.md
+              - "Settings": services/system_monitor/settings.md
       - "The emulator":
           - "Renode (embeddyn fork)":
               - "FPGA emulator in embeddyn": tools/fpga-emulator.md

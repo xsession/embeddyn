@@ -65,6 +65,49 @@ Comma, semicolon or tab, and decimal commas, are understood.
 In the dialog of **To Runs…**: one row per measured column with **Signal of the project**, **Factor** and
 **Unit**, and the time of the measurement at which the run starts.
 
+## A run, with pictures
+
+The HIL Dashboard while a profile runs with the simulated meter: the current with its steps, the events, and each
+limit with its verdict.
+
+![A sleep-current test from start to verdict](../images/lab/bench-run.gif)
+
+![The finished run with its limits](../images/lab-bench.png)
+
+A verdict is honest about the measurement: the same simulated profile can pass and fail in turn when its mean lies
+close to the limit. Set limits with room for the noise of the meter.
+
+**To Runs…** asks which signal of the project each column stands for:
+
+![The dialog that turns a measurement into a run of the project](../images/lab/bench-to-runs.png)
+
+### The bench's other pages
+
+| Group | Pages |
+|---|---|
+| **Operate** | Diagnostics, HIL Dashboard, Lab Bench, CAN Bus, Thermal, Microscopy, 3D Scan, Spectroscopy, Waveforms, SDR |
+| **Analyse & design** | CSV Plotter, FlowLab, Interfaces |
+| **Manage** | Artifacts (the files of every run), Configuration |
+
+**CSV Plotter** loads a capture, lets you pick signals, put them on several plots, and measure a stretch of them:
+
+![The CSV plotter](../images/lab/bench-csv-plotter.png)
+
+**FlowLab** builds a test from blocks: instruments, maths, limits, files. The diagram runs here, or becomes a
+Python program with **Export .py**:
+
+![A diagram in FlowLab](../images/lab/bench-flowlab.png)
+
+**CAN Bus** shows frames as they come or one row for each ID, decodes CANopen, sends frames, and helps to find out
+what an unknown frame means (**Reverse engineering**):
+
+![The CAN page before a bus is started](../images/lab/bench-can-bus.png)
+
+**Interfaces** reads and writes the registers of a device over CANopen, UART, RS-485, TCP, I²C or SPI from a
+description file. *Demo mode* makes up the answers, so you can try it without a device:
+
+![The interface page in demo mode](../images/lab/bench-interfaces.png)
+
 ## How it connects to the rest
 
 - **To Runs.** A measurement in **Runs** is compared with an emulated run like any two runs: each signal overlaid,

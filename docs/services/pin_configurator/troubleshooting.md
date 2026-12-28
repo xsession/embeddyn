@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pin_configurator/docs/troubleshooting.md. Do not edit here. -->
 !!! info "This page belongs to Pin configurator"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/troubleshooting.md`](https://github.com/xsession/pin_configurator/blob/3cb972d2da2578aba93dc93b28f4d2d0329ab634/docs/troubleshooting.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/troubleshooting.md`](https://github.com/xsession/pin_configurator/blob/b3a09adbbf52fe6d66af148b157e9415203824de/docs/troubleshooting.md). To change it, change it there.
 
 
 The messages you can meet, what they mean and what to do. Messages from the page appear as a short note at the

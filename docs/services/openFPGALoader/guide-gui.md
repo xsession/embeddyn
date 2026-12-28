@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openFPGALoader/docs/guide/gui.md. Do not edit here. -->
 !!! info "This page belongs to openFPGALoader"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/gui.md`](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/guide/gui.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/gui.md`](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/guide/gui.md). To change it, change it there.
 
 
 The **Control Center** is a desktop application (Electron) that wraps the

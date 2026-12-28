@@ -17,7 +17,7 @@ Design an RF circuit and watch its S-parameters change as you tune it; then chec
 
 The other mode, **Antenna and EMC**:
 
-![The Antenna and EMC mode of the workspace](../images/rf-emc-cockpit.png)
+![The Antenna and EMC mode: the S11 of a measured antenna, its Smith chart and the verdict](../images/lab/rf-antenna.png)
 
 The workspace has three modes, chosen at the top left:
 
@@ -76,6 +76,20 @@ An example cannot be overwritten: **Save** asks for a name and an id and writes 
 
 A value with **⇄** beside it can become a variable with a slider. The shipped examples are a 1 GHz low-pass filter, a
 2.4 GHz low-noise amplifier, a 1 GHz power amplifier, a 2.4 GHz microstrip band-stop and a 2.4 GHz diode mixer.
+
+**Synthesis** makes a circuit from numbers. Here a Chebyshev low-pass filter: say the edge, the ripple and how much must
+be stopped at 2 GHz, press **Calculate**, then **Use as the design**.
+
+![Synthesis of a low-pass filter](../images/lab/rf-synthesis.png)
+
+**Yield** answers "how many of a thousand boards will pass?" with random parts and boards:
+
+![The yield of a design against its goals](../images/lab-rf-yield.png)
+
+**Radio system** looks at the whole chain, not at one circuit. The cascade budget follows signal and noise from stage to
+stage and gives the gain, the noise figure and the sensitivity:
+
+![The cascade budget of a receiver](../images/lab/rf-system.png)
 
 **Antenna and EMC mode**
 

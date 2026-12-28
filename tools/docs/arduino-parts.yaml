@@ -1,0 +1,103 @@
+name: arduino-parts
+step_seconds: 0.01
+duration_seconds: 1.0
+metadata:
+  gui:
+    nodes:
+    - id: p0
+      kind: scene
+      part: scene_part
+      label: arduino uno r3
+      icon: part
+      settings:
+        x: 0
+        z: 0
+        yaw: 0
+        component: arduino-uno-r3
+        scale: 1.0
+        unit: auto
+      ports:
+      - name: value
+        direction: in
+        unit: ''
+      - name: frame
+        direction: in
+        unit: ''
+    - id: p1
+      kind: scene
+      part: scene_part
+      label: servo sg90
+      icon: part
+      settings:
+        x: 0.09
+        z: 0.01
+        yaw: 0.4
+        component: servo-sg90
+        scale: 1.0
+        unit: auto
+      ports:
+      - name: value
+        direction: in
+        unit: ''
+      - name: frame
+        direction: in
+        unit: ''
+    - id: p2
+      kind: scene
+      part: scene_part
+      label: hc sr04
+      icon: part
+      settings:
+        x: -0.085
+        z: 0.01
+        yaw: 0
+        component: hc-sr04
+        scale: 1.0
+        unit: auto
+      ports:
+      - name: value
+        direction: in
+        unit: ''
+      - name: frame
+        direction: in
+        unit: ''
+    - id: p3
+      kind: scene
+      part: scene_part
+      label: neopixel ring 16
+      icon: part
+      settings:
+        x: 0.0
+        z: 0.085
+        yaw: 0
+        component: neopixel-ring-16
+        scale: 1.0
+        unit: auto
+      ports:
+      - name: value
+        direction: in
+        unit: ''
+      - name: frame
+        direction: in
+        unit: ''
+    - id: p4
+      kind: scene
+      part: scene_part
+      label: potentiometer 10k
+      icon: part
+      settings:
+        x: 0.08
+        z: 0.08
+        yaw: 0
+        component: potentiometer-10k
+        scale: 1.0
+        unit: auto
+      ports:
+      - name: value
+        direction: in
+        unit: ''
+      - name: frame
+        direction: in
+        unit: ''
+instances: {}
+signals: {}

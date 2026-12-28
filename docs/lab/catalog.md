@@ -44,6 +44,29 @@ Look up a component (a sensor, display, actuator, dev board, FPGA or microcontro
 | **Add to the 3-D view**, **Webots PROTO**, **Add the dev board** | for parts with a 3-D shape (the Arduino bench) |
 | **Open in OpenOCD Studio**, **Open in FPGA loader** | for programming targets: opens the chip in its tool |
 
+## Finding a part, with pictures
+
+The three lists work together with the search field. Here the kind `sensor`, the bus `i2c` and a word leave a
+handful of parts out of more than two thousand:
+
+![Searching the catalog and choosing a part](../images/lab/catalog-find.gif)
+
+The panel on the right belongs to the selected row:
+
+![An I2C temperature sensor with its 3-D shape and its data](../images/lab/catalog-sensor.png)
+
+- The **3-D shape** turns with the mouse. It is there for parts of the Arduino bench, with their real size
+  (`size_mm`).
+- **Tier** tells how much of the part is modelled. `lab_devboard` boots firmware in Renode. `driver_compatible`
+  has a model written against the part's real driver. `shape_only` is a body with pins for the 3-D view and has no
+  behaviour in a run. The [reference](../reference/lab.md#arduino-bench) counts them.
+- **Renode class** is the peripheral you name in a `.repl` platform file. An empty field means that no Renode
+  model stands behind the part.
+- **pins** is what the part offers to the [breadboard and the board editor](design.md).
+
+If the part you need is `shape_only`, press **Build a part from it…** and give it equations, or
+[write a model for Renode](../services/renode/new-peripheral-tutorial.md).
+
 ## How it connects to the rest
 
 - [Builder](builder.md) turns a component into a Lab part with equations.

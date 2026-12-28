@@ -50,6 +50,24 @@ Read what the sessions printed, find the first error, and let the Lab explain a 
 The explanation says so when it cannot know. A Cortex-M0, M0+ or M23 has no fault status registers. An address
 outside the chosen firmware means the wrong file is chosen.
 
+## Explaining a crash, with pictures
+
+![A list of lines from a session, with warnings and errors in colour](../images/lab-logs.png)
+
+You need no session for this. Press **Paste a report…** and paste what the firmware printed, even if it is only a
+few register values:
+
+![A report with three fault registers and two addresses](../images/lab/logs-paste.png)
+
+The explanation stands above the list:
+
+![The bus fault explained](../images/lab/logs-explain.png)
+
+Here it says that a read or write was refused, that the stacked program counter is the instruction that did it,
+and that the address belongs to a peripheral whose clock is off or that the chip does not have. It also says why
+the fault arrived as a hard fault. With the right file in **Firmware**, the function and the source line stand
+behind both addresses.
+
 ## How it connects to the rest
 
 - The sessions come from [Emulation](emulation.md); their numbers are plotted in the [Monitor](monitor.md).

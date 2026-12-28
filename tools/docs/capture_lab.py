@@ -6,19 +6,25 @@ Start the Lab first, then run this script against it:
     python tools/docs/capture_lab.py http://127.0.0.1:8710
 
 Needs Selenium and a headless Firefox with geckodriver (GECKODRIVER may point
-at it; the snap Firefox ships one at /snap/bin/geckodriver).
+at it; the snap Firefox ships one at /snap/bin/geckodriver). GECKODRIVER_URL
+uses a geckodriver that already runs (http://127.0.0.1:4444) instead: start it
+with --websocket-port 0 when several run at the same time.
 """
 from __future__ import annotations
 
 import os
 import shutil
 import sys
+import tempfile
 import time
+import urllib.request
+from contextlib import suppress
 from pathlib import Path
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.service import Service
+from selenium.webdriver.remote.file_detector import UselessFileDetector
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "images"
@@ -30,6 +36,16 @@ def browser() -> webdriver.Firefox:
     options.add_argument("-headless")
     options.add_argument("--width=1600")
     options.add_argument("--height=980")
+    if remote := os.environ.get("GECKODRIVER_URL"):
+        note = Path(tempfile.gettempdir()) / f"tour-session-{remote.rsplit(':', 1)[-1]}"
+        if note.exists():                             # one that a crash left open: a geckodriver has one session at a time
+            with suppress(OSError):
+                urllib.request.urlopen(urllib.request.Request(f"{remote}/session/{note.read_text()}", method="DELETE"), timeout=20).close()
+        driver = webdriver.Remote(remote, options=options)
+        note.write_text(driver.session_id)
+        driver.file_detector = UselessFileDetector()  # the files are on this computer: nothing to send
+        driver.set_window_size(1600, 980)
+        return driver
     driver_path = os.environ.get("GECKODRIVER") or shutil.which("geckodriver")
     service = Service(executable_path=driver_path) if driver_path else Service()
     driver = webdriver.Firefox(options=options, service=service)

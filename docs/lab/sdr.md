@@ -39,6 +39,21 @@ This tab is a frame around two pages of the test bench, [pyontrust](../tools/pyo
 Levels are in dBFS, relative to the full scale of the HackRF's converter. They are not dBm: a HackRF is not a
 calibrated receiver.
 
+## Receiving, with pictures
+
+The picture of the page, with the simulated band:
+
+![Spectrum, waterfall and levels of the simulated band](../images/lab-sdr.png)
+
+![The receiver runs: spectrum with peak hold, waterfall below](../images/lab/sdr-receive.gif)
+
+A click in the spectrum moves the receiver to that frequency; the table of peaks does the same.
+
+In **FlowLab** a reception is a diagram of blocks: a source, filters, a demodulator, a level with a limit. That is
+how "the board transmits at least this strong" becomes a test:
+
+![The radio blocks in FlowLab](../images/lab/sdr-flowlab.png)
+
 ## Read more
 
 - [pyontrust](../tools/pyontrust.md), the test bench and its pages.

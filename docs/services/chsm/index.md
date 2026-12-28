@@ -5,7 +5,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/chsm/README.md. Do not edit here. -->
 !!! info "This page belongs to CHSM state machines"
-    It is the tool's own documentation, shown here as it is in its repository: [`README.md`](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/README.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`README.md`](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/README.md). To change it, change it there.
 
 
 :warning: **Experimental code, expect breaking changes.**
@@ -45,10 +45,10 @@ CRF features:
 | [The editor](editor.md) | every part of the screen, the tabs and the keys |
 | [Reference](reference.md) | labels, the drawing file, command line, languages, jobs, HTTP API, live lines |
 | [Troubleshooting](troubleshooting.md) | the messages and their fixes |
-| [Template tutorial](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/docs/tutorial/index.md) | write a code template of your own |
+| [Template tutorial](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/tutorial/index.md) | write a code template of your own |
 | [Debug sessions in VS Code](vscode-debug-overview.md) | the machine beside the code with cortex-debug |
 
-Licence: MIT, see [LICENSE](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/LICENSE).
+Licence: MIT, see [LICENSE](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/LICENSE).
 
 ## Usage
 

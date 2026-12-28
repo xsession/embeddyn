@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openocd/examples/README.md. Do not edit here. -->
 !!! info "This page belongs to OpenOCD and debug extensions"
-    It is the tool's own documentation, shown here as it is in its repository: [`examples/README.md`](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/examples/README.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`examples/README.md`](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/examples/README.md). To change it, change it there.
 
 
 This folder contains small example config files that show how to start OpenOCD

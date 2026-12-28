@@ -22,6 +22,22 @@ what holds them up.
 
 ![What each machine does over the time of a run](../images/lab-hall-hours.png)
 
+## The answers, with pictures
+
+**Hour by hour**, played: the squares on the floor are the machines, in the colour of what they do.
+
+![One run of the hall, played](../images/lab/hall-play.gif)
+
+**Machines** says what each group did with its time. Look for the row with the most blue: that one holds the hall
+up. A row that is mostly orange loses its time with setting up; one that is yellow has no place to put its finished lot.
+
+![The time of each group of machines](../images/lab/hall-machines.png)
+
+**What if** repeats the whole estimate with one thing changed. In the example, one more 3-axis mill brings the
+orders forward by 0.7 days, while one more washing machine changes nothing:
+
+![One change at a time, and what it brings](../images/lab/hall-what-if.png)
+
 ## Why the hall takes longer than the sum
 
 A planner adds up the times of the programs. The first tab shows how the answer grows from there:

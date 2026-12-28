@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/astro_ui_designer/docs/tutorials/first_design.md. Do not edit here. -->
 !!! info "This page belongs to Universal UI Designer"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/tutorials/first_design.md`](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/tutorials/first_design.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/tutorials/first_design.md`](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/tutorials/first_design.md). To change it, change it there.
 
 
 This walkthrough uses the sample project and changes a heading without touching source files.

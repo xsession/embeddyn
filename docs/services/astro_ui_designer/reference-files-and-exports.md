@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/astro_ui_designer/docs/reference/files_and_exports.md. Do not edit here. -->
 !!! info "This page belongs to Universal UI Designer"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference/files_and_exports.md`](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/files_and_exports.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference/files_and_exports.md`](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/files_and_exports.md). To change it, change it there.
 
 
 This page answers three questions in one place: which files the designer reads and writes, what it can produce from a design, and how the local host is started and configured. Each table names its source of truth.
@@ -18,26 +18,26 @@ The designer has three operations that are easy to confuse. Choose by what you s
 | An existing source project | A visual change in *that* source | **Sync → Import Existing Project…**, edit, then review the patch | A reviewed patch written into your own files. |
 
 !!! note
-    Export and Generate create new files. Only the third way edits your source, and only for the edits that the backend supports. See [Source and round-trip editing](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/theory/source_round_trip.md).
+    Export and Generate create new files. Only the third way edits your source, and only for the edits that the backend supports. See [Source and round-trip editing](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/theory/source_round_trip.md).
 
 ## Export menu
 
-Source of truth: the `export` menu in `standalone/js/app.js` and [Commands and shortcuts](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/commands_and_hotkeys_generated.md).
+Source of truth: the `export` menu in `standalone/js/app.js` and [Commands and shortcuts](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/commands_and_hotkeys_generated.md).
 
 | Menu entry | Shortcut | Produces |
 |---|---|---|
 | **Export Astro ZIP** | `Ctrl+Shift+E` | An Astro project. An example of the output is in `examples/generated-astro/`. |
-| **Export Next.js + Tailwind ZIP** | — | A Next.js App Router project styled with Tailwind CSS. See [Next.js export](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/features/nextjs_tailwind_export.md). |
+| **Export Next.js + Tailwind ZIP** | — | A Next.js App Router project styled with Tailwind CSS. See [Next.js export](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/features/nextjs_tailwind_export.md). |
 | **Export Next.js (plain CSS) ZIP** | — | The same Next.js project with plain CSS. |
-| **Export with a Trained Plugin…** | — | The current page in a framework you taught the designer. See [Train a framework](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/how_to/train_framework.md). |
-| **Export Prototype (HTML)** | `Ctrl+Alt+P` | One self-contained HTML file with every page, its interactions, state and images. It opens offline in any browser. See [Shareable prototype](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/how_to/share_prototype.md). |
+| **Export with a Trained Plugin…** | — | The current page in a framework you taught the designer. See [Train a framework](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/how_to/train_framework.md). |
+| **Export Prototype (HTML)** | `Ctrl+Alt+P` | One self-contained HTML file with every page, its interactions, state and images. It opens offline in any browser. See [Shareable prototype](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/how_to/share_prototype.md). |
 | **Code Component Mapping…** | — | No file: it sets which of your own React components the Next.js export renders. |
 
 ## Generate for another framework
 
 Open **Sync → Round-trip Studio** and choose the **Convert** tab. Pick a backend and press **Generate**. The studio checks the generated files before you download them; **Verify import** reads them back as a test without replacing your project.
 
-Source of truth: [Round-trip backend matrix](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/roundtrip_backends_generated.md) and `standalone/js/roundtrip-builtins.js`.
+Source of truth: [Round-trip backend matrix](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/roundtrip_backends_generated.md) and `standalone/js/roundtrip-builtins.js`.
 
 | Family | Backend | Reads (import) | Generate | Typical generated entry file |
 |---|---|---|---|---|
@@ -62,7 +62,7 @@ The LVGL generator writes LVGL 9 C. `ui.c` contains a `build_ui` function, and `
 
 ## Design interchange
 
-The **Interchange** workbench in the bottom dock exchanges designs with other design tools. Source of truth: [Multi-platform import / export](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/features/platform_interchange.md).
+The **Interchange** workbench in the bottom dock exchanges designs with other design tools. Source of truth: [Multi-platform import / export](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/features/platform_interchange.md).
 
 | Format | Import | Export |
 |---|:---:|:---:|
@@ -82,7 +82,7 @@ Sample files for these formats are in `examples/interchange/` and `examples/astr
 
 | File | What it is |
 |---|---|
-| `*.astro-ui.json` | The design project: pages, components, assets, variables and settings. **File → Save Project** writes it. See [Project model](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/project_model.md). |
+| `*.astro-ui.json` | The design project: pages, components, assets, variables and settings. **File → Save Project** writes it. See [Project model](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/project_model.md). |
 | `designer-project.json` | The same project model inside an exported project (see `examples/generated-astro/`). The MCP server also reads it. |
 | `designer-source-map.json` | In an exported Astro project: which design node produced which source location. |
 | Your source files | Changed only by a patch you reviewed, or by an automatic write-back you switched on. |
@@ -99,7 +99,7 @@ Source of truth: `scripts/start_designer.mjs`, `launch-designer.mjs`, `start_ele
 | `./start_designer.sh --help` | The list of starter options. |
 | `npm start` | The local host and a browser window, without the starter script. |
 | `./start_electron.sh` (Windows: `start_electron.bat`) | The desktop app. Installs the dependencies on the first start. Options: `--install`, `--smoke-test`, `--no-sandbox`, `--help`. |
-| `npm run mcp` | The MCP server for agents, on standard input and output. Set `ASTRO_UI_PROJECT_ROOT` to the project folder. See [MCP tools](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/mcp_tools_generated.md). |
+| `npm run mcp` | The MCP server for agents, on standard input and output. Set `ASTRO_UI_PROJECT_ROOT` to the project folder. See [MCP tools](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/mcp_tools_generated.md). |
 
 The browser host listens on `http://127.0.0.1:8766`. The desktop app starts its own host on port `18766`. Both print a link that carries this start's access token.
 
@@ -116,7 +116,7 @@ The browser host listens on `http://127.0.0.1:8766`. The desktop app starts its 
 | `ASTRO_UI_DESIGNER_TRUST_LOCAL_CLIENTS` | unset | `1` serves the page to any local client without the launch link. For development machines only. |
 | `ASTRO_UI_PROJECT_ROOT` | — | The project folder for the MCP server. |
 
-The [security model](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/operations/security.md) explains why each of these exists.
+The [security model](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/operations/security.md) explains why each of these exists.
 
 !!! note "The old name"
     The designer was called *Astro UI Designer* before. The `ASTRO_UI_DESIGNER_*` variables, the `astroUIDesigner.*` command IDs of the VS Code extension and the `.astro-ui.json` file extension keep the old name.
@@ -133,4 +133,4 @@ The page talks to its host through `/api/*` on the same port. Every call needs t
 | Round-trip | `/api/roundtrip/` | Source graph, patch planning and history. |
 | Agent | `/api/agent/` | The design agent's models, context and chat. |
 
-The client functions and their endpoints are listed in [Workspace API](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/workspace_api_generated.md).
+The client functions and their endpoints are listed in [Workspace API](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/workspace_api_generated.md).

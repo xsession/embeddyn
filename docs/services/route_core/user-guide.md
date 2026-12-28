@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/route_core/docs/USER_GUIDE.md. Do not edit here. -->
 !!! info "This page belongs to RouteCore harness studio"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/USER_GUIDE.md`](https://github.com/xsession/route_core/blob/44a17403661b08b492dd7e6fc1776cf1dd30f2a8/docs/USER_GUIDE.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/USER_GUIDE.md`](https://github.com/xsession/route_core/blob/4ac0f8ff4001c84e53c0a3c8edd5204bb6e1cae9/docs/USER_GUIDE.md). To change it, change it there.
 
 
 RouteCore Offline Studio is an editor for wiring harnesses. You draw connectors and devices, join their pins with
@@ -69,7 +69,7 @@ Runtime network policy: loopback only; no cloud services or remote assets.
 
 `run.sh` (Linux, macOS) and `run.cmd` (Windows) check the Node version and start the studio with `--open`. They
 keep settings and libraries in a `data` folder beside the launcher, so a copied folder is a portable installation.
-Extra options are passed on: `./run.sh --port 4173`. See [START_HERE.md](https://github.com/xsession/route_core/blob/44a17403661b08b492dd7e6fc1776cf1dd30f2a8/START_HERE.md).
+Extra options are passed on: `./run.sh --port 4173`. See [START_HERE.md](https://github.com/xsession/route_core/blob/4ac0f8ff4001c84e53c0a3c8edd5204bb6e1cae9/START_HERE.md).
 
 ### Where your data is
 
@@ -148,6 +148,8 @@ service is used.
 
 ### The drawing
 
+![The layout sheet of the demonstration harness](assets/docs-images-layout.png)
+
 Above the drawing are the sheet tabs. Each sheet is a **Layout** or a **Schematic**. **＋** adds a sheet to a
 plan. When the model has at least one wire, two more tabs appear:
 
@@ -173,6 +175,12 @@ The tools are in the rail at the left of the drawing:
 
 Mouse: drag with the middle button to move the drawing, turn the wheel to zoom. The right button opens a menu for
 what is under it: a component, a pin, a wire, a label, several selected parts, or the empty sheet.
+
+![Product fit: the conductors as cables in space](assets/docs-images-product-fit.png)
+
+![The Cable Creator](assets/docs-images-cable-creator.png)
+
+![The Assembly Builder](assets/docs-images-assembly.png)
 
 ### Right dock
 
@@ -292,7 +300,7 @@ npm test
 
 ## 7. Licence
 
-MIT. See [LICENSE](https://github.com/xsession/route_core/blob/44a17403661b08b492dd7e6fc1776cf1dd30f2a8/LICENSE).
+MIT. See [LICENSE](https://github.com/xsession/route_core/blob/4ac0f8ff4001c84e53c0a3c8edd5204bb6e1cae9/LICENSE).
 
 ## Inside embeddyn
 

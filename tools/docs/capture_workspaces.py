@@ -87,6 +87,7 @@ def display_glass(driver):
     time.sleep(1)
     driver.execute_script("document.getElementById('btn-run').click()")
     wait(driver, "return /frame [1-9]/.test(document.body.innerText)", timeout=120, what="a frame on the display")
+    wait(driver, "return parseFloat((/t = ([0-9.]+) s/.exec(document.body.innerText) || [])[1]) > 2.6", timeout=240, what="the drawing")
     time.sleep(3)
 
 
@@ -156,6 +157,9 @@ def project_shot(driver, url: str, project: str, view: str, run: bool) -> None:
         driver.execute_script("document.getElementById('btn-run').click()")
         wait(driver, "return ['done','stopped','error'].some(s => document.getElementById('sim-status').textContent.includes(s))",
              timeout=600, what="the run to finish")
+        ended = driver.execute_script("return document.getElementById('sim-status').textContent")
+        if "done" not in ended:                        # a Lab has one run at a time: another browser's run stops this one
+            raise RuntimeError(f"{project}: the run ended as {ended!r}, no picture taken")
         time.sleep(1.5)
     if view != "schematic":
         driver.execute_script(f"document.querySelector('#view-tabs button[data-view=\"{view}\"]').click()")

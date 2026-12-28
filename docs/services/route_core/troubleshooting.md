@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/route_core/docs/TROUBLESHOOTING.md. Do not edit here. -->
 !!! info "This page belongs to RouteCore harness studio"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/TROUBLESHOOTING.md`](https://github.com/xsession/route_core/blob/44a17403661b08b492dd7e6fc1776cf1dd30f2a8/docs/TROUBLESHOOTING.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/TROUBLESHOOTING.md`](https://github.com/xsession/route_core/blob/4ac0f8ff4001c84e53c0a3c8edd5204bb6e1cae9/docs/TROUBLESHOOTING.md). To change it, change it there.
 
 
 Each entry gives the message as the program prints or shows it, why it comes, and what to do. Messages of the
@@ -73,7 +73,7 @@ server and the command line appear in the terminal.
 | `This is not a KiCad netlist: no (export …) form.` | the file is not a KiCad `.net` netlist | Export the netlist from KiCad again, in KiCad's own format. |
 | `This is not a WireViz file: no "connectors" section.` | the YAML has no `connectors:` | Check the file; choose the right format in step 1. |
 | `YAML: tabs are not allowed for indentation` and other `YAML: …` | the WireViz reader knows a subset of YAML: no tabs, anchors, tags or several documents | Indent with spaces and write the file without those features. |
-| `The netlist needs a "components" list.` or `The file has no components.` | the JSON netlist is empty or has another shape | See the example in the [README](https://github.com/xsession/route_core/blob/44a17403661b08b492dd7e6fc1776cf1dd30f2a8/README.md#import-a-netlist). |
+| `The netlist needs a "components" list.` or `The file has no components.` | the JSON netlist is empty or has another shape | See the example in the [README](https://github.com/xsession/route_core/blob/4ac0f8ff4001c84e53c0a3c8edd5204bb6e1cae9/README.md#import-a-netlist). |
 | `Unsupported import format: …` | the format name is not one of `csv`, `kicad`, `wireviz`, `netlist` | Use one of the four; `node scripts/routecore.mjs imports` lists them. |
 
 A file that cannot be read changes nothing in the project. Wires that name a missing pin are skipped and listed

@@ -51,6 +51,43 @@ The Lab adds two sources to the editor's **Live** tab:
 | Run of this Lab: serial text | the program writes a line such as `@oven off TOAST toasting` for each event. C from CHSM does so with `-DOVEN_TRACE` |
 | Run of this Lab: state variable in memory | only the name of the variable. Nothing changes in the program |
 
+## Drawing, simulation and code, with pictures
+
+The editor shows the machine twice: as a **Drawing** and as a **Linear** chart, a list with the transitions as
+lines at the side. **Both** shows them together, and a selection in one is marked in the other.
+
+![The toaster oven: the drawing, the linear chart and the variables](../images/lab/states-edit.png)
+
+### Simulate
+
+Press **Start** on the tab **Simulate**. The active states are orange, and only the transitions that can be taken
+now stand out. Click such a transition, or an event under **Send an event**.
+
+![Toast, open the door, close it, bake, stop](../images/lab/states-simulate.gif)
+
+- **Variables** shows the values the functions have written.
+- **What happened** lists each event, the functions that ran and the state reached, in the order of the generated
+  code.
+- The **heat** colours show how long each state was active; *Recent* forgets, *Average* does not.
+- **Keep as a test** stores the sequence. It runs again after every change, and the tab says which ones fail.
+
+### Code
+
+![The oven as plain C](../images/lab/states-code.png)
+
+**Simple** needs no library: you call `oven_dispatch()` with a signal. **CRF-based** makes an active object with
+an event queue. **Write the files** puts them into the folder named beside the button.
+
+### Follow the run
+
+Here the same drawing follows the firmware on the emulated STM32L476. The states and transitions come from the
+trace lines on its serial port:
+
+![The oven firmware runs; the drawing shows its state, times and transitions](../images/lab-states.png)
+
+The table gives the share of time, the visits and the mean stay of each state. **Transitions** counts each way
+through the machine: one that stays at zero was never tested.
+
 ## How it connects to the rest
 
 - **As a part.** **Add to the schematic** saves the drawing and places it in [Design](design.md) as a part that

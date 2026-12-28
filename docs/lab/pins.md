@@ -59,6 +59,85 @@ For a whole example, from an empty pin plan to a debug session, follow
 In the configurator, a violet dot marks what is for Zephyr only. Everything without a dot also serves bare-metal,
 Arduino and vendor projects.
 
+## Assigning a pin, with pictures
+
+![Switching I2C 1 and SPI 1 on and giving their signals to pins](../images/lab/pins-assign.gif)
+
+1. Choose the chip and package under **Board**.
+2. Switch the peripheral on in the list on the left (here **I2C 1** and **SPI 1**). While it is off, its functions
+   carry a red `OFF` mark at the pins.
+3. Click one of its signal buttons, for example **SCL**. The pads that can carry the signal light up on the
+   package.
+4. Click one of these pads. Its **Alternate function** list opens on the right; choose the function. Below it are
+   the pin's name, pull-up, pull-down, open drain and input enable.
+5. **Used Pins** at the top counts what is assigned; **+** opens it as a table you can sort and export. The badge
+   beside the chip's name says **NO CONFLICTS**, or how many there are.
+
+![Three pins assigned on an STM32L476](../images/lab-pins.png)
+
+## The pages of the configurator
+
+| Page | What you do there |
+|---|---|
+| **Pins** | the package, its pads and their functions, as above |
+| **Peripherals** | the settings of each peripheral instance: baud rate, addresses, timing |
+| **Clock** | the clock tree, from the oscillators to the bus clocks |
+| **System** | watchdog, configuration bits and memory layout of an imported project (STM32 `.ioc`, MPLAB X, CCS) |
+| **Interrupts** | the sources that are on, their priorities and what they may delay |
+| **Modules** | Zephyr's modules and their Kconfig options, from LVGL to MCUboot |
+| **Board** | the board around the chip: displays, sensors, inputs and memories wired to its pins |
+| **Protocols** | Bluetooth, USB and serial interfaces, put together from templates |
+| **CANopen** | the object dictionary with its PDOs; EDS, DCF and XDD files in and out |
+| **NeoPixel** | patterns for LED strips and matrices |
+| **FPGA pins**, **FPGA bring-up** | the pin plan of an FPGA, and its first steps on a new board |
+| **Arduino** | boards and sketches of the Arduino world |
+| **Packages**, **Sensors** | read a chip's or a sensor's datasheet (PDF) into package data or a register map |
+| **Catalog** | the boards, chips, sensors and displays that Zephyr knows |
+
+### Clock
+
+Click a node to change it. Frequencies follow downstream, and a value above the chip's limit is marked.
+
+![The clock tree of the STM32L476](../images/lab/pins-clock.png)
+
+### Board
+
+A part from the left is placed and wired to free pins that fit. Drag from one pin to another to wire by hand.
+**Generate embeddyn board** makes a board of the Lab from it; from then on both stay the same.
+
+![The board builder around an STM32L476](../images/lab/pins-board.png)
+
+### CANopen
+
+The dictionary is checked while you edit. **Download bundle** gives the EDS file and starter code.
+
+![The CANopen object dictionary editor](../images/lab/pins-canopen.png)
+
+### Modules
+
+Options you change here come out as `prj.conf` lines. With **Full overlay** ticked, the result opens on `full_overlay.conf` instead.
+
+![The LVGL options of the module configurator](../images/lab/pins-modules.png)
+
+### Protocols
+
+Choose a building block, fill in its settings, and **Generate Protocol Stack** writes the code.
+
+![The Protocols page](../images/lab/pins-protocols.png)
+
+### NeoPixel
+
+Segments, effects and colours for a strip or a matrix, out as WLED presets or as code. For light effects that run in
+the Lab's own simulation, use the [LEDs](leds.md) tab.
+
+![The NeoPixel page](../images/lab/pins-neopixel.png)
+
+### Catalog
+
+Everything that Zephyr knows, searchable without a Zephyr checkout.
+
+![The Zephyr catalog](../images/lab/pins-catalog.png)
+
 ## How it connects to the rest
 
 - The chips and their signals come from the schematic in [Design](design.md). **use in schematic** in a card changes

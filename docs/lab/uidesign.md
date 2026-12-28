@@ -60,6 +60,40 @@ While a display's screen is open, the column **Screen** is added on the left:
 | **Use on the board**, **Back to the board** | return to the board editor; a built firmware becomes the board's firmware |
 | **Close** | closes the screen; the designer opens its folder as a plain workspace |
 
+## The modes of the designer, with pictures
+
+The buttons at the top change how you look at the same page or screen.
+
+| Mode | What you do there |
+|---|---|
+| **Design** | place parts from the palette, move them, set their properties |
+| **Prototype** | connect parts to pages: which click leads where, with which animation |
+| **Split** | the canvas and its source beside each other |
+| **Code** | the source alone; **Sync Selection** finds the selected part in it |
+| **Preview**, **Simulate** | use the page: clicks, states and bindings work, and the events are listed |
+| **Lab** | reusable components one by one, with stories and tests |
+| **Dev** | what a developer needs: sizes, distances, colours and tokens of the selection |
+
+**Prototype** draws the way through the screens: where it starts, and which click leads where.
+
+![The Prototype mode](../images/lab/ui-prototype.png)
+
+**Split** shows that nothing is hidden: every change on the canvas is a change in the source file.
+
+![Canvas and source side by side](../images/lab/ui-split.png)
+
+**Code** is the same source alone, with **Sync Selection**:
+
+![The Code mode](../images/lab/ui-code.png)
+
+In **Simulate** the page runs. On the right are the values of its state, the hotspots and the event log:
+
+![A page being used in the simulator](../images/lab/ui-simulate.png)
+
+**Dev** measures: the box model of the selection, its colours, and whether it is marked as ready.
+
+![The Dev mode](../images/lab/ui-dev.png)
+
 ## How it connects to the rest
 
 - **From a board.** **Design the screen (LVGL)…** in the board editor is the way in for displays. The wiring of

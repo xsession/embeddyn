@@ -56,6 +56,32 @@ Draw the system as a schematic, run it, and measure it with instruments, all on 
 | Inspector (right) | the selected part, wire or group: parameters, options, pins |
 | Dock (bottom) | **Instruments**, **Console**, **DRC**, **Metrics**, **Runs**, **Analyzer**; the time cursor, **⟲ replay**, **follow** and **CSV** |
 
+### The views and the dock, with pictures
+
+A run of the servo bench. The numbers at the pins, the instruments and the 3-D view all follow the same clock:
+
+![Pressing Run and moving the load while the servo follows its command](../images/lab/design-run.gif)
+
+**Breadboard** builds the circuit of the project on a solderless breadboard, with its modules around it. Every
+wire can be followed; the badge **matches netlist** says that board and circuit are the same.
+
+![A MOSFET bridge on the breadboard](../images/lab/design-breadboard.png)
+
+**Circuit** shows the same bridge with standard symbols. Drag from pin to pin to wire, press **Run**, then click a
+net for its voltage or a part for its current.
+
+![The same bridge as a circuit](../images/lab/design-circuit.png)
+
+**Runs** in the dock keeps every run. Choose one and the Lab lays it over another: first a line that says what
+differs, then the signals on top of each other.
+
+![Two runs of the servo compared](../images/lab/design-runs.png)
+
+**Analyzer** decodes what goes over buses and radios: here two boards that talk over a serial line. The upper part
+is the time line, the table has one row for each packet, and the filter line works as in Wireshark.
+
+![Two boards on a serial line, with their bytes](../images/lab/design-analyzer.png)
+
 ### The properties of a placed part
 
 Click a part: the inspector shows it as a form. Every change counts from the next run, and Ctrl+Z takes it back.

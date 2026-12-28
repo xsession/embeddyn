@@ -52,6 +52,48 @@ FPGA's registers.
 | **⟳** | reloads the designer's page |
 | **⧉ Window** | opens the designer in a browser window of its own |
 
+## From a unit to a bitstream, with pictures
+
+The bar at the left of the designer is the way of a design. The pictures show its example *demo-soc*: a boot
+sequencer, a timer with registers, and an LED counter.
+
+**Component**: what a unit is seen from outside, with its parameters, ports, bus interfaces and registers. The box
+*Integrity* checks them against each other.
+
+![The component page](../images/lab/hdl-component.png)
+
+**Memory**: which master reaches which registers at which address, down to the bits. The Verilog, the C header and
+the documentation of the registers come from this page, so they cannot differ.
+
+![The register map of the timer](../images/lab/hdl-memory.png)
+
+**Pins**: choose a signal, then a ball of the package. Clocks get their period here. **Export** writes the
+constraint file of the tool chain (`.pcf`, `.lpf`, `.xdc`, `.ucf`, `.qsf`).
+
+![The pin plan of the iCE40 HX8K](../images/lab/hdl-pins.png)
+
+**HDL**: the generated sources and your own, side by side.
+
+![Generated SystemVerilog](../images/lab/hdl-hdl.png)
+
+**Simulation**: **Compile and run** makes a testbench, runs it in Icarus Verilog or Verilator, and shows the
+waves.
+
+![Compiling, running and looking at the waves](../images/lab/hdl-simulate.gif)
+
+Afterwards, double-click a signal under **Objects** to add it to the waves.
+
+![The wave window after the run](../images/lab/hdl-simulation.png)
+
+**Build**: synthesis, place and route and the bitstream with the open tools. **Flow summary** has the used cells
+and the highest clock against the one you asked for; **Resource usage** shows where the cells went.
+
+![A finished build: 55 of 7680 cells, 197 MHz where 12 were asked for](../images/lab/hdl-build.png)
+
+![The cells of the design by type](../images/lab/hdl-resources.png)
+
+**Open in the FPGA loader** takes the bitstream to the [next tab](loader.md).
+
 ## How it connects to the rest
 
 - **To the schematic.** **⇢ Use in the Lab** fetches the project and its generated HDL from the designer and writes

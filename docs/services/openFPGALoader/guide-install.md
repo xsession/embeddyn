@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openFPGALoader/docs/guide/install.md. Do not edit here. -->
 !!! info "This page belongs to openFPGALoader"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/install.md`](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/guide/install.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/install.md`](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/guide/install.md). To change it, change it there.
 
 
 ## Packages
@@ -46,7 +46,7 @@ Useful CMake switches:
 | `-DISE_PATH=/path/to/Xilinx/ISE` | ISE install dir, needed to remap XC2C (CoolRunner-II) bitstreams |
 
 The full option list lives in `CMakeLists.txt`; the
-[deployment internals](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/development/deployment/overview.md) cover the
+[deployment internals](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/development/deployment/overview.md) cover the
 Docker/cross-compile packaging pipelines.
 
 ## Cable permissions (Linux udev)

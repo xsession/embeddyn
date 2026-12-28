@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openocd/docs/studio/pages.md. Do not edit here. -->
 !!! info "This page belongs to OpenOCD and debug extensions"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/studio/pages.md`](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/studio/pages.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/studio/pages.md`](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/studio/pages.md). To change it, change it there.
 
 
 This page is the map of OpenOCD Studio: what each page is for, which files it reads and writes, and how to
@@ -38,6 +38,8 @@ Most buttons on the other pages are grey until the Tcl dot is lit.
 
 ## The pages
 
+![The Overview page before a probe is connected](assets/docs-studio-images-overview.png)
+
 ++alt+1++ to ++alt+9++ open the first nine pages.
 
 | Page | What it is for |
@@ -61,6 +63,14 @@ Most buttons on the other pages are grey until the Tcl dot is lit.
 !!! note "A button does nothing?"
     Not every chip and probe supports every command. The Studio sends the command and shows OpenOCD's own
     answer in the output panel of the page. The same text is in **Logs**.
+
+![Session Setup: board, interface and target, and the command they make](assets/docs-studio-images-session-setup.png)
+
+![The Flash page](assets/docs-studio-images-flash.png)
+
+![The Debug page](assets/docs-studio-images-debug.png)
+
+![The Peripherals page](assets/docs-studio-images-peripherals.png)
 
 ## Choosing files and folders
 

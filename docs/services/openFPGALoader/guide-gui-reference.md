@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openFPGALoader/docs/guide/gui-reference.md. Do not edit here. -->
 !!! info "This page belongs to openFPGALoader"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/gui-reference.md`](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/guide/gui-reference.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/gui-reference.md`](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/guide/gui-reference.md). To change it, change it there.
 
 
 This page describes every part of the **Control Center**: the screen, the
@@ -19,13 +19,13 @@ from form fields to command-line options in `gui/shared/command.ts`.
 
 | Part | Where | What it is for |
 |---|---|---|
-| Side bar | left | Chooses one of the seven pages. At the bottom it shows **Engine ready** with the version, or **Engine unavailable**. |
-| Top bar | top | The page title and three buttons: **Stop** (only while a job runs), **Clear form** and the run button. |
+| Top bar | top | The seven pages as tabs, the engine's state, **Clear form**, **Stop** (only while a job runs) and the run button. A number on a tab says how many options of that page are not at their defaults: they are in the command even while another page is open. |
+| Engine state | top bar | A green dot with the version of `openFPGALoader`, or a red dot with **not found**. A click opens **Settings**. |
 | Run button | top right | Names what it will do: **Load into SRAM**, **Write to flash**, **Read flash to file**, **Run** (automatic mode) or **Run diagnostics**. **Ctrl+Enter** presses it. |
-| Readiness lines | under the top bar | Reasons why the run button is off (blockers) and things to know before you run (warnings). |
-| Result line | under the top bar | How the job in view ended: *Done in … s*, *Stopped*, or *Failed (exit code …)* with the last output line. |
-| Generated command | bottom strip | The exact command line for the current form, with **Copy**. |
-| Console | bottom | Three panels that you can resize: **Jobs** (the last eight), **Commands sent** and the live output. **Collapse console** hides them. |
+| Status line | under the top bar | One line with the result of the job in view, then the reasons why the run button is off (blockers) and things to know before you run (warnings). |
+| Result | in the status line | How the job in view ended: *Done in … s*, *Stopped*, or *Failed (exit code …)* with the last output line. |
+| Command | strip above the output | The exact command line for the current form, with **Copy**. |
+| Console | bottom | Three panels that you can resize: **Jobs** (the last eight), **Commands sent** and the live output. They take all the height the page's cards leave. **Hide output** folds them away. A **?** beside a field's name means the field has an explanation: rest the pointer on it. |
 
 Right-click a programmer card, a command, the console or a catalog for a
 menu with copy actions.
@@ -38,9 +38,11 @@ page.
 
 ### Program
 
+![The Program page: programmer, bitstream, operation, and the command below them](assets/docs-guide-images-program.png)
+
 Three steps on one page.
 
-1. **Programmer.** **Find connected programmers** lists the USB probes
+1. **Programmer.** **Find connected** lists the USB probes
    and runs a read-only `--detect` on each. **Board** and **Cable** accept
    typed names and suggest the names your executable knows.
 2. **Bitstream.** The file to load, with **Browse** and **Upload**. The
@@ -61,6 +63,8 @@ Three steps on one page.
 
 ### Hardware
 
+![The Hardware page](assets/docs-guide-images-hardware.png)
+
 How the cable is reached. **Transport** switches DFU mode, SPI mode and
 the read edge, and holds the IP address, port and pin mapping.
 **Probe selector** picks one probe by vendor ID, product ID, cable index,
@@ -69,6 +73,8 @@ a spiOverJtag bridge bitstream, probe firmware, and extra non-FPGA devices
 in the JTAG chain (one per line: `hex_idcode,irlen,name`).
 
 ### Flash
+
+![The Flash page](assets/docs-guide-images-flash.png)
 
 Options for non-volatile memory. **Flash geometry** holds the target
 flash (primary, secondary, both), the dump format (Intel HEX or raw
@@ -81,6 +87,8 @@ binary), quad mode, external flash type, flash sector and read size.
     survives power-off. Read the generated command before you run it.
 
 ### Diagnostics
+
+![The Diagnostics page](assets/docs-guide-images-diagnostics.png)
 
 Looks at the hardware without loading a design.
 
@@ -99,12 +107,16 @@ and so on. The same explanation appears after a failed load.
 
 ### XVC + MCU
 
+![The XVC + MCU page](assets/docs-guide-images-xvc-mcu.png)
+
 **Start XVC server** runs openFPGALoader as a Xilinx Virtual Cable server
 on the given IP address and port (default `3721`).
 **Microcontroller integration** holds the MCU firmware file, the Gowin
 user flash file and **Connect JTAG to MCU**.
 
 ### Catalogs
+
+![The catalogs of boards, cables, FPGAs and flash chips](assets/docs-guide-images-catalogs.png)
 
 Shows what your executable supports: **Boards**, **Cables**, **FPGAs**
 and **SPI flash**, read live with `--list-boards`, `--list-cables`,
@@ -215,7 +227,7 @@ openFPGALoader in the console, see [Troubleshooting](guide-troubleshooting.md).
 | `Node.js 20+ not found` from the starter | Install Node.js 20 or newer and run the starter again. |
 | `server did not answer on port 8787` from the starter | The server did not start, or the port is taken. Read the output above the message, or set another `PORT`. |
 | `Electron is not installed` from the starter | The Electron download did not finish. Run the command the message names, or use `./starter.sh --browser`. |
-| **Engine unavailable**, *openFPGALoader was not found.* | No executable was found. Open **Settings**, enter the full path and press **Save and test**. |
+| A red dot with **not found** in the top bar, *openFPGALoader was not found.* | No executable was found. Open **Settings**, enter the full path and press **Save and test**. |
 | *"…" is not a board this openFPGALoader knows.* (or cable) | The name is not in `--list-boards` or `--list-cables` of your executable. Pick a suggested name, or check **Catalogs**. |
 | *There is no file at …* | The bitstream path is wrong. Relative paths start at the folder described under [Files](#files-and-where-things-are-kept). Use **Browse**. |
 | *No USB programmer found. Check the cable and the USB permissions (udev rules).* | Nothing answered `--scan-usb`. Check the cable; on Linux install the udev rules, see [Install](guide-install.md#cable-permissions-linux-udev). |

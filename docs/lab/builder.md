@@ -38,6 +38,42 @@ Going from one editor to another keeps what you began; a dot on the rail marks w
 A new part gets an ID that none of yours has (`micro_servo_2`). If you give it the ID of a saved one yourself, the Lab asks
 before it replaces that one.
 
+### The editors in pictures
+
+Each editor opens with ready starts, because changing something that runs is easier than an empty page.
+
+**System** has whole machines: robots, a CT scanner, printers, mills, a laser cutter, cranes.
+
+![The ready machines of the System editor](../images/lab/builder-system.png)
+
+**Mechanism** has the moving parts alone, without their firmware:
+
+![The ready mechanisms](../images/lab/builder-mechanism.png)
+
+**Electrical** begins with a filter, an amplifier or a transistor switch, drawn, or with a SPICE script:
+
+![Starts for a circuit](../images/lab/builder-electrical.png)
+
+**Actuator** asks which kind is closest to your datasheet:
+
+![Eleven kinds of actuators](../images/lab/builder-actuator.png)
+
+**Emulation** lists chips and firmware that Renode runs:
+
+![Emulations that come with embeddyn](../images/lab/builder-emulation.png)
+
+**Instrument** and **3-D body** are for watching: scopes, gauges, cameras and lidars, and bodies that move with a
+signal.
+
+![The instruments](../images/lab/builder-instrument.png)
+
+![The 3-D bodies](../images/lab/builder-3-d-body.png)
+
+**Machine from CAD** reads a STEP or GLB file, finds rails, hinges, motors and boards by their names and shapes, and
+gives you a draft to correct:
+
+![The files of a machine](../images/lab/builder-machine-from-cad.png)
+
 ## Change a part
 
 | The part is… | Do this |
@@ -395,6 +431,8 @@ in [Design](design.md).
 5. Give the part an **ID** and a **Name** of your own, then press **Save part** (Ctrl+S). It now stands under
    **My parts**, here and in the Design library.
 6. Press **Add to the schematic**. The Lab saves the part, places it on the open project's sheet and shows it there.
+
+![The equation part "First-order lag": pins, parameters, the state and its derivative, and the symbol](../images/lab/builder-equation-part.png)
 
 ## What is on the screen
 

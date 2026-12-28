@@ -101,6 +101,10 @@ python3 -m unittest tests.test_families tests.test_images        # unit tests
 | `PRJCOMBINE` | Virtex-II and Virtex-4 images (`virtex2.txt`) |
 | `FPGA_EMULATOR_HOME` | the Lab's HDL workspace, to find the readers |
 
+In the Lab the same thing needs no command: build a design in the **HDL** workspace, then **Debug** with the switch on **Emulator**. The decoder starts from the programming file that the build made:
+
+![The built image that the emulator decodes](../images/lab/hdl-build.png)
+
 ## How embeddyn uses it
 
 - **HDL workspace, Debug → Emulator.** [OpenHDL Designer](openhdl-designer.md) runs the built bitstream decoded

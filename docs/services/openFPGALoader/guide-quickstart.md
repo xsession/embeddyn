@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openFPGALoader/docs/guide/quickstart.md. Do not edit here. -->
 !!! info "This page belongs to openFPGALoader"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/quickstart.md`](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/guide/quickstart.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/quickstart.md`](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/guide/quickstart.md). To change it, change it there.
 
 
 Two commands between you and a programmed FPGA. Assumes openFPGALoader is
@@ -10,7 +10,7 @@ Two commands between you and a programmed FPGA. Assumes openFPGALoader is
 
 ## 1. Program a board
 
-Pick a board from the [board list](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/compatibility/boards.md) or
+Pick a board from the [board list](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/compatibility/boards.md) or
 `openFPGALoader --list-boards`:
 
 ```bash
@@ -23,7 +23,7 @@ openFPGALoader -b my_board -f design.bit # flash (persistent)
 ## 2. Or pick the cable directly
 
 No board entry? Select a cable from the
-[cable list](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/compatibility/cables.md) or `--list-cables`:
+[cable list](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/compatibility/cables.md) or `--list-cables`:
 
 ```bash
 openFPGALoader -c my_cable design.bit
@@ -51,7 +51,7 @@ flowchart LR
     D -->|no| F["Troubleshooting"]
 ```
 
-Next: the [usage tutorial](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/guide/usage.md) for flash writes, dumps, and erases;
+Next: the [usage tutorial](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/guide/usage.md) for flash writes, dumps, and erases;
 [Troubleshooting](guide-troubleshooting.md) when something fails; or jump to
-[Theory of operation](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/how-it-works/overview.md) to see what just happened
+[Theory of operation](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/how-it-works/overview.md) to see what just happened
 on the wire.

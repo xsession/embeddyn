@@ -2,13 +2,15 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/chsm/docs/editor.md. Do not edit here. -->
 !!! info "This page belongs to CHSM state machines"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/editor.md`](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/docs/editor.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/editor.md`](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/editor.md). To change it, change it there.
 
 
 The editor is a web page that CHSM serves on your own computer. Start it with `chsm` (an empty machine) or
 `chsm doc/lamp.html` (a drawing). If you have not used it yet, read [Getting started](getting-started.md) first.
 
 The screen has four parts: the bar at the top, the drawing, the linear view, and the panel at the right.
+
+![The editor: the drawing, the linear view and the panel](assets/docs-images-editor.png)
 
 ## The bar
 
@@ -104,6 +106,8 @@ The same list on the command line: `chsm check doc/lamp.html`.
 
 ### Simulate
 
+![Events are sent to the simulated machine](assets/docs-images-simulate.gif)
+
 Runs the machine in the same order as the generated code.
 
 - **Start** begins at the initial state. **Start again** and **Stop** do what they say.
@@ -128,6 +132,8 @@ Tests run the simulation, not compiled code. They are saved with the drawing.
 
 ### Code
 
+![The Code tab](assets/docs-images-code.png)
+
 Shows the code of the machine, live, in the language you choose.
 
 - **Language**: C, C++, C#, Rust, Java, Python, TypeScript, JavaScript, Verilog, VHDL 2008, draw.io, QModel.
@@ -142,6 +148,8 @@ Files that are yours, like `lamp_functions.c`, are written only once. When your 
 the drawing has, the editor says so and leaves the file alone.
 
 ### Live
+
+![The views follow a running system, with the heat of its states](assets/docs-images-live.png)
 
 Follows a machine that runs somewhere else: on a board, in an emulator, or in a program on your PC.
 

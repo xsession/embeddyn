@@ -17,6 +17,8 @@ it is described on its own page:
 
 ## What it is used for in embeddyn
 
+![A sensor enclosure in the Mechanical workspace](../images/lab-mechanical.png)
+
 | Need | How |
 |---|---|
 | the enclosure, brackets and mechanisms of a product | modelled in SolidCraft's Design workspace, kept in the Lab's designs folder |

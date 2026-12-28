@@ -57,6 +57,42 @@ Your own firmware gets a channel with one printed line: `Embeddyn:temperature=21
 
 To write a variable, type a value in its row and press Enter. The value shown afterwards has been read back.
 
+## The plot, with pictures
+
+![Live data, one lane for each channel, then held and zoomed](../images/lab/monitor-live.gif)
+
+- Channels of very different size are easier to read with **a lane each**: every lane has its own scale.
+- **Hold** stops the picture, not the recording. Drag across the plot to look closer, double-click to see the
+  whole record.
+- The table below the plot always belongs to the part you see: smallest, largest, peak to peak, mean, RMS, the
+  number of points and the points a second.
+
+![Held and zoomed: the table follows the part shown](../images/lab/monitor-hold.png)
+
+### Other views of the same points
+
+**Plot** changes how the points are drawn; nothing is measured again.
+
+| Plot | Use it to |
+|---|---|
+| **Time plot** | see values over time |
+| **Scope** | see a signal around zero, as on an oscilloscope |
+| **Logic analyzer** | see on and off lines under each other |
+| **Bar plot** | compare the latest values |
+| **Histogram** | see which values are frequent: noise, two levels, outliers |
+| **Spectrum** | find the frequency of a ripple or a vibration |
+
+![The spectrum of the three channels](../images/lab/monitor-spectrum.png)
+
+![The histogram: speed stays near two values, 4 and 8](../images/lab/monitor-histogram.png)
+
+### Watching a variable of the firmware
+
+Type a part of the name in **Watch**. The names and types come from the ELF file, so members of a structure are
+there too. The value is read out of the memory of the running firmware, without a change in the program.
+
+![The members of the structure tm, offered while typing](../images/lab/monitor-watch-find.png)
+
 ## How it connects to the rest
 
 - Sessions are started and stopped in [Emulation](emulation.md); their text output is in [Logs](logs.md).

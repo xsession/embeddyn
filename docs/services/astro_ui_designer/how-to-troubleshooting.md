@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/astro_ui_designer/docs/how_to/troubleshooting.md. Do not edit here. -->
 !!! info "This page belongs to Universal UI Designer"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/how_to/troubleshooting.md`](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/how_to/troubleshooting.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/how_to/troubleshooting.md`](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/how_to/troubleshooting.md). To change it, change it there.
 
 
 Each heading below is a message or a symptom. Problems with starting come first, then problems inside the designer.
@@ -33,7 +33,7 @@ On Linux the host looks for Chromium or Chrome first and then for `xdg-open`. If
 
 ## The designer stays empty inside another application's frame
 
-Only the designer's own origin may show it in a frame. An application on the same computer that embeds it must be named in `ASTRO_UI_DESIGNER_EMBED_ORIGINS` (loopback `http` origins only) before the host starts, and must open the frame with the launch link. See the [security model](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/operations/security.md).
+Only the designer's own origin may show it in a frame. An application on the same computer that embeds it must be named in `ASTRO_UI_DESIGNER_EMBED_ORIGINS` (loopback `http` origins only) before the host starts, and must open the frame with the launch link. See the [security model](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/operations/security.md).
 
 ## Import says no adapter was detected
 

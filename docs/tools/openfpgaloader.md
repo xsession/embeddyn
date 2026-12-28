@@ -120,6 +120,8 @@ the tool's tables.
 
 ## The Program page
 
+![The Program page of the Control Center in the Lab](../images/lab-loader.png)
+
 Programming is three steps on one page: programmer, bitstream, operation.
 
 - **Programmer.** **Find connected** lists the USB probes, picks the likely cable profile of each and
@@ -156,6 +158,12 @@ OSS CAD Suite (`OSS_CAD_SUITE_ROOT`) or the path. What the Control Center gained
 - The form survives a reload (it is kept in the browser; **Clear form** clears it). Board and cable fields suggest
   the names from `--list-boards` and `--list-cables` and say when a name is not one of them. The Catalogs tab has a
   line filter.
+
+The other pages hold what is needed less often: how the cable is reached, the options of the flash, a look at the hardware without loading anything, and the lists of what the program knows.
+
+![Diagnostics: look at the hardware without loading a design](../images/lab/loader-diagnostics.png)
+
+![Catalogs: the boards, cables, FPGAs and flash chips this build knows](../images/lab/loader-catalogs.png)
 
 ## Its own documentation
 

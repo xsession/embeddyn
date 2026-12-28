@@ -13,6 +13,8 @@ bench says what does.
 
 ## What it does
 
+![The Bench workspace of the Lab with a finished run](../images/lab-bench.png)
+
 | Page | For |
 |---|---|
 | HIL Dashboard | runs a test profile: steps with a duration and actions, power measured meanwhile, limits, a verdict |
@@ -45,6 +47,10 @@ bench says what does.
 - A run without limits has no verdict.
 - A supply needs its `voltage_v`, and `output_on` must be `true` or `false`.
 - Results made with a simulated instrument say so in `meta.json`, in the report and in the Lab.
+
+This is what such a profile looks like while it runs, here with a simulated meter:
+
+![A profile running in the HIL Dashboard](../images/lab/bench-run.gif)
 
 ## How embeddyn uses it
 

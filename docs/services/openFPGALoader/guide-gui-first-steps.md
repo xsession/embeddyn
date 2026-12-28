@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openFPGALoader/docs/guide/gui-first-steps.md. Do not edit here. -->
 !!! info "This page belongs to openFPGALoader"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/gui-first-steps.md`](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/guide/gui-first-steps.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/gui-first-steps.md`](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/guide/gui-first-steps.md). To change it, change it there.
 
 
 This page takes you from a fresh checkout to a first run of the
@@ -38,7 +38,7 @@ The starter installs the dependencies (`npm ci`) and builds the app
 
 **You should see:** the line
 `openFPGALoader Control Center: http://127.0.0.1:8787/` in the terminal,
-and the page in your browser. The left side lists seven pages:
+and the page in your browser. The top bar lists seven pages:
 **Program**, **Hardware**, **Flash**, **Diagnostics**, **XVC + MCU**,
 **Catalogs** and **Settings**.
 
@@ -49,11 +49,11 @@ and the page in your browser. The left side lists seven pages:
 
 ## 2. Check that the engine was found
 
-Look at the bottom of the left side bar.
+Look at the dot in the top bar, right of the pages.
 
-- **Engine ready**, with a version below it: the Control Center found
+- A green dot with a version beside it: the Control Center found
   `openFPGALoader`. Go to step 3.
-- **Engine unavailable**: open **Settings**, type the full path of the
+- A red dot with **not found**: open **Settings**, type the full path of the
   executable into **openFPGALoader executable**, and press
   **Save and test**. **Browse executable** opens a file dialog instead.
 
@@ -84,7 +84,7 @@ files a small table follows: **Format**, **Built for** (the part),
 **Design**, **Built on**, **IDCODE** and **SHA-256**, as far as the file
 holds them.
 
-Now look at the dark strip near the bottom, **Generated command**. It
+Now look at the strip under the cards, **Command**. It
 always shows the exact command line that **Run** would start. Change a
 field and watch the command change. Nothing has touched hardware so far.
 
@@ -96,7 +96,7 @@ field and watch the command change. Nothing has touched hardware so far.
 ## 5. Find the programmer
 
 Plug in the cable and power the board. On **Program**, step 1
-(**Programmer**), press **Find connected programmers**.
+(**Programmer**), press **Find connected**.
 
 The Control Center runs `--scan-usb`, shows one card per USB probe and
 then asks each probe which FPGA it sees with `--detect`. This is a
@@ -141,6 +141,6 @@ verify progress in the console.
 
 - [GUI reference](guide-gui-reference.md): every page, the link parameters,
   the HTTP API and GUI troubleshooting.
-- [Usage tutorial](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/guide/usage.md): the same operations on the command line.
+- [Usage tutorial](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/guide/usage.md): the same operations on the command line.
 - [Troubleshooting](guide-troubleshooting.md): when openFPGALoader itself
   reports an error.

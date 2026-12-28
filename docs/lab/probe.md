@@ -51,6 +51,44 @@ You can do steps 1 to 4 without a probe.
 Every path field inside the studio has a **Browse…** button. It lists the folders of this computer, so the path is
 one OpenOCD can open.
 
+## The pages, with pictures
+
+The pictures were taken without a connected target; that is what you see before **Connect**. The buttons turn on
+when a target answers.
+
+**Session Setup** finds the probes on USB and offers the configuration that fits each. Choose a probe and a
+target, look at the command, then **Launch OpenOCD**.
+
+![Session Setup with three probes found](../images/lab/probe-session-setup.png)
+
+**Memory** reads and writes memory, loads an image, compares it, or saves a part of the memory to a file. The
+dump is what [Firmware RE](firmware.md) takes.
+
+![The Memory page](../images/lab/probe-memory.png)
+
+**Flash** lists the flash banks, programs and verifies a file, erases sectors and changes the protection. Red
+buttons erase.
+
+![The Flash page](../images/lab/probe-flash.png)
+
+**Debug** has the run control, breakpoints, watchpoints, the speed of the adapter and the ports for GDB.
+
+![The Debug page](../images/lab/probe-debug.png)
+
+**Crash** halts a Cortex-M (or takes one that stands in its fault handler), reads the fault registers and the
+saved registers, and explains them. It writes nothing. Its text goes into **Paste a report…** in
+[Logs](logs.md), which adds the function and the source line.
+
+![The Crash page](../images/lab/probe-crash.png)
+
+**RTT & Trace** gets text out of the chip without a serial port: SEGGER RTT, semihosting, SWO and ITM.
+
+![The RTT and trace page](../images/lab/probe-rtt-trace.png)
+
+**Peripherals** loads the chip's SVD file and shows each register by name, field by field.
+
+![The Peripherals page](../images/lab/probe-peripherals.png)
+
 ## How it connects to the rest
 
 - **From the catalog.** The [Catalog](catalog.md) holds the programming targets of the OpenOCD submodule.

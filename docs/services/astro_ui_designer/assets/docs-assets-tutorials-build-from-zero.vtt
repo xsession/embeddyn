@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:07.306 --> 00:00:13.108
+The start screen offers a blank project, samples, and imports of existing code.
+
+2
+00:00:13.108 --> 00:00:18.313
+A blank project has one empty page. Panels sit around the canvas: palette and project on the left, inspectors on the right, workbenches below.
+
+3
+00:00:23.919 --> 00:00:34.223
+Click a palette item to insert it into the selected element. Start with a Section.
+
+4
+00:00:34.223 --> 00:00:51.390
+Heading, text and button land inside the section. Next, a row of cards.
+
+5
+00:00:51.390 --> 00:00:56.066
+The Layers panel shows the structure. Selecting a layer selects it on the canvas too.
+
+6
+00:01:01.655 --> 00:01:30.731
+Select the heading and type its text in the Properties panel.
+
+7
+00:01:30.731 --> 00:01:46.786
+On the section, the Layout panel turns on auto layout: flex, gap and padding.
+
+8
+00:01:46.786 --> 00:01:56.505
+CSS Tools edits any declaration. Add a larger font size to the heading.
+
+9
+00:02:00.655 --> 00:02:08.225
+Libraries holds ready colour themes. Applying one rewrites the project design tokens.
+
+10
+00:02:08.225 --> 00:02:13.426
+Design Tokens lists colours, spacing, radii and type. Everything that uses a token follows a change.
+
+11
+00:02:17.574 --> 00:02:28.713
+Turn the card into a reusable component from the command palette: Ctrl+Shift+P.
+
+12
+00:02:28.713 --> 00:02:34.859
+Duplicate the instance with Ctrl+D. Every copy follows the component definition.
+
+13
+00:02:37.561 --> 00:02:48.735
+Switch to the Mobile breakpoint. Edits made here only apply at that width.
+
+14
+00:02:48.735 --> 00:02:57.821
+The cards now stack on phones. View → All breakpoints shows every width side by side.
+
+15
+00:03:01.987 --> 00:03:31.366
+Add a second page from the Project panel.
+
+16
+00:03:31.366 --> 00:03:39.581
+Select the button and add an interaction: on click, navigate to Pricing.
+
+17
+00:03:39.581 --> 00:03:52.314
+Prototype mode draws the connection on the canvas. Preview runs the page for real.
+
+18
+00:03:56.460 --> 00:04:07.827
+Split view shows the generated source next to the design. It stays in sync with every edit.
+
+19
+00:04:07.827 --> 00:04:14.178
+Dev mode is for developers: select anything to read sizes, spacing and ready-to-copy CSS.
+
+20
+00:04:18.334 --> 00:04:26.871
+Problems and Audit check structure, accessibility and responsive issues before you ship.
+
+21
+00:04:26.871 --> 00:04:38.517
+Export writes a runnable Astro project; Next.js, React and other targets are in the same menu.

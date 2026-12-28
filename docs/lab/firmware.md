@@ -59,6 +59,29 @@ The report tabs:
 Findings are hints from the bytes (a password-like text, a high entropy). They tell you where to look. They do not
 prove a weakness.
 
+## The report, with pictures
+
+The pictures show the FreeRTOS example `examples/mechatronics/firmware/freertos-tasks-l476.elf`.
+
+**Symbols** lists functions and variables with their address and size. Sort by size to see what fills the flash.
+
+![Symbols of a FreeRTOS program](../images/lab/firmware-symbols.png)
+
+**Memory map** shows the image by address in pieces of 256 bytes, coloured by what is likely in them. In a dump
+from a chip you see here where code ends and erased flash begins.
+
+![The memory map](../images/lab/firmware-map.png)
+
+**Peripherals** answers "which chip is this for?". The Lab compares the addresses that the code uses, the stack and
+the load address with the chips that Renode describes. Each line says what speaks for a family and what against it.
+Choose an **SVD file of the chip**, and the registers below get their names.
+
+![Chips the program may be for, and the registers it uses](../images/lab/firmware-chip.png)
+
+**Disassembly** has the address, bytes, instruction and operands.
+
+![The disassembly](../images/lab/firmware-disassembly.png)
+
 ## How it connects to the rest
 
 - A stored firmware is offered in [Emulation](emulation.md) (run it), in the [Monitor](monitor.md) (variable

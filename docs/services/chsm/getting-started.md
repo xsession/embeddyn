@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/chsm/docs/getting-started.md. Do not edit here. -->
 !!! info "This page belongs to CHSM state machines"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/getting-started.md`](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/docs/getting-started.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/getting-started.md`](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/getting-started.md). To change it, change it there.
 
 
 CHSM is a tool for hierarchical state machines (UML statecharts). You draw a machine, CHSM checks it, runs it on the
@@ -213,7 +213,7 @@ lamp_functions.c is yours and has no lamp_blink yet
 - [The editor](editor.md): every part of the screen, and the keys.
 - [Reference](reference.md): the labels, the drawing file, the command line, the languages, jobs, the HTTP API.
 - [Troubleshooting](troubleshooting.md): messages and what to do about them.
-- [Tutorial: write your own code template](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/docs/tutorial/index.md): for a language or a coding style that CHSM does not have.
+- [Tutorial: write your own code template](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/tutorial/index.md): for a language or a coding style that CHSM does not have.
 - The CRF library for machines with queues, events with data, defer and recall: `languages/c/c_rf`. Start one with
   `chsm new my_module --kind crf`.
 
@@ -225,4 +225,4 @@ part of an embeddyn co-simulation.
 
 ## Licence
 
-MIT, see [LICENSE](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/LICENSE).
+MIT, see [LICENSE](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/LICENSE).

@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/route_core/docs/TUTORIAL.md. Do not edit here. -->
 !!! info "This page belongs to RouteCore harness studio"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/TUTORIAL.md`](https://github.com/xsession/route_core/blob/44a17403661b08b492dd7e6fc1776cf1dd30f2a8/docs/TUTORIAL.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/TUTORIAL.md`](https://github.com/xsession/route_core/blob/4ac0f8ff4001c84e53c0a3c8edd5204bb6e1cae9/docs/TUTORIAL.md). To change it, change it there.
 
 
 A walk through the whole studio with one small job: a pressure sensor wired to a control module, checked,

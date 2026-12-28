@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/chsm/vscode-debug/README.md. Do not edit here. -->
 !!! info "This page belongs to CHSM state machines"
-    It is the tool's own documentation, shown here as it is in its repository: [`vscode-debug/README.md`](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/vscode-debug/README.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`vscode-debug/README.md`](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/vscode-debug/README.md). To change it, change it there.
 
 
 Shows where the state machines of a program are while you debug it in VS Code: the state, the movement along the
@@ -21,7 +21,7 @@ other debugger that can evaluate an expression.
 ]
 ```
 
-Full description: [docs/sphinx/gui/debug_channel.rst](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/docs/sphinx/gui/debug_channel.rst). No build step; `node --test`
+Full description: [docs/sphinx/gui/debug_channel.rst](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/sphinx/gui/debug_channel.rst). No build step; `node --test`
 runs the tests.
 
 How it is made: `follower.js` listens to the debug adapter, reads the state when the program stops or, with Live Watch,

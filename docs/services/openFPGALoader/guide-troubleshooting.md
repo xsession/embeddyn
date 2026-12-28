@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openFPGALoader/docs/guide/troubleshooting.md. Do not edit here. -->
 !!! info "This page belongs to openFPGALoader"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/troubleshooting.md`](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/guide/troubleshooting.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/guide/troubleshooting.md`](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/guide/troubleshooting.md). To change it, change it there.
 
 
 Work top-down: identify the stage that fails, then the entry below.
@@ -48,7 +48,7 @@ reload udev, replug the cable, log out/in. FTDI-specific variant:
 Run `--detect -v` and read the numbered list. Select the target with
 `--index-chain N`; absorb passive devices with
 `--misc-device <idcode,irlen,name>`. Details:
-[JTAG transport](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/how-it-works/jtag-transport.md).
+[JTAG transport](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/how-it-works/jtag-transport.md).
 
 ## `Unsupported device`
 
@@ -61,7 +61,7 @@ support was disabled at build time (`ENABLE_*_SUPPORT=OFF`). Check
 Parser-level: wrong extension (override with `--file-type`), compressed
 input needing decompression, or a `.bin` that is CPU firmware rather than
 a bitstream (see the
-[Xilinx notes](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/hardware/xilinx.md) on `-m`/`-f` ambiguity).
+[Xilinx notes](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/hardware/xilinx.md) on `-m`/`-f` ambiguity).
 
 ## `Read ID failed`, erase/write hangs
 
@@ -70,12 +70,12 @@ The flash was never exposed or never identified:
 - **Xilinx/Efinix/Altera**: the SPI-over-JTAG bridge failed — check
   `share/openFPGALoader` resolves (`OPENFPGALOADER_DATA_DIR`,
   `OPENFPGALOADER_SOJ_DIR`), see
-  [SOJ bridges](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/how-it-works/spi-over-jtag.md) failure signatures.
+  [SOJ bridges](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/how-it-works/spi-over-jtag.md) failure signatures.
 - **Unknown JEDEC ID**: the chip is not in the flash database — the tool
   prints a paste-ready `spiFlashdb.hpp` skeleton; see
-  [adding an SPI flash chip](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/development/adding-support/spi-flash-chips.md).
+  [adding an SPI flash chip](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/development/adding-support/spi-flash-chips.md).
 - **Stuck mid-write on a known chip**: see the
-  [M25P40 field note](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/debug/spartan6-hs3-m25p40-write-stall.md).
+  [M25P40 field note](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/debug/spartan6-hs3-m25p40-write-stall.md).
 
 ## `bridge not found` / missing `spiOverJtag_*.bit.gz`
 
@@ -128,19 +128,19 @@ the [OpenBSD custom kernel FAQ](https://www.openbsd.org/faq/faq5.html#Custom).
 ## MachXO3 bricked after `--bulk-erase`
 
 `ALL` erased the feature row. Recovery procedure:
-[MachXO3 recovery after bulk erase](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/debug/machxo3-recovery-after-bulk-erase.md).
+[MachXO3 recovery after bulk erase](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/debug/machxo3-recovery-after-bulk-erase.md).
 
 ## Xilinx Platform Cable USB on Windows
 
 Driver/firmware problems have their own field notes:
-[setup](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/debug/xpcu/windows-setup.md),
-[driver deployment](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/debug/xpcu/cable-driver-deployment.md),
-[driver troubleshooting](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/debug/xpcu/cable-driver-troubleshooting.md),
-[technical reproduction](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/debug/xpcu/technical-reproduction.md).
+[setup](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/debug/xpcu/windows-setup.md),
+[driver deployment](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/debug/xpcu/cable-driver-deployment.md),
+[driver troubleshooting](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/debug/xpcu/cable-driver-troubleshooting.md),
+[technical reproduction](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/debug/xpcu/technical-reproduction.md).
 
 ## Still stuck?
 
 - `-v -v` (debug level) and share the log.
-- The [field notes](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/debug/soj-review.md) index collects every
+- The [field notes](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/debug/soj-review.md) index collects every
   hardware-specific postmortem.
 - [#openFPGALoader on libera.chat](https://web.libera.chat/#openFPGALoader).

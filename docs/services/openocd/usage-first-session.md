@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openocd/docs/usage/first_session.md. Do not edit here. -->
 !!! info "This page belongs to OpenOCD and debug extensions"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/usage/first_session.md`](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/usage/first_session.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/usage/first_session.md`](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/usage/first_session.md). To change it, change it there.
 
 
 OpenOCD normally needs at least an adapter configuration and target configuration.

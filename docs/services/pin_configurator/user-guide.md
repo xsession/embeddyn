@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pin_configurator/docs/user-guide.md. Do not edit here. -->
 !!! info "This page belongs to Pin configurator"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/user-guide.md`](https://github.com/xsession/pin_configurator/blob/3cb972d2da2578aba93dc93b28f4d2d0329ab634/docs/user-guide.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/user-guide.md`](https://github.com/xsession/pin_configurator/blob/b3a09adbbf52fe6d66af148b157e9415203824de/docs/user-guide.md). To change it, change it there.
 
 
 ## What it is
@@ -33,6 +33,8 @@ New here? Do the ten-minute walkthrough in [Getting started](getting-started.md)
 - Runs in the browser, as a desktop app (Electron) or inside VS Code.
 
 ## The screen
+
+![The Pins workspace of an STM32L476: peripherals at the left, the chip in the middle, the selected pin at the right](assets/docs-images-pins.png)
 
 ```text
 +--------------------------------------------------------------+
@@ -67,6 +69,10 @@ New here? Do the ten-minute walkthrough in [Getting started](getting-started.md)
 | **Interrupts** (Zephyr) | A review of the interrupt-driven features that follow from the enabled peripherals and modules, with their priorities. It does not invent interrupt numbers that the board model does not have. |
 | **Modules** (Zephyr) | Choose a Zephyr module from the list (logging, display drivers, networking and others) and set its Kconfig options. |
 
+![The Clock workspace](assets/docs-images-clock.png)
+
+![The Modules workspace with a Zephyr module and its options](assets/docs-images-modules.png)
+
 ### Design
 
 | Workspace | What it is for |
@@ -78,6 +84,8 @@ New here? Do the ten-minute walkthrough in [Getting started](getting-started.md)
 | **FPGA pins** | Which signal of an FPGA design is on which pin of the package, I/O standards and clocks. |
 | **FPGA bring-up** | Find the programmer, check the JTAG chain, configure the FPGA and make a smoke-test bundle. |
 
+![The Protocols workspace](assets/docs-images-protocols.png)
+
 ### Import and assets
 
 | Workspace | What it is for |
@@ -86,6 +94,8 @@ New here? Do the ten-minute walkthrough in [Getting started](getting-started.md)
 | **Packages** | Upload an MCU datasheet (PDF) and make a board package, KiCad footprint and 3D model from it. **MCU Lookup** finds a datasheet by part number. |
 | **Sensors** | Upload a sensor datasheet (PDF) to get its register map, register headers and a driver skeleton. |
 | **Catalog** (Zephyr) | Browse the packaged Zephyr 4.4 database of boards, SoCs, sensors and displays, or point it at a local Zephyr tree and **Refresh Catalog**. |
+
+![The Zephyr catalog](assets/docs-images-catalog.png)
 
 ## Pins
 
@@ -108,6 +118,8 @@ The **Pins** workspace has three columns and an output bar.
 
 A function with the badge **OFF** belongs to a peripheral that is switched off. Choosing it switches the
 peripheral on. **Not assigned** at the top of the list frees the pin.
+
+![Choosing a pin and its function](assets/docs-images-assign.gif)
 
 ### Conflicts
 
@@ -151,6 +163,8 @@ For bare metal, choose **Full project** or **Init code only** in **Files**. Type
 
 ## Board builder
 
+![The board builder: a chip with the parts around it](assets/docs-images-board.png)
+
 The **Board** workspace draws the chip with the parts around it.
 
 - Take a part from the list on the left (displays, sensors and others). It comes onto the board already wired to
@@ -184,6 +198,8 @@ What you can rely on:
 
 ## FPGA pins
 
+![The FPGA pins workspace](assets/docs-images-fpga-pins.png)
+
 1. Choose the family, the device and the package.
 2. Choose a signal, then click a pin. The next signal without a pin is chosen by itself, so a bus needs one click
    a bit.
@@ -212,6 +228,8 @@ A safe-first workflow for a new FPGA board.
 
 ## CANopen
 
+![The CANopen editor](assets/docs-images-canopen.png)
+
 A three-pane editor for one CANopen node: identity, heartbeat and SYNC, the object dictionary, and RPDO/TPDO
 mapping with the 64-bit payload budget.
 
@@ -223,6 +241,8 @@ mapping with the 64-bit payload budget.
 - **Preview files** shows the generated files. **Download bundle** gives them as a zip file.
 
 ## NeoPixel
+
+![The NeoPixel workspace](assets/docs-images-neopixel.png)
 
 Design patterns for addressable LED strips and matrices.
 
@@ -246,5 +266,7 @@ The format is described in the [reference](reference.md#the-project-file-zpinpro
 
 Pin Configurator is an independent project and needs nothing from embeddyn. The embeddyn Lab shows it in its
 **Pins** workspace: the Lab starts the server on a free port and frames the page, which then takes the Lab's
-theme. In the board builder, **In the Lab** (shown only there) makes the drawing a board of the Lab and keeps
+theme. In the board builder, **Generate embeddyn board** makes the drawing a board of the Lab and puts it on the
+schematic (pressed again, it brings that board up to date; from a window of its own, a Lab that runs offers it for the
+schematic; **More**, **Generate it only into the library**, leaves the schematic alone) and keeps
 the two in step.

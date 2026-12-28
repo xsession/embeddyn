@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openFPGALoader/docs/index.md. Do not edit here. -->
 !!! info "This page belongs to openFPGALoader"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/index.md`](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/index.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/index.md`](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/index.md). To change it, change it there.
 
 
 openFPGALoader is a cross-platform command-line utility that programs FPGAs
@@ -25,7 +25,7 @@ and Linux — see the [GUI app](guide-gui.md) tutorial page.
 | You want to… | Start here |
 |---|---|
 | **Program a board** — install, pick a cable, flash a bitstream, fix mistakes | [Tutorial](guide-install.md): Install → Quick start → Usage |
-| **Understand the machine** — JTAG chains, flash lifecycle, SPI-over-JTAG bridges | [Theory of operation](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/how-it-works/overview.md) |
+| **Understand the machine** — JTAG chains, flash lifecycle, SPI-over-JTAG bridges | [Theory of operation](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/how-it-works/overview.md) |
 
 ## The system in one picture
 
@@ -65,9 +65,9 @@ chip by JEDEC ID, unprotect, erase, program, verify.
 
 ## Find your hardware
 
-- [Boards](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/compatibility/boards.md) · [FPGAs](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/compatibility/fpgas.md) ·
-  [Cables](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/compatibility/cables.md) — generated support matrices
-- [Hardware notes](https://github.com/xsession/openFPGALoader/blob/c5aaf30fc02d2110fa83cc69493f588568dec0e9/docs/hardware/xilinx.md) — per-vendor file formats, gotchas,
+- [Boards](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/compatibility/boards.md) · [FPGAs](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/compatibility/fpgas.md) ·
+  [Cables](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/compatibility/cables.md) — generated support matrices
+- [Hardware notes](https://github.com/xsession/openFPGALoader/blob/1755e692545747c56ca82c7aeab93d2a28ed6c04/docs/hardware/xilinx.md) — per-vendor file formats, gotchas,
   and recipes
 - [`--list-boards` / `--list-cables` / `--list-fpga`](guide-cli-reference.md)
   print exactly what your binary supports

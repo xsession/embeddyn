@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/chsm/docs/reference.md. Do not edit here. -->
 !!! info "This page belongs to CHSM state machines"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference.md`](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/docs/reference.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference.md`](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/reference.md). To change it, change it there.
 
 
 What a user of CHSM needs to look up: the labels, the drawing file, the command line, the languages, the jobs of a
@@ -202,8 +202,8 @@ Each key is the name of a file, usually the header of the machine. Paths are rel
 | `raw_data` | gives the template the drawing itself, as `data.raw_data` |
 | `dump_ir` | also write a `.json` beside the drawing with everything the template gets |
 
-To write a template of your own, follow the [template tutorial](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/docs/tutorial/index.md); its
-[chapter 3](https://github.com/xsession/chsm/blob/ff335be9c358a5aa0c9c7bc67322380ff11f0bf4/docs/tutorial/ch3_ir_reference/ir_ref.md) describes the data a template gets.
+To write a template of your own, follow the [template tutorial](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/tutorial/index.md); its
+[chapter 3](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/tutorial/ch3_ir_reference/ir_ref.md) describes the data a template gets.
 
 ## HTTP API
 

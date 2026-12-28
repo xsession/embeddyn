@@ -27,6 +27,14 @@ the time of a run.
 **Battery** takes the energy of a battery in Wh and shows how long it lasts at the average that you see. **Find a part**
 narrows the tree. A click on a heading sorts it. **Save CSV** writes the tree and all curves into a file.
 
+## Reading the tree
+
+![A DC motor on an H-bridge: 262 W on average, almost all in the electrical part](../images/lab/power-motor.png)
+
+The boxes at the top are for the part of the run you see: average, peak with its moment, energy, and the row that
+needs the most. The tree below begins with the whole machine; open a row to see what is in it. A line at the right,
+under the curve, says how many rows are only estimates, so you know which numbers to check first.
+
 ## Where the numbers come from
 
 Choose a row to read, in the panel at the right, how it was worked out. Each load has one of these signs:

@@ -14,6 +14,8 @@ embeddyn; embeddyn runs it inside the Lab and uses its board packages.
 
 ## What it does
 
+![The Pins workspace of the Lab with an STM32L476](../images/lab-pins.png)
+
 | Area | What you get |
 |---|---|
 | **Pins** | interactive pin assignment on the package, conflict detection, pin functions per peripheral |
@@ -37,7 +39,11 @@ State machines and display screens are no longer edited here: they are designed 
 [States](../reference/lab.md#states-workspace) and [UI](ui-designer.md) workspaces. A project file with an old
 `chsm_workspace` or `lvgl_layout` keeps it when saved.
 
+![Choosing a pin and giving it a function](../images/lab/pins-assign.gif)
+
 ## Board builder
+
+![The board builder: the chip with the parts around it](../images/lab/pins-board.png)
 
 A part from the list on the left comes onto the board wired to free pins of a fitting bus. Drag a wire's end to another
 pin, or drag from a part's pin to a pin of the chip; pins that fit light up. **New** takes another chip, **Arrange** puts
@@ -73,6 +79,8 @@ The button counts what the schematic does not have yet. It lists the changes, an
 Some changes are refused with the reason, for example a pin at a supply, or a sheet that is used several times.
 
 ## FPGA pins
+
+![FPGA pins: the package, the signals and the banks](../images/lab/pins-fpga-pins.png)
 
 Choose the family, device and package; choose a signal, then click a pin. The next signal without a pin is chosen by itself,
 so a bus is placed with one click a bit. Drag a used pin to move it, onto another used one to swap the two. Told

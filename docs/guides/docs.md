@@ -30,6 +30,28 @@ GECKODRIVER=/snap/bin/geckodriver python tools/docs/capture_lab.py http://127.0.
 
 `capture_lab.py` drives a headless Firefox through Selenium: it opens the example projects, runs them, switches views and saves `docs/images/lab-*.png` at 1600×980. Absolute paths on screen are rewritten relative to the embeddyn root before each shot.
 
+`GECKODRIVER_URL=http://127.0.0.1:4444` uses a geckodriver that runs already.
+
+### The pictures and GIFs of the tab pages
+
+```bash
+python tools/docs/capture_tour.py http://127.0.0.1:8710 --only pins,harness      # some scenes; without --only, all
+python tools/docs/tool_pictures.py                                               # cut-outs for the tools' own manuals
+```
+
+`capture_tour.py` has one scene for each tab. A scene works with the mouse like a person and saves stills and GIFs
+to `docs/images/lab/`. Five things to know:
+
+- **Use a sandbox.** Run the Lab with an empty home folder, so that no file name, project or program of yours gets
+  into a picture. Serial numbers of probes and paths under `/media` are masked, but look at every picture.
+- **One run at a time.** A Lab has one simulation. Do not take scenes that press **Run** from two browsers at once:
+  the second stops the first.
+- **No hardware is touched.** The scenes scan nothing and program nothing.
+- **One file by hand.** The scene `arduino-scene` opens `tools/docs/arduino-parts.yaml`; copy it into the sandbox first.
+- **Then the manuals.** After `tool_pictures.py`, commit in the submodules and run `fetch_service_docs.py`.
+
+`capture_leds.py` and `capture_workspaces.py` take the pictures of the LEDs tab, the lectures and the designers.
+
 ## Retake the FPGA tutorial's screenshots and video
 
 ```bash

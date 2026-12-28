@@ -28,6 +28,12 @@ outline in which each state is a rail and each transition an arrow at its side.
 
 On the command line, from its folder: `python -m chsm edit oven.html`, `generate`, `check`, `test`, `convert`.
 
+A machine can be tried before there is any firmware. Every button sends an event, and the drawing shows the way it takes:
+
+![Sending events to the simulated machine](../images/lab/states-simulate.gif)
+
+![The code of the same machine, live, in ten languages](../images/lab/states-code.png)
+
 ## In a debug session
 
 `externals/chsm/vscode-debug` is a VS Code extension that follows the machine while you debug with cortex-debug: the

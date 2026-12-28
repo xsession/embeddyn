@@ -23,6 +23,24 @@ quietest one that cools as well.
 A run of the larger blower takes about 50 minutes on a Tesla V100. The runs go on when the Lab is closed. **Stop** ends the run that is on;
 finished ones stay.
 
+### The steps in pictures
+
+**New** asks for a name and the blower to begin with:
+
+![A new study](../images/lab/fan-new.png)
+
+The cut through the blower, with the list of fans at the left and the measures at the right:
+
+![A cut through the original fan](../images/lab/fan-cut.png)
+
+Choosing fans one after another in the 3-D view shows what each change does to the shape:
+
+![Going through the single changes in 3-D](../images/lab/fan-shapes.gif)
+
+**Search** lists what may be changed and between which limits:
+
+![The limits of a search](../images/lab/fan-search.png)
+
 ## Let it search
 
 Open **Search**, tick **Search for a quieter fan**, and press **Simulate**. The search

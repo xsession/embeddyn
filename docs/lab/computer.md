@@ -25,6 +25,31 @@ memory, whether a drive is about to fail. The tab shows [System Monitor](https:/
     A test makes the processor or the graphics card work as hard as it can, and slows down everything else, a running
     simulation too. Start one when nothing else has to be measured.
 
+## The pages, with pictures
+
+| Page | What it shows |
+|---|---|
+| **Overview** | the most important values, the busy programs, drives and network |
+| **Sensors** | every sensor with its value now, lowest, highest and average. Tick one to plot it |
+| **Graphs** | the ticked sensors over time, for comparing and for export |
+| **Tests** | stability tests and benchmarks, one or a schedule of them, with limits for the temperature |
+| **Drivers** | the drivers of the devices, and what the system would update |
+| **Network** | speed, connections, and tests of the line |
+| **Disks** | which folders take the space, and bad sectors |
+| **Health** | the state of drives and battery, and what slows the computer down |
+| **Alerts** | your limits, and what has gone past them |
+| **Hardware** | what is in the computer |
+
+**Graphs** has one plot for each kind of value. The table below belongs to the time shown. Click in a plot and it
+says which programs were busy at that moment.
+
+![Temperatures and load over five minutes](../images/lab/computer-graphs.png)
+
+**Tests** sets up a run: what to load, how long, on which cores, and the temperature at which it stops by itself.
+Finished runs can be compared.
+
+![Setting up a stability test](../images/lab/computer-tests.png)
+
 ## Good to know
 
 - **One for the computer.** If System Monitor runs already, the Lab joins it: the tab says **joined**, and it goes on

@@ -50,6 +50,37 @@ No hardware at all? The tool page shows how to try it on
 
 The **Browse** buttons inside the Control Center open the file dialog of the operating system on this computer.
 
+## The pages, with pictures
+
+The line **Command** at the bottom of every page is the exact `openFPGALoader` call that the form stands for.
+Nothing runs until you press the red button, and **Copy** takes the command into a script.
+
+**Hardware** says how the FPGA is reached: which USB probe, DFU or SPI instead of JTAG, a probe on another
+computer by its IP address, your own pin mapping, and the bridge bitstream for writing a SPI flash through the
+FPGA.
+
+![The Hardware page](../images/lab/loader-hardware.png)
+
+**Flash** is about the memory that the FPGA starts from: primary or secondary flash, the format, a part of it,
+reading it back, protection and erasing. The yellow box marks what changes the board for good.
+
+![The Flash page](../images/lab/loader-flash.png)
+
+**Diagnostics** starts four checks with one click each. **Scan USB** lists the probes, **Detect FPGA** reads the
+JTAG chain, **Detect flash** names the memory, and **Why did it not start?** reads the status register of a
+Xilinx 7-series part and explains why DONE stayed low.
+
+![The Diagnostics page](../images/lab/loader-diagnostics.png)
+
+**XVC + MCU** offers the probe to Vivado over the network (Xilinx Virtual Cable), and writes the firmware of the
+microcontroller that sits beside the FPGA in some Gowin parts.
+
+![The XVC + MCU page](../images/lab/loader-xvc-mcu.png)
+
+**Catalogs** lists the boards, cables, FPGAs and flash chips that this version of the tool knows, with a filter:
+
+![The list of supported boards](../images/lab/loader-catalogs.png)
+
 ## How it connects to the rest
 
 - **From HDL.** After a build that made a programming file, the designer in [HDL](hdl.md) offers

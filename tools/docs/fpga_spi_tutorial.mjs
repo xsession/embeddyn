@@ -51,8 +51,9 @@ try {
   await say('The Verilog', 'frame {write, address[6:0], data[7:0]}, answer {0xA6, register}');
   await page.shot(image('hdl'));
   await page.click('button[title="Device, pins and clocks"]', F);
-  await page.waitUntil(`document.body.innerText.includes('Project Combine')`, { frame: D, timeout: 20000 });
-  await sleep(600);
+  // the page of pin_configurator, in a frame of the designer
+  await page.waitUntil(`[...document.querySelectorAll('iframe')].some((f) => f.offsetParent)`, { frame: D, timeout: 20000 });
+  await sleep(4000);
   await say('Device and pins', 'Spartan-6 XC6SLX9 in TQG144, a 12 MHz clock; the pin table exports as UCF');
   await page.shot(image('pins'));
 

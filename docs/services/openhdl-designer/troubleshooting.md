@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openhdl-designer/docs/troubleshooting.md. Do not edit here. -->
 !!! info "This page belongs to OpenHDL Designer"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/troubleshooting.md`](https://github.com/xsession/openhdl-designer/blob/6a11af9067034326b89974d7e1a977947f538850/docs/troubleshooting.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/troubleshooting.md`](https://github.com/xsession/openhdl-designer/blob/940d69caf4e8a6914933f6c55b4a1ff47d71fc43/docs/troubleshooting.md). To change it, change it there.
 
 
 The messages below are the ones the program shows. Each has its cause and what to do. Look first at two places:

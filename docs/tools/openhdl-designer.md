@@ -14,6 +14,8 @@ and register maps, a hierarchical design, pin constraints, a simulation setup an
 
 ## Workspaces
 
+![The HDL workspace of the Lab: the block diagram of a small system-on-chip](../images/lab-hdl.png)
+
 | Workspace | What it does |
 |---|---|
 | **Project** | overview, device, top unit, checks at a glance |
@@ -37,6 +39,12 @@ Every pane can be resized and closed: drag the bar beside it, or press the bar's
 of them at once. The sizes are remembered; **View > Reset all pane sizes** forgets them.
 
 Integrity checks run while you edit: bus compatibility, port maps, address and field overlaps, pin clashes.
+
+**Simulation** makes the testbench, runs it in Icarus Verilog or Verilator and shows the waves. **Build** takes the same design through synthesis, placement and routing to the programming file:
+
+![A simulation run in the HDL workspace](../images/lab/hdl-simulate.gif)
+
+![A finished build: every step, the resources used, the highest clock and the programming file](../images/lab/hdl-build.png)
 
 ## Debug: emulator or hardware
 

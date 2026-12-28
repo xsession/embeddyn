@@ -1,6 +1,6 @@
 # The Lab, tab by tab
 
-The Lab is embeddyn in the browser: one window with twenty-four tabs ("workspaces") on the bar at the left. Each tab does
+The Lab is embeddyn in the browser: one window with twenty-seven tabs ("workspaces") on the bar at the left. Each tab does
 one job of a product's engineering, and they all work on the same project. This section has one short page for each
 tab: what it is for, a first five minutes, what is on the screen and where to read more.
 
@@ -50,9 +50,27 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 
 ## Finding your way
 
-The bar orders the tabs by the kind of work, with a small caption above each group: **PROJ** (Design, Catalog,
-Builder), **FW** (Pins, States, UI, LEDs, Control, Firmware RE), **RUN** (Emulation, Monitor, Performance, Debug probe, Logs),
-**FPGA** (HDL, FPGA loader), **HW** (Harness, Mechanical, RF / EMC) and **TEST** (Bench, SDR, Computer).
+The bar orders the tabs by the kind of work, with a small caption above each group:
+
+| Group | Tabs |
+|---|---|
+| **PROJ** | [Design](design.md), [Catalog](catalog.md), [Builder](builder.md) |
+| **FW** | [Pins](pins.md), [States](states.md), [UI](uidesign.md), [LEDs](leds.md), [Control](control.md), [Firmware RE](firmware.md) |
+| **RUN** | [Emulation](emulation.md), [Monitor](monitor.md), [Performance](performance.md), [Power](power.md), [Hardware](hardware.md), [Hall](hall.md), [Debug probe](probe.md), [Logs](logs.md) |
+| **FPGA** | [HDL](hdl.md), [FPGA loader](loader.md) |
+| **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [RF / EMC](rf.md) |
+| **TEST** | [Bench](bench.md), [SDR](sdr.md), [Computer](computer.md) |
+
+[Settings](settings.md) stands at the foot of the bar, and the [AI assistant](assistant.md) opens beside any tab.
+
+**All workspaces** shows every tab with what it is for, and lets you choose which ones stand in the bar:
+
+![All workspaces, by group, with the kinds of work at the top](../images/lab/all-workspaces.png)
+
+**Search** finds a button or a field without knowing its tab. Here `oscillo` finds the instrument, the page of the
+test bench and the place where a file of an oscilloscope is read:
+
+![Searching for an oscilloscope](../images/lab/search.png)
 
 | I want to… | Do this |
 |---|---|
@@ -142,11 +160,11 @@ the hardware, and the Lab guards both:
 
 ## Two kinds of tab
 
-**Native tabs** are part of the Lab itself: Design, Monitor, RF / EMC, Firmware RE, Emulation, Catalog, Builder,
-Performance, Logs, Settings, LEDs and Control. They need nothing beyond embeddyn.
+**Native tabs** are part of the Lab itself: Design, Catalog, Builder, LEDs, Control, Firmware RE, Emulation, Monitor,
+Performance, Power, Hardware, Hall, Logs, Fan, RF / EMC and Settings. They need nothing beyond embeddyn.
 
 **Tool tabs** show a program of its own, kept in its own repository and fetched as a submodule under `externals/`:
-Pins, HDL, Harness, Mechanical, States, UI, Debug probe, FPGA loader and Bench. The Lab starts the tool, shows it in a
+Pins, HDL, Harness, Mechanical, States, UI, Debug probe, FPGA loader, Bench, SDR (a page of the bench) and Computer. The Lab starts the tool, shows it in a
 frame and adds the buttons that pass the project to it and bring its result back. A tool tab that is not installed
 says what is missing; the other tabs work without it. Each tool has its own manual, shown under
 [Tools](../tools/index.md).

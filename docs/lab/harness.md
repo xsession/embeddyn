@@ -52,6 +52,36 @@ lost.
 | **Check again** | looks for RouteCore and Node again |
 | **▶ Start**, **■ Stop**, **⟳**, **⧉ Window** | start, stop and reload RouteCore, or open it in a browser window of its own |
 
+## The views, with pictures
+
+The picture at the top is the harness of `examples/mechatronics/wired-lab.yaml`, made with **Harness from the
+schematic**. A smaller one is easier to read; RouteCore's own demonstration project has three parts and six
+conductors:
+
+![A source connector, a control unit and a service header with a twisted pair and a shielded wire](../images/lab/harness-demo.png)
+
+**Layout** is the plan: parts, wires with their colours, twisted pairs and shields. The **Problems** page below it
+lists what the design rules found, each with a **Waive** button for the ones that are meant to be so.
+
+**Product fit** lays the cables through the product in 3-D. **Auto route cable** finds a way that keeps the smallest
+bend and stays clear of the housing; the box beside it has the length and the tightest bend.
+
+![The cables of the wired lab routed in 3-D](../images/lab/harness-fit.png)
+
+**Bench** is for plugging in by hand, with boards, panels and gravity ([Plug in by hand](#plug-in-by-hand)).
+
+### Cables and assemblies
+
+**Cable Creator** defines a cable: its cores with colour and size, the shield and the outside diameter. The box at
+the bottom says whether that is a cable that can be made.
+
+![A cable with four cores](../images/lab/harness-cable-creator.png)
+
+**Assembly Builder** takes the parts you tick and makes a production drawing of them. The drawing keeps its link to
+the plan, so a change there arrives here.
+
+![Making an assembly from the plan](../images/lab/harness-assembly-builder.png)
+
 ## How it connects to the rest
 
 | Lab schematic | Becomes in RouteCore |

@@ -54,6 +54,14 @@ The example is `examples/mechatronics/neopixel-ring-uno.yaml`: a 16-LED NeoPixel
 | **Build** (matrix only) | the mechanics of one module: pitch, capacitors, diffuser, grid walls, joints. **Module .scad** saves it as an OpenSCAD file |
 | the preview | the chain, with the data line from **DATA IN** to **DATA OUT** on a matrix |
 
+## Trying effects, with pictures
+
+![Three effects on the ring of the Arduino example](../images/lab/leds-effects.gif)
+
+Effects marked ◫ in the list are made for a matrix and need rows and columns; the others run along the chain.
+The line under the preview gives the number of LEDs, the frames a second and the current at 5 V. The current
+follows the picture, so a white frame shows the worst case.
+
 ## How it connects to the rest
 
 - **To the 3-D view.** While a chain of the schematic is shown with effects, the 3-D view of

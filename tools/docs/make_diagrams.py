@@ -137,7 +137,7 @@ def diagrams() -> list[Diagram]:
     d.box("py", "Python plants · FMUs\neverything else", 510, 252, 170, 54, "plain")
     d.box("out", "Run\nCSV · telemetry · manifest", 250, 290, 190, 54, "plain")
     d.box("an", "Analysis\nmetrics · tune · tolerance\nestimate · verify · faults", 250, 390, 190, 66, "analysis")
-    d.box("lab", "The Lab\n22 tabs in the browser", 0, 290, 190, 54, "plain")
+    d.box("lab", "The Lab\n27 tabs in the browser", 0, 290, 190, 54, "plain")
     d.box("bench", "Test bench\nthe real board", 0, 396, 190, 54, "money")
     d.link("proj", "master")
     for k in ("fw", "el", "me", "py"):
@@ -172,24 +172,25 @@ def diagrams() -> list[Diagram]:
     d.link("s1", "s2").link("s2", "s3").link("s3", "s4")
     out.append(d)
 
-    d = Diagram("lab-tabs", "The Lab's 22 tabs, by the job they do")
-    d.box("design", "Design\nschematic · breadboard · 3-D\ninstruments · runs", 300, 170, 200, 70, "accent")
-    d.group("g1", "Describe the hardware", 0, 0, 250, 150)
+    d = Diagram("lab-tabs", "The Lab's 27 tabs, by the job they do")
+    d.box("design", "Design\nschematic · breadboard · 3-D\ninstruments · runs", 300, 235, 200, 70, "accent")
+    d.group("g1", "Describe the hardware", 0, 0, 250, 206)
     for i, (k, t) in enumerate((("catalog", "Catalog"), ("builder", "Builder"), ("pins", "Pins"), ("harness", "Harness"))):
         d.box(k, t, 14 + (i % 2) * 116, 30 + (i // 2) * 56, 106, 44)
-    d.group("g2", "Design the parts of the product", 275, 0, 250, 150)
-    for i, (k, t) in enumerate((("hdl", "HDL"), ("mechanical", "Mechanical"), ("states", "States"), ("uidesign", "UI"))):
+    d.group("g2", "Design the parts of the product", 275, 0, 250, 206)
+    for i, (k, t) in enumerate((("hdl", "HDL"), ("mechanical", "Mechanical"), ("fan", "Fan"), ("states", "States"), ("uidesign", "UI"))):
         d.box(k, t, 289 + (i % 2) * 116, 30 + (i // 2) * 56, 106, 44, "mechanical")
-    d.group("g3", "Design the behaviour", 550, 0, 250, 150)
+    d.group("g3", "Design the behaviour", 550, 0, 250, 206)
     for i, (k, t) in enumerate((("control", "Control"), ("leds", "LEDs"), ("rf", "RF / EMC"))):
         d.box(k, t, 564 + (i % 2) * 116, 30 + (i // 2) * 56, 106, 44, "analysis")
-    d.group("g4", "Run and watch", 0, 262, 250, 206)
-    for i, (k, t) in enumerate((("emulation", "Emulation"), ("monitor", "Monitor"), ("performance", "Performance"), ("logs", "Logs"), ("firmware", "Firmware RE"))):
-        d.box(k, t, 14 + (i % 2) * 116, 292 + (i // 2) * 56, 106, 44, "firmware")
-    d.group("g5", "Reach the real hardware", 550, 262, 250, 150)
-    for i, (k, t) in enumerate((("probe", "Debug probe"), ("loader", "FPGA loader"), ("bench", "Bench"), ("sdr", "SDR"))):
-        d.box(k, t, 564 + (i % 2) * 116, 292 + (i // 2) * 56, 106, 44, "money")
-    d.box("settings", "Settings", 347, 320, 106, 44)
+    d.group("g4", "Run and watch", 0, 330, 250, 262)
+    for i, (k, t) in enumerate((("emulation", "Emulation"), ("monitor", "Monitor"), ("performance", "Performance"), ("power", "Power"), ("hall", "Hall"), ("logs", "Logs"), ("firmware", "Firmware RE"))):
+        d.box(k, t, 14 + (i % 2) * 116, 360 + (i // 2) * 56, 106, 44, "firmware")
+    d.group("g5", "Reach the real hardware", 550, 330, 250, 206)
+    for i, (k, t) in enumerate((("probe", "Debug probe"), ("loader", "FPGA loader"), ("bench", "Bench"), ("sdr", "SDR"), ("realparts", "Hardware"), ("computer", "Computer"))):
+        d.box(k, t, 564 + (i % 2) * 116, 360 + (i // 2) * 56, 106, 44, "money")
+    d.box("settings", "Settings", 347, 400, 106, 44)
+    d.box("assistant", "AI assistant", 347, 460, 106, 44)
     d.link("g1", "design", "parts, pins").link("g2", "design", "models, code").link("g3", "design", "gains, effects")
     d.link("design", "g4", "sessions").link("design", "g5", "the same project").link("g5", "design", "measured runs", dashed=True)
     out.append(d)

@@ -2,12 +2,12 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openocd/docs/studio/troubleshooting.md. Do not edit here. -->
 !!! info "This page belongs to OpenOCD and debug extensions"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/studio/troubleshooting.md`](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/studio/troubleshooting.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/studio/troubleshooting.md`](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/studio/troubleshooting.md). To change it, change it there.
 
 
 This page lists the messages you really meet when you start OpenOCD Studio, launch OpenOCD and talk to a
 chip, with the fix for each. Problems while *building* OpenOCD are on
-[Build troubleshooting](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/deployment/troubleshooting.md).
+[Build troubleshooting](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/deployment/troubleshooting.md).
 
 !!! tip "First look here"
     - In the Studio, open **Logs**. It holds the full OpenOCD output and every command that was sent.
@@ -63,9 +63,9 @@ openocd -s tcl -f examples/stlink-stm32f4.cfg -c "init; shutdown"
 |---|---|---|
 | `No recognizable programming interface detected. Check USB power, drivers, and cable connections.` | The scan found no known probe on USB. | Try another cable (many are charge-only) and another port. On Linux check with `lsusb`. You can still pick the interface file by hand. |
 | `Error: libusb_open() failed with LIBUSB_ERROR_ACCESS` | Linux: your user may not open the USB device. | Install the udev rules (below), then unplug and plug in the probe. |
-| `Error: libusb_open() failed with LIBUSB_ERROR_NOT_SUPPORTED` | Windows: the probe has a driver that libusb cannot use. | Give the debug interface of the probe a WinUSB driver. See [Windows notes](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/getting_started/windows.md). |
+| `Error: libusb_open() failed with LIBUSB_ERROR_NOT_SUPPORTED` | Windows: the probe has a driver that libusb cannot use. | Give the debug interface of the probe a WinUSB driver. See [Windows notes](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/getting_started/windows.md). |
 | `Error: open failed` (ST-LINK) | No ST-LINK found, no permission, or another program holds it. | Close other debug tools (STM32CubeIDE, a second OpenOCD). Check the udev rules. |
-| `Error: unable to open ftdi device with description '...', serial '...' at bus location '...'` | No FTDI probe with that name or serial. Boards with an on-board FT2232 often report another product name than the interface file expects. | Use the **Use ...** button of the detected probe; it adds `adapter serial` and the real product name. For XDS100 see [XDS100](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/usage/xds100.md). |
+| `Error: unable to open ftdi device with description '...', serial '...' at bus location '...'` | No FTDI probe with that name or serial. Boards with an on-board FT2232 often report another product name than the interface file expects. | Use the **Use ...** button of the detected probe; it adds `adapter serial` and the real product name. For XDS100 see [XDS100](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/usage/xds100.md). |
 | `Error: unable to find a matching CMSIS-DAP device` | No CMSIS-DAP probe, or the wrong serial. | Check the cable; remove an old `adapter serial` from **Extra OpenOCD arguments**. |
 | `OpenOCD is running: the probe it uses is busy and cannot be identified until it is stopped` | **Scan and identify chips** cannot ask a probe that is in use. | Press **Stop**, then scan again. |
 | OpenOCD picks the wrong one of two equal probes | Probes of one kind share a USB ID. | Press **Use ... · SN ...** on the probe you want; it adds `-c "adapter serial <serial>"`. |
@@ -88,7 +88,7 @@ upstream list.
 | `Error: init mode failed (unable to connect to the target)` | ST-LINK reached no chip. The chip has no power, the firmware switched the debug pins off, or it sleeps. | Check power and wires. Try `-c "reset_config srst_only srst_nogate connect_assert_srst"` in **Extra OpenOCD arguments** to connect under reset. |
 | `Error: target voltage may be too low for reliable debugging` | The probe measures a low supply on the target. | Power the board; check the VTref / 3V3 wire. |
 | `Error: Error connecting DP: cannot read IDR` | SWD gets no answer. | Check SWDIO, SWCLK and ground. Lower the speed: `-c "adapter speed 100"`. |
-| `Error: JTAG scan chain interrogation failed: all ones` (or `all zeroes`) | JTAG reads a stuck line: no power, wrong wiring, wrong boot mode, or the wrong transport. | Check TDO and power. Lower the adapter speed. For TI C2000 see [C2000 support](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/targets/ti_c2000_support.md). |
+| `Error: JTAG scan chain interrogation failed: all ones` (or `all zeroes`) | JTAG reads a stuck line: no power, wrong wiring, wrong boot mode, or the wrong transport. | Check TDO and power. Lower the adapter speed. For TI C2000 see [C2000 support](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/targets/ti_c2000_support.md). |
 | `Automatic Tcl connection did not succeed; use Connect after OpenOCD is ready` | OpenOCD started slowly or stopped at once. | If OpenOCD still runs, press **Connect**. If it stopped, read its last error. |
 | `Timed out connecting to OpenOCD at 127.0.0.1:6666` | No OpenOCD listens on the Tcl port. | Launch OpenOCD first. If the session uses `tcl port disabled` or another port, change it or set the port in **Settings**. |
 

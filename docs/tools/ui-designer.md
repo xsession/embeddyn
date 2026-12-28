@@ -40,6 +40,10 @@ which are read only. Generating a new export is a separate operation from editin
 - **Prototypes** to share, a design system workbench, a component lab, an animation editor.
 - **Agents**: an MCP server, a Hermes agent integration and a local-LLM integration (`integrations/`).
 
+![Design and code side by side](../images/lab/ui-split.png)
+
+![The simulator of the designed screen](../images/lab/ui-simulate.png)
+
 ## Running it
 
 Node 22 or newer and npm:

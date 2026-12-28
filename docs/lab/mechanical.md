@@ -82,6 +82,13 @@ A STEP file opens as a new design; **Save** then asks for a name.
 - Closing the browser with unsaved changes asks first; SolidCraft also keeps an automatic copy in the browser and offers
   it at the next start.
 
+## A look at the tab
+
+In the picture at the top (the sensor enclosure of SolidCraft's examples), the side panel at the left is the Lab's. It shows the bodies, volume and mass of the saved file, and the exports.
+Everything else is SolidCraft: the ribbon with its tabs, the **Browser** with bodies, sketches and features, and the
+**History** at the bottom. Drag the marker in the history back to see the part as it was before a feature, or
+double-click a feature to change its values.
+
 ## How it connects to the rest
 
 - **To the co-simulation.** Export **MJCF** and name the file as the model of a

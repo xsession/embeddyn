@@ -2,11 +2,11 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/route_core/docs/AUTOMATION.md. Do not edit here. -->
 !!! info "This page belongs to RouteCore harness studio"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/AUTOMATION.md`](https://github.com/xsession/route_core/blob/44a17403661b08b492dd7e6fc1776cf1dd30f2a8/docs/AUTOMATION.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/AUTOMATION.md`](https://github.com/xsession/route_core/blob/4ac0f8ff4001c84e53c0a3c8edd5204bb6e1cae9/docs/AUTOMATION.md). To change it, change it there.
 
 
 This document covers what sections 15 (import and export), 22 (design-rule checking) and 25 (CLI
-and MCP) of the [clean-room specification](https://github.com/xsession/route_core/blob/44a17403661b08b492dd7e6fc1776cf1dd30f2a8/docs/CLEAN_ROOM_SPECIFICATION.md) ask for and the studio now has, and says
+and MCP) of the [clean-room specification](https://github.com/xsession/route_core/blob/4ac0f8ff4001c84e53c0a3c8edd5204bb6e1cae9/docs/CLEAN_ROOM_SPECIFICATION.md) ask for and the studio now has, and says
 plainly what is still open. Everything here runs offline, needs no package and opens no network connection.
 
 ## 1. Design-rule checking
@@ -205,7 +205,10 @@ The grouped view adds up one row per part.
 | `GET /api/bom/{name}.csv` | the grouped BOM as CSV (cells that start like a formula are quoted) |
 
 The netlist importer takes a component's `manufacturer`, `mpn`, `description`, `contact`, `bom` and `links`, and a
-wire's `part`, `length_mm`, `gauge_awg` and `links` (`scripts/import-netlist.mjs`). In the studio a component with
+wire's `part`, `length_mm`, `gauge_awg`, `signal`, `links` and `cable` (`scripts/import-netlist.mjs`). Wires with the
+same `cable.tag` are the cores of one cable, which the BOM counts once, by its longest core. The netlist's `bodies` put boards on the 3D bench (with a `place`, the parts of a machine, whose `cables` and `mount`s say how its cables run); cables without a
+length get the one they need there, as an estimate (`RC-CAB-007` says so until it is changed). A body's `sockets` are the board's connectors; the component named as `plug`
+sits in it, and can be pulled out and plugged in by hand on the bench. In the studio a component with
 a part number shows its record (mates, contacts, datasheet, use), and `metadata.links` appear as buttons: framed,
 the studio posts `{type: "routecore:link", link}` to its parent; alone, it opens the link's `href`. A host selects
 with `?select=component:ID` or `postMessage({type: "embeddyn:select", select: "wire:W3"})`.

@@ -115,6 +115,8 @@ openocd -f board/ti/tms320f28m35x-dual-core-xds100v2.cfg      # or ...-xds100v3.
 
 ## OpenOCD Studio
 
+![OpenOCD Studio in the Debug probe workspace](../images/lab-probe.png)
+
 `externals/openocd/gui` is a local debugging workstation for OpenOCD (Node 20 or newer; browser or Electron): a
 React front end and a Node bridge to OpenOCD's Tcl server. It composes sessions from board, interface and target
 files it discovers in `tcl/`, detects USB probes, streams OpenOCD's output, and has panels for run control,
@@ -133,6 +135,8 @@ The Overview lists the three steps: pick a probe and target, start OpenOCD, conn
   on-board FT2232 probes of Digilent and Sipeed boards are recognised.
 - **Run control.** The buttons wait for a connection. A session without a CPU (an FPGA or CPLD) shows its JTAG
   chain instead.
+
+![Session Setup: board, interface and target make the command below them](../images/lab/probe-session-setup.png)
 
 ### Projects page
 

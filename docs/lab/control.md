@@ -9,7 +9,7 @@ schematic parts.
 | **Needs** | nothing |
 | **Works on** | control designs, `controls/<id>.control.yaml`: yours in the folder for control designs (Settings, Saving locations; `EMBEDDYN_CONTROLS_DIR`) or a library's `controls/` folder, and the examples in `examples/mechatronics/controls` |
 
-![The Control workspace: a BLDC motor identified at duty 0.5, an LQI design, step, margins and poles](../images/lab-control.png)
+![The Control workspace: an LQI design for the speed of a DC motor, with its step, margins and poles](../images/lab-control.png)
 
 This is a workspace of the Lab itself, not a frame around another tool. You describe the plant on the left, choose
 a controller, and the plots on the right answer at once.
@@ -56,6 +56,36 @@ motor with a PID controller.
 | **Code…** | the controller as Rust (`no_std`), TypeScript or C, with its limits and anti-windup |
 | **Save**, **Delete** | save the design, or delete one of yours |
 | **Add to the schematic** | saves it and puts the controller and its plant on the schematic |
+
+## A tuning session, with pictures
+
+![Changing the tuning of the heater's PID and watching the plots](../images/lab/control-tune.gif)
+
+Every change is calculated at once; there is no button to press. Read the plots in this order:
+
+1. **Open loop, broken at the plant input.** The dotted lines mark where gain and phase cross. The numbers above
+   the plot are the margins: *PM*, the phase margin, and *GM*, the gain margin. Below about 45° and 6 dB a loop
+   gets nervous.
+2. **Poles (z plane).** All closed-loop poles must lie inside the circle. A pole near the edge is a slow or a
+   ringing mode.
+3. **Step response.** The reference is the dashed line. The dip later on is the load step of **Test**.
+4. **Command.** The dashed lines are the limits. A command that lies on its limit for long means that the actuator
+   is too small, whatever the gains are.
+
+![The heater with the aggressive tuning: plots, step data, margins, gains](../images/lab/control-pid.png)
+
+The cards below the plots hold the same as numbers: rise and settling time, overshoot, the largest error after the
+load step, the share of time at the limit, the margins, whether the plant can be controlled and observed, and the
+discrete matrices.
+
+### The code
+
+**Code…** shows the controller in three languages. The matrices are constants, the limits and the anti-windup are
+in it, and the Rust module uses only `core`, so it goes into firmware as it is.
+
+![The generated controller in Rust](../images/lab/control-code.png)
+
+**Copy** takes the text, the button beside it saves the file under the name of the design.
 
 ## How it connects to the rest
 

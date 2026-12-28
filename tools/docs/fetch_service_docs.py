@@ -31,7 +31,7 @@ MKDOCS = ROOT / "mkdocs.yml"
 BEGIN, END = "      # BEGIN services (tools/docs/fetch_service_docs.py)\n", "      # END services\n"
 PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".mp4", ".webm", ".vtt"}      # copied beside the page
 LINK = re.compile(r"(!?)\[((?:[^\]\\]|\\.|\](?!\())*)\]\(\s*<?([^)\s>]+)>?(\s+\"[^\"]*\")?\s*\)")
-NESTED = re.compile(r"\[(!\[[^\]]*\]\([^)]+\))\]\(\s*<?([^)\s>]+)>?\s*\)")
+NESTED = re.compile(r"\[(!\[[^\]]*\]\([^)]+\)(?:\{[^}]*\})?)\]\(\s*<?([^)\s>]+)>?\s*\)")
 HTML_SRC = re.compile(r"(<(?:img|source|video|track|a)\b[^>]*?\b(?:src|href|poster)=)([\"'])([^\"']+)\2", re.I)
 FENCE = re.compile(r"^(\s*)(```+|~~~+)")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")

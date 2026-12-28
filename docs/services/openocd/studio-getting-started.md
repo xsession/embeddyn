@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openocd/docs/studio/getting_started.md. Do not edit here. -->
 !!! info "This page belongs to OpenOCD and debug extensions"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/studio/getting_started.md`](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/studio/getting_started.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/studio/getting_started.md`](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/studio/getting_started.md). To change it, change it there.
 
 
 OpenOCD Studio is the graphical front end of this fork. It lives in the `gui/` folder. You pick a probe and
@@ -20,7 +20,7 @@ minutes.
 | A debug probe and a board | for example a NUCLEO board with its on-board ST-LINK | the hardware |
 
 !!! note "Where does `openocd` come from?"
-    Build it from this repository (see [Prerequisites](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/getting_started/prerequisites.md) and the commands
+    Build it from this repository (see [Prerequisites](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/getting_started/prerequisites.md) and the commands
     in the repository `README.md`), or install a package. The Studio looks for the program in this order:
     the `OPENOCD_BIN` environment variable, a packaged binary under `artifacts/`, then `openocd` on the path.
     You can also type a full path in the **OpenOCD executable** field.
@@ -32,7 +32,7 @@ sudo cp contrib/99-openocd-probes.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-Then unplug the probe and plug it in again. On Windows see [Windows notes](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/getting_started/windows.md).
+Then unplug the probe and plug it in again. On Windows see [Windows notes](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/getting_started/windows.md).
 
 ## Start the Studio
 
@@ -172,12 +172,12 @@ The steps are the same. These pages tell you which files to pick and what is spe
 
 | Hardware | Page |
 |---|---|
-| STM32 Nucleo, several ST-LINKs at once | [STM32 Nucleo over ST-LINK](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/usage/stm32_nucleo_stlink.md) |
-| TI C2000 with XDS100v2 / v3 | [C2000 support](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/targets/ti_c2000_support.md), [XDS100](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/usage/xds100.md) |
-| TI MSPM0 with XDS110 | [MSPM0C1104](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/targets/ti_mspm0c1104.md), [XDS110](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/usage/xds110.md) |
-| Microchip PICkit 2/3/4, ICD 4 | [PICkit and ICD](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/programmers/microchip_pickit_icd.md) |
-| dsPIC | [dsPIC support](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/targets/microchip_dspic_support.md) |
-| AVR8 | [AVR support](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/targets/microchip_avr_support.md) |
+| STM32 Nucleo, several ST-LINKs at once | [STM32 Nucleo over ST-LINK](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/usage/stm32_nucleo_stlink.md) |
+| TI C2000 with XDS100v2 / v3 | [C2000 support](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/targets/ti_c2000_support.md), [XDS100](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/usage/xds100.md) |
+| TI MSPM0 with XDS110 | [MSPM0C1104](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/targets/ti_mspm0c1104.md), [XDS110](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/usage/xds110.md) |
+| Microchip PICkit 2/3/4, ICD 4 | [PICkit and ICD](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/programmers/microchip_pickit_icd.md) |
+| dsPIC | [dsPIC support](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/targets/microchip_dspic_support.md) |
+| AVR8 | [AVR support](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/targets/microchip_avr_support.md) |
 | Everything else | [Support matrix](reference-support-matrix.md) |
 
 !!! warning "PIC and dsPIC probes"

@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openocd/docs/usage/vscode_cortex_debug_openocd_mcus.md. Do not edit here. -->
 !!! info "This page belongs to OpenOCD and debug extensions"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/usage/vscode_cortex_debug_openocd_mcus.md`](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/usage/vscode_cortex_debug_openocd_mcus.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/usage/vscode_cortex_debug_openocd_mcus.md`](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/usage/vscode_cortex_debug_openocd_mcus.md). To change it, change it there.
 
 
 This repository supports Cortex-Debug as a VS Code frontend for OpenOCD-backed
@@ -26,7 +26,7 @@ sometimes non-ARM reset semantics.
 
 A screenshot walkthrough of a dsPIC session with the peripheral, memory and
 RTOS views, against the Renode dsPIC30F5011 model, is in
-[dsPIC in VS Code](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/usage/vscode_dspic_cortex_debug_tools.md).
+[dsPIC in VS Code](usage-vscode-dspic-cortex-debug-tools.md).
 
 ## Start OpenOCD First
 
@@ -123,7 +123,7 @@ required GDB compatibility proxy.
 `"targetCore": "dspic"` does the same for Microchip dsPIC, but needs no proxy:
 OpenOCD serves `pic30-elf-gdb` directly, so cortex-debug can start OpenOCD
 itself (`servertype: "openocd"`) with `board/microchip/dspic30f5011-pickit4.cfg`.
-See [dsPIC support](https://github.com/xsession/openocd/blob/5f640412678de781ff447626cb5c516185e22212/docs/targets/microchip_dspic_support.md).
+See [dsPIC support](https://github.com/xsession/openocd/blob/891a20184a8e47a1ad540613346fb3e5d000d94d/docs/targets/microchip_dspic_support.md).
 
 ## Extension Snippets
 

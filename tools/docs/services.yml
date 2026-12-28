@@ -6,6 +6,7 @@ groups:
   - {title: FPGA, services: [openhdl-designer, openFPGALoader]}
   - {title: Mechanics and wiring, services: [solidcraft, route_core]}
   - {title: Screens and the bench, services: [astro_ui_designer, pyontrust]}
+  - {title: The computer itself, services: [system_monitor]}
   - {title: The emulator, services: [renode]}
 
 services:
@@ -48,6 +49,8 @@ services:
       - {src: docs/usage/first_session.md, title: First session (command line)}
       - {src: docs/reference/support_matrix.md, title: Support matrix}
       - {src: docs/usage/vscode_cortex_debug_openocd_mcus.md, title: Debugging in VS Code}
+      - {src: docs/usage/vscode_dspic_cortex_debug_tools.md, title: dsPIC in VS Code}
+      - {src: docs/usage/vscode_f28m35x_dual_core.md, title: 'F28M35x, both cores in VS Code'}
       - {src: examples/README.md, title: Example configurations}
   openhdl-designer:
     title: OpenHDL Designer
@@ -90,6 +93,13 @@ services:
       - {src: docs/book/src/guide/getting-started.md, title: Install and command line}
       - {src: docs/book/src/guide/ui-tour.md, title: Tour of the window}
       - {src: docs/book/src/guide/sketching.md, title: Sketching}
+      - {src: docs/book/src/guide/features.md, title: Features}
+      - {src: docs/book/src/guide/parameters.md, title: Parameters}
+      - {src: docs/book/src/guide/assemblies.md, title: Assemblies and joints}
+      - {src: docs/book/src/guide/sheet-metal.md, title: Sheet metal}
+      - {src: docs/book/src/guide/plastic.md, title: Plastic parts}
+      - {src: docs/book/src/guide/files.md, title: 'Files, import and export'}
+      - {src: docs/book/src/guide/shortcuts.md, title: Keys}
       - {src: docs/multiphysics-site/docs/getting-started.md, title: 'Multiphysics: getting started'}
       - {src: docs/multiphysics-site/docs/tutorials/board-in-duct.md, title: 'Multiphysics: a board in a duct'}
       - {src: docs/multiphysics-site/docs/troubleshooting.md, title: 'Multiphysics: troubleshooting'}
@@ -118,6 +128,10 @@ services:
       - {src: docs/tutorials/screen_tour.md, title: A tour of the screen}
       - {src: docs/tutorials/import_project.md, title: Import a project}
       - {src: docs/tutorials/export_and_simulate.md, title: Export and simulate}
+      - {src: docs/tutorials/zero_to_hero_build_from_zero.md, title: 'Video: build a screen from zero'}
+      - {src: docs/tutorials/zero_to_hero_rework_existing_gui.md, title: 'Video: rework an existing GUI'}
+      - {src: docs/tutorials/tkinter_live_editing.md, title: Edit a tkinter program live}
+      - {src: docs/how_to/simulation.md, title: Simulation}
       - {src: docs/reference/files_and_exports.md, title: Files, export targets, settings}
       - {src: docs/how_to/troubleshooting.md, title: Troubleshooting}
   pyontrust:
@@ -135,6 +149,28 @@ services:
       - {src: docs/reference.md, title: Reference}
       - {src: docs/troubleshooting.md, title: Troubleshooting}
       - {src: docs/hardware/ad3-wiring-guide.md, title: Analog Discovery 3 wiring}
+      - {src: docs/modules/sdr-hackrf.md, title: SDR with a HackRF}
+  system_monitor:
+    title: System Monitor
+    path: externals/system_monitor
+    repo: https://github.com/xsession/system_monitor
+    embeddyn:
+      - {title: In embeddyn, file: tools/system-monitor.md}
+    pages:
+      - {src: docs/index.md, title: Overview}
+      - {src: docs/install.md, title: Install}
+      - {src: docs/tutorial/index.md, title: Tutorial}
+      - {src: docs/tutorial/first-look.md, title: '1. First look'}
+      - {src: docs/tutorial/watch.md, title: '2. Watch and record'}
+      - {src: docs/tutorial/test.md, title: '3. Test the PC'}
+      - {src: docs/tutorial/problems.md, title: '4. Find problems'}
+      - {src: docs/tutorial/alerts.md, title: '5. Get told'}
+      - {src: docs/tutorial/network.md, title: '6. Watch the network'}
+      - {src: docs/sensors.md, title: Sensors}
+      - {src: docs/disks.md, title: Disks}
+      - {src: docs/health.md, title: Health}
+      - {src: docs/cli.md, title: Command line}
+      - {src: docs/settings.md, title: Settings}
   renode:
     title: Renode (embeddyn fork)
     path: externals/renode

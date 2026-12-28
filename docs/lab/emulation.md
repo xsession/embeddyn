@@ -52,6 +52,24 @@ schematic in [Design](design.md) (a dev board, or **＋ Add component…**, **Em
 **Reset** loads the firmware again, because Renode empties the memory at a machine reset. OpenOCD does not read
 this console: use the [Debug probe](probe.md) workspace for it.
 
+## A console session, with pictures
+
+![Opening the console, pausing, asking for the program counter and the peripherals](../images/lab/emulation-console.gif)
+
+The buttons type Renode commands for you, so the console also teaches them: **Where is it?** is `sysbus.cpu PC`,
+**Peripherals** is `peripherals`. A few more that are worth knowing:
+
+| Command | What it answers |
+|---|---|
+| `machine GetTimeSourceInfo` | how much virtual time has passed, and how fast the emulation runs |
+| `sysbus ReadDoubleWord 0x20000000` | a word of memory |
+| `logLevel 0` | everything Renode can say; `logLevel 1` goes back |
+| `sysbus LogPeripheralAccess sysbus.usart2` | each access to a peripheral, with its register |
+| `runMacro $reset` | what the button **Reset** does |
+
+If the console says `Address already in use`, another session still holds the **GDB port**: stop it in the table,
+or give this one another port.
+
 ## How it connects to the rest
 
 - [Monitor](monitor.md) plots the session's telemetry and watches its variables. [Logs](logs.md) filters its output

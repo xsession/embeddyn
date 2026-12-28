@@ -71,7 +71,7 @@ The antenna area combines a return-loss view with target/pass overlays and a Smi
 
 If stack-up, target, matching assumptions or the EMI mask are edited after analysis, the relevant cards change to a **stale / re-run required** state instead of presenting the previous result as current. The project-node RF source ranking is explicitly heuristic; it is a guide for selecting signals to analyze, not a field-solver or compliance result.
 
-![RF / EMC engineering cockpit](images/rf-emc-cockpit.png)
+![The Antenna and EMC mode](images/lab/rf-antenna.png)
 
 Each part fits one screen: its inputs stand in a column on the left and its plots take the rest of the window, so nothing has to be scrolled to between entering a value and reading the result.
 

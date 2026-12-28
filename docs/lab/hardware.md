@@ -15,6 +15,13 @@ desk can be driven by the emulated firmware, and the real controller can drive a
 
 ![A real board in a run, armed](../images/lab-hardware.png)
 
+## What the page shows before the first run
+
+What is plugged into this computer stands at the left by itself, each with the uses that fit it. Nothing is opened
+or driven until you choose one. (Serial numbers are blanked out in this picture.)
+
+![The Hardware tab with probes, power meters and a CAN adapter plugged in](../images/lab/hardware-tab.png)
+
 ## The four kinds
 
 | Part | For | What it exchanges |

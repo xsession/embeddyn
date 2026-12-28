@@ -155,7 +155,7 @@ firmware, and both advance in step. The firmware
 (`examples/mechatronics/firmware/devboards/boards/f28069_fpga.c`) checks the ID, tests the scratch register and
 then walks a light over the FPGA's LEDs, one SPI write per step.
 
-![After a run: an FPGA LED lit by the firmware](../images/fpga-spi-run.png)
+![After a run: the instruments show the FPGA's LEDs and the firmware's answers](../images/fpga-spi-run.png)
 
 The board's **serial monitor** card in the Instruments dock shows what the firmware found:
 

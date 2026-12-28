@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/astro_ui_designer/docs/tutorials/screen_tour.md. Do not edit here. -->
 !!! info "This page belongs to Universal UI Designer"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/tutorials/screen_tour.md`](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/tutorials/screen_tour.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/tutorials/screen_tour.md`](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/tutorials/screen_tour.md). To change it, change it there.
 
 
 This page names the parts of the designer window and says what each one is for. Read it once after [your first edit](tutorials-first-design.md); later use it as a map.
@@ -31,7 +31,7 @@ A new session opens with the start screen. **Help → Start Screen** shows it ag
 | Right dock (inspector) | right | Edits the selection: **Properties**, **Layout**, **Actions**, **Bindings**, **Code**, **States**, **Data**, **Effects**. |
 | Bottom dock (workbenches) | bottom | Tools that need room: **Problems**, **History**, **Layers**, **Simulation**, **Round-trip**, **Interchange**, **Git** and more. `Ctrl+J` shows or hides it. |
 
-Every panel can be moved to another dock or floated. **Tools → Panels…** (`Ctrl+Alt+L`) finds a panel by name. The full list of 45 panels, each with one line of purpose, is in [Docks and workbenches](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/docks_and_workbenches_generated.md).
+Every panel can be moved to another dock or floated. **Tools → Panels…** (`Ctrl+Alt+L`) finds a panel by name. The full list of 45 panels, each with one line of purpose, is in [Docks and workbenches](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/docks_and_workbenches_generated.md).
 
 ## The menus
 
@@ -59,10 +59,10 @@ The mode switch in the toolbar changes what the centre area shows.
 | **Split** | `F4` | Canvas and code side by side. |
 | **Code** | `F5` | The source of the current document. |
 | **Preview** | `F6` | The page without editing handles. |
-| **Live** | — | The running application, when a preview is connected. See [Live previews](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/theory/live_previews.md). |
+| **Live** | — | The running application, when a preview is connected. See [Live previews](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/theory/live_previews.md). |
 | **Simulate** | `F7` | A deterministic run of the designed interactions, for one page or the whole project. |
 | **Lab** | `F8` | The Component Lab: one component in its stories and states. |
-| **Dev** | `F9` | A read-only canvas for handoff: inspect specs and code, measure distances. See [Dev mode and handoff](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/how_to/dev_handoff.md). |
+| **Dev** | `F9` | A read-only canvas for handoff: inspect specs and code, measure distances. See [Dev mode and handoff](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/how_to/dev_handoff.md). |
 
 ## Breakpoints and zoom
 
@@ -70,10 +70,10 @@ The breakpoint selector in the toolbar chooses the screen width you design for; 
 
 ## The Sync menu and its status
 
-The Sync menu shows the state of the source workspace. It reads **Not connected** until you import a project or open a workspace. After that it tells you whether the source, the design or both have changes that are not synchronized. [Source and round-trip editing](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/theory/source_round_trip.md) explains the states.
+The Sync menu shows the state of the source workspace. It reads **Not connected** until you import a project or open a workspace. After that it tells you whether the source, the design or both have changes that are not synchronized. [Source and round-trip editing](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/theory/source_round_trip.md) explains the states.
 
 ## Where to look things up
 
-- Every command and its default shortcut: [Commands and shortcuts](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/commands_and_hotkeys_generated.md). Change shortcuts in the **Hotkeys** workbench (`Ctrl+Alt+K`).
-- Every palette element: [Components](https://github.com/xsession/astro_ui_designer/blob/926649dac90b7e17c8987db74a205233423c90b4/docs/reference/component_registry_generated.md).
+- Every command and its default shortcut: [Commands and shortcuts](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/commands_and_hotkeys_generated.md). Change shortcuts in the **Hotkeys** workbench (`Ctrl+Alt+K`).
+- Every palette element: [Components](https://github.com/xsession/astro_ui_designer/blob/73e96d979c5981a8d8045349f9119ba8dbbc7801/docs/reference/component_registry_generated.md).
 - File types and export targets: [Files and export targets](reference-files-and-exports.md).

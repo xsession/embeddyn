@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/openhdl-designer/docs/reference.md. Do not edit here. -->
 !!! info "This page belongs to OpenHDL Designer"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference.md`](https://github.com/xsession/openhdl-designer/blob/6a11af9067034326b89974d7e1a977947f538850/docs/reference.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference.md`](https://github.com/xsession/openhdl-designer/blob/940d69caf4e8a6914933f6c55b4a1ff47d71fc43/docs/reference.md). To change it, change it there.
 
 
 Settings, commands, file formats, generated files and the HTTP API of OpenHDL Designer. For the screen, see the
