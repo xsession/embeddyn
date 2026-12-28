@@ -375,6 +375,8 @@ BUS_PINS = {
     "gpio_pwm": [("PWM", "")], "gpio_serial": [("DIN", "")], "gpio_pulse": [("PULSE", "")],
     "gpio_trigger_echo": [("TRIG", ""), ("ECHO", "")], "step_dir": [("STEP", ""), ("DIR", ""), ("EN", "")],
     "quadrature": [("A", ""), ("B", "")], "onewire": [("DQ", "")], "i2s": [("BCLK", ""), ("WS", ""), ("SD", "")],
+    "jtag": [("TCK", ""), ("TMS", ""), ("TDI", ""), ("TDO", "")], "swd": [("SWCLK", ""), ("SWDIO", "")], "nand": [("IO0-IO7", ""), ("CLE", ""), ("ALE", ""), ("CE", ""), ("RE", ""), ("WE", ""), ("RB", "")],
+    "hub75": [("RGB1", ""), ("RGB2", ""), ("A-E", ""), ("CLK", ""), ("LAT", ""), ("OE", "")],
     "parallel": [("D0-D7", ""), ("WR", ""), ("RS", "")], "dsi": [("CLK", ""), ("D0", ""), ("D1", "")],
 }
 

@@ -53,16 +53,18 @@ function top(prim, lift = 0) {
 }
 
 /** The exact board (made from its .kicad_pcb, exact3d.js), with the same interface. */
-function exactBoard(canvas, panel, solid, camera) {
+function exactBoard(canvas, panel, solid, camera, sky) {
   let view = null, pending = null, gone = false;
   const ready = import('./exact3d.js').then(({ exactView }) => {
     if (gone) return;
-    view = exactView(canvas, solid, { camera, panel });
+    view = exactView(canvas, solid, { camera, panel, sky });
     if (pending) view.draw(pending);
+    return view.ready;
   });
   return {
     get camera() { return view?.camera; },
     ready,
+    now() { view?.now(); },
     draw(values) { if (view) view.draw(values); else pending = values; },
     hit(event) { return view ? view.hit(event) : null; },
     dispose() { gone = true; view?.dispose(); },
@@ -84,33 +86,35 @@ function modelOf(url) {
 
 /** A view on a canvas: {draw(values), hit(event), dispose}. values: what shape n of the picture shows now,
  *  {lit: 0..1, color, angle (degrees), down, on, image}. */
-export function boardView(canvas, panel, solid, { photo = true, camera = null } = {}) {
-  if (solid.exact) return exactBoard(canvas, panel, solid, camera);
+export function boardView(canvas, panel, solid, { photo = true, camera = null, sky = ['#2a323c', '#15181b'] } = {}) {
+  if (solid.exact) return exactBoard(canvas, panel, solid, camera, sky);
   const base = I();
   const reach = [0, 2].map((k) => [Math.min(...solid.shape.map((p) => p.p[k] - p.s[k] / 2)), Math.max(...solid.shape.map((p) => p.p[k] + p.s[k] / 2))]);      // with what hangs beside the board
   const spread = Math.hypot(...reach.map(([a, b]) => b - a));
   camera ??= Object.assign(cameraFor(solid.size), { yaw: 0.35, pitch: 0.95, target: [((reach[0][0] + reach[0][1]) / 2) * MM, 0.002, ((reach[1][0] + reach[1][1]) / 2) * MM], dist: Math.max(0.05, spread * MM * 1.12) });
-  const fixed = [], live = [];
+  const fixed = [], live = [], coming = [];
   let values = {}, shown = null, last = null, gone = false;
   for (const prim of solid.shape) {
     if (prim.t === 'model') {                             // a module's model: its foot on the place of the piece
       const m = chain(S(MM, MM, MM), T(prim.p[0], prim.p[1] - prim.s[1] / 2, prim.p[2]), RY((prim.r?.[1] || 0) * RAD));
-      modelOf(prim.url).then((parts) => {
+      coming.push(modelOf(prim.url).then((parts) => {
         // under: the painter (no WebGL) draws it before the glass and parts that lie on it
         for (const part of parts) fixed.push({ mesh: part.decoded, m, color: rgb(part.color), mat: part.metal ? 'metal' : undefined, bevel: 0, under: true, ...(part.alpha < 0.99 ? { alpha: part.alpha } : {}) });
         redraw();
-      }).catch(() => { fixed.push(...primBodies([{ ...prim, t: 'box', c: '#3a3f46' }], base)); redraw(); });
+      }).catch(() => { fixed.push(...primBodies([{ ...prim, t: 'box', c: '#3a3f46' }], base)); redraw(); }));
       continue;
     }
     if (prim.live !== undefined) { live.push(prim); continue; }
     fixed.push(...primBodies([prim], base).map((body) => ({ ...body, under: !!(prim.board || prim.under) })));
   }
-  artwork(panel, photo).then((art) => {
+  coming.push(artwork(panel, photo).then((art) => {
     const [w, h] = solid.board;
     if (!solid.bare) fixed.push({ quad: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, z]) => [x * MM, 1.62 * MM, z * MM]), texture: art.canvas, under: true, lit: true });
     for (const prim of solid.shape) if (prim.skin && Math.abs(prim.p[0]) <= w / 2 && Math.abs(prim.p[2]) <= h / 2) fixed.push({ quad: top(prim), texture: cut(art, prim, solid.board), cells: Math.max(prim.s[0], prim.s[2]) > 25 ? 3 : 1, lit: true });
     redraw();
-  });
+  }));
+
+  const ready = Promise.all(coming);
 
   function moved(prim) {
     const v = values[prim.live] || {};
@@ -138,19 +142,21 @@ export function boardView(canvas, panel, solid, { photo = true, camera = null } 
   }
   function redraw() {
     if (gone || shown) return;
-    shown = requestAnimationFrame(() => {
-      shown = null;
-      if (!canvas.isConnected || !canvas.clientHeight) return;
-      if (!camera.fitted) { camera.fitted = true; camera.dist *= Math.max(1, 1.15 / (canvas.clientWidth / canvas.clientHeight)); }
-      last = paint(canvas, camera, bodies(), { sky: ['#2a323c', '#15181b'] });
-    });
+    shown = requestAnimationFrame(() => { shown = null; now(); });
+  }
+  function now() {
+    if (gone || !canvas.isConnected || !canvas.clientHeight) return;
+    if (!camera.fitted) { camera.fitted = true; camera.dist *= Math.max(1, 1.15 / (canvas.clientWidth / canvas.clientHeight)); }
+    last = paint(canvas, camera, bodies(), { sky });
   }
   orbit(canvas, camera, redraw, { min: 0.03, max: 1.5 });
   const watch = new ResizeObserver(redraw);
   watch.observe(canvas);
   return {
     camera,
-    draw(now) { values = now; redraw(); },
+    ready,
+    now,
+    draw(state) { values = state; redraw(); },
     /** The live part under the pointer: the number of its shape, or null. */
     hit(event) {
       if (!last) return null;

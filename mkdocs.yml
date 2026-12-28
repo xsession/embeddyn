@@ -151,6 +151,8 @@ nav:
           - Emulation: lab/emulation.md
           - Monitor: lab/monitor.md
           - Performance: lab/performance.md
+          - Actuators, drivers, supplies: lab/actuators.md
+          - Identify a real actuator: lab/identify.md
           - Power: lab/power.md
           - Real hardware: lab/hardware.md
           - Production hall: lab/hall.md

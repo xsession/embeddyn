@@ -618,6 +618,21 @@ def make_handler(state: LabState):
                     from . import builder
                     return self._json({"templates": builder.TEMPLATES, "parts": builder.all_saved(),
                                        "folder": str(builder.parts_dir()), "libraries": _library_list(), "domains": list(builder.DOMAINS)})
+                if url.path == "/api/identify":               # the actuator identifier (identifier.py)
+                    from ..identify import guided
+                    return self._json({"kinds": guided.KINDS, "libraries": _library_list()})
+                if url.path == "/api/identify/parts":
+                    from . import identifier
+                    return self._json(identifier.parts())
+                if url.path == "/api/identify/now":
+                    from . import identifier
+                    return self._json({"fit": identifier.now(), "listen": identifier.LISTENER.now()})
+                if url.path == "/api/identify/ports":
+                    from . import identifier
+                    return self._json(identifier.ports())
+                if url.path == "/api/partlooks":              # what the parts look like (partlooks.py)
+                    from . import partlooks
+                    return self._json(partlooks.everything())
                 if url.path == "/api/partkinds":             # the specialised part editors (partkinds.py)
                     from . import machines, partkinds
                     from .parts import setup_parts
@@ -1679,6 +1694,46 @@ def make_handler(state: LabState):
         def _post_nodeform_detach(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import nodeform                         # signals from a file
             return nodeform.detach(body)
+
+        def _post_identify_work(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import identifier
+            return identifier.work(str(body["kind"]), dict(body.get("answers") or {}))
+
+        def _post_identify_part(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import identifier
+            return identifier.part(str(body["id"]))
+
+        def _post_identify_read(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import identifier                       # a table: written, from a file, or a kept run of the Lab
+            text = state.history.csv(str(body["run"])) if body.get("run") else str(body.get("text") or "")
+            return identifier.keep(text, str(body.get("name") or ""))
+
+        def _post_identify_assign(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import identifier
+            return identifier.assign(str(body["record"]), str(body["part"]))
+
+        def _post_identify_choose(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import identifier
+            return identifier.choose(body)
+
+        def _post_identify_fit(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import identifier
+            return identifier.begin(body)
+
+        def _post_identify_stop(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import identifier
+            if body.get("what") == "listen":
+                identifier.LISTENER.stop()
+                return identifier.LISTENER.now()
+            return identifier.stop()
+
+        def _post_identify_sketch(self, body: dict[str, Any]) -> dict[str, Any]:
+            from ..identify import record
+            return {"text": record.sketch(body)}
+
+        def _post_identify_listen(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import identifier
+            return identifier.listen(body)
 
         def _post_partkind_check(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import partkinds

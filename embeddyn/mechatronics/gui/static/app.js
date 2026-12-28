@@ -61,7 +61,7 @@ function bindWindowMenu() {
 }
 
 // -- library ------------------------------------------------------------------------
-const CATEGORY_ORDER = ['Dev boards', 'My parts', 'Real hardware', 'Displays', 'Controllers', 'Electrical', 'Mechanical', 'Motors', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
+const CATEGORY_ORDER = ['Dev boards', 'My parts', 'Real hardware', 'Displays', 'Controllers', 'Electrical', 'Mechanical', 'Motors', 'Actuators', 'Drivers', 'Power supplies', 'Thermal', 'Buses', 'Wired boards', 'Radio boards',
   'Sources', 'Instruments', '3-D bodies'];
 
 function renderLibrary() {
@@ -558,6 +558,7 @@ async function init() {
   state.parts = info.parts;
   state.partsById = Object.fromEntries(info.parts.map((p) => [p.id, p]));
   renderLibrary();
+  setTimeout(() => document.dispatchEvent(new CustomEvent('parts-changed')));      // Add component may be open already, waiting for them
   // A catalog entry, or a part of one of the builders, was put on the schematic: show it there.
   document.addEventListener('catalog:added', (e) => {
     document.querySelector('#activity [data-ws="design"]')?.click();

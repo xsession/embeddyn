@@ -23,7 +23,7 @@ Look up a component (a sensor, display, actuator, dev board, FPGA or microcontro
    of the whole catalog is in the status bar.
 2. Type a part name or a vendor in the search field, for example `tmp102`. The table narrows as you type.
 3. Clear the search. Set **Kind** to `sensor` and **Bus** to `i2c`: now you see every I2C sensor.
-4. Click a row. The panel on the right shows its ID, kind, bus, tier and Renode class, and what else is known.
+4. Click a part. The panel on the right shows its picture, its box with the pins, its ID, kind, bus, tier and Renode class.
 5. Press **Build a part from it…** (or double-click the row). The [Builder](builder.md) opens with a new part whose
    interface pins follow the component's bus. Give it equations there and save it.
 6. Go back and set **Kind** to `devboard`. Click a board: its 3-D shape turns in the panel. **Add to the 3-D view**
@@ -38,7 +38,8 @@ Look up a component (a sensor, display, actuator, dev board, FPGA or microcontro
 | **Bus** | usb, i2c, spi, uart, analog, gpio … |
 | **Model tier** | how deep the model goes: driver compatible, profiled behavioral, Lab dev board (boots firmware) … |
 | **Import library** | reads a component library (`.json` or `.csv`) into the catalog |
-| Table | Kind, Model, Vendor, Bus, Tier, Renode class. Click to select, double-click to build a part |
+| **Cards**, **Details**, **Large icons** | small pictures with two lines, a table with all columns, or large pictures |
+| The parts | click to select, double-click to build a part |
 | Detail panel | the selected component's data and its buttons |
 | **Build a part from it…** | opens the Builder with the component as a start |
 | **Add to the 3-D view**, **Webots PROTO**, **Add the dev board** | for parts with a 3-D shape (the Arduino bench) |
@@ -55,8 +56,9 @@ The panel on the right belongs to the selected row:
 
 ![An I2C temperature sensor with its 3-D shape and its data](../images/lab/catalog-sensor.png)
 
-- The **3-D shape** turns with the mouse. It is there for parts of the Arduino bench, with their real size
-  (`size_mm`).
+- The **picture** turns with the mouse. The words under it say what it is: the part's **own shape** in its real size
+  (`size_mm`), a **module** that carries the chip, or, drawn pale, only the **usual package** of such a chip.
+- **How it connects** is the box it gets on the schematic. When the pins of a part are not known, they are those of its bus.
 - **Tier** tells how much of the part is modelled. `lab_devboard` boots firmware in Renode. `driver_compatible`
   has a model written against the part's real driver. `shape_only` is a body with pins for the 3-D view and has no
   behaviour in a run. The [reference](../reference/lab.md#arduino-bench) counts them.

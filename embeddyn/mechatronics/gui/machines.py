@@ -414,9 +414,10 @@ def starts() -> dict[str, list[dict[str, Any]]]:
     texts = {"My mechanism": "A base with one driven arm, to build on", "My system": "Empty: put parts of the library in it and wire them"}
     from .hapticpanel import panel, panel_mechanics
     from .machinetools import laser_cutter, laser_mechanics, printer, printer_mechanics, router, router_mechanics
+    from ..drives.catalog import sets as actuator_sets
     from .millmachines import machine as mill, mechanics as mill_mechanics
     from .gearmachines import all_of_them, crane_with_levers, excavator_with_levers
-    out = {"mechanism": [blank, arm, *all_of_them(), humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics(), laser_mechanics(), printer_mechanics(), router_mechanics(), *(mill_mechanics(n) for n in (3, 4, 5)), panel_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), laser_cutter(), printer(), printer(True), router(), *(mill(n) for n in (3, 4, 5)), crane_with_levers(), excavator_with_levers(), panel(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit()]}
+    out = {"mechanism": [blank, arm, *all_of_them(), humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics(), laser_mechanics(), printer_mechanics(), router_mechanics(), *(mill_mechanics(n) for n in (3, 4, 5)), panel_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), laser_cutter(), printer(), printer(True), router(), *(mill(n) for n in (3, 4, 5)), crane_with_levers(), excavator_with_levers(), panel(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit(), *actuator_sets()]}
     for docs in out.values():
         for doc in docs:
             _metered(doc)

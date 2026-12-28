@@ -32,7 +32,7 @@ PORT_UNITS: dict[str, dict[str, str]] = {
                      "z": "1", "u": "1", "v": "1", "w": "1", "sin": "V", "cos": "V", "word": "1", "turns": "1", "error": "rad"},
     "RCServo": {"pulse_width": "s", "load_torque": "N*m", "supply": "V", "angle": "rad", "angle_deg": "deg",
                 "speed": "rad/s", "target_angle": "rad", "current": "A", "motor_voltage": "V", "power": "W",
-                "feedback_voltage": "V", "output_torque": "N*m"},
+                "feedback_voltage": "V", "output_torque": "N*m", "supply_current": "A"},
     "DCMotorRL": {"supply": "V", "speed": "rad/s", "current": "A", "voltage": "V", "power": "W",
                   "torque": "N*m", "back_emf": "V"},
     "GearedDrivetrain": {"motor_torque": "N*m", "load_torque": "N*m", "motor_angle": "rad", "motor_speed": "rad/s",
@@ -51,9 +51,11 @@ PORT_UNITS: dict[str, dict[str, str]] = {
     "EthIo": {"value": "bar"}, "EthPlc": {"value": "bar"},
 }
 
+from ..drives.catalog import UNITS as _DRIVE_UNITS, parts as _drive_parts  # noqa: E402
 from ..motors import PORT_UNITS as _MOTOR_UNITS  # noqa: E402
 
 PORT_UNITS.update(_MOTOR_UNITS)
+PORT_UNITS.update(_DRIVE_UNITS)
 PORT_UNITS["TwinMonitor"] = {"match": "%"}
 
 # Comms boards: (class, part id, name, category, icon, description, {event port: default topic}). Event
@@ -335,6 +337,7 @@ def part_library(made: bool = True) -> list[dict[str, Any]]:
     parts += emulation_parts()
     parts += encoder_parts()
     parts += motor_parts()
+    parts += _drive_parts(_plant_part)                 # actuators, their drivers and power supplies
     try:
         from .control import parts as control_parts
         parts += control_parts()                     # the Control workspace's designs: a controller and its plant
@@ -345,6 +348,9 @@ def part_library(made: bool = True) -> list[dict[str, Any]]:
         parts += plugins.parts()
     except Exception:                                  # noqa: BLE001 - a plugin must not break the library
         pass
+    from . import partlooks
+    for part in parts:
+        part["look"] = partlooks.key_of(part)            # its picture, and the 3-D body of an actuator
     if made:
         try:                                           # those of the specialised editors, and versions of the ones above
             from .partkinds import library_parts as made_parts
@@ -536,6 +542,7 @@ def _why_missing(part_id: str) -> str:
 
 
 def _mechanism_body(part: dict[str, Any], node_id: str, outputs: dict[str, str], root: Path) -> dict[str, Any]:
+    """The 3-D body of a mechanism or an actuator, on its pins."""
     from . import bodymodel
     body = instantiate_part(next(p for p in setup_parts() if p["id"] == bodymodel.PART), f"{node_id}_body", root)["node"]
     body["settings"]["model"] = copy.deepcopy(part["body"])
@@ -550,6 +557,7 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
     Python plant outputs get signals ``<node>.<output>`` right away; inputs stay
     unmapped (the plant default applies) until something is wired to them.
     """
+    from . import partlooks
     from .document import instance_ports, valid_node_id
     if not valid_node_id(node_id):
         raise ValueError(f"invalid part name {node_id!r}: use letters, digits and _ (start with a letter)")
@@ -570,6 +578,8 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
             node["ports"] = instance_ports(node["spec"], root, {**(signals or {}), **done["signals"]}, [])
         if part.get("firmware"):
             options["firmware"] = _relative(part["firmware"], root)
+        if part.get("body"):                             # the shape that one gave it
+            done["companions"] = [c for c in done.get("companions") or [] if c["id"] != f"{node_id}_body"] + [_mechanism_body(part, node_id, options.get("outputs") or {}, root)]
         return done
     own = part["nodeBase"] if part.get("made") else ""   # so that it opens in its editor again
     part_id = part.get("base", part_id)              # a set-up instrument is that instrument, with its settings
@@ -636,6 +646,8 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
             companions.append(_mechanism_body(part, node_id, options["outputs"], root))
             from .systemparts import settle
             settle({"signals": new_signals, "root": str(root)}, {node_id: {"spec": spec}})
+        elif (looks := partlooks.moving(part)) and options.get("backend") == "python":
+            companions.append(_mechanism_body({**part, "body": looks}, node_id, options["outputs"], root))
         if own:
             options["made"] = own
         node["section"] = "instances"

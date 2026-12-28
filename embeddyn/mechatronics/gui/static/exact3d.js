@@ -98,7 +98,8 @@ function rayBox(ray, box) {
 /** A view of an exact scene on a canvas, as board3d.js's boardView: {camera, draw(values), hit(event), dispose}.
  *  values: by the part's `live` (the board picture's shape) or, with key 'ref', by its reference: {lit, color,
  *  down, on, angle, image}. */
-export function exactView(canvas, scene, { camera = null, panel = null, key = 'live' } = {}) {
+const NIGHT = ['#2a323c', '#15181b'];
+export function exactView(canvas, scene, { camera = null, panel = null, key = 'live', sky = NIGHT } = {}) {
   let ready = null, values = {}, shown = null, last = null, gone = false;
   const boxes = scene.parts.map((p) => p.box);
   const reach = [0, 2].map((k) => [Math.min(-scene.board[k ? 1 : 0] / 2, ...boxes.map((b) => b[k])), Math.max(scene.board[k ? 1 : 0] / 2, ...boxes.map((b) => b[k + 3]))]);
@@ -106,7 +107,7 @@ export function exactView(canvas, scene, { camera = null, panel = null, key = 'l
   camera ??= Object.assign(cameraFor(scene.size), { yaw: 0.35, pitch: 0.95, target: [((reach[0][0] + reach[0][1]) / 2) * MM, 0.002, ((reach[1][0] + reach[1][1]) / 2) * MM], dist: Math.max(0.05, spread * MM * 1.12) });
   const fixed = [], moving = [];
   const keyOf = (part) => (key === 'ref' ? part.ref : part.live);
-  prepare(scene).then((r) => {
+  const drawn = prepare(scene).then((r) => {
     ready = r;
     for (const wall of scene.board3d.walls) fixed.push({ mesh: r.meshes[wall.mesh], m: r.world, color: rgb(wall.color), mat: wall.mat, bevel: 0, under: true });
     for (const face of Object.values(r.faces)) {
@@ -160,19 +161,21 @@ export function exactView(canvas, scene, { camera = null, panel = null, key = 'l
   }
   function redraw() {
     if (gone || shown || !ready) return;
-    shown = requestAnimationFrame(() => {
-      shown = null;
-      if (!canvas.isConnected || !canvas.clientHeight) return;
-      if (!camera.fitted) { camera.fitted = true; camera.dist *= Math.max(1, 1.15 / (canvas.clientWidth / canvas.clientHeight)); }
-      last = paint(canvas, camera, bodies(), { sky: ['#2a323c', '#15181b'] });
-    });
+    shown = requestAnimationFrame(() => { shown = null; now(); });
+  }
+  function now() {
+    if (gone || !canvas.isConnected || !canvas.clientHeight) return;
+    if (!camera.fitted) { camera.fitted = true; camera.dist *= Math.max(1, 1.15 / (canvas.clientWidth / canvas.clientHeight)); }
+    last = paint(canvas, camera, bodies(), { sky });
   }
   orbit(canvas, camera, redraw, { min: 0.02, max: 1.5 });
   const watch = new ResizeObserver(redraw);
   watch.observe(canvas);
   return {
     camera,
-    draw(now) { values = now || {}; redraw(); },
+    ready: drawn,
+    now,
+    draw(state) { values = state || {}; redraw(); },
     /** The live part under the pointer (its key), or null; `any`: also parts that are not live (their reference). */
     hit(event, any = false) {
       if (!last?.ray) return null;

@@ -2,6 +2,7 @@
 // on the module (a touch panel, the backlight, buttons), its connector pin by pin, and its 3-D look: drawn from its sizes
 // or a model file of its own (.wrl, .stl, .obj, .glb). Saved as <id>.display.yaml (boardkit/displays.py); boards then
 // have it as the part kind display:<id>, which the board editor (boardbuilder.js) offers among the displays.
+import { entries, entry, lookOfDisplay, viewSwitch } from './partviews.js';
 import { askSure } from './browse.js';
 import { api, state as lab, toast } from './store.js';
 import { drawBoard } from './boardpanel.js';
@@ -74,7 +75,7 @@ async function leave(then) {
 }
 
 /** What the window around it asks (partstudio.js): is something begun, is it not saved, and may it be left. */
-export const session = { element: 'display-editor', editing: () => Boolean(d.doc), dirty: () => Boolean(d.doc && d.dirty), leave };
+export const session = { element: 'display-editor', editing: () => Boolean(d.doc), dirty: () => Boolean(d.doc && d.dirty), leave, restart: () => leave(start) };
 const reveal = () => document.dispatchEvent(new CustomEvent('part-studio', { detail: 'display' }));
 
 function close() {
@@ -108,21 +109,18 @@ function start() {
     ...d.info.controllers.map((k) => h('option', { value: k.id }, k.title)));
   const name = h('input', { id: 'de-new-name', placeholder: 'e.g. 3.5 in TFT with touch' });
   const card = (title, text, ...rest) => h('section', { class: 'be-card' }, h('h3', {}, title), h('p', {}, text), ...rest);
-  const rows = d.info.displays.map((row) => h('div', { class: 'be-row' },
-    h('button', { onclick: () => openSaved(row.id) }, row.name || row.id),
-    row.error ? null : h('button', { title: 'Choose a board for it: the board editor adds it there, and the board goes to the schematic', onclick: () => boardFor(row.id) }, 'Put on a board…'),
-    h('small', { title: row.file }, row.error || [kindOf(row.controller)?.title || row.controller, ...(row.peripherals || []).map((k) => kindOf(k)?.title || k)].join(' + ')),
-    row.library ? h('small', { class: 'be-library' }, row.library) : null,
+  const rows = d.info.displays.map((row) => entry({ look: row.error ? null : lookOfDisplay(row.id), name: row.name || row.id, text: row.error || [kindOf(row.controller)?.title || row.controller, ...(row.peripherals || []).map((k) => kindOf(k)?.title || k)].join(' + '), facts: [row.library || '', row.mine ? 'yours' : 'comes with it'],
+    attrs: { onclick: () => openSaved(row.id), title: row.mine ? row.file : 'Comes with embeddyn or the project: open it and save a copy' }, actions: [row.error ? null : h('button', { title: 'Choose a board for it: the board editor adds it there, and the board goes to the schematic', onclick: () => boardFor(row.id) }, 'Put on a board…'),
     row.mine ? h('button', { title: 'Delete this display module', onclick: async () => {
       if (!await askSure(`Delete the display module "${row.name}"?\n${row.file}\nBoards that use it will no longer load it.`)) return;
       try { d.info = { ...d.info, ...(await api('displaymod/delete', { id: row.id })) }; changedOutside(); start(); } catch (error) { toast(error.message, true); }
-    } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project: open it and save a copy')));
-  $('de-body').replaceChildren(h('div', { class: 'be-start' },
+    } }, 'Delete') : null].filter(Boolean) }));
+  $('de-body').replaceChildren(h('div', { class: 'be-start' }, h('div', { class: 'pv-bar be-wide' }, viewSwitch()),
     card('A new display module', 'Choose the chip that drives the glass. Then add what else is on the module (touch panel, backlight, buttons), name its connector pins and give it a 3-D look.',
       field('Controller', pick), field('Name', name),
       h('div', { class: 'be-row' }, h('button', { class: 'primary', onclick: () => { if (!pick.value) return toast('Choose the controller chip first', true); fresh(pick.value, name.value.trim()); } }, 'Start'))),
     card('How a board uses it', `A display goes to the schematic on a board: "Put on a board…" (here, or on a module above) opens the board editor with it added. A saved module is also a part of the board editor ("＋ Board…", Add a part → Displays). There you say which pins and buses of the microcontroller its connector goes to; the display, its touch panel and the rest are then emulated together. Your own are kept in ${d.info.folder}.`),
-    h('section', { class: 'be-card be-wide' }, h('h3', {}, `Display modules (${d.info.displays.length})`), ...(rows.length ? rows : [h('p', {}, 'None yet.')]))));
+    h('section', { class: 'be-card be-wide' }, h('h3', {}, `Display modules (${d.info.displays.length})`), rows.length ? entries(rows) : h('p', {}, 'None yet.'))));
   pick.focus();
 }
 

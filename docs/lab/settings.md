@@ -19,7 +19,7 @@ Tell the Lab where to save things, how new projects start, how runs start, and w
 
 ## Your first five minutes
 
-1. Press **Alt+0**. The page starts with **Lab settings**, in four groups.
+1. Press **Alt+0**. The page starts with **Lab settings**, in five groups.
 2. Look at **Tools**. Each line is a program the Lab starts: Renode, OpenOCD, GDB, Arm GCC, Node.js, ngspice,
    Webots. An empty field means the default, which the page shows.
 3. Type the path of a tool, or use **Browse…** beside the field. Press **Save settings** (Ctrl+S). The next run
@@ -37,6 +37,7 @@ Tell the Lab where to save things, how new projects start, how runs start, and w
 | **New projects** | the time step and run length that **New** gives a project |
 | **Running** | real time, speed and mock hardware as the toolbar starts, and whether the workspace services start with the Lab |
 | **Tools** | the paths of Renode, OpenOCD, GDB, Arm GCC, Node.js, ngspice and Webots |
+| **Writing** | the languages the desktop app checks your spelling in: see [below](#spelling-in-your-languages) |
 | **Save settings** | writes the file and applies it to the running Lab |
 | **AI assistant** | which model answers in the [assistant](assistant.md): a local server, llama.cpp run by the Lab, Ollama or Claude |
 | **Plugins** | parts, workspaces, checks and commands that others made, or you: see [Plugins](../guides/plugins.md) |
@@ -45,6 +46,26 @@ Tell the Lab where to save things, how new projects start, how runs start, and w
 | **Local only** | what stays on this computer: the Lab binds to 127.0.0.1; the AI assistant asks only the model chosen for it |
 | **Downloads** | **Renode component models (.zip)** and **Component catalog (.csv)** |
 | **Keyboard** | the shortcuts: Alt+1 … Alt+9 and Alt+0 switch workspace, F5 runs, Ctrl+S saves |
+
+## Spelling in your languages
+
+The desktop app underlines a misspelled word as you type, for example in a question to the
+[assistant](assistant.md). It checks several languages at once: a word is right when one of them knows it, so
+you can mix Hungarian and English in one sentence.
+
+1. Under **Writing**, tick the languages you write in. **Find a language** shortens the list. The choice is kept
+   at once, without **Save settings**.
+2. Right-click an underlined word. Choose a suggestion, or **Add … to my words** for a name or a part number.
+3. **My words** below the list shows what you added. **✕** forgets a word.
+
+With nothing ticked, the app uses your system's languages and English. The menu's **Spelling languages…** opens
+this page from any text field.
+
+- **Dictionaries come from the Internet.** Choosing a language loads its dictionary once from Google's server
+  (Hungarian: 2.8 MB). After that it works offline. The text you write is not sent.
+- **Fields for code, paths and values are not checked.**
+- **macOS** finds the language by itself; its languages are in the system settings.
+- **In a browser** the browser checks the spelling, by its own settings.
 
 ## How it connects to the rest
 

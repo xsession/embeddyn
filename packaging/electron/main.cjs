@@ -3,7 +3,8 @@ const { randomBytes } = require('node:crypto');
 const { existsSync } = require('node:fs');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
-const { app, BrowserWindow, dialog, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
+const spelling = require('./spelling.cjs');
 
 const windows = process.platform === 'win32';
 const root = path.resolve(__dirname, '../..');
@@ -100,7 +101,9 @@ async function openStudio() {
   const origin = await startBackend(token);
   if (quitting || failed) return;
 
-  const studioSession = session.fromPartition('embeddyn-studio');
+  // Kept on disk for the words one adds to the spell checker; all else begins anew at each start, as the port does.
+  const studioSession = session.fromPartition('persist:embeddyn-studio', { cache: false });
+  await studioSession.clearStorageData();
   await studioSession.setProxy({ mode: 'direct' });
   if (quitting || failed) return;
   studioSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
@@ -121,18 +124,32 @@ async function openStudio() {
     respond({ requestHeaders });
   });
 
+  const preload = path.join(__dirname, 'preload.cjs');
+  spelling.install({ app, ipcMain, session: studioSession, trusted: event => Boolean(event.senderFrame) && new URL(event.senderFrame.url).origin === origin });
+  const textMenu = window => window.webContents.on('context-menu', (_event, params) => {
+    if (!params.isEditable) return;
+    const choose = () => {
+      if (!studioWindow || studioWindow.isDestroyed()) return;
+      studioWindow.focus();
+      studioWindow.webContents.send('embeddyn:spelling-languages');
+    };
+    Menu.buildFromTemplate(spelling.textMenu(params, window.webContents, choose)).popup({ window });
+  });
+
   studioWindow = new BrowserWindow({
     title: 'embeddyn Lab',
     width: 1440,
     height: 900,
     show: false,
     webPreferences: {
+      preload,
       session: studioSession,
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
     },
   });
+  textMenu(studioWindow);
   const guardNavigation = event => {
     const target = new URL(event.url);
     if (!event.isMainFrame) {
@@ -145,6 +162,7 @@ async function openStudio() {
   studioWindow.webContents.on('will-frame-navigate', guardNavigation);
   studioWindow.webContents.on('will-redirect', guardNavigation);
   studioWindow.webContents.on('did-create-window', popup => {
+    textMenu(popup);
     popup.webContents.on('will-frame-navigate', guardNavigation);
     popup.webContents.on('will-redirect', guardNavigation);
     popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

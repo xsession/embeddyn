@@ -18,10 +18,12 @@ import * as actuator from './actuatorbuilder.js';
 import * as board from './boardbuilder.js';
 import * as display from './displaybuilder.js';
 import * as emulation from './emulationbuilder.js';
+import * as identify from './identifier.js';
 import * as machine from './machineimport.js';
 import { editComponent } from './components.js';
 import { DOMAINS, KINDS as BOXES } from './legend.js';
-import { changer, EDITORS } from './partforms.js';
+import { changer, EDITORS, shaper } from './partforms.js';
+import { block, entries, entry, lookOfPart, picture, signOf, viewSwitch } from './partviews.js';
 import { DOMAIN_COLORS, GLYPHS, KIND_COLORS, api, emit, nodeColor, state, toast } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -70,6 +72,9 @@ const BUILDERS = [
   { id: 'actuator', name: 'Actuator', icon: '⟲', box: DOMAIN_COLORS.mechanical, group: 'model', session: actuator.session, open: actuator.openActuatorEditor,
     when: 'You have its datasheet', what: 'A servo, motor, stepper, linear actuator or solenoid from its datasheet values, with its physics.',
     needs: 'speed, torque, current', steps: ['Choose the closest kind', 'Fill in the datasheet values', 'Look at its test run', 'Add it'] },
+  { id: 'identify', name: 'Identify', icon: '⌕', box: DOMAIN_COLORS.mechanical, group: 'model', session: identify.session, open: identify.openIdentifier,
+    when: 'You have it in your hand', what: 'A real motor, gearbox, servo, stepper, solenoid or belt drive: its values from what you measure on it, step by step, or from a recording.',
+    needs: 'a multimeter, a kitchen scale, a phone', steps: ['Choose what you have', 'Measure it', 'Compare the model', 'Add it'] },
   { id: 'thermal', name: 'Thermal', icon: '♨', box: DOMAIN_COLORS.thermal, group: 'model', session: EDITORS.thermal.session, open: EDITORS.thermal.open,
     when: 'Something gets warm', what: 'What gets warm: bodies with a heat capacity and the ways their heat takes.',
     needs: 'thermal resistances, K/W', steps: ['Choose a start', 'Describe it', 'Look at its test run', 'Add it'] },
@@ -120,6 +125,7 @@ const SEGMENTS = {
 };
 
 let root = null, mode = 'library', watcher = null, timer = 0;
+let came = '';                                                       // how the builder was opened: '' from the rail, 'library' for a part of it, 'outside' from a part on the schematic
 const isOpen = () => root && !root.classList.contains('hidden');
 const docked = () => root?.parentElement?.id === 'ws-builder';
 const elementOf = (b) => $(b.session.element);
@@ -137,8 +143,9 @@ function build() {
   root = h('div', { id: 'part-studio', class: 'hidden', role: 'dialog', 'aria-label': 'Add component' },
     h('div', { class: 'ps-window' },
       h('header', { class: 'ps-head' },
+        h('button', { type: 'button', id: 'ps-back', hidden: true, onclick: back }, '‹ Back'),
         h('b', {}, 'Add component'), h('span', { id: 'ps-what' }), h('ol', { id: 'ps-steps', 'aria-label': 'Steps' }),
-        h('button', { type: 'button', id: 'ps-close', title: 'Close (Esc)', 'aria-label': 'Close', onclick: closeTop }, '✕')),
+        h('button', { type: 'button', id: 'ps-close', title: 'Close without adding anything (Esc)', onclick: closeTop }, '✕ Cancel')),
       h('nav', { class: 'ps-rail', 'aria-label': 'What to add' },
         h('div', { class: 'ps-group' }, 'Take one'),
         item({ id: 'library', name: 'Library', icon: '☰', box: 'var(--accent)', when: 'Ready parts, searchable' }),
@@ -195,7 +202,7 @@ function reveal(id) {
 document.addEventListener('lab-back', () => { const now = top(); if (!isOpen()) return; if (now && elementOf(now)?.querySelector('.be-wait')) now.open(); else if (mode === 'library') { lib.nodes.clear(); drawDetail(); } });
 document.addEventListener('part-show', async (e) => { lib.part = e.detail; await go('library'); drawDetail(); document.querySelector(`.ps-card[data-part="${CSS.escape(e.detail)}"]`)?.scrollIntoView({ block: 'center' }); });
 document.addEventListener('part-made', (e) => { const p = state.partsById[`made_${e.detail.id}`]; if (p) EDITORS[p.made].open(e.detail.id); else toast('This part is no longer in the library', true); });
-document.addEventListener('part-studio', (e) => { if (root) reveal(e.detail); });
+document.addEventListener('part-studio', (e) => { if (!root) return; if (!isOpen()) came = 'outside'; reveal(e.detail); });
 
 function sync() {
   const now = top();
@@ -204,10 +211,28 @@ function sync() {
   if (docked()) go('library'); else hide();                          // the last builder was closed
 }
 
+/** Where Back leads from here: [what it says, what it does], or null in the library. */
+function way() {
+  const now = top();
+  if (!now) return mode === 'library' ? null : ['To the library', () => go('library')];
+  const { session } = now, own = session.back?.(), under = BUILDERS.some((b) => b !== now && visible(b));
+  if (own) return [own === 'library' ? 'To the library; its shape stays as it was' : `To ${builderOf(own).name.toLowerCase()}`, () => session.leave(() => { elementOf(now).classList.add('hidden'); go(own); })];
+  if (under) return ['To the board', closeTop];
+  if (came === 'outside') return ['To the schematic', closeTop];
+  if (session.editing() && session.restart && came !== 'library') return ['To the start page of this builder', session.restart];
+  return ['To the library', () => {
+    if (!session.dirty()) { if (session.restart) return session.leave(() => go('library')); return go('library'); }
+    toast(`${now.name}: not saved yet, and kept. It is still there, with a dot on the left.`);
+    return go('library');
+  }];
+}
+function back() { way()?.[1](); }
+
 /** The rail: to the library or to a builder. The one that is left keeps what was begun. */
 async function go(id) {
   const target = builderOf(id);
   if (target && visible(target) && top() === target) return;
+  came = '';
   mode = id;
   for (const b of BUILDERS) if (b !== target) elementOf(b)?.classList.add('hidden');
   if (!target) { show(); $('ps-library').hidden = false; renderLibrary(); describe(); $('ps-search')?.focus(); return; }
@@ -245,13 +270,17 @@ function describe() {
     item.classList.toggle('ps-unsaved', Boolean(b?.session.dirty()));
   }
   $('ps-what').textContent = now ? now.what : 'Take a ready part, or make your own with one of the builders on the left.';
+  const leads = way();
+  $('ps-back').hidden = !leads;
+  if (leads) $('ps-back').title = leads[0];
+  root.classList.toggle('ps-first', !leads);
   root.style.setProperty('--ps-kind', now ? now.box || 'var(--accent2)' : 'var(--accent)');
   const steps = $('ps-steps');
   steps.hidden = !now;
   if (now) {
     const el = elementOf(now), editing = now.session.editing();
     const errors = el ? new Set([...el.querySelectorAll('.be-finding.error, .bd-error:not(:empty)')].map((e) => e.textContent.trim())).size : 0;   // the same fault stands by its field and among the checks
-    const at = !editing ? 0 : errors || now.id === 'symbol' ? 1 : now.session.tested ? (now.session.tested() ? 3 : 1) : now.session.dirty() ? 2 : 3;
+    const at = !editing ? 0 : now.session.at ? now.session.at() : errors || now.id === 'symbol' ? 1 : now.session.tested ? (now.session.tested() ? 3 : 1) : now.session.dirty() ? 2 : 3;
     const live = now.steps.map((text, i) => [text, i]).filter(([text]) => text);
     steps.replaceChildren(...live.map(([text, i], n) => h('li', { class: i < at ? 'done' : i === at ? 'now' : null, 'aria-current': i === at ? 'step' : null },
       h('i', {}, i < at ? '✓' : String(n + 1)), text, i === 1 && errors ? h('em', {}, `${errors} to put right`) : null)));
@@ -277,7 +306,7 @@ function renderLibrary() {
   host.hidden = false;
   if (!$('ps-search')) {
     host.append(
-      h('div', { class: 'ps-find' }, h('input', { id: 'ps-search', type: 'search', placeholder: 'What do you need? servo, encoder, nucleo, scope…', 'aria-label': 'Search the library', oninput: () => drawParts() }), h('div', { id: 'ps-chips', role: 'group', 'aria-label': 'Kind of part' })),
+      h('div', { class: 'ps-find' }, h('input', { id: 'ps-search', type: 'search', placeholder: 'What do you need? servo, encoder, nucleo, scope…', 'aria-label': 'Search the library', oninput: () => { drawParts(); $('ps-parts').scrollTop = 0; } }), viewSwitch(), h('div', { id: 'ps-chips', role: 'group', 'aria-label': 'Kind of part' })),
       h('div', { id: 'ps-parts' }), h('aside', { id: 'ps-detail', 'aria-live': 'polite' }));
     $('ps-search').addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); host.querySelector('.ps-card')?.focus(); }
@@ -299,20 +328,26 @@ function drawParts() {
   const order = [...Object.keys(DOMAIN_COLORS), ...Object.keys(KIND_COLORS)], counts = new Map();
   for (const p of hits) counts.set(boxOf(p), (counts.get(boxOf(p)) || 0) + 1);
   const kinds = [...new Set(state.parts.map(boxOf))].sort((x, y) => order.indexOf(x) - order.indexOf(y));
-  const chip = (id, name, about, color, count) => h('button', { type: 'button', class: 'ps-chip', 'aria-pressed': String(lib.filter === id), title: about, disabled: !count && lib.filter !== id, onclick: () => { lib.filter = lib.filter === id ? 'all' : id; drawParts(); } },
+  const chip = (id, name, about, color, count) => h('button', { type: 'button', class: 'ps-chip', 'aria-pressed': String(lib.filter === id), title: about, disabled: !count && lib.filter !== id, onclick: () => { lib.filter = lib.filter === id ? 'all' : id; drawParts(); $('ps-parts').scrollTop = 0; } },
     color ? h('i', { class: 'ps-box', style: `background:${color}` }) : null, name, h('small', {}, String(count || 0)));
   $('ps-chips').replaceChildren(chip('all', 'All', 'Every part', null, hits.length), ...kinds.map((id) => chip(id, boxText(id)[0], boxText(id)[1], DOMAIN_COLORS[id] || KIND_COLORS[id], counts.get(id))));
   const shown = hits.filter((p) => lib.filter === 'all' || boxOf(p) === lib.filter), groups = new Map();
   for (const p of shown) groups.set(p.category, [...(groups.get(p.category) || []), p]);
   const list = $('ps-parts');
+  if (!state.parts?.length) { list.replaceChildren(h('p', { class: 'ps-soft' }, 'The library is being read…')); return; }
   if (!shown.length) {
     list.replaceChildren(h('div', { class: 'ps-none' }, h('b', {}, 'No such part in the library'), h('p', {}, 'Try fewer words, or make it:'), chooser()));
     return;
   }
-  list.replaceChildren(...[...groups].map(([category, parts]) => h('section', {}, h('h4', {}, category, h('small', {}, String(parts.length))),
-    h('div', { class: 'ps-cards' }, parts.map((p) => h('button', { type: 'button', class: 'ps-card', 'data-part': p.id, 'aria-pressed': String(lib.part === p.id), title: p.description || null,
-      onclick: () => { lib.part = p.id; for (const c of list.querySelectorAll('.ps-card')) c.setAttribute('aria-pressed', String(c.dataset.part === p.id)); drawDetail(); }, ondblclick: () => add(p, true) },
-      glyph(p), h('span', {}, h('b', {}, p.name), h('small', {}, p.description || ''))))))));
+  list.replaceChildren(h('div', { class: 'pv-head', 'aria-hidden': 'true' }, ['', 'Name', 'What it is', 'Kind', 'Pins', 'Values'].map((t) => h('span', {}, t))), ...[...groups].map(([category, parts]) => h('section', {}, h('h4', {}, category, h('small', {}, String(parts.length))),
+    entries(parts.map((p) => entry({ look: lookOfPart(p), ...signOf(p), name: p.name, text: p.description || '', facts: facts(p), attrs: { class: 'ps-card', style: `--box:${colorOf(p)}`, 'data-part': p.id, 'aria-pressed': String(lib.part === p.id), title: p.description || null,
+      onclick: () => { lib.part = p.id; for (const c of list.querySelectorAll('.ps-card')) c.setAttribute('aria-pressed', String(c.dataset.part === p.id)); drawDetail(); }, ondblclick: () => add(p, true) } }))))));
+}
+
+/** What the detailed list says of a part: its kind, its pins, how many values. */
+function facts(p) {
+  const pins = p.ports || [], ins = pins.filter((q) => q.direction !== 'out').length, values = Object.keys(p.parameters || {}).length;
+  return [boxText(boxOf(p))[0], pins.length ? `${ins} in, ${pins.length - ins} out` : p.kind === 'system' ? `${p.system?.members?.length || 0} members` : '', values ? String(values) : ''];
 }
 
 /** Which builder: by what one has in hand. */
@@ -327,20 +362,22 @@ async function drawDetail() {
   if (!part) { pane.replaceChildren(h('h3', {}, 'Choose a part'), h('p', {}, 'Its pins and values show here before you add it.'), h('h3', {}, 'Not in the library? Make it'), chooser()); return; }
   const [box, about] = boxText(boxOf(part)), pins = h('div', { class: 'ps-pins' }, h('p', { class: 'ps-soft' }, 'Reading its pins…'));
   const values = Object.entries(part.parameters || {}).filter(([, v]) => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean');
-  const own = variant(part);
+  const change = variant(part), form = shaper(part), from = (open) => () => { came = 'library'; return open(); }, own = change && from(change), view = h('div', { class: 'pv-host', id: 'ps-picture' });
   pane.replaceChildren(...[
-    h('div', { class: 'ps-title' }, glyph(part), h('b', {}, part.name)),
+    h('div', { class: 'ps-title' }, glyph(part), h('b', {}, part.name)), view,
     h('p', { class: 'ps-tag' }, h('i', { class: 'ps-box', style: `background:${colorOf(part)}` }), h('b', {}, box), ` ${about}`),
     part.description ? h('p', {}, part.description) : null,
     h('div', { class: 'ps-do' }, h('button', { type: 'button', class: 'primary', id: 'ps-add', onclick: () => add(part) }, 'Add to the schematic'),
       h('button', { type: 'button', title: 'Add it and leave this window open for the next one (or double-click its card)', onclick: () => add(part, true) }, 'Add, and choose another'),
       own ? h('button', { type: 'button', id: 'ps-change', title: mine(part) ? 'Opens it in the editor it was made in' : 'Opens it in its editor, to save one of your own; the ready part stays as it is', onclick: own }, mine(part) ? '✎ Change it…' : '✎ Change it into my own…') : null,
-      part.id.startsWith('devboard_') && !part.board_file && !part.made ? h('button', { type: 'button', title: 'The same board with a firmware file of yours', onclick: () => EDITORS.version.open('', { doc: { name: `My ${part.name}`, base: part.id, values: {}, firmware: '' } }) }, 'Only other firmware…') : null),
+      form ? h('button', { type: 'button', id: 'ps-shape', title: mine(part) ? 'Its 3-D model: sizes, shapes, colours, joints' : 'Its 3-D model: sizes, shapes, colours, joints. The ready part stays as it is, a version of your own gets the shape', onclick: from(form) }, '✎ Edit its 3-D shape…') : null,
+      part.id.startsWith('devboard_') && !part.board_file && !part.made ? h('button', { type: 'button', title: 'The same board with a firmware file of yours', onclick: from(() => EDITORS.version.open('', { doc: { name: `My ${part.name}`, base: part.id, values: {}, firmware: '' } })) }, 'Only other firmware…') : null),
     h('h3', { 'data-seg': 'connects' }, 'How it connects'), pins,
     values.length ? h('h3', { 'data-seg': 'behaves' }, `Values you can change (${values.length})`) : null,
     values.length ? h('table', { class: 'ps-values' }, values.slice(0, 14).map(([k, v]) => h('tr', {}, h('td', {}, k.replace(/_/g, ' ')), h('td', {}, typeof v === 'number' ? String(Number(v.toPrecision(5))) : String(v))))) : null,
     values.length > 14 ? h('p', { class: 'ps-soft' }, `and ${values.length - 14} more, in the inspector once it is on the schematic`) : null,
     own ? null : h('p', { class: 'ps-soft' }, fixed(part))].filter(Boolean));
+  picture(view, lookOfPart(part));
   if (part.kind === 'bus') { pins.replaceChildren(h('p', { class: 'ps-soft' }, 'Wire the ⇄ pins of the parts that share it. Parts that use the same name meet on it.')); return; }
   try {
     if (!lib.nodes.has(part.id)) lib.nodes.set(part.id, (await api('instantiate', { part: part.id, id: 'preview', root: state.graph?.root || '', signals: {} })).node);
@@ -348,24 +385,11 @@ async function drawDetail() {
   } catch { if (lib.part === part.id) pins.replaceChildren(h('p', { class: 'ps-soft' }, 'Its pins depend on the project: they show once it is on the schematic.')); }
 }
 
-const NS = 'http://www.w3.org/2000/svg';
 /** The part as it will be drawn: inputs left, outputs right. */
 function drawPins(ports, part) {
   if (!ports.length) return [h('p', { class: 'ps-soft' }, 'No pins of its own.')];
   const inputs = ports.filter((p) => p.direction !== 'out'), outputs = ports.filter((p) => p.direction === 'out'), most = 12;
-  const rows = Math.min(most, Math.max(inputs.length, outputs.length)), high = 34 + rows * 17;
-  const svg = document.createElementNS(NS, 'svg');
-  const put = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text) n.textContent = text; svg.append(n); return n; };
-  svg.setAttribute('viewBox', `0 0 280 ${high + 4}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `${part.name}: ${inputs.length} inputs, ${outputs.length} outputs`);
-  put('rect', { x: 14, y: 2, width: 252, height: high, rx: 3, fill: '#fffef8', stroke: '#1d2b3a' });
-  put('rect', { x: 14, y: 2, width: 252, height: 20, rx: 3, fill: colorOf(part) });
-  put('text', { x: 22, y: 16, fill: '#fff', 'font-size': 11, 'font-weight': 600 }, part.name.slice(0, 38));
-  const short = (p) => { const t = `${p.name.replace(/^preview\./, '')}${p.unit ? ` [${p.unit}]` : ''}`; return t.length > 21 ? `${t.slice(0, 20)}…` : t; };
-  for (const [list, x, anchor, tx] of [[inputs, 14, 'start', 24], [outputs, 266, 'end', 256]]) list.slice(0, rows).forEach((p, i) => {
-    const y = 34 + i * 17;
-    put('circle', { cx: x, cy: y, r: 4, fill: '#fff', stroke: '#1d2b3a', 'stroke-width': 1.4 });
-    put('text', { x: tx, y: y + 3.5, 'text-anchor': anchor, 'font-size': 10, fill: '#1d2b3a' }, short(p));
-  });
+  const rows = Math.min(most, Math.max(inputs.length, outputs.length)), svg = block(part.name, colorOf(part), inputs, outputs, { most, words: `${part.name}: ${inputs.length} inputs, ${outputs.length} outputs` });
   const hiddenPins = Math.max(0, inputs.length - rows) + Math.max(0, outputs.length - rows);
   return [svg, h('p', { class: 'ps-soft' }, `${inputs.length} in on the left, ${outputs.length} out on the right${hiddenPins ? `; ${hiddenPins} more not drawn here` : ''}`)];
 }

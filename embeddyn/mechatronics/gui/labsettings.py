@@ -8,6 +8,7 @@ shows it as set by the environment.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any, Callable
 
@@ -89,6 +90,8 @@ FIELDS: list[dict[str, Any]] = [
     {"key": "ngspice_home", "group": "Tools", "title": "ngspice folder", "kind": "folder", "env": "NGSPICE_HOME", "default": ""},
     {"key": "webots_home", "group": "Tools", "title": "Webots folder", "kind": "folder", "env": "WEBOTS_HOME", "default": ""},
 ]
+FIELDS.append({"key": "spelling", "group": "Writing", "title": "Languages you write in", "kind": "languages", "default": "",
+               "hint": "the desktop app underlines a word that none of them knows"})
 BY_KEY = {f["key"]: f for f in FIELDS}
 
 
@@ -135,6 +138,13 @@ def _clean(field: dict[str, Any], value: Any) -> Any:
         if number != number or number < field.get("min", float("-inf")):
             raise SettingsError(f"{field['title']}: at least {field.get('min')}")
         return number
+    if kind == "languages":                                # "hu, en-US", or a list
+        codes = value if isinstance(value, (list, tuple)) else str(value).split(",")
+        codes = list(dict.fromkeys(str(c).strip() for c in codes if str(c).strip()))
+        for code in codes:
+            if not re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,12})*", code):
+                raise SettingsError(f"{field['title']}: {code!r} is not a language code such as hu or en-US")
+        return ", ".join(codes) or None
     text = str(value).strip()
     if kind in ("folder", "file"):
         text = str(Path(text).expanduser())
@@ -203,7 +213,7 @@ def status() -> dict[str, Any]:
             "environment": os.environ.get(field["env"], "") if environment else None,
         })
     return {"file": str(path()), "fields": rows, "values": {k: value(k) for k in ("projects_dir", "step_seconds",
-                                                                                     "duration_seconds", "realtime", "speed", "mock")}}
+                                                                                     "duration_seconds", "realtime", "speed", "mock", "spelling")}}
 
 
 def save(values: dict[str, Any]) -> dict[str, Any]:

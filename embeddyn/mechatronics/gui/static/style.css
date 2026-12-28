@@ -516,7 +516,6 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 .de-signal code { color: var(--accent2); }
 #actuator-editor { outline: none; z-index: 46; } #actuator-editor [hidden] { display: none; } #ae-body { flex: 1; min-height: 0; overflow: auto; }
 .be-edit.ae-edit { grid-template-columns: 330px minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); }
-.ae-starts { display: flex; flex-wrap: wrap; gap: 6px; }
 #ae-chart { overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
 .ae-stats { display: flex; gap: 10px; flex-wrap: wrap; } .ae-stat { border: 1px solid var(--line); background: var(--panel2); padding: 6px 12px; display: flex; flex-direction: column; min-width: 120px; }
 .ae-stat small { color: var(--muted); } .ae-stat b { font-size: 16px; font-variant-numeric: tabular-nums; }

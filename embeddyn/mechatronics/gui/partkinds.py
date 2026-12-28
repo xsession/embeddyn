@@ -19,6 +19,8 @@ from __future__ import annotations
 import json
 import math
 import re
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -532,15 +534,28 @@ def _bases() -> dict[str, dict[str, Any]]:
 
 
 _ready: dict[str, Any] = {"at": 0.0, "parts": {}}
+_reading = threading.Lock()
 
 
 def _library() -> dict[str, dict[str, Any]]:
-    """The ready parts by id; kept for some seconds, for the checks while one types."""
-    import time
-    if time.monotonic() - _ready["at"] > 20 or not _ready["parts"]:
-        from .parts import part_library
-        _ready.update(at=time.monotonic(), parts={p["id"]: p for p in part_library(made=False)})
+    """The ready parts by id, for the checks while one types: kept, and read again behind one's back when they are some seconds old
+    (a slow disk takes many seconds for it, which nobody should wait for at a key press)."""
+    if not _ready["parts"]:
+        _read_library()
+    elif time.monotonic() - _ready["at"] > 20 and _reading.acquire(blocking=False):
+        def again() -> None:
+            try:
+                _read_library()
+            finally:
+                _reading.release()
+        threading.Thread(target=again, daemon=True).start()
     return _ready["parts"]
+
+
+def _read_library() -> None:
+    from .parts import part_library
+    parts = {p["id"]: p for p in part_library(made=False)}
+    _ready.update(at=time.monotonic(), parts=parts)
 
 
 def can_vary(part: dict[str, Any]) -> bool:
@@ -608,6 +623,12 @@ def normal(doc: dict[str, Any]) -> dict[str, Any]:
         if base is None or not can_vary(base):
             raise BuilderError("choose the ready part it is a version of")
         out.update(base=base["id"], values=_values(base, dict(doc.get("values") or {})), firmware=str(doc.get("firmware") or "").strip())
+    if doc.get("body") and kind not in ("mechanism", "system", "bus", *SETUPS):      # a 3-D shape of its own
+        from . import bodymodel
+        if wrong := bodymodel.check(doc["body"]):
+            raise BuilderError(f"its 3-D shape: {wrong[0]}")
+    else:
+        out.pop("body", None)
     if kind == "bus":
         topic = str(doc.get("topic") or "").strip()
         if not re.fullmatch(r"[A-Za-z][\w.\-/]*", topic):
@@ -636,7 +657,7 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
             out.update(inputs=[p for p in ports if p["direction"] != "out"], outputs=[p for p in ports if p["direction"] == "out"], runs=_plant(base, doc) is not None)
             if doc["firmware"] and not Path(doc["firmware"]).expanduser().is_file():
                 out["warnings"].append(f"there is no file {doc['firmware']}")
-            if not doc["values"] and not doc["firmware"]:
+            if not doc["values"] and not doc["firmware"] and not doc.get("body"):
                 out["warnings"].append("nothing is different from the ready part yet")
         elif doc["kind"] == "mechanism":
             from .. import mechanism
@@ -891,6 +912,7 @@ def delete(part_id: str, folder: Path | None = None) -> bool:
 
 
 def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    from . import partlooks
     from .parts import _plant_part
     from .. import libraries
     parts, taken, bases, plugins = [], set(), _bases(), {x.folder("parts"): x.name for x in libraries.libraries() if x.plugin}
@@ -943,6 +965,9 @@ def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, A
                     part = {**common, "kind": doc["kind"], "icon": base["icon"], "base": base["id"], "ports": _setup_ports(base, doc), "settings": doc["settings"]}
             except Exception:                            # noqa: BLE001 - a broken file must not break the library
                 continue
+            if doc.get("body"):
+                part["body"] = doc["body"]
+            part.setdefault("look", partlooks.key_of(part))
             taken.add(doc["id"])
             parts.append(part)
     owner = {row["part"]: p["id"] for p in parts if p.get("made") == "system" for row in p["system"].get("members") or []

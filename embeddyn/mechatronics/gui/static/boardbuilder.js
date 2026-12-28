@@ -1,6 +1,7 @@
 // embeddyn Lab: the board editor ("+ Board…"). Brings a real board into the Lab: from its KiCad layout, its CubeMX
 // project, a board Renode knows, or a photo and a few clicks. Each part gets its pins, the board is tried in Renode and
 // saved as a dev board (boardkit, gui/boards.py).
+import { entries, entry, lookOfBoard, viewSwitch } from './partviews.js';
 import { askSure } from './browse.js';
 import { api, emit, state as lab, toast } from './store.js';
 import { drawBoard } from './boardpanel.js';
@@ -66,7 +67,7 @@ async function leave(then) {
 }
 
 /** What the window around it asks (partstudio.js): is something begun, is it not saved, and may it be left. */
-export const session = { element: 'board-editor', editing: () => Boolean(b.board), dirty: () => Boolean(b.board && b.dirty), leave };
+export const session = { element: 'board-editor', editing: () => Boolean(b.board), dirty: () => Boolean(b.board && b.dirty), leave, restart: () => leave(start) };
 const reveal = () => document.dispatchEvent(new CustomEvent('part-studio', { detail: 'board' }));
 
 function close() { $('board-editor')?.classList.add('hidden'); }          // not there yet when a board is placed from the pin plan
@@ -144,12 +145,10 @@ function start() {
     card('From a photo', 'A photo from above is straightened and becomes the board\'s background; then click the LEDs, buttons and displays onto it.', photo),
     card('From scratch', 'Name the microcontroller and add the parts.', h('div', { class: 'be-row' }, chip, h('button', { class: 'primary', onclick: blank }, 'Start'))),
     mine.length ? h('section', { class: 'be-card be-wide' }, h('h3', {}, 'Boards you have'), h('p', {}, `Your own are kept in ${b.info.folder}`),
-      ...mine.map((row) => h('div', { class: 'be-row' }, h('button', { onclick: () => openSaved(row.id) }, row.name), h('small', {}, row.error || row.mcu || ''),
-        row.library ? h('small', { class: 'be-library', title: row.folder }, named[row.library] || row.library) : null,
-        row.mine ? h('button', { title: 'Delete this board', onclick: async () => {
+      h('div', { class: 'pv-bar' }, viewSwitch()), entries(mine.map((row) => entry({ look: row.error ? null : lookOfBoard(row.id), name: row.name, text: row.error || row.mcu || '', facts: [row.library ? named[row.library] || row.library : '', row.mine ? 'yours' : 'comes with it'], attrs: { onclick: () => openSaved(row.id), title: row.folder || null }, actions: [row.mine ? h('button', { title: 'Delete this board', onclick: async () => {
           if (!await askSure(`Delete the board "${row.name}" and its folder?\n${row.folder}`)) return;
           try { const done = await api('board/delete', { id: row.folder.split(/[\\/]/).pop(), library: row.library }); lab.parts = done.parts; document.dispatchEvent(new CustomEvent('parts-changed')); openBoardEditor(); } catch (error) { toast(error.message, true); }
-        } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project')))) : null,
+        } }, 'Delete') : null].filter(Boolean) })))) : null,
     librariesCard(b.info, () => openBoardEditor())));
   byName.focus();
 }

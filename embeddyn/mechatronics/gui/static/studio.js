@@ -5,6 +5,8 @@ import { detachedWs, formatValue, labTheme, setTheme, state as lab, toast } from
 import * as monitor from './monitor.js';
 import * as watch from './watch.js';
 import { sc as scan } from './scan.js';
+import * as catalogue from './catalogviews.js';
+import { viewSwitch } from './partviews.js';
 import { cameraFor, orbit, paint, patternFor, primBodies } from './render3d.js';
 
 const state = {
@@ -1501,32 +1503,53 @@ async function loadComponents() {
     tier: $('#componentTier').value, limit: '1000',
   });
   state.components = await api(`/api/components?${params}`);
+  await catalogue.ready();
   renderComponents();
 }
 
+let chosen = null;                                                   // the id of the component at the side
 function renderComponents() {
+  const table = document.documentElement.dataset.partsView === 'list';
+  $('#componentTable').hidden = !table;
+  $('#componentCards').hidden = table;
   $('#catalogCount').textContent = state.components.length < 1000 ? `${state.components.length} found` : 'the first 1000: search or filter for the others';
+  if (!table) {
+    $('#componentRows').replaceChildren();
+    $('#componentCards').replaceChildren(state.components.length ? catalogue.cards(state.components, { choose: selectComponent, open: (index) => buildFromComponent(state.components[index]) }) : Object.assign(document.createElement('p'), { className: 'empty-state', textContent: 'No matching components.' }));
+    markComponent();
+    return;
+  }
+  $('#componentCards').replaceChildren();
   $('#componentRows').innerHTML = state.components.map((component, index) => `
-    <tr data-index="${index}"><td>${escapeHtml(component.kind)}</td><td><b>${escapeHtml(component.model)}</b></td>
+    <tr data-index="${index}"><td class="cat-pic"></td><td>${escapeHtml(component.kind)}</td><td><b>${escapeHtml(component.model)}</b></td>
       <td>${escapeHtml(component.vendor)}</td><td>${escapeHtml(component.bus)}</td><td>${escapeHtml(component.tier)}</td>
       <td><code>${escapeHtml(component.class_name || '')}</code></td></tr>`).join('')
-    || '<tr><td colspan="6" class="empty-cell">No matching components.</td></tr>';
+    || '<tr><td colspan="7" class="empty-cell">No matching components.</td></tr>';
   $$('#componentRows tr[data-index]').forEach((row) => {
     row.addEventListener('click', () => selectComponent(Number(row.dataset.index)));
     row.addEventListener('dblclick', () => buildFromComponent(state.components[Number(row.dataset.index)]));
   });
+  catalogue.fill($$('#componentRows tr[data-index]'), state.components);
+  markComponent();
+}
+function markComponent() {
+  const at = state.components.findIndex((c) => c.id === chosen);
+  $$('#componentRows tr').forEach((row) => row.classList.toggle('sel', at >= 0 && Number(row.dataset.index) === at));
+  $$('#componentCards .pv-item').forEach((card) => card.setAttribute('aria-pressed', String(at >= 0 && Number(card.dataset.index) === at)));
 }
 
 function selectComponent(index) {
   const component = state.components[index];
-  $$('#componentRows tr').forEach((row) => row.classList.toggle('sel', Number(row.dataset.index) === index));
   if (!component) return;
+  chosen = component.id;
+  markComponent();
   const meta = component.metadata || {};
   const shaped = Array.isArray(meta.shape);
   $('#componentDetail').innerHTML = `
     <h3>${escapeHtml(component.vendor)} ${escapeHtml(component.model)}</h3>
-    ${shaped ? `<canvas id="componentShape" title="Drag to turn, wheel to zoom"></canvas>
-      <div class="btn-row"><button class="primary" id="catalogScene" title="Add it to the open project as a body of the Design workspace's 3-D view">Add to the 3-D view</button>
+    ${shaped ? `<canvas id="componentShape" title="Drag to turn, wheel to zoom"></canvas>` : '<div id="componentPicture" class="pv-host"></div>'}
+    <h4>How it connects</h4><div id="componentBlock" class="ps-pins"></div>
+    ${shaped ? `<div class="btn-row"><button class="primary" id="catalogScene" title="Add it to the open project as a body of the Design workspace's 3-D view">Add to the 3-D view</button>
         <button id="catalogProto" title="Download its Webots PROTO (${escapeHtml(meta.webots?.device || 'Solid')})">Webots PROTO</button>
         ${meta.lab_board ? '<button id="catalogBoard" title="Add the board to the open project: it boots firmware in Renode">Add the dev board</button>' : ''}</div>` : ''}
     <table class="kv">${[['ID', component.id], ['Kind', component.kind], ['Bus', component.bus], ['Tier', component.tier],
@@ -1537,6 +1560,7 @@ function selectComponent(index) {
       <button class="${programmerButtons(component).length ? '' : 'primary'}" id="catalogBuild">Build a part from it…</button></div>`;
   $('#catalogBuild').onclick = () => buildFromComponent(component);
   if (shaped) showShape(component);
+  catalogue.show(component, { block: $('#componentBlock'), picture: $('#componentPicture'), drawn: shaped });
   $$('#componentDetail [data-programmer]').forEach((button) => {
     button.onclick = () => openInProgrammer(component, button.dataset.programmer);
   });
@@ -1617,6 +1641,8 @@ function installCatalogEvents() {
   let timer;
   ['#componentSearch', '#componentKind', '#componentBus', '#componentTier'].forEach((selector) => $(selector)
     .addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadComponents().catch((e) => toast(e.message, true)), 180); }));
+  $('#catalogCount').after(viewSwitch());
+  new MutationObserver(() => { if (state.components.length) renderComponents(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-parts-view'] });
   $('#componentImportBtn').addEventListener('click', importComponentLibrary);
 }
 

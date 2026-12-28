@@ -3,7 +3,7 @@
 A system is ``{kind: "system", values, members, wires, pins}``:
 
 * a **member** is ``{name, part, count, set: {parameter: formula}}``: a part of the library (a system as well), so many times,
-  with values of its own. Instead of ``part`` it may carry ``doc``, a part that is saved together with the system;
+  with values of its own; a parameter that is a word (``mode``, ``unit``) gets the word as it is written. Instead of ``part`` it may carry ``doc``, a part that is saved together with the system;
 * a **wire** is ``{a: "motion.*", b: "robot.*_target"}``. A pin may hold one ``*`` (every pin of that pattern goes to the one
   that differs from it only by names) and formulas in braces (``servo_{i}``; ``i`` is the number of the wire, ``n`` how many
   there are). A member of many is wired one to each: to as many others, or to a single one. A wire between two pins of
@@ -187,9 +187,11 @@ def expand(doc: dict[str, Any], library: dict[str, Any] | None = None, given: di
         many = partmath.count_of(row, names, name)
         stands = [f"{name}_{k}" for k in range(1, many + 1)] if row.get("count") not in (None, "", 1) else [name]
         found = members[name] = {"stands": stands, "ports": {}, "inside": {}}
+        plain = library.get(row.get("part") or "") or {}
+        words = {key for has in (plain.get("settings"), plain.get("parameters")) if isinstance(has, dict) for key, value in has.items() if isinstance(value, str)}
         for k, one in enumerate(stands, 1):
             scope = {**names, "i": float(k), "n": float(len(stands))}
-            values = {key: partmath.evaluate(value, scope, f"{one}, {key}") if not isinstance(value, bool) else value for key, value in (row.get("set") or {}).items() if value not in (None, "")}
+            values = {key: partmath.evaluate(value, scope, f"{one}, {key}") if not isinstance(value, bool) and not (isinstance(value, str) and key in words) else value for key, value in (row.get("set") or {}).items() if value not in (None, "")}
             if k > 1 and found["last"] == values:         # as the one before: nothing new to work out
                 ports, inside = found["ports"][stands[0]], found["inside"][stands[0]]
             else:
@@ -271,7 +273,7 @@ def expand(doc: dict[str, Any], library: dict[str, Any] | None = None, given: di
                 wires.append(second)
                 made += 1
                 units = [str(p.get("unit") or "") for p in first]
-                if all(units) and units[0] != units[1]:
+                if all(units) and units[0].replace("·", "*") != units[1].replace("·", "*"):
                     text = f"{wire['a']} to {wire['b']}: {units[0]} into {units[1]}, " + ("converted" if conversion(*units) else "which cannot be converted")
                     if text not in notes:
                         notes.append(text)
@@ -365,6 +367,8 @@ def set_values(node: dict[str, Any], part: dict[str, Any], values: dict[str, Any
         node["settings"].update(values)
         if node["kind"] == "source" and "value" in values:
             signals[f"{node['id']}.value"]["initial"] = float(values["value"])
+        if node["kind"] == "source" and "unit" in values:                      # so that its wires convert
+            signals[f"{node['id']}.value"]["unit"] = str(values["unit"])
         return
     options = node["spec"].setdefault("options", {})
     if options.get("backend") == "renode":               # a program: what its inputs have until something is wired to them
@@ -467,6 +471,7 @@ def join(graph: dict[str, Any], nodes: dict[str, dict[str, Any]], source: tuple[
 def place(graph: dict[str, Any], part_id: str, x: float = 0, y: float = 0) -> dict[str, Any]:
     """The project with the system ``part_id`` in it: {graph, made: [node ids], name}."""
     from .document import bus_node_id, graph_from_raw, raw_from_graph
+    from . import partlooks
     from .parts import instantiate_part
     library = _library()
     part = library.get(part_id)
@@ -498,6 +503,8 @@ def place(graph: dict[str, Any], part_id: str, x: float = 0, y: float = 0) -> di
             _reshape(node, done.get("companions") or [], root)
         mine = [node]
         for other in done.get("companions") or []:
+            if item.get("made") != "mechanism" and "model" in (other.get("settings") or {}):
+                partlooks.beside(other, [*graph["nodes"], *nodes.values()])
             other = {key: v for key, v in other.items() if key not in ("dx", "dy")} | {"_off": (other.get("dx", 0), other.get("dy", 0))}
             mine.append(other)
         for one in mine:

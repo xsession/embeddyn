@@ -41,6 +41,16 @@ function look(part) {
     x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) };
 }
 
+/** A small picture of a drawing: its elements, joined straight. */
+export function miniature({ parts, links }) {
+  const svg = el('svg', { class: 'cs-mini' }), shown = parts.map((part) => ({ part, s: look(part) })), of = (key) => { const [id, name] = key.split('|'), one = shown.find((q) => q.part.id === id), pin = one?.s.pins.find((q) => q.name === name); return pin && [one.part.at[0] + pin.x, one.part.at[1] + pin.y]; };
+  const box = shown.reduce((b, { part, s }) => [Math.min(b[0], part.at[0] + s.x0), Math.min(b[1], part.at[1] + s.y0), Math.max(b[2], part.at[0] + s.x1), Math.max(b[3], part.at[1] + s.y1)], [Infinity, Infinity, -Infinity, -Infinity]);
+  svg.setAttribute('viewBox', `${box[0] - 12} ${box[1] - 12} ${box[2] - box[0] + 24} ${box[3] - box[1] + 24}`);
+  for (const [a, b] of (links || []).map((l) => l.map(of))) if (a && b) el('path', { d: `M${a}H${b[0]}V${b[1]}` }, svg);
+  for (const { part, s } of shown) { const g = el('g', { transform: `translate(${part.at.join(' ')}) ${s.transform || ''}` }, svg); for (const d of s.paths) el('path', { d }, g); for (const d of s.solid || []) el('path', { d, class: 'cs-solid' }, g); }
+  return svg;
+}
+
 /** A sketch in `host`. `get()` gives the drawing, `changed()` is told of every edit, `selected(part | null)` of the choice. */
 export function sketch(host, { get, changed, selected }) {
   const svg = el('svg', { class: 'cs', tabindex: 0, role: 'application', 'aria-label': 'Circuit drawing: click a pin, then another pin, to wire them. R turns, F mirrors, Delete removes' });

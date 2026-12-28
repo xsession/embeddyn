@@ -98,6 +98,11 @@ class _Wires:
             seen |= edge
         return seen
 
+    def passes_on(self, part: str) -> bool:
+        """A driver or converter: fed with a voltage, it feeds something and hands the current on to its own supply. A battery has no voltage coming in."""
+        ins, outs = [u for _, _, u in self.ins.get(part, [])], [u for _, _, u in self.outs.get(part, [])]
+        return any(u in VOLTS for u in ins) and any(u in AMPERES for u in ins) and any(u in VOLTS for u in outs) and any(u in AMPERES for u in outs)
+
     def supply_of(self, signal: str, hops: int = 3) -> str | None:
         """The voltage of the battery or supply that a current ends in."""
         reached, seen = {signal, *self.carried.get(signal, ())}, set()
@@ -105,7 +110,7 @@ class _Wires:
             ahead = {p for p, rows in self.ins.items() for _, s, _ in rows if s in reached} - seen
             for part in ahead:
                 volts = [s for _, s, unit in self.outs.get(part, []) if unit in VOLTS]
-                if volts and any(unit in AMPERES for _, _, unit in self.ins.get(part, [])):
+                if volts and not self.passes_on(part) and any(unit in AMPERES for _, _, unit in self.ins.get(part, [])):
                     return volts[0]
             seen |= ahead
             made = {s for p in ahead for _, s, unit in self.outs.get(p, []) if unit in AMPERES}
@@ -140,7 +145,14 @@ def find(graph: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, An
             continue
         rows, taken = wires.outs.get(part, []), wires.ins.get(part, [])
         volts_out = [r for r in rows if r[2] in VOLTS]
+        if wires.passes_on(part):                                                    # a driver: what it gives is counted where it ends, its own losses here
+            for pin, signal, unit in rows:
+                if unit in WATTS:
+                    add(signal, part, pin.replace("_", " "), "measured", f"What the driver keeps for itself: its pin {pin} in {unit}.", watts=WATTS[unit], signal=signal)
+            continue
         if volts_out and any(unit in AMPERES for _, _, unit in taken):               # a battery: it gives what the others take
+            if any(unit == "Hz" for _, _, unit in rows):                             # the mains: volts times amperes of three phases, or out of phase, are not watts
+                continue
             amperes = next(r for r in taken if r[2] in AMPERES)
             supplies.append({"id": volts_out[0][1], "part": part, "label": _short(part, places(graph).get(part, "").replace("/", "_")), "signal": amperes[1], "times": volts_out[0][1],
                              "watts": VOLTS[volts_out[0][2]] * AMPERES[amperes[2]]})

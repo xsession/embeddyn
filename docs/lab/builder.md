@@ -11,6 +11,19 @@ has an editor made for it.
 
 ![Add component: the library, and an editor for every kind of part](../images/lab-add-component.png)
 
+## Look through the library
+
+| | |
+|---|---|
+| **Cards**, **Details**, **Large icons** | how the parts are shown: a small picture with two lines, one line with pins and values, or large pictures. The choice is kept, and the editors' start pages follow it |
+| **Click a part** | the right side shows it in 3-D (drag to turn it, the slider moves what moves), its box with the pins, and its values |
+| **Add to the schematic** | puts it there and closes the window. **Add, and choose another** stays |
+| **✎ Edit its 3-D shape…** | opens its body; you get a version of your own |
+| **‹ Back** | one step back: from an editor to where you came from |
+| **✕ Cancel**, **Esc** | closes without adding anything. What you began is kept until you discard it |
+
+![The same parts as large icons](../images/lab-library-icons.png)
+
 ## Which editor
 
 Choose by what you have in hand. The rail on the left says the same.
@@ -23,6 +36,7 @@ Choose by what you have in hand. The rail on the left says the same.
 | have links and joints that move in space | **Mechanism** | a robot, a gantry, a table: weight, drives, contact with the floor, and its 3-D body. See [The mechanism editor](#the-mechanism-editor) |
 | know what it weighs | **Mechanical** | inertias or masses on shafts, springs, dampers and gears |
 | have its datasheet | **Actuator** | a servo, motor, stepper, linear actuator or solenoid |
+| have it in your hand | **Identify** | a motor, gearbox, servo or belt from what you measure on it. See [Identify a real actuator](identify.md) |
 | see something get warm | **Thermal** | bodies with a heat capacity, and the ways their heat takes |
 | know what acts from outside | **Environment** | signals over the time: points to drag, sine, step, ramp, pulse, noise, a smooth move, or a formula that may use inputs |
 | know how it behaves | **Equation part** | inputs, parameters, states and outputs as equations |

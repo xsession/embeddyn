@@ -12,7 +12,7 @@ module.exports = {
   copyright: 'Copyright © Embeddyn contributors',
   artifactName: 'Embeddyn-${version}-${os}-${arch}.${ext}',
   directories: { output: '../../dist/electron', buildResources: '../icons' },
-  files: ['main.cjs', 'package.json'],
+  files: ['main.cjs', 'preload.cjs', 'spelling.cjs', 'package.json'],
   extraResources: [
     { from: backendDir, to: 'backend' },
     { from: '../../LICENSE', to: 'LICENSE-Embeddyn' },

@@ -2,6 +2,7 @@
 // projects and runs, and the tools. Kept in lab-settings.yaml in the Lab's data folder.
 import { api, state, toast } from './store.js';
 import { pickPath } from './browse.js';
+import { spellingRow, useSpelling } from './spelling.js';
 
 function h(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -26,6 +27,7 @@ function useValues(values) {
   if ($('opt-realtime')) $('opt-realtime').checked = Boolean(values.realtime);
   if ($('opt-speed')) $('opt-speed').value = values.speed ?? 1;
   if ($('opt-mock')) $('opt-mock').checked = Boolean(values.mock);
+  useSpelling(values.spelling);
 }
 
 export async function loadSettings() {
@@ -64,6 +66,7 @@ function input(field) {
 }
 
 function row(field) {
+  if (field.kind === 'languages') return spellingRow(field, async (codes) => { info = await api('labsettings/save', { values: { [field.key]: codes.join(', ') } }); useValues(info.values); });
   const locked = field.environment !== null && field.environment !== undefined;
   const changed = field.key in edits || (field.value !== null && field.value !== undefined);
   const note = locked ? `set by the environment (${field.env}): it wins over this setting`

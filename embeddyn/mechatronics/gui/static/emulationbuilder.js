@@ -2,6 +2,7 @@
 // .resc of one's own), the firmware that runs on it, and which of its pins, analog inputs, variables and consoles are
 // the component's signals. Saved as <id>.emulation.yaml (boardkit/emulations.py); the schematic then has it among the
 // Controllers as emulation_<id>: Renode launched with it, one pin a signal.
+import { entries, entry, lookNamed, viewSwitch } from './partviews.js';
 import { api, state as lab, toast, emit, markDirty } from './store.js';
 import { libraryChoice, unusedId } from './libraries.js';
 import { askSure, pickPath } from './browse.js';
@@ -65,7 +66,7 @@ async function leave(then) {
 }
 
 /** What the window around it asks (partstudio.js): is something begun, is it not saved, and may it be left. */
-export const session = { element: 'emulation-editor', editing: () => Boolean(m.doc), dirty: () => Boolean(m.doc && m.dirty), leave };
+export const session = { element: 'emulation-editor', editing: () => Boolean(m.doc), dirty: () => Boolean(m.doc && m.dirty), leave, restart: () => leave(start) };
 const reveal = () => document.dispatchEvent(new CustomEvent('part-studio', { detail: 'emulation' }));
 
 function close() { $('emulation-editor').classList.add('hidden'); }
@@ -100,20 +101,18 @@ function start() {
   $('ee-title').textContent = 'Emulations';
   const name = h('input', { id: 'ee-new-name', placeholder: 'e.g. Motor controller' });
   const card = (title, text, ...rest) => h('section', { class: 'be-card' }, h('h3', {}, title), h('p', {}, text), ...rest);
-  const rows = m.info.emulations.map((row) => h('div', { class: 'be-row' },
-    h('button', { onclick: () => openSaved(row.id) }, row.name || row.id),
-    h('small', { title: row.file }, row.error || [row.platform, `${row.signals ?? 0} signals`].filter(Boolean).join(' · ')),
-    row.library ? h('small', { class: 'be-library' }, row.library) : null,
-    row.mine ? h('button', { title: 'Delete this emulation', onclick: async () => {
+  const wide = (title, text, ...rest) => h('section', { class: 'be-card be-wide' }, h('h3', {}, title), h('p', {}, text), ...rest);
+  const rows = m.info.emulations.map((row) => entry({ look: lookNamed('mcu'), name: row.name || row.id, text: row.error || [row.platform, `${row.signals ?? 0} signals`].filter(Boolean).join(' · '), facts: [row.library || '', row.mine ? 'yours' : 'comes with it'],
+    attrs: { onclick: () => openSaved(row.id), title: row.mine ? row.file : 'Comes with embeddyn or the project: open it and save a copy' }, actions: [row.mine ? h('button', { title: 'Delete this emulation', onclick: async () => {
       if (!await askSure(`Delete the emulation "${row.name}"?\n${row.file}\nProjects that use it will no longer find it.`)) return;
       try { m.info = { ...m.info, ...(await api('emulationmod/delete', { id: row.id })) }; partsChanged(); start(); } catch (error) { toast(error.message, true); }
-    } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project: open it and save a copy')));
-  $('ee-body').replaceChildren(h('div', { class: 'be-start' },
-    card('A new emulation', 'Choose what Renode emulates, the firmware it runs, and assign its pins, analog inputs, variables and consoles to signals: those become the component\'s pins on the schematic.',
+    } }, 'Delete') : null].filter(Boolean) }));
+  $('ee-body').replaceChildren(h('div', { class: 'be-start' }, h('div', { class: 'pv-bar be-wide' }, viewSwitch()),
+    wide('A new emulation', 'Choose what Renode emulates, the firmware it runs, and assign its pins, analog inputs, variables and consoles to signals: those become the component\'s pins on the schematic.',
       field('Name', name),
-      h('div', { class: 'ae-starts' }, ...STARTS.map((s) => h('button', { onclick: () => fresh(s.doc, name.value.trim()) }, s.label)))),
+      entries(STARTS.map((s) => entry({ look: lookNamed(s.doc.platform.startsWith('boards') ? 'board' : s.doc.platform ? 'mcu' : 'chip'), name: s.label, text: s.doc.platform || 'Nothing is chosen yet', attrs: { onclick: () => fresh(s.doc, name.value.trim()) } })))),
     card('How it is used', `On the schematic it is a part of the Controllers: Renode runs the firmware on the platform, in step with the rest of the project. An output signal (a pin level, a PWM duty, a pulse width, a variable) goes out of a pin of the part; an input (a button, an ADC channel, a variable written) comes in. Your own are kept in ${m.info.folder}.${m.info.renode ? '' : ' Renode is not found: set its path in Settings → Tools to list its platforms.'}`),
-    h('section', { class: 'be-card be-wide' }, h('h3', {}, `Emulations (${m.info.emulations.length})`), ...(rows.length ? rows : [h('p', {}, 'None yet.')]))));
+    h('section', { class: 'be-card be-wide' }, h('h3', {}, `Emulations (${m.info.emulations.length})`), rows.length ? entries(rows) : h('p', {}, 'None yet.'))));
 }
 
 function fresh(base, name) {

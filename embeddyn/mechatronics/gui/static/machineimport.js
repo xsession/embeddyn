@@ -48,7 +48,7 @@ async function leave(then) {
   if (session.dirty()) reset();
   then();
 }
-export const session = { element: ID, editing: () => Boolean(m.found || m.state === 'working'), dirty: () => Boolean(m.found && !m.result), leave };
+export const session = { element: ID, editing: () => Boolean(m.found || m.state === 'working'), dirty: () => Boolean(m.found && !m.result), leave, restart: () => leave(() => { reset(); draw(); }) };
 export async function openMachineImport() { build(); $(ID).classList.remove('hidden'); document.dispatchEvent(new CustomEvent('part-studio', { detail: 'machine' })); draw(); }
 
 // -- the work, on the server --------------------------------------------------------------------------------------------

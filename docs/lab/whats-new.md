@@ -7,6 +7,11 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Plugins** | add parts, simulators, workspaces, checks, AI tools and commands without changing embeddyn | [Plugins](../guides/plugins.md) |
 | **Machines** | a walking robot cat, a 3-D printer and a laser cutter, on video | [Machines](../machines/index.md) |
 | **A bad spool** | print with filament that is damp, full of bubbles, too thick or stuck, and see whether Klipper notices | [The 3-D printer](../machines/printer/index.md#print-with-a-bad-spool) |
+| **Actuators and drivers** | 18 motors and actuators with driver and supply, ready wired, and the mistakes that destroy them | [Actuators](actuators.md) |
+| **Identify** | measure a real motor, gearbox, servo or belt, or fit it to a recording, and get its model | [Identify a real actuator](identify.md) |
+| **Belts** | toothed, flat and V-belts and a belt axis that stretch, slip and jump teeth | [Belts](actuators.md#belts) |
+| **Parts with pictures** | the library and the catalog show every part in 3-D beside its pins, as cards, details or large icons | [Look through the library](builder.md#look-through-the-library) |
+| **Spelling** | the desktop app checks what you write in several languages at once | [Spelling in your languages](settings.md#spelling-in-your-languages) |
 | **Machine from CAD** | a printer or a laser cutter from its STEP file and settings, with every microcontroller and FPGA in it | [Import your own machine](../machines/import.md) |
 | **Haptic panel** | 64 electroosmotic pumps that firmware shapes into keys and waves | [The haptic panel](../machines/haptic-panel/index.md) |
 | **Laptop cooling** | two simulated blowers, heat pipes, and firmware that keeps a gaming laptop cool and quiet | [A quieter laptop](../machines/laptop-cooling/index.md) |

@@ -217,7 +217,7 @@ class RCServo:
 
     inputs = ("pulse_width", "load_torque", "supply")
     outputs = ("angle", "angle_deg", "speed", "target_angle", "current", "motor_voltage", "power",
-               "feedback_voltage", "output_torque", "signal_valid")
+               "feedback_voltage", "output_torque", "signal_valid", "supply_current")
     states = ("angle", "speed")
 
     def __init__(self, supply: float = 6.0, resistance: float = 4.0, kt: float = 0.0023, gear_ratio: float = 200.0,
@@ -279,7 +279,7 @@ class RCServo:
         return {"angle": x[0], "angle_deg": math.degrees(x[0]), "speed": x[1], "target_angle": target,
                 "current": current, "motor_voltage": voltage, "power": voltage * current,
                 "feedback_voltage": self.pot0 + self.pot_slope * x[0], "output_torque": drive,
-                "signal_valid": float(valid)}
+                "signal_valid": float(valid), "supply_current": max(voltage * current / supply, 0.0) if (supply := u.get("supply", self.supply)) > 0.5 else 0.0}
 
 
 class HBridgePWM:

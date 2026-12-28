@@ -2,6 +2,7 @@
 // (a part kind of the Actuators), how it moves (a DC gearmotor, a position servo, a stepper or a solenoid; rotary or
 // linear), its body and its wires. Saved as <id>.actuator.yaml (boardkit/actuators.py); the schematic then has it among
 // the Actuators (a physics model with its values) and boards as the part kind actuator:<id>.
+import { entries, entry, lookOfActuator, viewSwitch } from './partviews.js';
 import { askSure } from './browse.js';
 import { api, state as lab, toast } from './store.js';
 import { libraryChoice, unusedId } from './libraries.js';
@@ -104,7 +105,7 @@ async function leave(then) {
 }
 
 /** What the window around it asks (partstudio.js): is something begun, is it not saved, and may it be left. */
-export const session = { element: 'actuator-editor', editing: () => Boolean(a.doc), dirty: () => Boolean(a.doc && a.dirty), leave };
+export const session = { element: 'actuator-editor', editing: () => Boolean(a.doc), dirty: () => Boolean(a.doc && a.dirty), leave, restart: () => leave(start) };
 const reveal = () => document.dispatchEvent(new CustomEvent('part-studio', { detail: 'actuator' }));
 
 function close() { $('actuator-editor').classList.add('hidden'); }
@@ -132,20 +133,19 @@ function start() {
   $('ae-title').textContent = 'Actuators';
   const name = h('input', { id: 'ae-new-name', placeholder: 'e.g. MG996R servo' });
   const card = (title, text, ...rest) => h('section', { class: 'be-card' }, h('h3', {}, title), h('p', {}, text), ...rest);
-  const rows = a.info.actuators.map((row) => h('div', { class: 'be-row' },
-    h('button', { onclick: () => openSaved(row.id) }, row.name || row.id),
-    h('small', { title: row.file }, row.error || [row.mode, row.type, driveOf(row.drive)?.title || row.drive].filter(Boolean).join(' · ')),
-    row.library ? h('small', { class: 'be-library' }, row.library) : null,
-    row.mine ? h('button', { title: 'Delete this actuator', onclick: async () => {
+  const wide = (title, text, ...rest) => h('section', { class: 'be-card be-wide' }, h('h3', {}, title), h('p', {}, text), ...rest);
+  const rows = a.info.actuators.map((row) => entry({ look: lookOfActuator(row), name: row.name || row.id, text: row.error || [row.mode, row.type, driveOf(row.drive)?.title || row.drive].filter(Boolean).join(' · '), facts: [row.library || '', row.mine ? 'yours' : 'comes with it'],
+    attrs: { onclick: () => openSaved(row.id), title: row.mine ? row.file : 'Comes with embeddyn or the project: open it and save a copy' }, actions: [row.mine ? h('button', { title: 'Delete this actuator', onclick: async () => {
       if (!await askSure(`Delete the actuator "${row.name}"?\n${row.file}\nBoards and projects that use it will no longer load it.`)) return;
       try { a.info = { ...a.info, ...(await api('actuatormod/delete', { id: row.id })) }; changedOutside(); start(); } catch (error) { toast(error.message, true); }
-    } }, 'Delete') : h('small', {}, 'comes with embeddyn or the project: open it and save a copy')));
-  $('ae-body').replaceChildren(h('div', { class: 'be-start' },
-    card('A new actuator', 'Start from the closest kind and put in the values of its datasheet: the designer runs its model as you type, so you see how fast it moves and what current it draws.',
+    } }, 'Delete') : null].filter(Boolean) }));
+  $('ae-body').replaceChildren(h('div', { class: 'be-start' }, h('div', { class: 'pv-bar be-wide' }, viewSwitch()),
+    wide('A new actuator', 'Start from the closest kind and put in the values of its datasheet: the designer runs its model as you type, so you see how fast it moves and what current it draws.',
       field('Name', name),
-      h('div', { class: 'ae-starts' }, ...STARTS.map((s) => h('button', { onclick: () => fresh(s.doc, name.value.trim()) }, s.label)))),
+      entries(STARTS.map((s) => entry({ look: lookOfActuator(s.doc.motion), name: s.label, text: `${s.doc.motion.voltage} V, ${s.doc.motion.no_load_speed} ${s.doc.motion.type === 'linear' ? 'mm/s' : 'rpm'}`, attrs: { onclick: () => fresh(s.doc, name.value.trim()) } })))),
+    card('No datasheet?', 'If you have it in your hand, measure it: step by step with a multimeter, a kitchen scale and a phone, or from a recording.', h('button', { id: 'ae-identify', onclick: () => leave(() => { close(); document.dispatchEvent(new CustomEvent('identify-open')); }) }, '⌕ Identify it…')),
     card('How it is used', `On the schematic it is a part of the Actuators: a physics model of it, driven by a signal (a duty, a target position or on/off), its position, speed and current out. On a board it is the part kind actuator:<id> in the board editor: its drive (a servo, a motor on an H-bridge, a stepper, a relay) is emulated in Renode and the firmware moves it. Your own are kept in ${a.info.folder}.`),
-    h('section', { class: 'be-card be-wide' }, h('h3', {}, `Actuators (${a.info.actuators.length})`), ...(rows.length ? rows : [h('p', {}, 'None yet.')]))));
+    h('section', { class: 'be-card be-wide' }, h('h3', {}, `Actuators (${a.info.actuators.length})`), rows.length ? entries(rows) : h('p', {}, 'None yet.'))));
 }
 
 function fresh(base, name) {
