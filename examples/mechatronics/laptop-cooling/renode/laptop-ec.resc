@@ -1,0 +1,8 @@
+# The fan controller of the laptop: an STM32L476 at 16 MHz with what firmware/laptop-ec uses.
+mach create "ec"
+machine LoadPlatformDescription $ORIGIN/laptop-ec.repl
+$bin?=$ORIGIN/../firmware/laptop-ec.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+$quantum?="0.001"
+emulation SetGlobalQuantum $quantum

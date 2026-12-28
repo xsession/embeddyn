@@ -9,7 +9,9 @@ quietest one that cools as well.
 | **Needs** | SolidCraft's source, which comes with embeddyn, and a graphics card. The first time, **Build the fan model** takes some minutes |
 | **Also** | `embeddyn mechatronics fan`, and the tool `fan` of the AI assistants |
 
-![The Fan tab with a small blower: all changes together made it louder, a wider tongue gap alone a little quieter](../images/lab-fan.png)
+![The Fan tab with a small blower and some of its variants](../images/lab-fan.png)
+
+The picture shows how the tab looks. Its numbers come from an earlier version of the simulation and do not hold.
 
 ## Your first study
 
@@ -73,8 +75,12 @@ each one is simulated.
 - **Cells.** The flow is worked out on a grid. A detail needs two cells or more, else the form warns: a rib of 0.3 mm does not
   count with cells of 0.25 mm.
 
+- **The grid still matters.** On the larger blower, cells of 0.2 mm gave 13 % more flow than cells of 0.25 mm. Fans are therefore
+  compared on the same grid only, and the best ones are worth a second run on a finer one: see whether they keep their order.
+
 !!! warning "Simulated, not measured"
-    The simulation has the air's noise only. The motor, its bearing and a case that hums along are not in it. The best shape of a study is
+    A small blower gave about half the flow that a maker states for a slightly larger one, so take the differences between fans, not the
+    absolute numbers. The simulation has the air's noise only. The motor, its bearing and a case that hums along are not in it. The best shape of a study is
     the one to print and to measure, not the last word.
 
 ## Take it with you

@@ -68,6 +68,9 @@ Each one is a start in **＋ Add component… › System**.
 | **Joint with firmware**, **Joint as a model** | one joint of that arm, both ways | STM32L476, none | Renode for the first |
 | **Boards on a serial line** | two boards that talk to each other | 2 × STM32F405 | Renode |
 
+One more is a project to open, `examples/mechatronics/laptop-cooling`: [a quieter laptop](laptop-cooling/index.md), two simulated blowers and the
+firmware that controls them.
+
 ![The humanoid robot in the Lab's 3-D view](../images/machine-humanoid.png)
 
 ![The CT scanner as a digital twin](../images/machine-ct.png)

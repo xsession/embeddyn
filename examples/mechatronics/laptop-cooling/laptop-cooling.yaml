@@ -1,0 +1,845 @@
+name: Laptop cooling
+step_seconds: 0.02
+duration_seconds: 600.0
+instances:
+  cooling:
+    domain: thermal
+    model: embeddyn.mechatronics.cooling:Cooling
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        laptop: laptop.json
+        start_temperature: 30.0
+      inputs:
+        cpu_power: cpu_power.value
+        gpu_power: gpu_power.value
+        room: room.value
+        blocked: blocked.value
+        left_duty: controller.left_duty
+        right_duty: controller.right_duty
+      outputs:
+        cpu_temperature: cooling.cpu_temperature
+        gpu_temperature: cooling.gpu_temperature
+        pipes_temperature: cooling.pipes_temperature
+        cpu_sensor: cooling.cpu_sensor
+        gpu_sensor: cooling.gpu_sensor
+        left_rpm: cooling.left_rpm
+        right_rpm: cooling.right_rpm
+        left_pulses: cooling.left_pulses
+        right_pulses: cooling.right_pulses
+        left_angle: cooling.left_angle
+        right_angle: cooling.right_angle
+        left_flow: cooling.left_flow
+        right_flow: cooling.right_flow
+        heat: cooling.heat
+        noise: cooling.noise
+        beat: cooling.beat
+        power: cooling.power
+  controller:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: ec
+      port: auto
+      script: renode/laptop-ec.resc
+      firmware: firmware/laptop-ec.elf
+      variables:
+        quantum: 0.02
+      inline_bindings:
+      - signal: controller.cpu_sensor
+        property: adc
+        direction: input
+        object: sysbus.adc1
+        channel: 1
+        scale: 1000000.0
+        min: 0
+        label: PC0 thermistor
+        unit: V
+      - signal: controller.gpu_sensor
+        property: adc
+        direction: input
+        object: sysbus.adc1
+        channel: 2
+        scale: 1000000.0
+        min: 0
+        label: PC1 thermistor
+        unit: V
+      - signal: controller.left_tacho
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1073742884
+        width: 4
+        label: PA6 tacho (TIM3 CNT)
+      - signal: controller.right_tacho
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1073743908
+        width: 4
+        label: PB6 tacho (TIM4 CNT)
+      - signal: controller.quiet
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870916
+        label: quiet (ec_cal+4)
+        width: 4
+      - signal: controller.cpu_target
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870920
+        label: cpu_target (ec_cal+8)
+        float32: true
+        unit: degC
+      - signal: controller.gpu_target
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870924
+        label: gpu_target (ec_cal+12)
+        float32: true
+        unit: degC
+      - signal: controller.apart
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870944
+        label: apart (ec_cal+32)
+        float32: true
+        unit: rpm
+      - signal: controller.left_duty
+        property: register_ratio
+        direction: output
+        object: sysbus
+        address: 1073741876
+        denominator_address: 1073741868
+        denominator_offset: 1
+        label: PA0 PWM (TIM2)
+      - signal: controller.right_duty
+        property: register_ratio
+        direction: output
+        object: sysbus
+        address: 1073741880
+        denominator_address: 1073741868
+        denominator_offset: 1
+        label: PA1 PWM (TIM2)
+      - signal: controller.cpu
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871016
+        label: cpu (ec_tm+4)
+        float32: true
+        unit: degC
+      - signal: controller.gpu
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871020
+        label: gpu (ec_tm+8)
+        float32: true
+        unit: degC
+      - signal: controller.left_told
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871024
+        label: left_told (ec_tm+12)
+        float32: true
+        unit: rpm
+      - signal: controller.right_told
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871028
+        label: right_told (ec_tm+16)
+        float32: true
+        unit: rpm
+      - signal: controller.stalled
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871056
+        label: stalled (ec_tm+44)
+        width: 4
+signals:
+  cpu_power.value:
+    domain: environment
+    unit: W
+    initial: 45.0
+  gpu_power.value:
+    domain: environment
+    unit: W
+    initial: 40.0
+  room.value:
+    domain: environment
+    unit: degC
+    initial: 22.0
+  blocked.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  quiet.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  cpu_target.value:
+    domain: environment
+    unit: degC
+    initial: 90.0
+  gpu_target.value:
+    domain: environment
+    unit: degC
+    initial: 80.0
+  apart.value:
+    domain: environment
+    unit: rpm
+    initial: 150.0
+  controller.cpu_sensor:
+    domain: firmware
+    unit: V
+    initial: 1.65
+  controller.gpu_sensor:
+    domain: firmware
+    unit: V
+    initial: 1.65
+  controller.left_tacho:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.right_tacho:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.quiet:
+    domain: firmware
+    unit: ''
+    initial: 1.0
+  controller.cpu_target:
+    domain: firmware
+    unit: degC
+    initial: 90.0
+  controller.gpu_target:
+    domain: firmware
+    unit: degC
+    initial: 80.0
+  controller.apart:
+    domain: firmware
+    unit: rpm
+    initial: 150.0
+  controller.left_duty:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.right_duty:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.cpu:
+    domain: firmware
+    unit: degC
+    initial: 0.0
+  controller.gpu:
+    domain: firmware
+    unit: degC
+    initial: 0.0
+  controller.left_told:
+    domain: firmware
+    unit: rpm
+    initial: 0.0
+  controller.right_told:
+    domain: firmware
+    unit: rpm
+    initial: 0.0
+  controller.stalled:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  cooling.cpu_temperature:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  cooling.gpu_temperature:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  cooling.pipes_temperature:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  cooling.cpu_sensor:
+    domain: thermal
+    unit: V
+    initial: 1.65
+  cooling.gpu_sensor:
+    domain: thermal
+    unit: V
+    initial: 1.65
+  cooling.left_rpm:
+    domain: thermal
+    unit: rpm
+    initial: 0.0
+  cooling.right_rpm:
+    domain: thermal
+    unit: rpm
+    initial: 0.0
+  cooling.left_pulses:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  cooling.right_pulses:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  cooling.left_angle:
+    domain: thermal
+    unit: deg
+    initial: 0.0
+  cooling.right_angle:
+    domain: thermal
+    unit: deg
+    initial: 0.0
+  cooling.left_flow:
+    domain: thermal
+    unit: m3/h
+    initial: 0.0
+  cooling.right_flow:
+    domain: thermal
+    unit: m3/h
+    initial: 0.0
+  cooling.heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  cooling.noise:
+    domain: thermal
+    unit: dB
+    initial: 0.0
+  cooling.beat:
+    domain: thermal
+    unit: Hz
+    initial: 0.0
+  cooling.power:
+    domain: thermal
+    unit: W
+    initial: 0.0
+couplings:
+- source: cooling.cpu_sensor
+  target: controller.cpu_sensor
+- source: cooling.gpu_sensor
+  target: controller.gpu_sensor
+- source: cooling.left_pulses
+  target: controller.left_tacho
+- source: cooling.right_pulses
+  target: controller.right_tacho
+- source: quiet.value
+  target: controller.quiet
+- source: cpu_target.value
+  target: controller.cpu_target
+- source: gpu_target.value
+  target: controller.gpu_target
+- source: apart.value
+  target: controller.apart
+metadata:
+  description: 'The cooling of a laptop like the Lenovo Legion Y530: CPU and GPU on shared heat pipes, two stacks of fins,
+    two blowers whose flow and noise come from a flow simulation, and a fan controller that runs real firmware. The slider
+    quiet changes between a table of fan steps drawn through published measurements (0) and the quiet controller (1).'
+  gui:
+    layout:
+      cpu_power:
+      - 0.0
+      - 0.0
+      gpu_power:
+      - 0.0
+      - 130.0
+      room:
+      - 0.0
+      - 260.0
+      blocked:
+      - 0.0
+      - 390.0
+      quiet:
+      - 0.0
+      - 520.0
+      cpu_target:
+      - 0.0
+      - 650.0
+      gpu_target:
+      - 0.0
+      - 780.0
+      apart:
+      - 0.0
+      - 910.0
+      controller:
+      - 330.0
+      - 520.0
+      cooling:
+      - 700.0
+      - 130.0
+      temperatures:
+      - 1080.0
+      - 0.0
+      fans:
+      - 1080.0
+      - 360.0
+      laptop:
+      - 330.0
+      - 0.0
+    nodes:
+    - id: cpu_power
+      kind: source
+      part: slider
+      label: cpu power
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 70.0
+        value: 45.0
+        unit: W
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: W
+      channels:
+        value: cpu_power.value
+    - id: gpu_power
+      kind: source
+      part: slider
+      label: gpu power
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 75.0
+        value: 40.0
+        unit: W
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: W
+      channels:
+        value: gpu_power.value
+    - id: room
+      kind: source
+      part: slider
+      label: room
+      icon: slider
+      settings:
+        minimum: 10.0
+        maximum: 40.0
+        value: 22.0
+        unit: degC
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: degC
+      channels:
+        value: room.value
+    - id: blocked
+      kind: source
+      part: slider
+      label: blocked
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 0.9
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: blocked.value
+    - id: quiet
+      kind: source
+      part: slider
+      label: quiet
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: quiet.value
+    - id: cpu_target
+      kind: source
+      part: slider
+      label: cpu target
+      icon: slider
+      settings:
+        minimum: 60.0
+        maximum: 95.0
+        value: 90.0
+        unit: degC
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: degC
+      channels:
+        value: cpu_target.value
+    - id: gpu_target
+      kind: source
+      part: slider
+      label: gpu target
+      icon: slider
+      settings:
+        minimum: 50.0
+        maximum: 90.0
+        value: 80.0
+        unit: degC
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: degC
+      channels:
+        value: gpu_target.value
+    - id: apart
+      kind: source
+      part: slider
+      label: apart
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 400.0
+        value: 150.0
+        unit: rpm
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: rpm
+      channels:
+        value: apart.value
+    - id: temperatures
+      kind: instrument
+      part: oscilloscope
+      label: temperatures
+      icon: scope
+      settings:
+        timebase: 10.0
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: cooling.cpu_temperature
+        B: cooling.gpu_temperature
+        C: cooling.pipes_temperature
+        D: cooling.noise
+    - id: fans
+      kind: instrument
+      part: oscilloscope
+      label: fans
+      icon: scope
+      settings:
+        timebase: 10.0
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: cooling.left_rpm
+        B: cooling.right_rpm
+        C: cooling.noise
+        D: cooling.power
+    - id: laptop
+      kind: scene
+      part: scene_model
+      label: laptop, seen from below
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: base
+            shape: box
+            size:
+            - 360.0
+            - 2.0
+            - 266.0
+            at:
+            - 0.0
+            - 1.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#4a505a'
+            fixed: true
+            rides: ''
+          - id: board
+            shape: box
+            size:
+            - 176.0
+            - 1.5
+            - 140.0
+            at:
+            - 0.0
+            - 5.75
+            - -50.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#2c7a57'
+            fixed: true
+            rides: ''
+          - id: battery
+            shape: box
+            size:
+            - 190.0
+            - 14.0
+            - 77.0
+            at:
+            - -20.0
+            - 10.0
+            - 83.5
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#30343c'
+            fixed: true
+            rides: ''
+          - id: disk
+            shape: box
+            size:
+            - 80.0
+            - 9.0
+            - 80.0
+            at:
+            - 125.0
+            - 7.5
+            - 82.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#7d848d'
+            fixed: true
+            rides: ''
+          - id: cpu
+            shape: box
+            size:
+            - 16.0
+            - 12.1
+            - 18.0
+            at:
+            - -28.0
+            - 12.55
+            - -65.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#5a6370'
+            fixed: true
+            rides: ''
+          - id: gpu
+            shape: box
+            size:
+            - 20.0
+            - 12.1
+            - 22.0
+            at:
+            - 38.0
+            - 12.55
+            - -65.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#5a6370'
+            fixed: true
+            rides: ''
+          - id: heatsink
+            shape: file
+            file: models/heatsink.glb
+            size:
+            - 353.0
+            - 14.8
+            - 85.5
+            at:
+            - 0.0
+            - 15.9
+            - -86.75
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: ''
+          - id: left_housing
+            shape: file
+            file: models/left_housing.glb
+            size:
+            - 88.6229
+            - 10.75
+            - 93.2675
+            at:
+            - -131.6886
+            - 13.375
+            - -82.3663
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: ''
+          - id: left_impeller
+            shape: file
+            file: models/left_impeller.glb
+            size:
+            - 72.3789
+            - 8.2
+            - 72.303
+            at:
+            - -132.3771
+            - 13.5
+            - -78.6
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: left_angle
+          - id: right_housing
+            shape: file
+            file: models/right_housing.glb
+            size:
+            - 88.6229
+            - 10.75
+            - 93.2675
+            at:
+            - 131.6886
+            - 13.375
+            - -82.3663
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: ''
+          - id: right_impeller
+            shape: file
+            file: models/right_impeller.glb
+            size:
+            - 72.3789
+            - 8.2
+            - 72.303
+            at:
+            - 132.3771
+            - 13.5
+            - -78.6
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: right_angle
+          rules: []
+          joints:
+          - id: left_angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - -132.3771
+            - 12.0
+            - -78.6
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: right_angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 132.3771
+            - 12.0
+            - -78.6
+            rides: ''
+            min: ''
+            max: ''
+            reverse: true
+            drive: pin
+      ports:
+      - name: left_angle
+        direction: in
+        unit: deg
+      - name: right_angle
+        direction: in
+        unit: deg
+      channels:
+        left_angle: cooling.left_angle
+        right_angle: cooling.right_angle
+    view:
+      power:
+        loads:
+          cooling.power:
+            counted: true
+            label: fans
+          controller#chip:
+            label: fan controller
+            watts: 0.02
+        own:
+        - id: cpu
+          part: cooling
+          label: CPU
+          watts: 1.0
+          signal: cpu_power.value
+        - id: gpu
+          part: cooling
+          label: GPU
+          watts: 1.0
+          signal: gpu_power.value

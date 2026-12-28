@@ -188,6 +188,7 @@ nav:
       - The small CNC: machines/small-cnc/index.md
       - One part on three mills: machines/mills/index.md
       - The haptic panel: machines/haptic-panel/index.md
+      - A quieter laptop: machines/laptop-cooling/index.md
   - How-to guides:
       - guides/index.md
       - Models and plants:
