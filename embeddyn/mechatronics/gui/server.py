@@ -11,6 +11,7 @@ import hmac
 import json
 import mimetypes
 import os
+import sys
 import threading
 import time
 from http import HTTPStatus
@@ -328,6 +329,8 @@ class LabState:
             self.uidesign.stop()
         if self.bench is not None:
             self.bench.stop()
+        if "embeddyn.mechatronics.gui.stations" in sys.modules:
+            sys.modules["embeddyn.mechatronics.gui.stations"].stop_all()
         if self.computer is not None:
             self.computer.stop()
         for tool in self.programmers.values():
@@ -610,7 +613,9 @@ def make_handler(state: LabState):
                     return self._json(self._computer().status(refresh=query.get("refresh") == "1"))
                 if url.path == "/api/bench":
                     from .testbench import measurements
-                    return self._json({**self._bench().status(refresh=query.get("refresh") == "1"), "measurements": measurements()})
+                    bench = self._bench()
+                    now = bench.status(refresh=query.get("refresh") == "1")
+                    return self._json({**now, "measurements": measurements(bench.place) if now["running"] or not bench.place else []})
                 if url.path == "/api/leds":                  # the LEDs workspace: presets and playlists (leds.py)
                     from . import leds
                     return self._json(leds.load())
@@ -899,11 +904,15 @@ def make_handler(state: LabState):
         def _post_bench_stop(self, body: dict[str, Any]) -> dict[str, Any]:
             return {"stopped": self._bench().stop(), **self._bench().status()}
 
+        def _post_bench_place(self, body: dict[str, Any]) -> dict[str, Any]:
+            self._bench().move(str(body.get("place") or ""))        # the bench of a station (stations/), or of this computer
+            return self._bench().status()
+
         def _post_bench_measured(self, body: dict[str, Any]) -> dict[str, Any]:
             """A measurement (``id`` of the bench's, or the text of a ``csv``): what is in it, or with ``signals`` into the
             run history of the open project."""
             from . import testbench
-            table = (testbench.measurement(str(body["id"])) if body.get("id") else
+            table = (testbench.measurement(str(body["id"]), self._bench().place) if body.get("id") else
                      {**testbench.read_table(str(body["csv"])), "title": str(body.get("name") or "Measurement"),
                       "source": f"file: {body.get('name') or 'CSV'}"})
             if "signals" not in body:
@@ -2331,6 +2340,10 @@ def make_handler(state: LabState):
             history, do = state.history, body.get("do")
             if do == "compare":
                 return history.compare(str(body["a"]), str(body["b"]), body["specs"] if isinstance(body.get("specs"), dict) else None)
+        def _post_station(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import stations                          # boards and tools of other computers in the VPN (mechatronics/stations/)
+            return stations.do(body)
+
             if do == "curves":
                 return history.curves(str(body["a"]), str(body["b"]), str(body["signal"]))
             if do == "rows":

@@ -20,6 +20,7 @@ from embeddyn.init import init, embeddyn_update_workspace, embeddyn_workspace_in
 from embeddyn.library.cli import library_app
 from embeddyn.local.cli import studio_app
 from embeddyn.mechatronics.cli import gui_command, mechatronics_app
+from embeddyn.mechatronics.stations.cli import station_app
 from embeddyn.plugins_cli import plugin_app
 from embeddyn.rf.cli import rf_app
 from embeddyn.services import apply_env as _services_env
@@ -33,6 +34,7 @@ app.command("lab")(gui_command)          # = `embeddyn mechatronics gui`: what t
 app.add_typer(library_app)
 app.add_typer(studio_app)
 app.add_typer(mechatronics_app)
+app.add_typer(station_app)
 app.add_typer(rf_app)
 app.add_typer(services_app)
 app.add_typer(plugin_app)

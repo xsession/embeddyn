@@ -50,6 +50,7 @@ class RealChip(Real):
         self.memory: Any = None
         self.said = ""
         self._scratch: tempfile.TemporaryDirectory | None = None
+        self._far: Any = None                            # the way to an OpenOCD at a station
         self._read_ms = 0.0
         self._places: dict[str, Any] = {}
         self._due = self._spoke = self._heard = 0.0
@@ -107,11 +108,18 @@ class RealChip(Real):
     def _launch(self) -> int:
         from .. import stm32debug
         from ..adapters.renode import _free_port
+        if not self.chip:
+            raise WireError("name the chip, as in STM32L476RG, or the Tcl port of an OpenOCD that runs already (6666)")
+        if self.probe.startswith("station://"):
+            from ..stations import client
+            try:
+                self._far = client.debug(*client.split(self.probe), self.chip, ports=("tcl",))["tcl"]
+            except client.StationError as error:
+                raise WireError(str(error)) from error
+            return self._far.port
         program = stm32debug.openocd()
         if not program:
             raise WireError("OpenOCD was not found: set OPENOCD_BIN or put openocd on the path")
-        if not self.chip:
-            raise WireError("name the chip, as in STM32L476RG, or the Tcl port of an OpenOCD that runs already (6666)")
         port = _free_port()
         try:
             text = stm32debug.config_text(self.chip, self.probe or None, reset="none")
@@ -171,6 +179,9 @@ class RealChip(Real):
         if self.memory is not None:
             self.memory.close()
             self.memory = None
+        if self._far is not None:
+            self._far.close()
+            self._far = None
         if self.process is not None and self.process.poll() is None:
             self.process.terminate()                     # OpenOCD lets go of the chip, which runs on
             try:

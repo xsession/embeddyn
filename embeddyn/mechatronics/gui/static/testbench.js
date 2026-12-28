@@ -40,6 +40,9 @@ function render() {
   busy = acting || s.starting;
   // only a missing Python blocks a start: what else is missing the Lab fetches and installs when it starts
   const blocked = !startable(s);
+  $('tb-place-box').hidden = !(s.places || []).length;
+  if (document.activeElement !== $('tb-place')) $('tb-place').replaceChildren(h('option', { value: '' }, 'this computer'), ...(s.places || []).map((p) => h('option', { value: p, selected: p === s.place ? '' : null }, p)));
+  $('tb-place').disabled = busy;
   const installing = busy && (s.log || []).some((line) => line.startsWith('[deps] installing')) && !(s.log || []).some((line) => /^\[deps\] (installed|could not)/.test(line));
   $('tb-state').textContent = setupText(s) || (installing ? 'installing packages…' : busy ? 'starting…' : s.running ? 'running' : blocked ? 'setup needed' : !s.available || s.missing.length ? 'not set up yet' : 'stopped');
   $('tb-state').className = `pill ${s.running ? 'ok' : blocked ? 'err' : ''}`;
@@ -148,6 +151,12 @@ async function bring(source) {
 
 $('tb-start').onclick = () => act('start');
 $('tb-stop').onclick = () => act('stop');
+$('tb-place').onchange = async () => {
+  const to = $('tb-place').value;
+  $('tb-place').blur();
+  try { await api('bench/place', { place: to }); } catch (error) { toast(error.message, true); }
+  await refresh(true);
+};
 $('tb-check').onclick = () => refresh(true);
 $('tb-reload').onclick = () => { const frame = $('tb-frame'); frame.src = 'about:blank'; setTimeout(() => { frame.src = page(); }, 50); };
 $('tb-open').onclick = () => window.open(page(), '_blank', 'noopener');

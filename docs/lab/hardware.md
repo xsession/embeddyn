@@ -22,6 +22,9 @@ or driven until you choose one. (Serial numbers are blanked out in this picture.
 
 ![The Hardware tab with probes, power meters and a CAN adapter plugged in](../images/lab/hardware-tab.png)
 
+Is the board plugged into another computer, such as a Raspberry Pi in the workshop? See
+[Hardware at another computer](stations.md).
+
 ## The four kinds
 
 | Part | For | What it exchanges |

@@ -11,6 +11,7 @@ mechatronics examples, and the pin configurator's application files. Paths insid
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -50,12 +51,17 @@ def bundle_data(stage: Path) -> list[tuple[Path, str]]:
     for source, _ in data:
         if not source.is_dir():
             raise FileNotFoundError(f"Required resource directory is missing: {source}")
+    # sent as text to other computers over SSH (stations/client.py), so its source has to be there
+    data.append((ROOT / "embeddyn/mechatronics/stations/agent.py", "embeddyn/mechatronics/stations"))
+    found = importlib.util.find_spec("serial")
+    if found:                                            # for a Windows computer that has none
+        data.append((Path(found.origin).parent, "embeddyn/mechatronics/stations/serial"))
     return data
 
 
 # what PyInstaller must collect beyond the imports it sees (the Lab imports many modules lazily, by name)
 COLLECT_DATA = ["embeddyn"]                              # the Lab's static pages, catalogs, templates, board files
-COLLECT_SUBMODULES = ["embeddyn.mechatronics", "embeddyn.local", "embeddyn.rf", "uvicorn", "fastapi", "pydantic"]
+COLLECT_SUBMODULES = ["embeddyn.mechatronics", "embeddyn.local", "embeddyn.rf", "serial", "can", "uvicorn", "fastapi", "pydantic"]
 # desktop toolkits a development environment may have; the Lab's GUI is the browser page
 EXCLUDES = ["PyQt5", "PyQt6", "PySide6", "tkinter"]
 

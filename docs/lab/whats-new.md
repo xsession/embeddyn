@@ -31,6 +31,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Loads for field studies** | a run as the loads of a heat or flow study; a CT scan and its anode, there and back; the printer's fan from an air flow study | [Guide](../guides/mechanical-multiphysics.md#loads-from-a-run) |
 | **Power** tab | where, when and for what a machine needs power, as a tree | [Power](power.md) |
 | **Hardware** tab | real boards, chips, serial ports and CAN adapters beside the emulated and simulated ones | [Real hardware](hardware.md) |
+| **Hardware at another computer** | boards, debug probes, CAN adapters and instruments of a computer in your VPN, used as if they were here | [At another computer](stations.md) |
 | **Hall** tab | a whole production hall over weeks: when the orders are ready, the tools they take, what holds them up | [Production hall](hall.md) |
 | **Fan** tab | shape blades and chamber of a blower, simulate the noise, let a search find a quieter one | [Quieter fan](fan.md) |
 | **Performance** tab | which code runs, how often, and when | [Performance](performance.md) |

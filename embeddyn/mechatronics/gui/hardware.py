@@ -161,7 +161,7 @@ def look(state: Any, body: dict[str, Any]) -> dict[str, Any]:
     session = state.latest_session()
     if do == "state":
         live = session is not None and not session.finished
-        return {"run": session.id if session is not None else "", "status": session.status if session is not None else "", "error": session.error if session is not None else None,
+        return {"run": session.id if session is not None else "", "status": session.status if session is not None else "", "ended": re.sub(r"^\w+Error: ", "", str(session.error or "")) if session is not None else "",   # not "error": the page takes that for a question that failed
                 "parts": {name: part.state() for name, part in _parts(session).items()} if live else {}}
     if do in ("arm", "disarm"):
         parts = _parts(session) if session is not None else {}
@@ -175,6 +175,9 @@ def look(state: Any, body: dict[str, Any]) -> dict[str, Any]:
                 parts[name].arm() if do == "arm" else parts[name].disarm("made safe by hand")
         return look(state, {"do": "state"})
     if do == "devices":
+        if place := str(body.get("place") or ""):
+            from ..stations import client
+            return client.devices(place)
         return {"devices": found.devices()}
     if do == "listen":
         if any(getattr(p, "address", None) == body.get("address") for p in (_parts(session).values() if session is not None and not session.finished else ())):

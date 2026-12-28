@@ -816,7 +816,7 @@
 </div>
 <div class="workspace" id="ws-bench" aria-label="Test bench">
   <div class="ws-toolbar">
-    <b>Bench</b><span id="tb-state" class="pill">—</span><span id="tb-version" class="small"></span>
+    <b>Bench</b><label id="tb-place-box" hidden title="The computer whose instruments and cameras the bench uses">at <select id="tb-place"></select></label><span id="tb-state" class="pill">—</span><span id="tb-version" class="small"></span>
     <span class="spacer"></span>
     <button id="tb-check" title="Look for pyontrust and its Python packages again">Check again</button>
     <button id="tb-start" class="primary" disabled title="Start the test bench (a child process of the Lab, localhost only)">▶ Start</button>
@@ -999,7 +999,7 @@
     <span id="hw-run" class="hw-run" role="status"></span>
   </div>
   <div class="hw-body">
-    <aside class="hw-side" aria-label="What is plugged in"><h3>Plugged in</h3><div id="hw-devices"></div></aside>
+    <aside class="hw-side" aria-label="What is plugged in"><h3>Plugged in</h3><div id="hw-place"></div><div id="hw-ways"></div><div id="hw-devices"></div></aside>
     <div class="hw-main" id="hw-parts"></div>
   </div>
 </div>

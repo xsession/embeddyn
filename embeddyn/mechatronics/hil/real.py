@@ -279,6 +279,8 @@ class RealBoard(Real):
 
     def _open(self) -> None:
         self.wire = connect(self.address, self.baud)
+        if self.taken and hasattr(self.wire, "last_words"):
+            self.wire.last_words(names.said({t.name: t.safe for t in self.taken}).encode(), self.silent)
         self._heard = time.monotonic()
 
     def _shut(self) -> None:
@@ -443,6 +445,13 @@ class RealCan(_Line):
             import can
         except ImportError:
             raise WireError("CAN adapters need the package python-can: pip install python-can") from None
+        if str(self.channel).startswith("station://"):   # at another computer; on Linux it has set the bitrate itself
+            from ..stations.client import CanBus, StationError
+            try:
+                self.bus = CanBus(str(self.channel), int(float(self.bitrate)))
+            except StationError as error:
+                raise WireError(str(error)) from error
+            return
         try:
             self.bus = can.Bus(interface=str(self.interface), channel=str(self.channel), bitrate=int(float(self.bitrate)), receive_own_messages=False)
         except Exception as error:                       # noqa: BLE001 - each driver has its own

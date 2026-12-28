@@ -132,6 +132,8 @@ class Listener:
     def _read(self, address: str, baud: int, seconds: float, go: str) -> None:
         import serial
         try:
+            from ..stations import protocol_station
+            protocol_station.register()
             with serial.serial_for_url(address, baudrate=baud, timeout=0.2) as port:
                 pause = time.monotonic() + 2.5                                # many boards restart when their port is opened
                 while time.monotonic() < pause and not self.ends.is_set():

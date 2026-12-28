@@ -25,6 +25,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | see which code of the firmware runs, how often, and what never runs | [Performance](performance.md) | |
 | see where, when and for what a machine needs power | [Power](power.md) | |
 | let a real board, sensor or motor take part in a run | [Hardware](hardware.md) | |
+| use a board or an instrument that is plugged into another computer | [Hardware at another computer](stations.md) | |
 | know when the orders of a whole production hall are ready, and how many tools they take | [Hall](hall.md) | |
 | look inside a firmware image without its source | [Firmware RE](firmware.md) | Alt+4 |
 | start and stop Renode, OpenOCD or native sessions | [Emulation](emulation.md) | Alt+5 |

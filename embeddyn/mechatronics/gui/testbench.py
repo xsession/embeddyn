@@ -115,6 +115,22 @@ def _autostart() -> bool:
     return provision.autostart()
 
 
+def _chosen_place() -> str:
+    from ..stations import client
+    try:
+        return client.bench_place()
+    except client.StationError:
+        return ""
+
+
+def _places() -> list[str]:
+    from ..stations import client
+    try:
+        return [s["name"] for s in client.known()]
+    except client.StationError:
+        return []
+
+
 class TestBench:
     """One pyontrust gateway process, started on demand."""
     __test__ = False                                         # not a test case, whatever pytest thinks of the name
@@ -128,18 +144,55 @@ class TestBench:
         self.lock = threading.Lock()
         self.embedders: list[str] = []                       # the Lab's own origins: only they may show it in a frame
         self._modules: tuple[list[str], list[str]] | None = None
+        self.place = _chosen_place()                         # a station (stations/) whose bench is used; "" for this computer
+        self._far: Any = None                                # the way there while it runs
 
     @property
     def url(self) -> str | None:
         return f"http://{self.host}:{self.port}/" if self.port else None
 
     def running(self) -> bool:
+        if self.place:
+            return self._far is not None and not self._far.closed
         return self.ready and self._alive()
 
     def _alive(self) -> bool:
         return self.process is not None and self.process.poll() is None
 
+    def move(self, place: str) -> None:
+        """From now on the bench of that station, or of this computer."""
+        from ..stations import client
+        with self.lock:
+            client.bench_place(place)
+            self.stop()
+            self.place, self.port, self.log = place, None, []
+
+    def _status_there(self) -> dict[str, Any]:
+        up = self.running()
+        if self._far is not None and not up:
+            self.log.append(self._far.error or "the connection ended")
+            self._far = None
+        return {"available": True, "path": f"embeddyn on {self.place}", "version": self._version if up else "", "python": f"on {self.place}", "missing": [], "optional": {},
+                "running": up, "starting": self.lock.locked() and not up, "url": f"http://127.0.0.1:{self._far.port}/" if up else None, "data": f"on {self.place}",
+                "log": self.log[-40:], "install": "", "setup": None, "auto_setup": False, "auto_start": False}
+
+    def _start_there(self) -> dict[str, Any]:
+        from ..stations import client
+        self.log.append(f"starting the test bench of {self.place}")
+        try:
+            sock, _, said = client.open_stream(self.place, {"do": "bench", "origins": self.embedders}, timeout=900.0)
+        except client.StationError as error:
+            self.log.append(str(error))
+            raise RuntimeError(str(error)) from error
+        sock.settimeout(None)
+        self._version = said.get("version", "")
+        self._far = client.Forward(self.place, "bench", f"Test bench of {self.place}", {"do": "join", "session": said["session"], "port": "http"}, sock)
+        return self.status()
+
     def status(self, refresh: bool = False) -> dict[str, Any]:
+        return {**(self._status_there() if self.place else self._status_here(refresh)), "place": self.place, "places": _places()}
+
+    def _status_here(self, refresh: bool = False) -> dict[str, Any]:
         path = home()
         if refresh or self._modules is None:
             self._modules = modules() if path else ([], [])
@@ -160,6 +213,8 @@ class TestBench:
         with self.lock:
             if self.running():
                 return self.status()
+            if self.place:
+                return self._start_there()
             from . import provision
             path = home()
             if path is None and provision.enabled() and not os.environ.get("PYONTRUST_HOME"):
@@ -214,6 +269,10 @@ class TestBench:
 
     def stop(self) -> bool:
         from . import provision
+        if self._far is not None:
+            self._far.close()
+            self._far = None
+            return True
         provision.cancel("bench")
         process = self.process
         self.process = None
@@ -236,7 +295,29 @@ def _json(path: Path) -> dict[str, Any]:
         return {}
 
 
-def measurements(limit: int = 100) -> list[dict[str, Any]]:
+def measurements(place: str = "") -> list[dict[str, Any]]:
+    """The results of the bench here, or of the one at a station."""
+    if not place:
+        return measured_here()
+    from ..stations import client
+    try:
+        return client.ask(place, "measured")["measurements"]
+    except client.StationError:
+        return []
+
+
+def measurement(name: str, place: str = "") -> dict[str, Any]:
+    if not place:
+        return measurement_here(name)
+    from ..stations import client
+    try:
+        table = client.ask(place, "measured", id=name, timeout=120.0)["table"]
+    except client.StationError as error:
+        raise LookupError(str(error)) from error
+    return {**table, "rows": np.array(table["rows"], dtype=float), "source": f"{table['source']} on {place}"}
+
+
+def measured_here(limit: int = 100) -> list[dict[str, Any]]:
     """The bench's results with a trace, the newest first. Read from its folder, so it need not run."""
     place = data_dir() / "artifacts"
     found = [p for p in place.iterdir() if (p / "power_trace.csv").is_file()] if place.is_dir() else []
@@ -297,7 +378,7 @@ def read_table(text: str) -> dict[str, Any]:
     return {"names": [names[i] for i in used], "units": units, "rows": rows[:, [0, *used]]}
 
 
-def measurement(name: str) -> dict[str, Any]:
+def measurement_here(name: str) -> dict[str, Any]:
     """One result of the bench: its trace, its summary and its verdict."""
     if not re.fullmatch(r"[\w-][\w.-]*", name or ""):
         raise LookupError("no such measurement")

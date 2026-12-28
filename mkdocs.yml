@@ -155,6 +155,7 @@ nav:
           - Identify a real actuator: lab/identify.md
           - Power: lab/power.md
           - Real hardware: lab/hardware.md
+          - Hardware at another computer: lab/stations.md
           - Production hall: lab/hall.md
           - Logs: lab/logs.md
           - Firmware RE: lab/firmware.md

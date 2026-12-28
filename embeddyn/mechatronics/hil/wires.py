@@ -1,11 +1,12 @@
 """The ways to real hardware that carry bytes: a serial port, a network connection.
 
 An address is what one has: ``/dev/ttyACM0``, ``COM3``, ``usb:066AFF53`` (a serial port by the serial number of its USB device, which stays the
-same when the port's number does not), ``tcp://192.168.1.20:3333``, ``udp://192.168.1.20:3333``. A thread listens and notes when each
-piece came; ``send`` never waits long.
+same when the port's number does not), ``tcp://192.168.1.20:3333``, ``udp://192.168.1.20:3333``, ``station://lab/usb:066AFF53`` (a port of
+another computer, see stations/). A thread listens and notes when each piece came; ``send`` never waits long.
 """
 from __future__ import annotations
 
+import os
 import socket
 import threading
 import time
@@ -77,10 +78,18 @@ class SerialWire(Wire):
         super().__init__()
         import serial
         try:
-            self.port = serial.Serial(port, baud, timeout=0.02, write_timeout=0.2, exclusive=True)
+            if port.startswith("station://"):
+                from ..stations.protocol_station import Serial
+                self.port = Serial(port, baud, timeout=0.02, write_timeout=0.2)
+            else:
+                self.port = serial.Serial(port, baud, timeout=0.02, write_timeout=0.2, exclusive=True)
         except (serial.SerialException, ValueError, OSError) as error:
             text = str(error)
-            if "ermission" in text:
+            if port.startswith("station://"):
+                raise WireError(text) from error                 # the station says it in words already
+            if os.name == "nt" and ("ermission" in text or "denied" in text):         # Windows says so when somebody has the port already
+                text = f"{port} is in use by another program (a serial monitor?)"
+            elif "ermission" in text:
                 text = f"this user may not open {port}. On Linux: sudo usermod -aG dialout $USER, then log in again"
             elif "exclusively lock" in text or "busy" in text.lower():
                 text = f"{port} is in use by another program (a serial monitor?)"
@@ -92,6 +101,14 @@ class SerialWire(Wire):
 
     def _write(self, data: bytes) -> None:
         self.port.write(data)
+
+    def last_words(self, data: bytes, silent: float) -> None:
+        """At a station: what the hardware gets when this computer is gone. A port of this computer has no one to send it."""
+        if hasattr(self.port, "last_words"):
+            try:
+                self.port.last_words(data, silent)
+            except OSError as error:
+                raise WireError(str(error)) from error
 
     def _shut(self) -> None:
         try:                                             # the safe values are the last that is sent; flush() could wait for ever

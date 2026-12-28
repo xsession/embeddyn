@@ -3,6 +3,7 @@
 import { api, emit, findNode, formatValue, markDirty, on, state, toast } from './store.js';
 import { addPart, dropSignal, refreshPorts } from './ops.js';
 import { fitPins } from './inspector.js';
+import { extras, initPlaces, place, showWays } from './stations.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, attrs = {}, ...children) => {
@@ -15,7 +16,7 @@ const KINDS = { board: ['real_board', 'Real board'], chip: ['real_chip', 'Real m
 const MODELS = { RealBoard: 'board', RealChip: 'chip', RealSerial: 'serial', RealCan: 'can' };
 const STATES = { disarmed: 'safe', armed: 'armed: the run drives it', tripped: 'stopped', shutdown: 'ended', closed: 'not connected' };
 
-let devices = null, live = { parts: {}, status: '' }, heard = new Map(), listening = '', tables = new Map(), polling = false, shape = '';
+let devices = null, live = { parts: {}, status: '' }, heard = new Map(), listening = '', tables = new Map(), polling = false, shape = '', away = '';
 
 const active = () => $('ws-realparts').classList.contains('active') && !document.hidden;
 const kindOf = (node) => (/\.hil\.(real|probe):/.test(node.spec?.model || '') ? MODELS[node.spec.model.split(':')[1]] || '' : '');
@@ -46,7 +47,8 @@ const clean = (text) => text.replace(/\W+/g, '_').replace(/^(\d)/, '_$1');
 
 // -- what is plugged in ----------------------------------------------------------------------------------------------------------
 async function look() {
-  try { devices = (await ask({ do: 'devices' })).devices; } catch (error) { devices = []; toast(error.message, true); }
+  devices = null; away = ''; drawDevices();
+  try { const where = place(), found = (await ask({ do: 'devices', place: where })).devices; if (where !== place()) return; devices = found; } catch (error) { devices = []; away = error.message; }
   drawDevices();
 }
 async function listen(address, baud) {
@@ -67,10 +69,11 @@ function drawDevices() {
         d.kind === 'serial' && [act(listening === d.address ? 'Listening…' : 'Listen', 'What it says by itself, for 1.5 s. Nothing is sent, but opening the port restarts many Arduino boards', () => listen(d.address)),
           act('Use as a board', 'Puts it into the project: its numbers become pins', () => put('board', { address: d.address, gives: names.map(clean).join(', ') })),
           act('Use as a serial line', 'Puts it into the project as a UART line: its bytes go to the emulated firmware and back', () => put('serial', { address: d.address }))],
-        d.kind === 'probe' && act('Use the chip', 'Puts the microcontroller behind this probe into the project: variables of its firmware become pins', () => put('chip', { probe: d.serial })),
-        d.kind === 'can' && act('Use as a CAN bus', 'Puts it into the project: real nodes and emulated ones on one bus', () => put('can', { channel: d.address }))),
+        d.kind === 'probe' && act('Use the chip', 'Puts the microcontroller behind this probe into the project: variables of its firmware become pins', () => put('chip', { probe: d.station ? d.address : d.serial })),
+        d.kind === 'can' && act('Use as a CAN bus', 'Puts it into the project: real nodes and emulated ones on one bus', () => put('can', { channel: d.address })),
+        d.station && extras(d)),
       said && h('pre', { class: 'hw-heard' }, [said.hint, names.length ? `Numbers: ${names.join(', ')}` : '', ...said.lines.slice(-6)].filter(Boolean).join('\n')));
-  }), devices.length ? '' : h('p', {}, 'No serial port, CAN adapter or ST-LINK. Plug one in and press Look again.'),
+  }), devices.length ? '' : away ? h('p', { class: 'hw-why' }, away) : h('p', {}, place() ? `Nothing was found at ${place()}. Plug something in there and press Look again.` : 'No serial port, CAN adapter or ST-LINK. Plug one in and press Look again.'),
   h('p', { class: 'note' }, 'A board in the network: add a Real board below and write tcp://address:port.'));
 }
 
@@ -144,10 +147,10 @@ async function card(node) {
     h('div', { class: 'hw-inside' },
       h('p', { class: 'hw-why', 'data-why': node.id, hidden: true }),
       h('div', { class: 'hw-set' },
-        kind === 'can' ? [setting(node, 'interface', 'Adapter', 'How python-can calls it: socketcan, slcan, pcan, kvaser, vector, virtual…', { placeholder: 'socketcan' }), setting(node, 'channel', 'Channel', 'Such as can0', { placeholder: 'can0' }), setting(node, 'bitrate', 'Bitrate', 'As the other nodes have it', { type: 'number', placeholder: '500000' })]
-          : kind === 'chip' ? [setting(node, 'chip', 'Chip', 'Its part number, as in STM32L476RG', { placeholder: 'STM32L476RG' }), setting(node, 'elf', 'Firmware (ELF)', 'The file of the program that runs on it: its variables get their names from there', { class: 'wide', placeholder: 'build/firmware.elf' }), setting(node, 'probe', 'Probe', 'Serial number of the ST-LINK, when there is more than one'),
+        kind === 'can' ? [setting(node, 'interface', 'Adapter', 'How python-can calls it: socketcan, slcan, pcan, kvaser, vector, virtual…', { placeholder: 'socketcan' }), setting(node, 'channel', 'Channel', 'Such as can0, or station://computer/can0', { placeholder: 'can0' }), setting(node, 'bitrate', 'Bitrate', 'As the other nodes have it', { type: 'number', placeholder: '500000' })]
+          : kind === 'chip' ? [setting(node, 'chip', 'Chip', 'Its part number, as in STM32L476RG', { placeholder: 'STM32L476RG' }), setting(node, 'elf', 'Firmware (ELF)', 'The file of the program that runs on it: its variables get their names from there', { class: 'wide', placeholder: 'build/firmware.elf' }), setting(node, 'probe', 'Probe', 'Serial number of the ST-LINK, when there is more than one, or station://computer/serial number'),
             setting(node, 'tcl_port', 'or OpenOCD on port', 'The Tcl port of an OpenOCD that runs already, usually 6666', { type: 'number', placeholder: 'start one' })]
-            : [setting(node, 'address', 'Where', 'A serial port, usb: and the serial number of the device, or tcp://address:port', { class: 'wide', list: 'hw-ports', placeholder: '/dev/ttyACM0 or tcp://192.168.1.20:3333' }), setting(node, 'baud', 'Speed (baud)', 'As the board has it', { type: 'number', list: 'hw-bauds', placeholder: '115200' }), bauds],
+            : [setting(node, 'address', 'Where', 'A serial port, usb: and the serial number of the device, tcp://address:port, or station://computer/device', { class: 'wide', list: 'hw-ports', placeholder: '/dev/ttyACM0 or tcp://192.168.1.20:3333' }), setting(node, 'baud', 'Speed (baud)', 'As the board has it', { type: 'number', list: 'hw-bauds', placeholder: '115200' }), bauds],
         numbers && choice(node, 'when_lost', 'When it falls silent', 'It always gets the safe values then, if it still hears', [['stop', 'end the run'], ['hold', 'go on with the last values']]),
         choice(node, 'arm', 'Arm it', 'Armed at once, the hardware moves as soon as you press Run', [['by hand', 'by hand, in each run'], ['at once', 'when the run begins']])),
       table?.wrong.length ? h('p', { class: 'hw-why' }, table.wrong.join('. ')) : null,
@@ -214,7 +217,7 @@ function refresh() {
   const driving = on_ && Object.values(live.parts).some((p) => p.state === 'armed');
   $('hw-start').disabled = on_ || !state.graph;
   $('hw-safe').disabled = !on_ || !Object.keys(live.parts).length;
-  $('hw-run').textContent = !on_ ? (live.status === 'error' && live.run === state.session?.session ? live.error || '' : live.run && live.run === state.session?.session && live.status ? 'The run has ended' : 'No run') : driving ? 'The run drives real hardware' : live.status === 'paused' ? 'Paused' : 'Running. The hardware is only read';
+  $('hw-run').textContent = !on_ ? (live.status === 'error' && live.run === state.session?.session ? `The run ended: ${live.ended || 'an error'}` : live.run && live.run === state.session?.session && live.status ? 'The run has ended' : 'No run') : driving ? 'The run drives real hardware' : live.status === 'paused' ? 'Paused' : 'Running. The hardware is only read';
   for (const node of mine()) {
     const part = on_ ? live.parts[node.id] : null, id = CSS.escape(node.id), one = (name) => box.querySelector(`[data-${name}="${id}"]`);
     if (!one('state')) continue;
@@ -243,10 +246,11 @@ async function poll() {
 }
 
 function init() {
+  initPlaces(look);
   $('hw-start').onclick = () => emit('run-request');
   $('hw-look').onclick = look;
   $('hw-safe').onclick = trying(async () => { live = await ask({ do: 'disarm' }); refresh(); });
-  document.addEventListener('workspace', (e) => { if (e.detail === 'realparts') { if (!devices) look(); draw(); } });
+  document.addEventListener('workspace', (e) => { if (e.detail === 'realparts') { if (!devices) look(); draw(); showWays(); } });
   on('graph-loaded', () => { tables.clear(); draw(); });
   setInterval(poll, 250);
   if (active()) { look(); draw(); }
