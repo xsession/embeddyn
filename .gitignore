@@ -2,6 +2,7 @@ workspace
 build
 /dist/
 /packaging/electron/node_modules/
+.pnpm-store/
 /packaging/vscode/node_modules/
 /packaging/vscode/out/
 /packaging/vscode/dist/
