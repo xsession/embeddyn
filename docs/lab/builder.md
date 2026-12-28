@@ -225,7 +225,8 @@ and in a system each member can get others. In a row that stands for many, `i` i
 ## The mechanism editor
 
 A mechanism is a tree of **links**. Each hangs on another by a joint: fixed, a hinge, a slide, or free in space. Its **parts**
-(boxes, cylinders, balls) give it its weight and its looks. [MuJoCo](../reference/mujoco.md) works out the motion, with contact and
+(boxes, cylinders, balls) give it its weight and its looks. A part can be drawn as something you know, a joint housing, a thigh, a
+gripper or a servo; that changes only the picture, not the weight or the contact. [MuJoCo](../reference/mujoco.md) works out the motion, with contact and
 friction on the floor; the Lab installs it the first time you need it.
 
 - x is forward, y is up, z is to the right; mm, kg and degrees.

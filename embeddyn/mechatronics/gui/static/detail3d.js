@@ -2,21 +2,22 @@
 // `looks` says `kind:text:number`. Millimetres, the middle of the box at 0, y up; what is written reads from the front or above.
 import { BOX, chain, CYL8, cylinder, lathe, mul, RX, RY, RZ, S, T } from './render3d.js';
 
-const ROUND = cylinder(24, 56), METAL = { mat: 'metal' }, GLOSS = { mat: 'gloss' }, MATTE = { mat: 'matte' }, RUBBER = { mat: 'rubber' };
+export const METAL = { mat: 'metal' }, GLOSS = { mat: 'gloss' }, MATTE = { mat: 'matte' }, RUBBER = { mat: 'rubber' };
+const ROUND = cylinder(24, 56);
 const TIN = '#c4c9cf', STEEL = '#b9c0c8', GOLD = '#d9b44a', BLACK = '#1d2024', INK = '#d5d9de', PIT = '#0d0f12';
-const put = (mesh, dims, at, color, more = {}, turn = null) => ({ mesh, m: turn ? chain(T(...at), turn, S(...dims)) : mul(T(...at), S(...dims)), color, ...more });
-const box = (dims, at, color, more, turn) => put(BOX, dims, at, color, more, turn);
-const rod = (d, h, at, color, more, turn) => put(d > 3 ? ROUND : CYL8, [d, h, d], at, color, more, turn);
+export const put = (mesh, dims, at, color, more = {}, turn = null) => ({ mesh, m: turn ? chain(T(...at), turn, S(...dims)) : mul(T(...at), S(...dims)), color, ...more });
+export const box = (dims, at, color, more, turn) => put(BOX, dims, at, color, more, turn);
+export const rod = (d, h, at, color, more, turn) => put(d > 3 ? ROUND : CYL8, [d, h, d], at, color, more, turn);
 const LYING = RX(Math.PI / 2), ALONG = RZ(Math.PI / 2);
-const range = (n) => Array.from({ length: n }, (_, k) => k), between = (n, k, step) => (k - (n - 1) / 2) * step;
+export const range = (n) => Array.from({ length: n }, (_, k) => k), between = (n, k, step) => (k - (n - 1) / 2) * step;
 const count = (text, fallback, most = 40) => Math.max(1, Math.min(most, Math.round(Number(text)) || fallback));
 
 // -- meshes -------------------------------------------------------------------------------------------------------------------------
 const kept = new Map();
 const once = (key, make) => { if (!kept.has(key)) { if (kept.size > 400) kept.clear(); kept.set(key, make()); } return kept.get(key); };
-const cached = (kind, make) => (...a) => once(`${kind}|${JSON.stringify(a)}`, () => make(...a));
+export const cached = (kind, make) => (...a) => once(`${kind}|${JSON.stringify(a)}`, () => make(...a));
 /** A turned body with sharp edges where the outline bends much. */
-const turned = cached('turned', (outline, sides = 56) => lathe(outline.flatMap((p, k) => {
+export const turned = cached('turned', (outline, sides = 56) => lathe(outline.flatMap((p, k) => {
   const a = outline[k - 1], b = outline[k + 1];
   if (!a || !b) return [p];
   const u = [p[0] - a[0], p[1] - a[1]], v = [b[0] - p[0], b[1] - p[1]], c = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1);

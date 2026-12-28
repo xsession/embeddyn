@@ -105,6 +105,19 @@ def test_no_two_faces_lie_in_one_plane():
     assert json.loads(done.stdout) == {}
 
 
+def _drawn(file, table):
+    return set(re.findall(r"\w+", re.search(rf"export const {table} = \{{(.*?)\}};", (STATIC / file).read_text()).group(1)))
+
+
 def test_every_detail_that_a_shape_names_can_be_drawn():
-    known = set(re.findall(r"\w+", re.search(r"export const DETAILS = \{(.*?)\};", (STATIC / "detail3d.js").read_text()).group(1))) | {"servo"}
+    known = _drawn("detail3d.js", "DETAILS") | {"servo"}
     assert {s["looks"].split(":")[0] for key in partlooks.LOOKS for s in partlooks.model(key)["solids"] if s.get("looks")} - known == set()
+
+
+def test_robots_are_drawn_as_robots():
+    """The covers are only looks: what a machine names is there, and a ready humanoid, cat and arm have no plain shapes left."""
+    known = _drawn("detail3d.js", "DETAILS") | _drawn("robot3d.js", "ROBOT") | {"servo", "horn", "battery", "controller", "camera", "lidar", "tof", "arduino"}
+    bodies = partlooks.everything()["mechanisms"]
+    assert {s["looks"].split(":")[0] for body in bodies.values() for s in body["solids"] if s.get("looks")} <= known
+    for name in ("Humanoid body", "Cat body", "Robot arm"):
+        assert all(s.get("looks") for s in bodies[name]["solids"]), name

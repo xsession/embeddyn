@@ -18,11 +18,11 @@ def panel_mechanics() -> dict[str, Any]:
             "of a row, four bits each. The finger is held by a spring, so the cells push it away: wire pad_force to finger_push.",
             "values": _v(("cell", 5, "mm"), ("film", 0.15, "mm"), ("supply", 300, "V")),
             "links": [
-                {"name": "panel", "touches": "nothing", "parts": [_box([80, 1.6, 76], [0, 0.8, 0], 0.02, GREEN), _box([SIDE + 4, 5, SIDE + 4], [0, 4.1, 0], 0.02, "#30343a"), *(_box([7, 1.2, 10], [35.5, 2.2, z], 0.001, DARK) for z in (-24, -8, 8, 24)),
+                {"name": "panel", "touches": "nothing", "parts": [_box([80, 1.6, 76], [0, 0.8, 0], 0.02, GREEN, looks="pcb::4"), _box([SIDE + 4, 5, SIDE + 4], [0, 4.1, 0], 0.02, "#30343a"), *(_box([7, 1.2, 10], [35.5, 2.2, z], 0.001, DARK, looks="ic:HV507:8") for z in (-24, -8, 8, 24)),
                                                                    _box([4, 3, 30], [-37, 3.1, 0], 0.003, STEEL)]},
-                {"name": "hand", "parent": "panel", "joint": "slide", "axis": "x", "at": [0, 6.6, 0], "low": -30, "high": 30, "start": 0, "drive": "position", "strength": 10, "stiff": 2, "damp": 20, "touches": "nothing", "parts": [_rod(3, 6, [0, 62, 0], 0.05, skin)]},
+                {"name": "hand", "parent": "panel", "joint": "slide", "axis": "x", "at": [0, 6.6, 0], "low": -30, "high": 30, "start": 0, "drive": "position", "strength": 10, "stiff": 2, "damp": 20, "touches": "nothing", "parts": [_rod(5, 44, [0, 70, 0], 0.05, STEEL)]},
                 {"name": "finger", "parent": "hand", "joint": "slide", "axis": "y", "at": [0, 0, 0], "low": -4, "high": 30, "start": 12, "drive": "position", "strength": 8, "stiff": 1, "damp": 10, "touches": "nothing", "push": "y",
-                 "parts": [_ball(16, [0, 8, 0], 0.01, skin), _rod(16, 40, [0, 28, 0], 0.03, skin)]}],
+                 "parts": [_ball(16, [0, 8, 0], 0.01, skin), _rod(16, 40, [0, 28, 0], 0.03, skin, looks="fingertip")]}],
             "works": [{"name": "pad", "kind": "cells", "tool": "finger", "tip": [0, 0, 0], "table": "panel", "at": [-SIDE / 2, 6.6, -SIDE / 2], "wide": SIDE, "deep": SIDE, "columns": 8, "rows": 8, "spot": "cell", "film": "film", "volts": "supply"}],
             "test": {"inputs": {"pad_row3": 487424, "pad_row4": 487424, "pad_volts": 300, "hand_target": 0, "finger_target": 0}, "duration": 2}}
 

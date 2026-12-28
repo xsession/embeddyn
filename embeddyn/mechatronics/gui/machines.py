@@ -23,8 +23,8 @@ def _rod(wide: Any, long: Any, at: list[Any], mass: Any, color: str = BONE, **mo
     return {"shape": "cylinder", "size": [wide, long, 0], "at": at, "mass": mass, "color": color, **more}
 
 
-def _ball(size: Any, at: list[Any], mass: Any, color: str = DARK) -> dict[str, Any]:
-    return {"shape": "ball", "size": [size, size, size], "at": at, "mass": mass, "color": color}
+def _ball(size: Any, at: list[Any], mass: Any, color: str = DARK, **more: Any) -> dict[str, Any]:
+    return {"shape": "ball", "size": [size, size, size], "at": at, "mass": mass, "color": color, **more}
 
 
 def _servo(name: str, parent: str, axis: str, at: list[Any], strength: Any, low: float, high: float, parts: list[dict[str, Any]], **more: Any) -> dict[str, Any]:
@@ -38,17 +38,17 @@ def humanoid_body() -> dict[str, Any]:
     return {"kind": "mechanism", "name": "Humanoid body", "description": "18 driven joints on a free body: 1.6 m, about 45 kg. Every joint has a position drive of limited torque.",
             "values": _v(("thigh", 400, "mm"), ("shin", 400, "mm"), ("ankle", 80, "mm"), ("hips", 200, "mm"), ("shoulders", 380, "mm"), ("arm", 280, "mm"), ("body_mass", 45, "kg"), ("strong", 150, "N*m")),
             "links": [
-                {"name": "body", "joint": "free", "at": [0, "thigh + shin + ankle + 1", 0], "speed": True, "parts": [_box([140, 120, "hips + 80"], [0, 40, 0], "0.2*body_mass", DARK)]},
-                _servo("waist", "body", "z", [0, 120, 0], "strong", -30, 60, [_box([170, 380, "shoulders - 90"], [0, 210, 0], "0.3*body_mass", SKIN), _box([20, 120, 160], [90, 260, 0], 0, BLUE)]),
-                _servo("neck", "waist", "y", [0, 420, 0], 10, -80, 80, [_rod(60, 60, [0, 20, 0], 0.3, DARK), _box([170, 200, 150], [10, 140, 0], "0.05*body_mass", SKIN), _box([10, 60, 120], [98, 160, 0], 0, DARK)]),
-                _servo("shoulder", "waist", "z", [0, 350, f"shoulders/2 * {side}"], "0.4*strong", -170, 170, [_ball(100, [0, 0, 0], "0.01*body_mass")], count=2),
-                _servo("spread", "shoulder", "x", [0, 0, 0], "0.4*strong", -100, 100, [_rod(70, "arm - 40", [0, "-arm/2", 0], "0.02*body_mass")], count=2),
-                _servo("elbow", "spread", "z", [0, "-arm", 0], "0.3*strong", 0, 140, [_ball(75, [0, 0, 0], 0.1), _rod(60, "arm - 40", [0, "-arm/2", 0], "0.015*body_mass"), _box([50, 90, 30], [0, "-arm - 30", 0], 0.3, DARK)], count=2),
-                _servo("sway", "body", "x", [0, 0, f"hips/2 * {side}"], "strong", -30, 30, [_ball(110, [0, 0, 0], "0.02*body_mass")], count=2),
-                _servo("hip", "sway", "z", [0, 0, 0], "strong", -40, 120, [_rod(110, "thigh - 60", [0, "-thigh/2", 0], "0.08*body_mass", SKIN)], count=2),
-                _servo("knee", "hip", "z", [0, "-thigh", 0], "strong", -150, 0, [_ball(110, [0, 0, 0], 0.3), _rod(90, "shin - 60", [0, "-shin/2", 0], "0.05*body_mass", SKIN)], count=2),
-                _servo("ankle", "knee", "z", [0, "-shin", 0], "0.8*strong", -60, 60, [_ball(70, [0, 0, 0], 0.2)], count=2),
-                _servo("foot", "ankle", "x", [0, 0, 0], "0.6*strong", -30, 30, [_box([250, 40, 110], [40, "-ankle + 20", 0], "0.015*body_mass", DARK)], count=2, touch=True, grip=1),
+                {"name": "body", "joint": "free", "at": [0, "thigh + shin + ankle + 1", 0], "speed": True, "parts": [_box([140, 120, "hips + 80"], [0, 40, 0], "0.2*body_mass", DARK, looks="pelvis")]},
+                _servo("waist", "body", "z", [0, 120, 0], "strong", -30, 60, [_box([170, 380, "shoulders - 90"], [0, 210, 0], "0.3*body_mass", SKIN, looks="torso"), _box([20, 120, 160], [90, 260, 0], 0, BLUE, looks="badge")]),
+                _servo("neck", "waist", "y", [0, 420, 0], 10, -80, 80, [_rod(60, 60, [0, 20, 0], 0.3, DARK, looks="neck"), _box([170, 200, 150], [10, 140, 0], "0.05*body_mass", SKIN, looks="head"), _box([10, 60, 120], [98, 160, 0], 0, DARK, looks="visor")]),
+                _servo("shoulder", "waist", "z", [0, 350, f"shoulders/2 * {side}"], "0.4*strong", -170, 170, [_ball(100, [0, 0, 0], "0.01*body_mass", looks="joint:z")], count=2),
+                _servo("spread", "shoulder", "x", [0, 0, 0], "0.4*strong", -100, 100, [_rod(70, "arm - 40", [0, "-arm/2", 0], "0.02*body_mass", SKIN, looks="limb:upper")], count=2),
+                _servo("elbow", "spread", "z", [0, "-arm", 0], "0.3*strong", 0, 140, [_ball(75, [0, 0, 0], 0.1, looks="joint:z"), _rod(60, "arm - 40", [0, "-arm/2", 0], "0.015*body_mass", SKIN, looks="limb:fore"), _box([50, 90, 30], [0, "-arm - 30", 0], 0.3, DARK, looks="hand")], count=2),
+                _servo("sway", "body", "x", [0, 0, f"hips/2 * {side}"], "strong", -30, 30, [_ball(110, [0, 0, 0], "0.02*body_mass", looks="joint:x")], count=2),
+                _servo("hip", "sway", "z", [0, 0, 0], "strong", -40, 120, [_rod(110, "thigh - 60", [0, "-thigh/2", 0], "0.08*body_mass", SKIN, looks="limb:thigh")], count=2),
+                _servo("knee", "hip", "z", [0, "-thigh", 0], "strong", -150, 0, [_ball(110, [0, 0, 0], 0.3, looks="joint:z"), _rod(90, "shin - 60", [0, "-shin/2", 0], "0.05*body_mass", SKIN, looks="limb:shin")], count=2),
+                _servo("ankle", "knee", "z", [0, "-shin", 0], "0.8*strong", -60, 60, [_ball(70, [0, 0, 0], 0.2, looks="joint:z")], count=2),
+                _servo("foot", "ankle", "x", [0, 0, 0], "0.6*strong", -30, 30, [_box([250, 40, 110], [40, "-ankle + 20", 0], "0.015*body_mass", DARK, looks="foot")], count=2, touch=True, grip=1),
             ], "ties": [], "test": {"inputs": {}, "duration": 2}}
 
 
@@ -106,13 +106,13 @@ def cat_body() -> dict[str, Any]:
     return {"kind": "mechanism", "name": "Cat body", "description": "A cat of 45 cm with four legs of three joints, a head and a springy tail.",
             "values": _v(("length", 300, "mm"), ("width", 130, "mm"), ("upper", 110, "mm"), ("lower", 110, "mm"), ("body_mass", 3.5, "kg"), ("strong", 9, "N*m")),
             "links": [
-                {"name": "body", "joint": "free", "at": [0, "0.87*(upper + lower) + 13", 0], "speed": True, "parts": [_box(["length + 40", 90, "width - 50"], [0, 10, 0], "0.6*body_mass", WARM), _box(["0.6*length", 20, 50], [0, 62, 0], 0, DARK)]},
-                _servo("head", "body", "z", ["length/2 + 20", 40, 0], 2, -40, 50, [_ball(90, [45, 35, 0], "0.07*body_mass", WARM), _box([40, 25, 40], [92, 22, 0], 0.02, SKIN), _box([12, 34, 22], [40, 88, -26], 0, WARM), _box([12, 34, 22], [40, 88, 26], 0, WARM)], rotor=0.0005),
-                _servo("side", "body", "x", [f"length/2 * {fore}", 0, "width/2 * (-1)^i"], "strong", -30, 30, [_ball(46, [0, 0, 0], "0.02*body_mass")], count=4, rotor=0.001),
-                _servo("hip", "side", "z", [0, 0, 0], "strong", -80, 80, [_rod(30, "upper - 20", [0, "-upper/2", 0], "0.03*body_mass", WARM)], count=4, rotor=0.001),
-                _servo("knee", "hip", "z", [0, "-upper", 0], "strong", -130, 130, [_ball(30, [0, 0, 0], 0.01), _rod(20, "lower - 15", [0, "-lower/2", 0], "0.012*body_mass", DARK), _ball(26, [0, "-lower", 0], 0.015, SKIN)], count=4, touch=True, grip=1.2, rotor=0.001),
+                {"name": "body", "joint": "free", "at": [0, "0.87*(upper + lower) + 13", 0], "speed": True, "parts": [_box(["length + 40", 90, "width - 50"], [0, 10, 0], "0.6*body_mass", WARM, looks="catbody"), _box(["0.6*length", 20, 50], [0, 62, 0], 0, DARK, looks="hatch")]},
+                _servo("head", "body", "z", ["length/2 + 20", 40, 0], 2, -40, 50, [_ball(90, [45, 35, 0], "0.07*body_mass", WARM, looks="cathead"), _box([40, 25, 40], [92, 22, 0], 0.02, SKIN, looks="muzzle"), _box([12, 34, 22], [40, 88, -26], 0, WARM, looks="ear"), _box([12, 34, 22], [40, 88, 26], 0, WARM, looks="ear")], rotor=0.0005),
+                _servo("side", "body", "x", [f"length/2 * {fore}", 0, "width/2 * (-1)^i"], "strong", -30, 30, [_ball(46, [0, 0, 0], "0.02*body_mass", looks="joint:x")], count=4, rotor=0.001),
+                _servo("hip", "side", "z", [0, 0, 0], "strong", -80, 80, [_rod(30, "upper - 20", [0, "-upper/2", 0], "0.03*body_mass", WARM, looks="limb:thigh")], count=4, rotor=0.001),
+                _servo("knee", "hip", "z", [0, "-upper", 0], "strong", -130, 130, [_ball(30, [0, 0, 0], 0.01, looks="joint:z"), _rod(20, "lower - 15", [0, "-lower/2", 0], "0.012*body_mass", DARK, looks="limb:shin"), _ball(26, [0, "-lower", 0], 0.015, SKIN, looks="paw")], count=4, touch=True, grip=1.2, rotor=0.001),
                 {"name": "tail", "parent": "body", "count": 5, "chain": True, "joint": "hinge", "axis": "z", "at": ["-length/2 - 20 if i < 2 else -50", "40 if i < 2 else 0", 0], "spring": 0.15, "damping": 0.004, "low": -60, "high": 60,
-                 "parts": [_rod("22 - 2*i", 50, [-25, 0, 0], 0.012, WARM, turn=[0, 0, 90])]},
+                 "parts": [_rod("22 - 2*i", 50, [-25, 0, 0], 0.012, WARM, turn=[0, 0, 90], looks="tail")]},
             ], "ties": [], "test": {"inputs": {}, "duration": 2}}
 
 
@@ -366,9 +366,9 @@ def joint_model() -> dict[str, Any]:
 def firmware_arm() -> dict[str, Any]:
     drive = lambda name, parent, axis, at, parts: {"name": name, "parent": parent, "joint": "hinge", "axis": axis, "at": at, "low": -86, "high": 86, "drive": "torque", "strength": 25, "rotor": 0.03, "damping": 0.05, "speed": True, "parts": parts}      # noqa: E731
     body = {"kind": "mechanism", "name": "Arm with three motors", "description": "Three joints that are turned by torques. At 0 degrees it stands upright.", "values": _v(("reach", 250, "mm"), ("payload", 0.5, "kg")),
-            "links": [{"name": "post", "parts": [_rod(160, 200, [0, 100, 0], 5, DARK)]}, drive("turn", "post", "y", [0, 200, 0], [_rod(120, 60, [0, 30, 0], 1.2)]),
-                      drive("upper", "turn", "z", [0, 80, 0], [_ball(80, [0, 0, 0], 0.4), _box([50, "reach", 50], [0, "reach/2", 0], 0.8, BLUE)]),
-                      drive("fore", "upper", "z", [0, "reach", 0], [_ball(65, [0, 0, 0], 0.3), _box([40, "reach", 40], [0, "reach/2", 0], 0.5, BLUE), _ball(60, [0, "reach", 0], "payload", WARM)])],
+            "links": [{"name": "post", "parts": [_rod(160, 200, [0, 100, 0], 5, DARK, looks="pedestal")]}, drive("turn", "post", "y", [0, 200, 0], [_rod(120, 60, [0, 30, 0], 1.2, looks="turret")]),
+                      drive("upper", "turn", "z", [0, 80, 0], [_ball(80, [0, 0, 0], 0.4, looks="joint:z"), _box([50, "reach", 50], [0, "reach/2", 0], 0.8, BLUE, looks="link")]),
+                      drive("fore", "upper", "z", [0, "reach", 0], [_ball(65, [0, 0, 0], 0.3, looks="joint:z"), _box([40, "reach", 40], [0, "reach/2", 0], 0.5, BLUE, looks="link"), _ball(60, [0, "reach", 0], "payload", WARM, turn=[0, 0, 90], looks="gripper")])],
             "ties": [], "test": {"inputs": {"upper_torque": 2}, "duration": 1}}
     f = lambda name, text: {"name": name, "shape": "formula", "formula": text, "unit": "deg"}      # noqa: E731
     motion = {"kind": "environment", "name": "Arm motion", "description": "Bends down and up again every period while it turns.", "values": _v(("period", 4, "s"), ("bend", 50, "deg")),
@@ -405,8 +405,8 @@ def starts() -> dict[str, list[dict[str, Any]]]:
         doc = copy.deepcopy(doc)
         return {"name": doc["name"], "text": doc["description"], "doc": doc}
     arm = {"kind": "mechanism", "name": "Robot arm", "description": "Three driven joints on a post.", "values": _v(("reach", 400, "mm"), ("payload", 1, "kg")),
-           "links": [{"name": "post", "parts": [_rod(120, 300, [0, 150, 0], 5, DARK)]}, _servo("turn", "post", "y", [0, 300, 0], 60, -170, 170, [_rod(110, 60, [0, 30, 0], 1.5)]),
-                     _servo("upper", "turn", "z", [0, 60, 0], 80, -10, 160, [_box(["reach", 60, 60], ["reach/2", 0, 0], 2, BLUE)]), _servo("fore", "upper", "z", ["reach", 0, 0], 40, -150, 150, [_box(["reach", 45, 45], ["reach/2", 0, 0], 1.2, SKIN), _ball(70, ["reach + 20", 0, 0], "payload", WARM)], track=True)],
+           "links": [{"name": "post", "parts": [_rod(120, 300, [0, 150, 0], 5, DARK, looks="pedestal")]}, _servo("turn", "post", "y", [0, 300, 0], 60, -170, 170, [_rod(110, 60, [0, 30, 0], 1.5, looks="turret")]),
+                     _servo("upper", "turn", "z", [0, 60, 0], 80, -10, 160, [_box(["reach", 60, 60], ["reach/2", 0, 0], 2, BLUE, looks="link")]), _servo("fore", "upper", "z", ["reach", 0, 0], 40, -150, 150, [_box(["reach", 45, 45], ["reach/2", 0, 0], 1.2, SKIN, looks="link"), _ball(70, ["reach + 20", 0, 0], "payload", WARM, looks="gripper")], track=True)],
            "ties": [], "test": {"inputs": {"turn_target": 60, "upper_target": 70, "fore_target": -60}, "duration": 3}}
     blank = {"kind": "mechanism", "name": "My mechanism", "description": "", "values": [], "links": [{"name": "base", "parts": [_box([200, 40, 200], [0, 20, 0], 2, DARK)]},
              {"name": "arm", "parent": "base", "joint": "hinge", "axis": "z", "at": [0, 60, 0], "drive": "position", "strength": 5, "parts": [_box([200, 20, 30], [100, 0, 0], 0.3, BLUE)]}], "ties": [], "test": {"inputs": {"arm_target": 40}, "duration": 2}}

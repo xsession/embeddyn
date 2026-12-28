@@ -56,7 +56,8 @@ datasheet, a weight, a firmware file. Checks on the right say what is missing be
 
 ![Add component: the library, and an editor for every kind of part](../images/lab-add-component.png)
 
-- **Better 3-D pictures.** Parts, modules and boards show their chips, pins, sockets, screws and print, from every side. The picture stays
+- **Better 3-D pictures.** Parts, modules and boards show their chips, pins, sockets, screws and print, from every side. The
+  humanoid, the cat body, the robot arm and the finger of the haptic panel have covers, joint housings, a face and hands; what they weigh is as it was. The picture stays
   clean while you turn it, also in a browser without WebGL.
 - **Every part can be changed.** **✎ Change…** opens a placed part in its editor. A ready part stays as it is; you get one of your own.
 - **Parameters and formulas** work in every number field: `radius^2 * mass / 2`.
