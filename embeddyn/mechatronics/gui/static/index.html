@@ -100,6 +100,8 @@
   <button data-ws="power" title="Power: where, when and for what the machine needs power, as a tree over the time of a run"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 9-12h-6z"/></svg></button>
   <button data-ws="realparts" title="Hardware: real boards, sensors and motors in a run beside the emulated and simulated ones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v5M12 4v5M5 9h9v3a4.5 4.5 0 0 1-9 0zM9.5 16.5V18a3 3 0 0 0 3 3h2a4 4 0 0 0 4-4v-3"/><circle cx="18.5" cy="11.5" r="2.2"/></svg></button>
   <button data-ws="hall" title="Hall: a whole production hall. When the orders are ready, how many tools go, and what holds things up"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l6 4v-4l6 4V5h6v15zM7 17h2M12 17h2"/></svg></button>
+  <button data-ws="disc" title="Disc: burn CDs, DVDs and Blu-rays in an emulated writer, measure them, scratch them, and lend the drive to other programs"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5M5.5 12a6.5 6.5 0 0 0 6.5 6.5"/></svg></button>
+  <button data-ws="floppy" title="Floppy: an emulated floppy drive. Put files on floppies, look at their tracks, and use the drive in programs, virtual machines and the file browser"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l3 3v13H4z"/><path d="M8 4v5h8V4M13 5.5v2M7 20v-7h10v7"/></svg></button>
   <button data-ws="logs" title="Logs (Alt+9)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
   <span class="act-spacer"></span>
   <button data-ws="settings" title="Settings (Alt+0)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -1030,6 +1032,55 @@
   </div>
   <div id="hl-tip" class="hl-tip" hidden></div>
 </div>
+<div class="workspace" id="ws-disc" aria-label="Disc">
+  <div class="ws-toolbar">
+    <b>Disc</b>
+    <button id="dc-new" title="A new empty disc">New disc</button>
+    <button id="dc-tray" title="The drive offers the disc to this computer, as if you put a real one in" hidden>Put it into the drive</button>
+    <button id="dc-sys" title="The drive gets a name of its own, /dev/sr…, and every program sees it. The system asks for the administrator's password" hidden>Connect to this system</button>
+    <button id="dc-off" title="The whole drive goes: off the desktop, and away from everything that is connected to it" hidden>Disconnect</button>
+    <button id="dc-erase" title="Delete everything on this disc: the data goes, scratches and wear stay" hidden>Erase</button>
+    <button id="dc-reset" title="Make this disc empty and like new: the data goes, and its damage too" hidden>Reset</button>
+    <span id="dc-said" class="hl-note" role="status"></span>
+  </div>
+  <div id="dc-empty" class="hl-empty" hidden><h2>Burn a disc</h2><p>An emulated writer burns CDs, DVDs and Blu-rays from your files. The Lab works out what the laser leaves on the disc and what a drive reads back from it, bit by bit.</p>
+    <div class="btn-row"><button id="dc-new2" class="primary">New disc</button></div></div>
+  <div id="dc-body" class="hl-body dc-body" hidden>
+    <nav id="dc-tree" class="hl-tree" aria-label="Discs"></nav>
+    <div class="hl-main">
+      <div class="dc-view"><canvas id="dc-canvas" tabindex="0" aria-label="The disc from the side that is written. Plus and minus zoom, the arrows move, 0 shows all of it"></canvas>
+        <div class="dc-zoom"><button id="dc-in" title="Closer (mouse wheel)" aria-label="Closer">+</button><button id="dc-out" title="Farther (mouse wheel)" aria-label="Farther">−</button><button id="dc-whole" title="The whole disc (0)">Whole disc</button><button id="dc-tracks" title="Down to the marks that the laser made">Marks</button><select id="dc-layer" aria-label="Layer" title="The layer that is looked at" hidden><option value="0">Layer 1</option><option value="1">Layer 2</option></select><output id="dc-size-now"></output></div>
+        <div id="dc-legend" class="dc-legend" role="status" hidden></div></div>
+      <div id="dc-tabs" class="hl-tabs" role="tablist"></div><div id="dc-answer" class="hl-answer"></div>
+    </div>
+    <aside id="dc-form" class="hl-form" aria-label="What to burn, and the disc"></aside>
+  </div>
+</div>
+<div class="workspace" id="ws-floppy" aria-label="Floppy">
+  <div class="ws-toolbar">
+    <b>Floppy</b>
+    <button id="fd-new" title="A new floppy">New floppy</button>
+    <button id="fd-bring" title="Make a floppy from an image file (.img, .ima, .flp, .vfd)">From an image…</button>
+    <button id="fd-tray" title="The floppy comes to the desktop of this computer, and programs find the drive" hidden>Put it into the drive</button>
+    <button id="fd-sys" title="The drive gets a name of its own, /dev/sd…, and every program sees it. The system asks for the administrator's password" hidden>Connect to this system</button>
+    <button id="fd-off" title="The whole drive goes: off the desktop, and away from everything that is connected to it" hidden>Disconnect</button>
+    <button id="fd-erase" title="Delete everything on this floppy: all files go and it is formatted, damage stays" hidden>Erase</button>
+    <button id="fd-reset" title="Make this floppy empty and like new: the data goes, and its damage too" hidden>Reset</button>
+    <span id="fd-said" class="hl-note" role="status"></span>
+  </div>
+  <div id="fd-empty" class="hl-empty" hidden><h2>Use a floppy</h2><p>An emulated drive with floppies whose tracks are worked out down to the magnetised spots. Put files on them, open them in the file browser, or give the drive to a program or a virtual machine.</p>
+    <div class="btn-row"><button id="fd-new2" class="primary">New floppy</button></div></div>
+  <div id="fd-body" class="hl-body dc-body" hidden>
+    <nav id="fd-tree" class="hl-tree" aria-label="Floppies"></nav>
+    <div class="hl-main">
+      <div class="dc-view"><canvas id="fd-canvas" tabindex="0" aria-label="The magnetic disk. Plus and minus zoom, the arrows move, 0 shows all of it"></canvas>
+        <div class="dc-zoom"><button id="fd-in" title="Closer (mouse wheel)" aria-label="Closer">+</button><button id="fd-out" title="Farther (mouse wheel)" aria-label="Farther">−</button><button id="fd-whole" title="The whole disk (0)">Whole disk</button><button id="fd-spots" title="Down to the magnetised spots">Magnetisation</button><select id="fd-side" aria-label="Side" title="The side that is looked at"><option value="0">Side 0</option><option value="1">Side 1</option></select><output id="fd-size"></output></div>
+        <div id="fd-legend" class="dc-legend" role="status" hidden></div></div>
+      <div id="fd-tabs" class="hl-tabs" role="tablist"></div><div id="fd-answer" class="hl-answer"></div>
+    </div>
+    <aside id="fd-form" class="hl-form" aria-label="The floppy and the drive"></aside>
+  </div>
+</div>
 <div class="workspace" id="ws-fan" aria-label="Fan">
   <div class="ws-toolbar">
     <b>Fan</b>
@@ -1448,6 +1499,8 @@
 <script type="module" src="/realparts.js"></script>
 <script type="module" src="/hall.js"></script>
 <script type="module" src="/fan.js"></script>
+<script type="module" src="/discs.js"></script>
+<script type="module" src="/floppies.js"></script>
 <script type="module" src="/computer.js"></script>
 <script type="module" src="/rfdesign.js"></script>
 <script type="module" src="/panels.js"></script>

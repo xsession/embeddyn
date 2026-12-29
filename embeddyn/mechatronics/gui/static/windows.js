@@ -62,6 +62,7 @@ function giveFields(ws, json, tries = 16) {
 }
 
 // -- which Lab this is -------------------------------------------------------------------------------------------------
+let pagesAt;                                                    // when the pages were changed that this window shows
 let lab = { name: 'Lab', number: 1, color: '', port: location.port, others: [] };
 const chip = h('span', { id: 'lab-instance', class: 'lab-chip' });
 document.querySelector('#toolbar .brand').after(chip);
@@ -140,6 +141,11 @@ async function newBoards() {
 }
 
 const KEPT_PROJECT = 'embeddynLabKeptProject';                  // read by app.js when the page loads
+/** The same page, new, with the project as it was. */
+async function loadAgain() {
+  try { if (state.graph) sessionStorage.setItem(KEPT_PROJECT, JSON.stringify({ graph: state.graph, dirty: state.dirty })); } catch { if (state.dirty) return toast('The project is too large to keep: save it first', true); }
+  state.dirty = false; location.reload();
+}
 /** The Lab's program starts again on the same port; the page waits, loads, and has the project as it was, unsaved changes too. */
 async function restart() {
   if (['running', 'paused', 'starting'].includes(state.session?.status) && !await askSure('A run is going on. Start the Lab again and end it?', { ok: 'Start again' })) return;
@@ -320,11 +326,14 @@ function renderNotes() {
   const now = Date.now();
   for (const [name, o] of orphans) if (now - o.seen > 6000) orphans.delete(name);
   const lost = detachedWs ? [] : [...orphans];
+  pagesAt ??= lab.pages; const stalePage = lab.pages !== undefined && lab.pages !== pagesAt;
   const old = lab.asked && lab.outdated !== false;             // undefined: so old that it does not know the question
   notes.replaceChildren(...[
     detachedWs ? null : note,
     old && !detachedWs ? h('div', { class: 'ws-note ws-old', role: 'alert' }, h('span', {}, h('b', {}, 'This Lab still runs the program from before its update. '), lab.can_restart ? 'What is new does not work until it starts again. Your project stays open.' : 'What is new does not work until you close it and open it again. Save your project first.'),
       lab.can_restart ? h('button', { type: 'button', class: 'primary', id: 'lab-restart', onclick: restart }, 'Start it again now') : null) : null,
+    stalePage && !old && !detachedWs ? h('div', { class: 'ws-note ws-old', role: 'alert' }, h('span', {}, h('b', {}, 'This page is from before the last update. '), 'What is new is missing until it loads again. Your project stays open.'),
+      h('button', { type: 'button', class: 'primary', onclick: loadAgain }, 'Load it again now')) : null,
     ...(detachedWs ? [] : arrived.map((p) => h('div', { class: 'ws-note', role: 'status' }, h('span', {}, `The board ${p.name} was made in the pin configurator.`),
       h('button', { type: 'button', class: 'primary', onclick: async () => { arrived = arrived.filter((q) => q !== p); renderNotes(); showWorkspace('design'); try { const { place } = await import('./boardbuilder.js'); await place(p.id); } catch (error) { toast(error.message, true); } } }, 'Put it on the schematic'),
       h('button', { type: 'button', title: 'Leave it in the library', onclick: () => { arrived = arrived.filter((q) => q !== p); renderNotes(); } }, '✕')))),

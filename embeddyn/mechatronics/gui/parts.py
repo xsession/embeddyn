@@ -144,6 +144,8 @@ _PLANTS = [
      "environment", "wave", "Sine, square, triangle, sawtooth, step, ramp, pulse or DC, computed in the simulation."),
     ("embeddyn.mechatronics.plants:TwinMonitor", "twin_monitor", "Twin monitor", "Controllers", "firmware", "chip",
      "Compares a measured value (a CSV replay, a sensor) with the model's: error, RMS, drift, match in % and an alarm."),
+    ("embeddyn.mechatronics.discs.plant:Mechanism", "disc_mechanism", "Disc writer (mechanics)", "Mechanical", "mechanical", "gear",
+     "Motor, sled, lens and laser of a CD, DVD or Blu-ray writer, with a disc. PWM and switches in, frames of the front-end chip out over a UART.", {"rx": "uart"}),
 ]
 
 _INSTRUMENTS = [

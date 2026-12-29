@@ -51,6 +51,7 @@ embeddyn = [
     "local/*.json",
     "mechatronics/boardkit/*.json",
     "mechatronics/peripherals/*",
+    "mechatronics/discs/shim/*",
     "mechatronics/importer/*.yaml",
     "rf/design/examples/*.yaml",
     "rf/kicad_plugin/*",

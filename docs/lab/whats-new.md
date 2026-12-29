@@ -7,6 +7,8 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Plugins** | add parts, simulators, workspaces, checks, AI tools and commands without changing embeddyn | [Plugins](../guides/plugins.md) |
 | **Machines** | a walking robot cat, a 3-D printer and a laser cutter, on video | [Machines](../machines/index.md) |
 | **A bad spool** | print with filament that is damp, full of bubbles, too thick or stuck, and see whether Klipper notices | [The 3-D printer](../machines/printer/index.md#print-with-a-bad-spool) |
+| **Disc writer** | burn CDs, DVDs and Blu-rays in an emulated writer, zoom to the marks, lend the drive to programs | [Disc](disc.md) |
+| **Floppy drive** | floppies with real tracks: files, damage, the magnetisation up close, the drive for programs, virtual machines and the desktop | [Floppy](floppy.md) |
 | **Actuators and drivers** | 18 motors and actuators with driver and supply, ready wired, and the mistakes that destroy them | [Actuators](actuators.md) |
 | **Identify** | measure a real motor, gearbox, servo or belt, or fit it to a recording, and get its model | [Identify a real actuator](identify.md) |
 | **Belts** | toothed, flat and V-belts and a belt axis that stretch, slip and jump teeth | [Belts](actuators.md#belts) |

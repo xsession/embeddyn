@@ -1,0 +1,8 @@
+# The controller of disc-writer.yaml: an STM32F405.
+mach create "mcu"
+machine LoadPlatformDescription @platforms/cpus/st/stm32f405.repl
+$bin?=$ORIGIN/../firmware/drive-f405.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+$quantum?="0.0001"
+emulation SetGlobalQuantum $quantum

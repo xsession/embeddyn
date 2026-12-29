@@ -4,6 +4,7 @@ import socket
 import threading
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -167,6 +168,12 @@ def test_a_lab_notices_that_its_program_was_changed(monkeypatch):
     monkeypatch.setattr(instances, "_seen", [0.0, False])
     monkeypatch.setattr(instances, "STARTED", 1.0)
     assert instances.outdated() is True
+
+
+def test_a_window_can_tell_that_its_page_is_old(monkeypatch):
+    monkeypatch.setattr(instances, "_pages", [0.0, 0.0])
+    page = Path(instances.__file__).with_name("static") / "discs.js"
+    assert instances.pages() >= page.stat().st_mtime > 0
 
 
 def test_it_starts_again_as_it_was_on_the_same_port(monkeypatch):

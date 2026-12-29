@@ -157,6 +157,8 @@ nav:
           - Real hardware: lab/hardware.md
           - Hardware at another computer: lab/stations.md
           - Production hall: lab/hall.md
+          - Optical discs: lab/disc.md
+          - Floppies: lab/floppy.md
           - Logs: lab/logs.md
           - Firmware RE: lab/firmware.md
       - Describe the hardware:

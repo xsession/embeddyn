@@ -223,12 +223,37 @@ def outdated() -> bool:
     if time.time() - _seen[0] > 15:
         package = Path(__file__).resolve().parents[1]
         try:
-            newest = max(entry.stat().st_mtime for folder in (package, package / "gui", package / "boardkit", package / "adapters")
+            newest = max(entry.stat().st_mtime for folder in (package, *(f.path for f in os.scandir(package) if f.is_dir()))
                          for entry in os.scandir(folder) if entry.name.endswith(".py"))
         except (OSError, ValueError):
             newest = 0.0
         _seen[:] = [time.time(), newest > STARTED]
     return _seen[1]
+
+
+_pages = [0.0, 0.0]
+
+
+def pages() -> float:
+    """When the pages were last changed. A window that loaded before that shows an old page, and offers to load it again."""
+    if time.time() - _pages[0] > 5:
+        try:
+            _pages[:] = [time.time(), max(entry.stat().st_mtime for entry in os.scandir(Path(__file__).with_name("static")))]
+        except (OSError, ValueError):
+            pass
+    return _pages[1]
+
+
+def _drives_out() -> None:
+    """The emulated drives leave the system before the program is replaced, with all that was copied to them."""
+    import sys
+    for name, what in (("discs", "unshare"), ("floppies", "disconnect")):
+        page = sys.modules.get(f"{__package__}.{name}")
+        if page:
+            try:
+                page.do({"do": what, "force": True})
+            except (OSError, ValueError, RuntimeError):
+                pass
 
 
 def start_again(port: int, environment: dict[str, str]) -> None:
@@ -244,4 +269,5 @@ def start_again(port: int, environment: dict[str, str]) -> None:
     if any(word in ("lab", "gui") for word in arguments):
         arguments += ["--port", str(port)]
     os.environ.update(environment)
+    _drives_out()
     os.execv(sys.executable, [sys.executable, *arguments])

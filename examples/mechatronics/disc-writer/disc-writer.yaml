@@ -1,0 +1,760 @@
+name: Disc writer with its controller
+step_seconds: 0.001
+duration_seconds: 12.0
+metadata:
+  description: 'A CD writer whose controller is firmware on an emulated STM32F405: it finds the inner end, turns the disc, focuses, follows the groove, finds the
+    laser power with test marks and burns. Lower "computer sends" below 2.4 MB/s at 16x: the buffer runs empty, and the firmware stops and links; without protection
+    the disc is spoilt. Build the firmware first: make -C examples/mechatronics/disc-writer/firmware/drive-f405'
+  gui:
+    layout:
+      speed:
+      - 40
+      - 40
+      size:
+      - 40
+      - 150
+      host:
+      - 40
+      - 260
+      protect:
+      - 40
+      - 370
+      start:
+      - 40
+      - 480
+      console:
+      - 340
+      - 560
+      motion:
+      - 1120
+      - 40
+      laser:
+      - 1120
+      - 340
+      body:
+      - 1120
+      - 640
+      mcu:
+      - 340
+      - 60
+      drive:
+      - 740
+      - 60
+    nodes:
+    - id: speed
+      kind: source
+      part: slider
+      label: speed (times 1x)
+      icon: slider
+      settings:
+        minimum: 4.0
+        maximum: 24.0
+        value: 16.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: speed.value
+    - id: size
+      kind: source
+      part: slider
+      label: how much
+      icon: slider
+      settings:
+        minimum: 1.0
+        maximum: 40.0
+        value: 8.0
+        unit: MB
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: MB
+      channels:
+        value: size.value
+    - id: host
+      kind: source
+      part: slider
+      label: computer sends
+      icon: slider
+      settings:
+        minimum: 0.2
+        maximum: 20.0
+        value: 6.0
+        unit: MB/s
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: MB/s
+      channels:
+        value: host.value
+    - id: protect
+      kind: source
+      part: slider
+      label: buffer protection
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: protect.value
+    - id: start
+      kind: source
+      part: slider
+      label: start
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: start.value
+    - id: console
+      kind: instrument
+      part: serial_monitor
+      label: the controller says
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: mcu.console
+    - id: motion
+      kind: instrument
+      part: oscilloscope
+      label: motor and buffer
+      icon: scope
+      settings:
+        timebase: all
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: drive.rpm
+        B: drive.speed_now
+        C: drive.buffer
+        D: drive.written
+    - id: laser
+      kind: instrument
+      part: oscilloscope
+      label: laser and quality
+      icon: scope
+      settings:
+        timebase: all
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: drive.mw
+        B: drive.asymmetry
+        C: drive.jitter
+        D: drive.errors
+    - id: body
+      kind: scene
+      part: scene_model
+      label: disc writer (200 times slower)
+      icon: model
+      settings:
+        model:
+          params: []
+          solids:
+          - id: tray
+            shape: box
+            size:
+            - 150.0
+            - 3.0
+            - 130.0
+            at:
+            - 10.0
+            - -14.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#2b3038'
+            fixed: true
+            rides: ''
+          - id: motor
+            shape: cylinder
+            size:
+            - 34.0
+            - 8.0
+            - 34.0
+            at:
+            - 0.0
+            - -6.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#6c7683'
+            fixed: true
+            rides: ''
+          - id: disc
+            shape: cylinder
+            size:
+            - 120.0
+            - 1.2
+            - 120.0
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#9fb7d9'
+            fixed: true
+            rides: turn
+          - id: hub
+            shape: cylinder
+            size:
+            - 33.0
+            - 1.6
+            - 33.0
+            at:
+            - 0.0
+            - 0.4
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#e6e9ee'
+            fixed: true
+            rides: turn
+          - id: mark
+            shape: box
+            size:
+            - 16.0
+            - 1.8
+            - 3.0
+            at:
+            - 40.0
+            - 0.2
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: turn
+          - id: rail_1
+            shape: box
+            size:
+            - 60.0
+            - 3.0
+            - 3.0
+            at:
+            - 42.0
+            - -10.0
+            - 14.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8b949f'
+            fixed: true
+            rides: ''
+          - id: rail_2
+            shape: box
+            size:
+            - 60.0
+            - 3.0
+            - 3.0
+            at:
+            - 42.0
+            - -10.0
+            - -14.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8b949f'
+            fixed: true
+            rides: ''
+          - id: sled
+            shape: box
+            size:
+            - 18.0
+            - 6.0
+            - 34.0
+            at:
+            - 0.0
+            - -7.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#2f6fdf'
+            fixed: true
+            rides: sled
+          - id: lens
+            shape: cylinder
+            size:
+            - 6.0
+            - 3.0
+            - 6.0
+            at:
+            - 0.0
+            - -3.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#e0453a'
+            fixed: true
+            rides: sled
+          rules: []
+          joints:
+          - id: turn
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: sled
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+      ports:
+      - name: turn
+        direction: in
+        unit: deg
+      - name: sled
+        direction: in
+        unit: mm
+      channels:
+        turn: drive.angle
+        sled: drive.sled_mm
+instances:
+  drive:
+    domain: mechanical
+    model: embeddyn.mechatronics.discs.plant:Mechanism
+    options:
+      backend: python
+      max_step: 0.001
+      parameters:
+        medium: cd-r
+        needs: 1.06
+        buffer: 2.0
+        keep: ''
+      inputs:
+        spindle: mcu.spindle
+        level: mcu.level
+        sled: mcu.sled
+        laser_on: mcu.laser_on
+        focus_on: mcu.focus_on
+        track_on: mcu.track_on
+        gate: mcu.gate
+        test: mcu.test
+        jump: mcu.jump
+        brake: mcu.brake
+        speed: speed.value
+        host: host.value
+        megabytes: size.value
+        protect: protect.value
+        start: start.value
+      outputs:
+        rpm: drive.rpm
+        speed_now: drive.speed_now
+        angle: drive.angle
+        sled_mm: drive.sled_mm
+        radius: drive.radius
+        lens: drive.lens
+        mw: drive.mw
+        laser_temp: drive.laser_temp
+        sector: drive.sector
+        written: drive.written
+        buffer: drive.buffer
+        defocus: drive.defocus
+        asymmetry: drive.asymmetry
+        jitter: drive.jitter
+        errors: drive.errors
+        links: drive.links
+        locked: drive.locked
+        failed: drive.failed
+        frames: drive.frames
+      events:
+        rx: frontend
+  mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: mcu
+      port: auto
+      script: renode/drive-f405.resc
+      firmware: firmware/drive-f405.elf
+      variables:
+        quantum: '0.0001'
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: mcu.console
+      serial:
+      - port: usart1
+        publish: answers
+        subscribe: frontend
+        name: mcu
+        baud: 460800
+      inline_bindings:
+      - signal: mcu.spindle
+        direction: output
+        object: sysbus
+        property: register_ratio
+        address: 1073742900
+        denominator_address: 1073742892
+        denominator_offset: 1
+        label: PC6 PWM (TIM3)
+      - signal: mcu.level
+        direction: output
+        object: sysbus
+        property: register_ratio
+        address: 1073742904
+        denominator_address: 1073742892
+        denominator_offset: 1
+        label: PC7 PWM (TIM3)
+      - signal: mcu.sled
+        direction: output
+        object: sysbus
+        property: register_ratio
+        address: 1073742908
+        denominator_address: 1073742892
+        denominator_offset: 1
+        label: PC8 PWM (TIM3)
+      - signal: mcu.laser_on
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 1073873940
+        width: 4
+        mask: 1
+        scale: 1.0
+        label: PB0
+      - signal: mcu.focus_on
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 1073873940
+        width: 4
+        mask: 2
+        scale: 0.5
+        label: PB1
+      - signal: mcu.track_on
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 1073873940
+        width: 4
+        mask: 4
+        scale: 0.25
+        label: PB2
+      - signal: mcu.gate
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 1073873940
+        width: 4
+        mask: 8
+        scale: 0.125
+        label: PB3
+      - signal: mcu.test
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 1073873940
+        width: 4
+        mask: 16
+        scale: 0.0625
+        label: PB4
+      - signal: mcu.jump
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 1073873940
+        width: 4
+        mask: 32
+        scale: 0.03125
+        label: PB5
+      - signal: mcu.brake
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 1073873940
+        width: 4
+        mask: 64
+        scale: 0.015625
+        label: PB6
+      - signal: mcu.state
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 536870916
+        width: 4
+        interval: 0.01
+        label: state (tell+4)
+      - signal: mcu.frames
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 536870924
+        width: 4
+        interval: 0.01
+        label: frames (tell+12)
+      - signal: mcu.links
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 536870932
+        width: 4
+        interval: 0.01
+        label: links (tell+20)
+      - signal: mcu.power
+        direction: output
+        object: sysbus
+        property: sysbus
+        address: 536870940
+        float32: true
+        interval: 0.01
+        unit: mW
+        label: power (tell+28)
+signals:
+  speed.value:
+    domain: environment
+    unit: ''
+    initial: 16.0
+  size.value:
+    domain: environment
+    unit: MB
+    initial: 8.0
+  host.value:
+    domain: environment
+    unit: MB/s
+    initial: 6.0
+  protect.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  start.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  mcu.spindle:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.level:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.sled:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.laser_on:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.focus_on:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.track_on:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.gate:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.test:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.jump:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.brake:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.state:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.frames:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.links:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  mcu.power:
+    domain: firmware
+    unit: mW
+    initial: 0.0
+  drive.rpm:
+    domain: mechanical
+    unit: rpm
+    initial: 0.0
+  drive.speed_now:
+    domain: mechanical
+    unit: '1'
+    initial: 0.0
+  drive.angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  drive.sled_mm:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  drive.radius:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  drive.lens:
+    domain: mechanical
+    unit: um
+    initial: 0.0
+  drive.mw:
+    domain: mechanical
+    unit: mW
+    initial: 0.0
+  drive.laser_temp:
+    domain: mechanical
+    unit: degC
+    initial: 0.0
+  drive.sector:
+    domain: mechanical
+    unit: '1'
+    initial: 0.0
+  drive.written:
+    domain: mechanical
+    unit: MB
+    initial: 0.0
+  drive.buffer:
+    domain: mechanical
+    unit: '%'
+    initial: 0.0
+  drive.defocus:
+    domain: mechanical
+    unit: um
+    initial: 0.0
+  drive.asymmetry:
+    domain: mechanical
+    unit: '%'
+    initial: 0.0
+  drive.jitter:
+    domain: mechanical
+    unit: '%'
+    initial: 0.0
+  drive.errors:
+    domain: mechanical
+    unit: '1'
+    initial: 0.0
+  drive.links:
+    domain: mechanical
+    unit: '1'
+    initial: 0.0
+  drive.locked:
+    domain: mechanical
+    unit: '1'
+    initial: 0.0
+  drive.failed:
+    domain: mechanical
+    unit: '1'
+    initial: 0.0
+  drive.frames:
+    domain: mechanical
+    unit: '1'
+    initial: 0.0
+  frontend:
+    domain: environment
+    kind: event
+  answers:
+    domain: environment
+    kind: event
+  mcu.console:
+    domain: firmware
+    kind: event
+metrics:
+  jitter:
+    type: stats
+    signal: drive.jitter
+    start: 8.0
+    end: 12.0
+  written:
+    type: stats
+    signal: drive.written
+    start: 11.0
+    end: 12.0

@@ -1542,6 +1542,156 @@ def production_hall(
     typer.echo(json.dumps({k: v for k, v in answer.items() if k not in ("trace", "moves")}, indent=1) if as_json else "\n".join(study.lines(answer)))
 
 
+@mechatronics_app.command("disc")
+def optical_disc(
+    name: str = typer.Argument("", help="A disc (none: lists the discs and the kinds)."),
+    new: str = typer.Option("", "--new", help="Take a new one of this kind, for example cd-r, dvd-r or bd-r."),
+    erase: bool = typer.Option(False, "--erase", help="Delete everything on it first; damage stays."),
+    reset: bool = typer.Option(False, "--reset", help="Make it empty and like new first: its damage goes too."),
+    burn: Optional[list[Path]] = typer.Option(None, "--burn", help="Burn this file or folder; several times for more. One .iso alone is burnt as an image."),
+    speed: float = typer.Option(0, "--speed", min=0, help="Burning speed, as printed on the disc (default: its fastest)."),
+    close: bool = typer.Option(False, "--close", help="Close the disc after burning: nothing can be added."),
+    check: bool = typer.Option(False, "--check", help="Measure how well it is written, from the inside to the rim."),
+    files: bool = typer.Option(False, "--files", help="Its files."),
+    run: str = typer.Option("", "--with", help='Start a program that finds the disc in a drive at /dev/sr9: "isoinfo -d -i /dev/sr9" (Linux).'),
+    share: bool = typer.Option(False, "--drive", help="Offer the drive over iSCSI to this computer until Ctrl+C."),
+    port: int = typer.Option(3260, "--port", min=0, max=65535, help="The port of --drive."),
+    as_json: bool = typer.Option(False, "--json", help="Everything."),
+) -> None:
+    """CDs, DVDs and Blu-rays in an emulated writer: burn, measure, read, lend the drive to programs (the Lab's Disc workspace)."""
+    import shlex
+    import signal
+    import subprocess
+    import threading
+
+    from .discs import connect, disc as discs, drive, iscsi, mmc, show
+    from .discs.media import MEDIA
+    told: dict[str, Any] = {}
+    try:
+        if not name:
+            told = {"discs": {n: discs.find(n).medium.key for n in discs.names()}, "kinds": {k: m.name for k, m in MEDIA.items()}, "folder": str(discs.folder())}
+            typer.echo(json.dumps(told, indent=1) if as_json else "\n".join(["Discs:", *(f"  {n}: {k}" for n, k in told["discs"].items()), "Kinds:", *(f"  {k:<10} {n}" for k, n in told["kinds"].items())]))
+            return
+        one = discs.create(name, new) if new else discs.find(name)
+        m, say = one.medium, (lambda text: None) if as_json else typer.echo
+        if erase or reset:
+            show.hide(one)
+            one.clear(reset)
+            one.save()
+        if burn:
+            source = drive.FileImage(burn[0]) if len(burn) == 1 and burn[0].suffix.lower() == ".iso" else show.added(one, list(burn), one.name)
+            done = drive.Burn(one, source, {"speed": speed or float(m.speeds[-1]), "close": close}).run()
+            told["burn"] = done.log
+            say("\n".join(f"{row['t']:7.1f} s  {row['text']}" for row in done.log))
+        if check:
+            rows = told["check"] = drive.scan(one, 12)
+            for row in rows:
+                say(", ".join(f"{k} {v:.4g}" if isinstance(v, float) else f"{k} {v}" for k, v in row.items()))
+        if files:
+            reader = drive.Reader(one)
+            found = told["files"] = [f for t in one.tracks[-1:] for f in show.files(one, t, reader.read)[0] if not f.get("folder")]
+            for f in found:
+                say(f"{f['size']:>12}  {f['name']}")
+        told.update(name=one.name, medium=m.key, used=one.next * 2048, free=one.free * 2048, closed=one.closed, ruined=one.ruined, tracks=one.tracks)
+        if run or share:
+            server = iscsi.Server(mmc.Unit(one, paced=share), "127.0.0.1", port if share else 0)
+            try:
+                if run:
+                    raise typer.Exit(subprocess.run(shlex.split(run), env=connect.environment(server.port)).returncode)
+                for way in connect.ways(server.about()):
+                    typer.echo("\n".join([f"{way['name']}: {way['text']}", *(f"    {c}" for c in way["commands"])]))
+                end = threading.Event()
+                signal.signal(signal.SIGTERM, lambda *_: end.set())
+                try:
+                    end.wait()
+                except KeyboardInterrupt:
+                    pass
+            finally:
+                server.stop()
+                server.unit.load(None)                                  # ends a track that is open, and saves
+            return
+    except (ValueError, OSError) as error:
+        raise typer.BadParameter(str(error)) from None
+    typer.echo(json.dumps(told, indent=1) if as_json else f"{one.name}, {m.name}: {told['used'] / 1e6:.1f} MB used, {told['free'] / 1e6:.1f} MB free" + (", closed" if one.closed else "") + (", spoilt" if one.ruined else ""))
+
+
+@mechatronics_app.command("floppy")
+def floppy_disk(
+    name: str = typer.Argument("", help="A floppy (none: lists the floppies and the kinds)."),
+    new: str = typer.Option("", "--new", help="Take a new, formatted one of this kind, for example 3.5-hd."),
+    image: Optional[Path] = typer.Option(None, "--image", help="Make it from an image file (.img, .ima, .flp)."),
+    erase: bool = typer.Option(False, "--erase", help="Delete everything on it first; damage stays."),
+    reset: bool = typer.Option(False, "--reset", help="Make it empty and like new first: its damage goes too."),
+    add: Optional[list[Path]] = typer.Option(None, "--add", help="Copy this file or folder to it; several times for more."),
+    check: bool = typer.Option(False, "--check", help="Read every track, and tell what cannot be read."),
+    files: bool = typer.Option(False, "--files", help="Its files."),
+    save: Optional[Path] = typer.Option(None, "--save", help="Save it as an image."),
+    run: str = typer.Option("", "--with", help='Start a program that finds the drive at /dev/fd0: "fsck.fat -v -n /dev/fd0" (Linux).'),
+    share: bool = typer.Option(False, "--drive", help="Put it into the drive until Ctrl+C: on the desktop, for programs and for virtual machines."),
+    as_json: bool = typer.Option(False, "--json", help="Everything."),
+) -> None:
+    """Floppies in an emulated drive: files, reading tests, images, the drive for programs (the Lab's Floppy workspace)."""
+    import shlex
+    import signal
+    import subprocess
+    import threading
+
+    from .discs import connect
+    from .floppy import serve
+    from .gui import floppies as lab
+    told: dict[str, Any] = {}
+    say = (lambda text: None) if as_json else typer.echo
+    try:
+        if not name:
+            found = lab.do({"do": "list"})
+            told = {"floppies": {d["name"]: d.get("medium") for d in found["disks"]}, "kinds": {m["key"]: m["name"] for m in found["media"]}, "folder": found["folder"]}
+            typer.echo(json.dumps(told, indent=1) if as_json else "\n".join(["Floppies:", *(f"  {n}: {k}" for n, k in told["floppies"].items()), "Kinds:", *(f"  {k:<10} {n}" for k, n in told["kinds"].items())]))
+            return
+        if image:
+            lab.do({"do": "import", "name": name, "path": str(image)})
+        elif new:
+            lab.do({"do": "new", "name": name, "medium": new})
+        if erase or reset:
+            lab.do({"do": "reset" if reset else "erase", "name": name})
+        if add:
+            lab.do({"do": "add", "name": name, "paths": [str(p.expanduser().resolve()) for p in add]})
+        one = lab.disks.find(name)
+        if check:
+            rows = told["check"] = [r for r in lab.drive.scan(one) if r["bad"] or r["weak"]]
+            say("Every sector can be read." if not rows else "\n".join(f"track {r['c']}, side {r['h']}: " + (f"sectors {', '.join(map(str, r['bad']))} cannot be read" if r["bad"] else f"{r['weak']} sectors needed another turn") for r in rows))
+        about = lab.do({"do": "open", "name": name})["disk"]
+        if files:
+            told["files"] = about["files"]
+            for f in about["files"]:
+                say(f"{'' if f['folder'] else f['size']:>12}  {f['when']}  {f['name']}{'  (damaged)' if f['bad'] else ''}")
+        if save:
+            lab.do({"do": "save", "name": name, "path": str(save.expanduser().resolve())})
+        told.update(name=name, medium=about["medium"], free=about["free"], lost=about["lost"], problem=about["why"])
+        if run:
+            server = serve.Server(lab.drive.Drive(one), 0, 0)
+            try:
+                raise typer.Exit(subprocess.run(shlex.split(run), env=connect.environment(server.programs.port, serve.library())).returncode)
+            finally:
+                server.stop()
+                one.save()
+        if share:
+            state = lab.do({"do": "insert", "name": name})["drive"]
+            for way in state["ways"]:
+                typer.echo("\n".join([f"{way['name']}: {way['text']}", *(f"    {c}" for c in way["commands"])]))
+            end = threading.Event()
+            signal.signal(signal.SIGTERM, lambda *_: end.set())
+            try:
+                end.wait()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                lab.do({"do": "disconnect", "force": True})
+            return
+    except (ValueError, OSError) as error:
+        raise typer.BadParameter(str(error)) from None
+    typer.echo(json.dumps(told, indent=1) if as_json else f"{name}, {about['kind']}: " + (about["why"] if about["free"] is None else f"{about['free'] / 1024:,.0f} KB free") + (f", {len(about['lost'])} sectors cannot be read" if about["lost"] else ""))
+
+
 @mechatronics_app.command("fan")
 def quieter_fan(
     study: str = typer.Argument("", help="The name of a fan study (none: lists them)."),

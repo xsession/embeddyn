@@ -12,7 +12,7 @@ const KEY = 'embeddynLabHiddenWorkspaces';
 export const GROUPS = [
   ['project', 'Project', 'PROJ', 'Draw the system, run it, and describe the parts it is made of', ['design', 'catalog', 'builder']],
   ['firmware', 'Firmware', 'FW', 'What runs on the chip: pins and clocks, state machines, screens, lights, control loops', ['pins', 'states', 'uidesign', 'leds', 'control', 'firmware']],
-  ['run', 'Run and debug', 'RUN', 'Run the firmware emulated or on the board, and watch what it does', ['emulation', 'monitor', 'performance', 'power', 'realparts', 'hall', 'probe', 'logs']],
+  ['run', 'Run and debug', 'RUN', 'Run the firmware emulated or on the board, and watch what it does', ['emulation', 'monitor', 'performance', 'power', 'realparts', 'hall', 'disc', 'floppy', 'probe', 'logs']],
   ['fpga', 'FPGA', 'FPGA', 'Logic: design, simulate, build and program it', ['hdl', 'loader']],
   ['hardware', 'Electronics and mechanics', 'HW', 'Wiring, the enclosure and its physics, antennas and EMC', ['harness', 'mechanical', 'fan', 'rf']],
   ['test', 'Test and measure', 'TEST', 'The real board on the bench, the radio spectrum, and this computer', ['bench', 'sdr', 'computer']],
@@ -24,7 +24,7 @@ export const PRESETS = [
   ['Firmware', ['design', 'pins', 'states', 'control', 'emulation', 'monitor', 'performance', 'power', 'realparts', 'probe', 'firmware', 'logs']],
   ['FPGA', ['design', 'hdl', 'loader', 'emulation', 'monitor', 'logs']],
   ['Electronics', ['design', 'catalog', 'builder', 'pins', 'harness', 'power', 'rf', 'bench', 'sdr']],
-  ['Control and mechanics', ['design', 'control', 'mechanical', 'fan', 'emulation', 'monitor', 'power', 'realparts', 'hall']],
+  ['Control and mechanics', ['design', 'control', 'mechanical', 'fan', 'emulation', 'monitor', 'power', 'realparts', 'hall', 'disc', 'floppy']],
   ['HMI and lights', ['design', 'uidesign', 'leds', 'states', 'pins', 'emulation']],
   ['Test bench', ['design', 'realparts', 'bench', 'sdr', 'probe', 'loader', 'monitor', 'computer', 'logs']],
 ];

@@ -27,6 +27,8 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | let a real board, sensor or motor take part in a run | [Hardware](hardware.md) | |
 | use a board or an instrument that is plugged into another computer | [Hardware at another computer](stations.md) | |
 | know when the orders of a whole production hall are ready, and how many tools they take | [Hall](hall.md) | |
+| burn a CD, DVD or Blu-ray, see its marks, or give a program an optical drive | [Disc](disc.md) | |
+| put files on a floppy, look at its tracks, or give a program or a virtual machine a floppy drive | [Floppy](floppy.md) | |
 | look inside a firmware image without its source | [Firmware RE](firmware.md) | Alt+4 |
 | start and stop Renode, OpenOCD or native sessions | [Emulation](emulation.md) | Alt+5 |
 | find a sensor, display, actuator or programming target | [Catalog](catalog.md) | Alt+6 |
@@ -57,7 +59,7 @@ The bar orders the tabs by the kind of work, with a small caption above each gro
 |---|---|
 | **PROJ** | [Design](design.md), [Catalog](catalog.md), [Builder](builder.md) |
 | **FW** | [Pins](pins.md), [States](states.md), [UI](uidesign.md), [LEDs](leds.md), [Control](control.md), [Firmware RE](firmware.md) |
-| **RUN** | [Emulation](emulation.md), [Monitor](monitor.md), [Performance](performance.md), [Power](power.md), [Hardware](hardware.md), [Hall](hall.md), [Debug probe](probe.md), [Logs](logs.md) |
+| **RUN** | [Emulation](emulation.md), [Monitor](monitor.md), [Performance](performance.md), [Power](power.md), [Hardware](hardware.md), [Hall](hall.md), [Disc](disc.md), [Floppy](floppy.md), [Debug probe](probe.md), [Logs](logs.md) |
 | **FPGA** | [HDL](hdl.md), [FPGA loader](loader.md) |
 | **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [RF / EMC](rf.md) |
 | **TEST** | [Bench](bench.md), [SDR](sdr.md), [Computer](computer.md) |

@@ -66,7 +66,7 @@ there. Keep `~/.hermes` on a Linux file system and link only its large folders (
 | the project | `project_list`, `project_open`, `project_new`, `project_show`, `project_set`, `project_check`, `project_save`, `project_undo` |
 | parts | `part_search`, `part_info`, `part_add`, `part_set`, `part_remove` |
 | wires | `connect`, `disconnect` |
-| results | `run`, `read_run`, `run_list`, `run_compare`, `power`, `hall`, `hall_example` |
+| results | `run`, `read_run`, `run_list`, `run_compare`, `power`, `hall`, `hall_example`, `disc`, `floppy` |
 
 They are made for small models:
 

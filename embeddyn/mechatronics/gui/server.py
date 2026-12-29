@@ -750,7 +750,7 @@ def make_handler(state: LabState):
                     from . import instances
                     from .boardlink import boards_stamp
                     return self._json({**(state.instance.info() if state.instance else {"name": "Lab", "number": 1, "others": []}),
-                                       "boards": boards_stamp(), "outdated": instances.outdated(), "can_restart": state.can_restart})
+                                       "boards": boards_stamp(), "outdated": instances.outdated(), "pages": instances.pages(), "can_restart": state.can_restart})
                 if url.path == "/api/state":
                     return self._json({"examples": _examples(), "designs": _designs(), "libraries": _library_list(), "parts": part_library(), "cwd": os.getcwd(),
                                        "startup": str(state.startup) if state.startup else None,
@@ -2332,18 +2332,26 @@ def make_handler(state: LabState):
             from . import fan                               # quieter blowers: shapes, runs and search (mechatronics/fans/)
             return fan.do(body)
 
+        def _post_disc(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import discs                             # discs and their writer (mechatronics/discs/)
+            return discs.do(body)
+
+        def _post_floppy(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import floppies                          # floppies and their drive (mechatronics/floppy/)
+            return floppies.do(body)
+
         def _post_hardware(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import hardware
             return hardware.look(state, body)
+
+        def _post_station(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import stations                          # boards and tools of other computers in the VPN (mechatronics/stations/)
+            return stations.do(body)
 
         def _post_runs(self, body: dict[str, Any]) -> dict[str, Any]:
             history, do = state.history, body.get("do")
             if do == "compare":
                 return history.compare(str(body["a"]), str(body["b"]), body["specs"] if isinstance(body.get("specs"), dict) else None)
-        def _post_station(self, body: dict[str, Any]) -> dict[str, Any]:
-            from . import stations                          # boards and tools of other computers in the VPN (mechatronics/stations/)
-            return stations.do(body)
-
             if do == "curves":
                 return history.curves(str(body["a"]), str(body["b"]), str(body["signal"]))
             if do == "rows":

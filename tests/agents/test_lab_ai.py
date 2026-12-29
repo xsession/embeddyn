@@ -102,7 +102,7 @@ def test_an_own_model_is_recorded(tmp_path):
     ok(w.call("part_add", {"model": "tank.py:Tank", "name": "tank", "parameters": {"area": 0.4}}))
     ok(w.call("part_add", {"part": "slider", "name": "valve", "settings": {"maximum": 0.05, "value": 0.01}}))
     ok(w.call("connect", {"source": "valve.value", "target": "tank.inflow"}))
-    assert "last 0.25" in ok(w.call("run", {}))["signals"]["tank.level"]
+    assert "last 0.25" in ok(w.call("run", {}))["signals"]["tank.level [m]"]
 
 
 def test_a_board_without_firmware_is_not_ready(tmp_path):

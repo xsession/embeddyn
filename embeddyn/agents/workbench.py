@@ -1056,6 +1056,62 @@ class Workbench:
         path = Path(name) if name.endswith((".yaml", ".yml")) else halls.path_of(name)
         return {"estimate": study.lines(study.study(halls.read(path), path.parent))}
 
+    @tool("CDs, DVDs and Blu-rays in an emulated writer. Without a name: the discs and the kinds. `new`: take a new disc of a kind. `burn`: files or folders to write, at `speed`. "
+          "`check`: how well it is written, from the inside to the rim, and what reading could not correct. `files`: what is on it.",
+          {"name": _s("a disc"), "new": _s("a kind, for example cd-r"), "burn": {"type": "array", "items": {"type": "string"}}, "speed": {"type": "number"}, "check": {"type": "boolean"}, "files": {"type": "boolean"}})
+    def disc(self, name: str = "", new: str = "", burn: list[str] | None = None, speed: float = 0, check: bool = False, files: bool = False) -> dict[str, Any]:
+        import time as clock
+
+        from ..mechatronics.gui import discs as lab
+        if not name:
+            found = lab.do({"do": "list"})
+            return {"discs": found["discs"], "kinds": [{k: m[k] for k in ("key", "name", "speeds", "bytes")} for m in found["media"]]}
+
+        def wait() -> dict[str, Any]:
+            until = clock.monotonic() + 240
+            while not (work := lab.do({"do": "frame", "name": name})["work"])["done"]:
+                if clock.monotonic() > until:
+                    raise ValueError("it is still going on: ask again later")
+                clock.sleep(0.2)
+            if work["problem"]:
+                raise ValueError(work["problem"])
+            return work
+        out: dict[str, Any] = {}
+        if new:
+            lab.do({"do": "new", "name": name, "medium": new})
+        if burn:
+            lab.do({"do": "burn", "name": name, "source": "files", "paths": burn, "pace": 5000, "settings": {"speed": speed} if speed else {}})
+            out["burn"] = wait().get("log")
+        if check:
+            lab.do({"do": "scan", "name": name, "points": 10})
+            out["check"] = wait()["rows"]
+        if files:
+            out["files"] = lab.do({"do": "files", "name": name})["files"][:200]
+        about = lab.do({"do": "open", "name": name})["disc"]
+        return {**out, "disc": {k: about[k] for k in ("name", "kind", "used", "free", "closed", "ruined", "tracks")}}
+
+    @tool("Floppies in an emulated drive. Without a name: the floppies and the kinds. `new`: take a new, formatted one of a kind. `add`: files or folders to copy to it. "
+          "`check`: read every track, and tell what cannot be read. `files`: what is on it. `save`: a path for an image of it.",
+          {"name": _s("a floppy"), "new": _s("a kind, for example 3.5-hd"), "add": {"type": "array", "items": {"type": "string"}}, "check": {"type": "boolean"}, "files": {"type": "boolean"}, "save": _s("path of an image file to write")})
+    def floppy(self, name: str = "", new: str = "", add: list[str] | None = None, check: bool = False, files: bool = False, save: str = "") -> dict[str, Any]:
+        from ..mechatronics.gui import floppies as lab
+        if not name:
+            found = lab.do({"do": "list"})
+            return {"floppies": found["disks"], "kinds": [{k: m[k] for k in ("key", "name", "bytes")} for m in found["media"]]}
+        out: dict[str, Any] = {}
+        if new:
+            lab.do({"do": "new", "name": name, "medium": new})
+        if add:
+            lab.do({"do": "add", "name": name, "paths": add})
+        if check:
+            out["not_well_read"] = [r for r in lab.drive.scan(lab.disks.find(name)) if r["bad"] or r["weak"]]
+        if save:
+            out["saved"] = lab.do({"do": "save", "name": name, "path": save})
+        about = lab.do({"do": "open", "name": name})["disk"]
+        if files:
+            out["files"] = about["files"][:200]
+        return {**out, "floppy": {k: about[k] for k in ("name", "kind", "free", "protect", "lost", "why")}}
+
     @tool("The example of a production hall as YAML, with machines, people, shifts, programs, tools and orders.", {})
     def hall_example(self) -> dict[str, Any]:
         import yaml
