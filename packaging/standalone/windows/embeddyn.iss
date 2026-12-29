@@ -4,9 +4,10 @@
 ; It installs the one-folder build in %LOCALAPPDATA%\Programs\Embeddyn, adds a Start menu entry (the Lab in the
 ; browser, with a console window that shows its address and stops it on close), optionally a desktop icon and the
 ; `embeddyn` command on the user PATH, and registers an uninstaller under Apps & features.
-; The components page offers the outside tools (`embeddyn services`, embeddyn/services.py; a test keeps the list equal
-; to the catalog): the ticked ones are downloaded from this version's GitHub release, checked against its SHA256SUMS
-; and unpacked into %LOCALAPPDATA%\CodeLayer\embeddyn\services. A "services" folder beside the setup program, with the
+; The components page offers the modules of embeddyn/modules.py (`python tools/deploy.py components` writes them here; the
+; check compares). `embeddyn modules install` keeps the choice, so that the Lab shows only those workspaces, and
+; downloads the tools of the ticked ones from this version's GitHub release, checked against its SHA256SUMS, into
+; %LOCALAPPDATA%\CodeLayer\embeddyn\services. A "services" folder beside the setup program, with the
 ; archives and SHA256SUMS, is used instead of the download (offline installs).
 
 #ifndef AppVersion
@@ -51,29 +52,44 @@ ChangesEnvironment=yes
 CloseApplications=yes
 
 [Types]
-Name: "full"; Description: "Embeddyn and the recommended tools"
-Name: "compact"; Description: "Embeddyn only (add tools later: embeddyn services install)"
+Name: "full"; Description: "Recommended modules"
+Name: "everything"; Description: "Everything"
+Name: "compact"; Description: "Only the Lab (add modules later in the Lab, under Modules)"
 Name: "custom"; Description: "Choose"; Flags: iscustom
 
 [Components]
-Name: "main"; Description: "Embeddyn: the Lab and the command line"; Types: full compact custom; Flags: fixed
-Name: "tools"; Description: "Outside tools, downloaded from the release (several hundred MB)"; Types: full custom
-Name: "tools\renode"; Description: "Renode (embeddyn build): emulates the boards: the fork with embeddyn's cores and platforms"; Types: full custom
-Name: "tools\openocd"; Description: "OpenOCD (embeddyn build): flashes and debugs real boards, dsPIC and C2000 included"; Types: full custom
-Name: "tools\arm_gcc"; Description: "Arm GNU toolchain: arm-none-eabi-gcc and GDB: builds and debugs Cortex-M firmware"; Types: full custom
-Name: "tools\gdb_mcu"; Description: "GDB for dsPIC, C28x and AVR: pic30-elf-gdb, c28x-elf-gdb, avr-gdb with their objdump"; Types: full custom
-Name: "tools\node"; Description: "Node.js: runs the web tools the Lab shows in its workspaces"; Types: full custom
-Name: "tools\pin_configurator"; Description: "Pin configurator: the Pins workspace, with a Python of its own (Flask, pdfplumber)"; Types: full custom
-Name: "tools\openhdl"; Description: "OpenHDL Designer: the HDL workspace"; Types: full custom
-Name: "tools\routecore"; Description: "RouteCore harness editor: the Harness workspace"; Types: full custom
-Name: "tools\uidesigner"; Description: "Universal UI Designer: the UI workspace"; Types: full custom
-Name: "tools\openocd_studio"; Description: "OpenOCD Studio: the Debug probe workspace"; Types: full custom
-Name: "tools\openfpgaloader"; Description: "openFPGALoader and its Control Center: programs FPGAs; the FPGA loader workspace"; Types: full custom
-Name: "tools\ngspice"; Description: "ngspice 47: the circuit simulator behind the analog parts"; Types: full custom
-Name: "tools\pyontrust"; Description: "Test bench: the Bench workspace, measures real boards"; Types: custom; Flags: dontinheritcheck
-Name: "tools\solidcraft"; Description: "SolidCraft: the Mechanical workspace: CAD and the flow solver"; Types: custom; Flags: dontinheritcheck
-Name: "tools\system_monitor"; Description: "System Monitor: the Computer workspace: sensors, health and tests of this computer"; Types: full custom
-Name: "tools\fpga_tools"; Description: "OSS CAD Suite: Yosys, nextpnr and the FPGA build flow (about 1.5 GB unpacked)"; Types: custom; Flags: dontinheritcheck
+Name: "main"; Description: "The Lab and the command line"; Types: full everything compact custom; Flags: fixed
+; modules.py: components
+Name: "firmware"; Description: "Firmware"; Types: full everything custom
+Name: "firmware\emulation"; Description: "Emulate boards: Runs real firmware on emulated chips (Renode), and shows where it spends its time"; Types: full everything custom
+Name: "firmware\compiler"; Description: "Compile for Arm: The Arm GNU toolchain with its GDB, for Cortex-M firmware"; Types: full everything custom
+Name: "firmware\pins"; Description: "Pins and clocks: The pin configurator, with devicetree and clock tree"; Types: full everything custom
+Name: "firmware\states"; Description: "State machines: Draws state machines, checks them and writes their code (CHSM)"; Types: full everything custom
+Name: "firmware\control"; Description: "Controllers: Designs PID, LQR and Kalman controllers"; Types: full everything custom
+Name: "firmware\leds"; Description: "LED effects: Effects and playlists for addressable LEDs"; Types: everything; Flags: dontinheritcheck
+Name: "firmware\screens"; Description: "Operator screens: The visual designer for panels and displays"; Types: everything; Flags: dontinheritcheck
+Name: "firmware\debug"; Description: "Flash and debug real boards: OpenOCD and its Studio, for JTAG and SWD probes"; Types: everything; Flags: dontinheritcheck
+Name: "firmware\gdb"; Description: "GDB for dsPIC, C28x and AVR: Debuggers for chips that are not Arm"; Types: everything; Flags: dontinheritcheck
+Name: "fpga"; Description: "FPGA"; Types: everything
+Name: "fpga\fpga"; Description: "FPGA design: OpenHDL Designer: diagrams, registers, simulation"; Types: everything; Flags: dontinheritcheck
+Name: "fpga\fpga_build"; Description: "FPGA build tools: Yosys, nextpnr and friends (OSS CAD Suite). About 1.5 GB when unpacked"; Types: everything; Flags: dontinheritcheck
+Name: "fpga\fpga_loader"; Description: "Program FPGAs: openFPGALoader and its Control Center"; Types: everything; Flags: dontinheritcheck
+Name: "electronics"; Description: "Electronics and mechanics"; Types: everything
+Name: "electronics\harness"; Description: "Wiring harness: Cables, connectors and their lengths (RouteCore)"; Types: everything; Flags: dontinheritcheck
+Name: "electronics\analog"; Description: "Analog circuits: The ngspice circuit simulator"; Types: everything; Flags: dontinheritcheck
+Name: "electronics\rf"; Description: "Radio and EMC: Filters, matching, antennas and limits"; Types: everything; Flags: dontinheritcheck
+Name: "electronics\mechanical"; Description: "3-D CAD and physics: SolidCraft: parts, assemblies, flow, heat and strength"; Types: everything; Flags: dontinheritcheck
+Name: "electronics\fan"; Description: "Fan design: Shapes quiet blowers and searches for better ones"; Types: everything; Flags: dontinheritcheck
+Name: "test"; Description: "Test and measure"; Types: full everything custom
+Name: "test\bench"; Description: "Measure real boards: The test bench, and the HackRF radio (pyontrust)"; Types: everything; Flags: dontinheritcheck
+Name: "test\hardware"; Description: "Real hardware in a run: Real sensors and motors beside the simulated ones"; Types: full everything custom
+Name: "test\computer"; Description: "This computer: Temperatures, load, disks, drivers and tests (System Monitor)"; Types: everything; Flags: dontinheritcheck
+Name: "simulation"; Description: "Simulation"; Types: full everything custom
+Name: "simulation\power"; Description: "Power use: Where, when and for what a machine needs power"; Types: full everything custom
+Name: "simulation\hall"; Description: "Production hall: When orders are ready, tool wear and bottlenecks"; Types: everything; Flags: dontinheritcheck
+Name: "simulation\drone"; Description: "Drones: Fly, race and build FPV drones"; Types: everything; Flags: dontinheritcheck
+Name: "simulation\discs"; Description: "Discs and floppies: Emulated disc writer and floppy drive"; Types: everything; Flags: dontinheritcheck
+; modules.py: end of components
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "Additional icons:"; Flags: unchecked
@@ -93,8 +109,9 @@ Name: "{group}\Uninstall Embeddyn"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\Embeddyn Lab"; Filename: "{app}\embeddyn.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
 
 [Run]
-; in a console that shows the progress and, if something fails, stays open on the error
-Filename: "{cmd}"; Parameters: "/c """"{app}\embeddyn.exe"" services install {code:ToolList}{code:ToolSource} || pause"""; WorkingDir: "{app}"; StatusMsg: "Downloading and installing the outside tools..."; Check: ToolsChosen; Flags: waituntilterminated
+; in a console that shows the progress and, if something fails, stays open on the error. Tools of modules that are not
+; ticked stay on the disk: the Lab's Modules window can remove them
+Filename: "{cmd}"; Parameters: "/c """"{app}\embeddyn.exe"" modules install lab{code:ModuleList} --only --keep-tools{code:ToolSource} || pause"""; WorkingDir: "{app}"; StatusMsg: "Downloading and installing the tools of the modules..."; Flags: waituntilterminated
 Filename: "{app}\embeddyn.exe"; Description: "Open the Embeddyn Lab now"; WorkingDir: "{userdocs}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
@@ -104,32 +121,36 @@ Filename: "{app}\embeddyn.exe"; Parameters: "services remove all"; RunOnceId: "R
 const
   EnvKey = 'Environment';
 
-// the services ticked on the components page, as `embeddyn services install` names them
-function ToolList(Param: string): string;
+// the modules ticked on the components page, as `embeddyn modules install` names them
+function ModuleList(Param: string): string;
 begin
   Result := '';
-  if WizardIsComponentSelected('tools\renode') then Result := Result + ' renode';
-  if WizardIsComponentSelected('tools\openocd') then Result := Result + ' openocd';
-  if WizardIsComponentSelected('tools\arm_gcc') then Result := Result + ' arm-gcc';
-  if WizardIsComponentSelected('tools\gdb_mcu') then Result := Result + ' gdb-mcu';
-  if WizardIsComponentSelected('tools\node') then Result := Result + ' node';
-  if WizardIsComponentSelected('tools\pin_configurator') then Result := Result + ' pin-configurator';
-  if WizardIsComponentSelected('tools\openhdl') then Result := Result + ' openhdl';
-  if WizardIsComponentSelected('tools\routecore') then Result := Result + ' routecore';
-  if WizardIsComponentSelected('tools\uidesigner') then Result := Result + ' uidesigner';
-  if WizardIsComponentSelected('tools\openocd_studio') then Result := Result + ' openocd-studio';
-  if WizardIsComponentSelected('tools\openfpgaloader') then Result := Result + ' openfpgaloader';
-  if WizardIsComponentSelected('tools\ngspice') then Result := Result + ' ngspice';
-  if WizardIsComponentSelected('tools\pyontrust') then Result := Result + ' pyontrust';
-  if WizardIsComponentSelected('tools\solidcraft') then Result := Result + ' solidcraft';
-  if WizardIsComponentSelected('tools\system_monitor') then Result := Result + ' system-monitor';
-  if WizardIsComponentSelected('tools\fpga_tools') then Result := Result + ' fpga-tools';
-  Result := Trim(Result);
-end;
-
-function ToolsChosen: Boolean;
-begin
-  Result := ToolList('') <> '';
+  // modules.py: ticked
+  if WizardIsComponentSelected('firmware\emulation') then Result := Result + ' emulation';
+  if WizardIsComponentSelected('firmware\compiler') then Result := Result + ' compiler';
+  if WizardIsComponentSelected('firmware\pins') then Result := Result + ' pins';
+  if WizardIsComponentSelected('firmware\states') then Result := Result + ' states';
+  if WizardIsComponentSelected('firmware\control') then Result := Result + ' control';
+  if WizardIsComponentSelected('firmware\leds') then Result := Result + ' leds';
+  if WizardIsComponentSelected('firmware\screens') then Result := Result + ' screens';
+  if WizardIsComponentSelected('firmware\debug') then Result := Result + ' debug';
+  if WizardIsComponentSelected('firmware\gdb') then Result := Result + ' gdb';
+  if WizardIsComponentSelected('fpga\fpga') then Result := Result + ' fpga';
+  if WizardIsComponentSelected('fpga\fpga_build') then Result := Result + ' fpga-build';
+  if WizardIsComponentSelected('fpga\fpga_loader') then Result := Result + ' fpga-loader';
+  if WizardIsComponentSelected('electronics\harness') then Result := Result + ' harness';
+  if WizardIsComponentSelected('electronics\analog') then Result := Result + ' analog';
+  if WizardIsComponentSelected('electronics\rf') then Result := Result + ' rf';
+  if WizardIsComponentSelected('electronics\mechanical') then Result := Result + ' mechanical';
+  if WizardIsComponentSelected('electronics\fan') then Result := Result + ' fan';
+  if WizardIsComponentSelected('test\bench') then Result := Result + ' bench';
+  if WizardIsComponentSelected('test\hardware') then Result := Result + ' hardware';
+  if WizardIsComponentSelected('test\computer') then Result := Result + ' computer';
+  if WizardIsComponentSelected('simulation\power') then Result := Result + ' power';
+  if WizardIsComponentSelected('simulation\hall') then Result := Result + ' hall';
+  if WizardIsComponentSelected('simulation\drone') then Result := Result + ' drone';
+  if WizardIsComponentSelected('simulation\discs') then Result := Result + ' discs';
+  // modules.py: end of ticked
 end;
 
 // an offline install: the archives in a "services" folder beside the setup program

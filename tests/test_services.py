@@ -164,18 +164,14 @@ def test_the_command_lists_installs_and_prints_the_environment(tmp_path, data):
 
 
 def test_the_installers_offer_the_catalog():
+    from embeddyn import modules
     iss = (ROOT / "packaging" / "standalone" / "windows" / "embeddyn.iss").read_text(encoding="utf-8")
-    offered = {s.name for s in services.CATALOG if "windows-x86_64" in s.platforms}
-    components = set(__import__("re").findall(r'^Name: "tools\\(\w+)"', iss, flags=__import__("re").M))
-    assert components == {n.replace("-", "_") for n in offered}
-    for name in offered:
-        assert f"Result := Result + ' {name}'" in iss               # ticked → named to `embeddyn services install`
-    for service in services.CATALOG:                                 # recommended ones are ticked in the full install
-        line = next(l for l in iss.splitlines() if l.startswith(f'Name: "tools\\{service.name.replace("-", "_")}"')) \
-            if service.name in offered else ""
-        assert ("Types: full" in line) == service.recommended or not line
+    ticked = set(__import__("re").findall(r"Result := Result \+ ' ([\w-]+)'", iss))         # ticked → named to `embeddyn modules install`
+    assert "modules install lab{code:ModuleList}" in iss and ticked <= set(modules.BY_ID)
+    reached = {n for name in ticked if modules.BY_ID[name].services for n in services.resolve(modules.BY_ID[name].services)}
+    assert {s.name for s in services.CATALOG if "windows-x86_64" in s.platforms} <= reached   # every tool for Windows can be had
     install_sh = (ROOT / "packaging" / "standalone" / "linux" / "install.sh").read_text(encoding="utf-8")
-    assert '"$target/embeddyn" services install' in install_sh and "services remove all" in install_sh
+    assert '"$target/embeddyn" modules install' in install_sh and "services remove all" in install_sh
     workflow = (ROOT / ".github" / "workflows" / "services.yml").read_text(encoding="utf-8")
     built = set(__import__("re").findall(r"name: ([a-z-]+)[,}]", workflow)) | {"node", "arm-gcc", "fpga-tools", "ngspice"}
     assert {s.name for s in services.CATALOG} <= built                # every service has a job that builds it

@@ -12,7 +12,7 @@ const KEY = 'embeddynLabHiddenWorkspaces';
 export const GROUPS = [
   ['project', 'Project', 'PROJ', 'Draw the system, run it, and describe the parts it is made of', ['design', 'catalog', 'builder']],
   ['firmware', 'Firmware', 'FW', 'What runs on the chip: pins and clocks, state machines, screens, lights, control loops', ['pins', 'states', 'uidesign', 'leds', 'control', 'firmware']],
-  ['run', 'Run and debug', 'RUN', 'Run the firmware emulated or on the board, and watch what it does', ['emulation', 'monitor', 'performance', 'power', 'realparts', 'hall', 'disc', 'floppy', 'probe', 'logs']],
+  ['run', 'Run and debug', 'RUN', 'Run the firmware emulated or on the board, and watch what it does', ['emulation', 'monitor', 'performance', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy', 'probe', 'logs']],
   ['fpga', 'FPGA', 'FPGA', 'Logic: design, simulate, build and program it', ['hdl', 'loader']],
   ['hardware', 'Electronics and mechanics', 'HW', 'Wiring, the enclosure and its physics, antennas and EMC', ['harness', 'mechanical', 'fan', 'rf']],
   ['test', 'Test and measure', 'TEST', 'The real board on the bench, the radio spectrum, and this computer', ['bench', 'sdr', 'computer']],
@@ -24,7 +24,7 @@ export const PRESETS = [
   ['Firmware', ['design', 'pins', 'states', 'control', 'emulation', 'monitor', 'performance', 'power', 'realparts', 'probe', 'firmware', 'logs']],
   ['FPGA', ['design', 'hdl', 'loader', 'emulation', 'monitor', 'logs']],
   ['Electronics', ['design', 'catalog', 'builder', 'pins', 'harness', 'power', 'rf', 'bench', 'sdr']],
-  ['Control and mechanics', ['design', 'control', 'mechanical', 'fan', 'emulation', 'monitor', 'power', 'realparts', 'hall', 'disc', 'floppy']],
+  ['Control and mechanics', ['design', 'control', 'mechanical', 'fan', 'emulation', 'monitor', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy']],
   ['HMI and lights', ['design', 'uidesign', 'leds', 'states', 'pins', 'emulation']],
   ['Test bench', ['design', 'realparts', 'bench', 'sdr', 'probe', 'loader', 'monitor', 'computer', 'logs']],
 ];
@@ -53,10 +53,19 @@ function hidden() {
 }
 function keep(set) { localStorage.setItem(KEY, JSON.stringify([...set])); applyHidden(); }
 
+// workspaces of modules that this computer does not have (modules.js); they are not in the bar, the window and the search
+let absent = new Set();
+export function setAbsent(names) {
+  absent = new Set((names || []).filter((ws) => !ALWAYS.includes(ws)));
+  if (absent.has(document.body.dataset.workspace) && !document.body.dataset.labDetached) showWorkspace('design');
+  applyHidden();
+  renderLauncher();
+}
+
 /** Every workspace: { ws, name, about, group, groupName, button }. */
 export function workspaceList() {
   const grouped = new Map(GROUPS.flatMap(([id, name, , , members]) => members.map((ws) => [ws, [id, name]])));
-  return [...bar.querySelectorAll('button[data-ws]')].map((button) => {
+  return [...bar.querySelectorAll('button[data-ws]')].filter((button) => !absent.has(button.dataset.ws)).map((button) => {
     const title = (button.title || button.dataset.ws).replace(/ \(Alt\+\d\)$/, '');
     const [name, ...rest] = title.split(':');
     const [group, groupName] = grouped.get(button.dataset.ws) || ['more', button.dataset.ws === 'settings' ? 'Lab' : 'More'];
@@ -66,7 +75,7 @@ export function workspaceList() {
 
 function applyHidden() {
   const off = hidden();
-  for (const button of bar.querySelectorAll('button[data-ws]')) button.classList.toggle('act-hidden', off.has(button.dataset.ws));
+  for (const button of bar.querySelectorAll('button[data-ws]')) button.classList.toggle('act-hidden', off.has(button.dataset.ws) || absent.has(button.dataset.ws));
   for (const caption of bar.querySelectorAll('.act-group')) {         // a caption with nothing below it says nothing
     let shown = false;
     for (let node = caption.nextElementSibling; node && node.matches('button[data-ws]'); node = node.nextElementSibling) {
@@ -74,7 +83,7 @@ function applyHidden() {
     }
     caption.classList.toggle('hidden', !shown);
   }
-  const count = off.size;
+  const count = [...off].filter((ws) => !absent.has(ws)).length;
   const all = document.getElementById('act-all');
   all.classList.toggle('act-some', count > 0);
   all.title = `All workspaces: every workspace by kind of work, and which are in this bar${count ? ` (${count} not shown)` : ''} (Ctrl+Shift+K)`;
@@ -87,14 +96,58 @@ function arrangeBar() {
   for (const [id, name, caption, about, members] of GROUPS) {
     const buttons = members.map(buttonOf).filter(Boolean);
     if (!buttons.length) continue;
-    order.push(h('span', { class: 'act-group', 'data-group': id, title: `${name}: ${about}`, 'aria-hidden': 'true' }, caption), ...buttons);
+    order.push(h('span', { class: 'act-group', 'data-group': id, title: `${name}: ${about}`, 'aria-hidden': 'true' }, h('span', { class: 'act-short' }, caption), h('span', { class: 'act-name' }, name)), ...buttons);
     buttons.forEach((button) => placed.add(button));
   }
   const rest = [...bar.querySelectorAll('button[data-ws]')].filter((button) => !placed.has(button) && button !== settings);
-  if (rest.length) order.push(h('span', { class: 'act-group', 'data-group': 'more', title: 'More', 'aria-hidden': 'true' }, 'MORE'), ...rest);
+  if (rest.length) order.push(h('span', { class: 'act-group', 'data-group': 'more', title: 'More', 'aria-hidden': 'true' }, h('span', { class: 'act-short' }, 'MORE'), h('span', { class: 'act-name' }, 'More')), ...rest);
   const all = h('button', { id: 'act-all', type: 'button', 'aria-haspopup': 'dialog', onclick: () => openLauncher() });
   all.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>';
-  bar.replaceChildren(...order, spacer, all, settings);
+  const names = h('button', { id: 'act-names', type: 'button', onclick: () => setBarWidth(barWidth() > NARROW ? NARROW : WIDE) });
+  names.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16"/><path d="M9 4v16"/><path d="M13 9l3 3-3 3"/></svg>';
+  bar.replaceChildren(names, ...order, spacer, all, settings);
+  for (const { button, name } of workspaceList()) button.append(h('span', { class: 'act-name' }, name));
+  all.append(h('span', { class: 'act-name' }, 'All workspaces'));
+  names.append(h('span', { class: 'act-name' }, 'Collapse'));
+  addBarEdge();
+  setBarWidth(Number(localStorage.getItem(WIDTH_KEY)) || NARROW, false);
+}
+
+// -- the bar with names: the button at its top, or its right edge, makes it wider ------------------------------------------
+const WIDTH_KEY = 'embeddynLabBarWidth', NARROW = 40, WIDE = 156;
+const barWidth = () => bar.getBoundingClientRect().width;
+
+function setBarWidth(px, save = true) {
+  // too narrow for a name: only the symbols
+  const width = px < 90 ? NARROW : Math.min(260, Math.round(px)), wide = width > NARROW;
+  document.body.style.setProperty('--act-w', `${width}px`);
+  document.body.classList.toggle('act-wide', wide);
+  const names = document.getElementById('act-names');
+  names.title = wide ? 'Show only the symbols' : 'Show the names of the workspaces';
+  names.setAttribute('aria-label', names.title);
+  names.setAttribute('aria-expanded', String(wide));
+  document.getElementById('act-edge')?.setAttribute('aria-valuenow', String(width));
+  if (save) { localStorage.setItem(WIDTH_KEY, String(width)); window.dispatchEvent(new Event('resize')); }
+}
+
+function addBarEdge() {
+  const edge = h('div', { id: 'act-edge', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': 'Width of the bar', 'aria-valuemin': NARROW, 'aria-valuemax': 260, title: 'Drag to resize. Double click: usual width' });
+  edge.onpointerdown = (event) => {
+    event.preventDefault();
+    edge.setPointerCapture(event.pointerId);
+    edge.classList.add('dragging');
+    edge.onpointermove = (move) => setBarWidth(move.clientX);
+    edge.onpointerup = edge.onpointercancel = () => { edge.onpointermove = null; edge.classList.remove('dragging'); };
+  };
+  edge.ondblclick = () => setBarWidth(NARROW);
+  edge.onkeydown = (event) => {
+    const by = { ArrowLeft: -10, ArrowRight: 10 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const now = barWidth();
+    setBarWidth(now === NARROW && by > 0 ? 90 : now + by);
+  };
+  bar.after(edge);
 }
 
 // -- the window of all workspaces ---------------------------------------------------------------------------------------
@@ -112,7 +165,7 @@ function card(item, off) {
   inBar.checked = !off.has(item.ws);
   inBar.onchange = () => { const set = hidden(); if (inBar.checked) set.delete(item.ws); else set.add(item.ws); keep(set); renderLauncher(); };
   const icon = h('span', { class: 'wl-icon', 'aria-hidden': 'true' });
-  icon.append(...[...item.button.children].map((child) => child.cloneNode(true)));
+  icon.append(...[...item.button.children].filter((child) => !child.matches('.act-name')).map((child) => child.cloneNode(true)));
   const open = h('button', { type: 'button', class: 'wl-open', 'data-ws': item.ws, onclick: () => { closeLauncher(); showWorkspace(item.ws); } },
     icon, h('span', { class: 'wl-text' }, h('b', {}, item.name), h('small', {}, item.about || item.name)));
   return h('div', { class: `wl-card${off.has(item.ws) ? ' wl-off' : ''}${document.body.dataset.workspace === item.ws ? ' wl-current' : ''}`, 'data-find': `${item.name} ${item.about} ${item.groupName}`.toLowerCase() },
@@ -150,7 +203,8 @@ export function openLauncher() {
       h('div', { class: 'wl-presets', role: 'group', 'aria-label': 'Workspaces in the bar, by kind of work' }),
       h('div', { class: 'wl-body' }),
       h('footer', { class: 'wl-foot' }, 'A workspace taken out of the bar stays in the Lab: it opens from here and from the search (Ctrl+K), with its project and its state. ',
-        h('button', { type: 'button', title: 'Add workspaces, parts and tools that others made', onclick: () => { closeLauncher(); document.dispatchEvent(new CustomEvent('plugins-open')); } }, 'Plugins…'))));
+        h('button', { type: 'button', title: 'Add workspaces, parts and tools that others made', onclick: () => { closeLauncher(); document.dispatchEvent(new CustomEvent('plugins-open')); } }, 'Plugins…'), ' ',
+        h('button', { type: 'button', title: 'Choose what of embeddyn this computer has: workspaces with their tools and packages', onclick: () => { closeLauncher(); document.dispatchEvent(new CustomEvent('open-modules')); } }, 'Modules…'))));
   launcher.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); closeLauncher(); }
     if (e.key === 'Enter' && e.target === filter) launcher.querySelector('.wl-open')?.click();

@@ -61,6 +61,7 @@ function collect() {
   };
   for (const panel of document.querySelectorAll('#workspaces > .workspace')) {
     const ws = panel.id.replace(/^ws-/, ''), where = names.get(ws) || ws;
+    if (!names.has(ws)) continue;                      // of a module this computer does not have
     for (const el of panel.querySelectorAll('button, [role="tab"], select, input:not([type="hidden"]):not([type="file"]), textarea, summary, label[title], a[title], h2, h3, .bd-group')) {
       if (el.closest('[data-lab-search="off"]')) continue;
       add(el, ws, where);
@@ -70,8 +71,9 @@ function collect() {
     if (el.closest('#help-picker') || el.id === 'btn-search') continue;
     add(el, '', el.closest('#statusbar') ? 'Status bar' : 'Toolbar');
   }
-  for (const [name, about, ws, more] of BENCH_TOOLS) found.push({ kind: 'tool', label: name, detail: about, where: names.get(ws) || ws, ws, more });
+  for (const [name, about, ws, more] of BENCH_TOOLS) if (names.has(ws)) found.push({ kind: 'tool', label: name, detail: about, where: names.get(ws) || ws, ws, more });
   found.push({ kind: 'action', label: 'All workspaces', detail: 'every workspace by kind of work; choose which are in the bar', where: 'Lab', run: openLauncher, more: 'categories groups hide show' });
+  found.push({ kind: 'action', label: 'Modules', detail: 'choose what of embeddyn this computer has: workspaces with their tools and packages', where: 'Lab', run: () => document.dispatchEvent(new CustomEvent('open-modules')), more: 'install remove components services download' });
   found.push({ kind: 'action', label: 'Documentation', detail: 'open the documentation in the Lab', where: 'Help', run: () => openHelp('index.md'), more: 'help manual docs' });
   return found;
 }

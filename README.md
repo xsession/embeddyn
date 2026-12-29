@@ -67,7 +67,8 @@ Every plot in the docs comes from a real run of `examples/mechatronics/`, and ev
 
 | Way | Command |
 |---|---|
-| this checkout, for your user: `embeddyn`, `embeddyn-lab`, a menu entry | `./install-linux.sh` / `.\install-windows.bat` |
+| this checkout, with only [the modules you tick](docs/getting-started/modules.md) | `./install.sh` (Linux, macOS) / `install.cmd` (Windows) |
+| the same without questions | `./install-linux.sh`, `./install-macos.sh` / `.\install-windows.bat` |
 | the desktop app from the latest release | `./install-linux.sh --release` / `.\install-windows.ps1 -Release` |
 | the desktop app (Electron) from this checkout | `./starter-electron.sh` (`--packager` builds its installers) |
 | the VS Code extension: the Lab in an editor tab | `bash build-vscode-extension.sh` / `.\build-vscode-extension.bat` |

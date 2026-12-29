@@ -1542,6 +1542,43 @@ def production_hall(
     typer.echo(json.dumps({k: v for k, v in answer.items() if k not in ("trace", "moves")}, indent=1) if as_json else "\n".join(study.lines(answer)))
 
 
+@mechatronics_app.command("drone")
+def fpv_drone(
+    track: str = typer.Argument("", help="A track to fly by the autopilot: its name, or a .json file (none: lists tracks and drones)."),
+    drone: str = typer.Option("", "--drone", help="The drone, by its name (default: the track's own)."),
+    laps: Optional[int] = typer.Option(None, "--laps", min=1, max=50, help="How many laps (default: the track's own)."),
+    pace: float = typer.Option(0.5, "--pace", min=0.2, max=1.0, help="How hard the autopilot pushes."),
+    as_json: bool = typer.Option(False, "--json", help="Everything."),
+) -> None:
+    """An FPV drone: its builds and tracks, and whether a track can be flown (the Lab's Drone workspace)."""
+    from . import drones
+    from .drones import parts, tracks, world
+    from .drones.flight import Flight
+    try:
+        if not track:
+            rows = {"tracks": [tracks.ready(k) for k in tracks.READY] + drones.own("tracks"), "drones": [parts.ready(k) for k in parts.READY] + drones.own("drones")}
+            if as_json:
+                typer.echo(json.dumps(rows, indent=1))
+                return
+            typer.echo("Tracks:\n" + "\n".join(f"  {t['id']:<10} {t['name']}: " + (t.get("problem") or f"{len(t['gates'])} gates") for t in rows["tracks"]))
+            typer.echo("Drones:")
+            for d in rows["drones"]:
+                about = {} if "problem" in d else parts.summary(d)
+                typer.echo(f"  {d['id']:<10} {d['name']}: " + (d.get("problem") or f"{about['mass']:.0f} g, thrust {about['ratio']:.1f} times its weight, {about['top_speed']:.0f} km/h"))
+            return
+        path = Path(track)
+        doc = world.checked(json.loads(path.read_text(encoding="utf-8"))) if path.suffix == ".json" and path.is_file() else drones.find("tracks", track)
+        flight = Flight(drones.find("drones", drone or doc["drone"]), doc, "race", laps=laps, auto=pace)
+        while not flight.over and not flight.crash and not flight.pilot.done and flight.clock < 600:
+            flight.advance(0.05, [0, 0, 0, 0])
+    except (LookupError, ValueError, OSError) as error:
+        raise typer.BadParameter(str(error)) from None
+    if not flight.over:
+        typer.echo(f"not flown to the end, on the way to gate {flight.next + 1} of lap {flight.lap + 1}: {flight.crash or 'it missed a gate'}", err=True)
+        raise typer.Exit(1)
+    typer.echo(json.dumps(flight.result, indent=1) if as_json else f"{doc['name']}, {flight.laps} laps: {flight.result['time']:.2f} s, best lap {flight.result['best']:.2f} s")
+
+
 @mechatronics_app.command("disc")
 def optical_disc(
     name: str = typer.Argument("", help="A disc (none: lists the discs and the kinds)."),

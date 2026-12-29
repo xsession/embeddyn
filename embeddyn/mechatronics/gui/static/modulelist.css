@@ -1,0 +1,20 @@
+/* The list of modules (modulelist.js), in the Lab and in the installer. The colours are the page's variables. */
+.ml-sets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.ml-sets button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #14171a; }
+.ml-groups { columns: 2 380px; column-gap: 24px; padding: 4px 12px 10px; }
+.ml-groups section { break-inside: avoid; padding-top: 1px; }
+.ml-groups h3 { margin: 12px 0 4px; font-size: 13px; color: var(--accent); }
+.ml-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 11em); align-items: start; gap: 9px; padding: 6px 4px; border-top: 1px solid var(--line-soft, var(--line)); cursor: pointer; }
+.ml-row:hover { background: var(--panel2); }
+.ml-row input { margin: 2px 0 0; }
+.ml-text { display: grid; gap: 1px; line-height: 1.35; }
+.ml-text span, .ml-row small { color: var(--muted); }
+.ml-row small { font-size: 11px; }
+.ml-state { text-align: right; overflow-wrap: anywhere; }
+.ml-row .ml-ready { color: var(--ok); }
+.ml-cannot { cursor: default; opacity: .6; }
+.ml-total { position: sticky; bottom: 0; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel); }
+.ml-tight { color: var(--warn); }
+.ml-log { margin: 0; padding: 10px 12px; min-height: 12em; max-height: 50vh; overflow: auto; font: 12px/1.45 var(--mono, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ml-wrong { margin: 0; padding: 8px 12px 8px 28px; color: var(--err); }
+@media (max-width: 560px) { .ml-row { grid-template-columns: auto minmax(0, 1fr); } .ml-state { grid-column: 2; text-align: left; } }

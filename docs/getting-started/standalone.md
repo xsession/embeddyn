@@ -38,8 +38,8 @@ program keeps them.
 tar xzf embeddyn-0.2.0-linux-x86_64.tar.gz
 cd embeddyn-0.2.0-linux-x86_64
 ./install.sh                      # ~/.local/opt/embeddyn, the `embeddyn` command in ~/.local/bin, a menu entry,
-                                  # then (it asks) the recommended tools: see External tools below
-./install.sh --tools all          # every tool; --tools none, or names: --tools renode,openocd,node
+                                  # then it asks which modules you want: see Choose what you install
+./install.sh --modules firmware   # these modules, without asking (all, recommended, small, harness,rf, …)
 ~/.local/opt/embeddyn/install.sh --uninstall
 ```
 
@@ -54,9 +54,9 @@ creates these Start menu entries:
 - **Embeddyn command prompt**;
 - **Uninstall Embeddyn**.
 
-The installer's **Select components** page lists the outside tools (see [External tools](#external-tools)). *Embeddyn
-and the recommended tools* ticks all but SolidCraft and the OSS CAD Suite; *Embeddyn only* installs none. The ticked
-tools are downloaded at the end, in a console window that shows the progress.
+The installer's **Select components** page lists the modules (see [Choose what you install](modules.md)). *Recommended
+modules* ticks the usual ones, *Only the Lab* none. The tools of the ticked modules are downloaded at the end, in a
+console window that shows the progress. You can change the choice later in the Lab.
 
 The installer has two more options:
 

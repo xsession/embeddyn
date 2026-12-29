@@ -27,6 +27,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | let a real board, sensor or motor take part in a run | [Hardware](hardware.md) | |
 | use a board or an instrument that is plugged into another computer | [Hardware at another computer](stations.md) | |
 | know when the orders of a whole production hall are ready, and how many tools they take | [Hall](hall.md) | |
+| learn to fly an FPV drone, race it, or try a flight controller on one | [Drone](drone.md) | |
 | burn a CD, DVD or Blu-ray, see its marks, or give a program an optical drive | [Disc](disc.md) | |
 | put files on a floppy, look at its tracks, or give a program or a virtual machine a floppy drive | [Floppy](floppy.md) | |
 | look inside a firmware image without its source | [Firmware RE](firmware.md) | Alt+4 |
@@ -59,7 +60,7 @@ The bar orders the tabs by the kind of work, with a small caption above each gro
 |---|---|
 | **PROJ** | [Design](design.md), [Catalog](catalog.md), [Builder](builder.md) |
 | **FW** | [Pins](pins.md), [States](states.md), [UI](uidesign.md), [LEDs](leds.md), [Control](control.md), [Firmware RE](firmware.md) |
-| **RUN** | [Emulation](emulation.md), [Monitor](monitor.md), [Performance](performance.md), [Power](power.md), [Hardware](hardware.md), [Hall](hall.md), [Disc](disc.md), [Floppy](floppy.md), [Debug probe](probe.md), [Logs](logs.md) |
+| **RUN** | [Emulation](emulation.md), [Monitor](monitor.md), [Performance](performance.md), [Power](power.md), [Hardware](hardware.md), [Hall](hall.md), [Drone](drone.md), [Disc](disc.md), [Floppy](floppy.md), [Debug probe](probe.md), [Logs](logs.md) |
 | **FPGA** | [HDL](hdl.md), [FPGA loader](loader.md) |
 | **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [RF / EMC](rf.md) |
 | **TEST** | [Bench](bench.md), [SDR](sdr.md), [Computer](computer.md) |
@@ -77,6 +78,8 @@ test bench and the place where a file of an oscilloscope is read:
 
 | I want to… | Do this |
 |---|---|
+| see the names of the tabs in the bar | the button at the top of the bar, or drag its right edge. The bars of Pins, HDL, Harness, Debug probe, FPGA loader, Bench and Computer work the same way |
+| have only the tabs (and tools) of what I do | **Modules…** in the window of all workspaces, see [Choose what you install](../getting-started/modules.md) |
 | see every tab with what it is for | the grid button at the foot of the bar, or ++ctrl+shift+k++ |
 | have only the tabs of today's work in the bar | in that window, choose a kind of work (**Firmware**, **FPGA**, **Electronics**, …) or untick **in bar** on single tabs. A tab taken out is still there: it opens from that window and from the search |
 | find a function without knowing its tab | **Search** in the toolbar, or ++ctrl+k++. It looks at the buttons, tabs and fields of every workspace by their names and explanations, at the pages of the test bench, and at the documentation. Choosing a function opens its tab and marks it; it is not pressed for you |

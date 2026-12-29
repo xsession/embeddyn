@@ -1,0 +1,998 @@
+name: Drone with its flight controller
+step_seconds: 0.001
+duration_seconds: 8.0
+metadata:
+  description: 'A 5 inch drone flown by firmware on an emulated STM32F405: it reads the sticks as CRSF frames from a radio receiver and its turning from an MPU-6050,
+    and sets four motors. A hand on the sticks holds the place that the sliders ask for. Build the firmware first: make -C examples/mechatronics/drone/firmware/flight-f405'
+  gui:
+    layout:
+      height:
+      - 40
+      - 40
+      ahead:
+      - 40
+      - 150
+      side:
+      - 40
+      - 260
+      land:
+      - 40
+      - 370
+      lost:
+      - 40
+      - 480
+      hand:
+      - 300
+      - 80
+      radio:
+      - 560
+      - 80
+      fc:
+      - 820
+      - 80
+      drone:
+      - 1140
+      - 80
+      console:
+      - 820
+      - 560
+      flight:
+      - 1460
+      - 80
+      motors:
+      - 1460
+      - 380
+      body:
+      - 1460
+      - 640
+    nodes:
+    - id: height
+      kind: source
+      part: slider
+      label: height
+      icon: slider
+      settings:
+        minimum: 0.3
+        maximum: 8.0
+        value: 1.5
+        unit: m
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: m
+      channels:
+        value: height.value
+    - id: ahead
+      kind: source
+      part: slider
+      label: ahead
+      icon: slider
+      settings:
+        minimum: -8.0
+        maximum: 8.0
+        value: 0.0
+        unit: m
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: m
+      channels:
+        value: ahead.value
+    - id: side
+      kind: source
+      part: slider
+      label: to the right
+      icon: slider
+      settings:
+        minimum: -8.0
+        maximum: 8.0
+        value: 0.0
+        unit: m
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: m
+      channels:
+        value: side.value
+    - id: land
+      kind: source
+      part: slider
+      label: land
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 0.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: land.value
+    - id: lost
+      kind: source
+      part: slider
+      label: radio lost
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 0.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: lost.value
+    - id: console
+      kind: instrument
+      part: serial_monitor
+      label: flight controller says
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: fc.console
+    - id: flight
+      kind: instrument
+      part: oscilloscope
+      label: flight
+      icon: scope
+      settings:
+        timebase: all
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: drone.y
+        B: drone.roll
+        C: fc.roll
+        D: drone.battery
+    - id: motors
+      kind: instrument
+      part: oscilloscope
+      label: motors
+      icon: scope
+      settings:
+        timebase: all
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: fc.motor1
+        B: fc.motor2
+        C: fc.motor3
+        D: fc.motor4
+    - id: body
+      kind: scene
+      part: scene_model
+      label: drone
+      icon: model
+      settings:
+        model:
+          params: []
+          solids:
+          - id: plate
+            shape: box
+            size:
+            - 140.0
+            - 4.0
+            - 40.0
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#23272e'
+            fixed: true
+            rides: roll
+          - id: stack
+            shape: box
+            size:
+            - 60.0
+            - 24.0
+            - 34.0
+            at:
+            - 0.0
+            - 14.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#3a4049'
+            fixed: true
+            rides: roll
+          - id: pack
+            shape: box
+            size:
+            - 74.0
+            - 37.0
+            - 38.0
+            at:
+            - 0.0
+            - 46.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#2f6fdf'
+            fixed: true
+            rides: roll
+          - id: camera
+            shape: box
+            size:
+            - 16.0
+            - 18.0
+            - 18.0
+            at:
+            - 66.0
+            - 14.0
+            - 0.0
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: roll
+          - id: arm_a
+            shape: box
+            size:
+            - 224.0
+            - 6.0
+            - 12.0
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            turn:
+            - 0.0
+            - 45.0
+            - 0.0
+            color: '#23272e'
+            fixed: true
+            rides: roll
+          - id: arm_b
+            shape: box
+            size:
+            - 224.0
+            - 6.0
+            - 12.0
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            turn:
+            - 0.0
+            - -45.0
+            - 0.0
+            color: '#23272e'
+            fixed: true
+            rides: roll
+          - id: motor_1
+            shape: cylinder
+            size:
+            - 28.0
+            - 18.0
+            - 28.0
+            at:
+            - -79.2
+            - 12.0
+            - 79.2
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8b949f'
+            fixed: true
+            rides: roll
+          - id: prop_1
+            shape: cylinder
+            size:
+            - 127.0
+            - 2.0
+            - 127.0
+            at:
+            - -79.2
+            - 24.0
+            - 79.2
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#6c7683'
+            fixed: true
+            rides: roll
+          - id: motor_2
+            shape: cylinder
+            size:
+            - 28.0
+            - 18.0
+            - 28.0
+            at:
+            - 79.2
+            - 12.0
+            - 79.2
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8b949f'
+            fixed: true
+            rides: roll
+          - id: prop_2
+            shape: cylinder
+            size:
+            - 127.0
+            - 2.0
+            - 127.0
+            at:
+            - 79.2
+            - 24.0
+            - 79.2
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#e0453a'
+            fixed: true
+            rides: roll
+          - id: motor_3
+            shape: cylinder
+            size:
+            - 28.0
+            - 18.0
+            - 28.0
+            at:
+            - -79.2
+            - 12.0
+            - -79.2
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8b949f'
+            fixed: true
+            rides: roll
+          - id: prop_3
+            shape: cylinder
+            size:
+            - 127.0
+            - 2.0
+            - 127.0
+            at:
+            - -79.2
+            - 24.0
+            - -79.2
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#6c7683'
+            fixed: true
+            rides: roll
+          - id: motor_4
+            shape: cylinder
+            size:
+            - 28.0
+            - 18.0
+            - 28.0
+            at:
+            - 79.2
+            - 12.0
+            - -79.2
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#8b949f'
+            fixed: true
+            rides: roll
+          - id: prop_4
+            shape: cylinder
+            size:
+            - 127.0
+            - 2.0
+            - 127.0
+            at:
+            - 79.2
+            - 24.0
+            - -79.2
+            turn:
+            - 0.0
+            - 0.0
+            - 0.0
+            color: '#e0453a'
+            fixed: true
+            rides: roll
+          rules: []
+          joints:
+          - id: x
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: y
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: x
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: z
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: y
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: yaw
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: z
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: pitch
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: yaw
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: roll
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: pitch
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+      ports:
+      - name: x
+        direction: in
+        unit: mm
+      - name: y
+        direction: in
+        unit: mm
+      - name: z
+        direction: in
+        unit: mm
+      - name: yaw
+        direction: in
+        unit: deg
+      - name: pitch
+        direction: in
+        unit: deg
+      - name: roll
+        direction: in
+        unit: deg
+      channels:
+        x: drone.x
+        y: drone.y
+        z: drone.z
+        yaw: drone.yaw
+        pitch: drone.pitch
+        roll: drone.roll
+instances:
+  drone:
+    domain: mechanical
+    model: embeddyn.mechatronics.drones.plant:Quadcopter
+    options:
+      backend: python
+      max_step: 0.001
+      parameters:
+        drone: trainer
+        track: field
+        gusts: 0.5
+      inputs:
+        motor1: fc.motor1
+        motor2: fc.motor2
+        motor3: fc.motor3
+        motor4: fc.motor4
+      outputs:
+        gyro_x: drone.gyro_x
+        gyro_y: drone.gyro_y
+        gyro_z: drone.gyro_z
+        accel_x: drone.accel_x
+        accel_y: drone.accel_y
+        accel_z: drone.accel_z
+        battery: drone.battery
+        current: drone.current
+        x: drone.x
+        y: drone.y
+        z: drone.z
+        roll: drone.roll
+        pitch: drone.pitch
+        yaw: drone.yaw
+        speed: drone.speed
+        rpm1: drone.rpm1
+        rpm2: drone.rpm2
+        rpm3: drone.rpm3
+        rpm4: drone.rpm4
+        hit: drone.hit
+        gates: drone.gates
+        power: drone.power
+  fc:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: fc
+      port: auto
+      script: renode/flight-f405.resc
+      firmware: firmware/flight-f405.elf
+      variables:
+        quantum: '0.0001'
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: fc.console
+      serial:
+      - port: usart1
+        publish: telemetry
+        subscribe: radio
+        name: fc
+        baud: 420000
+      inline_bindings:
+      - signal: fc.motor1
+        property: register_ratio
+        direction: output
+        object: sysbus
+        address: 1073742900
+        denominator_address: 1073742892
+        denominator_offset: 1
+        label: PC6 PWM (TIM3)
+      - signal: fc.motor2
+        property: register_ratio
+        direction: output
+        object: sysbus
+        address: 1073742904
+        denominator_address: 1073742892
+        denominator_offset: 1
+        label: PC7 PWM (TIM3)
+      - signal: fc.motor3
+        property: register_ratio
+        direction: output
+        object: sysbus
+        address: 1073742908
+        denominator_address: 1073742892
+        denominator_offset: 1
+        label: PC8 PWM (TIM3)
+      - signal: fc.motor4
+        property: register_ratio
+        direction: output
+        object: sysbus
+        address: 1073742912
+        denominator_address: 1073742892
+        denominator_offset: 1
+        label: PC9 PWM (TIM3)
+      - signal: fc.armed
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870916
+        label: armed (tell+4)
+        interval: 0.01
+        width: 4
+      - signal: fc.state
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870920
+        label: state (tell+8)
+        interval: 0.01
+        width: 4
+      - signal: fc.frames
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870928
+        label: frames (tell+16)
+        interval: 0.01
+        width: 4
+      - signal: fc.roll
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870940
+        label: roll (tell+28)
+        interval: 0.01
+        float32: true
+        unit: deg
+      - signal: fc.pitch
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870944
+        label: pitch (tell+32)
+        interval: 0.01
+        float32: true
+        unit: deg
+      - signal: drone.accel_x
+        label: imu acceleration x
+        unit: g
+        of: imu
+        object: sysbus
+        property: sysbus
+        direction: input
+        address: 4042260480
+        float32: true
+      - signal: drone.accel_y
+        label: imu acceleration y
+        unit: g
+        of: imu
+        object: sysbus
+        property: sysbus
+        direction: input
+        address: 4042260484
+        float32: true
+      - signal: drone.accel_z
+        label: imu acceleration z
+        unit: g
+        of: imu
+        object: sysbus
+        property: sysbus
+        direction: input
+        address: 4042260488
+        float32: true
+      - signal: drone.gyro_x
+        label: imu angular rate x
+        unit: deg/s
+        of: imu
+        object: sysbus
+        property: sysbus
+        direction: input
+        address: 4042260492
+        float32: true
+      - signal: drone.gyro_y
+        label: imu angular rate y
+        unit: deg/s
+        of: imu
+        object: sysbus
+        property: sysbus
+        direction: input
+        address: 4042260496
+        float32: true
+      - signal: drone.gyro_z
+        label: imu angular rate z
+        unit: deg/s
+        of: imu
+        object: sysbus
+        property: sysbus
+        direction: input
+        address: 4042260500
+        float32: true
+      - signal: fc.imu_temperature
+        label: imu temperature
+        unit: degC
+        of: imu
+        object: sysbus
+        property: sysbus
+        direction: input
+        address: 4042260504
+        float32: true
+      attached:
+      - kind: chip
+        name: imu
+        chip: MPU6050
+        bus: i2c1
+        address: '0x68'
+  radio:
+    domain: environment
+    model: embeddyn.mechatronics.drones.plant:Radio
+    options:
+      backend: python
+      max_step: 0.001
+      parameters:
+        rate: 100.0
+      inputs:
+        roll: hand.roll
+        pitch: hand.pitch
+        yaw: hand.turn
+        throttle: hand.throttle
+        arm: hand.arm
+        angle: hand.angle
+        lost: lost.value
+      outputs:
+        frames: radio.frames
+      events:
+        rx: radio
+  hand:
+    domain: environment
+    model: embeddyn.mechatronics.drones.plant:Hand
+    options:
+      backend: python
+      max_step: 0.001
+      parameters:
+        hover: 0.16
+      inputs:
+        ahead: ahead.value
+        side: side.value
+        height: height.value
+        land: land.value
+        x: drone.x
+        y: drone.y
+        z: drone.z
+        yaw: drone.yaw
+      outputs:
+        roll: hand.roll
+        pitch: hand.pitch
+        turn: hand.turn
+        throttle: hand.throttle
+        arm: hand.arm
+        angle: hand.angle
+signals:
+  fc.imu_temperature:
+    domain: environment
+    unit: degC
+    initial: 25.0
+  drone.gyro_x:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  drone.gyro_y:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  drone.gyro_z:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  drone.accel_x:
+    domain: mechanical
+    unit: g
+    initial: 0.0
+  drone.accel_y:
+    domain: mechanical
+    unit: g
+    initial: 0.0
+  drone.accel_z:
+    domain: mechanical
+    unit: g
+    initial: 1.0
+  drone.battery:
+    domain: mechanical
+    unit: V
+    initial: 25.2
+  drone.current:
+    domain: mechanical
+    unit: A
+    initial: 0.0
+  drone.x:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  drone.y:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  drone.z:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  drone.roll:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  drone.pitch:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  drone.yaw:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  drone.speed:
+    domain: mechanical
+    unit: m/s
+    initial: 0.0
+  drone.rpm1:
+    domain: mechanical
+    unit: rpm
+    initial: 0.0
+  drone.rpm2:
+    domain: mechanical
+    unit: rpm
+    initial: 0.0
+  drone.rpm3:
+    domain: mechanical
+    unit: rpm
+    initial: 0.0
+  drone.rpm4:
+    domain: mechanical
+    unit: rpm
+    initial: 0.0
+  drone.hit:
+    domain: mechanical
+    unit: m/s
+    initial: 0.0
+  drone.gates:
+    domain: mechanical
+    unit: '1'
+    initial: 0.0
+  drone.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  hand.roll:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  hand.pitch:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  hand.turn:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  hand.throttle:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  hand.arm:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  hand.angle:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  radio.frames:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  fc.motor1:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fc.motor2:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fc.motor3:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fc.motor4:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fc.armed:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fc.state:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fc.frames:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  fc.roll:
+    domain: firmware
+    unit: deg
+    initial: 0.0
+  fc.pitch:
+    domain: firmware
+    unit: deg
+    initial: 0.0
+  radio:
+    domain: environment
+    kind: event
+  telemetry:
+    domain: environment
+    kind: event
+  fc.console:
+    domain: firmware
+    kind: event
+  height.value:
+    domain: environment
+    unit: m
+    initial: 1.5
+  ahead.value:
+    domain: environment
+    unit: m
+    initial: 0.0
+  side.value:
+    domain: environment
+    unit: m
+    initial: 0.0
+  land.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  lost.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+metrics:
+  height:
+    type: stats
+    signal: drone.y
+    start: 5.0
+    end: 8.0
+  tilt:
+    type: stats
+    signal: drone.roll
+    start: 5.0
+    end: 8.0

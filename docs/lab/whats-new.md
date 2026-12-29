@@ -4,6 +4,8 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 
 | New | In one line | Where |
 |---|---|---|
+| **Modules** | install only what you want to do; the Lab shows only those tabs | [Choose what you install](../getting-started/modules.md) |
+| **Names in the left bar** | the button at its top shows the names beside the symbols, in the Lab and its tools | [Finding your way](index.md#finding-your-way) |
 | **Plugins** | add parts, simulators, workspaces, checks, AI tools and commands without changing embeddyn | [Plugins](../guides/plugins.md) |
 | **Machines** | a walking robot cat, a 3-D printer and a laser cutter, on video | [Machines](../machines/index.md) |
 | **A bad spool** | print with filament that is damp, full of bubbles, too thick or stuck, and see whether Klipper notices | [The 3-D printer](../machines/printer/index.md#print-with-a-bad-spool) |
@@ -35,6 +37,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Hardware** tab | real boards, chips, serial ports and CAN adapters beside the emulated and simulated ones | [Real hardware](hardware.md) |
 | **Hardware at another computer** | boards, debug probes, CAN adapters and instruments of a computer in your VPN, used as if they were here | [At another computer](stations.md) |
 | **Hall** tab | a whole production hall over weeks: when the orders are ready, the tools they take, what holds them up | [Production hall](hall.md) |
+| **Drone** tab | a flying school, races, freestyle, track builder and workshop for FPV drones; by gamepad, radio or keys, by your firmware or a learning program | [Drone](drone.md) |
 | **Fan** tab | shape blades and chamber of a blower, simulate the noise, let a search find a quieter one | [Quieter fan](fan.md) |
 | **Performance** tab | which code runs, how often, and when | [Performance](performance.md) |
 | **AI assistant** | explains, wires and runs the open project, with a model on this computer | [AI assistant](assistant.md) |

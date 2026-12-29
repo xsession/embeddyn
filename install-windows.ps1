@@ -2,6 +2,8 @@
 embeddyn installer for Windows (per user, no administrator rights).
 
   .\install-windows.ps1                     install this checkout: `embeddyn`, `embeddyn-lab` and a Start menu entry
+  .\install-windows.ps1 -Modules LIST       the same with only these modules and their tools ('firmware', 'harness,rf'; the
+                                            list: py installer.py --list; to choose in a page: install.cmd)
   .\install-windows.ps1 -Desktop            build the desktop app (Electron) here and run its installer
   .\install-windows.ps1 -Release [vX.Y.Z]   download the desktop app's installer from a GitHub release (latest if no tag)
   .\install-windows.ps1 -File <setup.exe>   run a desktop installer you already have
@@ -17,6 +19,7 @@ param(
   [switch]$Release,
   [string]$Tag = '',
   [string]$File = '',
+  [string[]]$Modules = @(),
   [switch]$Service,
   [switch]$Uninstall
 )
@@ -89,7 +92,14 @@ foreach ($candidate in @(@('py', '-3'), @('python'))) {
   if ($LASTEXITCODE -eq 0) { $python = $candidate; break }
 }
 if (-not $python) { throw 'Python 3.10+ is required: winget install Python.Python.3.12 (or python.org), then run again' }
-if ((Test-Path .git) -and -not (Test-Path externals\pin_configurator\run.py)) { git submodule update --init externals/pin_configurator }
+if ($Modules -and ($Desktop -or $Release -or $File)) { throw '-Modules is for installing this checkout. The desktop app asks for the modules when it is first opened' }
+$chosen = $Modules -join ','
+$extras = 'studio,pins,boards'
+if ($chosen) {
+  $argv = @($python | Select-Object -Skip 1) + @('-m', 'embeddyn.modules', $chosen)
+  $extras = & $python[0] @argv
+  if ($LASTEXITCODE -ne 0) { throw 'these modules cannot be installed (see above)' }
+} elseif ((Test-Path .git) -and -not (Test-Path externals\pin_configurator\run.py)) { git submodule update --init externals/pin_configurator }
 
 Step "Creating $venv"
 New-Item -ItemType Directory -Force -Path $appHome, $binDir | Out-Null
@@ -100,7 +110,7 @@ if (-not (Test-Path $venvPython)) {
   if ($LASTEXITCODE -ne 0) { throw 'creating the virtual environment failed' }
 }
 & $venvPython -m pip install --upgrade pip | Out-Null
-Step 'Installing this checkout (studio + pins + boards)'
+Step "Installing this checkout ($($extras -replace ',', ' + '))"
 # The build reads git metadata (setuptools-scm, which drops GIT_* variables): trust this checkout for that step even
 # when its folder belongs to another user. Git also reads $XDG_CONFIG_HOME/git/config as global configuration.
 $buildConfig = Join-Path $env:TEMP ("embeddyn-build-" + [guid]::NewGuid())
@@ -108,7 +118,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $buildConfig 'git') | Out-N
 Set-Content -Path (Join-Path $buildConfig 'git\config') -Value "[safe]`n`tdirectory = $($PSScriptRoot -replace '\\', '/')" -Encoding ascii
 $previous = $env:XDG_CONFIG_HOME
 $env:XDG_CONFIG_HOME = $buildConfig
-& $venvPython -m pip install -e "$PSScriptRoot[studio,pins,boards]"
+& $venvPython -m pip install -e "$PSScriptRoot[$extras]"
 $env:XDG_CONFIG_HOME = $previous
 Remove-Item -Recurse -Force $buildConfig
 if ($LASTEXITCODE -ne 0) { throw 'pip install failed' }
@@ -127,6 +137,13 @@ $link.IconLocation = (Join-Path $PSScriptRoot 'packaging\icons\embeddyn.ico')
 $link.Description = 'Mechatronic co-simulation and embedded emulation lab (opens in the browser)'
 $link.Save()
 
+$incomplete = $false
+if ($chosen) {
+  Step 'Getting the tools of the modules'
+  & $venvPython -m embeddyn modules install $chosen --only
+  $incomplete = $LASTEXITCODE -ne 0
+}
+
 if ($Service) {
   $env:EMBEDDYN_PYTHON = $venvPython
   & (Join-Path $PSScriptRoot 'installers\server\install-windows-service.ps1')
@@ -134,3 +151,7 @@ if ($Service) {
 $version = & $venvPython -c "from importlib.metadata import version; print(version('embeddyn'))"
 Write-Host "`nembeddyn $version installed for $($env:USERNAME): $venv (editable: $PSScriptRoot)"
 Write-Host 'Start the Lab: embeddyn-lab (new terminal), or Start menu > Embeddyn Lab.   CLI: embeddyn --help'
+if ($incomplete) {
+  Write-Host "Some tools could not be installed (see above). Try again in the Lab under Modules, or: embeddyn modules install $chosen"
+  exit 1
+}

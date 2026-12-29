@@ -21,6 +21,7 @@ from embeddyn.library.cli import library_app
 from embeddyn.local.cli import studio_app
 from embeddyn.mechatronics.cli import gui_command, mechatronics_app
 from embeddyn.mechatronics.stations.cli import station_app
+from embeddyn.modules_cli import modules_app
 from embeddyn.plugins_cli import plugin_app
 from embeddyn.rf.cli import rf_app
 from embeddyn.services import apply_env as _services_env
@@ -37,6 +38,7 @@ app.add_typer(mechatronics_app)
 app.add_typer(station_app)
 app.add_typer(rf_app)
 app.add_typer(services_app)
+app.add_typer(modules_app)
 app.add_typer(plugin_app)
 
 # The original Embeddyn commands depend on Git-pinned Pipeline Manager, dts2repl and

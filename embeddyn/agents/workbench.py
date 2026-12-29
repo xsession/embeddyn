@@ -1056,6 +1056,28 @@ class Workbench:
         path = Path(name) if name.endswith((".yaml", ".yml")) else halls.path_of(name)
         return {"estimate": study.lines(study.study(halls.read(path), path.parent))}
 
+    @tool("FPV drones and their tracks. Nothing given: the lists. `build` (a drone's document, or its name): weight, thrust, speed, flight time. `track` (its document, or its name): the autopilot flies it "
+          "and says its time or where it failed. The lists show what a document looks like; `save` keeps a document that was given.",
+          {"build": {"type": ["object", "string"]}, "track": {"type": ["object", "string"]}, "save": {"type": "boolean"}})
+    def drone(self, build: Any = None, track: Any = None, save: bool = False) -> dict[str, Any]:
+        from ..mechatronics.gui import drone as lab
+        if not build and not track:
+            found = lab.do({"do": "list"})
+            return {"tracks": [{k: t.get(k) for k in ("id", "name", "text", "place", "problem")} | {"gates": len(t.get("gates", []))} for t in found["tracks"]], "drones": found["drones"],
+                    "parts": {k: list(v) for k, v in found["parts"].items()}, "example_track": next(t for t in found["tracks"] if t["id"] == "oval")}
+        out: dict[str, Any] = {}
+        if build:
+            doc = lab._build(build)
+            out["build"] = lab.do({"do": "build", "drone": doc})["about"]
+            if save and isinstance(build, dict):
+                out["saved_drone"] = lab.do({"do": "save", "drone": doc})["saved"]["id"]
+        if track:
+            doc = lab._track(track)
+            out["flown"] = {k: v for k, v in lab.do({"do": "prove", "track": doc, "drone": build}).items() if k != "way"}
+            if save and isinstance(track, dict):
+                out["saved_track"] = lab.do({"do": "save", "track": doc})["saved"]["id"]
+        return out
+
     @tool("CDs, DVDs and Blu-rays in an emulated writer. Without a name: the discs and the kinds. `new`: take a new disc of a kind. `burn`: files or folders to write, at `speed`. "
           "`check`: how well it is written, from the inside to the rim, and what reading could not correct. `files`: what is on it.",
           {"name": _s("a disc"), "new": _s("a kind, for example cd-r"), "burn": {"type": "array", "items": {"type": "string"}}, "speed": {"type": "number"}, "check": {"type": "boolean"}, "files": {"type": "boolean"}})

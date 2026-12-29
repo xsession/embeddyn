@@ -224,7 +224,9 @@ class LabState:
                 return
             self._services_started = True
         from .programmers import TOOLS
-        services = {**self.workspace_services(port), **{key: self.programmer(key, port) for key in TOOLS}}
+        from ... import modules
+        services = {name: tool for name, tool in {**self.workspace_services(port), **{key: self.programmer(key, port) for key in TOOLS}}.items()
+                    if modules.starts(name)}             # not those of modules nobody chose
 
         def launch(name: str, service: Any) -> None:
             try:
@@ -254,7 +256,8 @@ class LabState:
             except Exception as error:                 # noqa: BLE001
                 self._service_note(f"mechanical: not set up: {type(error).__name__}: {error}")
 
-        threading.Thread(target=build_cad, name="mechanical-setup", daemon=True).start()
+        if modules.starts("mechanical"):
+            threading.Thread(target=build_cad, name="mechanical-setup", daemon=True).start()
 
     def latest_session(self) -> RunSession | None:
         runs = [s for s in list(self.sessions.values()) if isinstance(s, RunSession)]
@@ -652,6 +655,9 @@ def make_handler(state: LabState):
                 if url.path == "/api/plugins":
                     from ... import plugins
                     return self._json({"plugins": plugins.listing()})
+                if url.path == "/api/modules":              # what of embeddyn this computer has (embeddyn/modules.py)
+                    from ... import modules
+                    return self._json({**modules.status(), "absent": modules.absent_workspaces()})
                 if url.path.startswith("/api/plugin/"):
                     return self._plugin_answer("GET", url.path.removeprefix("/api/plugin/"), query)
                 if url.path.startswith("/plugin/"):
@@ -1430,6 +1436,16 @@ def make_handler(state: LabState):
         def _post_libraries(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import boards
             return {**boards.library_change(body), "parts": part_library(), "designs": _designs()}
+
+        def _post_modules(self, body: dict[str, Any]) -> dict[str, Any]:
+            """{modules: [names], remove: take away the downloaded tools of the others}. The work goes on in the background."""
+            from ... import modules
+            names = body.get("modules")
+            if not isinstance(names, list):
+                raise ValueError("modules: a list of names is needed")
+            ids = modules.resolve(str(n) for n in names)
+            modules.work.start(lambda note: modules.apply(ids, note, remove=bool(body.get("remove"))))
+            return {**modules.status(), "absent": modules.absent_workspaces()}
 
         def _post_plugins(self, body: dict[str, Any]) -> dict[str, Any]:
             """{do: add | clone | new | on | off | install | remove | update | reload | settings, plugin, path, url, name, values}"""
@@ -2331,6 +2347,10 @@ def make_handler(state: LabState):
         def _post_fan(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import fan                               # quieter blowers: shapes, runs and search (mechatronics/fans/)
             return fan.do(body)
+
+        def _post_drone(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import drone                             # an FPV drone and its training ground (mechatronics/drones/)
+            return drone.do(body)
 
         def _post_disc(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import discs                             # discs and their writer (mechatronics/discs/)

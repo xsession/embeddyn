@@ -3,6 +3,8 @@
 #
 #   ./install-linux.sh                    install this checkout for your user (no sudo): `embeddyn`, `embeddyn-lab`
 #                                         and a menu entry that opens the Lab
+#   ./install-linux.sh --modules LIST     the same with only these modules and their tools (firmware, harness,rf, ...; the
+#                                         list: python3 installer.py --list; to choose in a page: ./install.sh)
 #   ./install-linux.sh --desktop          build the desktop app (Electron) here and install it as a package
 #   ./install-linux.sh --release [vX.Y.Z] download the desktop app from a GitHub release (latest if no tag)
 #   ./install-linux.sh --file <package>   install a .deb, .rpm or .AppImage you already have
@@ -32,8 +34,11 @@ file=""
 mode="auto"         # auto | user
 service=0
 uninstall=0
+modules=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --modules) modules="${2:?--modules needs a list}"; shift 2 ;;
+    --modules=*) modules="${1#--modules=}"; shift ;;
     --desktop) source="desktop"; shift ;;
     --release) source="release"; if [ "${2:-}" ] && [ "${2#-}" = "$2" ]; then tag="$2"; shift; fi; shift ;;
     --file) source="file"; file="${2:?--file needs a path}"; shift 2 ;;
@@ -49,6 +54,10 @@ step() { printf '\n== %s ==\n' "$1"; }
 have() { command -v "$1" >/dev/null 2>&1; }
 die() { echo "error: $*" >&2; exit 1; }
 sudo_cmd() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi; }
+
+if [ -n "$modules" ] && [ "$source" != checkout ]; then
+  die "--modules is for installing this checkout. The desktop app asks for the modules when it is first opened"
+fi
 
 case "$(uname -m)" in
   x86_64|amd64) deb_arch=amd64; rpm_arch=x86_64; app_arch=x86_64 ;;
@@ -117,14 +126,17 @@ if [ "$source" = "checkout" ]; then
     if have "$candidate" && "$candidate" -c 'import sys, venv; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then python="$candidate"; break; fi
   done
   [ -n "$python" ] || die "Python 3.10+ with venv is required (Debian/Ubuntu: sudo apt install python3 python3-venv)"
-  if [ -d .git ] || [ -f .git ]; then
+  extras="studio,pins,boards"
+  if [ -n "$modules" ]; then
+    extras="$("$python" -m embeddyn.modules "$modules")" || exit 2
+  elif [ -d .git ] || [ -f .git ]; then
     [ -f externals/pin_configurator/run.py ] || git submodule update --init externals/pin_configurator || true
   fi
   step "Creating $venv ($("$python" --version))"
   mkdir -p "$app_home" "$bin_dir"
   [ -x "$venv/bin/python" ] || "$python" -m venv "$venv"
   "$venv/bin/python" -m pip install --upgrade pip >/dev/null
-  step "Installing this checkout (studio + pins + boards)"
+  step "Installing this checkout (${extras//,/ + })"
   # The build reads git metadata (setuptools-scm, which drops GIT_* variables): trust this checkout for that step even
   # when its folder belongs to another user, e.g. an external drive. Git also reads $XDG_CONFIG_HOME/git/config as
   # global configuration, next to ~/.gitconfig; the user's pip settings stay reachable through a link.
@@ -133,7 +145,7 @@ if [ "$source" = "checkout" ]; then
   printf '[safe]\n\tdirectory = %s\n' "$here" > "$build_config/git/config"
   user_config="${XDG_CONFIG_HOME:-$HOME/.config}"
   [ -d "$user_config/pip" ] && ln -s "$user_config/pip" "$build_config/pip"
-  XDG_CONFIG_HOME="$build_config" "$venv/bin/python" -m pip install -e "${here}[studio,pins,boards]" || { rm -rf "$build_config"; exit 1; }
+  XDG_CONFIG_HOME="$build_config" "$venv/bin/python" -m pip install -e "${here}[$extras]" || { rm -rf "$build_config"; exit 1; }
   rm -rf "$build_config"
   # the launchers load this user's tool paths (Renode, toolchains: `embeddyn ... devboards user-env`)
   load='e="${XDG_CONFIG_HOME:-$HOME/.config}/embeddyn/env.sh"; [ -f "$e" ] && . "$e"'
@@ -142,11 +154,20 @@ if [ "$source" = "checkout" ]; then
   chmod 0755 "$bin_dir/embeddyn" "$bin_dir/embeddyn-lab"
   write_desktop_entry embeddyn-lab "$bin_dir/embeddyn-lab" "Mechatronic co-simulation and embedded emulation lab (opens in the browser)"
   version="$("$venv/bin/python" -c 'from importlib.metadata import version; print(version("embeddyn"))')"
+  incomplete=0
+  if [ -n "$modules" ]; then
+    step "Getting the tools of the modules"
+    "$venv/bin/python" -m embeddyn modules install "$modules" --only || incomplete=1
+  fi
   if [ "$service" -eq 1 ]; then EMBEDDYN_PYTHON="$venv/bin/python" sh "$here/installers/server/install-linux-service.sh"; fi
   echo
   echo "embeddyn $version installed for $(id -un): $venv (editable: $here)"
   echo "Start the Lab: embeddyn-lab   (or the 'Embeddyn Lab' menu entry)    CLI: embeddyn --help"
   case ":$PATH:" in *":$bin_dir:"*) ;; *) echo "note: add $bin_dir to PATH to run them from a terminal." ;; esac
+  if [ "$incomplete" -eq 1 ]; then
+    echo "Some tools could not be installed (see above). Try again in the Lab under Modules, or: embeddyn modules install $modules" >&2
+    exit 1
+  fi
   exit 0
 fi
 

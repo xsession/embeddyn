@@ -144,6 +144,12 @@ _PLANTS = [
      "environment", "wave", "Sine, square, triangle, sawtooth, step, ramp, pulse or DC, computed in the simulation."),
     ("embeddyn.mechatronics.plants:TwinMonitor", "twin_monitor", "Twin monitor", "Controllers", "firmware", "chip",
      "Compares a measured value (a CSV replay, a sensor) with the model's: error, RMS, drift, match in % and an alarm."),
+    ("embeddyn.mechatronics.drones.plant:Quadcopter", "quadcopter", "Quadcopter", "Mechanical", "mechanical", "gear",
+     "A drone of the Drone workspace: battery, four motors and propellers, rigid body, track. Duties in; gyro, acceleration and flight path out."),
+    ("embeddyn.mechatronics.drones.plant:Hand", "drone_hand", "Hand on a drone's sticks", "Controllers", "environment", "chip",
+     "Holds a drone at the place that is asked for, by its sticks: for trying a flight controller's firmware."),
+    ("embeddyn.mechatronics.drones.plant:Radio", "crsf_radio", "Radio receiver (CRSF)", "Controllers", "environment", "terminal",
+     "Sticks and switches in, CRSF frames out over a UART (420000 baud). `lost` takes the link away.", {"rx": "uart"}),
     ("embeddyn.mechatronics.discs.plant:Mechanism", "disc_mechanism", "Disc writer (mechanics)", "Mechanical", "mechanical", "gear",
      "Motor, sled, lens and laser of a CD, DVD or Blu-ray writer, with a disc. PWM and switches in, frames of the front-end chip out over a UART.", {"rx": "uart"}),
 ]
@@ -214,7 +220,7 @@ def _plant_part(reference: str, part_id: str, name: str, category: str, domain: 
                 description: str, topics: dict[str, str] | None = None) -> dict[str, Any]:
     from ..adapters.python_model import load_plant_class
     cls = load_plant_class(reference)
-    units = PORT_UNITS.get(cls.__name__, {})
+    units = PORT_UNITS.get(cls.__name__) or getattr(cls, "units", {})
     parameters = {}
     for pname, param in inspect.signature(cls.__init__).parameters.items():
         if pname == "self" or param.default is inspect.Parameter.empty:

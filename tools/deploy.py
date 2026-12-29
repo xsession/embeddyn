@@ -42,6 +42,7 @@ ICONS = ROOT / "packaging" / "icons"
 NAME = "embeddyn"
 
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(1, str(ROOT))
 import release  # noqa: E402 - the version, declared in pyproject.toml
 
 
@@ -167,6 +168,37 @@ def build(target: str, out: Path, work: Path, onefile: bool, package: bool, clea
 
 # ---------------------------------------------------------------------------------------------------------- check
 
+def windows_modules() -> dict[str, list]:
+    """The modules the Windows installer offers, by group: those the finished program can have there."""
+    from embeddyn import modules, services
+    offered: dict[str, list] = {}
+    for m in modules.MODULES:
+        there = not m.services or any("windows-x86_64" in services.BY_NAME[n].platforms for n in m.services)
+        if m.bundled and there and not m.fixed:
+            offered.setdefault(m.group, []).append(m)
+    return offered
+
+
+def components(iss: str) -> str:
+    """The installer script with its component list and its list of ticked modules made anew from embeddyn/modules.py."""
+    slug = lambda text: re.sub(r"\W+", "_", text.split(" ")[0].lower())      # noqa: E731
+    page, ticked = [], []
+    for group, members in windows_modules().items():
+        page.append(f'Name: "{slug(group)}"; Description: "{group}"; Types: {"full everything custom" if any(m.recommended for m in members) else "everything"}')
+        for m in members:
+            name = f"{slug(group)}\\{m.id.replace('-', '_')}"
+            kind = "Types: full everything custom" if m.recommended else "Types: everything; Flags: dontinheritcheck"
+            page.append(f'Name: "{name}"; Description: "{m.title}: {m.about}"; {kind}')
+            ticked.append(f"  if WizardIsComponentSelected('{name}') then Result := Result + ' {m.id}';")
+    for mark, lines in (("components", page), ("ticked", ticked)):
+        begin, end = f"modules.py: {mark}\n", f"modules.py: end of {mark}\n"
+        head, rest = iss.split(begin, 1)
+        middle, tail = rest.split(end, 1)
+        comment = middle[middle.rfind("\n") + 1:]                         # the "; " or "// " before the end mark
+        iss = head + begin + "\n".join(lines) + "\n" + comment + end + tail
+    return iss
+
+
 def check() -> list[str]:
     """Problems with the deploy files that can be found without building ([] when all is well)."""
     problems = []
@@ -185,6 +217,8 @@ def check() -> list[str]:
                     "{uninstallexe}", "{group}\\Embeddyn Lab"):
         if setting not in iss:
             problems.append(f"{ISS.name}: missing {setting}")
+    if components(iss) != iss:
+        problems.append(f"{ISS.name}: its modules are not those of embeddyn/modules.py: run `python tools/deploy.py components`")
     for define in re.findall(r"\{#(\w+)\}", iss):
         if not re.search(rf"(?m)^\s*#(ifndef|define)\s+{define}\b", iss):
             problems.append(f"{ISS.name}: {{#{define}}} is never defined")
@@ -319,6 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--clean", action="store_true", help="drop PyInstaller's cache first")
     b.add_argument("--keep-work", action="store_true", help="keep the work folder (PyInstaller's analysis)")
     commands.add_parser("check", help="validate the deploy files without building")
+    commands.add_parser("components", help="write the modules of embeddyn/modules.py into the Windows installer script")
     s = commands.add_parser("smoke", help="start a built program and talk to its Lab")
     s.add_argument("program", type=Path)
     args = parser.parse_args(argv)
@@ -329,6 +364,8 @@ def main(argv: list[str] | None = None) -> int:
                 shutil.rmtree(args.work, ignore_errors=True)
             for path in made:
                 print(path)
+        elif args.command == "components":
+            ISS.write_text(components(ISS.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
         elif args.command == "check":
             problems = check()
             for problem in problems:

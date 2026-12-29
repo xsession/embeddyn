@@ -1,0 +1,8 @@
+# The flight controller of drone.yaml: an STM32F405. Its gyro is not here: the project puts it on I2C1 ("attached").
+mach create "fc"
+machine LoadPlatformDescription @platforms/cpus/st/stm32f405.repl
+$bin?=$ORIGIN/../firmware/flight-f405.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+$quantum?="0.0001"
+emulation SetGlobalQuantum $quantum

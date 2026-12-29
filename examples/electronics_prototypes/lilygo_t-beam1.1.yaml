@@ -1,0 +1,148 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: untitled
+step_seconds: 0.001
+duration_seconds: 2.0
+instances:
+  tbeam1:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: tbeam
+      port: auto
+      script: ../mechatronics/renode/devboards/ttgo_t_beam.resc
+      firmware: ../mechatronics/firmware/devboards/bin/ttgo_t_beam.bin
+      board: ttgo_t_beam
+      variables:
+        quantum: '0.00001'
+      inline_bindings:
+      - signal: tbeam1.led
+        object: sysbus.gpio
+        property: gpio_state
+        pin: 4
+        invert: true
+        direction: output
+        label: LED (GPIO4)
+      - signal: tbeam1.io38
+        object: sysbus.gpio
+        property: gpio
+        pin: 38
+        invert: true
+        direction: input
+        label: IO38 user button
+      uarts:
+      - name: console
+        peripheral: sysbus.uart0
+        signal: tbeam1.console
+      displays:
+      - name: oled
+        signal: tbeam1.oled
+        controller: frame
+        base: 4026531840
+        period: 0.1
+        label: OLED 128x64 (SSD1306)
+signals:
+  tbeam1.led:
+    domain: firmware
+    unit: ''
+    initial: 0
+  tbeam1.io38:
+    domain: environment
+    unit: ''
+    initial: 0
+  tbeam1.console:
+    domain: firmware
+    kind: event
+  tbeam1.oled:
+    domain: firmware
+    kind: event
+metadata:
+  gui:
+    layout:
+      tbeam1:
+      - 360.0
+      - 140.0
+      tbeam1_led:
+      - 830.0
+      - 40.0
+      tbeam1_io38:
+      - 40.0
+      - 110.0
+      tbeam1_oled:
+      - 40.0
+      - 220.0
+      tbeam1_console:
+      - 830.0
+      - 160.0
+      bus_tbeam1_oled:
+      - 830.0
+      - 270.0
+    nodes:
+    - id: tbeam1_led
+      kind: instrument
+      part: led
+      label: 'LilyGO T-Beam V1.1 (ESP32): LED (GPIO4)'
+      icon: led
+      settings:
+        threshold: 0.5
+        color: '#0a84ff'
+        card:
+          w: 336
+          h: 140
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: tbeam1.led
+    - id: tbeam1_io38
+      kind: source
+      part: switch
+      label: 'LilyGO T-Beam V1.1 (ESP32): IO38 user button'
+      icon: switch
+      settings:
+        'off': 0
+        'on': 1
+        value: 0
+        momentary: true
+        unit: ''
+        card:
+          w: 201
+          h: 143
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: tbeam1.io38
+    - id: tbeam1_oled
+      kind: instrument
+      part: display
+      label: 'LilyGO T-Beam V1.1 (ESP32): OLED 128x64 (SSD1306)'
+      icon: lcd
+      settings:
+        rotate: 0
+        card:
+          w: 651
+          h: 223
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: tbeam1.oled
+    - id: tbeam1_console
+      kind: instrument
+      part: serial_monitor
+      label: 'LilyGO T-Beam V1.1 (ESP32): console (uart0)'
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: tbeam1.console
+    view:
+      arranged: true
