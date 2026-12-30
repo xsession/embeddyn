@@ -48,7 +48,7 @@ With the plugin **Program** a program in any language takes part in a run, besid
 ![A program calculates a cooling fin; a slider sets its power](../images/lab-plugin-program.png)
 
 1. Switch **Program** on and place **Simulation program** from the library.
-2. Enter its **command**, such as `python3 rod.py`. It runs in the project's folder.
+2. Enter its **command**, such as `python3 rod.py`. It runs in the project's folder. On Windows `lag` also starts a `lag.exe` in that folder, and `python3` any Python that is installed.
 3. Name its inputs in **takes** and its outputs in **gives**, each with its unit: `hot_end [degC], cold_end [degC]`. They become the pins.
 4. Wire it and press **Run**.
 

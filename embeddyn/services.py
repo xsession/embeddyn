@@ -23,9 +23,11 @@ import hashlib
 import json
 import os
 import shutil
+import ssl
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 import zipfile
 from dataclasses import dataclass, field
@@ -92,9 +94,9 @@ CATALOG: tuple[Service, ...] = (
     Service("ngspice", "ngspice 47", "the circuit simulator behind the analog parts",
             {"NGSPICE_LIBRARY": "Spice64_dll/dll-vs/ngspice.dll", "SPICE_SCRIPTS": "Spice64_dll/share/ngspice/scripts"},
             platforms=("windows-x86_64",)),
-    Service("solidcraft", "SolidCraft", "the Mechanical workspace: CAD and the flow solver",
+    Service("solidcraft", "SolidCraft", "the Mechanical and Fan workspaces: CAD, the flow solver and the fan model",
             {"SOLIDCRAFT_APP": "bin/solidcraft{exe}", "SOLIDCRAFT_CLI": "bin/solidcraft-cli{exe}",
-             "SOLIDCRAFT_CFD_SOLVE": "bin/cfd-solve{exe}"}, recommended=False),
+             "SOLIDCRAFT_CFD_SOLVE": "bin/cfd-solve{exe}", "SOLIDCRAFT_BLOWER_TOOL": "bin/blower-tool{exe}"}, recommended=False),
     Service("system-monitor", "System Monitor", "the Computer workspace: sensors, health and tests of this computer",
             {"SYSTEM_MONITOR_BIN": "bin/system-monitor{exe}"}),
     Service("fpga-tools", "OSS CAD Suite", "Yosys, nextpnr and the FPGA build flow (about 1.5 GB unpacked)",
@@ -144,8 +146,24 @@ def data_dir() -> Path:
     try:
         from platformdirs import user_data_path
         return Path(user_data_path("embeddyn", "CodeLayer"))
-    except ImportError:
-        return Path.home() / ".local" / "share" / "embeddyn"
+    except ImportError:                                  # the installer, before there are packages: the same folders by hand
+        if os.name == "nt":
+            return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "CodeLayer" / "embeddyn"
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "Application Support" / "embeddyn"
+        return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "embeddyn"
+
+
+def system_python(name: str = "python3") -> str:
+    """The computer's Python, to run other programs with. On Windows ``python3`` is mostly only a signpost to the Microsoft Store."""
+    found = [path for known in (name, "python3", "python") if (path := shutil.which(known))]
+    if os.name == "nt":
+        if real := [path for path in found if "WindowsApps" not in path]:
+            return real[0]
+        own = Path(sys.executable).with_name("python.exe")                      # the Lab's own: it runs as pythonw.exe
+        if not getattr(sys, "frozen", False) and own.is_file():
+            return str(own)
+    return found[0] if found else name
 
 
 def services_dir() -> Path:
@@ -209,9 +227,22 @@ def _sums(text: str) -> dict[str, str]:
     return sums
 
 
+def web_trust() -> ssl.SSLContext:
+    """How downloads check who they talk to: the certificates this system trusts, and Mozilla's list (certifi) beside
+    them. A new Windows has only a few and fetches the others when one of its own programs needs them, which Python
+    does not make it do: a download then fails with CERTIFICATE_VERIFY_FAILED."""
+    context = ssl.create_default_context()
+    try:
+        import certifi
+        context.load_verify_locations(certifi.where())
+    except (ImportError, OSError):
+        pass
+    return context
+
+
 def _fetch(url: str, target: Path, progress: Callable[[str], None]) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "embeddyn-services"})
-    with urllib.request.urlopen(request, timeout=60) as response, target.open("wb") as out:
+    with urllib.request.urlopen(request, timeout=60, context=web_trust()) as response, target.open("wb") as out:
         total = int(response.headers.get("Content-Length") or 0)
         done, shown = 0, -1
         while chunk := response.read(1 << 20):
@@ -230,11 +261,31 @@ def _safe_members(names: Iterable[str]) -> None:
             raise ServiceError(f"refused: the archive holds {name!r}, outside its folder")
 
 
-def _unpack(archive: Path, target: Path) -> None:
+def long_path(path: Path) -> Path:
+    """The path in the form Windows takes at any length: without the prefix it refuses more than 260 characters, which
+    the packages inside some web tools reach in a user's folder. Elsewhere the path itself."""
+    text = str(path)
+    if not WINDOWS or text.startswith("\\\\?\\"):
+        return path
+    text = os.path.abspath(text)
+    return Path("\\\\?\\UNC\\" + text[2:] if text.startswith("\\\\") else "\\\\?\\" + text)
+
+
+def _unpack(archive: Path, target: Path, note: Callable[[str], None] = lambda _: None) -> None:
+    target = long_path(target)
+
+    def told(members: list) -> Iterable:
+        """The members, with a word every 10 seconds: a virus scanner can make a big tool take minutes."""
+        last = time.monotonic()
+        for i, m in enumerate(members):
+            if time.monotonic() - last > 10:
+                last = time.monotonic()
+                note(f"unpacking, {100 * i // len(members)} %")
+            yield m
     if archive.name.endswith(".zip"):
         with zipfile.ZipFile(archive) as z:
             _safe_members(z.namelist())
-            z.extractall(target)
+            z.extractall(target, members=told(z.namelist()))
             for info in z.infolist():                          # zip keeps the unix mode in the high bits
                 mode = info.external_attr >> 16
                 if mode & 0o111 and not WINDOWS:
@@ -251,9 +302,9 @@ def _unpack(archive: Path, target: Path) -> None:
                 if m.islnk() and (m.linkname.startswith("/") or not _inside(PurePosixPath(m.linkname))):
                     raise ServiceError(f"refused: the link {m.name} points outside its folder")
             if hasattr(tarfile, "data_filter"):
-                t.extractall(target, members=members, filter="data")
+                t.extractall(target, members=told(members), filter="data")
             else:
-                t.extractall(target, members=members)
+                t.extractall(target, members=told(members))
 
 
 def _inside(path: PurePosixPath) -> bool:
@@ -303,7 +354,7 @@ def install(names: Iterable[str], source: str | None = None, release: str | None
                 if not BY_NAME[name].recommended:          # an optional tool the release could not build: go on
                     progress(f"{name}: not in this release, skipped")
                     continue
-                raise ServiceError(f"{file} is not in the release's SHA256SUMS")
+                raise ServiceError(f"not there for this system in {'this folder' if local else 'this release'} ({file})")
             if local is not None:
                 archive = local / file
                 if not archive.is_file():
@@ -320,8 +371,8 @@ def install(names: Iterable[str], source: str | None = None, release: str | None
                 raise ServiceError(f"{file}: the SHA-256 does not match SHA256SUMS; nothing installed from it")
             progress(f"{name}: unpacking")
             fresh = root / f".{name}.new"
-            shutil.rmtree(fresh, ignore_errors=True)
-            _unpack(archive, fresh)
+            shutil.rmtree(long_path(fresh), ignore_errors=True)
+            _unpack(archive, fresh, lambda text, name=name: progress(f"{name}: {text}"))
             meta = {"name": name, "version": release, "platform": platform, "archive": file, "sha256": sums[file]}
             built = fresh / "service.json"
             if built.is_file():                                   # what the build wrote: its sources and commits
@@ -334,9 +385,9 @@ def install(names: Iterable[str], source: str | None = None, release: str | None
             old = root / name
             if old.exists():
                 gone = root / f".{name}.old"
-                shutil.rmtree(gone, ignore_errors=True)
+                shutil.rmtree(long_path(gone), ignore_errors=True)
                 old.rename(gone)
-                shutil.rmtree(gone, ignore_errors=True)
+                shutil.rmtree(long_path(gone), ignore_errors=True)
             fresh.rename(old)
             if archive.parent == temp_path:
                 archive.unlink()
@@ -362,7 +413,7 @@ def remove(names: Iterable[str]) -> list[str]:
             raise ServiceError(f"no service {name!r}")
         folder = services_dir() / name
         if folder.exists():
-            shutil.rmtree(folder)
+            shutil.rmtree(long_path(folder))
             gone.append(name)
     return gone
 
@@ -372,6 +423,7 @@ def environment(found: dict[str, dict] | None = None) -> tuple[dict[str, str], l
     found = installed() if found is None else found
     values: dict[str, str] = {}
     folders: list[str] = []
+    libraries: list[str] = []            # first: Yosys and nextpnr do not start with the libstdc++ that lies in the Arm toolchain's folder
     for service in CATALOG:
         if service.name not in found:
             continue
@@ -383,8 +435,8 @@ def environment(found: dict[str, dict] | None = None) -> tuple[dict[str, str], l
         for relative in service.path_entries(platform_tag()):
             path = folder / expand(relative)
             if path.is_dir():
-                folders.append(str(path.resolve()))
-    return values, folders
+                (libraries if relative in service.windows_path else folders).append(str(path.resolve()))
+    return values, libraries + folders
 
 
 def apply_env() -> dict[str, str]:

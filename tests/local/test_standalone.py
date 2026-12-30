@@ -42,11 +42,34 @@ def test_a_build_for_another_os_is_refused(tmp_path):
 ])
 def test_the_entry_point_runs_like_an_interpreter_and_like_the_cli(args, expected, tmp_path):
     env = {**os.environ, "EMBEDDYN_LOCAL_DATA_DIR": str(tmp_path), "PYTHONPATH": str(ROOT), "NO_COLOR": "1",
-           "COLUMNS": "200"}
-    result = subprocess.run([sys.executable, str(ENTRY), *args], capture_output=True, text=True, env=env, timeout=120,
+           "COLUMNS": "200", "PYTHONIOENCODING": "utf-8"}
+    result = subprocess.run([sys.executable, str(ENTRY), *args], capture_output=True, text=True, encoding="utf-8", env=env, timeout=120,
                             stdin=subprocess.DEVNULL)
     assert result.returncode == 0, result.stderr
     assert expected in result.stdout
+
+
+@pytest.mark.parametrize("entry", [ENTRY, ROOT / "packaging" / "studio_entrypoint.py"])
+def test_the_entry_points_serve_the_helper_processes_first(entry):
+    """In a built program a helper of a pool is the program itself: without this it takes the helper's arguments for a command."""
+    main = entry.read_text(encoding="utf-8").split('if __name__ == "__main__":\n', 1)[1]
+    assert main.lstrip().startswith("multiprocessing.freeze_support()")
+
+
+def test_programs_started_from_a_built_one_use_their_own_libraries(monkeypatch):
+    from embeddyn import frozen
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/embeddyn/_internal")
+    frozen.let_others_find_their_libraries()
+    assert os.environ["LD_LIBRARY_PATH"] == "/opt/embeddyn/_internal"        # not built: nobody has touched it
+    if os.name == "nt":
+        return
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    frozen.let_others_find_their_libraries()
+    assert "LD_LIBRARY_PATH" not in os.environ
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/opt/embeddyn/_internal:/mine")
+    monkeypatch.setenv("LD_LIBRARY_PATH_ORIG", "/mine")
+    frozen.let_others_find_their_libraries()
+    assert os.environ["LD_LIBRARY_PATH"] == "/mine" and "LD_LIBRARY_PATH_ORIG" not in os.environ
 
 
 def test_the_entry_point_runs_a_script(tmp_path):
@@ -73,7 +96,13 @@ def test_the_linux_install_script_installs_and_uninstalls_for_the_user(tmp_path)
     target = home / ".local" / "opt" / "embeddyn"
     assert (home / ".local" / "bin" / "embeddyn").resolve() == (target / "embeddyn").resolve()
     entry = (home / ".local" / "share" / "applications" / "embeddyn-standalone.desktop").read_text()
-    assert f"Exec={target}/embeddyn" in entry
+    assert f"Exec={target}/embeddyn\n" in entry
+    assert "Terminal=true" in entry                                        # a build without a window: the browser, and a terminal to stop it
+    (build / "desktop").mkdir()
+    shutil.copy2(ROOT / "packaging" / "electron" / "embeddyn-window", build / "desktop")
+    subprocess.run(["sh", str(build / "install.sh")], check=True, env=env, capture_output=True)
+    entry = (home / ".local" / "share" / "applications" / "embeddyn-standalone.desktop").read_text()
+    assert f"Exec={target}/desktop/embeddyn-window {target}/embeddyn\n" in entry and "Terminal=false" in entry
     assert (home / ".local" / "share" / "icons" / "hicolor" / "512x512" / "apps" / "embeddyn.png").is_file()
     subprocess.run(["sh", str(target / "install.sh"), "--uninstall"], check=True, env=env, capture_output=True)
     assert not target.exists() and not (home / ".local" / "bin" / "embeddyn").exists()

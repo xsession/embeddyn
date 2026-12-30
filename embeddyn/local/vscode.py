@@ -8,9 +8,10 @@ ungraceful process kill from the editor.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from threading import Thread
+
+from embeddyn.local.desktop import wait_for_the_end
 
 _LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
@@ -33,7 +34,7 @@ def main() -> int:
         # The extension owns the write end of this pipe: EOF (a normal stop, closing
         # VS Code, or an editor crash) shuts down the Lab and its simulation sessions.
         try:
-            os.read(sys.stdin.fileno(), 1)
+            wait_for_the_end(sys.stdin.fileno())
         finally:
             server.shutdown()
 

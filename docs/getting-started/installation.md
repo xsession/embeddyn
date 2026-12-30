@@ -2,6 +2,8 @@
 
 embeddyn is a Python package (3.11 or newer recommended; MuJoCo 4 needs it). The co-simulation core has no compiled dependencies: the simulators it talks to are optional and found at run time.
 
+New here? The [install guide](install-guide.md) goes step by step, with pictures.
+
 The short way: `./install.sh` (Linux, macOS) or `install.cmd` (Windows) opens a page where you tick what you want to do.
 See [Choose what you install](modules.md). The rest of this page is for installing by hand.
 

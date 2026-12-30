@@ -26,6 +26,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
+from embeddyn.services import web_trust
+
 from .llm import ModelError
 
 RELEASES = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=5"
@@ -126,7 +128,7 @@ class Download:
         have = part.stat().st_size if part.exists() else 0
         request = urllib.request.Request(url, headers={"User-Agent": "llama-download", **({"Range": f"bytes={have}-"} if have else {})})
         try:
-            answer = urllib.request.urlopen(request, timeout=60)      # noqa: S310 - https only, checked by the callers
+            answer = urllib.request.urlopen(request, timeout=60, context=web_trust())      # noqa: S310 - https only, checked by the callers
         except urllib.error.HTTPError as error:
             if error.code != 416:
                 raise RuntimeError(f"the server answered HTTP {error.code}") from None
@@ -183,7 +185,7 @@ def builds() -> dict[str, Any]:
         return {"build": "", "assets": []}
     request = urllib.request.Request(RELEASES, headers={"Accept": "application/vnd.github+json", "User-Agent": "llama-download"})
     try:
-        with urllib.request.urlopen(request, timeout=20) as answer:   # noqa: S310
+        with urllib.request.urlopen(request, timeout=20, context=web_trust()) as answer:   # noqa: S310
             releases = json.load(answer)
     except (OSError, ValueError, http.client.HTTPException) as error:
         raise ValueError(f"GitHub cannot be asked for llama.cpp's builds: {error}") from None

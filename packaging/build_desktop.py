@@ -63,7 +63,39 @@ def bundle_data(stage: Path) -> list[tuple[Path, str]]:
 COLLECT_DATA = ["embeddyn"]                              # the Lab's static pages, catalogs, templates, board files
 COLLECT_SUBMODULES = ["embeddyn.mechatronics", "embeddyn.local", "embeddyn.rf", "serial", "can", "uvicorn", "fastapi", "pydantic"]
 # desktop toolkits a development environment may have; the Lab's GUI is the browser page
-EXCLUDES = ["PyQt5", "PyQt6", "PySide6", "tkinter"]
+EXCLUDES = ["PyQt5", "PyQt6", "PySide6", "tkinter",
+            # MuJoCo's own viewer and extras: the Lab draws by itself
+            "mujoco.studio", "mujoco_studio_wasm", "mujoco.viewer", "mujoco.usd", "mujoco.sysid", "mujoco.introspect", "mujoco.mjx"]
+# loaded by name when a picture of a mechanism is drawn (mechatronics/cameradraw.py)
+HIDDEN = ["mujoco.renderer", "mujoco.gl_context", "mujoco.rendering.classic.renderer", "mujoco.rendering.classic.gl_context",
+          "mujoco.egl", "mujoco.glfw", "OpenGL.platform.egl", "OpenGL.platform.win32"]
+# Microsoft's Visual C++ runtime, which MuJoCo needs and a new Windows lacks. Microsoft allows a program to carry these files.
+RUNTIME = ("msvcp140*.dll", "vcruntime140*.dll", "concrt140.dll")
+
+
+def runtime_files(system: Path | None = None) -> list[tuple[Path, str]]:
+    """The runtime of the Windows that builds, to lie beside MuJoCo, where Windows looks first. Nothing on other systems."""
+    if system is None:
+        if os.name != "nt":
+            return []
+        system = Path(os.environ.get("SYSTEMROOT") or r"C:\Windows") / "System32"
+    files = sorted({f for pattern in RUNTIME for f in system.glob(pattern) if "_clr" not in f.name.lower()})      # _clr: those of .NET
+    if not any(f.name.lower() == "msvcp140.dll" for f in files):
+        raise FileNotFoundError(f"no msvcp140.dll in {system}: this Windows lacks Microsoft's Visual C++ runtime, which the program has to carry. "
+                                "Install it (https://aka.ms/vs/17/release/vc_redist.x64.exe) and build again")
+    return [(f, "mujoco") for f in files]
+
+
+def hidden() -> list[str]:
+    """Those of HIDDEN that this system's packages have."""
+    found = []
+    for name in HIDDEN:
+        path = importlib.util.find_spec(name.split(".")[0])
+        folder = Path(path.origin).parent if path and path.origin else None
+        inside = folder.joinpath(*name.split(".")[1:]) if folder else None
+        if inside and (inside.is_dir() or inside.with_suffix(".py").is_file()):
+            found.append(name)
+    return found
 
 
 def main() -> int:
@@ -87,6 +119,11 @@ def main() -> int:
         command += ["--collect-data", package]
     for package in COLLECT_SUBMODULES:
         command += ["--collect-submodules", package]
+    for module in hidden():
+        command += ["--hidden-import", module]
+    command += ["--copy-metadata", "mujoco"]             # with its licence
+    for source, target in runtime_files():
+        command += ["--add-binary", f"{source}{separator}{target}"]
     for module in EXCLUDES:
         command += ["--exclude-module", module]
     if args.clean:

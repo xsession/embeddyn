@@ -538,7 +538,7 @@ def make_handler(state: LabState):
                 return self._computer_page()
             try:
                 if url.path == "/api/health":
-                    return self._json({"ok": True, "app": "embeddyn-lab", "version": _version()})
+                    return self._json({"ok": True, "app": "embeddyn-lab", "version": _version(), "installed": bool(getattr(sys, "frozen", False))})
                 if url.path.startswith(("/api/help/", "/help/files/")):   # the documentation in the Lab (helpdocs.py)
 
                     from . import helpdocs
@@ -2653,6 +2653,9 @@ def _version() -> str:
 
 class LabServer(ThreadingHTTPServer):
     daemon_threads = True
+    # The page asks for more than a hundred files at once. The library lets only 5 connections wait; Windows refuses the
+    # next one, and on a busy computer the page came up without its styles and scripts.
+    request_queue_size = 256
 
     def server_bind(self) -> None:
         """Without the standard library's look-up of the computer's full name, which takes half a minute on some Macs."""

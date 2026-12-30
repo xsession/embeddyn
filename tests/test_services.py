@@ -31,6 +31,9 @@ def data(tmp_path, monkeypatch):
     return tmp_path / "data"
 
 
+needs_openocd = pytest.mark.skipif(PLATFORM not in services.BY_NAME["openocd"].platforms, reason="there is no OpenOCD package for this system")
+
+
 def tree(root: Path, files: dict[str, str]) -> Path:
     for rel, text in files.items():
         path = root / rel
@@ -67,7 +70,7 @@ def test_the_catalog_names_what_the_lab_reads():
     source = "".join((ROOT / "embeddyn").joinpath(*p.split("/")).read_text(encoding="utf-8") for p in (
         "mechatronics/gui/labsettings.py", "mechatronics/gui/hdl.py", "mechatronics/gui/harness.py",
         "mechatronics/gui/uidesign.py", "mechatronics/gui/programmers.py", "mechatronics/gui/pins.py",
-        "mechatronics/gui/mechanical.py", "mechatronics/gui/testbench.py", "mechatronics/adapters/ngspice_shared.py", "mechatronics/fpga/__init__.py"))
+        "mechatronics/gui/mechanical.py", "mechatronics/fans/__init__.py", "mechatronics/gui/testbench.py", "mechatronics/adapters/ngspice_shared.py", "mechatronics/fpga/__init__.py"))
     unread = sorted(v for v in variables - {"SPICE_SCRIPTS"} if v not in source)   # SPICE_SCRIPTS: ngspice's own
     assert unread == []                                        # every variable a service sets is one the Lab reads
     assert services.resolve(["openocd-studio"]) == ["openocd", "node", "openocd-studio"]
@@ -82,6 +85,7 @@ def test_pack_refuses_a_tree_without_the_promised_program(tmp_path):
     assert result.returncode != 0 and "lacks bin/openocd" in result.stderr
 
 
+@needs_openocd
 def test_pack_install_and_the_lab_finds_it(tmp_path, data, monkeypatch):
     out = tmp_path / "release"
     result = pack("openocd", openocd_tree(tmp_path), out)
@@ -118,6 +122,19 @@ def test_pack_install_and_the_lab_finds_it(tmp_path, data, monkeypatch):
     assert services.remove(["openocd"]) == ["openocd"] and not folder.exists()
 
 
+def test_on_windows_the_fpga_tools_find_their_own_libraries_first(tmp_path, monkeypatch):
+    """The Arm toolchain has a libstdc++-6.dll too: with that one, Yosys and nextpnr do not start (0xC0000139)."""
+    monkeypatch.setattr(services, "platform_tag", lambda: "windows-x86_64")
+    found = {}
+    for name, inside in (("arm-gcc", ["bin"]), ("fpga-tools", ["bin", "lib"])):
+        for folder in inside:
+            (tmp_path / name / folder).mkdir(parents=True)
+        found[name] = {"folder": str(tmp_path / name)}
+    _, folders = services.environment(found)
+    assert folders == [str((tmp_path / part).resolve()) for part in ("fpga-tools/lib", "arm-gcc/bin", "fpga-tools/bin")]
+
+
+@needs_openocd
 def test_a_wrong_checksum_installs_nothing(tmp_path, data):
     out = tmp_path / "release"
     assert pack("openocd", openocd_tree(tmp_path), out).returncode == 0
@@ -129,6 +146,7 @@ def test_a_wrong_checksum_installs_nothing(tmp_path, data):
     assert not (data / "services" / "openocd").exists()
 
 
+@needs_openocd
 @pytest.mark.parametrize("member", ["../evil", "/abs/evil"])
 def test_an_archive_that_writes_outside_its_folder_is_refused(tmp_path, data, member):
     out = tmp_path / "release"
@@ -148,6 +166,7 @@ def test_an_archive_that_writes_outside_its_folder_is_refused(tmp_path, data, me
     assert not (tmp_path / "evil").exists()
 
 
+@needs_openocd
 def test_the_command_lists_installs_and_prints_the_environment(tmp_path, data):
     out = tmp_path / "release"
     assert pack("openocd", openocd_tree(tmp_path), out).returncode == 0
@@ -178,7 +197,7 @@ def test_the_installers_offer_the_catalog():
 
 
 @pytest.mark.parametrize(("platform", "entries"), [
-    ("windows-x86_64", ["bin", "lib"]),
+    ("windows-x86_64", ["lib", "bin"]),
     ("linux-x86_64", ["bin"]),
 ])
 def test_fpga_suite_search_path(tmp_path, monkeypatch, platform, entries):
@@ -188,3 +207,75 @@ def test_fpga_suite_search_path(tmp_path, monkeypatch, platform, entries):
     values, folders = services.environment({"fpga-tools": {"folder": str(tmp_path)}})
     assert values["OSS_CAD_SUITE_ROOT"] == str(tmp_path)
     assert folders == [str(tmp_path / entry) for entry in entries]
+
+
+def test_the_signpost_to_the_store_is_no_python(tmp_path, monkeypatch):
+    """On a Windows with Python from python.org, ``python3`` exists but only opens the Microsoft Store."""
+    from types import SimpleNamespace
+    there = {"python3": r"C:\Users\x\AppData\Local\Microsoft\WindowsApps\python3.exe", "python": r"C:\Python312\python.exe"}
+    monkeypatch.setattr(services, "shutil", SimpleNamespace(which=there.get))
+    monkeypatch.setattr(services, "os", SimpleNamespace(name="nt"))
+    assert services.system_python() == there["python"]
+    del there["python"]
+    own = tmp_path / "python.exe"
+    own.write_text("")
+    monkeypatch.setattr(services, "sys", SimpleNamespace(executable=str(tmp_path / "pythonw.exe")))
+    assert services.system_python() == str(own)
+    monkeypatch.setattr(services, "os", SimpleNamespace(name="posix"))
+    assert services.system_python() == there["python3"]
+
+
+def test_downloads_trust_mozillas_list_beside_the_systems(monkeypatch):
+    """A new Windows has only a few root certificates: with none at all, the ones certifi brings are there."""
+    import ssl
+    certifi = pytest.importorskip("certifi")
+    alone = ssl.create_default_context(cafile=certifi.where()).cert_store_stats()["x509_ca"]
+    monkeypatch.setattr(ssl.SSLContext, "load_default_certs", lambda self, purpose=None: None)
+    context = services.web_trust()
+    assert context.cert_store_stats()["x509_ca"] >= alone > 50
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+
+
+def test_a_tool_with_very_long_paths_can_be_unpacked(tmp_path):
+    """Windows refuses paths beyond 260 characters unless they are written in the long form."""
+    deep = tmp_path / "deep"
+    services.long_path(deep).mkdir()
+    names = ["n" * 60] * 5
+    archive = tmp_path / "a.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("/".join([*names, "index.js"]), "x")
+    services._unpack(archive, deep)
+    assert (services.long_path(deep).joinpath(*names) / "index.js").read_text() == "x"
+
+
+def test_the_long_form_of_a_windows_path(monkeypatch):
+    import ntpath
+    from pathlib import PureWindowsPath
+    monkeypatch.setattr(services, "WINDOWS", True)
+    monkeypatch.setattr(services, "Path", PureWindowsPath)
+    monkeypatch.setattr(services.os.path, "abspath", ntpath.normpath)
+    assert str(services.long_path(PureWindowsPath(r"C:\a\b"))) == "\\\\?\\C:\\a\\b"
+    assert str(services.long_path(PureWindowsPath(r"\\host\share\b"))) == "\\\\?\\UNC\\host\\share\\b"
+    assert str(services.long_path(PureWindowsPath("\\\\?\\C:\\a"))) == "\\\\?\\C:\\a"
+
+
+def test_the_packed_ui_designer_has_every_file_its_server_imports(tmp_path):
+    import re
+    root = Path(__file__).resolve().parents[1]
+    if not (root / "externals" / "astro_ui_designer" / "launch-designer.mjs").is_file():
+        pytest.skip("the submodule is not here")
+    sys.path.insert(0, str(root / "tools" / "services"))
+    try:
+        import build
+        build.uidesigner(tmp_path, "linux-x86_64", tmp_path)
+    finally:
+        sys.path.pop(0)
+    todo, seen = [tmp_path / "launch-designer.mjs"], set()
+    while todo:
+        file = todo.pop()
+        assert file.is_file(), f"not packed: {file.relative_to(tmp_path)}"
+        if file in seen or file.suffix not in (".mjs", ".js", ".cjs"):
+            continue
+        seen.add(file)
+        todo += [(file.parent / name).resolve() for name in re.findall(r"(?m)^import .*? from '(\.[^']+)'", file.read_text(encoding="utf-8"))]
+    assert len(seen) > 5

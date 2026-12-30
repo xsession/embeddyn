@@ -137,7 +137,8 @@ def bindgen(source: Path, into: Path) -> str:
 
 
 def _get(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=60) as answer:
+    from embeddyn.services import web_trust
+    with urllib.request.urlopen(url, timeout=60, context=web_trust()) as answer:
         return answer.read()
 
 

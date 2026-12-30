@@ -63,7 +63,8 @@ def python() -> str:
     if configured:
         return configured
     if getattr(sys, "frozen", False):                        # the desktop app's bundled backend is no Python to run with
-        return shutil.which("python3") or shutil.which("python") or "python3"
+        from ...services import system_python
+        return system_python()
     return sys.executable
 
 
@@ -221,8 +222,7 @@ class TestBench:
                 provision.run("bench", "Test bench", provision.fetch_submodule("externals/pyontrust"), self.log)
                 path = home()
             if path is None:
-                raise FileNotFoundError("pyontrust not found: run `git submodule update --init externals/pyontrust` or set "
-                                        "PYONTRUST_HOME")
+                raise FileNotFoundError(provision.not_there("pyontrust", "externals/pyontrust", "PYONTRUST_HOME"))
             missing = self.status(refresh=True)["missing"]
             lacking = [m for m in missing if m in REQUIRED_MODULES]
             if lacking and lacking == missing and provision.enabled() and not getattr(sys, "frozen", False):

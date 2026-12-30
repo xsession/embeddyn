@@ -27,7 +27,7 @@ def list_modules(as_json: bool = typer.Option(False, "--json", help="machine-rea
         if row["group"] != group:
             group = row["group"]
             typer.echo(f"\n{group}")
-        state = row["problem"] or ("ready" if row["ready"] else f"missing: {', '.join(row['missing'])}")
+        state = row["problem"] or ("ready" if row["ready"] else f"missing: {', '.join(row['missing'])}" if row["missing"] else row["note"])
         typer.echo(f"  [{'x' if row['chosen'] else ' '}] {row['id']:<12} {row['title']:<30} {state}")
     typer.echo("\nSets: " + ", ".join(p["id"] for p in now["presets"]))
     if not now["asked"]:

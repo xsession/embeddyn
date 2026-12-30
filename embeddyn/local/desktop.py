@@ -8,7 +8,25 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from threading import Thread
+
+
+def wait_for_the_end(pipe: int) -> None:
+    """Returns when the other end of this pipe is closed (or writes something)."""
+    if os.name != "nt":
+        os.read(pipe, 1)
+        return
+    # Never a waiting read on Windows: a library that starts up meanwhile (SciPy's, for one) asks what kind of file stdin
+    # is, waits for that read to end while it holds the loader's lock, and no thread of this program can start any more.
+    import _winapi
+    import msvcrt
+    handle = msvcrt.get_osfhandle(pipe)
+    try:
+        while not _winapi.PeekNamedPipe(handle, 0)[0]:
+            time.sleep(0.3)
+    except OSError:                                              # closed
+        pass
 
 
 def main() -> int:
@@ -27,7 +45,7 @@ def main() -> int:
     def watch_parent() -> None:
         # Electron owns the write end of this pipe: EOF (a normal quit or a crash) stops the server.
         try:
-            os.read(sys.stdin.fileno(), 1)
+            wait_for_the_end(sys.stdin.fileno())
         finally:
             server.shutdown()
 

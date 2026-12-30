@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 HERE = Path(SPECPATH)                       # noqa: F821 - defined by PyInstaller
 ROOT = HERE.parents[1]
@@ -23,7 +23,9 @@ ICON = ROOT / "packaging" / "icons" / "embeddyn.ico"
 datas = [(str(source), target) for source, target in build_desktop.bundle_data(STAGE)]
 datas.append((str(ROOT / "LICENSE"), "."))
 datas.append((str(ROOT / "pyproject.toml"), "."))      # the version `embeddyn services` installs tools for
-hiddenimports = []
+datas += copy_metadata("mujoco")                       # with its licence
+binaries = [(str(source), target) for source, target in build_desktop.runtime_files()]
+hiddenimports = build_desktop.hidden()
 for package in build_desktop.COLLECT_DATA:
     datas += collect_data_files(package)
 for package in build_desktop.COLLECT_SUBMODULES:
@@ -33,6 +35,7 @@ a = Analysis(                               # noqa: F821
     [str(HERE / "entry.py")],
     pathex=[str(ROOT)],
     datas=datas,
+    binaries=binaries,
     hiddenimports=hiddenimports,
     excludes=build_desktop.EXCLUDES,
     noarchive=False,

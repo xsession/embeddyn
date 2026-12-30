@@ -137,8 +137,7 @@ class HdlDesigner:
                 provision.run("hdl", "OpenHDL Designer", provision.fetch_submodule("externals/openhdl-designer"), self.log)
                 path = home()
             if path is None:
-                raise FileNotFoundError("OpenHDL Designer not found: run `git submodule update --init "
-                                        "externals/openhdl-designer` or set OPENHDL_DESIGNER_HOME")
+                raise FileNotFoundError(provision.not_there("OpenHDL Designer", "externals/openhdl-designer", "OPENHDL_DESIGNER_HOME"))
             problems = missing(path)
             source = Path(__file__).resolve().parents[3] / "externals" / "openhdl-designer"
             ours = not os.environ.get("OPENHDL_DESIGNER_HOME") and (source / "pnpm-workspace.yaml").is_file()
@@ -170,7 +169,8 @@ class HdlDesigner:
             from .pins import home as pin_configurator
             if (folder := pin_configurator()) is not None:             # the designer's Pins page is its FPGA pins page
                 emulator.setdefault("OPENHDL_PIN_CONFIGURATOR", str(folder))
-            env = {**emulator, **os.environ, "OPENHDL_HOST": self.host, "OPENHDL_PORT": str(self.port), "OPENHDL_DATA": str(data),
+            from ..fpga import tool_environment                        # the suite's own libraries before those of any other compiler
+            env = {**emulator, **tool_environment(), "OPENHDL_HOST": self.host, "OPENHDL_PORT": str(self.port), "OPENHDL_DATA": str(data),
                    "OPENHDL_WEB": str(path / PAGE.parent), "OPENHDL_LOG": "0"}
             self.log = [line for line in self.log if line.startswith("[setup]")]      # what was set up stays readable
             self.process = subprocess.Popen(

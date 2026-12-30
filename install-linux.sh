@@ -65,7 +65,9 @@ case "$(uname -m)" in
   *) die "unsupported CPU: $(uname -m)" ;;
 esac
 
+. packaging/linux-packages.sh
 if [ "$mode" = "user" ]; then kind="appimage"
+elif have pacman && ! have apt-get; then kind="appimage"      # Arch and its relatives, also with dpkg or rpm tools on them
 elif have apt-get && have dpkg; then kind="deb"
 elif have dnf || have zypper; then kind="rpm"
 else kind="appimage"
@@ -84,14 +86,14 @@ Icon=embeddyn
 Terminal=false
 Type=Application
 Categories=Development;Electronics;Engineering;
-StartupWMClass=Embeddyn
+StartupWMClass=embeddyn-desktop
 DESKTOP
   have update-desktop-database && update-desktop-database -q "$data_dir/applications" 2>/dev/null || true
 }
 
 remove_checkout_install() {
   rm -f "$bin_dir/embeddyn" "$bin_dir/embeddyn-lab" "$data_dir/applications/embeddyn-lab.desktop"
-  rm -rf "$app_home"
+  rm -rf "$app_home" "$data_dir/embeddyn/window"
 }
 
 remove_appimage_install() {
@@ -122,10 +124,10 @@ fi
 if [ "$source" = "checkout" ]; then
   [ -f pyproject.toml ] && [ -d embeddyn/mechatronics/gui ] || die "run this from an embeddyn checkout, or use --release / --file"
   python=""
-  for candidate in python3.13 python3.12 python3.11 python3.10 python3; do
+  for candidate in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
     if have "$candidate" && "$candidate" -c 'import sys, venv; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then python="$candidate"; break; fi
   done
-  [ -n "$python" ] || die "Python 3.10+ with venv is required (Debian/Ubuntu: sudo apt install python3 python3-venv)"
+  [ -n "$python" ] || die "Python 3.10+ with venv is required ($(how_to_get python))"
   extras="studio,pins,boards"
   if [ -n "$modules" ]; then
     extras="$("$python" -m embeddyn.modules "$modules")" || exit 2
@@ -152,7 +154,14 @@ if [ "$source" = "checkout" ]; then
   printf '#!/bin/sh\n%s\nexec "%s" -m embeddyn "$@"\n' "$load" "$venv/bin/python" > "$bin_dir/embeddyn"
   printf '#!/bin/sh\n%s\nexec "%s" -m embeddyn lab --open "$@"\n' "$load" "$venv/bin/python" > "$bin_dir/embeddyn-lab"
   chmod 0755 "$bin_dir/embeddyn" "$bin_dir/embeddyn-lab"
-  write_desktop_entry embeddyn-lab "$bin_dir/embeddyn-lab" "Mechatronic co-simulation and embedded emulation lab (opens in the browser)"
+  # the Lab in a window of its own: Electron. Without it (no network) the menu entry opens the Lab in the browser
+  step "Getting the window of the Lab (Electron)"
+  if window="$("$venv/bin/python" -m embeddyn.desktopwindow)" && [ -x "$window" ]; then
+    write_desktop_entry embeddyn-lab "$window $bin_dir/embeddyn-lab" "Mechatronic co-simulation and embedded emulation lab"
+  else
+    echo "note: no window of its own: the Lab opens in the browser. Run this again to try once more." >&2
+    write_desktop_entry embeddyn-lab "$bin_dir/embeddyn-lab" "Mechatronic co-simulation and embedded emulation lab (opens in the browser)"
+  fi
   version="$("$venv/bin/python" -c 'from importlib.metadata import version; print(version("embeddyn"))')"
   incomplete=0
   if [ -n "$modules" ]; then
@@ -162,7 +171,7 @@ if [ "$source" = "checkout" ]; then
   if [ "$service" -eq 1 ]; then EMBEDDYN_PYTHON="$venv/bin/python" sh "$here/installers/server/install-linux-service.sh"; fi
   echo
   echo "embeddyn $version installed for $(id -un): $venv (editable: $here)"
-  echo "Start the Lab: embeddyn-lab   (or the 'Embeddyn Lab' menu entry)    CLI: embeddyn --help"
+  echo "Start the Lab: Embeddyn Lab in the menu, or embeddyn-lab for the browser    CLI: embeddyn --help"
   case ":$PATH:" in *":$bin_dir:"*) ;; *) echo "note: add $bin_dir to PATH to run them from a terminal." ;; esac
   if [ "$incomplete" -eq 1 ]; then
     echo "Some tools could not be installed (see above). Try again in the Lab under Modules, or: embeddyn modules install $modules" >&2
@@ -238,7 +247,7 @@ case "$kind" in
     ln -sf "$opt_dir/Embeddyn.AppImage" "$bin_dir/embeddyn-desktop"
     write_desktop_entry embeddyn-desktop "\"$opt_dir/Embeddyn.AppImage\" %U" "Mechatronic co-simulation and embedded emulation lab"
     if ! grep -q 'libfuse\.so\.2' <<< "$(ldconfig -p 2>/dev/null)"; then
-      echo "note: AppImages need libfuse2 (Debian/Ubuntu: sudo apt install libfuse2t64 or libfuse2)."
+      echo "note: AppImages need libfuse2 ($(how_to_get fuse))."
     fi
     case ":$PATH:" in *":$bin_dir:"*) ;; *) echo "note: add $bin_dir to PATH to run 'embeddyn-desktop' from a terminal." ;; esac
     installed="$(basename "$pkg" | sed -n 's/^Embeddyn-\([0-9][^-]*\(-[a-z][0-9A-Za-z.]*\)\{0,1\}\)-linux-.*/\1/p')"

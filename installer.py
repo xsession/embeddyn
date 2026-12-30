@@ -55,8 +55,13 @@ def removal() -> list[str]:
 def lab() -> list[str]:
     """How the installed Lab is opened."""
     if os.name == "nt":
+        window = Path(os.environ["LOCALAPPDATA"]) / "CodeLayer" / "embeddyn" / "window" / "embeddyn-lab.exe"      # desktopwindow.py
+        if window.is_file():
+            return [str(window)]
         return [str(Path(os.environ["LOCALAPPDATA"]) / "embeddyn-app" / "venv" / "Scripts" / "pythonw.exe"), "-m", "embeddyn", "lab", "--open"]
-    return [str(Path.home() / ".local" / "bin" / "embeddyn-lab")]
+    browser = Path.home() / ".local" / "bin" / "embeddyn-lab"
+    window = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "embeddyn" / "window" / "embeddyn-window"
+    return [str(window), str(browser)] if window.is_file() else [str(browser)]
 
 
 def described(ids: list[str]) -> list[str]:
@@ -66,7 +71,8 @@ def described(ids: list[str]) -> list[str]:
     lines.append(f"Python packages of: {', '.join(extras)}")
     for what, names in modules.plan(ids):
         if what != "packages":
-            lines.append(f"{'parts of the checkout' if what == 'submodules' else 'outside tools'}: {', '.join(names)}")
+            where = {"submodules": "parts of the checkout", "system": "for the whole computer"}.get(what, "outside tools")
+            lines.append(f"{where}: {', '.join(names)}")
     return lines
 
 
@@ -128,6 +134,7 @@ try { const status = await call('/modules'); if (status.running) follow(); else 
 class Chooser(http.server.ThreadingHTTPServer):
     """The page: on this computer only, and only for the browser that got the key."""
     daemon_threads = True
+    request_queue_size = 64                              # with the usual 5, Windows refuses some of a page's files
 
     def __init__(self, dry: bool) -> None:
         super().__init__(("127.0.0.1", 0), Handler)

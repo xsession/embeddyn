@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from . import services
+from . import services, winruntime
 
 __all__ = ["Module", "MODULES", "BY_ID", "PRESETS", "ModuleError", "chosen", "choose", "resolve", "apply", "status"]
 
@@ -84,17 +84,18 @@ MODULES: tuple[Module, ...] = (
     Module("harness", "Wiring harness", "Cables, connectors and their lengths (RouteCore)", "Electronics and mechanics", ("harness",),
            services=("node", "routecore"), submodules=("externals/route_core",), starts=("harness",), mb=25),
     Module("analog", "Analog circuits", "The ngspice circuit simulator", "Electronics and mechanics", services=("ngspice",),
-           note="On Linux and macOS it uses the system's ngspice library: apt install libngspice0, or brew install libngspice"),
+           note="On Linux and macOS it uses the system's ngspice library: apt install libngspice0, pacman -S ngspice, or brew install libngspice"),
     Module("rf", "Radio and EMC", "Filters, matching, antennas and limits", "Electronics and mechanics", ("rf",), extras=("rf",), mb=60),
     Module("mechanical", "3-D CAD and physics", "SolidCraft: parts, assemblies, flow, heat and strength", "Electronics and mechanics", ("mechanical",),
            services=("solidcraft",), submodules=("externals/solidcraft",), starts=("mechanical",), mb=400, note="A checkout builds it with Rust, which takes long and much memory"),
-    Module("fan", "Fan design", "Shapes quiet blowers and searches for better ones", "Electronics and mechanics", ("fan",)),
+    Module("fan", "Fan design", "Shapes quiet blowers and searches for better ones", "Electronics and mechanics", ("fan",),
+           services=("solidcraft",), submodules=("externals/solidcraft",)),
     Module("bench", "Measure real boards", "The test bench, and the HackRF radio (pyontrust)", "Test and measure", ("bench", "sdr"), extras=("bench",),
            services=("pyontrust",), submodules=("externals/pyontrust",), starts=("bench",), mb=600),
     Module("hardware", "Real hardware in a run", "Real sensors and motors beside the simulated ones", "Test and measure", ("realparts",), recommended=True),
     Module("computer", "This computer", "Temperatures, load, disks, drivers and tests (System Monitor)", "Test and measure", ("computer",),
            services=("system-monitor",), submodules=("externals/system_monitor",), starts=("computer",), mb=15),
-    Module("mechanisms", "Moving mechanisms", "Bodies, joints and contacts (MuJoCo)", "Simulation", extras=("mujoco",), recommended=True, mb=20, bundled=False),
+    Module("mechanisms", "Moving mechanisms", "Bodies, joints and contacts (MuJoCo)", "Simulation", extras=("mujoco",), recommended=True, mb=20),
     Module("power", "Power use", "Where, when and for what a machine needs power", "Simulation", ("power",), recommended=True),
     Module("hall", "Production hall", "When orders are ready, tool wear and bottlenecks", "Simulation", ("hall",)),
     Module("drone", "Drones", "Fly, race and build FPV drones", "Simulation", ("drone",)),
@@ -117,7 +118,7 @@ PRESETS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 # A module that has to be importable for a set of Python packages to count as there.
-PROBES = {"studio": ("fastapi", "numpy"), "boards": ("pdfplumber", "PIL", "scipy"), "pins": ("flask", "pdfplumber"), "rf": ("skrf", "scipy"),
+PROBES = {"studio": ("fastapi", "numpy", "markdown", "serial", "can", "certifi"), "boards": ("pdfplumber", "PIL", "scipy"), "pins": ("flask", "pdfplumber"), "rf": ("skrf", "scipy"),
           "bench": ("flask", "scipy", "matplotlib", "pandas", "serial", "can", "cv2"), "mujoco": ("mujoco",), "fmi": ("fmpy", "pythonfmu3"),
           "cluster": ("grpc",), "mechatronics-storage": ("pyarrow",), "comms": ("cryptography",)}
 
@@ -235,6 +236,11 @@ def _wanted_services(module: Module) -> list[str]:
     return [n for n in _needed_services(module) if platform in services.BY_NAME[n].platforms]
 
 
+def needs_runtime(module: Module) -> bool:
+    """Whether a module does not work here before Microsoft's Visual C++ runtime is installed (winruntime.py)."""
+    return "mujoco" in module.extras and not frozen() and winruntime.missing()
+
+
 def by_hand(module: Module) -> list[str]:
     """Tools a person has to get, because no release has them for this system."""
     platform = services.platform_tag()
@@ -249,7 +255,7 @@ def missing(module: Module, bare: bool = False) -> list[str]:
     out += [services.BY_NAME[n].title for n in _wanted_services(module) if n not in have and not _elsewhere(n)]
     if checkout():
         out += [Path(folder).name for folder in module.submodules if not _there(folder)]
-    return out
+    return out + ([winruntime.TITLE] if needs_runtime(module) else [])
 
 
 def _elsewhere(name: str) -> bool:
@@ -292,7 +298,7 @@ def status(bare: bool = False) -> dict[str, Any]:
         needed, why, hand = missing(m, bare), problem(m), by_hand(m)
         rows.append({"id": m.id, "title": m.title, "about": m.about, "group": m.group, "fixed": m.fixed, "recommended": m.recommended,
                      "chosen": ids is None or m.id in ids, "missing": needed, "ready": not needed and not why and not hand, "problem": why,
-                     "note": ". ".join([*([m.note] if m.note else []), *([f"Get it yourself: {', '.join(hand)}"] if hand else [])]),
+                     "note": ". ".join([*([m.note] if m.note else []), *([winruntime.LICENCE] if needs_runtime(m) else []), *([f"Get it yourself: {', '.join(hand)}"] if hand else [])]),
                      "needs": list(m.needs), "mb": m.mb if needed and not frozen() else 0, "background": bool(m.starts), "workspaces": list(m.workspaces)})
     return {"modules": rows, "groups": list(GROUPS), "presets": [{"id": k, "title": t, "modules": resolve([k])} for k, (t, _) in PRESETS.items()],
             "asked": ids is not None, "ask": ids is None and frozen(), "kind": "program" if frozen() else "checkout" if checkout() else "python",
@@ -320,7 +326,8 @@ def requirements(extras: Iterable[str]) -> list[str]:
 
 
 def plan(ids: Iterable[str]) -> list[tuple[str, list[str]]]:
-    """What :func:`apply` does for these modules: ("packages", extras), ("submodules", folders), ("tools", services)."""
+    """What :func:`apply` does for these modules: ("packages", extras), ("submodules", folders), ("tools", services),
+    ("system", what Windows itself lacks)."""
     picked = [BY_ID[name] for name in resolve(ids)]
     have = services.installed()
     steps = []
@@ -330,6 +337,8 @@ def plan(ids: Iterable[str]) -> list[tuple[str, list[str]]]:
         steps.append(("submodules", folders))
     if tools := [n for n in services.BY_NAME if any(n in _wanted_services(m) for m in picked) and n not in have and not _elsewhere(n)]:
         steps.append(("tools", tools))
+    if any(needs_runtime(m) for m in picked):
+        steps.append(("system", [winruntime.TITLE]))
     return steps
 
 
@@ -352,6 +361,8 @@ def apply(ids: Iterable[str], note: Callable[[str], None] = print, remove: bool 
                     except (services.ServiceError, OSError) as error:
                         wrong.append(f"{services.BY_NAME[name].title}: {_plain(error)}")
                         note(wrong[-1])
+            elif what == "system":
+                winruntime.install(note)
             else:
                 _python_side(what, names, note)
         except Exception as error:                       # noqa: BLE001 - told to the user, and the next part is tried

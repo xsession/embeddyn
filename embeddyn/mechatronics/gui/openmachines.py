@@ -31,6 +31,8 @@ from typing import Any, Callable, Iterable
 
 import numpy as np
 
+from embeddyn.services import web_trust
+
 Rule = tuple[str, str]                                           # what the path of a part in the CAD says, and its link ("" leaves it out)
 
 MACHINES: dict[str, dict[str, Any]] = {
@@ -264,7 +266,8 @@ def _fetched(machine: dict[str, Any], name: str, work: Path, say: Callable[[str]
     url, size = machine["files"][name]
     target = work / name
     say(f"fetching {name}, {size / 1e6:.0f} MB, from {machine['source']}")
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "embeddyn"}), timeout=60) as answer, target.open("wb") as out:
+    request = urllib.request.Request(url, headers={"User-Agent": "embeddyn"})
+    with urllib.request.urlopen(request, timeout=60, context=web_trust()) as answer, target.open("wb") as out:
         shutil.copyfileobj(answer, out)
     if target.stat().st_size != size:
         raise ValueError(f"{name}: {target.stat().st_size} bytes came, {size} were expected: it has changed at its source, or the way was cut")

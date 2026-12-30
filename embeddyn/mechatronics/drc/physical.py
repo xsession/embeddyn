@@ -332,6 +332,9 @@ def _mechanism(c: Context, use: dict[str, Any]) -> Found:
         except ImportError:
             c.note(f"{n['id']}: MuJoCo is not installed, so the mechanism was not checked")
             continue
+        except OSError as error:
+            c.note(f"{n['id']}: MuJoCo does not start here, so the mechanism was not checked ({error})")
+            continue
         model = mujoco.MjModel.from_xml_path(str(Path(path)))
         data = mujoco.MjData(model)
         for address, value in ((spec.get("options") or {}).get("initial") or {}).items():      # where the project parks it

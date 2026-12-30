@@ -4,6 +4,7 @@
 // studies through the headless CLI, runs studies with the native solver and exports for the other engines. The
 // program's own window is there too.
 import { api, toast } from './store.js';
+import { asModule } from './setup.js';
 import { askFields, askSure, askText, pickPath } from './browse.js';
 
 const $ = (id) => document.getElementById(id);
@@ -63,9 +64,9 @@ function render() {
       ${s.running ? `<tr><td>Control port</td><td><code>${esc(s.port)}</code></td></tr>` : ''}
     </table>
     ${s.setup ? `<p class="note">The Lab is building it: <b>${esc(s.setup.step)}</b>. Its output is under <b>Process output</b>; a first build takes several minutes.</p>`
-      : !s.available || s.missing.length ? (s.auto_setup === false
+      : !s.available || s.missing.length ? (asModule() || (s.auto_setup === false
         ? `<p class="note">Setting up by itself is switched off (Settings › Running). By hand, in its folder: <code>${esc(s.build)}</code>, then <b>Check again</b>.</p>`
-        : `<p class="note">Not built yet. The Lab fetches and builds it by itself when it starts, and again when you press <b>Own window</b>; it needs Rust (<code>cargo</code>) on this computer.</p>`) : ''}
+        : `<p class="note">Not built yet. The Lab fetches and builds it by itself when it starts, and again when you press <b>Own window</b>; it needs Rust (<code>cargo</code>) on this computer.</p>`)) : ''}
     ${s.available && !s.solver ? `<p class="note">Multiphysics studies need the companion solver:
       <code>${esc(s.build_solver)}</code>.</p>` : ''}`;
   $('mech-log').textContent = (s.log || []).join('\n');

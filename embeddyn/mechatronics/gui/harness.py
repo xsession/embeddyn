@@ -373,8 +373,7 @@ class HarnessStudio:
                 provision.run("harness", "RouteCore", provision.fetch_submodule("externals/route_core"), self.log)
                 path = home()
             if path is None:
-                raise FileNotFoundError("RouteCore not found: run `git submodule update --init externals/route_core` "
-                                        "or set ROUTECORE_STUDIO_HOME")
+                raise FileNotFoundError(provision.not_there("RouteCore", "externals/route_core", "ROUTECORE_STUDIO_HOME"))
             problems = missing(path)
             # RouteCore's built files are in its repository; only a damaged checkout lacks them. A tree the environment
             # names is the user's: the Lab builds nothing in it.

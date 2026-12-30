@@ -25,7 +25,7 @@ module.exports = {
     synopsis: 'Mechatronic co-simulation and embedded emulation lab',
     description: 'embeddyn Lab: schematic editor, Renode/OpenOCD emulation, virtual instruments, RF/EMC, firmware '
       + 'analysis, component builder and pin configurator in one desktop window.',
-    desktop: { entry: { StartupWMClass: 'Embeddyn', Name: 'Embeddyn Lab' } },
+    desktop: { entry: { StartupWMClass: 'embeddyn-desktop', Name: 'Embeddyn Lab' } },
   },
   deb: { depends: ['libgtk-3-0', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1', 'libgbm1', 'libasound2t64 | libasound2'] },
   rpm: { depends: ['gtk3', 'nss', 'libXScrnSaver', 'libXtst', 'xdg-utils', 'mesa-libgbm', 'alsa-lib'] },

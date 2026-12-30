@@ -39,7 +39,7 @@ class ToolchainStatus:
             openocd=_find_tool("OPENOCD_BIN", ("openocd",)),
             gdb=_find_tool("GDB_BIN", ("gdb-multiarch", "arm-none-eabi-gdb", "gdb")),
             objdump=_find_tool("OBJDUMP_BIN", ("llvm-objdump", "arm-none-eabi-objdump", "objdump")),
-            readelf=_find_tool("READELF_BIN", ("llvm-readelf", "readelf")),
+            readelf=_find_tool("READELF_BIN", ("llvm-readelf", "readelf", "arm-none-eabi-readelf")),
         )
 
     def as_dict(self) -> dict[str, str | None]:

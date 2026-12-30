@@ -211,7 +211,17 @@ class Instance:
 # -- the program changed while it ran ---------------------------------------------------------------------------------------
 # The pages are read from the disk at every visit, the Python code once at the start. After an update a Lab that still runs
 # serves new pages from old code: what is new in them fails. The page asks for `outdated` and offers a restart.
-STARTED = time.time()
+def _newest() -> float:
+    """The latest date of the Lab's Python files."""
+    package = Path(__file__).resolve().parents[1]
+    try:
+        return max(entry.stat().st_mtime for folder in (package, *(f.path for f in os.scandir(package) if f.is_dir()))
+                   for entry in os.scandir(folder) if entry.name.endswith(".py"))
+    except (OSError, ValueError):
+        return 0.0
+
+
+LOADED = _newest()                                        # compared with later, not with the clock: files from a ZIP may lie in the future
 _seen = [0.0, False]                                      # when it was looked at, and what was found
 
 
@@ -221,13 +231,8 @@ def outdated() -> bool:
     if getattr(sys, "frozen", False) or _seen[1]:
         return _seen[1]
     if time.time() - _seen[0] > 15:
-        package = Path(__file__).resolve().parents[1]
-        try:
-            newest = max(entry.stat().st_mtime for folder in (package, *(f.path for f in os.scandir(package) if f.is_dir()))
-                         for entry in os.scandir(folder) if entry.name.endswith(".py"))
-        except (OSError, ValueError):
-            newest = 0.0
-        _seen[:] = [time.time(), newest > STARTED]
+        newest = _newest()
+        _seen[:] = [time.time(), bool(newest) and newest != LOADED]
     return _seen[1]
 
 

@@ -195,6 +195,7 @@ def test_packages_are_names_only(tmp_path, row):
 
 
 def test_boards_and_parts_of_a_plugin_are_used_but_not_written(tmp_path):
+    pytest.importorskip("mujoco")
     from embeddyn.mechatronics.gui import machines, partkinds
     folder = write(tmp_path / "kit")
     start = next(s["doc"] for s in machines.starts()["mechanism"] if s["name"] == "My mechanism")
@@ -234,6 +235,7 @@ def test_check_finds_what_is_wrong(tmp_path):
     assert plugins.check(Path(plugins._examples()[0])) == []
 
 
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs Git")
 def test_from_git_and_from_the_environment(tmp_path, monkeypatch):
     source = write(tmp_path / "source" / "shared", "def setup(plugin): pass\n", "version: 1\n")
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", str(source)]
@@ -373,6 +375,8 @@ def test_a_program_that_goes_wrong_is_named_and_ended(tmp_path, code, says):
     (tmp_path / "bad.py").write_text(code or "")
     session = ended(program(tmp_path, "" if code == "" else "not_there_at_all" if code is None else f'"{sys.executable}" bad.py'))
     assert session.status == "error" and says in session.error, session.error
+    if not shutil.which("pgrep"):
+        return
     left = subprocess.run(["pgrep", "-f", f"{sys.executable} bad.py"], capture_output=True, text=True).stdout.split()
     assert [p for p in left if os.path.realpath(f"/proc/{p}/cwd") == str(tmp_path)] == []
 

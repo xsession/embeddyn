@@ -82,6 +82,7 @@ def _share(folder: Path) -> None:
     share.mkdir(exist_ok=True)
     shutil.copy2(DESKTOP, share / "embeddyn.desktop")
     shutil.copy2(ICONS / "512x512.png", share / "embeddyn.png")
+    shutil.copy2(ROOT / "packaging" / "linux-packages.sh", share)
     shutil.copy2(ICONS / "embeddyn.svg", share / "embeddyn.svg")
 
 
@@ -150,6 +151,30 @@ def package_windows(out: Path, version: str) -> list[Path]:
     return made + [out / f"{stem}-setup.exe"]
 
 
+def window(folder: Path) -> Path:
+    """The Lab's own window (Electron) beside the program; on Windows with embeddyn's icon and name on it."""
+    from embeddyn import desktopwindow
+    program = desktopwindow.place(folder / "desktop")
+    if host_target() != "windows":
+        return program                                        # its icon is the menu entry's
+    import pefile
+    from PyInstaller.compat import win32api
+    from PyInstaller.utils.win32 import icon, versioninfo
+    icon.CopyIcons_FromIco(str(program), [str(ICONS / "embeddyn.ico")])
+    number = tuple(int(n) for n in re.match(r"(\d+)\.(\d+)\.(\d+)", release.current()).groups()) + (0,)
+    says = {"CompanyName": "Embeddyn", "FileDescription": "Embeddyn Lab", "FileVersion": release.current(), "InternalName": program.stem,
+            "OriginalFilename": program.name, "ProductName": "Embeddyn", "ProductVersion": release.current()}
+    text = versioninfo.VSVersionInfo(
+        ffi=versioninfo.FixedFileInfo(filevers=number, prodvers=number),
+        kids=[versioninfo.StringFileInfo([versioninfo.StringTable("040904B0", [versioninfo.StringStruct(k, v) for k, v in says.items()])]),
+              versioninfo.VarFileInfo([versioninfo.VarStruct("Translation", [1033, 1200])])])
+    # in English (1033), where Electron keeps its own: PyInstaller's function would add a second one that Windows does not show
+    handle = win32api.BeginUpdateResource(str(program), 0)
+    win32api.UpdateResource(handle, pefile.RESOURCE_TYPE["RT_VERSION"], 1, text.toRaw(), 1033)
+    win32api.EndUpdateResource(handle, 0)
+    return program
+
+
 def build(target: str, out: Path, work: Path, onefile: bool, package: bool, clean: bool) -> list[Path]:
     if target != host_target():
         raise DeployError(f"PyInstaller builds for the OS it runs on: build --target {target} on {target} "
@@ -160,6 +185,7 @@ def build(target: str, out: Path, work: Path, onefile: bool, package: bool, clea
     made = [freeze(out, work, onefile=False, clean=clean)]
     if onefile:
         made.append(freeze(out, work, onefile=True, clean=False))
+    print(f"the Lab's window: {window(out / NAME)}", flush=True)
     if package:
         version = release.current()
         made += package_linux(out, work, version) if target == "linux" else package_windows(out, version)
@@ -277,6 +303,32 @@ def _run(program: Path, *args: str, timeout: float = 120, env: dict | None = Non
     return result.stdout
 
 
+# On Windows the C++ runtime in use has to be the bundled one: the computer that tests has its own, a user's may have none.
+MECHANISM = """
+import os, sys, mujoco
+model = mujoco.MjModel.from_xml_string('<mujoco><worldbody><body><joint type="hinge" axis="0 1 0"/><geom size=".1" pos=".5 0 0"/></body></worldbody></mujoco>')
+data = mujoco.MjData(model)
+for _ in range(50): mujoco.mj_step(model, data)
+assert data.qpos[0] != 0
+if os.name == 'nt':
+    import ctypes
+    kernel, name = ctypes.WinDLL('kernel32'), ctypes.create_unicode_buffer(1024)
+    kernel.GetModuleHandleW.restype, kernel.GetModuleFileNameW.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint32]
+    kernel.GetModuleFileNameW(kernel.GetModuleHandleW('msvcp140.dll'), name, 1024)
+    assert os.path.normcase(os.path.realpath(name.value)).startswith(os.path.normcase(os.path.realpath(sys._MEIPASS))), 'the C++ runtime comes from ' + name.value
+print('mechanism moves')
+"""
+
+
+# Hall estimates, tuning and tolerance studies work in helper processes, which are this program again.
+HELPERS = """
+import math, multiprocessing
+from concurrent.futures import ProcessPoolExecutor
+with ProcessPoolExecutor(2, mp_context=multiprocessing.get_context('spawn')) as pool:
+    print('helpers', sum(pool.map(math.sqrt, [4, 9, 16])))
+"""
+
+
 def smoke(program: Path, data_dir: Path | None = None, timeout: float = 180) -> dict:
     """Start the built program the ways users and the Lab do; raise DeployError on the first failure."""
     program = program.resolve()
@@ -297,6 +349,14 @@ def smoke(program: Path, data_dir: Path | None = None, timeout: float = 180) -> 
     if "frozen True" not in out:
         raise DeployError(f"-c did not run inside the bundle: {out!r}")
     _run(program, "-m", "embeddyn", "lab", "--help", env=env, timeout=timeout)
+    out = _run(program, "-c", MECHANISM, env=env, timeout=timeout)
+    if "mechanism moves" not in out:
+        raise DeployError(f"MuJoCo does not work inside the bundle: {out!r}")
+    if os.name != "nt" and "libraries None" not in (out := _run(program, "-c", "import os; print('libraries', os.environ.get('LD_LIBRARY_PATH'))",
+                                                               env={k: v for k, v in env.items() if k != "LD_LIBRARY_PATH"}, timeout=timeout)):
+        raise DeployError(f"other programs would get the libraries of the bundle: {out!r}")
+    if "helpers 9.0" not in (out := _run(program, "-c", HELPERS, env=env, timeout=timeout)):
+        raise DeployError(f"helper processes do not work inside the bundle: {out!r}")
 
     process = subprocess.Popen([str(program), "lab", "--port", "0", "--no-services"], env=env, text=True,
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

@@ -286,7 +286,8 @@ def _which(name: str) -> str | None:
     return found
 
 
-def _environment() -> dict[str, str]:
+def tool_environment() -> dict[str, str]:
+    """This process's environment with the FPGA suite, and on Windows its libraries, first on PATH."""
     env = dict(os.environ)
     suite = os.environ.get("OSS_CAD_SUITE_ROOT")
     if suite:
@@ -319,7 +320,7 @@ def _run(command: list[str], cwd: Path, log: Path, timeout: float) -> None:
         stream.write(("$ " + " ".join(command) + "\n").encode())
         stream.flush()
         try:
-            result = subprocess.run(command, cwd=cwd, env=_environment(), stdout=stream, stderr=subprocess.STDOUT,
+            result = subprocess.run(command, cwd=cwd, env=tool_environment(), stdout=stream, stderr=subprocess.STDOUT,
                                     timeout=timeout)
         except subprocess.TimeoutExpired:
             raise FpgaError(f"{Path(command[0]).name} did not finish in {timeout:.0f} s (see {log})") from None
@@ -339,7 +340,7 @@ def _netlist(design: Design, work: Path, log: Path, timeout: float) -> list[Path
           f"{reads}; synth_xilinx -family {family} -top {design.top} -iopad; write_verilog -noattr {netlist.name}"],
          work, log, timeout)
     data = subprocess.run([_which("yosys-config") or "yosys-config", "--datdir"], capture_output=True, text=True,
-                          env=_environment(), timeout=60).stdout.strip()
+                          env=tool_environment(), timeout=60).stdout.strip()
     library = Path(data) / "xilinx" / "cells_sim.v"
     if not library.is_file():
         raise FpgaError(f"the Yosys Xilinx cell models are missing at {library}")

@@ -89,6 +89,9 @@ def _mujoco():
         import mujoco
     except ImportError as error:              # pragma: no cover - depends on the environment
         raise RuntimeError("backend: mujoco needs the `mujoco` package (pip install mujoco)") from error
+    except OSError as error:                 # a new Windows: the package is there, a library of the system is not
+        from ... import winruntime
+        raise RuntimeError(f"MuJoCo is installed but does not start here: it needs the {winruntime.TITLE}. Install the module Moving mechanisms again (embeddyn modules install mechanisms), or {winruntime.BY_HAND}" if winruntime.missing() else f"MuJoCo does not start here: {error}") from error
     return mujoco
 
 

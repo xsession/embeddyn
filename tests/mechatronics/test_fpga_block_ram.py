@@ -47,7 +47,7 @@ def test_a_mapped_memory_answers_as_its_source(shape, tmp_path):
         pytest.skip("needs Yosys and Icarus Verilog")
     width, bits, lane, _, both, _ = shape
     run = lambda *command: subprocess.run([str(c) for c in command], capture_output=True, text=True, cwd=tmp_path,    # noqa: E731
-                                          env=fpga._environment(), timeout=300)
+                                          env=fpga.tool_environment(), timeout=300)
     source = random.Random(width * bits)
     (tmp_path / "m.hex").write_text("\n".join(f"{source.getrandbits(width):x}" for _ in range(1 << bits)))
     (tmp_path / "dut.v").write_text(memory(*shape, tmp_path / "m.hex"))

@@ -18,4 +18,7 @@ pyyaml>=6
 pillow>=10
 scipy>=1.10
 pyserial>=3.5
+certifi>=2024.2
 python-can>=4.4
+# moving mechanisms: the `mujoco` extra. Windows gets Microsoft's runtime beside it (build_desktop.py)
+mujoco>=3.5

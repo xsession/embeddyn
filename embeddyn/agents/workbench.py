@@ -808,6 +808,7 @@ class Workbench:
                "devices": [f"{q['kind']}: {q['name']} on {q['link']}" for q in found["devices"]][:MANY], "cables": len(found["cables"]),
                "assemblies": [{"path": q["path"], "link": "several" if q["link"] == "*" else q["link"] or "left out", "bodies": q["bodies"]} for q in found["tree"] if q["level"] > 0][:MANY]}
         if now["result"]:
+            Workbench._parts = (-math.inf, [])                    # the new part is in the catalog at once
             out.update(part=now["result"]["part"], folder=now["result"]["folder"], next="part_add with this part puts the whole machine into the project")
         return out
 

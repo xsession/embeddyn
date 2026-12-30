@@ -10,6 +10,9 @@
 //   startable(status)              whether Start can lead anywhere
 import { api } from './store.js';
 
+let installed = false;                                            // an installed program, not a checkout
+fetch('/api/health').then((r) => r.json()).then((h) => { installed = Boolean(h.installed); }).catch(() => {});
+
 export function setupText(status) {
   const setup = status?.setup;
   if (!setup) return '';
@@ -19,11 +22,15 @@ export function setupText(status) {
 
 const esc = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]);
 
+/** An installed Lab builds nothing: its tools come as modules. The sentence that says so, else ''. */
+export const asModule = (then = 'press <b>Check again</b>') => installed && `<p class="note">Not installed. Add it under <b>All workspaces</b> › <b>Modules…</b>, then ${then}.</p>` || '';
+
 /** What stands in the Setup box of a tool that is not ready. `needs` names a toolchain the Lab cannot install. */
 export function setupNote(status, { toolchain = 'Node 20 or newer', manual = '' } = {}) {
   const missing = status.missing || [];
   if (status.setup) return `<p class="note">The Lab is setting it up: <b>${esc(status.setup.step)}</b>. Its output is under <b>Process output</b>.</p>`;
   if (status.available && !missing.length) return '';
+  if (installed) return asModule();
   const lacksToolchain = missing.some((m) => /^(node|python|cargo)/.test(m));
   if (lacksToolchain) return `<p class="note"><span class="danger-text">${esc(toolchain)} is not installed on this computer</span>, and the Lab does not install that. Install it, then press <b>Check again</b>: the rest the Lab does itself.</p>`;
   if (status.auto_setup === false) return `<p class="note">Setting up by itself is switched off (Settings › Running). ${manual ? `By hand: <code>${esc(manual)}</code>, then <b>Check again</b>.` : ''}</p>`;

@@ -7,6 +7,7 @@
 
 The program must write each answer at once (flush), and what else it has to say to its standard error.
 """
+import os
 import queue
 import re
 import shlex
@@ -15,6 +16,7 @@ import threading
 from collections import deque
 
 from embeddyn.mechatronics.adapters.engine import Engine
+from embeddyn.services import system_python
 
 
 def patience():
@@ -59,6 +61,10 @@ class Program(Engine):
         if not words:
             raise ValueError("the simulation program has no command yet: enter one in its settings, e.g. python3 rod.py")
         beside = self.folder / words[0]
+        if os.name == "nt" and not beside.is_file():       # "lag" is lag.exe there
+            beside = beside.with_name(beside.name + ".exe")
+            if words[0] in ("python", "python3"):
+                words[0] = system_python(words[0])
         try:
             self.process = subprocess.Popen([str(beside.resolve()) if beside.is_file() else words[0], *words[1:]], cwd=self.folder, text=True, bufsize=1,
                                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

@@ -35,10 +35,11 @@ SKIP = [".git", ".github", "*.pyc", "__pycache__", ".cache", ".turbo", "node_mod
 MARKERS = {
     "openhdl": ["apps/server/dist/index.js", "apps/web/dist/index.html", "pnpm-workspace.yaml", "apps/server/package.json"],
     "routecore": ["apps/studio/server/main.mjs", "packages/harness-editor-core/dist/index.js", "apps/studio/public/js/main.js"],
-    "uidesigner": ["launch-designer.mjs", "standalone/index.html"],
+    "uidesigner": ["launch-designer.mjs", "standalone/index.html", "vscode-extension/lib/safe-path.cjs"],
     "openocd-studio": ["dist-electron/server.mjs", "dist/index.html"],
     "openfpgaloader": ["gui/dist/electron-backend/server.mjs", "gui/dist/public/index.html"],
     "pin-configurator": ["app/run.py"],
+    "ngspice": ["Spice64_dll/dll-vs/sndfile.dll", "Spice64_dll/dll-vs/samplerate.dll"],           # ngspice.dll asks for them
     "fpga-tools": ["bin/yosys{exe}", "bin/nextpnr-ice40{exe}"],
 }
 
@@ -66,6 +67,7 @@ def skipped(relative: str, patterns: list[str]) -> bool:
 
 
 def walk(folder: Path, patterns: list[str]):
+    folder = services.long_path(folder)
     for directory, dirs, files in os.walk(folder, followlinks=False):
         here = Path(directory)
         rel_dir = here.relative_to(folder).as_posix()

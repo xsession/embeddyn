@@ -3,6 +3,7 @@
 import { askFields, askSure } from './browse.js';
 import { api, on, toast } from './store.js';
 import { forget } from './gl3d.js';
+import { asModule } from './setup.js';
 import { cameraOn } from './partviews.js';
 import { I, orbit, paint } from './render3d.js';
 
@@ -238,7 +239,7 @@ function bar() {
 }
 function draw() {
   bar(); const none_ = !study; $('fn-empty').hidden = !none_; $('fn-body').hidden = none_;
-  const building = known?.build.state === 'working'; $('fn-build').hidden = !known || known.ready; $('fn-build').disabled = building; $('fn-new2').hidden = !known?.ready;
+  const building = known?.build.state === 'working'; $('fn-build').hidden = !known || known.ready || !!asModule(); $('fn-module').innerHTML = known && !known.ready ? asModule('open this tab again') : ''; $('fn-build').disabled = building; $('fn-new2').hidden = !known?.ready;
   $('fn-log').hidden = !(building || known?.build.state === 'failed'); $('fn-log').textContent = known?.build.state === 'failed' ? known.build.error : (known?.build.log || []).join('\n');
   if (none_) return;
   tree(); if (look) form(); answerTab(); picture();
@@ -261,7 +262,7 @@ async function follow() {
   } catch { /* the Lab is restarting: the next look will tell */ } finally { busy = false; }
 }
 async function enter() {
-  if (!known) { await list(); draw(); const last = localStorage.getItem('embeddynFanStudy'); if (last && known.ready && known.studies.includes(last)) await open(last); } else { if (study) { answerTab(); picture(); } follow(); }
+  if (!known?.ready) { await list(); draw(); const last = localStorage.getItem('embeddynFanStudy'); if (last && known.ready && known.studies.includes(last)) await open(last); } else { if (study) { answerTab(); picture(); } follow(); }
 }
 
 $('fn-pick').onchange = trying(async () => { const to = $('fn-pick').value; if (to) { localStorage.setItem('embeddynFanStudy', to); await open(to); } else bar(); });

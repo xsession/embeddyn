@@ -74,8 +74,8 @@ def python() -> str:
     if configured:
         return configured
     if getattr(sys, "frozen", False):                  # the desktop app's bundled backend is no Python to run with
-        import shutil
-        return shutil.which("python3") or shutil.which("python") or "python3"
+        from ...services import system_python
+        return system_python()
     return sys.executable
 
 
@@ -157,8 +157,7 @@ class PinConfigurator:
                 provision.run("pins", "Pin configurator", provision.fetch_submodule("externals/pin_configurator"), self.log)
                 path = home()
             if path is None:
-                raise FileNotFoundError("pin_configurator not found: run `git submodule update --init "
-                                        "externals/pin_configurator` or set PIN_CONFIGURATOR_HOME")
+                raise FileNotFoundError(provision.not_there("pin_configurator", "externals/pin_configurator", "PIN_CONFIGURATOR_HOME"))
             missing = missing_modules()
             if missing and all(m in PACKAGES for m in missing) and provision.enabled() and not getattr(sys, "frozen", False):
                 self._missing = missing                      # its packages are not there: the Lab installs them

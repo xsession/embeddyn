@@ -186,6 +186,13 @@ def beside(executable: str | None, name: str) -> str | None:
     return shutil.which(name)
 
 
+def not_there(title: str, submodule: str, variable: str) -> str:
+    """What to do about a tool that is not on this computer: the installed program gets it as a module, a checkout from Git."""
+    if getattr(sys, "frozen", False):
+        return f"{title} is not installed: add it in the Lab under All workspaces > Modules"
+    return f"{title} not found: run `git submodule update --init {submodule}` or set {variable}"
+
+
 def fetch_submodule(path: str | Path) -> list[Step]:
     """Fetch a submodule of this checkout that is not there yet. Nothing when this is no Git checkout."""
     git = shutil.which("git")

@@ -54,9 +54,14 @@ mkdir -p "$bin" "$data/applications" "$data/icons/hicolor/512x512/apps" "$data/i
 ln -sf "$target/embeddyn" "$bin/embeddyn"
 cp "$target/share/embeddyn.png" "$data/icons/hicolor/512x512/apps/embeddyn.png" 2>/dev/null || true
 cp "$target/share/embeddyn.svg" "$data/icons/hicolor/scalable/apps/embeddyn.svg" 2>/dev/null || true
-sed "s|^Exec=.*|Exec=$target/embeddyn|" "$target/share/embeddyn.desktop" > "$data/applications/embeddyn-standalone.desktop"
+if [ -x "$target/desktop/embeddyn-window" ]; then      # the Lab in its own window; in the browser where that cannot be
+  start="s|^Exec=.*|Exec=$target/desktop/embeddyn-window $target/embeddyn|"
+else                                                   # in the browser, with a terminal to stop it
+  start="s|^Exec=.*|Exec=$target/embeddyn|; s|^Terminal=.*|Terminal=true|"
+fi
+sed "$start" "$target/share/embeddyn.desktop" > "$data/applications/embeddyn-standalone.desktop"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q "$data/applications" 2>/dev/null || true
-echo "installed in $target; run 'embeddyn' (or the Embeddyn Lab menu entry)"
+echo "installed in $target; open Embeddyn Lab from the menu, or run 'embeddyn' for the Lab in the browser"
 case ":$PATH:" in *":$bin:"*) ;; *) echo "note: add $bin to your PATH" ;; esac
 
 # the modules: the workspaces the Lab shows, and the outside tools they need
@@ -76,6 +81,8 @@ else
   if [ -n "$offline" ]; then set -- "$@" --from "$offline"; fi
   "$target/embeddyn" modules install "$@" || echo "not everything was installed: open Modules in the Lab, or run 'embeddyn modules install $modules' again" >&2
 fi
+how_to_get() { echo "your distribution's package"; }
+[ ! -f "$target/share/linux-packages.sh" ] || . "$target/share/linux-packages.sh"
 if ! { ldconfig -p 2>/dev/null | grep -q libngspice; }; then
-  echo "note: the analog parts need ngspice's library: sudo apt install libngspice0 (or your distribution's package)"
+  echo "note: the analog parts need ngspice's library: $(how_to_get ngspice)"
 fi

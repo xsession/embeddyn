@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from embeddyn import modules, modules_menu, services
+from embeddyn import modules, modules_menu, services, winruntime
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -195,4 +195,63 @@ def test_the_windows_installer_offers_the_same_modules():
     import deploy
     iss = deploy.ISS.read_text(encoding="utf-8")
     assert deploy.components(iss) == iss                              # else: python tools/deploy.py components
-    assert r'Name: "firmware\emulation"' in iss and "mechanisms" not in iss   # MuJoCo is not in the finished program
+    assert r'Name: "firmware\emulation"' in iss and r'Name: "simulation\mechanisms"' in iss and "simulation\\fmi" not in iss
+
+
+def test_the_lab_brings_every_package_its_own_modules_need():
+    """What a fresh installation showed: ports, CAN and the Help window needed packages that no chosen module named."""
+    tomllib = pytest.importorskip("tomllib")              # Python 3.11
+    listed = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]["studio"]
+    assert {"pyserial", "python-can", "markdown"} <= {re.split(r"[<>=\[]", p)[0] for p in listed}
+    assert {"serial", "can", "markdown"} <= set(modules.PROBES["studio"])
+
+
+def test_the_installer_finds_the_choice_without_packages(monkeypatch):
+    """The installer runs before platformdirs is there; on Windows it looked in another folder and forgot the choice."""
+    monkeypatch.delenv("EMBEDDYN_LOCAL_DATA_DIR")
+    with_it = services.data_dir()
+    monkeypatch.setitem(sys.modules, "platformdirs", None)
+    assert services.data_dir() == with_it
+
+
+def test_the_runtime_a_new_windows_lacks_is_installed(monkeypatch):
+    """A new Windows has no msvcp140.dll; MuJoCo is installed there but does not load."""
+    row = lambda: next(r for r in modules.status()["modules"] if r["id"] == "mechanisms")      # noqa: E731
+    lacking = [True]
+    monkeypatch.setattr(winruntime, "missing", lambda: lacking[0])
+    assert not row()["ready"] and winruntime.TITLE in row()["missing"] and "licence" in row()["note"] and "administrator" in row()["note"]
+    assert not modules.needs_runtime(modules.BY_ID["lab"])
+    assert ("system", [winruntime.TITLE]) in modules.plan(["mechanisms"]) and ("system", [winruntime.TITLE]) not in modules.plan(["lab"])
+    assert any("whole computer" in line for line in installer.described(modules.resolve(["mechanisms"])))
+    lacking[0] = False
+    assert winruntime.TITLE not in row()["missing"] and all(what != "system" for what, _ in modules.plan(["mechanisms"]))
+
+
+@pytest.mark.parametrize("code, said", [(0, ""), (1638, ""), (3010, ""), (1602, "not allowed"), (9001, "not signed by Microsoft"), (1603, "code 1603")])
+def test_the_setup_of_the_runtime(monkeypatch, code, said):
+    ran, lines = [], []
+    monkeypatch.setattr(services, "_fetch", lambda url, target, note: target.write_bytes(b"setup"))
+    monkeypatch.setattr(winruntime.subprocess, "run", lambda argv, **more: (ran.append((argv, more["env"]["EMBEDDYN_RUNTIME_SETUP"])), subprocess.CompletedProcess(argv, code))[1])
+    if said:
+        with pytest.raises(winruntime.RuntimeProblem, match=said):
+            winruntime.install(lines.append)
+    else:
+        winruntime.install(lines.append)
+        assert "licence" in lines[0] and ("Restart Windows" in lines[-1]) == (code == 3010)
+    assert len(ran) == 1 and not Path(ran[0][1]).parent.exists()          # the download is gone again
+
+
+def test_the_finished_windows_program_carries_the_runtime(tmp_path, monkeypatch):
+    """Beside MuJoCo, so that a new Windows needs no download and no administrator."""
+    monkeypatch.syspath_prepend(str(ROOT / "packaging"))
+    import build_desktop
+    with pytest.raises(FileNotFoundError, match="msvcp140.dll"):          # a build that would not start there is not made
+        build_desktop.runtime_files(tmp_path)
+    for name in ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140_clr0400.dll", "kernel32.dll"):
+        (tmp_path / name).write_bytes(b"")
+    found = build_desktop.runtime_files(tmp_path)
+    assert {f.name for f, _ in found} == {"msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"} and {where for _, where in found} == {"mujoco"}
+    assert "mujoco" in (ROOT / "packaging" / "requirements-studio.txt").read_text(encoding="utf-8")
+    monkeypatch.setattr(modules, "frozen", lambda: True)
+    monkeypatch.setattr(winruntime, "missing", lambda: True)
+    assert not modules.needs_runtime(modules.BY_ID["mechanisms"])

@@ -1,0 +1,39 @@
+#!/bin/sh
+# Opens the Lab in its own window on Linux (embeddyn/desktopwindow.py puts this beside the window's program).
+#   embeddyn-window [command ...]     where a window cannot be had, this command opens the Lab in the browser instead
+here="$(dirname "$(readlink -f "$0")")"
+program="$here/embeddyn-lab"
+env_file="${XDG_CONFIG_HOME:-$HOME/.config}/embeddyn/env.sh"      # the user's tool paths, as the other launchers load them
+[ -f "$env_file" ] && . "$env_file"
+
+instead() {
+  echo "embeddyn: $1" >&2
+  shift
+  [ $# -gt 0 ] || exit 1
+  echo "embeddyn: opening the Lab in the browser" >&2
+  exec "$@"
+}
+[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || instead "there is no screen for a window" "$@"
+missing="$(ldd "$program" 2>/dev/null | sed -n 's/^[[:space:]]*\([^ ]*\) => not found.*/\1/p' | tr '\n' ' ')"
+[ -z "$missing" ] || {
+  . "$here/linux-packages.sh"
+  instead "the window needs these libraries: $missing- $(how_to_get window)" "$@"
+}
+
+# Chromium's sandbox needs unprivileged user namespaces (which Ubuntu 23.10 and newer refuse to programs in a home folder)
+# or a helper owned by root. Without either it does not start at all. The window only loads the Lab from this computer.
+set --
+if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1 ] ||
+   [ "$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || echo 1)" = 0 ]; then
+  [ "$(stat -c '%u %a' "$here/chrome-sandbox" 2>/dev/null)" = "0 4755" ] || set -- --no-sandbox
+fi
+
+# Its lock for "already open" is a socket in the temporary folder, which must be on a disk with Unix owners.
+temp="${TMPDIR:-/tmp}"
+probe="$(mktemp -d "$temp/embeddyn-XXXXXX" 2>/dev/null)" || probe=""
+if [ -z "$probe" ] || [ "$(stat -c '%u %a' "$probe")" != "$(id -u) 700" ]; then
+  export EMBEDDYN_BACKEND_TMPDIR="${TMPDIR:-}"                    # main.cjs gives the Lab its own back
+  export TMPDIR=/tmp
+fi
+[ -z "$probe" ] || rmdir "$probe" 2>/dev/null || true
+exec "$program" "$@"

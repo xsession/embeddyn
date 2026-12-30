@@ -204,8 +204,7 @@ class Tool:
                 provision.run(self.key, self.title, provision.fetch_submodule(self.submodule), self.log)
                 path = self.home()
             if path is None:
-                raise FileNotFoundError(f"{self.title} not found: run `git submodule update --init {self.submodule}` "
-                                        f"or set {self.home_variable}")
+                raise FileNotFoundError(provision.not_there(self.title, self.submodule, self.home_variable))
             problems = self.missing(path)
             ours = not os.environ.get(self.home_variable)   # a GUI the environment names is the user's to build
             source = self.source()

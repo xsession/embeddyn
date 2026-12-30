@@ -2,7 +2,8 @@
 
 The standalone build is the embeddyn Lab and the whole `embeddyn` command line as one program for Linux and Windows.
 It brings its own Python and all of the Lab's dependencies, static pages, examples and catalogs. You do not need
-Python, a virtual environment, Node.js or Electron to run it. The Lab still opens in your web browser.
+Python, a virtual environment or Node.js to run it. The Lab opens in a window of its own (Electron, which is in the
+download), or in your web browser if you prefer.
 
 | Download | Platform | Install |
 |---|---|---|
@@ -23,7 +24,8 @@ embeddyn lab project.yaml --port 8800
 embeddyn mechatronics --help      # every other command of the embeddyn CLI
 ```
 
-The menu entry (**Embeddyn Lab**) and a double-click start `embeddyn` with no arguments. Its terminal or console
+**Embeddyn Lab** in the menu opens the Lab's window (in the folder `desktop`); closing the window ends the Lab.
+**Embeddyn Lab in the browser** (Windows), the command `embeddyn` and a double-click on the program itself open it in the browser. Its terminal or console
 window shows the Lab's address. Close that window, or press Ctrl+C, to stop the Lab. If a Lab is already running on
 port 8710, a second start just opens it in the browser again. If port 8710 belongs to another program, the Lab takes
 a free port instead.
@@ -50,7 +52,8 @@ You can also run `./embeddyn` straight from the unpacked folder without installi
 The installer puts the program in `%LOCALAPPDATA%\Programs\Embeddyn` without asking for administrator rights. It
 creates these Start menu entries:
 
-- **Embeddyn Lab**;
+- **Embeddyn Lab**, in a window of its own;
+- **Embeddyn Lab in the browser**;
 - **Embeddyn command prompt**;
 - **Uninstall Embeddyn**.
 
@@ -93,7 +96,7 @@ embeddyn services env                        # the variables, to use the tools f
 | `openhdl`, `routecore`, `uidesigner` | the HDL, Harness and UI workspaces | yes |
 | `openocd-studio`, `openfpgaloader` | the Debug probe and FPGA loader workspaces (openFPGALoader itself included) | yes |
 | `ngspice` | ngspice 47 for the analog parts (Windows; on Linux: `sudo apt install libngspice0`) | yes |
-| `solidcraft` | the Mechanical workspace (CAD and the flow solver) | no |
+| `solidcraft` | the Mechanical and Fan workspaces (CAD, the flow solver and the fan model) | no |
 | `system-monitor` | the Computer workspace (sensors, health and tests of this computer) | yes |
 | `fpga-tools` | the YosysHQ OSS CAD Suite: Yosys, nextpnr (about 1.5 GB unpacked) | no |
 

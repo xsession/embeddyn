@@ -1,4 +1,6 @@
 #!/bin/sh
-# The AppImage's entry: the standalone embeddyn program (no arguments: the Lab in the browser).
+# The AppImage's entry: the standalone embeddyn program (no arguments: the Lab, in its own window).
 here="$(dirname "$(readlink -f "$0")")"
+lab="$here/usr/lib/embeddyn/desktop/embeddyn-window"
+[ $# -eq 0 ] && [ -x "$lab" ] && exec "$lab" "$here/usr/lib/embeddyn/embeddyn"
 exec "$here/usr/lib/embeddyn/embeddyn" "$@"

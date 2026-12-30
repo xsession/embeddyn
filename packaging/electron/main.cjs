@@ -1,6 +1,6 @@
 const { spawn } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
-const { existsSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
@@ -13,11 +13,23 @@ let backendClosed;
 let studioWindow;
 let quitting = false;
 let failed = false;
+let told = false;        // the system or a signal ends it: nobody is there to answer
+
+const ICON = path.join(__dirname, windows ? 'embeddyn.ico' : '512x512.png');       // only beside a window of desktopwindow.py
 
 function backendCommand() {
   if (app.isPackaged) {
     const name = windows ? 'embeddyn-studio-backend.exe' : 'embeddyn-studio-backend';
-    return [path.join(process.resourcesPath, 'backend', name), ['--electron']];
+    const own = path.join(process.resourcesPath, 'backend', name);
+    if (existsSync(own)) return [own, ['--electron']];
+    // the window of a source checkout (embeddyn/desktopwindow.py): the Python it was installed with
+    const checkout = path.join(__dirname, 'python.json');
+    if (existsSync(checkout)) {
+      const { python, folder } = JSON.parse(readFileSync(checkout, 'utf8'));
+      return [python, ['-m', 'embeddyn.local.desktop'], folder];
+    }
+    // the Windows setup program: this is <program>/desktop, beside embeddyn.exe
+    return [path.join(process.resourcesPath, '../..', windows ? 'embeddyn.exe' : 'embeddyn'), ['--electron']];
   }
   const args = ['-m', 'embeddyn.local.desktop'];
   if (process.env.EMBEDDYN_PYTHON) return [process.env.EMBEDDYN_PYTHON, args];
@@ -37,7 +49,7 @@ function fail(error) {
 }
 
 async function startBackend(token) {
-  const [command, args] = backendCommand();
+  const [command, args, folder] = backendCommand();
   const env = { ...process.env, EMBEDDYN_DESKTOP_TOKEN: token };
   // starter-electron.sh may point Electron's TMPDIR at a socket-capable dir; the backend keeps the user's own.
   if ('EMBEDDYN_BACKEND_TMPDIR' in env) {
@@ -46,7 +58,7 @@ async function startBackend(token) {
     delete env.EMBEDDYN_BACKEND_TMPDIR;
   }
   const child = spawn(command, args, {
-    cwd: app.isPackaged ? app.getPath('home') : root,
+    cwd: folder ?? (app.isPackaged ? app.getPath('home') : root),
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
@@ -96,7 +108,30 @@ function sameOrLoopback(url) {
   return target.hostname === '127.0.0.1' || target.hostname === 'localhost';
 }
 
+/** Shown at once: the first start of a new installation takes half a minute, while a virus scanner reads the program. */
+function startingWindow() {
+  const page = '<title>embeddyn Lab</title><body style="margin:0;height:100vh;display:grid;place-content:center;text-align:center;'
+    + 'background:#15181c;color:#d8dee6;font:15px system-ui,sans-serif">embeddyn Lab is starting…'
+    + '<div style="margin-top:6px;font-size:12px;color:#8b96a3">The first start can take half a minute.</div>';
+  const window = new BrowserWindow({ width: 360, height: 130, frame: false, resizable: false, backgroundColor: '#15181c',
+    ...(existsSync(ICON) ? { icon: ICON } : {}), webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } });
+  window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`).catch(() => {});   // closed early
+  return window;
+}
+
+/** A page with unsaved work holds its window. A browser asks then; Electron only keeps the window open, without a word. */
+function askBeforeLeaving(window) {
+  window.webContents.on('will-prevent-unload', event => {
+    const answer = told ? 1 : dialog.showMessageBoxSync(window, {
+      type: 'question', title: 'embeddyn Lab', message: 'Leave without saving?', detail: 'There are changes that are not saved. They will be lost.',
+      buttons: ['Stay', 'Leave without saving'], defaultId: 0, cancelId: 0, noLink: true,
+    });
+    if (answer === 1) event.preventDefault();        // of the holding: the window goes
+  });
+}
+
 async function openStudio() {
+  const starting = startingWindow();
   const token = randomBytes(32).toString('hex');
   const origin = await startBackend(token);
   if (quitting || failed) return;
@@ -141,6 +176,7 @@ async function openStudio() {
     width: 1440,
     height: 900,
     show: false,
+    ...(existsSync(ICON) ? { icon: ICON } : {}),
     webPreferences: {
       preload,
       session: studioSession,
@@ -150,6 +186,7 @@ async function openStudio() {
     },
   });
   textMenu(studioWindow);
+  askBeforeLeaving(studioWindow);
   const guardNavigation = event => {
     const target = new URL(event.url);
     if (!event.isMainFrame) {
@@ -163,6 +200,7 @@ async function openStudio() {
   studioWindow.webContents.on('will-redirect', guardNavigation);
   studioWindow.webContents.on('did-create-window', popup => {
     textMenu(popup);
+    askBeforeLeaving(popup);
     popup.webContents.on('will-frame-navigate', guardNavigation);
     popup.webContents.on('will-redirect', guardNavigation);
     popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -180,6 +218,7 @@ async function openStudio() {
   studioWindow.on('closed', () => { studioWindow = undefined; });
   await window.loadURL(origin);
   if (!window.isDestroyed()) window.show();
+  if (!starting.isDestroyed()) starting.destroy();
 }
 
 if (app.requestSingleInstanceLock()) {
@@ -203,7 +242,7 @@ if (app.requestSingleInstanceLock()) {
     });
   });
   // logout, shutdown, `kill`, Ctrl+C: quit like closing the window, so the backend and its tools stop too
-  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => app.quit());
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => { told = true; app.quit(); });
   app.whenReady().then(openStudio).catch(fail);
 } else {
   app.quit();

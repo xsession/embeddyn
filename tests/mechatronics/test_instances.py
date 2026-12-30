@@ -163,10 +163,11 @@ def test_saving_over_a_file_another_lab_wrote_is_asked_first(labs, tmp_path):
 
 def test_a_lab_notices_that_its_program_was_changed(monkeypatch):
     monkeypatch.setattr(instances, "_seen", [0.0, False])
-    monkeypatch.setattr(instances, "STARTED", 4e9)
+    monkeypatch.setattr(instances, "LOADED", 4e9)         # unpacked from a ZIP whose dates lie in the future
+    monkeypatch.setattr(instances, "_newest", lambda: 4e9)
     assert instances.outdated() is False
     monkeypatch.setattr(instances, "_seen", [0.0, False])
-    monkeypatch.setattr(instances, "STARTED", 1.0)
+    monkeypatch.setattr(instances, "_newest", lambda: 1.8e9)
     assert instances.outdated() is True
 
 

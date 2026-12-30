@@ -42,6 +42,9 @@ ARM_GCC = "15.2.1-1.1"                                      # xPack GNU Arm Embe
 OSS_CAD = "2026-12-20"                                      # YosysHQ OSS CAD Suite build
 PYTHON = ("20261215", "3.12.16")                            # astral-sh python-build-standalone
 NGSPICE = ("47", "5BF5EEC7DB989F74849CDB32F7DF62693F4F149CCEEEBCBD222EB35C2BB821EB")   # = install-ngspice-windows.ps1
+NGSPICE_PROGRAM = "59225971BD68CDD1199443649AA4615A9E6D684933F205AB49006A3942518F5A"        # same version, the archive of the program
+
+NGSPICE_NEEDS = ("sndfile.dll", "samplerate.dll")
 
 EXTERNALS = ROOT / "externals"
 WINDOWS_HOST = os.name == "nt"
@@ -106,7 +109,7 @@ def sha256(path: Path) -> str:
 def fetch(url: str, target: Path) -> Path:
     print(f"downloading {url}", flush=True)
     request = urllib.request.Request(url, headers={"User-Agent": "embeddyn-services-build"})
-    with urllib.request.urlopen(request, timeout=120) as response, target.open("wb") as out:
+    with urllib.request.urlopen(request, timeout=120, context=services.web_trust()) as response, target.open("wb") as out:
         shutil.copyfileobj(response, out, 1 << 20)
     return target
 
@@ -125,7 +128,7 @@ def github_digest(repo: str, tag: str, name: str) -> str:
                                      headers={"User-Agent": "embeddyn-services-build", "Accept": "application/vnd.github+json",
                                               **({"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"}
                                                  if os.environ.get("GITHUB_TOKEN") else {})})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with urllib.request.urlopen(request, timeout=60, context=services.web_trust()) as response:
         release = json.load(response)
     for asset in release["assets"]:
         if asset["name"] == name:
@@ -188,7 +191,7 @@ def commit(path: Path) -> str:
 
 
 def copy_tree(source: Path, target: Path, skip: tuple[str, ...] = (".git",)) -> None:
-    shutil.copytree(source, target, symlinks=True, ignore=shutil.ignore_patterns(*skip), dirs_exist_ok=True)
+    shutil.copytree(services.long_path(source), services.long_path(target), symlinks=True, ignore=shutil.ignore_patterns(*skip), dirs_exist_ok=True)
 
 
 # -- the recipes: each fills `stage` (the service folder) and returns what it was built from ----------------------
@@ -222,13 +225,16 @@ def ngspice(stage: Path, platform: str, work: Path) -> str:
     if not platform.startswith("windows"):
         raise SystemExit("ngspice is packed for Windows only: on Linux it is the distribution's libngspice0")
     version, expected = NGSPICE
-    file = f"ngspice-{version}_dll_64.7z"
-    archive = checked(fetch(f"https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/{version}/{file}",
-                            work / file), expected)
+    file, program = f"ngspice-{version}_dll_64.7z", f"ngspice-{version}_64.7z"
+    source = f"https://downloads.sourceforge.net/project/ngspice/ng-spice-rework/{version}"
+    archive = checked(fetch(f"{source}/{file}", work / file), expected)
     folder = work / "ngspice"
     unpack(archive, folder)
+    # ngspice.dll does not load without these two, which only the archive of the program has
+    archive = checked(fetch(f"{source}/{program}", work / program), NGSPICE_PROGRAM)
+    run(["7z", "e", "-y", f"-o{folder / 'Spice64_dll' / 'dll-vs'}", str(archive), *(f"Spice64/bin/{name}" for name in NGSPICE_NEEDS)])
     copy_tree(folder, stage)
-    return f"ngspice {version} ({file})"
+    return f"ngspice {version} ({file}, {program})"
 
 
 def own_python(stage: Path, platform: str, work: Path) -> tuple[Path, str]:
@@ -325,9 +331,13 @@ def openfpgaloader(stage: Path, platform: str, work: Path) -> str:
 
 def openhdl(stage: Path, platform: str, work: Path) -> str:
     source = EXTERNALS / "openhdl-designer"
-    node_build(source, [tool("corepack"), "pnpm", "install", "--frozen-lockfile"], [tool("corepack"), "pnpm", "build"],
-               env={"COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"})
-    copy_tree(source, stage, skip=(".git", "tests", "docs"))
+    pnpm, env = [tool("corepack"), "pnpm"], {"COREPACK_ENABLE_DOWNLOAD_PROMPT": "0", "CI": "true"}
+    node_build(source, [*pnpm, "install", "--frozen-lockfile"], [*pnpm, "build"], env=env)
+    copy_tree(source, stage, skip=(".git", "tests", "docs", "node_modules"))
+    # The archive gets only what the server runs with, in one flat folder: pnpm's own layout is made of links, which on
+    # Windows an archive holds as copies (70 000 files, over 260 characters deep, and packages that miss each other).
+    node_build(stage, [*pnpm, "--filter", "@openhdl/server...", "install", "--prod", "--frozen-lockfile", "--offline"],
+               env={**env, "npm_config_node_linker": "hoisted"})
     return f"OpenHDL Designer {commit(source)}"
 
 
@@ -341,7 +351,7 @@ def routecore(stage: Path, platform: str, work: Path) -> str:
 
 def uidesigner(stage: Path, platform: str, work: Path) -> str:
     source = EXTERNALS / "astro_ui_designer"                  # plain files, no build and no dependencies
-    copy_tree(source, stage, skip=(".git", "tests", "docs", "vscode-extension", "electron"))
+    copy_tree(source, stage, skip=(".git", "tests", "docs", "electron"))      # its server uses vscode-extension/lib
     return f"Universal UI Designer {commit(source)}"
 
 
@@ -356,10 +366,12 @@ def solidcraft(stage: Path, platform: str, work: Path) -> str:
     source = EXTERNALS / "solidcraft"
     exe = ".exe" if platform.startswith("windows") else ""
     run(["cargo", "build", "--release", "-p", "solidcraft", "-p", "solidcraft-cli"], cwd=source)
+    run(["cargo", "build", "--release", "-p", "solidcraft-multiphysics", "--bin", "blower-tool"], cwd=source)
     solver = source / "companion" / "cfd-solvers-rs"
     run(["cargo", "build", "--release", "--locked", "--target-dir", "target"], cwd=solver)
     (stage / "bin").mkdir(parents=True, exist_ok=True)
     for built in (source / "target" / "release" / f"solidcraft{exe}", source / "target" / "release" / f"solidcraft-cli{exe}",
+                  source / "target" / "release" / f"blower-tool{exe}",
                   solver / "target" / "release" / f"cfd-solve{exe}"):
         shutil.copy2(built, stage / "bin" / built.name)
     return f"SolidCraft {commit(source)}"

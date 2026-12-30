@@ -85,6 +85,7 @@ Name: "test\bench"; Description: "Measure real boards: The test bench, and the H
 Name: "test\hardware"; Description: "Real hardware in a run: Real sensors and motors beside the simulated ones"; Types: full everything custom
 Name: "test\computer"; Description: "This computer: Temperatures, load, disks, drivers and tests (System Monitor)"; Types: everything; Flags: dontinheritcheck
 Name: "simulation"; Description: "Simulation"; Types: full everything custom
+Name: "simulation\mechanisms"; Description: "Moving mechanisms: Bodies, joints and contacts (MuJoCo)"; Types: full everything custom
 Name: "simulation\power"; Description: "Power use: Where, when and for what a machine needs power"; Types: full everything custom
 Name: "simulation\hall"; Description: "Production hall: When orders are ready, tool wear and bottlenecks"; Types: everything; Flags: dontinheritcheck
 Name: "simulation\drone"; Description: "Drones: Fly, race and build FPV drones"; Types: everything; Flags: dontinheritcheck
@@ -101,18 +102,25 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 [InstallDelete]
 ; a new version replaces the bundled files of the old one (user data lives in %LOCALAPPDATA%\CodeLayer\embeddyn)
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\desktop"
 
 [Icons]
-Name: "{group}\Embeddyn Lab"; Filename: "{app}\embeddyn.exe"; WorkingDir: "{userdocs}"; Comment: "The embeddyn Lab in your browser"
+#ifexist SourceDir + "\desktop\embeddyn-lab.exe"
+  #define LabProgram "desktop\embeddyn-lab.exe"
+#else
+  #define LabProgram "embeddyn.exe"
+#endif
+Name: "{group}\Embeddyn Lab"; Filename: "{app}\{#LabProgram}"; IconFilename: "{app}\embeddyn.exe"; WorkingDir: "{userdocs}"; Comment: "The embeddyn Lab in a window of its own"
+Name: "{group}\Embeddyn Lab in the browser"; Filename: "{app}\embeddyn.exe"; WorkingDir: "{userdocs}"; Comment: "The embeddyn Lab in your browser"
 Name: "{group}\Embeddyn command prompt"; Filename: "{cmd}"; Parameters: "/k ""{app}\embeddyn.exe"" --help"; WorkingDir: "{userdocs}"
 Name: "{group}\Uninstall Embeddyn"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\Embeddyn Lab"; Filename: "{app}\embeddyn.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
+Name: "{userdesktop}\Embeddyn Lab"; Filename: "{app}\{#LabProgram}"; IconFilename: "{app}\embeddyn.exe"; WorkingDir: "{userdocs}"; Tasks: desktopicon
 
 [Run]
-; in a console that shows the progress and, if something fails, stays open on the error. Tools of modules that are not
+; in a console that shows the progress and, if something fails, stays open on the error (not in a silent installation). Tools of modules that are not
 ; ticked stay on the disk: the Lab's Modules window can remove them
-Filename: "{cmd}"; Parameters: "/c """"{app}\embeddyn.exe"" modules install lab{code:ModuleList} --only --keep-tools{code:ToolSource} || pause"""; WorkingDir: "{app}"; StatusMsg: "Downloading and installing the tools of the modules..."; Flags: waituntilterminated
-Filename: "{app}\embeddyn.exe"; Description: "Open the Embeddyn Lab now"; WorkingDir: "{userdocs}"; Flags: nowait postinstall skipifsilent
+Filename: "{cmd}"; Parameters: "/c """"{app}\embeddyn.exe"" modules install lab{code:ModuleList} --only --keep-tools{code:ToolSource}{code:OnTrouble}"""; WorkingDir: "{app}"; StatusMsg: "Downloading and installing the tools of the modules..."; Flags: waituntilterminated
+Filename: "{app}\{#LabProgram}"; Description: "Open the Embeddyn Lab now"; WorkingDir: "{userdocs}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{app}\embeddyn.exe"; Parameters: "services remove all"; RunOnceId: "RemoveTools"; Flags: runhidden waituntilterminated
@@ -146,6 +154,7 @@ begin
   if WizardIsComponentSelected('test\bench') then Result := Result + ' bench';
   if WizardIsComponentSelected('test\hardware') then Result := Result + ' hardware';
   if WizardIsComponentSelected('test\computer') then Result := Result + ' computer';
+  if WizardIsComponentSelected('simulation\mechanisms') then Result := Result + ' mechanisms';
   if WizardIsComponentSelected('simulation\power') then Result := Result + ' power';
   if WizardIsComponentSelected('simulation\hall') then Result := Result + ' hall';
   if WizardIsComponentSelected('simulation\drone') then Result := Result + ' drone';
@@ -159,6 +168,14 @@ begin
   Result := '';
   if FileExists(ExpandConstant('{src}\services\SHA256SUMS')) then
     Result := ' --from "' + ExpandConstant('{src}\services') + '"';
+end;
+
+// nobody is there to press a key in a silent installation
+function OnTrouble(Param: string): string;
+begin
+  Result := ' || pause';
+  if WizardSilent then
+    Result := '';
 end;
 
 function PathHas(Paths, Dir: string): Boolean;

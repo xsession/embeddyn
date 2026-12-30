@@ -8,6 +8,7 @@ this program, so it also understands those forms the way a Python interpreter wo
 """
 from __future__ import annotations
 
+import multiprocessing
 import os
 import runpy
 import socket
@@ -55,6 +56,8 @@ def _python_like(args: list[str]) -> bool:
 
 
 def main() -> int:
+    from embeddyn.frozen import let_others_find_their_libraries
+    let_others_find_their_libraries()
     args = sys.argv[1:]
     if args == ["--electron"]:                               # the Electron app's backend, same as studio_entrypoint
         from embeddyn.local.desktop import main as desktop
@@ -83,4 +86,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()          # a helper process of a pool (hall estimates, tuning) is this program again: it works here and ends
     raise SystemExit(main())

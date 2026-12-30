@@ -151,8 +151,7 @@ class UiDesigner:
                     provision.run("uidesign", "UI designer", provision.fetch_submodule("externals/astro_ui_designer"), self.log)
                     path = home()
             if path is None:
-                raise FileNotFoundError("the UI designer was not found: run `git submodule update --init "
-                                        "externals/astro_ui_designer` or set ASTRO_UI_DESIGNER_HOME")
+                raise FileNotFoundError(provision.not_there("UI designer", "externals/astro_ui_designer", "ASTRO_UI_DESIGNER_HOME"))
             problems = missing()
             self._missing = problems
             self._node = node_version()

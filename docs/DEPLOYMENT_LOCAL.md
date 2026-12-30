@@ -68,7 +68,7 @@ another port. `start.sh` / `start.bat` still work and call `run`.
 **Checkout install.** A virtual environment in `~/.local/share/embeddyn-app/venv` (`%LOCALAPPDATA%\embeddyn-app\venv`) with
 this checkout installed in editable mode, so a `git pull` updates it (run the script again when dependencies change).
 It adds `embeddyn` and `embeddyn-lab` to `~/.local/bin` (`%LOCALAPPDATA%\embeddyn-app\bin`, added to the user PATH) and an
-**Embeddyn Lab** menu entry with the icon, which opens the Lab in the browser.
+**Embeddyn Lab** menu entry with the icon, which opens the Lab in a window of its own (Electron, fetched by `python -m embeddyn.desktopwindow`).
 
 **Desktop package.** Debian/Ubuntu get the `.deb` through apt and Fedora/openSUSE the `.rpm` through dnf/zypper
 (both install to `/opt/Embeddyn`, command `embeddyn-desktop`, asks for sudo once); other distributions, and

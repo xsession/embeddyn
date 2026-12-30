@@ -2,9 +2,10 @@
 Type=Application
 Name=Embeddyn Lab
 GenericName=Mechatronics emulation lab
-Comment=Emulate MCUs, circuits and mechanics in the browser
+Comment=Emulate MCUs, circuits and mechanics in one window
 Exec=embeddyn
 Icon=embeddyn
-Terminal=true
+Terminal=false
+StartupWMClass=embeddyn-desktop
 Categories=Development;Electronics;Engineering;
 Keywords=emulation;simulation;MCU;Renode;

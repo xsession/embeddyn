@@ -355,7 +355,7 @@ def mjcf(plan: dict[str, Any], timestep: float = 0.002) -> str:
                 out.append(f"<connect body1={quoteattr(tie['a'])} body2={quoteattr(tie['b'])} anchor=\"{n(*(v / 1000 for v in tie['at']))}\"/>")
         out += [*equal, "</equality>"]
     if any(link["forces"] for link in plan["links"]):
-        out += ["<sensor>", *(f'<{kind} name={quoteattr(f"{kind} {link["name"]}")} site={quoteattr(f"joint {link["name"]}")}/>' for link in plan["links"] if link["forces"] for kind in ("force", "torque")), "</sensor>"]
+        out += ["<sensor>", *(f"<{kind} name={quoteattr(kind + ' ' + link['name'])} site={quoteattr('joint ' + link['name'])}/>" for link in plan["links"] if link["forces"] for kind in ("force", "torque")), "</sensor>"]
     drives = [link for link in plan["links"] if link["drive"] != "none"]
     if drives:
         out.append("<actuator>")
@@ -381,6 +381,9 @@ def _mujoco() -> Any:
         import mujoco
     except ImportError as error:
         raise NoEngine("mechanisms are simulated by MuJoCo, which is not installed here: pip install 'mujoco>=3.5'") from error
+    except OSError as error:                             # a new Windows: the package is there, a library of the system is not
+        from .. import winruntime
+        raise NoEngine(f"MuJoCo is installed but does not start here: it needs the {winruntime.TITLE}. Install the module Moving mechanisms again (embeddyn modules install mechanisms), or {winruntime.BY_HAND}" if winruntime.missing() else f"MuJoCo does not start here: {error}") from error
     return mujoco
 
 

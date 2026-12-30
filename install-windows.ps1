@@ -41,11 +41,33 @@ function Set-UserPath([string]$folder, [bool]$add) {
   [Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')
 }
 
+# The Lab from the Start menu has no window of its own, and Windows keeps the files of a running program. A virtual
+# environment's python.exe only starts the real one, so its Python children belong to it; a browser it opened does not.
+function Get-Running {
+  $all = @(Get-CimInstance Win32_Process)
+  $own = Join-Path $env:LOCALAPPDATA 'CodeLayer\embeddyn\window'
+  $ours = @($all | Where-Object { $_.ExecutablePath -and ($_.ExecutablePath.StartsWith("$venv\", 'OrdinalIgnoreCase') -or $_.ExecutablePath.StartsWith("$own\", 'OrdinalIgnoreCase')) })
+  for ($i = 0; $i -lt $ours.Count; $i++) {
+    $parent = $ours[$i]
+    $ours += @($all | Where-Object { $_.ParentProcessId -eq $parent.ProcessId -and $_.Name -like 'python*' -and
+        $_.CreationDate -ge $parent.CreationDate -and $ours.ProcessId -notcontains $_.ProcessId })
+  }
+  $ours
+}
+
 if ($Uninstall) {
   Step 'Removing embeddyn'
   & (Join-Path $PSScriptRoot 'installers\server\install-windows-service.ps1') -Uninstall
+  $running = @(Get-Running)
+  if ($running) {
+    Write-Host 'embeddyn is still running: stopping it'
+    $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    for ($i = 0; $i -lt 20 -and @(Get-Running); $i++) { Start-Sleep -Milliseconds 250 }
+  }
   if (Test-Path $venv) { Remove-Item -Recurse -Force $venv }
   if (Test-Path $binDir) { Remove-Item -Recurse -Force $binDir }
+  $own = Join-Path $env:LOCALAPPDATA 'CodeLayer\embeddyn\window'
+  if (Test-Path $own) { Remove-Item -Recurse -Force $own }
   if (Test-Path $menu) { Remove-Item -Force $menu }
   Set-UserPath $binDir $false
   Write-Host 'Removed the checkout install. The desktop app (if installed) is removed under Settings > Apps > Embeddyn.'
@@ -54,6 +76,7 @@ if ($Uninstall) {
 }
 
 # --- the desktop app ---------------------------------------------------------------------------------------------
+if ($Modules -and ($Desktop -or $Release -or $File)) { throw '-Modules is for installing this checkout. The desktop app asks for the modules when it is first opened' }
 if ($Desktop -or $Release -or $File) {
   $setup = $File
   if ($Release) {
@@ -92,7 +115,6 @@ foreach ($candidate in @(@('py', '-3'), @('python'))) {
   if ($LASTEXITCODE -eq 0) { $python = $candidate; break }
 }
 if (-not $python) { throw 'Python 3.10+ is required: winget install Python.Python.3.12 (or python.org), then run again' }
-if ($Modules -and ($Desktop -or $Release -or $File)) { throw '-Modules is for installing this checkout. The desktop app asks for the modules when it is first opened' }
 $chosen = $Modules -join ','
 $extras = 'studio,pins,boards'
 if ($chosen) {
@@ -121,20 +143,27 @@ $env:XDG_CONFIG_HOME = $buildConfig
 & $venvPython -m pip install -e "$PSScriptRoot[$extras]"
 $env:XDG_CONFIG_HOME = $previous
 Remove-Item -Recurse -Force $buildConfig
-if ($LASTEXITCODE -ne 0) { throw 'pip install failed' }
+if ($LASTEXITCODE -ne 0) {
+  if (@(Get-Running)) { throw 'pip install failed (see above). embeddyn is running, and Windows keeps files in use: end its Python in the Task Manager, or restart Windows, then run this again' }
+  throw 'pip install failed'
+}
 
 Set-Content -Path (Join-Path $binDir 'embeddyn.cmd') -Value "@`"$venvPython`" -m embeddyn %*" -Encoding ascii
 Set-Content -Path (Join-Path $binDir 'embeddyn-lab.cmd') -Value "@`"$venvPython`" -m embeddyn lab --open %*" -Encoding ascii
 Set-UserPath $binDir $true
 
 $pythonw = Join-Path $venv 'Scripts\pythonw.exe'
+# The Lab in a window of its own: Electron. Without it (no network) the menu entry opens the Lab in the browser.
+Step 'Getting the window of the Lab (Electron)'
+$window = & $venvPython -m embeddyn.desktopwindow | Select-Object -Last 1
+if ($LASTEXITCODE -ne 0 -or -not $window) { $window = $null; Write-Warning 'No window of its own: the Lab opens in the browser. Run this again to try once more.' }
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($menu)
-$link.TargetPath = $pythonw
-$link.Arguments = '-m embeddyn lab --open'
+$link.TargetPath = if ($window) { $window } else { $pythonw }
+$link.Arguments = if ($window) { '' } else { '-m embeddyn lab --open' }
 $link.WorkingDirectory = $env:USERPROFILE
 $link.IconLocation = (Join-Path $PSScriptRoot 'packaging\icons\embeddyn.ico')
-$link.Description = 'Mechatronic co-simulation and embedded emulation lab (opens in the browser)'
+$link.Description = 'Mechatronic co-simulation and embedded emulation lab'
 $link.Save()
 
 $incomplete = $false

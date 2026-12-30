@@ -101,6 +101,7 @@ nav:
   - Home: index.md
   - Start here:
       - getting-started/index.md
+      - Install guide: getting-started/install-guide.md
       - Installation: getting-started/installation.md
       - Choose what you install: getting-started/modules.md
       - Standalone program: getting-started/standalone.md
