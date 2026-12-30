@@ -5,8 +5,16 @@ import math
 
 import pytest
 
+from embeddyn.mechatronics.adapters.ngspice_shared import find_library
 from embeddyn.mechatronics.gui import builder, partkinds, partmath
 from embeddyn.mechatronics.gui.builder import BuilderError
+
+
+def ngspice():
+    try:
+        return find_library()
+    except Exception:                                      # noqa: BLE001 - it says so when it is not there
+        return None
 
 
 def doc(kind, **more):
@@ -90,6 +98,7 @@ def test_signals_from_formulas_inputs_and_moves():
         partkinds.to_spec(doc("environment", signals=[{"name": "a", "shape": "move", "end": 10, "repeat": 2}]))
 
 
+@pytest.mark.skipif(not ngspice(), reason="libngspice not found (set NGSPICE_LIBRARY)")
 def test_a_circuit_with_formulas_a_battery_a_transformer_and_a_converter():
     parts = [{"id": "B1", "type": "battery", "value": "{cells*3.7} 0.1"}, {"id": "L1", "type": "power_load", "value": "{p}"}, {"id": "G", "type": "ground"}, {"id": "O", "type": "out_v", "name": "bus"},
              {"id": "V1", "type": "supply", "value": "10"}, {"id": "T1", "type": "transformer", "value": "0.5"}, {"id": "R1", "type": "resistor", "value": "10"}, {"id": "P", "type": "out_v", "name": "half"}]

@@ -40,7 +40,7 @@ console.log(JSON.stringify({ sharp: judge(sharp), lens: judge(lens), soft: judge
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 def test_blur_glare_size_and_an_empty_picture():
-    done = subprocess.run(["node", "--input-type=module", "-e", SCRIPT, str(MODULE)], capture_output=True, text=True, timeout=60)
+    done = subprocess.run(["node", "--input-type=module", "-e", SCRIPT, str(MODULE)], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert done.returncode == 0, done.stderr
     seen = json.loads(done.stdout)
     assert seen["sharp"]["problems"] == [] and seen["lens"]["problems"] == [], seen

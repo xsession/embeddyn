@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -36,11 +37,13 @@ def test_saved_settings_set_the_environment_and_go_back_to_the_default(data):
 
 
 def test_the_environment_wins_over_the_file(data, monkeypatch):
-    monkeypatch.setenv("RENODE_BIN", "/opt/renode/renode")
+    renode = data / "renode"
+    renode.write_text("")                                 # one that is not there gives way to the one built here
+    monkeypatch.setenv("RENODE_BIN", str(renode))
     labsettings.save({"renode": "/elsewhere/renode"})
-    assert os.environ["RENODE_BIN"] == "/opt/renode/renode"
+    assert os.environ["RENODE_BIN"] == str(renode)
     row = next(f for f in labsettings.status()["fields"] if f["key"] == "renode")
-    assert row["environment"] == "/opt/renode/renode" and row["value"] == "/elsewhere/renode"
+    assert row["environment"] == str(renode) and Path(row["value"]) == Path("/elsewhere/renode")
 
 
 def test_bad_values_are_refused(data):

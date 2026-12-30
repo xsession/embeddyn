@@ -290,8 +290,9 @@ def mjcf(plan: dict[str, Any]) -> tuple[dict[str, list[str]], list[str], list[st
         if c["kind"] in LINES:
             spots = []
             for k, (link, at) in enumerate(c["path"]):
-                spots.append(f'<site site={quoteattr(f"tie {c["name"]} {k}")}/>')
-                sites.setdefault(link, []).append(f'<site name={quoteattr(f"tie {c["name"]} {k}")} pos="{n(*(v / 1000 for v in at))}" size="0.001"/>')
+                spot = quoteattr(f"tie {c['name']} {k}")
+                spots.append(f'<site site={spot}/>')
+                sites.setdefault(link, []).append(f'<site name={spot} pos="{n(*(v / 1000 for v in at))}" size="0.001"/>')
             # A drum: two weights far from each other in the same rope, over a pulley of their own, that the drum pulls together as it lets
             # rope off. They stand in the room, not on the machine, and only pull each other; their pull turns the drum, and the slack is that of the one rope.
             if c["drum"]:

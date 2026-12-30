@@ -1,4 +1,5 @@
 """The laser cutter and the printer: their mechanics and cables, what they make (works.py), the CAD they are drawn from, and their firmware."""
+import os
 import json
 import math
 import socket
@@ -121,6 +122,7 @@ def _glb(path, size):
 
 
 def test_the_cad_takes_the_place_of_the_shapes_once_it_is_here(tmp_path):
+    pytest.importorskip("mujoco")
     doc = machinetools.printer_mechanics()
     before = mechanism.check(doc)
     assert [m["id"] for m in before["lacking"]] == ["voron_0"] and not before["lacking"][0]["here"]
@@ -170,7 +172,7 @@ def test_klipper_that_is_not_here_is_said_on_its_console(tmp_path):
     thread.start()
     (tmp_path / "run").mkdir()
     done = subprocess.run([sys.executable, str(script), "--config", "x", "--jobs", str(tmp_path), "--mcu", "1", "--console", str(server.getsockname()[1]), "--clock", "x", "--folder", str(tmp_path / "run")],
-                          env={"PATH": "/usr/bin:/bin", "EMBEDDYN_KLIPPER": str(tmp_path / "nothing")}, capture_output=True, text=True, timeout=20)
+                          env={**os.environ, "EMBEDDYN_KLIPPER": str(tmp_path / "nothing")}, capture_output=True, text=True, timeout=20)
     thread.join(20)
     server.close()
     assert done.returncode == 1 and b"Klipper state: Klipper is not here" in b"".join(heard)

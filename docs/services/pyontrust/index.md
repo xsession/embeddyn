@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/index.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/index.md`](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/index.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/index.md`](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/index.md). To change it, change it there.
 
 
 **Enterprise embedded test & measurement platform.**
@@ -26,9 +26,9 @@ simulated instruments. Licence: MIT.
 - **Results as files** — every run writes a report, the verdict, a summary
   and the complete trace as CSV.
 - **Bench files** — your instruments and their calibration, described once.
-- **Web UI** — HIL Dashboard, Lab Bench, CAN Bus, Waveforms (oscilloscope
-  and generator), Thermal, Microscopy, 3D Scan, Spectroscopy, CSV Plotter,
-  FlowLab (tests from blocks), Artifacts and Configuration.
+- **Web UI** — Home, HIL Dashboard, Lab Bench, CAN Bus, Oscilloscope (with
+  spectrum and generator), Thermal, Microscopy, 3D Scan, Spectroscopy, CSV Plotter,
+  FlowLab (tests from blocks), Test results and Configuration.
 - **Simulated instruments** — everything can be tried without hardware, and
   simulated results are marked as such.
 - **HTTP API and command line** — for scripts and CI.
@@ -54,14 +54,14 @@ simulated instruments. Licence: MIT.
 | Profile, limits and bench file formats, verdicts | [Test profiles and limits](test-profiles.md) |
 | Commands, environment variables, HTTP API | [Reference](reference.md) |
 | Error messages and their fixes | [Troubleshooting](troubleshooting.md) |
-| System design | [Enterprise Architecture](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/architecture/ENTERPRISE_ARCHITECTURE.md) |
-| Spectroscopy pipeline | [Mobile Spectroscopy](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/modules/mobile-spectroscopy.md) |
-| Stereo3D phone tracking | [Mobile Stereo3D Tracking](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/modules/mobile-stereo3d-tracking.md) |
-| Acoustic noise localization | [Acoustic Noise Localization](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/modules/mobile-acoustics-noise-localization.md) |
-| AOI / machine vision | [AOI Machine Vision](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/modules/aoi-machine-vision.md) |
-| Local LLM tool bridge | [LM Studio MCP](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/modules/lm-studio-mcp.md) |
+| System design | [Enterprise Architecture](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/architecture/ENTERPRISE_ARCHITECTURE.md) |
+| Spectroscopy pipeline | [Mobile Spectroscopy](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/mobile-spectroscopy.md) |
+| Stereo3D phone tracking | [Mobile Stereo3D Tracking](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/mobile-stereo3d-tracking.md) |
+| Acoustic noise localization | [Acoustic Noise Localization](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/mobile-acoustics-noise-localization.md) |
+| AOI / machine vision | [AOI Machine Vision](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/aoi-machine-vision.md) |
+| Local LLM tool bridge | [LM Studio MCP](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/lm-studio-mcp.md) |
 | Bench wiring | [AD3 Wiring Guide](hardware-ad3-wiring-guide.md) |
-| Thermal camera driver | [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/hardware/seek-thermal-integration.md) |
+| Thermal camera driver | [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/hardware/seek-thermal-integration.md) |
 
 ## Repository layout
 

@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/test-profiles.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/test-profiles.md`](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/test-profiles.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/test-profiles.md`](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/test-profiles.md). To change it, change it there.
 
 
 A **test profile** is a JSON file that says what to measure: which

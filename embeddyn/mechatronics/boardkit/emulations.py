@@ -576,7 +576,8 @@ def _fpga_lines(doc: dict[str, Any]) -> tuple[list[str], list[str]]:
         design = fpga.load(file_of(doc, row["design"]))
         at, name = row["controller"], f"fpga{k + 1}" if k else "fpga"
         rows = [line.strip() for line in fpga.platform_text(at, design, _window(k), name, row["wires"]).splitlines() if not line.startswith("//")]
-        out.append(f'machine LoadPlatformDescriptionFromString "{rows[0]}{f" {{ {"; ".join(rows[1:])} }}" if rows[1:] else ""}"')
+        inside = " { " + "; ".join(rows[1:]) + " }" if rows[1:] else ""
+        out.append(f'machine LoadPlatformDescriptionFromString "{rows[0]}{inside}"')
         if row.get("select"):
             block, pin = chip(doc).pin(row["select"])
             out.append(f'machine LoadPlatformDescriptionFromString "{block}: {{ {pin} -> {name}@2 }}"')

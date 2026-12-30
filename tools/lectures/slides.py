@@ -195,10 +195,11 @@ def build(folder: Path) -> Path:
         pages.append(f'<section class="{classes}">{inner}{foot}</section>')
         notes.append(slide["notes"])
     body = _site_links(_inline_images("\n".join(pages), folder), folder)
+    said = json.dumps(notes).replace("</", "<\\/")
     page = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             f'<title>Lecture {number}: {html.escape(title)}</title><style>{STYLE}</style></head><body>'
             f'<div class="deck">{body}</div><div class="notes"></div><div class="bar"></div>'
-            f'<script id="notes" type="application/json">{json.dumps(notes).replace("</", "<\\/")}</script>'
+            f'<script id="notes" type="application/json">{said}</script>'
             f'<script>{SCRIPT}</script></body></html>')
     out = folder / "slides.html"
     out.write_text(page, encoding="utf-8")

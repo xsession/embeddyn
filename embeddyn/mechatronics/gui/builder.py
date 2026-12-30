@@ -23,7 +23,7 @@ import math
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 MATH_FUNCTIONS = {name for name in ("sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh",
                                     "sqrt", "exp", "log", "log10", "log2", "floor", "ceil", "hypot", "fmod",
@@ -289,6 +289,19 @@ def saved(directory: Path | None = None) -> list[dict[str, Any]]:
     return specs
 
 
+def forget_compiled(paths: Iterable[Path]) -> None:
+    """Removes what Python kept of modules that are deleted, and its folder when nothing else is in it."""
+    for path in paths:
+        if path.suffix == ".py":
+            cache = path.parent / "__pycache__"
+            for old in cache.glob(f"{path.stem}.*.pyc"):
+                old.unlink(missing_ok=True)
+            try:
+                cache.rmdir()
+            except OSError:                                 # not there, or others are in it
+                pass
+
+
 def delete(part_id: str, directory: Path | None = None) -> bool:
     directory = directory or parts_dir()
     part_id = _identifier(part_id, "part id").lower()
@@ -298,6 +311,7 @@ def delete(part_id: str, directory: Path | None = None) -> bool:
         if path.exists():
             path.unlink()
             found = True
+    forget_compiled([directory / f"{part_id}.py"])
     return found
 
 

@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="no node")
 
 def js(expression):
     code = f"import * as a from {json.dumps(MODULE.as_uri())}; console.log(JSON.stringify({expression}));"
-    return json.loads(subprocess.run([NODE, "--input-type=module", "-e", code], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run([NODE, "--input-type=module", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
 
 
 def test_ticks_are_round_and_have_room():

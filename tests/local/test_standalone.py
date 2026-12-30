@@ -43,6 +43,8 @@ def test_a_build_for_another_os_is_refused(tmp_path):
 def test_the_entry_point_runs_like_an_interpreter_and_like_the_cli(args, expected, tmp_path):
     env = {**os.environ, "EMBEDDYN_LOCAL_DATA_DIR": str(tmp_path), "PYTHONPATH": str(ROOT), "NO_COLOR": "1",
            "COLUMNS": "200", "PYTHONIOENCODING": "utf-8"}
+    for name in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS"):       # with these typer writes bold text into a pipe too
+        env.pop(name, None)
     result = subprocess.run([sys.executable, str(ENTRY), *args], capture_output=True, text=True, encoding="utf-8", env=env, timeout=120,
                             stdin=subprocess.DEVNULL)
     assert result.returncode == 0, result.stderr

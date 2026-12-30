@@ -94,6 +94,10 @@ goes through the station, so it does not need that port to be open.
 For a **Real board** the station keeps the safe values. If the connection ends, or nothing comes for as long as *silent* says (1 s),
 it sends them to the board and lets go of it. The run ends, or goes on with the last numbers, as you chose.
 
+!!! warning "Update embeddyn on a Windows computer that is a station"
+    Up to 29 December 2026 a station on Windows did not send the safe values when the other computer only fell silent, for example when
+    it was suspended or its network was cut. It sent them only when the connection was closed. Update embeddyn there and start the station again.
+
 A **Real microcontroller**, a **serial line** and a **CAN bus** have no such net: what was written last stays. Give such firmware a time
 limit of its own.
 

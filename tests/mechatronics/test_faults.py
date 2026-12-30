@@ -281,6 +281,6 @@ def test_renode_adapter_faults_uart_bytes_and_can_frames():
     assert adapter.uart_write("console", "R") == 1 and renode_side.recv(8) != b"R"   # corrupted on the way in
     for time_ns, frame_id in [(100_000_000, 0x101), (200_000_000, 0x101), (200_000_000, 0x102)]:
         adapter._on_can_frame(CanFrame(time_ns, frame_id, b"\x10\x00" + bytes(6)))
-    assert [(f.time_ns, f.frame_id) for f in adapter._can_frames] == [(100_000_000, 0x101), (200_000_000, 0x102)]
+    assert [(f.time_ns, f.frame_id) for f in adapter._can_frames[0]] == [(100_000_000, 0x101), (200_000_000, 0x102)]
     adapter.stop()
     renode_side.close()

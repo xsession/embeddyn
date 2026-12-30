@@ -20,6 +20,7 @@ import json
 import os
 import re
 import secrets
+import selectors
 import shutil
 import socket
 import struct
@@ -670,12 +671,19 @@ class Station:
             reader = threading.Thread(target=out, daemon=True)
             reader.start()
             try:
-                while not over.is_set():
-                    data = file.read1(65536)
-                    if not data:
-                        break
-                    one["heard"] = time.monotonic()
-                    port.write(data)
+                # On Windows a shutdown of our own does not end a read that waits: a user that fell silent would keep the port, and the
+                # board would never get its last words. So it reads only when something came. (Nothing is left in file: its user sends
+                # the first bytes after our answer.)
+                with selectors.DefaultSelector() as came:
+                    came.register(sock, selectors.EVENT_READ)
+                    while not over.is_set():
+                        if not came.select(0.1):
+                            continue
+                        data = file.read1(65536)
+                        if not data:
+                            break
+                        one["heard"] = time.monotonic()
+                        port.write(data)
             except Exception:                            # noqa: BLE001
                 pass
             over.set()

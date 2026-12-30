@@ -14,12 +14,14 @@ import pytest
 
 from embeddyn.mechatronics import plants
 from embeddyn.mechatronics.boardkit import chips
-from embeddyn.mechatronics.devboards import renode_executable
+from embeddyn.mechatronics.devboards import EXAMPLES, renode_executable
 from embeddyn.mechatronics.gui import machines, partkinds, systemparts
 from embeddyn.mechatronics.gui.document import project_from_graph, wiring_issues
 
 NODE = shutil.which("node") or shutil.which("node", path=os.path.expanduser("~/tools/node/bin"))
 STATIC = Path(systemparts.__file__).with_name("static")
+needs_joint = pytest.mark.skipif(chips.platforms_root() is None or not (EXAMPLES / "firmware/arm-joint-l476.elf").is_file(),
+                                 reason="no Renode, or build it: make -C examples/mechatronics/firmware/arm-joint-l476")
 
 
 @pytest.fixture(autouse=True)
@@ -231,6 +233,7 @@ def test_a_machine_from_the_command_line(tmp_path):
 
 
 # -- boards and firmware --------------------------------------------------------------------------------------------------
+@needs_joint
 def test_an_emulation_is_a_member_with_values_for_its_unwired_inputs(tmp_path):
     doc = system([{"name": "knob", "part": "slider", "set": {"value": 2}}, {"name": "mcu", "part": "emulation_arm_joint_l476", "count": 2, "set": {"kp": "i + 4"}}], [("knob.value", "mcu.command")], step=0.001)
     found = partkinds.check({**doc, "id": "box"})
@@ -250,6 +253,7 @@ def test_a_finer_project_step_stays_and_a_nested_system_passes_its_step_on(tmp_p
     assert any("step" in e for e in partkinds.check({**inner, "id": "box", "step": 5})["errors"])
 
 
+@needs_joint
 def test_an_input_that_the_firmware_does_not_have_is_named(tmp_path):
     with pytest.raises(partkinds.BuilderError, match="no input gain"):
         placed(system([{"name": "mcu", "part": "emulation_arm_joint_l476", "set": {"gain": 1}}]), tmp_path)
@@ -264,6 +268,7 @@ def test_a_dev_board_is_a_member_and_a_wire_takes_the_place_of_its_button(tmp_pa
     project_from_graph(graph)
 
 
+@needs_joint
 def test_firmware_joint_and_model_joint_have_the_same_pins():
     a, b = (partkinds.check({**doc, "id": "j"}) for doc in (machines.joint_firmware(), machines.joint_model()))
     assert not a["errors"] + b["errors"] and (a["inputs"], a["outputs"]) == (b["inputs"], b["outputs"])

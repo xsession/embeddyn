@@ -18,20 +18,20 @@ const TOOLS = [
   ['Measure and test', [
     ['HIL Dashboard', 'runs a test profile; its limits give PASS or FAIL'],
     ['Lab Bench', 'supplies, loads and meters, set by hand', 'serial'],
-    ['Waveforms', 'oscilloscope, spectrum and generator (Analog Discovery)'],
+    ['Oscilloscope', 'oscilloscope, spectrum and generator (Analog Discovery)'],
     ['CAN Bus', 'capture, send, decode and replay', 'can'],
     ['Thermal', 'a thermal camera: temperatures of the parts'],
     ['Microscopy · 3D Scan · Spectroscopy', 'cameras as instruments', 'cv2'],
     ['Diagnostic', 'what is plugged in, and whether it answers']]],
   ['Look at results', [
     ['CSV Plotter', 'recorded signals: explore, compare, export', 'pandas'],
-    ['Artifacts', 'everything a test run left behind']]],
+    ['Test results', 'everything a test run left behind']]],
   ['Prepare', [
     ['FlowLab', 'a test built from connected blocks'],
     ['Configuration', 'profiles, benches and sets of limits'],
-    ['Interfaces', 'registers and messages of the board']]],
+    ['Device registers', 'registers and messages of the board']]],
 ];
-// The dashboard, not the bench's own first page: that one looks at every instrument and phone that is plugged in.
+// The dashboard, not the bench's Home: in the Lab a measurement is what one comes for. Neither touches the hardware.
 const page = () => `${themed(status.url)}#hil`;
 
 function render() {

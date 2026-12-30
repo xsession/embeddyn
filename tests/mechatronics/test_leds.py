@@ -27,7 +27,7 @@ def _node(code: str, data=None):
     script = (f"import * as fx from {json.dumps((STATIC / 'ledfx.js').as_uri())};\n"
               f"import * as mc from {json.dumps((STATIC / 'ledmech.js').as_uri())};\n"
               f"const input = {json.dumps(data)};\n{code}\n")
-    out = subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True, timeout=120)
+    out = subprocess.run([NODE, "--input-type=module", "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=120)      # too long for a command line of Windows
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 

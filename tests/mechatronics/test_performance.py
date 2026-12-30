@@ -16,6 +16,7 @@ from embeddyn.mechatronics.gui.session import RunSession
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples/mechatronics"
+needs_firmware = pytest.mark.skipif(not (EXAMPLES / "firmware/rc-servo-l476.elf").is_file(), reason="build it: make -C examples/mechatronics/firmware/rc-servo-l476")
 STATIC = Path(performance.__file__).parent / "static"
 
 
@@ -41,6 +42,7 @@ def measured(status="done"):
     return SimpleNamespace(id="abc123", status=status, meters={"mcu": meter})
 
 
+@needs_firmware
 def test_questions_of_the_page():
     page = performance.Performance(State(measured()))
     source = page.get("sources", {})["sources"][0]["id"]
@@ -62,6 +64,7 @@ def test_questions_of_the_page():
         page.do(source, "measure")
 
 
+@needs_firmware
 def test_a_kept_copy_stays_as_it_was():
     run = measured("running")
     page = performance.Performance(State(run))

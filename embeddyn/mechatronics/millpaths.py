@@ -161,6 +161,11 @@ def clampings(axes: int) -> list[dict[str, Any]]:
     return out
 
 
+def _turns(degrees: float) -> int:
+    """Whole turns nearest to an angle. Just half a turn is the same choice on every computer, whatever its last digit says."""
+    return round(round(degrees / 360, 9))
+
+
 def angles(axes: int, clamping: dict[str, Any], way: np.ndarray, near: tuple[float, float] = (0.0, 0.0)) -> tuple[float, float] | None:
     """(A, C) that bring the tool direction ``way`` of the part upright, C as near as can be to the one before; None if this clamping cannot."""
     d = clamping["turn"] @ np.array(way, dtype=float)
@@ -170,13 +175,13 @@ def angles(axes: int, clamping: dict[str, Any], way: np.ndarray, near: tuple[flo
         if abs(d[0]) > 1e-4:
             return None
         a = math.degrees(math.atan2(d[1], d[2]))
-        a += 360 * round((near[0] - a) / 360)
+        a += 360 * _turns(near[0] - a)
         return (a, 0.0) if clamping["ways"] == "round" or abs(a) <= 60 else None
     a = math.degrees(math.acos(min(1.0, max(-1.0, d[2]))))
     if a < 1e-3:
         return 0.0, near[1]
     c = 90 - math.degrees(math.atan2(d[1], d[0]))
-    return a, c + 360 * round((near[1] - c) / 360)
+    return a, c + 360 * _turns(near[1] - c)
 
 
 def place(clamping: dict[str, Any], p: np.ndarray, a: float, c: float) -> np.ndarray:

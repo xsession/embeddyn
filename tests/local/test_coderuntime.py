@@ -18,6 +18,8 @@ renode = pytest.mark.skipif(not os.environ.get("RENODE_BIN"), reason="RENODE_BIN
 
 @pytest.fixture(scope="module")
 def code():
+    if not SERVO.is_file():
+        pytest.skip("build it: make -C examples/mechatronics/firmware/rc-servo-l476")
     return codeheat.code_map([str(SERVO)], "arm-m")
 
 

@@ -20,6 +20,7 @@ GRAPH = {"name": "board", "nodes": [], "root": ".", "signals": {"supply_ma": {}}
 def place(tmp_path, monkeypatch):
     monkeypatch.setenv("EMBEDDYN_BENCH_DIR", str(tmp_path / "bench"))
     monkeypatch.setenv("EMBEDDYN_RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setenv("PYONTRUST_DATA_DIR", str(tmp_path / "station"))      # the bench writes an audit trail and run records: not into the user's
     return tmp_path / "bench"
 
 

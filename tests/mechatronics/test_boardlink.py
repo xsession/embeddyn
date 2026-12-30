@@ -8,10 +8,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from embeddyn.mechatronics.boardkit import library, sensors
+from embeddyn.mechatronics.boardkit import chips, library, sensors
 from embeddyn.mechatronics.gui import boardlink
 
 pytestmark = pytest.mark.skipif(not boardlink._catalogue(), reason="the pin configurator's submodule is not there")
+needs_chips = pytest.mark.skipif(chips.platforms_root() is None, reason="no Renode: its platform files describe the chips")
 
 
 @pytest.fixture(autouse=True)
@@ -64,6 +65,7 @@ def write(answer, plan=None, board=None):
         library.save(board, folder=Path(answer["folder"]))
 
 
+@needs_chips
 def test_a_drawing_becomes_a_board_with_its_plan_beside_it(own_boards):
     made = boardlink.to_lab({"document": weather()})
     assert made["made"] and made["board"] == "weather_station" and Path(made["folder"]) == own_boards / "weather_station"
@@ -77,6 +79,7 @@ def test_a_drawing_becomes_a_board_with_its_plan_beside_it(own_boards):
     assert boardlink.saved_plan(made["plan"]) == {**boardlink.saved_plan(made["plan"]), "linked": True, "board_changed": False, "plan_changed": False}
 
 
+@needs_chips
 def test_what_one_side_changes_goes_to_the_other():
     made = boardlink.to_lab({"document": weather()})
     plan = plan_of(made)
@@ -104,6 +107,7 @@ def test_what_one_side_changes_goes_to_the_other():
     assert not done["board_changed"] and not done["plan_changed"]
 
 
+@needs_chips
 @pytest.mark.parametrize("side,pin", [("plan", "PB1"), ("board", "PB2")])
 def test_both_changed_the_side_saved_last_wins_and_it_is_told(side, pin):
     made = boardlink.to_lab({"document": weather()})
@@ -116,6 +120,7 @@ def test_both_changed_the_side_saved_last_wins_and_it_is_told(side, pin):
     assert any("led" in n and "PB1" in n and "PB2" in n for n in done["notes"])
 
 
+@needs_chips
 def test_removed_in_the_builder_is_removed_in_the_lab_but_its_own_parts_stay():
     made = boardlink.to_lab({"document": weather()})
     board = board_of(made)
@@ -129,6 +134,7 @@ def test_removed_in_the_builder_is_removed_in_the_lab_but_its_own_parts_stay():
     assert any("fan" in n and "no such part" in n for n in done["notes"])
 
 
+@needs_chips
 def test_a_second_drawing_never_takes_the_board_of_the_first(tmp_path):
     one = boardlink.to_lab({"document": weather()})
     two = boardlink.to_lab({"document": weather()})
@@ -142,6 +148,7 @@ def test_a_second_drawing_never_takes_the_board_of_the_first(tmp_path):
     assert own["plan"] == str(file) and boardlink.to_lab({"document": weather(), "path": str(file)})["board"] == own["board"]
 
 
+@needs_chips
 def test_a_part_that_is_not_wired_waits_and_a_plan_without_a_board_is_left_alone(tmp_path):
     made = boardlink.to_lab({"document": drawing(screen(at={}, bus=""), device("led", SIG="PA5"))})
     assert list(parts(made)) == ["led"] and any("once it is wired" in n for n in made["notes"])
@@ -150,6 +157,7 @@ def test_a_part_that_is_not_wired_waits_and_a_plan_without_a_board_is_left_alone
     assert boardlink.saved_plan(str(file)) == {"linked": False}
 
 
+@needs_chips
 def test_a_board_of_the_lab_gets_a_plan():
     folder, _ = library.save({"id": "lamp", "name": "Lamp", "mcu": "STM32F411", "parts": [
         {"id": "led1", "kind": "led", "pin": "PA5"}, {"id": "temp", "kind": "sensor", "chip": "SHT31", "pins": {"bus": "i2c1"}}]})
@@ -174,6 +182,7 @@ class Designer:
         return {"url": "http://127.0.0.1:1/?workspace=x"}
 
 
+@needs_chips
 def test_the_screens_of_a_display_are_designed_at_its_pixels():
     designer = Designer()
     made = boardlink.to_lab({"document": weather(), "part": "ili9341_spi"}, designer)
@@ -184,6 +193,7 @@ def test_the_screens_of_a_display_are_designed_at_its_pixels():
     assert (profile["width"], profile["height"]) == (240, 320)
 
 
+@needs_chips
 def test_a_display_without_a_model_or_of_another_size_is_designed_too():
     unknown = device("st7735r_spi", bus="spi1", CS="PA4", DC="PA3")
     made = boardlink.to_lab({"document": drawing(unknown), "part": "st7735r_spi"}, Designer())
@@ -193,6 +203,7 @@ def test_a_display_without_a_model_or_of_another_size_is_designed_too():
     assert made["screen"]["setup"]["width"] == 320 and "240 x 320" in made["screen"]["setup"]["firmware"][0]
 
 
+@needs_chips
 def test_other_pixels_change_the_glass_of_a_design_and_keep_its_widgets():
     made = boardlink.to_lab({"document": weather(), "part": "ili9341_spi"}, Designer())
     folder = Path(made["screen"]["folder"])
@@ -208,6 +219,7 @@ def test_other_pixels_change_the_glass_of_a_design_and_keep_its_widgets():
     assert glass["style"]["base"]["width"] == "320px" and glass["children"][0]["name"] == "go" and (folder / "ui.c").read_text() == "/* mine */"
 
 
+@needs_chips
 def test_the_firmware_of_a_screen_becomes_the_board_s(tmp_path):
     made = boardlink.to_lab({"document": weather()})
     elf = tmp_path / "out.elf"
@@ -216,6 +228,7 @@ def test_the_firmware_of_a_screen_becomes_the_board_s(tmp_path):
     assert board_of(made)["firmware"] == "ili9341_spi-screen.elf" and (Path(made["folder"]) / "ili9341_spi-screen.elf").is_file()
 
 
+@needs_chips
 def test_every_part_with_a_model_loads_in_the_lab():
     """Each part of the builder, wired to pins of its own, gives a board without errors."""
     raw = {"id": "b", "name": "b", "mcu": "STM32F411", "parts": []}
@@ -230,6 +243,7 @@ def test_every_part_with_a_model_loads_in_the_lab():
     assert not [e for e in built.errors if "two parts" not in e["message"]]
 
 
+@needs_chips
 def test_every_known_sensor_chip_can_be_put_on_a_board():
     """Some chips give their Renode model an argument that is called model."""
     parts_ = []
@@ -240,6 +254,7 @@ def test_every_known_sensor_chip_can_be_put_on_a_board():
     assert not [e["message"] for e in built.errors if "argument" in e["message"]]
 
 
+@needs_chips
 def test_a_board_is_made_without_the_lab(own_boards, monkeypatch, capsys):
     """`python -m embeddyn.mechatronics.gui.boardlink`: what the configurator's button runs in a window of its own."""
     import io

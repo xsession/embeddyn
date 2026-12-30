@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from embeddyn.mechatronics import devboards
 from embeddyn.mechatronics.boardkit import emulations
 
 from test_boardkit import tree  # noqa: F401  (the small Renode platform tree)
@@ -171,6 +172,7 @@ def test_a_copy_saved_elsewhere_still_finds_its_platform_and_firmware(mine):
         instantiate_part("nothing", "x", mine)
 
 
+@pytest.mark.skipif(not (devboards.EXAMPLES / "firmware/rc-servo-l476.elf").is_file(), reason="build it: make -C examples/mechatronics/firmware/rc-servo-l476")
 def test_a_copy_of_the_shipped_emulation_can_be_placed(mine):
     shipped = emulations.path_of("rc_servo_l476")
     copy = {**emulations.read(shipped), "id": "servo_copy", "_folder": str(shipped.parent)}

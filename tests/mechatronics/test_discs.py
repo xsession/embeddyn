@@ -33,7 +33,7 @@ def own_folder(tmp_path, monkeypatch):
 def folder(tmp_path):
     to = tmp_path / "files"
     (to / "sub").mkdir(parents=True)
-    (to / "Read me (árvíz).txt").write_text("hello disc\n" * 500, encoding="utf-8")
+    (to / "Read me (árvíz).txt").write_bytes(b"hello disc\n" * 500)
     (to / "sub" / "noise.bin").write_bytes(np.random.default_rng(1).bytes(400_000))
     return to
 

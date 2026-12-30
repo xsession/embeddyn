@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/reference.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference.md`](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/reference.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/reference.md`](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/reference.md). To change it, change it there.
 
 
 Short tables of what a user needs. Each section names the file that is the
@@ -21,7 +21,7 @@ Run them from the repository root.
 | `python scripts/run_gateway.py` | Starts the gateway from a checkout that is not installed. |
 | `python scripts/run_profile_new.py <profile.json>` | Runs one [test profile](test-profiles.md) without the web UI and prints the result folder. |
 | `python scripts/discover_hardware.py` | Prints the registered instrument types. |
-| `pyontrust-mcp` | Starts the MCP server for AI tools; see [LM Studio MCP Bridge](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/modules/lm-studio-mcp.md). Needs the extra `mcp`. |
+| `pyontrust-mcp` | Starts the MCP server for AI tools; see [LM Studio MCP Bridge](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/lm-studio-mcp.md). Needs the extra `mcp`. |
 
 ### Options of the gateway
 
@@ -58,6 +58,12 @@ Source: `main()` in `src/pyontrust/gateway/app.py` and
 | `PYONTRUST_CORS_ORIGINS` | none | Further origins that may call the API, separated by spaces, for example `http://localhost:3000`. |
 | `PYONTRUST_EMBED_ORIGINS` | none | Origins that may show the gateway in a frame. |
 | `PYONTRUST_ALLOWED_HOSTS` | none | Further host names the gateway answers to while it listens on this computer only. |
+| `PYONTRUST_ALLOW_SIMULATION` | `1` | `0` refuses every simulated device: for a station that must take real hardware only. |
+| `PYONTRUST_FLOWLAB_UNSAFE` | `0` | `1` lets FlowLab's **Shell** and **HTTP** blocks run. Without it they do nothing and say so. |
+| `PYONTRUST_TOKEN` | `~/.pyontrust/gateway_token` | The station token that callers from other computers have to give. |
+| `PYONTRUST_REMOTE_NO_AUTH` | `0` | `1` lets other computers in without the token (not advised). |
+| `PYONTRUST_DATA_DIR` | `~/.pyontrust` | Where the audit log, the run registry and the instrument register are kept. |
+| `PYONTRUST_THREADS` | `48` | Threads of the server; every live picture holds one. |
 
 The last three are read in `src/pyontrust/gateway/middleware.py`.
 
@@ -91,7 +97,7 @@ full list of routes of a page is in the docstring at the top of its file in
 
 | Request | Body | Answer |
 |---|---|---|
-| `GET /hil/api/profiles` | | The files of `data/profiles`. |
+| `GET /hil/api/profiles` | | The profiles of `data/profiles` as `profiles`, each with `name`, `path`, `title` and `description`; the name of the default one as `default`. |
 | `POST /hil/api/start` | `{"profile": "sleep_current", "bench_overrides": {...}, "meta": {...}}` | `{"run_id": "...", "state": "running"}`. Status 400 if the profile cannot be read, 409 if a test is already running. |
 | `POST /hil/api/stop` | | `{"state": "stopping", "message": "Stop requested"}` |
 | `GET /hil/api/status` | | `{"state", "profile", "history_count", "last_error"}` |

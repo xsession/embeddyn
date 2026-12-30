@@ -9,6 +9,8 @@ from embeddyn.mechatronics import mechanism
 from embeddyn.mechatronics.gui import cablehand, harness, jointcables, machines, partkinds, systemparts
 from embeddyn.mechatronics.gui.builder import BuilderError
 
+pytest.importorskip("mujoco")                              # the machines are checked by it
+
 
 @pytest.fixture(scope="module")
 def cat(tmp_path_factory):

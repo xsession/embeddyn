@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/first-steps.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/first-steps.md`](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/first-steps.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/first-steps.md`](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/first-steps.md). To change it, change it there.
 
 
 This page takes you through one complete test without any hardware. You run
@@ -98,13 +98,13 @@ python scripts/start_lab_bench.py
 ```
 
 You should see a banner with `http://127.0.0.1:5200`, and your browser opens
-that address. The first page shown is **Diagnostic**.
+that address. The first page shown is **Home**. It touches no instrument.
 
 !!! warning "Diagnostic looks at your hardware"
-    The Diagnostic page scans the connected instruments and phones as soon as
+    The Diagnostic page, under **Prepare**, scans the connected instruments and phones as soon as
     it opens. Nothing is switched, but devices are queried.
 
-**2. Open "HIL Dashboard"** in the sidebar on the left.
+**2. Open "HIL Dashboard"** in the sidebar on the left, under **Automate tests**.
 
 **3. Choose the profile.** Click into the field **Profile JSON path**. The
 list offers the files of `data/profiles`. Choose
@@ -114,12 +114,10 @@ list offers the files of `data/profiles`. Choose
 about 10 seconds to *finished*. The run appears under **Run history**.
 **■ Stop** ends a run early; what was measured until then is kept.
 
-!!! note
-    The **Power trace** chart of the dashboard is for live data. A profile
-    run does not send its samples there yet. All samples are in
-    `power_trace.csv` of the result.
+The **Power trace** follows the run. All samples are in `power_trace.csv` of
+the result.
 
-**5. Open "Artifacts"** in the sidebar. Your run is in the list, marked with
+**5. Open "Test results"** in the sidebar. Your run is in the list, marked with
 what it has: trace, summary, report, verdict. From there you can list its
 files and download `report.md`.
 

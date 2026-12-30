@@ -428,16 +428,17 @@ def test_the_models_folder_shows_models_only(tmp_path):
 
 @pytest.mark.skipif(os.name == "nt", reason="a shell script stands for the program")
 def test_the_server_is_started_watched_and_stopped(tmp_path):
-    fake = tmp_path / "llama-server"
+    fake = tmp_path / "llama-server"                  # no HTTPServer: it asks for the name of the computer, which takes macOS half a minute
     fake.write_text(f"""#!{sys.executable}
-import sys, http.server
+import sys, http.server, socketserver
 a = sys.argv
 if '--broken' in a: print('error: unknown model architecture'); sys.exit(1)
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.send_response(200); self.end_headers()
     def log_message(self, *x): pass
 print('args', ' '.join(a[1:]), flush=True)
-http.server.HTTPServer(('127.0.0.1', int(a[a.index('--port') + 1])), H).serve_forever()
+socketserver.TCPServer.allow_reuse_address = True
+socketserver.TCPServer(('127.0.0.1', int(a[a.index('--port') + 1])), H).serve_forever()
 """, encoding="utf-8")
     fake.chmod(0o755)
     (tmp_path / "m.gguf").write_bytes(b"x")

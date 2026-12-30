@@ -54,6 +54,14 @@ def test_the_state_is_seen_while_a_step_runs(tmp_path):
     assert seen["step"] == "build it" and seen["number"] == 1 and seen["of"] == 1 and seen["waiting"] is False
 
 
+def fake_npm(folder):
+    """An npm that only says what it is asked."""
+    for name in ("node", "npm"):
+        (folder / name).write_text("#!/bin/sh\necho npm $@\nmkdir -p node_modules\n")
+        (folder / name).chmod(0o755)
+    (folder / "npm.cmd").write_text("@echo npm %*\n@if not exist node_modules mkdir node_modules\n")       # Windows starts this one
+
+
 def test_a_tool_is_built_in_a_folder_of_the_labs_own(tmp_path, monkeypatch):
     """The source is copied (without node_modules and old builds), built there, and built again when it changed."""
     monkeypatch.setenv("EMBEDDYN_TOOL_BUILDS", str(tmp_path / "builds"))
@@ -66,9 +74,7 @@ def test_a_tool_is_built_in_a_folder_of_the_labs_own(tmp_path, monkeypatch):
     (source / "src" / "main.ts").write_text("1")
     node = tmp_path / "bin" / "node"
     node.parent.mkdir()
-    for name in ("node", "npm"):                                             # an npm that only says what it is asked
-        (node.parent / name).write_text("#!/bin/sh\necho npm $@\nmkdir -p node_modules\n")
-        (node.parent / name).chmod(0o755)
+    fake_npm(node.parent)
 
     assert provision.stale("demo", source)
     dest, steps = provision.build_copy("demo", source, "npm", str(node))
@@ -108,9 +114,7 @@ def test_a_submodules_git_file_is_not_copied_or_counted(tmp_path, monkeypatch):
     assert provision.fingerprint(source) == before
     node = tmp_path / "bin" / "node"
     node.parent.mkdir()
-    for name in ("node", "npm"):
-        (node.parent / name).write_text("#!/bin/sh\nmkdir -p node_modules\n")
-        (node.parent / name).chmod(0o755)
+    fake_npm(node.parent)
     dest, steps = provision.build_copy("demo", source, "npm", str(node))
     provision.run("demo", "Demo", steps, [])
     assert (dest / "package.json").is_file() and not (dest / ".git").exists()

@@ -45,7 +45,7 @@ You need no instrument for this. The example project is `examples/mechatronics/d
 
 A simulated current is not your motor's current, of course. The steps are the same with a real meter.
 
-The bench's own oscilloscope page (**Waveforms**) has **Save CSV**, which writes such a file. To bring in a file
+The bench's own **Oscilloscope** page has **Save CSV**, which writes such a file. To bring in a file
 from that or from another instrument, press **From a CSV file…**. The time must be in the first column.
 Comma, semicolon or tab, and decimal commas, are understood.
 
@@ -85,9 +85,11 @@ close to the limit. Set limits with room for the noise of the meter.
 
 | Group | Pages |
 |---|---|
-| **Operate** | Diagnostics, HIL Dashboard, Lab Bench, CAN Bus, Thermal, Microscopy, 3D Scan, Spectroscopy, Waveforms, SDR |
-| **Analyse & design** | CSV Plotter, FlowLab, Interfaces |
-| **Manage** | Artifacts (the files of every run), Configuration |
+| | Home: the state of the station, the last runs, and which tool is for what. It touches no hardware |
+| **Prepare** | Diagnostic, Lab Bench, Station |
+| **Measure** | Oscilloscope, CAN Bus, Device registers, SDR, Thermal, Microscopy, 3D Scan, Spectroscopy |
+| **Automate tests** | HIL Dashboard, Configuration, FlowLab |
+| **Results** | Test results (the files of every run), CSV Plotter |
 
 **CSV Plotter** loads a capture, lets you pick signals, put them on several plots, and measure a stretch of them:
 
@@ -103,10 +105,10 @@ what an unknown frame means (**Reverse engineering**):
 
 ![The CAN page before a bus is started](../images/lab/bench-can-bus.png)
 
-**Interfaces** reads and writes the registers of a device over CANopen, UART, RS-485, TCP, I²C or SPI from a
+**Device registers** reads and writes the registers of a device over CANopen, UART, RS-485, TCP, I²C or SPI from a
 description file. *Demo mode* makes up the answers, so you can try it without a device:
 
-![The interface page in demo mode](../images/lab/bench-interfaces.png)
+![The Device registers page in demo mode](../images/lab/bench-interfaces.png)
 
 ## How it connects to the rest
 

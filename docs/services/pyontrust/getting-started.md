@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/getting-started.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/getting-started.md`](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/getting-started.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/getting-started.md`](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/getting-started.md). To change it, change it there.
 
 
 ## Prerequisites
@@ -68,6 +68,10 @@ docker compose up --build -d
 docker compose logs -f lab-bench
 ```
 
+Callers from outside the container need the station token. Set
+`PYONTRUST_TOKEN` for the container, and open
+`http://localhost:5200/?token=<token>` once; the browser remembers it.
+
 The compose file mounts `./artifacts` for result storage and passes the USB
 device bus through so instrument drivers (Digilent, PCAN, Seek Thermal, …)
 work inside the container. For cameras add `/dev/video*` to the `devices:`
@@ -78,7 +82,7 @@ list in `docker-compose.yml`.
 > sudo usermod -aG plugdev $USER        # or install vendor udev rules
 > ```
 > Vendor-specific devices (e.g. Seek Thermal) may need a per-VID rule — see
-> [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/377edaa7dad27dd3141c3c764dfe677548ebef03/docs/hardware/seek-thermal-integration.md).
+> [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/hardware/seek-thermal-integration.md).
 
 ## Smoke test
 

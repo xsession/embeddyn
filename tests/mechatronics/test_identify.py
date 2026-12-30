@@ -264,6 +264,7 @@ def test_the_sketch_waits_and_refuses_nonsense():
 
 def test_a_board_is_recorded_over_its_port():
     import os
+    pytest.importorskip("termios")                        # no pseudo terminals on Windows
     import pty
     import threading
     import time

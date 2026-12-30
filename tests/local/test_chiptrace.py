@@ -37,6 +37,8 @@ def test_packets_in_any_pieces():
 
 @pytest.fixture
 def record():
+    if not ELF.is_file():
+        pytest.skip("build it: make -C examples/mechatronics/firmware/rc-servo-l476")
     code = codeheat.code_map([str(ELF)], "arm-m")
     vectors = [0, 0] + [0] * 42 + [next(f["address"] for f in code.functions if f["name"] == "TIM2_IRQHandler") | 1]
     made = chiptrace.Record(code, "cortex-m4", 80e6, vectors, [str(ELF)])

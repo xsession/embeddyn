@@ -330,7 +330,7 @@ int main(void)
 	return 0;
 }
 '''
-        (tmp_path / "m.c").write_text(main)
+        (tmp_path / "m.c").write_text(main, encoding="utf-8")
         subprocess.run(["gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-result", "-O1", "-o", str(tmp_path / "m"), str(tmp_path / "m.c"), "-lm"], check=True)
         cmd = [str(tmp_path / "m")]
     elif lang == "rust":
@@ -354,7 +354,7 @@ fn main() {
     }
 }
 '''
-        (tmp_path / "m.rs").write_text(main)
+        (tmp_path / "m.rs").write_text(main, encoding="utf-8")
         subprocess.run(["rustc", "-O", "--edition", "2021", "-o", str(tmp_path / "m"), str(tmp_path / "m.rs")], check=True)
         cmd = [str(tmp_path / "m")]
     else:
@@ -421,9 +421,10 @@ def test_code_dialog_has_the_encoder_and_compiles(tmp_path, monkeypatch):
     code = control.compute({"doc": doc})["code"]
     assert all("encoder" in text.split("made by embeddyn")[-1] for text in code.values())
     if shutil.which("gcc"):
-        (tmp_path / "m.h").write_text(code["c"])
-        subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-fsyntax-only", "-x", "c", str(tmp_path / "m.h")], check=True)
+        (tmp_path / "m.h").write_text(code["c"], encoding="utf-8")
+        (tmp_path / "m.c").write_text('#include "m.h"\n')              # as firmware does: clang calls what a main file does not use a mistake
+        subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-fsyntax-only", str(tmp_path / "m.c")], check=True)
     if shutil.which("rustc"):
-        (tmp_path / "m.rs").write_text("#![deny(warnings)]\n" + code["rust"])
+        (tmp_path / "m.rs").write_text("#![deny(warnings)]\n" + code["rust"], encoding="utf-8")
         subprocess.run(["rustc", "--crate-type", "lib", "--edition", "2021", "-o", str(tmp_path / "m.rlib"), str(tmp_path / "m.rs")], check=True)
     assert "encoder" not in control.compute({"doc": {**doc, "sensor": None}})["code"]["c"].lower()

@@ -223,7 +223,7 @@ def test_the_harness_gets_its_cables(cat):
 
 @pytest.mark.skipif(not NODE, reason="node is not installed")
 def test_the_editor_offers_the_wires_there_are():
-    text = (STATIC / "machinebuilder.js").read_text()
+    text = (STATIC / "machinebuilder.js").read_text(encoding="utf-8")
     listed = json.loads(re.search(r"WIRES = (\[\[.*?\]\]);", text)[1].replace("'", '"'))
     assert dict(listed) == {k: w["name"] for k, w in f.WIRES.items()}
     subprocess.run([NODE, "--check", str(STATIC / "machinebuilder.js")], check=True)

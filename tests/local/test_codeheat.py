@@ -12,6 +12,7 @@ from embeddyn.local import codeheat
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples/mechatronics"
 ELF = EXAMPLES / "firmware/rc-servo-l476.elf"
+needs_firmware = pytest.mark.skipif(not ELF.is_file(), reason="build it: make -C examples/mechatronics/firmware/rc-servo-l476")
 
 
 def core(code, blocks, edges=(), interrupts=(), **more):
@@ -21,6 +22,8 @@ def core(code, blocks, edges=(), interrupts=(), **more):
 
 @pytest.fixture(scope="module")
 def code():
+    if not ELF.is_file():
+        pytest.skip("build it: make -C examples/mechatronics/firmware/rc-servo-l476")
     return codeheat.code_map([str(ELF)], "arm-m")
 
 
@@ -72,6 +75,7 @@ def test_lengths_of_instructions():
     assert codeheat.instruction_length("xtensa") is None
 
 
+@needs_firmware
 def test_unknown_instruction_lengths_keep_the_sum():
     code = codeheat.CodeMap([ELF], "xtensa")
     main = code.functions[index(code, "main")]
@@ -79,6 +83,7 @@ def test_unknown_instruction_lengths_keep_the_sum():
     assert not made["exact"] and made["heat"][0][1] == 21
 
 
+@needs_firmware
 def test_a_hex_file_takes_the_names_of_the_elf_beside_it(tmp_path):
     shutil.copy(ELF, tmp_path / "app.elf")
     (tmp_path / "app.hex").write_text(":00000001FF\n")

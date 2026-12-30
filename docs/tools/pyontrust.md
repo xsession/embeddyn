@@ -17,14 +17,17 @@ bench says what does.
 
 | Page | For |
 |---|---|
+| Home | the state of the station, the last runs, and which tool is for what. It touches no hardware |
 | HIL Dashboard | runs a test profile: steps with a duration and actions, power measured meanwhile, limits, a verdict |
 | Lab Bench | which instruments there are, and with which settings |
 | FlowLab | builds a test from blocks and wires |
 | CAN Bus | capture, send, decode, replay |
-| Waveforms | oscilloscope and generator of an Analog Discovery |
+| Oscilloscope | oscilloscope, spectrum and generator of an Analog Discovery |
 | SDR | live spectrum, sweeps, recordings and FM / AM reception with a HackRF One; the same as blocks in FlowLab |
 | Thermal, Microscopy, 3D Scan, Spectroscopy | camera measurements (need OpenCV) |
+| Test results | every run with its verdict, trace, report and files |
 | CSV Plotter | recorded data (needs pandas) |
+| Device registers | reads and writes the registers of a device |
 | Diagnostic | lists what is plugged in. **It looks at every instrument and phone as soon as it is opened** |
 
 ## A test profile

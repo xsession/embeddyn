@@ -217,6 +217,7 @@ def test_the_study_of_the_runs_page(tmp_path, monkeypatch):
 
 
 def test_the_values_go_into_the_tubes_of_a_project(tmp_path, monkeypatch):
+    pytest.importorskip("mujoco")
     from embeddyn.mechatronics.gui import document
     monkeypatch.setenv("EMBEDDYN_PARTS_DIR", str(tmp_path / "parts"))
     from embeddyn.mechatronics.cli import mechatronics_app
@@ -303,6 +304,7 @@ def test_a_run_of_the_lab_is_found_by_name_id_or_as_the_latest(tmp_path, monkeyp
 
 
 def test_a_load_case_from_the_command_line(tmp_path):
+    pytest.importorskip("mujoco")
     from typer.testing import CliRunner
 
     from embeddyn.mechatronics.cli import mechatronics_app

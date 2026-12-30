@@ -95,7 +95,10 @@ def test_the_more_axes_the_fewer_clampings(axes, held):
     assert len(millpaths.clampings(axes)) == held and len(re.findall(r"\(clamping ", text)) in (held, held - 1)
     assert ("A" in re.sub(r"\(.*?\)", "", text)) == (axes > 3) and (re.search(r"\bC-?\d", re.sub(r"\(.*?\)", "", text)) is not None) == (axes > 4)
     kept = EXAMPLES / "milling" / "valve-body" / f"job-{axes}axis.gcode"
-    assert kept.read_text(encoding="utf-8") == text              # what lies there is what the program makes
+    number = re.compile(r"-?\d+\.\d+")                           # what lies there is what the program makes, but for the last digit of another computer
+    was = kept.read_text(encoding="utf-8")
+    assert number.sub("#", was) == number.sub("#", text)
+    assert [float(x) for x in number.findall(was)] == pytest.approx([float(x) for x in number.findall(text)], rel=0, abs=0.0011)
 
 
 def test_the_five_axis_program_makes_the_part_without_a_gouge():
@@ -105,6 +108,7 @@ def test_the_five_axis_program_makes_the_part_without_a_gouge():
 
 @pytest.mark.parametrize("axes", [3, 4, 5])
 def test_the_mills_are_right_as_they_are(axes):
+    pytest.importorskip("mujoco")
     found = partkinds.check({**millmachines.mechanics(axes), "id": f"mill{axes}"})
     assert found["errors"] == [] and found["warnings"] == []
     assert {"part_removed", "part_left", "part_gouge", "part_crash"} <= {p["name"] for p in found["outputs"]}

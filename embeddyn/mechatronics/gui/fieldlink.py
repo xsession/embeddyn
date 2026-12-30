@@ -263,7 +263,7 @@ def tubes(graph: Mapping[str, Any]) -> list[dict[str, Any]]:
     found = []
     for node in graph.get("nodes") or []:
         spec = node.get("spec") or {}
-        made, model = (spec.get("options") or {}).get("made"), str(spec.get("model") or "").partition(":")[0]
+        made, model = (spec.get("options") or {}).get("made"), str(spec.get("model") or "").rpartition(":")[0]
         if node.get("kind") != "instance" or not made or not model:
             continue
         beside = (Path(str(graph.get("root") or ".")) / Path(model).expanduser()).parent
@@ -288,7 +288,7 @@ def use_values(graph: dict[str, Any], values: Mapping[str, float]) -> dict[str, 
         raise ValueError("the open project has no tube with the values anode, glow_area and bearing: place the CT scanner twin of the library")
     for row in found:
         spec = row["node"]["spec"]
-        cls = str(spec["model"]).partition(":")[2]
+        cls = str(spec["model"]).rpartition(":")[2]
         both = {**(spec["options"].get("values") or {}), **given}
         spec["model"] = variant({"template": {"model": f"{row['doc'].parent / (row['made'] + '_part.py')}:{cls}"}, "nodeBase": row["made"]}, both, Path(str(graph.get("root") or ".")))
         spec["options"]["values"] = both

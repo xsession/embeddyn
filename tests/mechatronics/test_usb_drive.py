@@ -1,6 +1,7 @@
 """The emulated drives as USB drives (discs/usb.py): the transfers as the kernel's vhci-hcd sends them, and plugging in and out."""
 from __future__ import annotations
 
+import shutil
 import socket
 import struct
 import subprocess
@@ -216,6 +217,7 @@ def test_without_the_password_nothing_changes(burnt, system):
     assert state["on"] and "password" in state["system"]["note"]
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux") or not shutil.which("gcc"), reason="programs get the drive on Linux, with a compiler")
 def test_a_program_that_names_another_drive_is_told_which_it_is():
     with pytest.raises(DiscError, match="/dev/sr3 is not the emulated drive.*finds it at /dev/sr9.*Connect to this system"):
         connect.Program("wodim dev=/dev/sr3 -atip", 1)

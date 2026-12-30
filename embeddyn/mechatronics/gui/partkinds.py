@@ -867,7 +867,7 @@ def variant(part: dict[str, Any], given: dict[str, float], root: Path) -> str:
 
     from .parts import _relative
     model = str(part["template"]["model"])
-    file, colon, cls = model.partition(":")
+    file, colon, cls = model.rpartition(":") if ".py:" in model else (model, "", "")      # C:\... has a colon too
     folder, given = Path(file).parent, {k: float(v) for k, v in sorted(given.items())}
     doc = json.loads((folder / f"{part['nodeBase']}{SUFFIX}").read_text(encoding="utf-8"))
     key = hashlib.sha256(json.dumps(given).encode()).hexdigest()[:10]
@@ -903,11 +903,11 @@ def delete(part_id: str, folder: Path | None = None) -> bool:
     folder, part_id = folder or builder.parts_dir(), _name(part_id, "the part's id").lower()
     if not (folder / f"{part_id}{SUFFIX}").is_file():
         return False
-    for suffix in (SUFFIX, "_part.py", "_part.cir"):
-        (folder / f"{part_id}{suffix}").unlink(missing_ok=True)
-    for old in folder.glob(f"{part_id}_part_*"):
-        if _VARIANT.fullmatch(old.name[len(part_id):].removesuffix(".json")):
-            old.unlink(missing_ok=True)
+    gone = [folder / f"{part_id}{suffix}" for suffix in (SUFFIX, "_part.py", "_part.cir")]
+    gone += [old for old in folder.glob(f"{part_id}_part_*") if _VARIANT.fullmatch(old.name[len(part_id):].removesuffix(".json"))]
+    for path in gone:
+        path.unlink(missing_ok=True)
+    builder.forget_compiled(gone)
     return True
 
 

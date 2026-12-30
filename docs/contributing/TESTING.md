@@ -21,6 +21,55 @@ pytest tests/rf -q
 pytest tests/test_dependency_manager.py -q
 ```
 
+## On GitHub
+
+`.github/workflows/tests.yml` runs the whole suite on every push to `main`, and on pull requests that change code or tests:
+
+| System | Python |
+|---|---|
+| Ubuntu 24.04 | 3.10 and 3.12 |
+| macOS 15, Apple silicon and Intel | 3.12 |
+| Windows Server 2025 | 3.12 |
+
+Each failure also becomes an annotation, so the summary page of a run names the failed tests without opening the log. GitHub shortens long
+annotations: the log has the full list.
+
+These computers have none of the large tools. A test that needs one must skip and say what is missing:
+
+| Missing there | How a test says so |
+|---|---|
+| Renode and its platform files | `skipif(chips.platforms_root() is None, ...)` for chip descriptions, `skipif(renode_executable() is None, ...)` to run one |
+| MuJoCo | `pytest.importorskip("mujoco")` |
+| Firmware that `make` builds (`examples/mechatronics/firmware/*.elf` is not in git) | `skipif(not ELF.is_file(), reason="build it: make -C ...")` |
+| ngspice, a compiler, Node.js | `skipif` on what finds it |
+
+Run such tests on a computer that has the tools before you push: a green run on GitHub says nothing about them.
+
+### What works here and fails there
+
+- **Python 3.10** is supported. An f-string may not use its own quotes again, or a backslash, inside its braces: that needs 3.12.
+- **Text files on Windows** are not UTF-8 unless you say so: pass `encoding="utf-8"` to `read_text`, `write_text` and `subprocess.run(text=True)`.
+  `write_text` also writes `\r\n` there; use `write_bytes` when the size or the bytes count.
+- **Paths on Windows** have a colon (`C:\...`): split `file.py:Class` with `rpartition(":")`.
+- **Sockets on Windows**: `shutdown()` does not wake a read of the same socket in another thread. Wait with `selectors` and a time limit.
+- **The last digit** of sines and roots differs between systems. Compare numbers with a tolerance, and let no choice hang on an exact tie.
+- **`GITHUB_ACTIONS`** makes Typer write colours into a pipe: remove it from the environment of a program whose output you compare.
+- **Files that are started** need their executable bit in git: `git update-index --chmod=+x <file>`.
+
+To see most of this before you push, run the suite in a fresh clone, with a fresh environment and without your own settings (Linux):
+
+```bash
+git clone . /tmp/embeddyn-clean && cd /tmp/embeddyn-clean
+```
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[studio,pins,test,comms,rf,mechatronics-storage]" "pyserial>=3.5" "python-can>=4.4"
+```
+
+```bash
+env -i HOME="$(mktemp -d)" PATH="$PWD/.venv/bin:/usr/bin:/bin" LANG=C.UTF-8 GITHUB_ACTIONS=true .venv/bin/python -m pytest -q -ra
+```
+
 ## Test pyramid
 
 ### Level 1 — pure unit tests

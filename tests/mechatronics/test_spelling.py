@@ -33,7 +33,7 @@ const ask = asked => handler({ lab: true }, asked);
 
 def node(script: str):
     done = subprocess.run([NODE, "-e", FAKE + "(async () => {" + script + "})().then(r => console.log(JSON.stringify(r)))",
-                           str(ELECTRON / "spelling.cjs")], capture_output=True, text=True, timeout=30)
+                           str(ELECTRON / "spelling.cjs")], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert done.returncode == 0, done.stderr[-600:]
     return json.loads(done.stdout)
 

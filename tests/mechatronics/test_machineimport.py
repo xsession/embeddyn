@@ -11,9 +11,16 @@ import time
 import numpy as np
 import pytest
 
-from embeddyn.mechatronics.boardkit import emulations
+from embeddyn.mechatronics.boardkit import chips, emulations
 from embeddyn.mechatronics.devboards import EXAMPLES, renode_executable
 from embeddyn.mechatronics.gui import machinecad, machinefirmware, machineimport, openmachines, partkinds, systemparts
+
+
+def needs(*firmware):
+    """What the machine's programs need: built, and Renode's platform files that describe their chips."""
+    there = chips.platforms_root() is not None and all((EXAMPLES / name).is_file() for name in firmware)
+    return pytest.mark.skipif(not there, reason=f"no Renode, or not built: {', '.join(firmware)}")
+
 
 CONFIG = """
 [printer]
@@ -170,6 +177,7 @@ def test_the_draft_is_a_machine_that_checks(tmp_path):
     assert len(made["mechanism"]["leads"]) >= 6
 
 
+@needs("firmware/klipper-f407.elf")
 def test_the_tool_and_the_table_meet_at_zero(tmp_path):
     """A link stands on its parent: with every axis at 0 the tip is at the corner of the plate that is printed on, not somewhere above it."""
     made = drafted(tmp_path)["made"]
@@ -242,6 +250,7 @@ def folder_with_programs(tmp_path):
     return root
 
 
+@needs("firmware/klipper-f407.elf", "firmware/serial-link-f405.elf")
 def test_every_board_that_takes_a_program_is_found_with_its_program(tmp_path):
     root = folder_with_programs(tmp_path)
     bodies, seen = with_boards(), machineimport.look(root)
@@ -271,12 +280,14 @@ def test_missing_fpga_tools_are_told_before_the_run(tmp_path, monkeypatch):
     assert [q["id"] for q in made["programs"]] == ["card"] and any("verilator is not installed" in n for n in made["notes"])
 
 
+@needs("firmware/klipper-f407.elf", "firmware/serial-link-f405.elf")
 def test_a_program_that_cannot_run_is_told_and_the_rest_goes_on(tmp_path):
     made = drafted(tmp_path, programs={"tool": {"chip": "ABC123", "firmware": str(EXAMPLES / "firmware" / "serial-link-f405.elf")}, "card": {"kind": "fpga", "design": str(tmp_path / "gone.v")}})["made"]
     assert made["control"] == "klipper" and not made["programs"]
     assert any("ABC123" in n for n in made["notes"]) and any("gone.v" in n for n in made["notes"])
 
 
+@needs("firmware/klipper-f407.elf", "firmware/serial-link-f405.elf")
 def test_an_fpga_beside_a_microcontroller_is_on_its_spi(tmp_path):
     programs = {"tool": {"chip": "STM32F405RG", "firmware": str(EXAMPLES / "firmware" / "serial-link-f405.elf"), "console": "usart2"},
                 "card": {"kind": "fpga", "design": str(EXAMPLES / "fpga" / "spi_bridge" / "design.json"), "beside": "tool", "spi": "spi1", "wires": {"irq": "gpioPortB@0"}}}
@@ -383,6 +394,7 @@ def test_rails_that_move_are_told_from_carriages_that_move():
 GRBL = "$30=24000\n$32=0\n$100=80\n$101=80\n$102=400\n$110=6000\n$111=6000\n$112=2400\n$120=500\n$121=500\n$122=200\n$130=180\n$131=170\n$132=60\n"
 
 
+@needs("milling/grblhal-f446.elf")
 def test_a_mill_cuts_the_block_that_lies_on_its_table(tmp_path):
     (tmp_path / "grbl.txt").write_text(GRBL)
     made = machineimport.drafted(router(), {"path": "x.glb", "name": "Router", "settings": str(tmp_path / "grbl.txt")})
