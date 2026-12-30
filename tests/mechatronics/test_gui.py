@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from embeddyn.mechatronics.boardkit import chips
 from embeddyn.mechatronics.factory import build_adapters
 from embeddyn.mechatronics.gui.document import graph_from_raw, load_graph, project_from_graph, raw_from_graph, to_yaml
 from embeddyn.mechatronics.gui.parts import instantiate_part, part_library
@@ -98,7 +99,12 @@ def test_every_part_instantiates(tmp_path):
     for part in parts:
         if part["kind"] == "bus":                       # the Lab adds buses itself (topic = name)
             continue
-        result = instantiate_part(part["id"], "x1", tmp_path)
+        try:
+            result = instantiate_part(part["id"], "x1", tmp_path)
+        except FileNotFoundError as error:
+            if chips.platforms_root() is None and "Renode not found" in str(error):
+                continue                                # a board: Renode's platform files describe its chip
+            raise
         node = result["node"]
         assert node["kind"] == part["kind"] and node["ports"] is not None
         if part["kind"] == "instance" and part["template"]["options"]["backend"] == "python":
