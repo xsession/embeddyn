@@ -181,6 +181,7 @@ nav:
           - Quieter fan: lab/fan.md
           - Cryogenics: lab/cryo.md
           - Medical scanner: lab/scanner.md
+          - Patient table: lab/patient-table.md
           - States: lab/states.md
           - UI: lab/uidesign.md
       - Design the behaviour:

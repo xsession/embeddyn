@@ -1,0 +1,175 @@
+# A patient table with two motors, three brakes, a controller and a safety node of its own. What it does and how to break it: README.md
+name: patient-table
+step_seconds: 0.001
+duration_seconds: 22
+metadata:
+  description: >
+    The table lifts a patient and carries them through the planes of CT, PET and SPECT. Two emulated chips: one moves it, the other only watches. Break a brake or a coupling with the switches and see who notices.
+  gui:
+    layout: {"plan": [0, 0], "table_mcu": [380, 0], "safety_mcu": [380, 620], "table": [860, 0], "table_body": [1320, 0], "stop_button": [0, 300], "reset_button": [0, 420], "head_in_way": [0, 540], "patient": [0, 660], "break_coupling": [0, 800], "motor_grip": [0, 920], "screw_grip": [0, 1050], "someone": [0, 1180], "table_says": [1320, 460], "safety_says": [1320, 640], "motion": [1760, 0], "guard": [1760, 340]}
+    nodes:
+      - {"id": "table_body", "kind": "scene", "part": "scene_model", "label": "Patient table", "icon": "model", "settings": {"x": 0.0, "z": 0.0, "yaw": 0.0, "unit": "auto", "model": {"params": [], "solids": [{"id": "floor_plate", "shape": "box", "size": [4700, 30, 1900], "at": [-150, 15, 0], "turn": [0, 0, 0], "color": "#3a4049", "rides": "", "fixed": true}, {"id": "ct_ring", "shape": "tube", "size": [1700, 300, ""], "wall": 480, "at": [700, 950, 0], "turn": [0, 0, 90], "color": "#e8eaee", "rides": "", "fixed": true}, {"id": "ct_stripe", "shape": "tube", "size": [1712, 24, ""], "wall": 60, "at": [700, 950, 0], "turn": [0, 0, 90], "color": "#2f6fdf", "rides": "", "fixed": true}, {"id": "pet_ring", "shape": "tube", "size": [1700, 420, ""], "wall": 480, "at": [1350, 950, 0], "turn": [0, 0, 90], "color": "#e8eaee", "rides": "", "fixed": true}, {"id": "pet_stripe", "shape": "tube", "size": [1712, 24, ""], "wall": 60, "at": [1350, 950, 0], "turn": [0, 0, 90], "color": "#2fa36b", "rides": "", "fixed": true}, {"id": "spect_ring", "shape": "tube", "size": [1700, 380, ""], "wall": 480, "at": [2000, 950, 0], "turn": [0, 0, 90], "color": "#e8eaee", "rides": "", "fixed": true}, {"id": "spect_stripe", "shape": "tube", "size": [1712, 24, ""], "wall": 60, "at": [2000, 950, 0], "turn": [0, 0, 90], "color": "#e08a20", "rides": "", "fixed": true}, {"id": "base", "shape": "box", "size": [1500, 90, 640], "at": [-1250, 75, 0], "turn": [0, 0, 0], "color": "#e8eaee", "rides": "", "fixed": true}, {"id": "leg_a_l", "shape": "box", "size": [750, 36, 30], "at": [-1230, 148, 230], "turn": [0, 0, 0], "color": "#7d8794", "rides": "lean_a", "finish": "metal"}, {"id": "leg_b_l", "shape": "box", "size": [750, 36, 30], "at": [-1230, 304, 197.79999999999998], "turn": [0, 0, 0], "color": "#7d8794", "rides": "lean_b", "finish": "metal"}, {"id": "leg_a_r", "shape": "box", "size": [750, 36, 30], "at": [-1230, 148, -230], "turn": [0, 0, 0], "color": "#7d8794", "rides": "lean_a", "finish": "metal"}, {"id": "leg_b_r", "shape": "box", "size": [750, 36, 30], "at": [-1230, 304, -197.79999999999998], "turn": [0, 0, 0], "color": "#7d8794", "rides": "lean_b", "finish": "metal"}, {"id": "lift_frame", "shape": "box", "size": [1500, 60, 600], "at": [-1250, 350, 0], "turn": [0, 0, 0], "color": "#e8eaee", "rides": "lift"}, {"id": "couch", "shape": "box", "size": [2300, 45, 480], "at": [-1250, 403, 0], "turn": [0, 0, 0], "color": "#c9ced6", "rides": "carriage"}, {"id": "pallet", "shape": "box", "size": [2400, 30, 430], "at": [-1200, 445, 0], "turn": [0, 0, 0], "color": "#23272d", "rides": "out"}, {"id": "pad_front", "shape": "box", "size": [24, 40, 430], "at": [12, 440, 0], "turn": [0, 0, 0], "color": "#e0a020", "rides": "out"}, {"id": "cushion", "shape": "box", "size": [300, 60, 260], "at": [-160, 490, 0], "turn": [0, 0, 0], "color": "#2f6fdf", "rides": "out"}, {"id": "head", "shape": "ball", "size": [230, 190, 170], "at": [-160, 600, 0], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}, {"id": "chest", "shape": "ball", "size": [640, 230, 350], "at": [-560, 575, 0], "turn": [0, 0, 0], "color": "#9cc4d8", "rides": "out"}, {"id": "hips", "shape": "ball", "size": [420, 210, 330], "at": [-930, 565, 0], "turn": [0, 0, 0], "color": "#9cc4d8", "rides": "out"}, {"id": "thigh_l", "shape": "cylinder", "size": [130, 430, ""], "at": [-1230, 545, 90], "turn": [0, 0, 90], "color": "#9cc4d8", "rides": "out"}, {"id": "shin_l", "shape": "cylinder", "size": [95, 420, ""], "at": [-1650, 525, 90], "turn": [0, 0, 90], "color": "#edc29e", "rides": "out"}, {"id": "knee_l", "shape": "ball", "size": [125, 120, 115], "at": [-1440, 540, 90], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}, {"id": "foot_l", "shape": "ball", "size": [90, 200, 85], "at": [-1890, 550, 90], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}, {"id": "arm_l", "shape": "cylinder", "size": [80, 560, ""], "at": [-660, 560, 211.5], "turn": [0, 0, 90], "color": "#edc29e", "rides": "out"}, {"id": "shoulder_l", "shape": "ball", "size": [110, 110, 110], "at": [-390, 565, 198.00000000000003], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}, {"id": "hand_l", "shape": "ball", "size": [130, 60, 80], "at": [-980, 550, 211.5], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}, {"id": "thigh_r", "shape": "cylinder", "size": [130, 430, ""], "at": [-1230, 545, -90], "turn": [0, 0, 90], "color": "#9cc4d8", "rides": "out"}, {"id": "shin_r", "shape": "cylinder", "size": [95, 420, ""], "at": [-1650, 525, -90], "turn": [0, 0, 90], "color": "#edc29e", "rides": "out"}, {"id": "knee_r", "shape": "ball", "size": [125, 120, 115], "at": [-1440, 540, -90], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}, {"id": "foot_r", "shape": "ball", "size": [90, 200, 85], "at": [-1890, 550, -90], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}, {"id": "arm_r", "shape": "cylinder", "size": [80, 560, ""], "at": [-660, 560, -211.5], "turn": [0, 0, 90], "color": "#edc29e", "rides": "out"}, {"id": "shoulder_r", "shape": "ball", "size": [110, 110, 110], "at": [-390, 565, -198.00000000000003], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}, {"id": "hand_r", "shape": "ball", "size": [130, 60, 80], "at": [-980, 550, -211.5], "turn": [0, 0, 0], "color": "#edc29e", "rides": "out"}], "rules": [], "joints": [{"id": "lift", "type": "slide", "axis": "y", "of": "", "at": [0, 0, 0], "rides": "", "min": "", "max": "", "reverse": false, "drive": "pin"}, {"id": "out", "type": "slide", "axis": "x", "of": "", "at": [0, 0, 0], "rides": "lift", "min": "", "max": "", "reverse": false, "drive": "pin"}, {"id": "carriage", "type": "slide", "axis": "x", "of": "", "at": [0, 0, 0], "rides": "lift", "min": "", "max": "", "reverse": false, "drive": "out/2"}, {"id": "lean_a", "type": "turn", "axis": "z", "of": "", "at": [-1605, 148, 0], "rides": "", "min": "", "max": "", "reverse": false, "drive": "pin"}, {"id": "lean_b", "type": "turn", "axis": "z", "of": "", "at": [-1605, 304, 0], "rides": "lift", "min": "", "max": "", "reverse": false, "drive": "-lean_a"}]}}, "ports": [{"name": "lift", "direction": "in", "unit": "m"}, {"name": "out", "direction": "in", "unit": "m"}, {"name": "lean_a", "direction": "in", "unit": "rad"}], "channels": {"lift": "table.lifted", "out": "table.out", "lean_a": "table.lean"}}
+      - {"id": "table_says", "kind": "instrument", "part": "serial_monitor", "label": "Table controller", "icon": "terminal", "settings": {"line_end": "LF"}, "ports": [{"name": "A", "direction": "in", "unit": ""}], "channels": {"A": "table_mcu.console"}}
+      - {"id": "safety_says", "kind": "instrument", "part": "serial_monitor", "label": "Safety node", "icon": "terminal", "settings": {"line_end": "LF"}, "ports": [{"name": "A", "direction": "in", "unit": ""}], "channels": {"A": "safety_mcu.console"}}
+      - {"id": "motion", "kind": "instrument", "part": "oscilloscope", "label": "Table", "icon": "scope", "settings": {"timebase": 2, "mode": "roll", "layout": "stack"}, "ports": [{"name": "A", "direction": "in", "unit": ""}, {"name": "B", "direction": "in", "unit": ""}, {"name": "C", "direction": "in", "unit": ""}, {"name": "D", "direction": "in", "unit": ""}], "channels": {"A": "table.height", "B": "table.travel", "C": "table.travel_speed", "D": "table_mcu.state"}}
+      - {"id": "guard", "kind": "instrument", "part": "oscilloscope", "label": "Brakes and safety", "icon": "scope", "settings": {"timebase": 2, "mode": "roll", "layout": "stack"}, "ports": [{"name": "A", "direction": "in", "unit": ""}, {"name": "B", "direction": "in", "unit": ""}, {"name": "C", "direction": "in", "unit": ""}, {"name": "D", "direction": "in", "unit": ""}], "channels": {"A": "safety_mcu.enable", "B": "table_mcu.motor_brake", "C": "safety_mcu.screw_brake", "D": "safety_mcu.trip"}}
+      - {"id": "stop_button", "kind": "source", "part": "switch", "label": "Emergency stop", "icon": "switch", "settings": {"card": {"w": 310, "h": 100}, "off": 1.0, "on": 0.0, "value": 1.0, "momentary": false, "unit": ""}, "ports": [{"name": "value", "direction": "out", "unit": ""}], "channels": {"value": "panel.chain"}}
+      - {"id": "reset_button", "kind": "source", "part": "switch", "label": "Reset", "icon": "switch", "settings": {"card": {"w": 310, "h": 100}, "off": 0.0, "on": 1.0, "value": 0.0, "momentary": true, "unit": ""}, "ports": [{"name": "value", "direction": "out", "unit": ""}], "channels": {"value": "panel.reset"}}
+      - {"id": "head_in_way", "kind": "source", "part": "switch", "label": "Head in the way", "icon": "switch", "settings": {"card": {"w": 310, "h": 100}, "off": 1.0, "on": 0.0, "value": 1.0, "momentary": false, "unit": ""}, "ports": [{"name": "value", "direction": "out", "unit": ""}], "channels": {"value": "panel.clear"}}
+      - {"id": "break_coupling", "kind": "source", "part": "switch", "label": "Break the lift's coupling", "icon": "switch", "settings": {"card": {"w": 310, "h": 100}, "off": 1.0, "on": 0.0, "value": 1.0, "momentary": false, "unit": ""}, "ports": [{"name": "value", "direction": "out", "unit": ""}], "channels": {"value": "broken.coupling"}}
+      - {"id": "patient", "kind": "source", "part": "slider", "label": "Patient", "icon": "slider", "settings": {"minimum": 0, "maximum": 300, "value": 75, "unit": "kg", "step": 1}, "ports": [{"name": "value", "direction": "out", "unit": "kg"}], "channels": {"value": "panel.load"}}
+      - {"id": "motor_grip", "kind": "source", "part": "slider", "label": "Grip of the motor's brake", "icon": "slider", "settings": {"minimum": 0, "maximum": 1, "value": 1, "unit": "", "step": 0.01}, "ports": [{"name": "value", "direction": "out", "unit": ""}], "channels": {"value": "broken.motor_brake"}}
+      - {"id": "screw_grip", "kind": "source", "part": "slider", "label": "Grip of the second brake", "icon": "slider", "settings": {"minimum": 0, "maximum": 1, "value": 1, "unit": "", "step": 0.01}, "ports": [{"name": "value", "direction": "out", "unit": ""}], "channels": {"value": "broken.screw_brake"}}
+      - {"id": "someone", "kind": "source", "part": "slider", "label": "Something in the way at", "icon": "slider", "settings": {"minimum": 0, "maximum": 4000, "value": 4000, "unit": "mm", "step": 10}, "ports": [{"name": "value", "direction": "out", "unit": "mm"}], "channels": {"value": "broken.obstacle"}}
+scheduler:
+  parallel: true                   # both chips run at the same time
+instances:
+  plan:
+    domain: firmware
+    model: parts/scan_plan.py:ScanPlan
+    options:
+      backend: "python"
+      parameters: {"places": "800 0 100; 800 700 200; 800 1350 200; 800 2000 200", "wait": 0.6}
+      inputs: {"state": "table_mcu.state", "fault": "table_mcu.fault"}
+      outputs: {"order": "plan.order", "height": "plan.height", "travel": "plan.travel", "speed": "plan.speed"}
+  table_mcu:
+    domain: firmware
+    options:
+      backend: "renode"
+      launch: true
+      api: "message"
+      machine: "table"
+      port: "auto"
+      script: "renode/table.resc"
+      firmware: "firmware/table-l476.elf"
+      uarts:
+        - {"name": "console", "peripheral": "sysbus.usart2", "signal": "table_mcu.console"}
+      inline_bindings:
+        - {"signal": "table.lift_encoder", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 1073742884, "width": 4, "signed": true}
+        - {"signal": "table.travel_encoder", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 1073743908, "width": 4, "signed": true}
+        - {"signal": "table.load_volts", "property": "adc", "direction": "input", "object": "sysbus.adc1", "channel": 1, "scale": 1000000.0, "min": 0, "max": 3300000, "unit": "V"}
+        - {"signal": "safety_mcu.enable", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 4}
+        - {"signal": "panel.clear", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 5}
+        - {"signal": "panel.stop", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 6}
+        - {"signal": "panel.reset", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 7}
+        - {"signal": "plan.order", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 536871296, "width": 4}
+        - {"signal": "plan.height", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 536871300, "float32": true, "unit": "mm"}
+        - {"signal": "plan.travel", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 536871304, "float32": true, "unit": "mm"}
+        - {"signal": "plan.speed", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 536871308, "float32": true, "unit": "mm/s"}
+        - {"signal": "table.height_sensor", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 536871312, "float32": true, "unit": "mm"}
+        - {"signal": "table.travel_sensor", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 536871316, "float32": true, "unit": "mm"}
+        - {"signal": "table_mcu.lift_torque", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871168, "float32": true, "unit": "N*m"}
+        - {"signal": "table_mcu.travel_torque", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871172, "float32": true, "unit": "N*m"}
+        - {"signal": "table_mcu.height", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871176, "float32": true, "unit": "mm"}
+        - {"signal": "table_mcu.travel", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871180, "float32": true, "unit": "mm"}
+        - {"signal": "table_mcu.state", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871184, "width": 4}
+        - {"signal": "table_mcu.fault", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871188, "width": 4}
+        - {"signal": "table_mcu.refused", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871192, "width": 4}
+        - {"signal": "table_mcu.drift", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871196, "float32": true, "unit": "mm"}
+        - {"signal": "table_mcu.motor_brake", "property": "gpio_state", "direction": "output", "object": "sysbus.gpioPortB", "pin": 0}
+        - {"signal": "table_mcu.travel_brake", "property": "gpio_state", "direction": "output", "object": "sysbus.gpioPortB", "pin": 1}
+        - {"signal": "table_mcu.moves_lift", "property": "gpio_state", "direction": "output", "object": "sysbus.gpioPortB", "pin": 10}
+        - {"signal": "table_mcu.moves_travel", "property": "gpio_state", "direction": "output", "object": "sysbus.gpioPortB", "pin": 11}
+        - {"signal": "table_mcu.beat", "property": "gpio_state", "direction": "output", "object": "sysbus.gpioPortB", "pin": 12}
+  safety_mcu:
+    domain: firmware
+    options:
+      backend: "renode"
+      launch: true
+      api: "message"
+      machine: "safety"
+      port: "auto"
+      script: "renode/safety.resc"
+      firmware: "firmware/safety-l476.elf"
+      uarts:
+        - {"name": "console", "peripheral": "sysbus.usart2", "signal": "safety_mcu.console"}
+      inline_bindings:
+        - {"signal": "table.lift_encoder", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 1073742884, "width": 4, "signed": true}
+        - {"signal": "table.travel_encoder", "property": "sysbus", "direction": "input", "object": "sysbus", "address": 1073743908, "width": 4, "signed": true}
+        - {"signal": "table.height_volts", "property": "adc", "direction": "input", "object": "sysbus.adc1", "channel": 1, "scale": 1000000.0, "min": 0, "max": 3300000, "unit": "V"}
+        - {"signal": "table.travel_volts", "property": "adc", "direction": "input", "object": "sysbus.adc1", "channel": 2, "scale": 1000000.0, "min": 0, "max": 3300000, "unit": "V"}
+        - {"signal": "panel.chain", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 4}
+        - {"signal": "panel.clear", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 5}
+        - {"signal": "table.pad", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 6}
+        - {"signal": "panel.reset", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 7}
+        - {"signal": "table.low_end", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 8}
+        - {"signal": "table.high_end", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 9}
+        - {"signal": "table.in_end", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 10}
+        - {"signal": "table.out_end", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 11}
+        - {"signal": "table_mcu.moves_lift", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 12}
+        - {"signal": "table_mcu.moves_travel", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortC", "pin": 13}
+        - {"signal": "table_mcu.beat", "property": "gpio", "direction": "input", "object": "sysbus.gpioPortA", "pin": 8}
+        - {"signal": "safety_mcu.enable", "property": "gpio_state", "direction": "output", "object": "sysbus.gpioPortB", "pin": 0}
+        - {"signal": "safety_mcu.screw_brake", "property": "gpio_state", "direction": "output", "object": "sysbus.gpioPortB", "pin": 1}
+        - {"signal": "safety_mcu.xray", "property": "gpio_state", "direction": "output", "object": "sysbus.gpioPortB", "pin": 2}
+        - {"signal": "safety_mcu.trip", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871172, "width": 4}
+        - {"signal": "safety_mcu.height", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871176, "float32": true, "unit": "mm"}
+        - {"signal": "safety_mcu.travel", "property": "sysbus", "direction": "output", "object": "sysbus", "address": 536871180, "float32": true, "unit": "mm"}
+  table:
+    domain: mechanical
+    model: embeddyn.mechatronics.imaging.table:PatientTable
+    options:
+      backend: "python"
+      parameters: {"height": 740.0, "travel": 0.0}
+      inputs: {"lift_torque": "table_mcu.lift_torque", "travel_torque": "table_mcu.travel_torque", "enable": "safety_mcu.enable", "motor_brake": "table_mcu.motor_brake", "screw_brake": "safety_mcu.screw_brake", "travel_brake": "table_mcu.travel_brake", "load": "panel.load", "motor_brake_strength": "broken.motor_brake", "screw_brake_strength": "broken.screw_brake", "travel_brake_strength": "broken.travel_brake", "coupling": "broken.coupling", "main_nut": "broken.main_nut", "drag": "broken.drag", "obstacle": "broken.obstacle"}
+      outputs: {"height": "table.height", "travel": "table.travel", "top": "table.top", "sag": "table.sag", "height_speed": "table.height_speed", "travel_speed": "table.travel_speed", "lift_encoder": "table.lift_encoder", "travel_encoder": "table.travel_encoder", "height_sensor": "table.height_sensor", "travel_sensor": "table.travel_sensor", "height_volts": "table.height_volts", "travel_volts": "table.travel_volts", "load_volts": "table.load_volts", "low_end": "table.low_end", "high_end": "table.high_end", "in_end": "table.in_end", "out_end": "table.out_end", "pad": "table.pad", "lifted": "table.lifted", "out": "table.out", "lean": "table.lean"}
+
+signals:
+  table.height: {"domain": "mechanical", "unit": "mm", "initial": 740.0}
+  table.travel: {"domain": "mechanical", "unit": "mm", "initial": 0.0}
+  table.top: {"domain": "mechanical", "unit": "mm", "initial": 0.0}
+  table.sag: {"domain": "mechanical", "unit": "mm", "initial": 0.0}
+  table.height_speed: {"domain": "mechanical", "unit": "mm/s", "initial": 0.0}
+  table.travel_speed: {"domain": "mechanical", "unit": "mm/s", "initial": 0.0}
+  table.lift_encoder: {"domain": "mechanical", "kind": "discrete", "initial": 0.0}
+  table.travel_encoder: {"domain": "mechanical", "kind": "discrete", "initial": 0.0}
+  table.height_sensor: {"domain": "mechanical", "unit": "mm", "initial": 740.0}
+  table.travel_sensor: {"domain": "mechanical", "unit": "mm", "initial": 0.0}
+  table.height_volts: {"domain": "mechanical", "unit": "V", "initial": 2.343243243243243}
+  table.travel_volts: {"domain": "mechanical", "unit": "V", "initial": 0.3}
+  table.load_volts: {"domain": "mechanical", "unit": "V", "initial": 0.9}
+  table.low_end: {"domain": "mechanical", "kind": "discrete", "initial": 0.0}
+  table.high_end: {"domain": "mechanical", "kind": "discrete", "initial": 0.0}
+  table.in_end: {"domain": "mechanical", "kind": "discrete", "initial": 0.0}
+  table.out_end: {"domain": "mechanical", "kind": "discrete", "initial": 0.0}
+  table.pad: {"domain": "mechanical", "kind": "discrete", "initial": 0.0}
+  table.lifted: {"domain": "mechanical", "unit": "m", "initial": 0.28}
+  table.out: {"domain": "mechanical", "unit": "m", "initial": 0.0}
+  table.lean: {"domain": "mechanical", "unit": "rad", "initial": 0.6202}
+  plan.order: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  plan.height: {"domain": "firmware", "unit": "mm", "initial": 0.0}
+  plan.travel: {"domain": "firmware", "unit": "mm", "initial": 0.0}
+  plan.speed: {"domain": "firmware", "unit": "mm/s", "initial": 0.0}
+  table_mcu.lift_torque: {"domain": "firmware", "unit": "N*m", "initial": 0.0}
+  table_mcu.travel_torque: {"domain": "firmware", "unit": "N*m", "initial": 0.0}
+  table_mcu.height: {"domain": "firmware", "unit": "mm", "initial": 0.0}
+  table_mcu.travel: {"domain": "firmware", "unit": "mm", "initial": 0.0}
+  table_mcu.drift: {"domain": "firmware", "unit": "mm", "initial": 0.0}
+  table_mcu.state: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  table_mcu.fault: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  table_mcu.refused: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  table_mcu.motor_brake: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  table_mcu.travel_brake: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  table_mcu.moves_lift: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  table_mcu.moves_travel: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  table_mcu.beat: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  safety_mcu.enable: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  safety_mcu.screw_brake: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  safety_mcu.xray: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  safety_mcu.trip: {"domain": "firmware", "kind": "discrete", "initial": 0.0}
+  safety_mcu.height: {"domain": "firmware", "unit": "mm", "initial": 0.0}
+  safety_mcu.travel: {"domain": "firmware", "unit": "mm", "initial": 0.0}
+  table_mcu.console: {"domain": "firmware", "kind": "event"}
+  safety_mcu.console: {"domain": "firmware", "kind": "event"}
+  panel.load: {"domain": "mechanical", "unit": "kg", "initial": 75.0}
+  panel.chain: {"domain": "electrical", "kind": "discrete", "initial": 1.0}
+  panel.stop: {"domain": "electrical", "kind": "discrete", "initial": 0.0}
+  panel.reset: {"domain": "electrical", "kind": "discrete", "initial": 0.0}
+  panel.clear: {"domain": "electrical", "kind": "discrete", "initial": 1.0}
+  broken.motor_brake: {"domain": "mechanical", "initial": 1.0}
+  broken.screw_brake: {"domain": "mechanical", "initial": 1.0}
+  broken.travel_brake: {"domain": "mechanical", "initial": 1.0}
+  broken.coupling: {"domain": "mechanical", "initial": 1.0}
+  broken.main_nut: {"domain": "mechanical", "initial": 1.0}
+  broken.drag: {"domain": "mechanical", "unit": "N", "initial": 0.0}
+  broken.obstacle: {"domain": "mechanical", "unit": "mm", "initial": 4000.0}
