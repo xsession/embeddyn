@@ -1,0 +1,57 @@
+/*
+ * Auto-generated DTS overlay for esp32_qfn48
+ * Created by Zephyr Pin Configurator
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/pinctrl/esp32-pinctrl.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+
+&pinctrl {
+	pcfg_i2c0: pcfg_i2c0 {
+		group1 {
+			/* OLED_TOUCH_SCL -> GPIO22 */
+			pinmux = <I2C0_SCL_GPIO22>;
+			bias-pull-up;
+			drive-open-drain;
+			output-high;
+		};
+		group2 {
+			/* OLED_TOUCH_SDA -> GPIO21 */
+			pinmux = <I2C0_SDA_GPIO21>;
+			bias-pull-up;
+			drive-open-drain;
+			output-high;
+		};
+	};
+
+	pcfg_uart0: pcfg_uart0 {
+		group1 {
+			/* CONSOLE_RX -> GPIO3 */
+			pinmux = <UART0_RX_GPIO3>;
+			bias-pull-up;
+		};
+		group2 {
+			/* CONSOLE_TX -> GPIO1 */
+			pinmux = <UART0_TX_GPIO1>;
+			output-high;
+		};
+	};
+};
+
+&i2c0 {
+	pinctrl-0 = <&pcfg_i2c0>;
+	pinctrl-names = "default";
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_STANDARD>;
+	scl-gpios = <&gpio0 22 GPIO_OPEN_DRAIN>;
+	sda-gpios = <&gpio0 21 GPIO_OPEN_DRAIN>;
+};
+
+&uart0 {
+	pinctrl-0 = <&pcfg_uart0>;
+	pinctrl-names = "default";
+	status = "okay";
+	current-speed = <115200>;
+};

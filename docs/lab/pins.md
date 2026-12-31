@@ -41,6 +41,10 @@ tool, compares the schematic with the pin plan, and sets up a firmware folder fo
 For a whole example, from an empty pin plan to a debug session, follow
 [tutorial 13](../tutorials/mspm0c1104-pinout-debug.md).
 
+From the schematic it is shorter: click a firmware part with the right button and choose **Open in the pin configurator**, or press **Pin configurator** in
+its properties. That opens its plan, else a plan (`.zpinproj`) in the folder of its source, else a new one with the pins that the schematic uses.
+A chip that the configurator has no package for gets a message instead: its package can be made from the data sheet in the **Package manager**.
+
 ## What is on the screen
 
 | Control | What it does |

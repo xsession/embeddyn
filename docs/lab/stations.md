@@ -92,6 +92,71 @@ One device has one user at a time; the page says who. A CAN bus can have several
 Everywhere in the Lab an address can be one of a station: `station://workshop/usb:066AFF53`, `station://workshop//dev/ttyUSB0`,
 `station://workshop/can0`. So a project keeps working when the board moves to another computer: change the address.
 
+### Put a program on an ESP8266 there
+
+The ESP8266 is programmed over its serial port. A NodeMCU or D1 mini has the USB-to-serial chip for that on the board.
+
+1. In **Hardware** choose the computer, and press **For other programs** at the board's serial port. It shows an address, such as
+   `rfc2217://127.0.0.1:40123`. Without the Lab, this prints it and keeps the way open until you press Ctrl+C:
+
+    ```bash
+    embeddyn station forward station://workshop//dev/ttyUSB0
+    ```
+
+2. Install esptool on this computer, once:
+
+    ```bash
+    python -m pip install esptool
+    ```
+
+3. Ask the chip who it is. This writes nothing:
+
+    ```bash
+    python -m esptool --chip esp8266 --port rfc2217://127.0.0.1:40123 flash_id
+    ```
+
+4. Write the program. The `.bin` files of the examples hold the whole flash, so they belong at address 0:
+
+    ```bash
+    python -m esptool --chip esp8266 --port rfc2217://127.0.0.1:40123 --baud 115200 write_flash 0x0 esp8266_node.bin
+    ```
+
+esptool restarts the chip into its loader with DTR and RTS, which the station passes on. If it says *Failed to connect*, the way over the
+network was too slow for that, or the board does not have these two lines: somebody there holds **FLASH** (GPIO0 to GND), presses **RST**, lets go
+of **FLASH**, and you start the command again with `--before no_reset`.
+
+An Arduino sketch or a program of the ESP8266 SDK goes the same way: give this address as the port to esptool.
+
+### Put a program on an nRF52840 SuperMini there
+
+There are two ways. The first one needs no extra hardware, but a hand there.
+
+**Over USB, with a `.uf2` file.** The board's own loader shows a small drive.
+
+1. Somebody there connects **RST** to **GND** twice, quickly. The board then shows itself as a USB drive, often named `NICENANO`.
+2. Copy the `.uf2` file to that drive, there:
+
+    ```bash
+    scp range_beacon.uf2 me@workshop-pi:/media/me/NICENANO/
+    ```
+
+   Or take the drive to this computer: **Whole USB device… › Plug it in here**, then copy the file as to any USB stick.
+3. The drive disappears, and the program runs. An error about the drive at that moment is normal.
+
+Look into `INFO_UF2.TXT` on the drive first. The examples' `.uf2` files start at 0x26000, the place behind **SoftDevice S140 6.1.1**. If the file names
+version 7, the place is 0x27000, and the program has to be built with that number (see `build.sh`).
+
+**With a debug probe on SWDIO, SWCLK, GND and 3.3 V.** Then nobody has to be there. In **Hardware**, press **Flash…** at the probe, or:
+
+```bash
+embeddyn station flash station://workshop/any range_beacon.elf --chip target/nrf52.cfg
+```
+
+The `.elf` files of the examples start at address 0: they **replace the USB loader**. To use `.uf2` files again later, the loader has to be written back with the probe.
+
+!!! warning "Not tried on real boards yet"
+    The files and commands come from the formats and from how the station passes a serial port on. The `.uf2` variant ran in the emulator only.
+
 ### The test bench there
 
 In [Bench](bench.md) choose the computer behind **at**, then press **Start**. Its instruments and cameras are used, and its

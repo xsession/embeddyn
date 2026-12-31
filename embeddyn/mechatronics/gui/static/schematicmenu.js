@@ -7,6 +7,7 @@ import { repeatDialog } from './groups.js';
 import { quickAdd } from './quickadd.js';
 import { editableBoard, openInBuilder } from './inspector.js';
 import { editComponent } from './components.js';
+import { editSource, isFirmware, openPins } from './firmwaresource.js';
 import { api, batch, emit, findNode, markDirty, state, stepBack, toast } from './store.js';
 import * as sheet from './schematic.js';
 
@@ -75,6 +76,8 @@ function partItems(node) {
     `${node.label || node.id}${node.label && node.label !== node.id ? ` (${node.id})` : ''}`,
     { label: 'Properties', work: showProperties },
     editor(node) || undefined,
+    isFirmware(node) && { label: 'Edit the source in VS Code', title: 'Opens the folder with the source and the build script of its program', work: () => editSource(node) },
+    isFirmware(node) && { label: 'Open in the pin configurator', title: 'Its pin plan (.zpinproj); a new one with the pins used here when it has none', work: () => openPins(node) },
     node.kind !== 'bus' && { label: 'Rename…', work: () => rename(node) },
     null,
     !single && { label: 'Duplicate', title: 'One more, on its own, fed by the same signals', work: () => duplicate([node.id]) },

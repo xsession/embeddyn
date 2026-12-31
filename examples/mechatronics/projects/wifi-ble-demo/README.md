@@ -22,4 +22,4 @@ The emulated chips have radios, and unchanged firmware uses them. Here an ESP32 
 It was not tried on real boards yet. Change `kPassword` / `PASSWORD` in all three programs first: the one here is known to everybody.
 
 - ESP32: `./firmware/build.sh` with arduino-cli and the Arduino ESP32 core (tried with 4.0.0)
-- ESP8266: `make` in `firmware/esp8266_station` with ESP8266_RTOS_SDK 3.4 (`IDF_PATH`), then `make flash`
+- ESP8266: `IDF_PATH=<sdk> ./firmware/build_esp8266.sh` with ESP8266_RTOS_SDK 3.4, then `python -m esptool --chip esp8266 write_flash 0x0 esp8266_station.bin`: the file is the whole flash

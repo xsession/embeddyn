@@ -121,6 +121,26 @@ export async function showNode(node, pin = '') {
   if (item.planned) await openPlan({ project: item.plan, pin });
 }
 
+/** The pin configurator's project of a firmware part: the plan that belongs to it, the one in its source folder, or a new one with
+ * the pins that the schematic uses. `path`: this plan. */
+export async function openFirmwarePins(node, path = '') {
+  showWorkspace('pins');
+  if (path) return openPlan({ project: path });
+  if (!status?.running) await start();
+  if (!status?.running) return;
+  await compare();
+  const item = linked.nodes.find((n) => n.node === node);
+  if (item?.planned) return openPlan({ project: item.plan });
+  try {
+    const { plans } = await api('firmware/source', { graph: lab.graph, node });
+    const placed = lab.graph.nodes.find((n) => n.id === node), machine = String(placed?.spec?.options?.machine || '');
+    const best = plans.find((p) => machine && p.program.includes(machine)) || plans[0];
+    if (best) return await openPlan({ project: best.path });
+  } catch (error) { return toast(error.message, true); }
+  if (item && lab.partsById[`devboard_${item.board}`]?.board_file) return openBoard(item.board, item.mcu);
+  if (item) await writePlan(item);
+}
+
 /** The pin plan of one of the user's boards, in the configurator's board builder. */
 export async function openBoard(board, mcu) {
   showWorkspace('pins');

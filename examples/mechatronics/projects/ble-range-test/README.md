@@ -33,8 +33,11 @@ Change the rule at the end of [network/range.resc](network/range.resc): `air Exp
 
 This was not tried on real boards yet. The firmware uses nothing that is only in the emulation.
 
-1. Put `firmware/range_beacon.elf` on one board and `firmware/range_receiver.elf` on the other, with a debug probe (J-Link, ST-Link) on the
-   SWD pads. **This replaces the board's USB bootloader.** Save it first if you want it back.
+1. Put `range_beacon` on one board and `range_receiver` on the other:
+    - **Over USB:** connect RST to GND twice, quickly. Copy `firmware/range_beacon.uf2` to the drive that appears. It is for boards whose `INFO_UF2.TXT` names
+      SoftDevice S140 6.1.1.
+    - **With a debug probe** (J-Link, ST-Link) on the SWD pads: `firmware/range_beacon.elf`. **This replaces the board's USB bootloader.** Save it first if you want it back.
+    - A board at another computer: see *Hardware at another computer* in the documentation (`docs/lab/stations.md`).
 2. Read the receiver at pin P0.06 (marked 006) with a USB serial adapter for 3.3 V, 115200 baud.
 3. Leave the beacon and walk away with the receiver. Its blue LED is on while less than 10 % is lost, blinks up to 50 %, and is off beyond.
 

@@ -48,7 +48,7 @@ Work them with their sliders. The **Forces** button in the 3-D view shows what e
 | `cryostat-with-firmware` | A 4 K cryostat pumps itself, cools down, holds a sample at 10 K and warms up again; open a leak or let its cooling water get warm. [More](cryostat-with-firmware/README.md) | STM32L476 |
 | [`../laptop-cooling`](../laptop-cooling) | Two blowers, heat pipes and fins of a 15-inch gaming laptop under a changing load; the firmware keeps the processors cool with as little noise as it can | STM32L476 |
 | `boards-on-a-serial-line` | Two boards send each other bytes; see the two serial monitors | 2 x STM32F405 |
-| `touch-menu` | A menu on the OLED of a LilyGO T-Beam, worked with four pads of an MPR121 touch chip. Tick **real-time ×** first; the four push buttons are the pads. [Source and lecture](../firmware/tbeam-menu-zephyr/README.md) | Zephyr and LVGL, ESP32 |
+| `touch-menu` | A menu on the OLED of a LilyGO T-Beam, worked with four pads of an MPR121 touch chip. Tick **real-time ×** first; the four push buttons are the pads. [Lecture](../firmware/tbeam-menu-zephyr/README.md) | Zephyr and LVGL, ESP32 |
 | `wireless-bridge` | Two ESP32 in place of a serial cable: a computer on RS-232 reads and sets a Modbus drive on RS-485. [Wiring and firmware](wireless-bridge/README.md) | Arduino, 2 x ESP32 |
 | `wifi-ble-demo` | An ESP32 opens a Wi-Fi network and a Bluetooth service; another ESP32 and an ESP8266 join. [More](wifi-ble-demo/README.md) | Arduino and ESP8266 SDK |
 | `ble-range-test` | Two nRF52840 SuperMini count Bluetooth packets while you pull the distance. [More](ble-range-test/README.md) | Zephyr, 2 x nRF52840 |
@@ -77,11 +77,22 @@ Only what the machine needs is there: one without firmware has no `firmware/`, o
 
 | Folder | What it has |
 |---|---|
-| `firmware/` | the program of the emulated chip, ready built |
+| `firmware/` | the program of the emulated chip, ready built; `<program>/` is its source, `build.sh` builds it again |
 | `jobs/` | the G-code of the print, the cut or the milling |
 | `parts/` | mechanics, cables, wiring and heat of the machine |
 | `models/` | the CAD that the 3-D view draws, with its licence and source |
 | `renode/`, `emulations/` | the emulated board; for the printer also Klipper's `klipper-f407.cfg` |
+
+## Build the firmware again
+
+`firmware/build.sh` in a project builds its program from the source beside it, and the head of the script says what it needs. For the STM32 it is an
+Arm compiler: `./firmware/build.sh CROSS=/path/to/bin/arm-none-eabi-`. In the Lab, click the firmware part with the right button and choose **Edit the source in VS Code**.
+
+- Klipper and grblHAL are here with the files that these programs need; `SOURCE.txt` names the repository and the commit.
+- The programs were built again from these folders and compared. The STM32 and nRF52840 ones have the same bytes, apart from a path in grblHAL's text and from
+  the time and the computer's name in Klipper's version.
+- Several projects share a program. The sources in `../firmware`, `../haptics` and `../milling` are the originals: change those, then run
+  `python copy_sources.py` here. `python copy_sources.py --check` only tells what differs.
 
 ## Change a machine
 

@@ -37,11 +37,13 @@ html, body { overflow-x: hidden; }
 /* the project's name and path get the room that is left: a long path must never push Run out of the bar */
 #toolbar .group.right { flex: 1 0 auto; justify-content: flex-end; }
 #toolbar .project-name { flex: 1 1 0; width: 0; min-width: 0; text-align: right; }
-@media (max-width: 1260px) {
+@media (max-width: 1680px) {
   #toolbar .group.run label { font-size: 0; gap: 0; }        /* checkboxes stay; their titles name them */
 }
+@media (max-width: 1520px) { #toolbar .group.status { display: none; } }        /* the status bar has both, whole */
+.fw-source .note { margin: 5px 0 6px; line-height: 1.6; overflow-wrap: anywhere; }
 @media (max-width: 1180px) {        /* Run, Pause and Stop stay whole: the time also stands in the status bar, the name in the window's title */
-  #toolbar .group.status, #toolbar .group.run label, #toolbar .group.run #opt-speed, #toolbar .project-name { display: none; }
+  #toolbar .group.run label, #toolbar .group.run #opt-speed, #toolbar .project-name { display: none; }
   #toolbar .group.run { flex-shrink: 0; }
 }
 @media (max-width: 1040px) { #ws-title { display: none; } }        /* the lit icon in the left bar says it */

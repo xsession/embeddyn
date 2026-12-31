@@ -137,6 +137,7 @@ async function openPath(path) {
     setGraph(await api('open', { path }));
     $('open-menu').parentElement.classList.remove('open');
     localStorage.setItem('embeddyn-lab-last', path);
+    sessionStorage.removeItem('embeddyn-lab-empty');
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
 }
 
@@ -219,6 +220,25 @@ async function save(as = false) {
     document.dispatchEvent(new CustomEvent('libraries-changed'));
     toast(`Saved ${result.path}`);
     log(`saved ${result.path}`, 'ok');
+  } catch (error) { toast(error.message, true); log(error.message, 'err'); }
+}
+
+/** Close the project: end its run, offer to save, and leave an empty sheet, also for the next start. */
+async function closeProject() {
+  const g = state.graph;
+  if (state.dirty) {
+    const answer = await askSure(`Save the changes to ${g.name} before it closes?`, { ok: 'Save', other: 'Do not save' });
+    if (!answer) return;
+    if (answer === true) { await save(false); if (state.dirty) return; }      // not saved after all: it stays open
+  }
+  if (['starting', 'running', 'paused'].includes(state.session?.status)) await control('stop');
+  try {
+    if (g.path) localStorage.setItem('embeddyn-lab-closed', g.path);          // where Open looks first
+    localStorage.removeItem('embeddyn-lab-last');
+    sessionStorage.setItem('embeddyn-lab-empty', '1');                        // a reload does not bring it back
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    setGraph(await api('new', { name: 'untitled', root: state.settings?.projects_dir }));
+    if (g.path || g.nodes.length) toast(`${g.name} is closed`);
   } catch (error) { toast(error.message, true); log(error.message, 'err'); }
 }
 
@@ -420,7 +440,7 @@ function bind() {
   $('btn-open-path').onclick = () => openPath($('open-path').value.trim());
   $('btn-open-file').onclick = async () => {
     $('open-menu').parentElement.classList.remove('open');
-    const last = localStorage.getItem('embeddyn-lab-last') || state.graph?.path || '';
+    const last = localStorage.getItem('embeddyn-lab-last') || state.graph?.path || localStorage.getItem('embeddyn-lab-closed') || '';
     const path = await pickPath({ mode: 'file', ext: '.yaml,.yml', start: last.replace(/[\\/][^\\/]*$/, '') || designFolder() || state.graph?.root || '',
       title: 'Open a project file (.yaml)' });
     if (path) openPath(path);
@@ -434,6 +454,7 @@ function bind() {
   $('btn-wokwi-download').onclick = () => exportWokwi(true);
   $('btn-save').onclick = () => save(false);
   $('btn-saveas').onclick = () => save(true);
+  $('btn-close').onclick = closeProject;
   $('btn-yaml').onclick = showYaml;
   $('btn-validate').onclick = () => { showDock('drc'); designCheck(); };
   on('show-dock', showDock);
@@ -592,7 +613,7 @@ async function init() {
     try { const { graph, dirty } = JSON.parse(kept); setGraph(graph); if (dirty) markDirty(); return; } catch (error) { log(`the kept project could not be read: ${error.message}`, 'warn'); }
   }
   const hash = new URLSearchParams(location.hash.slice(1));
-  const startup = hash.get('open') || info.startup || localStorage.getItem('embeddyn-lab-last');
+  const startup = hash.get('open') || !sessionStorage.getItem('embeddyn-lab-empty') && info.startup || localStorage.getItem('embeddyn-lab-last');
   if (startup) {
     try { setGraph(await api('open', { path: startup })); return; } catch (error) { log(`could not open ${startup}: ${error.message}`, 'warn'); }
   }

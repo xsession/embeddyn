@@ -1688,6 +1688,14 @@ def make_handler(state: LabState):
             from . import builder
             return {"deleted": builder.delete(str(body["id"]), builder.home(str(body.get("library") or ""))), "parts": part_library()}
 
+        def _post_firmware_source(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import firmwaresource                   # the source, build script and pin plans of a placed firmware part
+            return firmwaresource.look(body)
+
+        def _post_firmware_edit(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import firmwaresource                   # ... opened in VS Code
+            return firmwaresource.edit(body)
+
         def _post_nodeform_look(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import nodeform                         # a placed firmware part as a form (nodeform.js)
             return nodeform.look(body)

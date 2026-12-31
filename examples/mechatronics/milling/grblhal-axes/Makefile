@@ -5,7 +5,7 @@
 #   make GRBLHAL=<checkout of github.com/grblHAL/STM32F4xx with its submodule grbl> [CROSS=arm-none-eabi-]
 AXES ?= both
 .DEFAULT_GOAL := axes
-include ../../firmware/grblhal-f446/Makefile
+include $(firstword $(wildcard grblhal.mk) ../../firmware/grblhal-f446/Makefile)
 BOARD := $(filter-out -DBOARD_GENERIC_UNO= -DN_AXIS=3,$(BOARD)) -DBOARD_MY_MACHINE= -DVARIABLE_SPINDLE -DN_AXIS=$(AXES) $(if $(filter 5,$(AXES)),-DRTCP_AC=1)
 FLAGS = $(CPU) -Os -g -ffunction-sections -fdata-sections $(BOARD) $(LASER) -I. $(INCLUDES)
 

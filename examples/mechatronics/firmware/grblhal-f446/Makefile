@@ -2,9 +2,12 @@
 #
 #   make GRBLHAL=<checkout of github.com/grblHAL/STM32F4xx with its submodule grbl> [CROSS=arm-none-eabi-]
 #
-# The compiler needs newlib (nano.specs). The program is not in the repository: it is not ours, and it is built from its own sources.
-VENDOR ?= $(firstword $(wildcard $(EMBEDDYN_VENDOR) ../../../../vendor ../../../../../../vendor))/open_machines
-GRBLHAL ?= $(VENDOR)/grblhal-stm32f4
+# The compiler needs newlib (nano.specs). The sources it is built from are in
+# examples/mechatronics/projects/laser-cutter/firmware/grblhal-f446/grblhal.
+# The toolchain is looked for in a folder "vendor" beside embeddyn or this project; without it, on the path.
+VENDOR ?= $(abspath $(firstword $(wildcard $(EMBEDDYN_VENDOR) $(foreach up,../../../.. ../../../../.. ../../../../../.. ../../../../../../../..,$(up)/vendor))))/open_machines
+# The sources: the folder grblhal beside this file when it is there (the complete projects have it), else a checkout.
+GRBLHAL ?= $(firstword $(wildcard grblhal) $(VENDOR)/grblhal-stm32f4)
 CROSS ?= $(if $(wildcard $(VENDOR)/armbin/arm-none-eabi-gcc),$(VENDOR)/armbin/,)arm-none-eabi-
 
 CPU = -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard

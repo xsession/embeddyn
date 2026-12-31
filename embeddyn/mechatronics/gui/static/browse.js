@@ -101,7 +101,7 @@ export async function askText({ title = '', label = '', value = '', ok = 'OK' } 
  * Yes or no (a confirm() that also works where the browser's own dialogs are switched off, such as an editor's browser
  * pane: there confirm() answers "Cancel" without showing anything, and saving or deleting did nothing). True on yes.
  */
-export function askSure(message, { ok = '', no = 'Cancel' } = {}) {
+export function askSure(message, { ok = '', no = 'Cancel', other = '' } = {}) {
   const [question, ...more] = String(message).split('\n').filter((line) => line.trim());
   const says = [...more].reverse().find((line) => line.endsWith('?')) || question;      // the button names what it does
   const verb = ok || /^(Discard|Delete|Close|Replace|Overwrite|Write|Save over|Build|Give up)\b/.exec(says)?.[0] || 'Yes';
@@ -116,16 +116,18 @@ export function askSure(message, { ok = '', no = 'Cancel' } = {}) {
     };
     const yes = el('button', { class: 'primary', 'data-sure': 'yes', onclick: () => done(true) }, verb);
     const cancel = el('button', { 'data-sure': 'no', onclick: () => done(false) }, no);
+    const third = other ? el('button', { 'data-sure': 'other', onclick: () => done('other') }, other) : null;      // answers 'other'
+    const all = third ? [cancel, third, yes] : [cancel, yes];
     const keys = (e) => {                                  // none of the page's shortcuts while it asks
       e.stopPropagation();
       if (e.key === 'Escape') { e.preventDefault(); done(false); }
-      else if (['Tab', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); (document.activeElement === yes ? cancel : yes).focus(); }
+      else if (['Tab', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); const at = all.indexOf(document.activeElement), back = e.key === 'ArrowLeft' || e.shiftKey; all[at < 0 ? all.length - 1 : (at + (back ? all.length - 1 : 1)) % all.length].focus(); }
       else if (!['Enter', ' '].includes(e.key) || !overlay.contains(document.activeElement)) e.preventDefault();
     };
     const overlay = el('div', { class: 'picker' }, el('div', { class: 'picker-box ask-box', role: 'alertdialog', 'aria-label': question },
       el('div', { class: 'picker-head' }, el('span', {}, question)),
       ...more.map((line) => el('div', { class: 'ask-more' }, line)),
-      el('div', { class: 'picker-foot' }, cancel, yes)));
+      el('div', { class: 'picker-foot' }, ...all)));
     top().append(overlay);
     document.addEventListener('keydown', keys, true);
     yes.focus();

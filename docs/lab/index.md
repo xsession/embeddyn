@@ -71,6 +71,8 @@ The bar orders the tabs by the kind of work, with a small caption above each gro
 | **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [Cryo](cryo.md), [RF / EMC](rf.md) |
 | **TEST** | [Bench](bench.md), [SDR](sdr.md), [Computer](computer.md) |
 
+**Close** in the toolbar closes the project: it ends a run, asks whether to save changes, and leaves the Lab empty, also the next time it starts.
+
 [Settings](settings.md) stands at the foot of the bar, and the [AI assistant](assistant.md) opens beside any tab.
 
 **All workspaces** shows every tab with what it is for, and lets you choose which ones stand in the bar:

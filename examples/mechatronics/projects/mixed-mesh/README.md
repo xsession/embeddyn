@@ -52,4 +52,7 @@ All ESP-NOW boards are on Wi-Fi channel 6.
 
 - ESP32: `./firmware/build.sh` with arduino-cli and the Arduino ESP32 core (tried with 4.0.0)
 - nRF52840: `ZEPHYR_BASE=<zephyr> ./firmware/build_nrf52840.sh`
-- ESP8266: `make` in `firmware/esp8266_node` with ESP8266_RTOS_SDK 3.4 (`IDF_PATH`), then `make flash`
+- ESP8266: `IDF_PATH=<sdk> ./firmware/build_esp8266.sh` with ESP8266_RTOS_SDK 3.4
+
+`esp8266_node.bin` is the whole flash: `python -m esptool --chip esp8266 write_flash 0x0 esp8266_node.bin`. `nrf52840_node.uf2` goes to the USB drive that a SuperMini
+shows after RST was connected to GND twice, quickly. For boards at another computer see `docs/lab/stations.md`.

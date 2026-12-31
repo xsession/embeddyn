@@ -82,6 +82,20 @@ Choose an **SVD file of the chip**, and the registers below get their names.
 
 ![The disassembly](../images/lab/firmware-disassembly.png)
 
+## The source of a program
+
+A firmware part on the schematic knows where its program comes from. Click it with the right button, or look under **Source** in its properties:
+
+| Entry | What it does |
+|---|---|
+| **Edit the source in VS Code** | opens the folder with the source and the build script, with the main file. When a part has several boards, the properties list each program: a click opens that one |
+| **Pin configurator** (menu: **Open in the pin configurator**) | opens its pin plan in [Pins](pins.md), or makes one |
+| **Choose the folder…** | for a source that the Lab does not find, or finds wrong. It is kept in the project |
+
+The Lab looks for a folder with the program's name beside it, then for a project above it (CMake, Make, PlatformIO, Arduino, CubeMX, Cargo), then for the
+folder that the compiler wrote into the `.elf` file. It uses VS Code or VSCodium. For another editor set the environment variable `EMBEDDYN_EDITOR`
+to its command before the Lab starts. The program is not built or loaded anew by itself: run its build script, then **Run**.
+
 ## How it connects to the rest
 
 - A stored firmware is offered in [Emulation](emulation.md) (run it), in the [Monitor](monitor.md) (variable

@@ -48,6 +48,9 @@ def _entries(options: dict[str, Any], root: Path) -> list[tuple[dict[str, Any], 
             for item, where in found if isinstance(item, dict) and item.get("signal")]
 
 
+_CHIP = re.compile(r"stm32[a-z]\d[0-9a-z]\d|nrf5\d{4}|rp2\d{3}|mspm0[a-z]\d{4}|atmega\d+\w?|samd\d+|esp32(?:s2|s3|c3|c6|h2)?(?![a-z0-9])|esp8266")
+
+
 def _mcu(options: dict[str, Any], root: Path) -> tuple[str, str]:
     """(chip, dev board id) of a Renode instance: its board, what it says itself, or the chip file its script loads."""
     board_id = str(options.get("board") or "")
@@ -65,11 +68,20 @@ def _mcu(options: dict[str, Any], root: Path) -> tuple[str, str]:
         texts = [stem]
         path = root / str(script)
         if path.is_file():
-            texts += re.findall(r"[\w.-]+\.repl", path.read_text(encoding="utf-8", errors="replace"))
+            text = path.read_text(encoding="utf-8", errors="replace")
+            boards = re.split(r'(?m)^\s*\$board\s*=\s*"([\w.-]+)"', text)      # a radio network makes its boards one after another
+            own = dict(zip(boards[1::2], boards[2::2])).get(str(options.get("machine") or ""), text)
+            texts += [{"esp32": "esp32", "ttgo-lora32": "esp32", "esp8266": "esp8266", "nrf52840": "nrf52840"}.get(kind, "")
+                      for kind in re.findall(r"radio-([\w-]+)\.resc", own)]
+            texts += re.findall(r"[\w.-]+\.repl", text)
         for text in texts:
-            chip = re.search(r"stm32[a-z]\d[0-9a-z]\d|nrf5\d{4}|rp2\d{3}|mspm0[a-z]\d{4}|atmega\d+\w?|samd\d+", text.lower())
+            chip = _CHIP.search(text.lower())
             if chip:
                 return chip.group(0), ""
+        for text in (str(options.get("machine") or ""), stem):      # "f446" and "grblhal-f446" name an STM32 as well
+            chip = re.search(r"(?<![a-z0-9])[fghlu]\d[0-9a-z]\d(?![a-z0-9])", text.lower())
+            if chip:
+                return f"stm32{chip.group(0)}", ""
     return "", ""
 
 

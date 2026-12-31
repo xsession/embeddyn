@@ -4,6 +4,10 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 
 | New | In one line | Where |
 |---|---|---|
+| **The source of a firmware part** | right button › **Edit the source in VS Code** or **Open in the pin configurator**; also in its properties | [Firmware](firmware.md#the-source-of-a-program) |
+| **Close** | closes the project; the Lab stays empty, also the next time it starts | [Finding your way](index.md#finding-your-way) |
+| **Source of the examples** | every complete project has the source of its firmware and `firmware/build.sh` | `examples/mechatronics/projects` |
+| **Program a board there** | an ESP8266 or an nRF52840 SuperMini at another computer, step by step | [Hardware at another computer](stations.md#put-a-program-on-an-esp8266-there) |
 | **Modules** | install only what you want to do; the Lab shows only those tabs | [Choose what you install](../getting-started/modules.md) |
 | **Names in the left bar** | the button at its top shows the names beside the symbols, in the Lab and its tools | [Finding your way](index.md#finding-your-way) |
 | **Plugins** | add parts, simulators, workspaces, checks, AI tools and commands without changing embeddyn | [Plugins](../guides/plugins.md) |

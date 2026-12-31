@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: NXP MPR121 capacitive touch controller, reported as keys to the input subsystem
+
+compatible: "nxp,mpr121"
+
+include: i2c-device.yaml
+
+properties:
+  irq-gpios:
+    type: phandle-array
+    description: Open-drain interrupt output, active low. Without it the chip is polled.
+
+  input-codes:
+    type: array
+    required: true
+    description: One INPUT_KEY_* code for each electrode from 0 on, 0 for an electrode that is no key.
+
+  poll-interval-ms:
+    type: int
+    default: 20
+    description: Time between two reads when there is no irq-gpios.
+
+  touch-threshold:
+    type: int
+    default: 12
+    description: An electrode is touched when its data are more counts than this below the baseline.
+
+  release-threshold:
+    type: int
+    default: 6
+    description: It is released when they are fewer counts than this below. Smaller than touch-threshold.

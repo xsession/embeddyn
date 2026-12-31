@@ -9,6 +9,7 @@ import { editComponent } from './components.js';
 import { changeNode } from './partforms.js';
 import { jobButton, mills } from './gcodeui.js';
 import { firmwareForm, fold, modelForm, useTools } from './nodeform.js';
+import { sourcePanel } from './firmwaresource.js';
 import { api, data, emit, findNode, formatValue, markDirty, nodeColor, on, signalUnit, state, toast } from './store.js';
 import { deleteSelection, groupInfo, groupSelection, renameGroup, revealNode, selectedNodeIds, stackView, toggleGroup, ungroup } from './schematic.js';
 
@@ -272,7 +273,7 @@ function instancePanel(node) {
   }
   if (options.backend === 'renode') {
     const part = state.partsById[node.part];
-    body.append(firmwareForm(node, part?.template?.options?.firmware || '', part?.category === 'Dev boards' ? part.description : ''));
+    body.append(sourcePanel(node), firmwareForm(node, part?.template?.options?.firmware || '', part?.category === 'Dev boards' ? part.description : ''));
   } else {
     const form = modelForm(node);
     if (form) body.append(form);
