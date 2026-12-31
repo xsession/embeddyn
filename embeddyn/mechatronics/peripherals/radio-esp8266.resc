@@ -1,0 +1,14 @@
+# One ESP8266 on the air, see radio-air.resc.
+mach create $board
+machine LoadPlatformDescription @platforms/cpus/espressif/esp8266.repl
+sysbus Unregister sysbus.wdev
+sysbus Unregister sysbus.sar
+machine LoadPlatformDescription $ORIGIN/esp8266-radio.repl
+sysbus LoadELF @tools/esp8266/bootrom/esp8266_bootrom.elf
+flash LoadBinary $image 0x0
+air Attach sysbus.wifi $board
+air Console $board sysbus.uart0
+air Number $board $id
+logLevel 3
+# the names above belong to no machine only while none is chosen
+mach clear

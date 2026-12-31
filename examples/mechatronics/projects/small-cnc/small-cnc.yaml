@@ -1,0 +1,3509 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Small CNC with grblHAL
+step_seconds: 0.002
+duration_seconds: 3600.0
+instances:
+  small_cnc_with_grblhal_controller:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      emulation: small_cnc_small_cnc_f446
+      machine: f446
+      port: auto
+      script: renode/controller.resc
+      firmware: firmware/grblhal-f446.elf
+      variables:
+        quantum: '0.001'
+      inline_bindings:
+      - signal: small_cnc_with_grblhal_controller.x_free
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortC
+        pin: 7
+        label: x_free (gpioPortC.7)
+      - signal: small_cnc_with_grblhal_controller.y_free
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortB
+        pin: 6
+        label: y_free (gpioPortB.6)
+      - signal: small_cnc_with_grblhal_controller.run_ok
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortA
+        pin: 0
+        label: run_ok (gpioPortA.0)
+      - signal: small_cnc_with_grblhal_controller.send
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1595932672
+        width: 4
+        label: send (0x5F200000)
+      - signal: small_cnc_with_grblhal_controller.x
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884096
+        width: 4
+        signed: true
+        scale: -0.00048828125
+        label: x (0x5F100000)
+        unit: mm
+      - signal: small_cnc_with_grblhal_controller.y
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884100
+        width: 4
+        signed: true
+        scale: -0.00048828125
+        label: y (0x5F100004)
+        unit: mm
+      - signal: small_cnc_with_grblhal_controller.spindle
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884352
+        width: 4
+        scale: 1.0e-06
+        label: spindle (0x5F100100)
+      - signal: small_cnc_with_grblhal_controller.lines
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1595932676
+        width: 4
+        label: lines (0x5F200004)
+      - signal: small_cnc_with_grblhal_controller.errors
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1595932680
+        width: 4
+        label: errors (0x5F200008)
+      - signal: small_cnc_with_grblhal_controller.state
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1595932684
+        width: 4
+        label: state (0x5F20000C)
+      - signal: small_cnc_with_grblhal_controller.z_free
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortA
+        pin: 6
+        label: z_free (gpioPortA.6)
+      - signal: small_cnc_with_grblhal_controller.z
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884104
+        width: 4
+        signed: true
+        scale: -0.000390625
+        label: z (0x5F100008)
+        unit: mm
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: small_cnc_with_grblhal_controller.console
+  small_cnc_with_grblhal_wiring:
+    domain: environment
+    model: parts/small_cnc_with_grblhal_wiring_part.py:Part_small_cnc_with_grblhal_wiring
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        slide: small_cnc_with_grblhal_machine.slide_position
+        gantry: small_cnc_with_grblhal_machine.gantry_position
+        head: small_cnc_with_grblhal_machine.head_position
+        x: small_cnc_with_grblhal_controller.x
+        y: small_cnc_with_grblhal_controller.y
+        z: small_cnc_with_grblhal_controller.z
+        stopped: small_cnc_with_grblhal_stop.value
+        duty: small_cnc_with_grblhal_controller.spindle
+      outputs:
+        slide_target: small_cnc_with_grblhal_wiring.slide_target
+        gantry_target: small_cnc_with_grblhal_wiring.gantry_target
+        head_target: small_cnc_with_grblhal_wiring.head_target
+        place_x: small_cnc_with_grblhal_wiring.place_x
+        place_y: small_cnc_with_grblhal_wiring.place_y
+        place_z: small_cnc_with_grblhal_wiring.place_z
+        x_free: small_cnc_with_grblhal_wiring.x_free
+        y_free: small_cnc_with_grblhal_wiring.y_free
+        run_ok: small_cnc_with_grblhal_wiring.run_ok
+        spin: small_cnc_with_grblhal_wiring.spin
+        z_free: small_cnc_with_grblhal_wiring.z_free
+      made: small_cnc_with_grblhal_wiring
+  small_cnc_with_grblhal_machine:
+    domain: mechanical
+    model: parts/small_cnc_with_grblhal_machine_part.py:Mechanism_small_cnc_with_grblhal_machine
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        ageing: 1.0
+      inputs:
+        slide_target: small_cnc_with_grblhal_wiring.slide_target
+        gantry_target: small_cnc_with_grblhal_wiring.gantry_target
+        head_target: small_cnc_with_grblhal_wiring.head_target
+        plate_spin: small_cnc_with_grblhal_wiring.spin
+      outputs:
+        gantry_position: small_cnc_with_grblhal_machine.gantry_position
+        gantry_speed: small_cnc_with_grblhal_machine.gantry_speed
+        slide_position: small_cnc_with_grblhal_machine.slide_position
+        slide_speed: small_cnc_with_grblhal_machine.slide_speed
+        head_position: small_cnc_with_grblhal_machine.head_position
+        head_speed: small_cnc_with_grblhal_machine.head_speed
+        power: small_cnc_with_grblhal_machine.power
+        motor_2_left: small_cnc_with_grblhal_machine.motor_2_left
+        motor_4_left: small_cnc_with_grblhal_machine.motor_4_left
+        spindle_left: small_cnc_with_grblhal_machine.spindle_left
+        plate_removed: small_cnc_with_grblhal_machine.plate_removed
+        plate_load: small_cnc_with_grblhal_machine.plate_load
+        plate_crash: small_cnc_with_grblhal_machine.plate_crash
+      events:
+        plate: small_cnc_with_grblhal_machine.plate
+      made: small_cnc_with_grblhal_machine
+signals:
+  small_cnc_with_grblhal_run.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_controller.x_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_controller.y_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_controller.run_ok:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_controller.send:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  small_cnc_with_grblhal_controller.x:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  small_cnc_with_grblhal_controller.y:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  small_cnc_with_grblhal_controller.spindle:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  small_cnc_with_grblhal_controller.lines:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  small_cnc_with_grblhal_controller.errors:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  small_cnc_with_grblhal_controller.state:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  small_cnc_with_grblhal_controller.z_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_controller.z:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  small_cnc_with_grblhal_stop.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  small_cnc_with_grblhal_wiring.slide_target:
+    domain: environment
+    unit: mm
+    initial: -175.0
+  small_cnc_with_grblhal_wiring.gantry_target:
+    domain: environment
+    unit: mm
+    initial: 259.0
+  small_cnc_with_grblhal_wiring.head_target:
+    domain: environment
+    unit: mm
+    initial: -23.1
+  small_cnc_with_grblhal_wiring.place_x:
+    domain: environment
+    unit: mm
+    initial: 25.0
+  small_cnc_with_grblhal_wiring.place_y:
+    domain: environment
+    unit: mm
+    initial: 25.0
+  small_cnc_with_grblhal_wiring.place_z:
+    domain: environment
+    unit: mm
+    initial: 130.0
+  small_cnc_with_grblhal_wiring.x_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_wiring.y_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_wiring.run_ok:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_wiring.spin:
+    domain: environment
+    unit: rpm
+    initial: 0.0
+  small_cnc_with_grblhal_wiring.z_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  small_cnc_with_grblhal_machine.gantry_position:
+    domain: mechanical
+    unit: mm
+    initial: 259.0
+  small_cnc_with_grblhal_machine.gantry_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  small_cnc_with_grblhal_machine.slide_position:
+    domain: mechanical
+    unit: mm
+    initial: -175.0
+  small_cnc_with_grblhal_machine.slide_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  small_cnc_with_grblhal_machine.head_position:
+    domain: mechanical
+    unit: mm
+    initial: -23.1
+  small_cnc_with_grblhal_machine.head_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  small_cnc_with_grblhal_machine.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  small_cnc_with_grblhal_machine.motor_2_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  small_cnc_with_grblhal_machine.motor_4_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  small_cnc_with_grblhal_machine.spindle_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  small_cnc_with_grblhal_machine.plate_removed:
+    domain: mechanical
+    unit: mm3
+    initial: 0.0
+  small_cnc_with_grblhal_machine.plate_load:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  small_cnc_with_grblhal_machine.plate_crash:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  small_cnc_with_grblhal_machine.plate:
+    domain: mechanical
+    kind: event
+couplings:
+- source: small_cnc_with_grblhal_run.value
+  target: small_cnc_with_grblhal_controller.send
+- source: small_cnc_with_grblhal_wiring.x_free
+  target: small_cnc_with_grblhal_controller.x_free
+- source: small_cnc_with_grblhal_wiring.y_free
+  target: small_cnc_with_grblhal_controller.y_free
+- source: small_cnc_with_grblhal_wiring.run_ok
+  target: small_cnc_with_grblhal_controller.run_ok
+- source: small_cnc_with_grblhal_wiring.z_free
+  target: small_cnc_with_grblhal_controller.z_free
+metadata:
+  description: The OLSK Small CNC, an open-source router of 400 x 600 mm, run by grblHAL with the machine's own
+    settings on an emulated STM32F446. It lifts its spindle, looks for its zero with its end switches and mills
+    a small round plate with a pocket and four holes. The camera shows what is cut away. Put your own G-code in
+    with the emulation's monitor line, or type it into the serial monitor.
+  gui:
+    layout:
+      small_cnc_with_grblhal_controller:
+      - 330.0
+      - 0.0
+      small_cnc_with_grblhal_wiring:
+      - 890.0
+      - 0.0
+      small_cnc_with_grblhal_machine:
+      - 1220.0
+      - 0.0
+      small_cnc_with_grblhal_run:
+      - 0.0
+      - 0.0
+      small_cnc_with_grblhal_stop:
+      - 0.0
+      - 100.0
+      small_cnc_with_grblhal_plate:
+      - 1750.0
+      - 0.0
+      small_cnc_with_grblhal_cutting:
+      - 1750.0
+      - 100.0
+      small_cnc_with_grblhal_machine_body:
+      - 2080.0
+      - 0.0
+      small_cnc_with_grblhal_says:
+      - 890.0
+      - 280.0
+      small_cnc_with_grblhal_motion:
+      - 1220.0
+      - 340.0
+      small_cnc_with_grblhal_cables:
+      - 1750.0
+      - 240.0
+    nodes:
+    - id: small_cnc_with_grblhal_run
+      kind: source
+      part: slider
+      label: small_cnc_with_grblhal_run
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: small_cnc_with_grblhal_run.value
+    - id: small_cnc_with_grblhal_stop
+      kind: source
+      part: slider
+      label: small_cnc_with_grblhal_stop
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: small_cnc_with_grblhal_stop.value
+    - id: small_cnc_with_grblhal_plate
+      kind: instrument
+      part: camera_view
+      label: small_cnc_with_grblhal_plate
+      icon: camera
+      settings:
+        grid: ''
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: small_cnc_with_grblhal_machine.plate
+    - id: small_cnc_with_grblhal_cutting
+      kind: instrument
+      part: oscilloscope
+      label: small_cnc_with_grblhal_cutting
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: small_cnc_with_grblhal_machine.plate_load
+        B: small_cnc_with_grblhal_machine.plate_removed
+        C: small_cnc_with_grblhal_machine.plate_crash
+    - id: small_cnc_with_grblhal_machine_body
+      kind: scene
+      part: scene_model
+      label: small_cnc_with_grblhal_machine_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: frame__model
+            shape: file
+            file: models/olsk_small_cnc/frame.glb
+            size:
+            - 754.3772
+            - 776.352
+            - 954.9235
+            at:
+            - 7.183
+            - 388.074
+            - -0.788
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: ''
+          - id: gantry__model
+            shape: file
+            file: models/olsk_small_cnc/gantry.glb
+            size:
+            - 640.0625
+            - 450.1667
+            - 247.9049
+            at:
+            - -0.015
+            - 245.113
+            - 18.752
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: gantry_position
+          - id: covers__model
+            shape: file
+            file: models/olsk_small_cnc/covers.glb
+            size:
+            - 791.9907
+            - 809.5016
+            - 995.9123
+            at:
+            - 0.005
+            - 412.749
+            - -0.205
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: ''
+          - id: block__1
+            shape: box
+            size:
+            - 60.0
+            - 6.0
+            - 60.0
+            at:
+            - -13.65
+            - 106.9
+            - 96.3
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#c9a878'
+            fixed: true
+            rides: ''
+          - id: block__2
+            shape: box
+            size:
+            - 78.0
+            - 11.9
+            - 78.0
+            at:
+            - -13.65
+            - 97.95
+            - 96.3
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8b9199'
+            fixed: true
+            rides: ''
+          - id: slide__model
+            shape: file
+            file: models/olsk_small_cnc/slide.glb
+            size:
+            - 363.5002
+            - 221.7788
+            - 73.7813
+            at:
+            - -114.455
+            - 406.18
+            - 23.912
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: slide_position
+          - id: head__model
+            shape: file
+            file: models/olsk_small_cnc/head.glb
+            size:
+            - 171.8979
+            - 511.2326
+            - 201.4312
+            at:
+            - -31.099
+            - 510.458
+            - 75.514
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: head_position
+          rules: []
+          joints:
+          - id: gantry_position
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 60.0
+            - 48.3
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: slide_position
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - -13.65
+            - 406.7
+            - 16.95
+            rides: gantry_position
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: head_position
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - -13.65
+            - 412.2
+            - 53.8
+            rides: slide_position
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          cables:
+          - name: motor_1
+            thick: 6.2
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -185.9
+              - 205.7
+              - -378.5
+              way:
+              - 0.8896
+              - -0.3769
+              - 0.2579
+              across:
+              - 0.0
+              - 0.5648
+              - 0.8253
+              lane: -3.0
+              many: 7
+            - rides: ''
+              at:
+              - 182.1
+              - 49.9
+              - -272.0
+              way:
+              - 0.8896
+              - -0.3769
+              - 0.2579
+              across:
+              - 0.0
+              - 0.5648
+              - 0.8253
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            feeds: ''
+            wears: false
+          - name: motor_2
+            thick: 6.2
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -185.9
+              - 205.7
+              - -378.5
+              way:
+              - 0.3871
+              - 0.4171
+              - 0.8223
+              across:
+              - 0.0
+              - 0.8918
+              - -0.4524
+              lane: -2.0
+              many: 7
+            - rides: ''
+              at:
+              - 7.7
+              - 414.1
+              - 32.3
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - 1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - 7.7
+              - 290.1
+              - 48.3
+              way:
+              - 0.0
+              - 0.0
+              - -1.0
+              across:
+              - 1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - -203.3
+              - 406.8
+              - -66.6
+              way:
+              - -0.79
+              - 0.437
+              - -0.43
+              across:
+              - 0.0
+              - -0.7014
+              - -0.7128
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - pin: gantry_position
+              from: -330.0
+              to: 298.0
+              bend: 0
+              length: 519.0
+              axis:
+              - 1.0
+              - 0.0
+              - 0.0
+              chain: 15.0
+            - {}
+            feeds: slide
+            wears: true
+          - name: motor_3
+            thick: 6.2
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -185.9
+              - 205.7
+              - -378.5
+              way:
+              - 0.02
+              - -0.8249
+              - 0.5649
+              across:
+              - 0.0
+              - 0.565
+              - 0.8251
+              lane: -1.0
+              many: 7
+            - rides: ''
+              at:
+              - -182.1
+              - 50.1
+              - -272.0
+              way:
+              - 0.02
+              - -0.8249
+              - 0.5649
+              across:
+              - 0.0
+              - 0.565
+              - 0.8251
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            feeds: ''
+            wears: false
+          - name: motor_4
+            thick: 6.2
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -185.9
+              - 205.7
+              - -378.5
+              way:
+              - 0.4001
+              - 0.4151
+              - 0.8171
+              across:
+              - 0.0
+              - 0.8916
+              - -0.4529
+              lane: 0.0
+              many: 7
+            - rides: ''
+              at:
+              - 15.4
+              - 414.1
+              - 32.3
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - 1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - 15.4
+              - 290.1
+              - 48.3
+              way:
+              - 0.0
+              - 0.0
+              - -1.0
+              across:
+              - 1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - -13.7
+              - 643.6
+              - 24.7
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0004
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: slide_position
+              at:
+              - -13.65
+              - 519.6
+              - 24.65
+              way:
+              - -1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0004
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: slide_position
+              at:
+              - -5.95
+              - 334.1
+              - 137.85
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: head_position
+              at:
+              - -5.95
+              - 412.2
+              - 13.8
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: head_position
+              at:
+              - -69.25
+              - 656.8
+              - 126.7
+              way:
+              - -0.229
+              - 0.8838
+              - 0.4079
+              across:
+              - 0.0
+              - 0.4191
+              - -0.908
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - pin: gantry_position
+              from: -330.0
+              to: 298.0
+              bend: 0
+              length: 519.0
+              axis:
+              - 1.0
+              - 0.0
+              - 0.0
+              chain: 15.0
+            - {}
+            - pin: slide_position
+              from: -214.0
+              to: 214.0
+              bend: 1
+              length: 419.0
+              axis:
+              - 0.0
+              - 0.0004
+              - -1.0
+              chain: 15.0
+            - {}
+            - pin: head_position
+              from: -167.1
+              to: 10.9
+              bend: 2
+              length: 294.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              chain: 15.0
+            - {}
+            feeds: ''
+            wears: true
+          - name: supply
+            thick: 6.6
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -185.9
+              - 205.7
+              - -378.5
+              way:
+              - 0.6069
+              - 0.7929
+              - -0.054
+              across:
+              - 0.0
+              - -0.0679
+              - -0.9977
+              lane: 1.0
+              many: 7
+            - rides: ''
+              at:
+              - 77.5
+              - 549.8
+              - -402.0
+              way:
+              - 0.6069
+              - 0.7929
+              - -0.054
+              across:
+              - 0.0
+              - -0.0679
+              - -0.9977
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            feeds: ''
+            wears: false
+          - name: computer
+            thick: 4.5
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -185.9
+              - 205.7
+              - -378.5
+              way:
+              - -0.025
+              - 0.9991
+              - -0.034
+              across:
+              - 0.0
+              - -0.034
+              - -0.9994
+              lane: 2.0
+              many: 7
+            - rides: ''
+              at:
+              - -195.8
+              - 599.8
+              - -392.1
+              way:
+              - -0.025
+              - 0.9991
+              - -0.034
+              across:
+              - 0.0
+              - -0.034
+              - -0.9994
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            feeds: ''
+            wears: false
+          - name: spindle
+            thick: 6.6
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -185.9
+              - 205.7
+              - -378.5
+              way:
+              - 0.412
+              - 0.425
+              - 0.806
+              across:
+              - 0.0
+              - 0.8846
+              - -0.4664
+              lane: 3.0
+              many: 7
+            - rides: ''
+              at:
+              - 24.3
+              - 422.1
+              - 32.3
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - 1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - 24.3
+              - 290.1
+              - 48.3
+              way:
+              - 0.0
+              - 0.0
+              - -1.0
+              across:
+              - 1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - -13.7
+              - 651.6
+              - 33.2
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0004
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: slide_position
+              at:
+              - -13.65
+              - 519.6
+              - 33.15
+              way:
+              - -1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0004
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: slide_position
+              at:
+              - 2.55
+              - 334.1
+              - 145.85
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: head_position
+              at:
+              - 2.55
+              - 412.2
+              - 13.8
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: head_position
+              at:
+              - -11.65
+              - 494.5
+              - 114.5
+              way:
+              - -0.109
+              - 0.6289
+              - 0.7698
+              across:
+              - 0.0
+              - 0.7744
+              - -0.6326
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - pin: gantry_position
+              from: -330.0
+              to: 298.0
+              bend: 3
+              length: 532.0
+              axis:
+              - 1.0
+              - 0.0
+              - 0.0
+              chain: 16.0
+            - {}
+            - pin: slide_position
+              from: -214.0
+              to: 214.0
+              bend: 4
+              length: 432.0
+              axis:
+              - 0.0
+              - 0.0004
+              - -1.0
+              chain: 16.0
+            - {}
+            - pin: head_position
+              from: -167.1
+              to: 10.9
+              bend: 5
+              length: 307.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              chain: 16.0
+            - {}
+            feeds: ''
+            wears: true
+          bends:
+          - - - 67
+              - 366
+              - 665
+              - 964
+              - 1263
+              - 1562
+              - 1861
+              - 2160
+              - 2459
+              - 2758
+              - 3057
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 243
+              - 542
+              - 841
+              - 1140
+              - 1439
+              - 1738
+              - 2037
+              - 2336
+              - 2635
+              - 2934
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 120
+              - 419
+              - 718
+              - 1017
+              - 1316
+              - 1615
+              - 1914
+              - 2213
+              - 2512
+              - 2811
+              - 3109
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 296
+              - 595
+              - 894
+              - 1193
+              - 1492
+              - 1791
+              - 2090
+              - 2388
+              - 2687
+              - 2986
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 173
+              - 472
+              - 771
+              - 1070
+              - 1369
+              - 1667
+              - 1966
+              - 2265
+              - 2564
+              - 2863
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 50
+              - 349
+              - 648
+              - 946
+              - 1245
+              - 1544
+              - 1843
+              - 2142
+              - 2441
+              - 2740
+              - 3039
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 225
+              - 524
+              - 823
+              - 1122
+              - 1421
+              - 1720
+              - 2019
+              - 2318
+              - 2617
+              - 2916
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 102
+              - 401
+              - 700
+              - 999
+              - 1298
+              - 1597
+              - 1896
+              - 2195
+              - 2494
+              - 2793
+              - 3092
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 278
+              - 577
+              - 876
+              - 1175
+              - 1474
+              - 1773
+              - 2072
+              - 2371
+              - 2670
+              - 2969
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 155
+              - 454
+              - 753
+              - 1052
+              - 1351
+              - 1650
+              - 1949
+              - 2248
+              - 2547
+              - 2846
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 32
+              - 331
+              - 630
+              - 929
+              - 1228
+              - 1527
+              - 1826
+              - 2125
+              - 2424
+              - 2723
+              - 3022
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 208
+              - 507
+              - 806
+              - 1105
+              - 1404
+              - 1703
+              - 2002
+              - 2301
+              - 2600
+              - 2899
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 85
+              - 384
+              - 683
+              - 982
+              - 1281
+              - 1580
+              - 1879
+              - 2178
+              - 2477
+              - 2776
+              - 3075
+          - - - 38
+              - 279
+              - 521
+              - 762
+              - 1003
+              - 1245
+              - 1486
+              - 1727
+              - 1969
+              - 2210
+              - 2451
+              - 2693
+              - 2934
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 233
+              - 474
+              - 716
+              - 957
+              - 1198
+              - 1440
+              - 1681
+              - 1922
+              - 2164
+              - 2405
+              - 2647
+              - 2888
+              - 3129
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 187
+              - 428
+              - 669
+              - 911
+              - 1152
+              - 1393
+              - 1635
+              - 1876
+              - 2118
+              - 2359
+              - 2600
+              - 2842
+              - 3083
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 140
+              - 382
+              - 623
+              - 864
+              - 1106
+              - 1347
+              - 1589
+              - 1830
+              - 2071
+              - 2313
+              - 2554
+              - 2795
+              - 3037
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 94
+              - 335
+              - 577
+              - 818
+              - 1060
+              - 1301
+              - 1542
+              - 1784
+              - 2025
+              - 2266
+              - 2508
+              - 2749
+              - 2990
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 48
+              - 289
+              - 531
+              - 772
+              - 1013
+              - 1255
+              - 1496
+              - 1737
+              - 1979
+              - 2220
+              - 2461
+              - 2703
+              - 2944
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 2
+              - 243
+              - 484
+              - 726
+              - 967
+              - 1208
+              - 1450
+              - 1691
+              - 1932
+              - 2174
+              - 2415
+              - 2657
+              - 2898
+              - 3139
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 197
+              - 438
+              - 679
+              - 921
+              - 1162
+              - 1403
+              - 1645
+              - 1886
+              - 2128
+              - 2369
+              - 2610
+              - 2852
+              - 3093
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 150
+              - 392
+              - 633
+              - 874
+              - 1116
+              - 1357
+              - 1599
+              - 1840
+              - 2081
+              - 2323
+              - 2564
+              - 2805
+              - 3047
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 104
+              - 345
+              - 587
+              - 828
+              - 1070
+              - 1311
+              - 1552
+              - 1794
+              - 2035
+              - 2276
+              - 2518
+              - 2759
+              - 3000
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 58
+              - 299
+              - 541
+              - 782
+              - 1023
+              - 1265
+              - 1506
+              - 1747
+              - 1989
+              - 2230
+              - 2471
+              - 2713
+              - 2954
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 12
+              - 253
+              - 494
+              - 736
+              - 977
+              - 1218
+              - 1460
+              - 1701
+              - 1942
+              - 2184
+              - 2425
+              - 2666
+              - 2908
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 207
+              - 448
+              - 689
+              - 931
+              - 1172
+              - 1413
+              - 1655
+              - 1896
+              - 2138
+              - 2379
+              - 2620
+              - 2862
+              - 3103
+          - - - 3
+              - 172
+              - 341
+              - 511
+              - 680
+              - 849
+              - 1019
+              - 1188
+              - 1357
+              - 1526
+              - 1696
+              - 1865
+              - 2034
+              - 2204
+              - 2373
+              - 2542
+              - 2711
+              - 2881
+              - 3050
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 53
+              - 222
+              - 391
+              - 560
+              - 730
+              - 899
+              - 1068
+              - 1238
+              - 1407
+              - 1576
+              - 1745
+              - 1915
+              - 2084
+              - 2253
+              - 2423
+              - 2592
+              - 2761
+              - 2930
+              - 3100
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 102
+              - 272
+              - 441
+              - 610
+              - 779
+              - 949
+              - 1118
+              - 1287
+              - 1457
+              - 1626
+              - 1795
+              - 1964
+              - 2134
+              - 2303
+              - 2472
+              - 2642
+              - 2811
+              - 2980
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 152
+              - 321
+              - 491
+              - 660
+              - 829
+              - 998
+              - 1168
+              - 1337
+              - 1506
+              - 1676
+              - 1845
+              - 2014
+              - 2183
+              - 2353
+              - 2522
+              - 2691
+              - 2861
+              - 3030
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 32
+              - 202
+              - 371
+              - 540
+              - 710
+              - 879
+              - 1048
+              - 1217
+              - 1387
+              - 1556
+              - 1725
+              - 1895
+              - 2064
+              - 2233
+              - 2402
+              - 2572
+              - 2741
+              - 2910
+              - 3080
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 82
+              - 251
+              - 421
+              - 590
+              - 759
+              - 929
+              - 1098
+              - 1267
+              - 1436
+              - 1606
+              - 1775
+              - 1944
+              - 2114
+              - 2283
+              - 2452
+              - 2621
+              - 2791
+              - 2960
+              - 3129
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 132
+              - 301
+              - 470
+              - 640
+              - 809
+              - 978
+              - 1148
+              - 1317
+              - 1486
+              - 1655
+              - 1825
+              - 1994
+              - 2163
+              - 2333
+              - 2502
+              - 2671
+              - 2840
+              - 3010
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 12
+              - 182
+              - 351
+              - 520
+              - 689
+              - 859
+              - 1028
+              - 1197
+              - 1367
+              - 1536
+              - 1705
+              - 1874
+              - 2044
+              - 2213
+              - 2382
+              - 2552
+              - 2721
+              - 2890
+              - 3059
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 62
+              - 231
+              - 401
+              - 570
+              - 739
+              - 908
+              - 1078
+              - 1247
+              - 1416
+              - 1586
+              - 1755
+              - 1924
+              - 2093
+              - 2263
+              - 2432
+              - 2601
+              - 2771
+              - 2940
+              - 3109
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 112
+              - 281
+              - 450
+              - 620
+              - 789
+              - 958
+              - 1127
+              - 1297
+              - 1466
+              - 1635
+              - 1805
+              - 1974
+              - 2143
+              - 2312
+              - 2482
+              - 2651
+              - 2820
+              - 2990
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 161
+              - 331
+              - 500
+              - 669
+              - 839
+              - 1008
+              - 1177
+              - 1346
+              - 1516
+              - 1685
+              - 1854
+              - 2024
+              - 2193
+              - 2362
+              - 2531
+              - 2701
+              - 2870
+              - 3039
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 42
+              - 211
+              - 380
+              - 550
+              - 719
+              - 888
+              - 1058
+              - 1227
+              - 1396
+              - 1565
+              - 1735
+              - 1904
+              - 2073
+              - 2243
+              - 2412
+              - 2581
+              - 2750
+              - 2920
+              - 3089
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 92
+              - 261
+              - 430
+              - 599
+              - 769
+              - 938
+              - 1107
+              - 1277
+              - 1446
+              - 1615
+              - 1784
+              - 1954
+              - 2123
+              - 2292
+              - 2462
+              - 2631
+              - 2800
+              - 2969
+              - 3139
+          - - - 63
+              - 351
+              - 639
+              - 927
+              - 1215
+              - 1503
+              - 1790
+              - 2078
+              - 2366
+              - 2654
+              - 2942
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 243
+              - 530
+              - 818
+              - 1106
+              - 1394
+              - 1682
+              - 1970
+              - 2258
+              - 2546
+              - 2833
+              - 3121
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 134
+              - 422
+              - 710
+              - 998
+              - 1285
+              - 1573
+              - 1861
+              - 2149
+              - 2437
+              - 2725
+              - 3013
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 25
+              - 313
+              - 601
+              - 889
+              - 1177
+              - 1465
+              - 1753
+              - 2040
+              - 2328
+              - 2616
+              - 2904
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 205
+              - 493
+              - 780
+              - 1068
+              - 1356
+              - 1644
+              - 1932
+              - 2220
+              - 2508
+              - 2796
+              - 3083
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 96
+              - 384
+              - 672
+              - 960
+              - 1248
+              - 1535
+              - 1823
+              - 2111
+              - 2399
+              - 2687
+              - 2975
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 275
+              - 563
+              - 851
+              - 1139
+              - 1427
+              - 1715
+              - 2003
+              - 2290
+              - 2578
+              - 2866
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 167
+              - 455
+              - 743
+              - 1030
+              - 1318
+              - 1606
+              - 1894
+              - 2182
+              - 2470
+              - 2758
+              - 3046
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 58
+              - 346
+              - 634
+              - 922
+              - 1210
+              - 1498
+              - 1785
+              - 2073
+              - 2361
+              - 2649
+              - 2937
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 237
+              - 525
+              - 813
+              - 1101
+              - 1389
+              - 1677
+              - 1965
+              - 2253
+              - 2540
+              - 2828
+              - 3116
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 129
+              - 417
+              - 705
+              - 993
+              - 1280
+              - 1568
+              - 1856
+              - 2144
+              - 2432
+              - 2720
+              - 3008
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 20
+              - 308
+              - 596
+              - 884
+              - 1172
+              - 1460
+              - 1748
+              - 2035
+              - 2323
+              - 2611
+              - 2899
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 200
+              - 487
+              - 775
+              - 1063
+              - 1351
+              - 1639
+              - 1927
+              - 2215
+              - 2503
+              - 2790
+              - 3078
+          - - - 36
+              - 270
+              - 503
+              - 737
+              - 971
+              - 1205
+              - 1438
+              - 1672
+              - 1906
+              - 2140
+              - 2373
+              - 2607
+              - 2841
+              - 3075
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 233
+              - 467
+              - 701
+              - 934
+              - 1168
+              - 1402
+              - 1636
+              - 1869
+              - 2103
+              - 2337
+              - 2571
+              - 2805
+              - 3038
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 197
+              - 430
+              - 664
+              - 898
+              - 1132
+              - 1366
+              - 1599
+              - 1833
+              - 2067
+              - 2301
+              - 2534
+              - 2768
+              - 3002
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 160
+              - 394
+              - 628
+              - 862
+              - 1095
+              - 1329
+              - 1563
+              - 1797
+              - 2030
+              - 2264
+              - 2498
+              - 2732
+              - 2965
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 124
+              - 358
+              - 591
+              - 825
+              - 1059
+              - 1293
+              - 1526
+              - 1760
+              - 1994
+              - 2228
+              - 2461
+              - 2695
+              - 2929
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 87
+              - 321
+              - 555
+              - 789
+              - 1022
+              - 1256
+              - 1490
+              - 1724
+              - 1958
+              - 2191
+              - 2425
+              - 2659
+              - 2893
+              - 3126
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 51
+              - 285
+              - 518
+              - 752
+              - 986
+              - 1220
+              - 1454
+              - 1687
+              - 1921
+              - 2155
+              - 2389
+              - 2622
+              - 2856
+              - 3090
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 14
+              - 248
+              - 482
+              - 716
+              - 950
+              - 1183
+              - 1417
+              - 1651
+              - 1885
+              - 2118
+              - 2352
+              - 2586
+              - 2820
+              - 3053
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 212
+              - 446
+              - 679
+              - 913
+              - 1147
+              - 1381
+              - 1614
+              - 1848
+              - 2082
+              - 2316
+              - 2549
+              - 2783
+              - 3017
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 175
+              - 409
+              - 643
+              - 877
+              - 1110
+              - 1344
+              - 1578
+              - 1812
+              - 2046
+              - 2279
+              - 2513
+              - 2747
+              - 2981
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 139
+              - 373
+              - 606
+              - 840
+              - 1074
+              - 1308
+              - 1542
+              - 1775
+              - 2009
+              - 2243
+              - 2477
+              - 2710
+              - 2944
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 103
+              - 336
+              - 570
+              - 804
+              - 1038
+              - 1271
+              - 1505
+              - 1739
+              - 1973
+              - 2206
+              - 2440
+              - 2674
+              - 2908
+              - 3141
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 66
+              - 300
+              - 534
+              - 767
+              - 1001
+              - 1235
+              - 1469
+              - 1702
+              - 1936
+              - 2170
+              - 2404
+              - 2638
+              - 2871
+              - 3105
+          - - - 3
+              - 169
+              - 335
+              - 501
+              - 667
+              - 833
+              - 999
+              - 1165
+              - 1331
+              - 1498
+              - 1664
+              - 1830
+              - 1996
+              - 2162
+              - 2328
+              - 2494
+              - 2660
+              - 2826
+              - 2992
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 57
+              - 223
+              - 389
+              - 555
+              - 721
+              - 887
+              - 1053
+              - 1219
+              - 1385
+              - 1551
+              - 1717
+              - 1883
+              - 2049
+              - 2215
+              - 2382
+              - 2548
+              - 2714
+              - 2880
+              - 3046
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 110
+              - 276
+              - 443
+              - 609
+              - 775
+              - 941
+              - 1107
+              - 1273
+              - 1439
+              - 1605
+              - 1771
+              - 1937
+              - 2103
+              - 2269
+              - 2435
+              - 2601
+              - 2767
+              - 2933
+              - 3100
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 164
+              - 330
+              - 496
+              - 662
+              - 828
+              - 994
+              - 1161
+              - 1327
+              - 1493
+              - 1659
+              - 1825
+              - 1991
+              - 2157
+              - 2323
+              - 2489
+              - 2655
+              - 2821
+              - 2987
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 52
+              - 218
+              - 384
+              - 550
+              - 716
+              - 882
+              - 1048
+              - 1214
+              - 1380
+              - 1546
+              - 1712
+              - 1878
+              - 2045
+              - 2211
+              - 2377
+              - 2543
+              - 2709
+              - 2875
+              - 3041
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 106
+              - 272
+              - 438
+              - 604
+              - 770
+              - 936
+              - 1102
+              - 1268
+              - 1434
+              - 1600
+              - 1766
+              - 1932
+              - 2098
+              - 2264
+              - 2430
+              - 2596
+              - 2763
+              - 2929
+              - 3095
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 159
+              - 325
+              - 491
+              - 657
+              - 824
+              - 990
+              - 1156
+              - 1322
+              - 1488
+              - 1654
+              - 1820
+              - 1986
+              - 2152
+              - 2318
+              - 2484
+              - 2650
+              - 2816
+              - 2982
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 47
+              - 213
+              - 379
+              - 545
+              - 711
+              - 877
+              - 1043
+              - 1209
+              - 1375
+              - 1541
+              - 1708
+              - 1874
+              - 2040
+              - 2206
+              - 2372
+              - 2538
+              - 2704
+              - 2870
+              - 3036
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 101
+              - 267
+              - 433
+              - 599
+              - 765
+              - 931
+              - 1097
+              - 1263
+              - 1429
+              - 1595
+              - 1761
+              - 1927
+              - 2093
+              - 2259
+              - 2426
+              - 2592
+              - 2758
+              - 2924
+              - 3090
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 154
+              - 320
+              - 487
+              - 653
+              - 819
+              - 985
+              - 1151
+              - 1317
+              - 1483
+              - 1649
+              - 1815
+              - 1981
+              - 2147
+              - 2313
+              - 2479
+              - 2645
+              - 2811
+              - 2977
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 42
+              - 208
+              - 374
+              - 540
+              - 706
+              - 872
+              - 1038
+              - 1205
+              - 1371
+              - 1537
+              - 1703
+              - 1869
+              - 2035
+              - 2201
+              - 2367
+              - 2533
+              - 2699
+              - 2865
+              - 3031
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 96
+              - 262
+              - 428
+              - 594
+              - 760
+              - 926
+              - 1092
+              - 1258
+              - 1424
+              - 1590
+              - 1756
+              - 1922
+              - 2089
+              - 2255
+              - 2421
+              - 2587
+              - 2753
+              - 2919
+              - 3085
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 150
+              - 316
+              - 482
+              - 648
+              - 814
+              - 980
+              - 1146
+              - 1312
+              - 1478
+              - 1644
+              - 1810
+              - 1976
+              - 2142
+              - 2308
+              - 2474
+              - 2640
+              - 2807
+              - 2973
+              - 3139
+          works:
+          - name: plate
+            kind: mill
+            rides: ''
+            corners:
+            - - -43.65
+              - 109.9
+              - 66.3
+            - - 16.35
+              - 109.9
+              - 66.3
+            - - 16.35
+              - 109.9
+              - 126.3
+            - - -43.65
+              - 109.9
+              - 126.3
+            tool: head_position
+            tip:
+            - -13.65
+            - 257.0
+            - 112.3
+      ports:
+      - name: gantry_position
+        direction: in
+        unit: mm
+      - name: slide_position
+        direction: in
+        unit: mm
+      - name: head_position
+        direction: in
+        unit: mm
+      channels:
+        gantry_position: small_cnc_with_grblhal_machine.gantry_position
+        slide_position: small_cnc_with_grblhal_machine.slide_position
+        head_position: small_cnc_with_grblhal_machine.head_position
+    - id: small_cnc_with_grblhal_says
+      kind: instrument
+      part: serial_monitor
+      label: small_cnc_with_grblhal_says
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: small_cnc_with_grblhal_controller.console
+    - id: small_cnc_with_grblhal_motion
+      kind: instrument
+      part: oscilloscope
+      label: small_cnc_with_grblhal_motion
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: small_cnc_with_grblhal_wiring.place_x
+        B: small_cnc_with_grblhal_wiring.place_y
+        C: small_cnc_with_grblhal_wiring.place_z
+        D: small_cnc_with_grblhal_wiring.spin
+    - id: small_cnc_with_grblhal_cables
+      kind: instrument
+      part: oscilloscope
+      label: small_cnc_with_grblhal_cables
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: small_cnc_with_grblhal_machine.motor_2_left
+        B: small_cnc_with_grblhal_machine.motor_4_left
+        C: small_cnc_with_grblhal_machine.spindle_left
+    view:
+      groups:
+      - id: small_cnc_with_grblhal_group
+        label: small_cnc_with_grblhal
+        path: small_cnc_with_grblhal
+        members:
+        - small_cnc_with_grblhal_run
+        - small_cnc_with_grblhal_controller
+        - small_cnc_with_grblhal_stop
+        - small_cnc_with_grblhal_plate
+        - small_cnc_with_grblhal_cutting
+        - small_cnc_with_grblhal_wiring
+        - small_cnc_with_grblhal_machine
+        - small_cnc_with_grblhal_machine_body
+        - small_cnc_with_grblhal_says
+        - small_cnc_with_grblhal_motion
+        - small_cnc_with_grblhal_cables

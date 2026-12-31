@@ -1,0 +1,6 @@
+* Battery pack: made by embeddyn Lab from its drawing
+VB1 B1_e 0 DC 48.1
+RB1 B1_e net_bus 0.104
+I_load 0 net_bus 0 external
+.option rshunt=1e12
+.end

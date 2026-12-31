@@ -1,0 +1,391 @@
+{
+  "description": "A gantry that tilts, its ring with tube and detector on a slip ring, and a table that goes up and in. The patient lies along x.",
+  "kind": "mechanism",
+  "name": "CT mechanics",
+  "values": [
+    {
+      "name": "bore",
+      "value": 780,
+      "unit": "mm"
+    },
+    {
+      "name": "source",
+      "value": 600,
+      "unit": "mm"
+    },
+    {
+      "name": "modules",
+      "value": 24,
+      "unit": ""
+    },
+    {
+      "name": "tube_mass",
+      "value": 80,
+      "unit": "kg"
+    },
+    {
+      "name": "patient",
+      "value": 90,
+      "unit": "kg"
+    },
+    {
+      "name": "centre",
+      "value": 1050,
+      "unit": "mm"
+    }
+  ],
+  "floor": true,
+  "links": [
+    {
+      "name": "stand",
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            500,
+            120,
+            2000
+          ],
+          "at": [
+            0,
+            60,
+            0
+          ],
+          "mass": 600,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "box",
+          "size": [
+            240,
+            "centre - 60",
+            200
+          ],
+          "at": [
+            0,
+            "centre/2 + 30",
+            -900
+          ],
+          "mass": 100,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            240,
+            "centre - 60",
+            200
+          ],
+          "at": [
+            0,
+            "centre/2 + 30",
+            900
+          ],
+          "mass": 100,
+          "color": "#e8eaee"
+        }
+      ]
+    },
+    {
+      "name": "tilt",
+      "touches": "nothing",
+      "parent": "stand",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        "centre",
+        0
+      ],
+      "low": -30,
+      "high": 30,
+      "drive": "position",
+      "strength": 6000,
+      "damp": 9000,
+      "load": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            200,
+            120,
+            1500
+          ],
+          "at": [
+            0,
+            -760,
+            0
+          ],
+          "mass": 150,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "box",
+          "size": [
+            200,
+            120,
+            1500
+          ],
+          "at": [
+            0,
+            760,
+            0
+          ],
+          "mass": 150,
+          "color": "#3a4049"
+        }
+      ]
+    },
+    {
+      "name": "ring",
+      "touches": "nothing",
+      "parent": "tilt",
+      "joint": "hinge",
+      "axis": "x",
+      "drive": "speed",
+      "strength": 900,
+      "damp": 700,
+      "damping": 0.6,
+      "friction": 6,
+      "speed": true,
+      "load": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            260,
+            260,
+            340
+          ],
+          "at": [
+            0,
+            "source",
+            0
+          ],
+          "mass": "tube_mass",
+          "color": "#2f6fdf"
+        },
+        {
+          "shape": "box",
+          "size": [
+            200,
+            200,
+            300
+          ],
+          "at": [
+            0,
+            0,
+            "source + 60"
+          ],
+          "mass": 60,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "box",
+          "size": [
+            200,
+            200,
+            300
+          ],
+          "at": [
+            0,
+            0,
+            "-source - 60"
+          ],
+          "mass": 60,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "box",
+          "size": [
+            60,
+            60,
+            60
+          ],
+          "at": [
+            0,
+            "-source - 60",
+            0
+          ],
+          "mass": "tube_mass - 60",
+          "color": "#3a4049"
+        }
+      ]
+    },
+    {
+      "name": "module",
+      "touches": "nothing",
+      "parent": "ring",
+      "count": "modules",
+      "at": [
+        0,
+        "-(source + 20)*cos((i - (n+1)/2)/n*pi/2.6)",
+        "(source + 20)*sin((i - (n+1)/2)/n*pi/2.6)"
+      ],
+      "turn": [
+        "-(i - (n+1)/2)/n*180/2.6",
+        0,
+        0
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            160,
+            60,
+            28
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 2.5,
+          "color": "#e08a2a"
+        }
+      ]
+    },
+    {
+      "name": "shell",
+      "touches": "nothing",
+      "parent": "tilt",
+      "count": 20,
+      "at": [
+        0,
+        "(bore/2 + 30)*cos(2*pi*i/n)",
+        "(bore/2 + 30)*sin(2*pi*i/n)"
+      ],
+      "turn": [
+        "360*i/n",
+        0,
+        0
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            300,
+            20,
+            "(bore + 60)*pi/n"
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 2,
+          "color": "#e8eaee"
+        }
+      ]
+    },
+    {
+      "name": "lift",
+      "touches": "nothing",
+      "joint": "slide",
+      "axis": "y",
+      "at": [
+        -1500,
+        500,
+        0
+      ],
+      "low": 0,
+      "high": 450,
+      "drive": "position",
+      "strength": 9000,
+      "load": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            900,
+            160,
+            420
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 120,
+          "color": "#3a4049"
+        }
+      ]
+    },
+    {
+      "name": "table",
+      "touches": "nothing",
+      "parent": "lift",
+      "joint": "slide",
+      "axis": "x",
+      "at": [
+        0,
+        130,
+        0
+      ],
+      "low": 0,
+      "high": 1700,
+      "drive": "position",
+      "strength": 1500,
+      "friction": 20,
+      "load": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            2200,
+            50,
+            420
+          ],
+          "at": [
+            -200,
+            0,
+            0
+          ],
+          "mass": 45,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            1500,
+            180,
+            340
+          ],
+          "at": [
+            -100,
+            115,
+            0
+          ],
+          "mass": "patient",
+          "color": "#d9b08c"
+        },
+        {
+          "shape": "ball",
+          "size": [
+            190,
+            190,
+            190
+          ],
+          "at": [
+            760,
+            120,
+            0
+          ],
+          "mass": 0,
+          "color": "#d9b08c"
+        }
+      ]
+    }
+  ],
+  "ties": [],
+  "test": {
+    "inputs": {
+      "ring_speed_target": 360,
+      "lift_target": 300,
+      "table_target": 800
+    },
+    "duration": 6
+  },
+  "id": "ct_scanner_twin_gantry"
+}

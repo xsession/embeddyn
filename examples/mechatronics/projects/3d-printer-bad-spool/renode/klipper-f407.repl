@@ -1,0 +1,26 @@
+// STM32F407 as the controller of a printer: its thermistors, the drivers that count step pulses, and Klipper's host program.
+using "platforms/cpus/st/stm32f4.repl"
+
+cpu:
+    cpuType: "cortex-m4f"
+nvic:
+    systickFrequency: 168000000
+flash:
+    size: 0x100000
+sram:
+    size: 0x30000
+
+dwt: Miscellaneous.DWT @ sysbus 0xE0001000
+    frequency: 168000000
+
+adc: Miscellaneous.SampledAdc @ sysbus 0x40012000
+
+// inputs: 2n STEP, 2n+1 DIR of driver n (A, B, Z, extruder), 16 /ENABLE
+steps: Miscellaneous.StepCounter @ sysbus 0x5F100000
+
+gpioPortD:
+    [0-7] -> steps@[0-7]
+    8 -> steps@16
+
+klippy: Miscellaneous.KlipperHost @ sysbus 0x5F300000
+    uart: usart2

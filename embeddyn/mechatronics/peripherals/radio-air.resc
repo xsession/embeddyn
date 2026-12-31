@@ -1,0 +1,19 @@
+# A radio network in one Renode: include this once, then one of radio-esp32.resc, radio-esp8266.resc and radio-nrf52840.resc for each board.
+#
+#   include $ORIGIN/.../radio-air.resc
+#   $board="kitchen"; $image=$ORIGIN/firmware/kitchen.bin; $symbols=$ORIGIN/firmware/kitchen.elf; $id="01"
+#   include $ORIGIN/.../radio-esp32.resc
+#   air Place "kitchen" 0 0
+# At the end: mach set "kitchen"
+#
+# $id: the last byte of the board's address, two hex digits. The machine is called like the board.
+include $ORIGIN/RadioAir.cs
+EnsureTypeIsLoaded "Antmicro.Renode.Peripherals.Wireless.RadioAir"
+include $ORIGIN/EspAnalog.cs
+include $ORIGIN/EspWifi.cs
+include $ORIGIN/Esp32Bluetooth.cs
+emulation CreateRadioAir "air"
+# How far the machines may drift apart. An answer in a Bluetooth connection comes 150 us after a packet, so 50 us where an nRF52840 has
+# connections. Networks that only advertise and listen: $quantum="0.0001" before this line. With 0.0005 an nRF52840's controller stops.
+$quantum?="0.00005"
+emulation SetGlobalQuantum $quantum

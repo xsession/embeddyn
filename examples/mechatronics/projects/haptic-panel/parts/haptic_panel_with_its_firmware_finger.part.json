@@ -1,0 +1,58 @@
+{
+  "description": "It goes down on the panel and up again, slowly, or is held by hand: turn auto off and use press.",
+  "kind": "environment",
+  "name": "The finger",
+  "values": [
+    {
+      "name": "every",
+      "value": 4,
+      "unit": "s"
+    },
+    {
+      "name": "supply",
+      "value": 300,
+      "unit": "V"
+    }
+  ],
+  "inputs": [
+    {
+      "name": "press",
+      "unit": ""
+    },
+    {
+      "name": "auto",
+      "unit": ""
+    },
+    {
+      "name": "side",
+      "unit": "mm"
+    }
+  ],
+  "signals": [
+    {
+      "name": "height",
+      "shape": "formula",
+      "formula": "8 - 11*(0.5 - 0.5*cos(6.2832*t/every) if auto > 0.5 else press)",
+      "unit": "mm"
+    },
+    {
+      "name": "across",
+      "shape": "formula",
+      "formula": "side",
+      "unit": "mm"
+    },
+    {
+      "name": "volts",
+      "shape": "formula",
+      "formula": "supply",
+      "unit": "V"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "auto": 1
+    },
+    "duration": 1
+  },
+  "id": "haptic_panel_with_its_firmware_finger"
+}

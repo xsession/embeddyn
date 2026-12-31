@@ -1,0 +1,141 @@
+{
+  "description": "What lies between the controller and the machine: where the motors want the axes, and what the end switches say. The turning axes have no switches: they stand at 0 when it is switched on.",
+  "kind": "environment",
+  "name": "5-axis mill: switches and drives",
+  "values": [
+    {
+      "name": "fastest",
+      "value": 24000,
+      "unit": "rpm"
+    }
+  ],
+  "inputs": [
+    {
+      "name": "carriage",
+      "unit": "mm"
+    },
+    {
+      "name": "gantry",
+      "unit": "mm"
+    },
+    {
+      "name": "ram",
+      "unit": "mm"
+    },
+    {
+      "name": "x",
+      "unit": "mm"
+    },
+    {
+      "name": "y",
+      "unit": "mm"
+    },
+    {
+      "name": "z",
+      "unit": "mm"
+    },
+    {
+      "name": "a",
+      "unit": "deg"
+    },
+    {
+      "name": "c",
+      "unit": "deg"
+    },
+    {
+      "name": "duty",
+      "unit": ""
+    },
+    {
+      "name": "stopped",
+      "unit": ""
+    }
+  ],
+  "signals": [
+    {
+      "name": "carriage_target",
+      "shape": "formula",
+      "formula": "40.0 + x",
+      "unit": "mm"
+    },
+    {
+      "name": "gantry_target",
+      "shape": "formula",
+      "formula": "-40.0 - y",
+      "unit": "mm"
+    },
+    {
+      "name": "ram_target",
+      "shape": "formula",
+      "formula": "-40.0 + z",
+      "unit": "mm"
+    },
+    {
+      "name": "tilt_target",
+      "shape": "formula",
+      "formula": "a",
+      "unit": "deg"
+    },
+    {
+      "name": "table_target",
+      "shape": "formula",
+      "formula": "c",
+      "unit": "deg"
+    },
+    {
+      "name": "place_x",
+      "shape": "formula",
+      "formula": "carriage",
+      "unit": "mm"
+    },
+    {
+      "name": "place_y",
+      "shape": "formula",
+      "formula": "-gantry",
+      "unit": "mm"
+    },
+    {
+      "name": "place_z",
+      "shape": "formula",
+      "formula": "ram",
+      "unit": "mm"
+    },
+    {
+      "name": "x_free",
+      "shape": "formula",
+      "formula": "0 if carriage < -3 else 1",
+      "unit": ""
+    },
+    {
+      "name": "y_free",
+      "shape": "formula",
+      "formula": "0 if gantry > 3 else 1",
+      "unit": ""
+    },
+    {
+      "name": "z_free",
+      "shape": "formula",
+      "formula": "0 if ram > 3 else 1",
+      "unit": ""
+    },
+    {
+      "name": "run_ok",
+      "shape": "formula",
+      "formula": "0 if stopped > 0.5 else 1",
+      "unit": ""
+    },
+    {
+      "name": "spin",
+      "shape": "formula",
+      "formula": "0 if stopped > 0.5 else fastest*duty",
+      "unit": "rpm"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "duty": 0.5
+    },
+    "duration": 1
+  },
+  "id": "part_5_axis_mill_with_grblhal_wiring"
+}

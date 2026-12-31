@@ -1,0 +1,6 @@
+# One board of serial-link.yaml: a bare STM32F405. The serial line to the other board is not here: the project adds it
+# (`serial` in the options, "LINK" in the Lab).
+mach create "f405"
+machine LoadPlatformDescription @platforms/cpus/st/stm32f405.repl
+$bin?=$ORIGIN/../firmware/serial-link-f405.elf
+sysbus LoadELF $bin

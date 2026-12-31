@@ -163,6 +163,7 @@ nav:
           - Fast signals and supplies: lab/board.md
           - Antenna designer: lab/antenna.md
           - Radar and arrays: lab/radar.md
+          - Radio networks: lab/radio.md
           - Optical discs: lab/disc.md
           - Floppies: lab/floppy.md
           - Logs: lab/logs.md

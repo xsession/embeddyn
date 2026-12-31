@@ -1,0 +1,199 @@
+# Two ESP32 and an ESP8266 with their unchanged firmware in one emulated air (network/radio.resc). See README.md.
+name: 'Wi-Fi and Bluetooth: 2 x ESP32, ESP8266'
+step_seconds: 0.01
+duration_seconds: 3600.0
+instances:
+  boards:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: hub
+      port: auto
+      script: network/radio.resc
+      inline_bindings:
+      - signal: distance.value
+        object: sysbus
+        property: sysbus
+        address: 1593835552
+        width: 4
+        direction: input
+        scale: 1000.0
+        label: 'ESP32 station: place'
+      - signal: loss.value
+        object: sysbus
+        property: sysbus
+        address: 1593836032
+        width: 4
+        direction: input
+        scale: 10.0
+        label: Packets lost
+      uarts:
+      - name: hub
+        peripheral: sysbus.uart0
+        signal: hub.console
+      - name: station
+        peripheral: sysbus.far1
+        signal: station.console
+      - name: esp8266
+        peripheral: sysbus.far2
+        signal: esp8266.console
+      - name: radio_map
+        peripheral: sysbus.airport
+        signal: air.lines
+signals:
+  hub.console:
+    domain: firmware
+    kind: event
+  station.console:
+    domain: firmware
+    kind: event
+  esp8266.console:
+    domain: firmware
+    kind: event
+  air.lines:
+    domain: firmware
+    kind: event
+  distance.value:
+    domain: environment
+    unit: m
+    initial: 5.0
+  loss.value:
+    domain: environment
+    unit: '%'
+    initial: 0.0
+metadata:
+  description: An ESP32 opens a WPA2 network and a Bluetooth service; another ESP32 and an ESP8266 join and send readings. Unchanged
+    Arduino and SDK firmware on emulated radios; move a board away until it loses the hub.
+  gui:
+    layout:
+      boards:
+      - 560.0
+      - 100.0
+      distance:
+      - 20.0
+      - 60.0
+      loss:
+      - 20.0
+      - 260.0
+      map:
+      - 20.0
+      - 470.0
+      hub_console:
+      - 900.0
+      - 40.0
+      station_console:
+      - 900.0
+      - 330.0
+      esp8266_console:
+      - 900.0
+      - 620.0
+    nodes:
+    - id: map
+      kind: instrument
+      part: topology_view
+      label: Who hears whom
+      icon: net
+      settings:
+        view: air
+        label: dbm
+        card:
+          w: 750
+          h: 560
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      channels:
+        A: air.lines
+    - id: hub_console
+      kind: instrument
+      part: serial_monitor
+      label: Hub (ESP32, access point)
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 750
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: hub.console
+    - id: station_console
+      kind: instrument
+      part: serial_monitor
+      label: Station (ESP32, Wi-Fi and Bluetooth)
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 750
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: station.console
+    - id: esp8266_console
+      kind: instrument
+      part: serial_monitor
+      label: Station (ESP8266, Wi-Fi)
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 750
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: esp8266.console
+    - id: distance
+      kind: source
+      part: slider
+      label: 'Station (ESP32): distance from the hub'
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 1.0
+        maximum: 500.0
+        value: 5.0
+        unit: m
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: distance.value
+    - id: loss
+      kind: source
+      part: slider
+      label: Packets lost by disturbance
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 0.0
+        maximum: 100.0
+        value: 0.0
+        unit: '%'
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: loss.value

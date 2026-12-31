@@ -1,0 +1,1490 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Robot cat
+step_seconds: 0.001
+duration_seconds: 3600.0
+instances:
+  robot_cat_gait:
+    domain: environment
+    model: parts/robot_cat_gait_part_c249b15668.py:Part_robot_cat_gait
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        go: robot_cat_go.value
+        turn: robot_cat_turn.value
+        heading: robot_cat_body.body_yaw
+        roll: robot_cat_body.body_roll
+      outputs:
+        side_1: robot_cat_gait.side_1
+        side_2: robot_cat_gait.side_2
+        side_3: robot_cat_gait.side_3
+        side_4: robot_cat_gait.side_4
+        hip_1: robot_cat_gait.hip_1
+        hip_2: robot_cat_gait.hip_2
+        hip_3: robot_cat_gait.hip_3
+        hip_4: robot_cat_gait.hip_4
+        knee_1: robot_cat_gait.knee_1
+        knee_2: robot_cat_gait.knee_2
+        knee_3: robot_cat_gait.knee_3
+        knee_4: robot_cat_gait.knee_4
+        head: robot_cat_gait.head
+      made: robot_cat_gait
+      values:
+        steps: 3.5
+  robot_cat_body:
+    domain: mechanical
+    model: parts/robot_cat_body_part.py:Mechanism_robot_cat_body
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        body_mass: 3.5
+      inputs:
+        side_1_target: robot_cat_gait.side_1
+        side_2_target: robot_cat_gait.side_2
+        side_3_target: robot_cat_gait.side_3
+        side_4_target: robot_cat_gait.side_4
+        hip_1_target: robot_cat_gait.hip_1
+        hip_2_target: robot_cat_gait.hip_2
+        hip_3_target: robot_cat_gait.hip_3
+        hip_4_target: robot_cat_gait.hip_4
+        knee_1_target: robot_cat_gait.knee_1
+        knee_2_target: robot_cat_gait.knee_2
+        knee_3_target: robot_cat_gait.knee_3
+        knee_4_target: robot_cat_gait.knee_4
+        head_target: robot_cat_gait.head
+      outputs:
+        body_x: robot_cat_body.body_x
+        body_y: robot_cat_body.body_y
+        body_z: robot_cat_body.body_z
+        body_yaw: robot_cat_body.body_yaw
+        body_pitch: robot_cat_body.body_pitch
+        body_roll: robot_cat_body.body_roll
+        body_x_speed: robot_cat_body.body_x_speed
+        body_y_speed: robot_cat_body.body_y_speed
+        body_z_speed: robot_cat_body.body_z_speed
+        body_yaw_speed: robot_cat_body.body_yaw_speed
+        body_pitch_speed: robot_cat_body.body_pitch_speed
+        body_roll_speed: robot_cat_body.body_roll_speed
+        head_angle: robot_cat_body.head_angle
+        head_load: robot_cat_body.head_load
+        side_1_angle: robot_cat_body.side_1_angle
+        side_1_load: robot_cat_body.side_1_load
+        side_2_angle: robot_cat_body.side_2_angle
+        side_2_load: robot_cat_body.side_2_load
+        side_3_angle: robot_cat_body.side_3_angle
+        side_3_load: robot_cat_body.side_3_load
+        side_4_angle: robot_cat_body.side_4_angle
+        side_4_load: robot_cat_body.side_4_load
+        tail_1_angle: robot_cat_body.tail_1_angle
+        hip_1_angle: robot_cat_body.hip_1_angle
+        hip_1_load: robot_cat_body.hip_1_load
+        hip_2_angle: robot_cat_body.hip_2_angle
+        hip_2_load: robot_cat_body.hip_2_load
+        hip_3_angle: robot_cat_body.hip_3_angle
+        hip_3_load: robot_cat_body.hip_3_load
+        hip_4_angle: robot_cat_body.hip_4_angle
+        hip_4_load: robot_cat_body.hip_4_load
+        tail_2_angle: robot_cat_body.tail_2_angle
+        knee_1_angle: robot_cat_body.knee_1_angle
+        knee_1_load: robot_cat_body.knee_1_load
+        knee_1_touch: robot_cat_body.knee_1_touch
+        knee_2_angle: robot_cat_body.knee_2_angle
+        knee_2_load: robot_cat_body.knee_2_load
+        knee_2_touch: robot_cat_body.knee_2_touch
+        knee_3_angle: robot_cat_body.knee_3_angle
+        knee_3_load: robot_cat_body.knee_3_load
+        knee_3_touch: robot_cat_body.knee_3_touch
+        knee_4_angle: robot_cat_body.knee_4_angle
+        knee_4_load: robot_cat_body.knee_4_load
+        knee_4_touch: robot_cat_body.knee_4_touch
+        tail_3_angle: robot_cat_body.tail_3_angle
+        tail_4_angle: robot_cat_body.tail_4_angle
+        tail_5_angle: robot_cat_body.tail_5_angle
+        power: robot_cat_body.power
+      made: robot_cat_body
+  robot_cat_power_draw:
+    domain: environment
+    model: parts/robot_cat_power_draw_part_03093af7f8.py:Part_robot_cat_power_draw
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        mechanical: robot_cat_body.power
+      outputs:
+        current: robot_cat_power_draw.current
+        loss: robot_cat_power_draw.loss
+      made: robot_cat_power_draw
+      values:
+        voltage: 11.100000000000001
+  robot_cat_power_sink:
+    domain: environment
+    model: parts/robot_cat_power_sink_part.py:Part_robot_cat_power_sink
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        taken: robot_cat_power_draw.current
+      outputs:
+        load: robot_cat_power_sink.load
+      made: robot_cat_power_sink
+  robot_cat_power_battery:
+    domain: electrical
+    model: parts/robot_cat_power_battery_part_5a25a39119.cir
+    options:
+      backend: ngspice-shared
+      inline_bindings:
+      - signal: robot_cat_power_battery.bus
+        direction: output
+        vector: V(net_bus)
+        mode: mean
+      - signal: robot_cat_power_battery.load
+        direction: input
+        current_source: I_load
+      made: robot_cat_power_battery
+      values:
+        cells: 3.0
+signals:
+  robot_cat_go.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  robot_cat_turn.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  robot_cat_gait.side_1:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  robot_cat_gait.side_2:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  robot_cat_gait.side_3:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  robot_cat_gait.side_4:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  robot_cat_gait.hip_1:
+    domain: environment
+    unit: deg
+    initial: 24.0
+  robot_cat_gait.hip_2:
+    domain: environment
+    unit: deg
+    initial: 24.0
+  robot_cat_gait.hip_3:
+    domain: environment
+    unit: deg
+    initial: 24.0
+  robot_cat_gait.hip_4:
+    domain: environment
+    unit: deg
+    initial: 24.0
+  robot_cat_gait.knee_1:
+    domain: environment
+    unit: deg
+    initial: -60.0
+  robot_cat_gait.knee_2:
+    domain: environment
+    unit: deg
+    initial: -60.0
+  robot_cat_gait.knee_3:
+    domain: environment
+    unit: deg
+    initial: -60.0
+  robot_cat_gait.knee_4:
+    domain: environment
+    unit: deg
+    initial: -60.0
+  robot_cat_gait.head:
+    domain: environment
+    unit: deg
+    initial: 8.0
+  robot_cat_body.body_x:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  robot_cat_body.body_y:
+    domain: mechanical
+    unit: mm
+    initial: 204.4
+  robot_cat_body.body_z:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  robot_cat_body.body_yaw:
+    domain: mechanical
+    unit: deg
+    initial: -0.0
+  robot_cat_body.body_pitch:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.body_roll:
+    domain: mechanical
+    unit: deg
+    initial: -0.0
+  robot_cat_body.body_x_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  robot_cat_body.body_y_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  robot_cat_body.body_z_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  robot_cat_body.body_yaw_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  robot_cat_body.body_pitch_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  robot_cat_body.body_roll_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  robot_cat_body.head_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.head_load:
+    domain: mechanical
+    unit: N*m
+    initial: 2.0
+  robot_cat_body.side_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.side_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  robot_cat_body.side_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.side_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  robot_cat_body.side_3_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.side_3_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  robot_cat_body.side_4_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.side_4_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  robot_cat_body.tail_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.hip_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.hip_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 9.0
+  robot_cat_body.hip_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.hip_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 9.0
+  robot_cat_body.hip_3_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.hip_3_load:
+    domain: mechanical
+    unit: N*m
+    initial: 9.0
+  robot_cat_body.hip_4_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.hip_4_load:
+    domain: mechanical
+    unit: N*m
+    initial: 9.0
+  robot_cat_body.tail_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.knee_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.knee_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: -9.0
+  robot_cat_body.knee_1_touch:
+    domain: mechanical
+    unit: N
+    initial: 77.736298045
+  robot_cat_body.knee_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.knee_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: -9.0
+  robot_cat_body.knee_2_touch:
+    domain: mechanical
+    unit: N
+    initial: 77.736298045
+  robot_cat_body.knee_3_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.knee_3_load:
+    domain: mechanical
+    unit: N*m
+    initial: -9.0
+  robot_cat_body.knee_3_touch:
+    domain: mechanical
+    unit: N
+    initial: 19.404600829
+  robot_cat_body.knee_4_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.knee_4_load:
+    domain: mechanical
+    unit: N*m
+    initial: -9.0
+  robot_cat_body.knee_4_touch:
+    domain: mechanical
+    unit: N
+    initial: 19.404600829
+  robot_cat_body.tail_3_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.tail_4_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.tail_5_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_cat_body.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  robot_cat_power_draw.current:
+    domain: environment
+    unit: A
+    initial: 3.603603604
+  robot_cat_power_draw.loss:
+    domain: environment
+    unit: W
+    initial: 5.0
+  robot_cat_power_sink.load:
+    domain: environment
+    unit: A
+    initial: -3.603603604
+  robot_cat_power_battery.bus:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  robot_cat_power_battery.load:
+    domain: environment
+    unit: A
+    initial: 0.0
+couplings:
+- source: robot_cat_power_sink.load
+  target: robot_cat_power_battery.load
+metadata:
+  description: A cat robot with 13 driven joints that trots at the push of a slider and holds the heading it is
+    given.
+  gui:
+    layout:
+      robot_cat_gait:
+      - 330.0
+      - 0.0
+      robot_cat_body:
+      - 660.0
+      - 0.0
+      robot_cat_power_draw:
+      - 0.0
+      - 1140.0
+      robot_cat_power_sink:
+      - 330.0
+      - 1140.0
+      robot_cat_power_battery:
+      - 660.0
+      - 1140.0
+      robot_cat_go:
+      - 0.0
+      - 0.0
+      robot_cat_turn:
+      - 0.0
+      - 100.0
+      robot_cat_body_body:
+      - 1320.0
+      - 0.0
+      robot_cat_scope:
+      - 990.0
+      - 0.0
+    nodes:
+    - id: robot_cat_go
+      kind: source
+      part: slider
+      label: robot_cat_go
+      icon: slider
+      settings:
+        minimum: -0.5
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: robot_cat_go.value
+    - id: robot_cat_turn
+      kind: source
+      part: slider
+      label: robot_cat_turn
+      icon: slider
+      settings:
+        minimum: -1.0
+        maximum: 1.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: robot_cat_turn.value
+    - id: robot_cat_body_body
+      kind: scene
+      part: scene_model
+      label: robot_cat_body_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: body__1
+            shape: box
+            size:
+            - 340.0
+            - 90.0
+            - 80.0
+            at:
+            - 0.0
+            - 10.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: body_roll
+          - id: body__2
+            shape: box
+            size:
+            - 180.0
+            - 20.0
+            - 50.0
+            at:
+            - 0.0
+            - 62.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: body_roll
+          - id: head__1
+            shape: ball
+            size:
+            - 90.0
+            - 90.0
+            - 90.0
+            at:
+            - 215.0
+            - 75.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: head_angle
+          - id: head__2
+            shape: box
+            size:
+            - 40.0
+            - 25.0
+            - 40.0
+            at:
+            - 262.0
+            - 62.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: head_angle
+          - id: head__3
+            shape: box
+            size:
+            - 12.0
+            - 34.0
+            - 22.0
+            at:
+            - 210.0
+            - 128.0
+            - -26.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: head_angle
+          - id: head__4
+            shape: box
+            size:
+            - 12.0
+            - 34.0
+            - 22.0
+            at:
+            - 210.0
+            - 128.0
+            - 26.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: head_angle
+          - id: side_1__1
+            shape: ball
+            size:
+            - 46.0
+            - 46.0
+            - 46.0
+            at:
+            - 150.0
+            - 0.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: side_1_angle
+          - id: side_2__1
+            shape: ball
+            size:
+            - 46.0
+            - 46.0
+            - 46.0
+            at:
+            - 150.0
+            - 0.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: side_2_angle
+          - id: side_3__1
+            shape: ball
+            size:
+            - 46.0
+            - 46.0
+            - 46.0
+            at:
+            - -150.0
+            - 0.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: side_3_angle
+          - id: side_4__1
+            shape: ball
+            size:
+            - 46.0
+            - 46.0
+            - 46.0
+            at:
+            - -150.0
+            - 0.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: side_4_angle
+          - id: tail_1__1
+            shape: cylinder
+            size:
+            - 20.0
+            - 50.0
+            - 20.0
+            at:
+            - -195.0
+            - 40.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#e08a2a'
+            fixed: true
+            rides: tail_1_angle
+          - id: hip_1__1
+            shape: cylinder
+            size:
+            - 30.0
+            - 90.0
+            - 30.0
+            at:
+            - 150.0
+            - -55.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: hip_1_angle
+          - id: hip_2__1
+            shape: cylinder
+            size:
+            - 30.0
+            - 90.0
+            - 30.0
+            at:
+            - 150.0
+            - -55.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: hip_2_angle
+          - id: hip_3__1
+            shape: cylinder
+            size:
+            - 30.0
+            - 90.0
+            - 30.0
+            at:
+            - -150.0
+            - -55.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: hip_3_angle
+          - id: hip_4__1
+            shape: cylinder
+            size:
+            - 30.0
+            - 90.0
+            - 30.0
+            at:
+            - -150.0
+            - -55.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: hip_4_angle
+          - id: tail_2__1
+            shape: cylinder
+            size:
+            - 18.0
+            - 50.0
+            - 18.0
+            at:
+            - -245.0
+            - 40.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#e08a2a'
+            fixed: true
+            rides: tail_2_angle
+          - id: knee_1__1
+            shape: ball
+            size:
+            - 30.0
+            - 30.0
+            - 30.0
+            at:
+            - 150.0
+            - -110.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_1_angle
+          - id: knee_1__2
+            shape: cylinder
+            size:
+            - 20.0
+            - 95.0
+            - 20.0
+            at:
+            - 150.0
+            - -165.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_1_angle
+          - id: knee_1__3
+            shape: ball
+            size:
+            - 26.0
+            - 26.0
+            - 26.0
+            at:
+            - 150.0
+            - -220.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: knee_1_angle
+          - id: knee_2__1
+            shape: ball
+            size:
+            - 30.0
+            - 30.0
+            - 30.0
+            at:
+            - 150.0
+            - -110.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_2_angle
+          - id: knee_2__2
+            shape: cylinder
+            size:
+            - 20.0
+            - 95.0
+            - 20.0
+            at:
+            - 150.0
+            - -165.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_2_angle
+          - id: knee_2__3
+            shape: ball
+            size:
+            - 26.0
+            - 26.0
+            - 26.0
+            at:
+            - 150.0
+            - -220.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: knee_2_angle
+          - id: knee_3__1
+            shape: ball
+            size:
+            - 30.0
+            - 30.0
+            - 30.0
+            at:
+            - -150.0
+            - -110.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_3_angle
+          - id: knee_3__2
+            shape: cylinder
+            size:
+            - 20.0
+            - 95.0
+            - 20.0
+            at:
+            - -150.0
+            - -165.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_3_angle
+          - id: knee_3__3
+            shape: ball
+            size:
+            - 26.0
+            - 26.0
+            - 26.0
+            at:
+            - -150.0
+            - -220.0
+            - -65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: knee_3_angle
+          - id: knee_4__1
+            shape: ball
+            size:
+            - 30.0
+            - 30.0
+            - 30.0
+            at:
+            - -150.0
+            - -110.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_4_angle
+          - id: knee_4__2
+            shape: cylinder
+            size:
+            - 20.0
+            - 95.0
+            - 20.0
+            at:
+            - -150.0
+            - -165.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_4_angle
+          - id: knee_4__3
+            shape: ball
+            size:
+            - 26.0
+            - 26.0
+            - 26.0
+            at:
+            - -150.0
+            - -220.0
+            - 65.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: knee_4_angle
+          - id: tail_3__1
+            shape: cylinder
+            size:
+            - 16.0
+            - 50.0
+            - 16.0
+            at:
+            - -295.0
+            - 40.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#e08a2a'
+            fixed: true
+            rides: tail_3_angle
+          - id: tail_4__1
+            shape: cylinder
+            size:
+            - 14.0
+            - 50.0
+            - 14.0
+            at:
+            - -345.0
+            - 40.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#e08a2a'
+            fixed: true
+            rides: tail_4_angle
+          - id: tail_5__1
+            shape: cylinder
+            size:
+            - 12.0
+            - 50.0
+            - 12.0
+            at:
+            - -395.0
+            - 40.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#e08a2a'
+            fixed: true
+            rides: tail_5_angle
+          rules: []
+          joints:
+          - id: body_x
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_y
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_x
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_z
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_y
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_yaw
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_z
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_pitch
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_yaw
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_roll
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_pitch
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: head_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 170.0
+            - 40.0
+            - 0.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: side_1_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 150.0
+            - 0.0
+            - -65.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: side_2_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 150.0
+            - 0.0
+            - 65.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: side_3_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - -150.0
+            - 0.0
+            - -65.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: side_4_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - -150.0
+            - 0.0
+            - 65.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: tail_1_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -170.0
+            - 40.0
+            - 0.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: hip_1_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 150.0
+            - 0.0
+            - -65.0
+            rides: side_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: hip_2_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 150.0
+            - 0.0
+            - 65.0
+            rides: side_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: hip_3_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -150.0
+            - 0.0
+            - -65.0
+            rides: side_3_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: hip_4_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -150.0
+            - 0.0
+            - 65.0
+            rides: side_4_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: tail_2_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -220.0
+            - 40.0
+            - 0.0
+            rides: tail_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: knee_1_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 150.0
+            - -110.0
+            - -65.0
+            rides: hip_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: knee_2_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 150.0
+            - -110.0
+            - 65.0
+            rides: hip_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: knee_3_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -150.0
+            - -110.0
+            - -65.0
+            rides: hip_3_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: knee_4_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -150.0
+            - -110.0
+            - 65.0
+            rides: hip_4_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: tail_3_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -270.0
+            - 40.0
+            - 0.0
+            rides: tail_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: tail_4_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -320.0
+            - 40.0
+            - 0.0
+            rides: tail_3_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: tail_5_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -370.0
+            - 40.0
+            - 0.0
+            rides: tail_4_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+      ports:
+      - name: body_x
+        direction: in
+        unit: mm
+      - name: body_y
+        direction: in
+        unit: mm
+      - name: body_z
+        direction: in
+        unit: mm
+      - name: body_yaw
+        direction: in
+        unit: deg
+      - name: body_pitch
+        direction: in
+        unit: deg
+      - name: body_roll
+        direction: in
+        unit: deg
+      - name: head_angle
+        direction: in
+        unit: deg
+      - name: side_1_angle
+        direction: in
+        unit: deg
+      - name: side_2_angle
+        direction: in
+        unit: deg
+      - name: side_3_angle
+        direction: in
+        unit: deg
+      - name: side_4_angle
+        direction: in
+        unit: deg
+      - name: tail_1_angle
+        direction: in
+        unit: deg
+      - name: hip_1_angle
+        direction: in
+        unit: deg
+      - name: hip_2_angle
+        direction: in
+        unit: deg
+      - name: hip_3_angle
+        direction: in
+        unit: deg
+      - name: hip_4_angle
+        direction: in
+        unit: deg
+      - name: tail_2_angle
+        direction: in
+        unit: deg
+      - name: knee_1_angle
+        direction: in
+        unit: deg
+      - name: knee_2_angle
+        direction: in
+        unit: deg
+      - name: knee_3_angle
+        direction: in
+        unit: deg
+      - name: knee_4_angle
+        direction: in
+        unit: deg
+      - name: tail_3_angle
+        direction: in
+        unit: deg
+      - name: tail_4_angle
+        direction: in
+        unit: deg
+      - name: tail_5_angle
+        direction: in
+        unit: deg
+      channels:
+        body_x: robot_cat_body.body_x
+        body_y: robot_cat_body.body_y
+        body_z: robot_cat_body.body_z
+        body_yaw: robot_cat_body.body_yaw
+        body_pitch: robot_cat_body.body_pitch
+        body_roll: robot_cat_body.body_roll
+        head_angle: robot_cat_body.head_angle
+        side_1_angle: robot_cat_body.side_1_angle
+        side_2_angle: robot_cat_body.side_2_angle
+        side_3_angle: robot_cat_body.side_3_angle
+        side_4_angle: robot_cat_body.side_4_angle
+        tail_1_angle: robot_cat_body.tail_1_angle
+        hip_1_angle: robot_cat_body.hip_1_angle
+        hip_2_angle: robot_cat_body.hip_2_angle
+        hip_3_angle: robot_cat_body.hip_3_angle
+        hip_4_angle: robot_cat_body.hip_4_angle
+        tail_2_angle: robot_cat_body.tail_2_angle
+        knee_1_angle: robot_cat_body.knee_1_angle
+        knee_2_angle: robot_cat_body.knee_2_angle
+        knee_3_angle: robot_cat_body.knee_3_angle
+        knee_4_angle: robot_cat_body.knee_4_angle
+        tail_3_angle: robot_cat_body.tail_3_angle
+        tail_4_angle: robot_cat_body.tail_4_angle
+        tail_5_angle: robot_cat_body.tail_5_angle
+    - id: robot_cat_scope
+      kind: instrument
+      part: oscilloscope
+      label: robot_cat_scope
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: robot_cat_body.body_x
+        B: robot_cat_body.body_y
+        C: robot_cat_body.hip_1_angle
+        D: robot_cat_body.knee_1_touch
+    view:
+      groups:
+      - id: robot_cat_group
+        label: robot_cat
+        path: robot_cat
+        members:
+        - robot_cat_go
+        - robot_cat_turn
+        - robot_cat_gait
+        - robot_cat_body
+        - robot_cat_body_body
+        - robot_cat_scope
+      - id: robot_cat_power_group
+        label: power
+        path: robot_cat/power
+        members:
+        - robot_cat_power_draw
+        - robot_cat_power_sink
+        - robot_cat_power_battery

@@ -1,0 +1,46 @@
+{
+  "kind": "system",
+  "name": "Power unit with a load",
+  "description": "Battery and drive electronics. The slider is the mechanical power that the drives give.",
+  "step": 0.001,
+  "values": [],
+  "members": [
+    {
+      "name": "watts",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1500,
+        "value": 200
+      }
+    },
+    {
+      "name": "unit",
+      "part": "made_power_unit_with_a_load_unit"
+    },
+    {
+      "name": "scope",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "watts.value",
+      "b": "unit.power"
+    },
+    {
+      "a": "unit.bus",
+      "b": "scope.A"
+    },
+    {
+      "a": "unit.current",
+      "b": "scope.B"
+    },
+    {
+      "a": "unit.loss",
+      "b": "scope.C"
+    }
+  ],
+  "pins": [],
+  "id": "power_unit_with_a_load"
+}

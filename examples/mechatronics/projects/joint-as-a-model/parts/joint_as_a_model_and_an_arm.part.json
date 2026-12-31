@@ -1,0 +1,66 @@
+{
+  "kind": "system",
+  "name": "Joint as a model and an arm",
+  "description": "The same joint with the same pins, its controller as a formula: fast, for the joints whose program is not what you look at. Here it turns a small arm; the slider is the angle it is told to go to.",
+  "step": 0.001,
+  "values": [],
+  "members": [
+    {
+      "name": "angle",
+      "part": "slider",
+      "set": {
+        "minimum": -80,
+        "maximum": 80,
+        "value": 30
+      }
+    },
+    {
+      "name": "joint",
+      "part": "made_joint_as_a_model_and_an_arm_joint"
+    },
+    {
+      "name": "machine",
+      "part": "made_joint_as_a_model_and_an_arm_machine"
+    },
+    {
+      "name": "scope",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "angle.value",
+      "b": "joint.command"
+    },
+    {
+      "a": "machine.arm_angle",
+      "b": "joint.angle"
+    },
+    {
+      "a": "machine.arm_speed",
+      "b": "joint.speed"
+    },
+    {
+      "a": "joint.torque",
+      "b": "machine.arm_torque"
+    },
+    {
+      "a": "angle.value",
+      "b": "scope.A"
+    },
+    {
+      "a": "machine.arm_angle",
+      "b": "scope.B"
+    },
+    {
+      "a": "joint.current",
+      "b": "scope.C"
+    },
+    {
+      "a": "joint.temperature",
+      "b": "scope.D"
+    }
+  ],
+  "pins": [],
+  "id": "joint_as_a_model_and_an_arm"
+}

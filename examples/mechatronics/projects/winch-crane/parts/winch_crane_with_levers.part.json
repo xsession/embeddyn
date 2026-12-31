@@ -1,0 +1,72 @@
+{
+  "kind": "system",
+  "name": "Winch crane with levers",
+  "description": "Lower, lift and swing a load with two sliders while it runs: the 3-D view shows the force at every tooth, bearing and in the rope.",
+  "step": 0.002,
+  "values": [
+    {
+      "name": "load",
+      "value": 150,
+      "unit": "kg"
+    }
+  ],
+  "members": [
+    {
+      "name": "hoist",
+      "part": "slider",
+      "set": {
+        "minimum": -1500,
+        "maximum": 1500,
+        "value": 0
+      }
+    },
+    {
+      "name": "swing",
+      "part": "slider",
+      "set": {
+        "minimum": -150,
+        "maximum": 150,
+        "value": 0
+      }
+    },
+    {
+      "name": "machine",
+      "set": {
+        "load": "load"
+      },
+      "part": "made_winch_crane_with_levers_machine"
+    },
+    {
+      "name": "bears",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "hoist.value",
+      "b": "machine.motor_speed_target"
+    },
+    {
+      "a": "swing.value",
+      "b": "machine.slew_pinion_speed_target"
+    },
+    {
+      "a": "machine.hoist_force",
+      "b": "bears.A"
+    },
+    {
+      "a": "machine.first_force",
+      "b": "bears.B"
+    },
+    {
+      "a": "machine.ring_force",
+      "b": "bears.C"
+    },
+    {
+      "a": "machine.motor_load",
+      "b": "bears.D"
+    }
+  ],
+  "pins": [],
+  "id": "winch_crane_with_levers"
+}

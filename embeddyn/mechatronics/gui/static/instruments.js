@@ -8,6 +8,7 @@ import { spanName, spans } from './panelbuilder.js';
 import { cameraCard, capture, lidarCard, microphoneScopeCard } from './senses.js';
 import { beamCard, radarCard } from './radarview.js';
 import { microphoneCard, speakerCard } from './sound.js';
+import { topologyCard } from './topology.js';
 
 const grid = document.getElementById('instrument-grid');
 const empty = document.getElementById('instrument-empty');
@@ -318,6 +319,7 @@ function buildCard(node) {
   if (kind === 'lidar_view') return lidarCard(node, header);
   if (kind === 'radar_view') return radarCard(node, header);
   if (kind === 'beam_view') return beamCard(node, header);
+  if (kind === 'topology_view') return topologyCard(node, header);
   if (kind === 'microphone_view') return microphoneScopeCard(node, header);
   if (kind === 'speaker') return speakerCard(node, header, setting);
   if (kind === 'microphone') return microphoneCard(node, header);
@@ -504,7 +506,8 @@ function switchCard(node) {
 
 export function rebuild(force = false) {
   const nodes = scope.only((state.graph?.nodes || []).filter((n) => n.kind === 'instrument' || n.kind === 'source'), true);
-  const sig = JSON.stringify(nodes.map((n) => [n.id, n.label, n.part, n.ports.map((p) => [p.name, p.signal]), n.settings?.model?.window, n.settings?.model?.mode]));
+  const sig = JSON.stringify(nodes.map((n) => [n.id, n.label, n.part, n.ports.map((p) => [p.name, p.signal]), n.settings?.model?.window, n.settings?.model?.mode,
+    !!state.partsById?.[`devboard_${n.settings?.board}`]?.panel]));      // a project's own board comes after the project
   // after a step back the nodes are other objects: the cards must hold on to those
   if (!force && sig === signature && nodes.every((n) => !cards.has(n.id) || cards.get(n.id).node === n)) return redrawAll();
   signature = sig;

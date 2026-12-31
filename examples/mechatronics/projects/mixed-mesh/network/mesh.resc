@@ -1,0 +1,36 @@
+# Six boards with three kinds of radio in one air: two ESP32 (Wi-Fi and Bluetooth), two ESP8266 (Wi-Fi only) and two nRF52840 (Bluetooth
+# only). The last number of a name is the board's number in the mesh. Boards 2 and 3 have no radio in common, and nobody hears everybody.
+$air_scripts?=$ORIGIN/../../../../../embeddyn/mechatronics/peripherals
+$quantum?="0.0001"
+include $air_scripts/radio-air.resc
+
+$board="esp8266_2"; $image=$ORIGIN/../firmware/esp8266_node.bin; $id="02"
+include $air_scripts/radio-esp8266.resc
+$board="nrf52840_3"; $image=$ORIGIN/../firmware/nrf52840_node.elf; $id="03"
+include $air_scripts/radio-nrf52840.resc
+$board="esp32_4"; $image=$ORIGIN/../firmware/esp32_node.bin; $symbols=$ORIGIN/../firmware/esp32_node.elf; $id="04"
+include $air_scripts/radio-esp32.resc
+$board="nrf52840_5"; $image=$ORIGIN/../firmware/nrf52840_node.elf; $id="05"
+include $air_scripts/radio-nrf52840.resc
+$board="esp8266_6"; $image=$ORIGIN/../firmware/esp8266_node.bin; $id="06"
+include $air_scripts/radio-esp8266.resc
+$board="esp32_1"; $image=$ORIGIN/../firmware/esp32_node.bin; $symbols=$ORIGIN/../firmware/esp32_node.elf; $id="01"
+include $air_scripts/radio-esp32.resc
+
+# a floor of a house: metres
+air Exponent 3.3
+air Place "esp32_1" 0 0
+air Place "esp8266_2" 14 9
+air Place "nrf52840_3" 12 -9
+air Place "esp32_4" 26 0
+air Place "nrf52840_5" 40 9
+air Place "esp8266_6" 42 -9
+
+# The Lab connects the serial ports of one machine: far1 and far2 bring the consoles of two others there.
+mach set "esp32_1"
+machine LoadPlatformDescriptionFromString "airport: Wireless.AirPort @ sysbus 0x5F000000; far1: Wireless.FarConsole @ sysbus 0x5F010000; far2: Wireless.FarConsole @ sysbus 0x5F010100"
+air Port sysbus.airport
+sysbus.far1 Show air "esp8266_2"
+sysbus.far2 Show air "nrf52840_3"
+# the jumper to GND that makes an ESP32 print what it knows of the mesh
+sysbus.gpio OnGPIO 13 false

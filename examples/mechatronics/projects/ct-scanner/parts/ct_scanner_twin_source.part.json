@@ -1,0 +1,101 @@
+{
+  "description": "The tube, and beside it the one that stands for the measurements.",
+  "kind": "system",
+  "name": "X-ray source",
+  "values": [
+    {
+      "name": "worn",
+      "value": 0.6,
+      "unit": ""
+    },
+    {
+      "name": "anode",
+      "value": 350,
+      "unit": "J/K"
+    },
+    {
+      "name": "glow_area",
+      "value": 0.06,
+      "unit": "m^2"
+    },
+    {
+      "name": "bearing",
+      "value": 5,
+      "unit": "K/W"
+    }
+  ],
+  "members": [
+    {
+      "name": "model",
+      "set": {
+        "anode": "anode",
+        "glow_area": "glow_area",
+        "bearing": "bearing"
+      },
+      "part": "made_ct_scanner_twin_source_model"
+    },
+    {
+      "name": "real",
+      "set": {
+        "anode": "anode",
+        "glow_area": "glow_area",
+        "bearing": "bearing",
+        "emissivity": "0.8*worn"
+      },
+      "part": "made_ct_scanner_twin_source_real"
+    },
+    {
+      "name": "twin",
+      "part": "twin_monitor",
+      "set": {
+        "tolerance": 10,
+        "window": 2
+      }
+    }
+  ],
+  "wires": [
+    {
+      "a": "real.anode_temp",
+      "b": "twin.measured"
+    },
+    {
+      "a": "model.anode_temp",
+      "b": "twin.model"
+    }
+  ],
+  "pins": [
+    {
+      "name": "power",
+      "to": "model.anode_heat"
+    },
+    {
+      "name": "real_power",
+      "to": "real.anode_heat"
+    },
+    {
+      "name": "pump",
+      "to": "model.pump"
+    },
+    {
+      "name": "real_pump",
+      "to": "real.pump"
+    },
+    {
+      "name": "anode",
+      "to": "model.anode_temp"
+    },
+    {
+      "name": "match",
+      "to": "twin.match"
+    },
+    {
+      "name": "alarm",
+      "to": "twin.alarm"
+    },
+    {
+      "name": "drift",
+      "to": "twin.offset"
+    }
+  ],
+  "id": "ct_scanner_twin_source"
+}

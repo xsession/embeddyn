@@ -1,0 +1,1720 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Humanoid robot
+step_seconds: 0.001
+duration_seconds: 3600.0
+instances:
+  humanoid_robot_motion:
+    domain: environment
+    model: parts/humanoid_robot_motion_part.py:Part_humanoid_robot_motion
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        body_pitch: humanoid_robot_body.body_pitch
+        body_roll: humanoid_robot_body.body_roll
+        body_pitch_speed: humanoid_robot_body.body_pitch_speed
+        body_roll_speed: humanoid_robot_body.body_roll_speed
+      outputs:
+        hip_1: humanoid_robot_motion.hip_1
+        hip_2: humanoid_robot_motion.hip_2
+        knee_1: humanoid_robot_motion.knee_1
+        knee_2: humanoid_robot_motion.knee_2
+        ankle_1: humanoid_robot_motion.ankle_1
+        ankle_2: humanoid_robot_motion.ankle_2
+        sway_1: humanoid_robot_motion.sway_1
+        sway_2: humanoid_robot_motion.sway_2
+        foot_1: humanoid_robot_motion.foot_1
+        foot_2: humanoid_robot_motion.foot_2
+        waist: humanoid_robot_motion.waist
+        neck: humanoid_robot_motion.neck
+        shoulder_1: humanoid_robot_motion.shoulder_1
+        shoulder_2: humanoid_robot_motion.shoulder_2
+        spread_1: humanoid_robot_motion.spread_1
+        spread_2: humanoid_robot_motion.spread_2
+        elbow_1: humanoid_robot_motion.elbow_1
+        elbow_2: humanoid_robot_motion.elbow_2
+      made: humanoid_robot_motion
+  humanoid_robot_body:
+    domain: mechanical
+    model: parts/humanoid_robot_body_part.py:Mechanism_humanoid_robot_body
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        thigh: 400.0
+        shin: 400.0
+        arm: 280.0
+        body_mass: 45.0
+      inputs:
+        hip_1_target: humanoid_robot_motion.hip_1
+        hip_2_target: humanoid_robot_motion.hip_2
+        knee_1_target: humanoid_robot_motion.knee_1
+        knee_2_target: humanoid_robot_motion.knee_2
+        ankle_1_target: humanoid_robot_motion.ankle_1
+        ankle_2_target: humanoid_robot_motion.ankle_2
+        sway_1_target: humanoid_robot_motion.sway_1
+        sway_2_target: humanoid_robot_motion.sway_2
+        foot_1_target: humanoid_robot_motion.foot_1
+        foot_2_target: humanoid_robot_motion.foot_2
+        waist_target: humanoid_robot_motion.waist
+        neck_target: humanoid_robot_motion.neck
+        shoulder_1_target: humanoid_robot_motion.shoulder_1
+        shoulder_2_target: humanoid_robot_motion.shoulder_2
+        spread_1_target: humanoid_robot_motion.spread_1
+        spread_2_target: humanoid_robot_motion.spread_2
+        elbow_1_target: humanoid_robot_motion.elbow_1
+        elbow_2_target: humanoid_robot_motion.elbow_2
+      outputs:
+        body_x: humanoid_robot_body.body_x
+        body_y: humanoid_robot_body.body_y
+        body_z: humanoid_robot_body.body_z
+        body_yaw: humanoid_robot_body.body_yaw
+        body_pitch: humanoid_robot_body.body_pitch
+        body_roll: humanoid_robot_body.body_roll
+        body_x_speed: humanoid_robot_body.body_x_speed
+        body_y_speed: humanoid_robot_body.body_y_speed
+        body_z_speed: humanoid_robot_body.body_z_speed
+        body_yaw_speed: humanoid_robot_body.body_yaw_speed
+        body_pitch_speed: humanoid_robot_body.body_pitch_speed
+        body_roll_speed: humanoid_robot_body.body_roll_speed
+        waist_angle: humanoid_robot_body.waist_angle
+        waist_load: humanoid_robot_body.waist_load
+        sway_1_angle: humanoid_robot_body.sway_1_angle
+        sway_1_load: humanoid_robot_body.sway_1_load
+        sway_2_angle: humanoid_robot_body.sway_2_angle
+        sway_2_load: humanoid_robot_body.sway_2_load
+        neck_angle: humanoid_robot_body.neck_angle
+        neck_load: humanoid_robot_body.neck_load
+        shoulder_1_angle: humanoid_robot_body.shoulder_1_angle
+        shoulder_1_load: humanoid_robot_body.shoulder_1_load
+        shoulder_2_angle: humanoid_robot_body.shoulder_2_angle
+        shoulder_2_load: humanoid_robot_body.shoulder_2_load
+        hip_1_angle: humanoid_robot_body.hip_1_angle
+        hip_1_load: humanoid_robot_body.hip_1_load
+        hip_2_angle: humanoid_robot_body.hip_2_angle
+        hip_2_load: humanoid_robot_body.hip_2_load
+        spread_1_angle: humanoid_robot_body.spread_1_angle
+        spread_1_load: humanoid_robot_body.spread_1_load
+        spread_2_angle: humanoid_robot_body.spread_2_angle
+        spread_2_load: humanoid_robot_body.spread_2_load
+        knee_1_angle: humanoid_robot_body.knee_1_angle
+        knee_1_load: humanoid_robot_body.knee_1_load
+        knee_2_angle: humanoid_robot_body.knee_2_angle
+        knee_2_load: humanoid_robot_body.knee_2_load
+        elbow_1_angle: humanoid_robot_body.elbow_1_angle
+        elbow_1_load: humanoid_robot_body.elbow_1_load
+        elbow_2_angle: humanoid_robot_body.elbow_2_angle
+        elbow_2_load: humanoid_robot_body.elbow_2_load
+        ankle_1_angle: humanoid_robot_body.ankle_1_angle
+        ankle_1_load: humanoid_robot_body.ankle_1_load
+        ankle_2_angle: humanoid_robot_body.ankle_2_angle
+        ankle_2_load: humanoid_robot_body.ankle_2_load
+        foot_1_angle: humanoid_robot_body.foot_1_angle
+        foot_1_load: humanoid_robot_body.foot_1_load
+        foot_1_touch: humanoid_robot_body.foot_1_touch
+        foot_2_angle: humanoid_robot_body.foot_2_angle
+        foot_2_load: humanoid_robot_body.foot_2_load
+        foot_2_touch: humanoid_robot_body.foot_2_touch
+        power: humanoid_robot_body.power
+      made: humanoid_robot_body
+  humanoid_robot_power_draw:
+    domain: environment
+    model: parts/humanoid_robot_power_draw_part_f2b605a399.py:Part_humanoid_robot_power_draw
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        mechanical: humanoid_robot_body.power
+      outputs:
+        current: humanoid_robot_power_draw.current
+        loss: humanoid_robot_power_draw.loss
+      made: humanoid_robot_power_draw
+      values:
+        voltage: 48.1
+  humanoid_robot_power_sink:
+    domain: environment
+    model: parts/humanoid_robot_power_sink_part.py:Part_humanoid_robot_power_sink
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        taken: humanoid_robot_power_draw.current
+      outputs:
+        load: humanoid_robot_power_sink.load
+      made: humanoid_robot_power_sink
+  humanoid_robot_power_battery:
+    domain: electrical
+    model: parts/humanoid_robot_power_battery_part_6f033283e5.cir
+    options:
+      backend: ngspice-shared
+      inline_bindings:
+      - signal: humanoid_robot_power_battery.bus
+        direction: output
+        vector: V(net_bus)
+        mode: mean
+      - signal: humanoid_robot_power_battery.load
+        direction: input
+        current_source: I_load
+      made: humanoid_robot_power_battery
+      values:
+        cells: 13.0
+  humanoid_robot_heat:
+    domain: thermal
+    model: parts/humanoid_robot_heat_part.py:Part_humanoid_robot_heat
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        motor_heat: humanoid_robot_power_draw.loss
+      outputs:
+        motor_1_temp: humanoid_robot_heat.motor_1_temp
+        motor_1_hot: humanoid_robot_heat.motor_1_hot
+        motor_2_temp: humanoid_robot_heat.motor_2_temp
+        motor_2_hot: humanoid_robot_heat.motor_2_hot
+        motor_3_temp: humanoid_robot_heat.motor_3_temp
+        motor_3_hot: humanoid_robot_heat.motor_3_hot
+        motor_4_temp: humanoid_robot_heat.motor_4_temp
+        motor_4_hot: humanoid_robot_heat.motor_4_hot
+        motor_5_temp: humanoid_robot_heat.motor_5_temp
+        motor_5_hot: humanoid_robot_heat.motor_5_hot
+        motor_6_temp: humanoid_robot_heat.motor_6_temp
+        motor_6_hot: humanoid_robot_heat.motor_6_hot
+        motor_7_temp: humanoid_robot_heat.motor_7_temp
+        motor_7_hot: humanoid_robot_heat.motor_7_hot
+        motor_8_temp: humanoid_robot_heat.motor_8_temp
+        motor_8_hot: humanoid_robot_heat.motor_8_hot
+        motor_9_temp: humanoid_robot_heat.motor_9_temp
+        motor_9_hot: humanoid_robot_heat.motor_9_hot
+        motor_10_temp: humanoid_robot_heat.motor_10_temp
+        motor_10_hot: humanoid_robot_heat.motor_10_hot
+        motor_11_temp: humanoid_robot_heat.motor_11_temp
+        motor_11_hot: humanoid_robot_heat.motor_11_hot
+        motor_12_temp: humanoid_robot_heat.motor_12_temp
+        motor_12_hot: humanoid_robot_heat.motor_12_hot
+        motor_13_temp: humanoid_robot_heat.motor_13_temp
+        motor_13_hot: humanoid_robot_heat.motor_13_hot
+        motor_14_temp: humanoid_robot_heat.motor_14_temp
+        motor_14_hot: humanoid_robot_heat.motor_14_hot
+        motor_15_temp: humanoid_robot_heat.motor_15_temp
+        motor_15_hot: humanoid_robot_heat.motor_15_hot
+        motor_16_temp: humanoid_robot_heat.motor_16_temp
+        motor_16_hot: humanoid_robot_heat.motor_16_hot
+        motor_17_temp: humanoid_robot_heat.motor_17_temp
+        motor_17_hot: humanoid_robot_heat.motor_17_hot
+        motor_18_temp: humanoid_robot_heat.motor_18_temp
+        motor_18_hot: humanoid_robot_heat.motor_18_hot
+        case_1_temp: humanoid_robot_heat.case_1_temp
+        case_2_temp: humanoid_robot_heat.case_2_temp
+        case_3_temp: humanoid_robot_heat.case_3_temp
+        case_4_temp: humanoid_robot_heat.case_4_temp
+        case_5_temp: humanoid_robot_heat.case_5_temp
+        case_6_temp: humanoid_robot_heat.case_6_temp
+        case_7_temp: humanoid_robot_heat.case_7_temp
+        case_8_temp: humanoid_robot_heat.case_8_temp
+        case_9_temp: humanoid_robot_heat.case_9_temp
+        case_10_temp: humanoid_robot_heat.case_10_temp
+        case_11_temp: humanoid_robot_heat.case_11_temp
+        case_12_temp: humanoid_robot_heat.case_12_temp
+        case_13_temp: humanoid_robot_heat.case_13_temp
+        case_14_temp: humanoid_robot_heat.case_14_temp
+        case_15_temp: humanoid_robot_heat.case_15_temp
+        case_16_temp: humanoid_robot_heat.case_16_temp
+        case_17_temp: humanoid_robot_heat.case_17_temp
+        case_18_temp: humanoid_robot_heat.case_18_temp
+      made: humanoid_robot_heat
+signals:
+  humanoid_robot_motion.hip_1:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.hip_2:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.knee_1:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  humanoid_robot_motion.knee_2:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  humanoid_robot_motion.ankle_1:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.ankle_2:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.sway_1:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.sway_2:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.foot_1:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.foot_2:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.waist:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  humanoid_robot_motion.neck:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.shoulder_1:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.shoulder_2:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  humanoid_robot_motion.spread_1:
+    domain: environment
+    unit: deg
+    initial: 8.0
+  humanoid_robot_motion.spread_2:
+    domain: environment
+    unit: deg
+    initial: -8.0
+  humanoid_robot_motion.elbow_1:
+    domain: environment
+    unit: deg
+    initial: 20.0
+  humanoid_robot_motion.elbow_2:
+    domain: environment
+    unit: deg
+    initial: 50.0
+  humanoid_robot_body.body_x:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  humanoid_robot_body.body_y:
+    domain: mechanical
+    unit: mm
+    initial: 881.0
+  humanoid_robot_body.body_z:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  humanoid_robot_body.body_yaw:
+    domain: mechanical
+    unit: deg
+    initial: -0.0
+  humanoid_robot_body.body_pitch:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.body_roll:
+    domain: mechanical
+    unit: deg
+    initial: -0.0
+  humanoid_robot_body.body_x_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  humanoid_robot_body.body_y_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  humanoid_robot_body.body_z_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  humanoid_robot_body.body_yaw_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  humanoid_robot_body.body_pitch_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  humanoid_robot_body.body_roll_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  humanoid_robot_body.waist_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.waist_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.sway_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.sway_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.sway_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.sway_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.neck_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.neck_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.shoulder_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.shoulder_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.shoulder_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.shoulder_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.hip_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.hip_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.hip_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.hip_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.spread_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.spread_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 60.0
+  humanoid_robot_body.spread_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.spread_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: -60.0
+  humanoid_robot_body.knee_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.knee_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.knee_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.knee_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.elbow_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.elbow_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 45.0
+  humanoid_robot_body.elbow_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.elbow_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 45.0
+  humanoid_robot_body.ankle_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.ankle_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.ankle_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.ankle_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.foot_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.foot_1_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.foot_1_touch:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  humanoid_robot_body.foot_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  humanoid_robot_body.foot_2_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  humanoid_robot_body.foot_2_touch:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  humanoid_robot_body.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  humanoid_robot_power_draw.current:
+    domain: environment
+    unit: A
+    initial: 0.831600832
+  humanoid_robot_power_draw.loss:
+    domain: environment
+    unit: W
+    initial: 5.0
+  humanoid_robot_power_sink.load:
+    domain: environment
+    unit: A
+    initial: -0.831600832
+  humanoid_robot_power_battery.bus:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  humanoid_robot_power_battery.load:
+    domain: environment
+    unit: A
+    initial: 0.0
+  humanoid_robot_heat.motor_1_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_1_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_2_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_2_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_3_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_3_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_4_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_4_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_5_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_5_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_6_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_6_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_7_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_7_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_8_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_8_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_9_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_9_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_10_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_10_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_11_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_11_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_12_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_12_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_13_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_13_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_14_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_14_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_15_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_15_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_16_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_16_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_17_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_17_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.motor_18_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.motor_18_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  humanoid_robot_heat.case_1_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_2_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_3_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_4_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_5_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_6_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_7_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_8_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_9_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_10_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_11_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_12_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_13_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_14_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_15_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_16_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_17_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  humanoid_robot_heat.case_18_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+couplings:
+- source: humanoid_robot_power_sink.load
+  target: humanoid_robot_power_battery.load
+metadata:
+  description: 'A 1.6 m humanoid with 18 joints: body, motion with balance, power and heat. It stands, squats and
+    waves; it does not walk.'
+  gui:
+    layout:
+      humanoid_robot_motion:
+      - 330.0
+      - 0.0
+      humanoid_robot_body:
+      - 660.0
+      - 0.0
+      humanoid_robot_power_draw:
+      - 0.0
+      - 1260.0
+      humanoid_robot_power_sink:
+      - 330.0
+      - 1260.0
+      humanoid_robot_power_battery:
+      - 660.0
+      - 1260.0
+      humanoid_robot_heat:
+      - 0.0
+      - 0.0
+      humanoid_robot_body_body:
+      - 1320.0
+      - 0.0
+      humanoid_robot_scope:
+      - 990.0
+      - 0.0
+    nodes:
+    - id: humanoid_robot_body_body
+      kind: scene
+      part: scene_model
+      label: humanoid_robot_body_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: body__1
+            shape: box
+            size:
+            - 140.0
+            - 120.0
+            - 280.0
+            at:
+            - 0.0
+            - 40.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: body_roll
+          - id: waist__1
+            shape: box
+            size:
+            - 170.0
+            - 380.0
+            - 290.0
+            at:
+            - 0.0
+            - 330.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: waist_angle
+          - id: waist__2
+            shape: box
+            size:
+            - 20.0
+            - 120.0
+            - 160.0
+            at:
+            - 90.0
+            - 380.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fdf'
+            fixed: true
+            rides: waist_angle
+          - id: sway_1__1
+            shape: ball
+            size:
+            - 110.0
+            - 110.0
+            - 110.0
+            at:
+            - 0.0
+            - 0.0
+            - -100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: sway_1_angle
+          - id: sway_2__1
+            shape: ball
+            size:
+            - 110.0
+            - 110.0
+            - 110.0
+            at:
+            - 0.0
+            - 0.0
+            - 100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: sway_2_angle
+          - id: neck__1
+            shape: cylinder
+            size:
+            - 60.0
+            - 60.0
+            - 60.0
+            at:
+            - 0.0
+            - 560.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: neck_angle
+          - id: neck__2
+            shape: box
+            size:
+            - 170.0
+            - 200.0
+            - 150.0
+            at:
+            - 10.0
+            - 680.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: neck_angle
+          - id: neck__3
+            shape: box
+            size:
+            - 10.0
+            - 60.0
+            - 120.0
+            at:
+            - 98.0
+            - 700.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: neck_angle
+          - id: shoulder_1__1
+            shape: ball
+            size:
+            - 100.0
+            - 100.0
+            - 100.0
+            at:
+            - 0.0
+            - 470.0
+            - -190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: shoulder_1_angle
+          - id: shoulder_2__1
+            shape: ball
+            size:
+            - 100.0
+            - 100.0
+            - 100.0
+            at:
+            - 0.0
+            - 470.0
+            - 190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: shoulder_2_angle
+          - id: hip_1__1
+            shape: cylinder
+            size:
+            - 110.0
+            - 340.0
+            - 110.0
+            at:
+            - 0.0
+            - -200.0
+            - -100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: hip_1_angle
+          - id: hip_2__1
+            shape: cylinder
+            size:
+            - 110.0
+            - 340.0
+            - 110.0
+            at:
+            - 0.0
+            - -200.0
+            - 100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: hip_2_angle
+          - id: spread_1__1
+            shape: cylinder
+            size:
+            - 70.0
+            - 240.0
+            - 70.0
+            at:
+            - 0.0
+            - 330.0
+            - -190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#c9ced6'
+            fixed: true
+            rides: spread_1_angle
+          - id: spread_2__1
+            shape: cylinder
+            size:
+            - 70.0
+            - 240.0
+            - 70.0
+            at:
+            - 0.0
+            - 330.0
+            - 190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#c9ced6'
+            fixed: true
+            rides: spread_2_angle
+          - id: knee_1__1
+            shape: ball
+            size:
+            - 110.0
+            - 110.0
+            - 110.0
+            at:
+            - 0.0
+            - -400.0
+            - -100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_1_angle
+          - id: knee_1__2
+            shape: cylinder
+            size:
+            - 90.0
+            - 340.0
+            - 90.0
+            at:
+            - 0.0
+            - -600.0
+            - -100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: knee_1_angle
+          - id: knee_2__1
+            shape: ball
+            size:
+            - 110.0
+            - 110.0
+            - 110.0
+            at:
+            - 0.0
+            - -400.0
+            - 100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: knee_2_angle
+          - id: knee_2__2
+            shape: cylinder
+            size:
+            - 90.0
+            - 340.0
+            - 90.0
+            at:
+            - 0.0
+            - -600.0
+            - 100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: knee_2_angle
+          - id: elbow_1__1
+            shape: ball
+            size:
+            - 75.0
+            - 75.0
+            - 75.0
+            at:
+            - 0.0
+            - 190.0
+            - -190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: elbow_1_angle
+          - id: elbow_1__2
+            shape: cylinder
+            size:
+            - 60.0
+            - 240.0
+            - 60.0
+            at:
+            - 0.0
+            - 50.0
+            - -190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#c9ced6'
+            fixed: true
+            rides: elbow_1_angle
+          - id: elbow_1__3
+            shape: box
+            size:
+            - 50.0
+            - 90.0
+            - 30.0
+            at:
+            - 0.0
+            - -120.0
+            - -190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: elbow_1_angle
+          - id: elbow_2__1
+            shape: ball
+            size:
+            - 75.0
+            - 75.0
+            - 75.0
+            at:
+            - 0.0
+            - 190.0
+            - 190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: elbow_2_angle
+          - id: elbow_2__2
+            shape: cylinder
+            size:
+            - 60.0
+            - 240.0
+            - 60.0
+            at:
+            - 0.0
+            - 50.0
+            - 190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#c9ced6'
+            fixed: true
+            rides: elbow_2_angle
+          - id: elbow_2__3
+            shape: box
+            size:
+            - 50.0
+            - 90.0
+            - 30.0
+            at:
+            - 0.0
+            - -120.0
+            - 190.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: elbow_2_angle
+          - id: ankle_1__1
+            shape: ball
+            size:
+            - 70.0
+            - 70.0
+            - 70.0
+            at:
+            - 0.0
+            - -800.0
+            - -100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ankle_1_angle
+          - id: ankle_2__1
+            shape: ball
+            size:
+            - 70.0
+            - 70.0
+            - 70.0
+            at:
+            - 0.0
+            - -800.0
+            - 100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ankle_2_angle
+          - id: foot_1__1
+            shape: box
+            size:
+            - 250.0
+            - 40.0
+            - 110.0
+            at:
+            - 40.0
+            - -860.0
+            - -100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: foot_1_angle
+          - id: foot_2__1
+            shape: box
+            size:
+            - 250.0
+            - 40.0
+            - 110.0
+            at:
+            - 40.0
+            - -860.0
+            - 100.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: foot_2_angle
+          rules: []
+          joints:
+          - id: body_x
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_y
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_x
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_z
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_y
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_yaw
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_z
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_pitch
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_yaw
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: body_roll
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: body_pitch
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: waist_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 120.0
+            - 0.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: sway_1_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - -100.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: sway_2_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 100.0
+            rides: body_roll
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: neck_angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 540.0
+            - 0.0
+            rides: waist_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: shoulder_1_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 470.0
+            - -190.0
+            rides: waist_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: shoulder_2_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 470.0
+            - 190.0
+            rides: waist_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: hip_1_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - -100.0
+            rides: sway_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: hip_2_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 100.0
+            rides: sway_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: spread_1_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 470.0
+            - -190.0
+            rides: shoulder_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: spread_2_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 470.0
+            - 190.0
+            rides: shoulder_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: knee_1_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - -400.0
+            - -100.0
+            rides: hip_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: knee_2_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - -400.0
+            - 100.0
+            rides: hip_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: elbow_1_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 190.0
+            - -190.0
+            rides: spread_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: elbow_2_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 190.0
+            - 190.0
+            rides: spread_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: ankle_1_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - -800.0
+            - -100.0
+            rides: knee_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: ankle_2_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - -800.0
+            - 100.0
+            rides: knee_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: foot_1_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - -800.0
+            - -100.0
+            rides: ankle_1_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: foot_2_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - -800.0
+            - 100.0
+            rides: ankle_2_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+      ports:
+      - name: body_x
+        direction: in
+        unit: mm
+      - name: body_y
+        direction: in
+        unit: mm
+      - name: body_z
+        direction: in
+        unit: mm
+      - name: body_yaw
+        direction: in
+        unit: deg
+      - name: body_pitch
+        direction: in
+        unit: deg
+      - name: body_roll
+        direction: in
+        unit: deg
+      - name: waist_angle
+        direction: in
+        unit: deg
+      - name: sway_1_angle
+        direction: in
+        unit: deg
+      - name: sway_2_angle
+        direction: in
+        unit: deg
+      - name: neck_angle
+        direction: in
+        unit: deg
+      - name: shoulder_1_angle
+        direction: in
+        unit: deg
+      - name: shoulder_2_angle
+        direction: in
+        unit: deg
+      - name: hip_1_angle
+        direction: in
+        unit: deg
+      - name: hip_2_angle
+        direction: in
+        unit: deg
+      - name: spread_1_angle
+        direction: in
+        unit: deg
+      - name: spread_2_angle
+        direction: in
+        unit: deg
+      - name: knee_1_angle
+        direction: in
+        unit: deg
+      - name: knee_2_angle
+        direction: in
+        unit: deg
+      - name: elbow_1_angle
+        direction: in
+        unit: deg
+      - name: elbow_2_angle
+        direction: in
+        unit: deg
+      - name: ankle_1_angle
+        direction: in
+        unit: deg
+      - name: ankle_2_angle
+        direction: in
+        unit: deg
+      - name: foot_1_angle
+        direction: in
+        unit: deg
+      - name: foot_2_angle
+        direction: in
+        unit: deg
+      channels:
+        body_x: humanoid_robot_body.body_x
+        body_y: humanoid_robot_body.body_y
+        body_z: humanoid_robot_body.body_z
+        body_yaw: humanoid_robot_body.body_yaw
+        body_pitch: humanoid_robot_body.body_pitch
+        body_roll: humanoid_robot_body.body_roll
+        waist_angle: humanoid_robot_body.waist_angle
+        sway_1_angle: humanoid_robot_body.sway_1_angle
+        sway_2_angle: humanoid_robot_body.sway_2_angle
+        neck_angle: humanoid_robot_body.neck_angle
+        shoulder_1_angle: humanoid_robot_body.shoulder_1_angle
+        shoulder_2_angle: humanoid_robot_body.shoulder_2_angle
+        hip_1_angle: humanoid_robot_body.hip_1_angle
+        hip_2_angle: humanoid_robot_body.hip_2_angle
+        spread_1_angle: humanoid_robot_body.spread_1_angle
+        spread_2_angle: humanoid_robot_body.spread_2_angle
+        knee_1_angle: humanoid_robot_body.knee_1_angle
+        knee_2_angle: humanoid_robot_body.knee_2_angle
+        elbow_1_angle: humanoid_robot_body.elbow_1_angle
+        elbow_2_angle: humanoid_robot_body.elbow_2_angle
+        ankle_1_angle: humanoid_robot_body.ankle_1_angle
+        ankle_2_angle: humanoid_robot_body.ankle_2_angle
+        foot_1_angle: humanoid_robot_body.foot_1_angle
+        foot_2_angle: humanoid_robot_body.foot_2_angle
+    - id: humanoid_robot_scope
+      kind: instrument
+      part: oscilloscope
+      label: humanoid_robot_scope
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: humanoid_robot_body.body_y
+        B: humanoid_robot_body.body_pitch
+        C: humanoid_robot_body.knee_1_load
+        D: humanoid_robot_power_battery.bus
+    view:
+      groups:
+      - id: humanoid_robot_group
+        label: humanoid_robot
+        path: humanoid_robot
+        members:
+        - humanoid_robot_motion
+        - humanoid_robot_body
+        - humanoid_robot_body_body
+        - humanoid_robot_heat
+        - humanoid_robot_scope
+      - id: humanoid_robot_power_group
+        label: power
+        path: humanoid_robot/power
+        members:
+        - humanoid_robot_power_draw
+        - humanoid_robot_power_sink
+        - humanoid_robot_power_battery

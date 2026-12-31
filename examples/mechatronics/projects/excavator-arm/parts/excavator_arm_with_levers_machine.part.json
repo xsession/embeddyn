@@ -1,0 +1,629 @@
+{
+  "description": "Boom, stick and bucket on hydraulic cylinders: how hard each must push, and what its bolts bear",
+  "kind": "mechanism",
+  "name": "Excavator arm",
+  "values": [
+    {
+      "name": "soil",
+      "value": 120,
+      "unit": "kg"
+    }
+  ],
+  "links": [
+    {
+      "name": "base",
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            1100,
+            120,
+            800
+          ],
+          "at": [
+            0,
+            60,
+            0
+          ],
+          "mass": 900,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            200,
+            640,
+            40
+          ],
+          "at": [
+            0,
+            440,
+            -110
+          ],
+          "mass": 60,
+          "color": "#e0a52a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            200,
+            640,
+            40
+          ],
+          "at": [
+            0,
+            440,
+            110
+          ],
+          "mass": 60,
+          "color": "#e0a52a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            160,
+            120,
+            220
+          ],
+          "at": [
+            420,
+            150,
+            0
+          ],
+          "mass": 40,
+          "color": "#e0a52a"
+        }
+      ]
+    },
+    {
+      "name": "boom",
+      "parent": "base",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        700,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "none",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            1600,
+            160,
+            120
+          ],
+          "at": [
+            800,
+            0,
+            0
+          ],
+          "mass": 110,
+          "color": "#e0a52a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            90,
+            260,
+            60
+          ],
+          "at": [
+            560,
+            150,
+            0
+          ],
+          "mass": 10,
+          "color": "#e0a52a"
+        }
+      ],
+      "forces": true,
+      "rated_force": 80000,
+      "damping": 20
+    },
+    {
+      "name": "stick",
+      "parent": "boom",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        1600,
+        0,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "none",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            120,
+            1200,
+            100
+          ],
+          "at": [
+            0,
+            -300,
+            0
+          ],
+          "mass": 60,
+          "color": "#e0a52a"
+        }
+      ],
+      "forces": true,
+      "rated_force": 60000,
+      "damping": 20
+    },
+    {
+      "name": "bucket",
+      "parent": "stick",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        -900,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "none",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            300,
+            60,
+            380
+          ],
+          "at": [
+            130,
+            -20,
+            0
+          ],
+          "mass": 20,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            40,
+            300,
+            380
+          ],
+          "at": [
+            -20,
+            -160,
+            0
+          ],
+          "mass": 20,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            280,
+            40,
+            380
+          ],
+          "at": [
+            110,
+            -300,
+            0
+          ],
+          "mass": 20,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            220,
+            200,
+            340
+          ],
+          "at": [
+            110,
+            -170,
+            0
+          ],
+          "mass": "soil",
+          "color": "#b98a4a"
+        }
+      ],
+      "forces": true,
+      "rated_force": 30000,
+      "damping": 10
+    },
+    {
+      "name": "boom_barrel",
+      "parent": "base",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        420,
+        180,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "none",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            90,
+            322.4
+          ],
+          "at": [
+            0,
+            171.6,
+            0
+          ],
+          "mass": 14,
+          "color": "#3b4048",
+          "turn": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            60,
+            80
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 1,
+          "color": "#a9b0ba",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        }
+      ],
+      "damping": 5
+    },
+    {
+      "name": "boom_rod",
+      "parent": "boom_barrel",
+      "joint": "slide",
+      "axis": "y",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "position",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            50,
+            312.0
+          ],
+          "at": [
+            0,
+            364.0,
+            0
+          ],
+          "mass": 9,
+          "color": "#a9b0ba",
+          "turn": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            60,
+            80
+          ],
+          "at": [
+            0,
+            520,
+            0
+          ],
+          "mass": 1,
+          "color": "#a9b0ba",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        }
+      ],
+      "low": -90,
+      "high": 190,
+      "strength": 45000,
+      "stiff": 3000,
+      "damp": 400000,
+      "rotor": 400,
+      "load": true,
+      "forces": true,
+      "rated_force": 60000
+    },
+    {
+      "name": "stick_barrel",
+      "parent": "boom",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        560,
+        260,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "none",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            90,
+            644.8
+          ],
+          "at": [
+            343.2,
+            0,
+            0
+          ],
+          "mass": 14,
+          "color": "#3b4048",
+          "turn": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            60,
+            80
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 1,
+          "color": "#a9b0ba",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        }
+      ],
+      "damping": 5
+    },
+    {
+      "name": "stick_rod",
+      "parent": "stick_barrel",
+      "joint": "slide",
+      "axis": "x",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "position",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            50,
+            624.0
+          ],
+          "at": [
+            728.0,
+            0,
+            0
+          ],
+          "mass": 9,
+          "color": "#a9b0ba",
+          "turn": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            60,
+            80
+          ],
+          "at": [
+            1040,
+            0,
+            0
+          ],
+          "mass": 1,
+          "color": "#a9b0ba",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        }
+      ],
+      "low": -150,
+      "high": 200,
+      "strength": 45000,
+      "stiff": 3000,
+      "damp": 400000,
+      "rotor": 400,
+      "load": true,
+      "forces": true,
+      "rated_force": 60000
+    },
+    {
+      "name": "bucket_barrel",
+      "parent": "stick",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        230,
+        -60,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "none",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            90,
+            520.8
+          ],
+          "at": [
+            0,
+            -277.2,
+            0
+          ],
+          "mass": 14,
+          "color": "#3b4048",
+          "turn": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            60,
+            80
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 1,
+          "color": "#a9b0ba",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        }
+      ],
+      "damping": 5
+    },
+    {
+      "name": "bucket_rod",
+      "parent": "bucket_barrel",
+      "joint": "slide",
+      "axis": "y",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "touches": "nothing",
+      "drive": "position",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            50,
+            504.0
+          ],
+          "at": [
+            0,
+            -588.0,
+            0
+          ],
+          "mass": 9,
+          "color": "#a9b0ba",
+          "turn": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            60,
+            80
+          ],
+          "at": [
+            0,
+            -840,
+            0
+          ],
+          "mass": 1,
+          "color": "#a9b0ba",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        }
+      ],
+      "low": -120,
+      "high": 150,
+      "strength": 45000,
+      "stiff": 3000,
+      "damp": 400000,
+      "rotor": 400,
+      "load": true,
+      "forces": true,
+      "rated_force": 60000
+    }
+  ],
+  "ties": [
+    {
+      "kind": "pin",
+      "a": "boom_rod",
+      "b": "boom",
+      "at": [
+        0,
+        520,
+        0
+      ]
+    },
+    {
+      "kind": "pin",
+      "a": "stick_rod",
+      "b": "stick",
+      "at": [
+        1040,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "pin",
+      "a": "bucket_rod",
+      "b": "bucket",
+      "at": [
+        0,
+        -840,
+        0
+      ]
+    }
+  ],
+  "fine": 0.5,
+  "test": {
+    "inputs": {
+      "boom_rod_target": 120,
+      "stick_rod_target": 120,
+      "bucket_rod_target": 100
+    },
+    "duration": 4
+  },
+  "id": "excavator_arm_with_levers_machine"
+}

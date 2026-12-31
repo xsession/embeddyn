@@ -21,6 +21,7 @@ examples/mechatronics/firmware/*/build/
 examples/mechatronics/milling/*.elf
 examples/mechatronics/milling/*/build/
 examples/mechatronics/haptics/*/build/
+examples/mechatronics/projects/*/firmware/build/
 __pycache__/
 examples/mechatronics/fmus/*.fmu
 .cache/

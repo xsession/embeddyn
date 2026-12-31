@@ -1,0 +1,27 @@
+/* nRF52840 SuperMini, on top of Zephyr's nrf52840dk_nrf52840: its one LED is on P0.15 and on when high; UART0 sends on P0.06 as on the kit. */
+/ {
+	chosen {
+		zephyr,entropy = &rng;	/* the CryptoCell needs a library of Nordic's */
+	};
+	leds {
+		compatible = "gpio-leds";
+		blue: blue {
+			gpios = <&gpio0 15 GPIO_ACTIVE_HIGH>;
+			label = "blue LED";
+		};
+	};
+	aliases {
+		led0 = &blue;
+	};
+};
+
+/* the kit's buttons, second LED, flash and shield pins are not on this board */
+&qspi { status = "disabled"; };
+&pwm0 { status = "disabled"; };
+&uart1 { status = "disabled"; };
+&spi2 { status = "disabled"; };
+&spi3 { status = "disabled"; };
+&i2c0 { status = "disabled"; };
+&i2c1 { status = "disabled"; };
+&usbd { status = "disabled"; };
+&rng { status = "okay"; };

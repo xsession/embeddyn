@@ -1,0 +1,55 @@
+{
+  "description": "What the firmware of the joint does, as a formula: position and speed, less power when hot. Without the integral.",
+  "kind": "environment",
+  "name": "Joint controller, as a model",
+  "values": [
+    {
+      "name": "kp",
+      "value": 9,
+      "unit": "1/rad"
+    },
+    {
+      "name": "kd",
+      "value": 0.16,
+      "unit": "s/rad"
+    }
+  ],
+  "inputs": [
+    {
+      "name": "command",
+      "unit": "deg"
+    },
+    {
+      "name": "angle",
+      "unit": "deg"
+    },
+    {
+      "name": "speed",
+      "unit": "deg/s"
+    },
+    {
+      "name": "temperature",
+      "unit": "degC"
+    }
+  ],
+  "signals": [
+    {
+      "name": "duty",
+      "shape": "formula",
+      "formula": "clamp((kp*(clamp(command, -86, 86) - angle) - kd*speed)*pi/180, -1, 1)*clamp((110 - temperature)/40, 0, 1)"
+    },
+    {
+      "name": "fault",
+      "shape": "formula",
+      "formula": "2 if temperature >= 110 else 0"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "command": 30,
+      "temperature": 25
+    },
+    "duration": 1
+  },
+  "id": "robot_arm_with_firmware_base_control"
+}

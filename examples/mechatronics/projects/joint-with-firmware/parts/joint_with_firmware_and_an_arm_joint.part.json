@@ -1,0 +1,160 @@
+{
+  "description": "A robot joint whose controller is a real program: an STM32L476 in Renode reads the command and the encoder and drives the H-bridge of the motor.",
+  "kind": "system",
+  "name": "Joint with firmware",
+  "step": 0.001,
+  "values": [
+    {
+      "name": "kp",
+      "value": 9,
+      "unit": "1/rad"
+    },
+    {
+      "name": "ki",
+      "value": 1,
+      "unit": "1/(rad*s)"
+    },
+    {
+      "name": "kd",
+      "value": 0.16,
+      "unit": "s/rad"
+    },
+    {
+      "name": "resistance",
+      "value": 2,
+      "unit": "Ohm"
+    },
+    {
+      "name": "supply",
+      "value": 24,
+      "unit": "V"
+    },
+    {
+      "name": "ambient",
+      "value": 25,
+      "unit": "degC"
+    }
+  ],
+  "members": [
+    {
+      "name": "line",
+      "part": "made_joint_with_firmware_and_an_arm_joint_line"
+    },
+    {
+      "name": "mcu",
+      "part": "emulation_joint_with_firmware_arm_joint_l476",
+      "set": {
+        "kp": "kp",
+        "ki": "ki",
+        "kd": "kd"
+      }
+    },
+    {
+      "name": "bridge",
+      "part": "h_bridge"
+    },
+    {
+      "name": "around",
+      "set": {
+        "supply": "supply",
+        "ambient": "ambient"
+      },
+      "part": "made_joint_with_firmware_and_an_arm_joint_around"
+    },
+    {
+      "name": "motor",
+      "part": "dc_motor_rl",
+      "set": {
+        "resistance": "resistance"
+      }
+    },
+    {
+      "name": "gear",
+      "part": "made_joint_with_firmware_and_an_arm_joint_gear"
+    },
+    {
+      "name": "winding",
+      "part": "thermal_rc",
+      "set": {
+        "resistance_20c": "resistance"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "a": "line.volts",
+      "b": "mcu.command"
+    },
+    {
+      "a": "mcu.in1",
+      "b": "bridge.in1"
+    },
+    {
+      "a": "mcu.in2",
+      "b": "bridge.in2"
+    },
+    {
+      "a": "bridge.duty",
+      "b": "motor.duty"
+    },
+    {
+      "a": "winding.temperature",
+      "b": "mcu.temperature"
+    },
+    {
+      "a": "around.volts",
+      "b": "motor.supply"
+    },
+    {
+      "a": "around.air",
+      "b": "winding.ambient"
+    },
+    {
+      "a": "gear.motor_speed",
+      "b": "motor.speed"
+    },
+    {
+      "a": "motor.torque",
+      "b": "gear.torque"
+    },
+    {
+      "a": "motor.current",
+      "b": "winding.current"
+    }
+  ],
+  "pins": [
+    {
+      "name": "command",
+      "to": "line.command"
+    },
+    {
+      "name": "angle",
+      "to": "mcu.encoder"
+    },
+    {
+      "name": "speed",
+      "to": "gear.speed"
+    },
+    {
+      "name": "torque",
+      "to": "gear.joint_torque"
+    },
+    {
+      "name": "temperature",
+      "to": "winding.temperature"
+    },
+    {
+      "name": "current",
+      "to": "motor.current"
+    },
+    {
+      "name": "power",
+      "to": "motor.power"
+    },
+    {
+      "name": "fault",
+      "to": "mcu.fault"
+    }
+  ],
+  "id": "joint_with_firmware_and_an_arm_joint"
+}

@@ -1,0 +1,923 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Differential with levers
+step_seconds: 0.002
+duration_seconds: 3600.0
+instances:
+  differential_with_levers_machine:
+    domain: mechanical
+    model: parts/differential_with_levers_machine_part.py:Mechanism_differential_with_levers_machine
+    options:
+      backend: python
+      max_step: 0.01
+      parameters: {}
+      inputs:
+        engine_speed_target: differential_with_levers_engine.value
+        left_torque: differential_with_levers_left_brake.value
+        right_torque: differential_with_levers_right_brake.value
+      outputs:
+        engine_angle: differential_with_levers_machine.engine_angle
+        engine_speed: differential_with_levers_machine.engine_speed
+        engine_load: differential_with_levers_machine.engine_load
+        cage_angle: differential_with_levers_machine.cage_angle
+        cage_speed: differential_with_levers_machine.cage_speed
+        cage_fx: differential_with_levers_machine.cage_fx
+        cage_fy: differential_with_levers_machine.cage_fy
+        cage_fz: differential_with_levers_machine.cage_fz
+        cage_tx: differential_with_levers_machine.cage_tx
+        cage_ty: differential_with_levers_machine.cage_ty
+        cage_tz: differential_with_levers_machine.cage_tz
+        left_angle: differential_with_levers_machine.left_angle
+        left_speed: differential_with_levers_machine.left_speed
+        left_fx: differential_with_levers_machine.left_fx
+        left_fy: differential_with_levers_machine.left_fy
+        left_fz: differential_with_levers_machine.left_fz
+        left_tx: differential_with_levers_machine.left_tx
+        left_ty: differential_with_levers_machine.left_ty
+        left_tz: differential_with_levers_machine.left_tz
+        right_angle: differential_with_levers_machine.right_angle
+        right_speed: differential_with_levers_machine.right_speed
+        right_fx: differential_with_levers_machine.right_fx
+        right_fy: differential_with_levers_machine.right_fy
+        right_fz: differential_with_levers_machine.right_fz
+        right_tx: differential_with_levers_machine.right_tx
+        right_ty: differential_with_levers_machine.right_ty
+        right_tz: differential_with_levers_machine.right_tz
+        planet_1_angle: differential_with_levers_machine.planet_1_angle
+        planet_2_angle: differential_with_levers_machine.planet_2_angle
+        power: differential_with_levers_machine.power
+        crown_force: differential_with_levers_machine.crown_force
+        left_1_force: differential_with_levers_machine.left_1_force
+        left_2_force: differential_with_levers_machine.left_2_force
+        right_1_force: differential_with_levers_machine.right_1_force
+        right_2_force: differential_with_levers_machine.right_2_force
+      made: differential_with_levers_machine
+signals:
+  differential_with_levers_engine.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  differential_with_levers_left_brake.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  differential_with_levers_right_brake.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  differential_with_levers_machine.engine_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  differential_with_levers_machine.engine_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  differential_with_levers_machine.engine_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  differential_with_levers_machine.cage_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  differential_with_levers_machine.cage_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  differential_with_levers_machine.cage_fx:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.cage_fy:
+    domain: mechanical
+    unit: N
+    initial: 30.411
+  differential_with_levers_machine.cage_fz:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.cage_tx:
+    domain: mechanical
+    unit: N*m
+    initial: -0.35316
+  differential_with_levers_machine.cage_ty:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  differential_with_levers_machine.cage_tz:
+    domain: mechanical
+    unit: N*m
+    initial: -0.0
+  differential_with_levers_machine.left_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  differential_with_levers_machine.left_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  differential_with_levers_machine.left_fx:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.left_fy:
+    domain: mechanical
+    unit: N
+    initial: 141.264
+  differential_with_levers_machine.left_fz:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.left_tx:
+    domain: mechanical
+    unit: N*m
+    initial: 44.86113
+  differential_with_levers_machine.left_ty:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  differential_with_levers_machine.left_tz:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  differential_with_levers_machine.right_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  differential_with_levers_machine.right_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  differential_with_levers_machine.right_fx:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.right_fy:
+    domain: mechanical
+    unit: N
+    initial: 141.264
+  differential_with_levers_machine.right_fz:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.right_tx:
+    domain: mechanical
+    unit: N*m
+    initial: -44.86113
+  differential_with_levers_machine.right_ty:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  differential_with_levers_machine.right_tz:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  differential_with_levers_machine.planet_1_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  differential_with_levers_machine.planet_2_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  differential_with_levers_machine.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  differential_with_levers_machine.crown_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.left_1_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.left_2_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.right_1_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  differential_with_levers_machine.right_2_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+metadata:
+  description: 'Drive the engine and brake either wheel with sliders while it runs: both wheels get the same torque,
+    and share the turns.'
+  gui:
+    layout:
+      differential_with_levers_machine:
+      - 330.0
+      - 0.0
+      differential_with_levers_engine:
+      - 0.0
+      - 0.0
+      differential_with_levers_left_brake:
+      - 0.0
+      - 100.0
+      differential_with_levers_right_brake:
+      - 0.0
+      - 200.0
+      differential_with_levers_machine_body:
+      - 990.0
+      - 0.0
+      differential_with_levers_bears:
+      - 660.0
+      - 0.0
+    nodes:
+    - id: differential_with_levers_engine
+      kind: source
+      part: slider
+      label: differential_with_levers_engine
+      icon: slider
+      settings:
+        minimum: -1440.0
+        maximum: 1440.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: differential_with_levers_engine.value
+    - id: differential_with_levers_left_brake
+      kind: source
+      part: slider
+      label: differential_with_levers_left_brake
+      icon: slider
+      settings:
+        minimum: -20.0
+        maximum: 20.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: differential_with_levers_left_brake.value
+    - id: differential_with_levers_right_brake
+      kind: source
+      part: slider
+      label: differential_with_levers_right_brake
+      icon: slider
+      settings:
+        minimum: -20.0
+        maximum: 20.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: differential_with_levers_right_brake.value
+    - id: differential_with_levers_machine_body
+      kind: scene
+      part: scene_model
+      label: differential_with_levers_machine_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: housing__1
+            shape: box
+            size:
+            - 400.0
+            - 20.0
+            - 300.0
+            at:
+            - 0.0
+            - 10.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: housing__2
+            shape: box
+            size:
+            - 40.0
+            - 230.0
+            - 16.0
+            at:
+            - 0.0
+            - 125.0
+            - -140.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: ''
+          - id: housing__3
+            shape: box
+            size:
+            - 40.0
+            - 230.0
+            - 16.0
+            at:
+            - 0.0
+            - 125.0
+            - 140.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: ''
+          - id: housing__4
+            shape: box
+            size:
+            - 16.0
+            - 230.0
+            - 50.0
+            at:
+            - -190.0
+            - 125.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: ''
+          - id: engine__1
+            shape: gear
+            size:
+            - 36.0
+            - 24.0
+            - 36.0
+            at:
+            - -72.0
+            - 240.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#b98a4a'
+            fixed: true
+            rides: engine_angle
+            teeth: 12
+            module: 3.0
+            inside: false
+            phase: 0.0
+          - id: engine__2
+            shape: cylinder
+            size:
+            - 22.0
+            - 190.0
+            - 22.0
+            at:
+            - -172.0
+            - 240.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: engine_angle
+          - id: cage__1
+            shape: gear
+            size:
+            - 144.0
+            - 18.0
+            - 144.0
+            at:
+            - 0.0
+            - 240.0
+            - 18.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: cage_angle
+            teeth: 48
+            module: 3.0
+            inside: false
+            phase: 183.75
+          - id: cage__2
+            shape: box
+            size:
+            - 26.0
+            - 8.0
+            - 90.0
+            at:
+            - 0.0
+            - 286.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: cage_angle
+          - id: cage__3
+            shape: box
+            size:
+            - 26.0
+            - 8.0
+            - 90.0
+            at:
+            - 0.0
+            - 194.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: cage_angle
+          - id: cage__4
+            shape: cylinder
+            size:
+            - 8.0
+            - 90.0
+            - 8.0
+            at:
+            - 0.0
+            - 240.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: cage_angle
+          - id: left__1
+            shape: gear
+            size:
+            - 50.0
+            - 12.0
+            - 50.0
+            at:
+            - 0.0
+            - 240.0
+            - -15.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: left_angle
+            teeth: 20
+            module: 2.5
+            inside: false
+            phase: -63.0
+          - id: left__2
+            shape: cylinder
+            size:
+            - 20.0
+            - 330.0
+            - 20.0
+            at:
+            - 0.0
+            - 240.0
+            - -185.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: left_angle
+          - id: left__3
+            shape: cylinder
+            size:
+            - 300.0
+            - 70.0
+            - 300.0
+            at:
+            - 0.0
+            - 240.0
+            - -330.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: left_angle
+          - id: left__4
+            shape: cylinder
+            size:
+            - 160.0
+            - 74.0
+            - 160.0
+            at:
+            - 0.0
+            - 240.0
+            - -330.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: left_angle
+          - id: left__5
+            shape: box
+            size:
+            - 20.0
+            - 130.0
+            - 80.0
+            at:
+            - 0.0
+            - 315.0
+            - -330.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e0a52a'
+            fixed: true
+            rides: left_angle
+          - id: right__1
+            shape: gear
+            size:
+            - 50.0
+            - 12.0
+            - 50.0
+            at:
+            - 0.0
+            - 240.0
+            - 15.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: right_angle
+            teeth: 20
+            module: 2.5
+            inside: false
+            phase: -81.0
+          - id: right__2
+            shape: cylinder
+            size:
+            - 20.0
+            - 330.0
+            - 20.0
+            at:
+            - 0.0
+            - 240.0
+            - 185.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: right_angle
+          - id: right__3
+            shape: cylinder
+            size:
+            - 300.0
+            - 70.0
+            - 300.0
+            at:
+            - 0.0
+            - 240.0
+            - 330.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: right_angle
+          - id: right__4
+            shape: cylinder
+            size:
+            - 160.0
+            - 74.0
+            - 160.0
+            at:
+            - 0.0
+            - 240.0
+            - 330.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: right_angle
+          - id: right__5
+            shape: box
+            size:
+            - 20.0
+            - 130.0
+            - 80.0
+            at:
+            - 0.0
+            - 315.0
+            - 330.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e0a52a'
+            fixed: true
+            rides: right_angle
+          - id: planet_1__1
+            shape: gear
+            size:
+            - 30.0
+            - 12.0
+            - 30.0
+            at:
+            - 0.0
+            - 265.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#b98a4a'
+            fixed: true
+            rides: planet_1_angle
+            teeth: 12
+            module: 2.5
+            inside: false
+            phase: 0.0
+          - id: planet_2__1
+            shape: gear
+            size:
+            - 30.0
+            - 12.0
+            - 30.0
+            at:
+            - 0.0
+            - 215.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#b98a4a'
+            fixed: true
+            rides: planet_2_angle
+            teeth: 12
+            module: 2.5
+            inside: false
+            phase: -90.0
+          rules: []
+          joints:
+          - id: engine_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - -72.0
+            - 240.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: cage_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 240.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: left_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 240.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: right_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 240.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: planet_1_angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 265.0
+            - 0.0
+            rides: cage_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: planet_2_angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 215.0
+            - 0.0
+            rides: cage_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          tooth_forces:
+          - name: crown
+            kind: mesh
+            rides: ''
+            at:
+            - -72.0
+            - 240.0
+            - 18.0
+            way:
+            - 0.0
+            - 1.0
+            - 0.0
+            rated: 4000.0
+          - name: left_1
+            kind: mesh
+            rides: cage_angle
+            at:
+            - 0.0
+            - 265.0
+            - -15.0
+            way:
+            - -1.0
+            - 0.0
+            - 0.0
+            rated: 1500.0
+          - name: left_2
+            kind: mesh
+            rides: cage_angle
+            at:
+            - 0.0
+            - 215.0
+            - -15.0
+            way:
+            - -1.0
+            - 0.0
+            - 0.0
+            rated: 1500.0
+          - name: right_1
+            kind: mesh
+            rides: cage_angle
+            at:
+            - 0.0
+            - 265.0
+            - 15.0
+            way:
+            - 1.0
+            - 0.0
+            - 0.0
+            rated: 1500.0
+          - name: right_2
+            kind: mesh
+            rides: cage_angle
+            at:
+            - 0.0
+            - 215.0
+            - 15.0
+            way:
+            - 1.0
+            - 0.0
+            - 0.0
+            rated: 1500.0
+          loads:
+          - name: cage
+            rides: cage_angle
+            at:
+            - 0.0
+            - 240.0
+            - 0.0
+            rated_force: 6000.0
+            rated_torque: 0
+          - name: left
+            rides: left_angle
+            at:
+            - 0.0
+            - 240.0
+            - 0.0
+            rated_force: 0
+            rated_torque: 150.0
+          - name: right
+            rides: right_angle
+            at:
+            - 0.0
+            - 240.0
+            - 0.0
+            rated_force: 0
+            rated_torque: 150.0
+      ports:
+      - name: engine_angle
+        direction: in
+        unit: deg
+      - name: cage_angle
+        direction: in
+        unit: deg
+      - name: left_angle
+        direction: in
+        unit: deg
+      - name: right_angle
+        direction: in
+        unit: deg
+      - name: planet_1_angle
+        direction: in
+        unit: deg
+      - name: planet_2_angle
+        direction: in
+        unit: deg
+      channels:
+        engine_angle: differential_with_levers_machine.engine_angle
+        cage_angle: differential_with_levers_machine.cage_angle
+        left_angle: differential_with_levers_machine.left_angle
+        right_angle: differential_with_levers_machine.right_angle
+        planet_1_angle: differential_with_levers_machine.planet_1_angle
+        planet_2_angle: differential_with_levers_machine.planet_2_angle
+    - id: differential_with_levers_bears
+      kind: instrument
+      part: oscilloscope
+      label: differential_with_levers_bears
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: differential_with_levers_machine.left_1_force
+        B: differential_with_levers_machine.right_1_force
+        C: differential_with_levers_machine.engine_load
+        D: differential_with_levers_machine.engine_speed
+    view:
+      groups:
+      - id: differential_with_levers_group
+        label: differential_with_levers
+        path: differential_with_levers
+        members:
+        - differential_with_levers_engine
+        - differential_with_levers_left_brake
+        - differential_with_levers_right_brake
+        - differential_with_levers_machine
+        - differential_with_levers_machine_body
+        - differential_with_levers_bears

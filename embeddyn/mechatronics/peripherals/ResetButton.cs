@@ -2,6 +2,7 @@
 // lets go. Word 0 is the reset button; word 1 is another holder, such as an on-board debugger that has turned to an
 // external target. While the line is held the machine is reset and its processors stand still, as on the real board;
 // the flash keeps its contents. Not hardware the firmware can see.
+using System.Collections.Generic;
 using System.Linq;
 
 using Antmicro.Renode.Core;
@@ -15,7 +16,17 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public ResetButton(IMachine machine)
         {
             this.machine = machine;
-            machine.MachineReset += _ => Hold();       // the reset itself would start the processors again
+            machine.MachineReset += _ => { FromTheStart(); Hold(); };       // the reset itself would start the processors again
+            machine.StateChanged += (_, change) =>
+            {
+                if(change.CurrentState == MachineStateChangedEventArgs.State.Started && starts.Count == 0)
+                {
+                    foreach(var cpu in Xtensa)
+                    {
+                        starts[cpu] = cpu.PC.RawValue;
+                    }
+                }
+            };
         }
 
         public uint ReadDoubleWord(long offset) => held[offset / 4] ? 1u : 0u;
@@ -56,6 +67,18 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             wasDown = down;
         }
 
+        // An ESP32 or ESP8266 starts in its ROM, and only the loading of the ROM's ELF told Renode where that is.
+        private void FromTheStart()
+        {
+            foreach(var start in starts)
+            {
+                start.Key.PC = start.Value;
+            }
+        }
+
+        private IEnumerable<BaseCPU> Xtensa => machine.SystemBus.GetCPUs().OfType<BaseCPU>().Where(x => x.Architecture == "xtensa");
+
+        private readonly Dictionary<BaseCPU, ulong> starts = new Dictionary<BaseCPU, ulong>();
         private bool wasDown;
         private readonly bool[] held = new bool[2];
         private readonly IMachine machine;

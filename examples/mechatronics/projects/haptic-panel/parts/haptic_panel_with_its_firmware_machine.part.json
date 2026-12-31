@@ -1,0 +1,259 @@
+{
+  "description": "8 x 8 electroosmotic cells of 5 mm, 5 mm thick with their film, on a driver board, and a finger over them. Each pin pad_row holds the eight cells of a row, four bits each. The finger is held by a spring, so the cells push it away: wire pad_force to finger_push.",
+  "kind": "mechanism",
+  "name": "Haptic panel with a finger",
+  "values": [
+    {
+      "name": "cell",
+      "value": 5,
+      "unit": "mm"
+    },
+    {
+      "name": "film",
+      "value": 0.15,
+      "unit": "mm"
+    },
+    {
+      "name": "supply",
+      "value": 300,
+      "unit": "V"
+    }
+  ],
+  "links": [
+    {
+      "name": "panel",
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            80,
+            1.6,
+            76
+          ],
+          "at": [
+            0,
+            0.8,
+            0
+          ],
+          "mass": 0.02,
+          "color": "#17603a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            60,
+            5,
+            60
+          ],
+          "at": [
+            0,
+            4.1,
+            0
+          ],
+          "mass": 0.02,
+          "color": "#30343a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            7,
+            1.2,
+            10
+          ],
+          "at": [
+            35.5,
+            2.2,
+            -24
+          ],
+          "mass": 0.001,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "box",
+          "size": [
+            7,
+            1.2,
+            10
+          ],
+          "at": [
+            35.5,
+            2.2,
+            -8
+          ],
+          "mass": 0.001,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "box",
+          "size": [
+            7,
+            1.2,
+            10
+          ],
+          "at": [
+            35.5,
+            2.2,
+            8
+          ],
+          "mass": 0.001,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "box",
+          "size": [
+            7,
+            1.2,
+            10
+          ],
+          "at": [
+            35.5,
+            2.2,
+            24
+          ],
+          "mass": 0.001,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "box",
+          "size": [
+            4,
+            3,
+            30
+          ],
+          "at": [
+            -37,
+            3.1,
+            0
+          ],
+          "mass": 0.003,
+          "color": "#9aa3ad"
+        }
+      ]
+    },
+    {
+      "name": "hand",
+      "parent": "panel",
+      "joint": "slide",
+      "axis": "x",
+      "at": [
+        0,
+        6.6,
+        0
+      ],
+      "low": -30,
+      "high": 30,
+      "start": 0,
+      "drive": "position",
+      "strength": 10,
+      "stiff": 2,
+      "damp": 20,
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            3,
+            6,
+            0
+          ],
+          "at": [
+            0,
+            62,
+            0
+          ],
+          "mass": 0.05,
+          "color": "#d9a58a"
+        }
+      ]
+    },
+    {
+      "name": "finger",
+      "parent": "hand",
+      "joint": "slide",
+      "axis": "y",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "low": -4,
+      "high": 30,
+      "start": 12,
+      "drive": "position",
+      "strength": 8,
+      "stiff": 1,
+      "damp": 10,
+      "touches": "nothing",
+      "push": "y",
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            16,
+            16,
+            16
+          ],
+          "at": [
+            0,
+            8,
+            0
+          ],
+          "mass": 0.01,
+          "color": "#d9a58a"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            16,
+            40,
+            0
+          ],
+          "at": [
+            0,
+            28,
+            0
+          ],
+          "mass": 0.03,
+          "color": "#d9a58a"
+        }
+      ]
+    }
+  ],
+  "works": [
+    {
+      "name": "pad",
+      "kind": "cells",
+      "tool": "finger",
+      "tip": [
+        0,
+        0,
+        0
+      ],
+      "table": "panel",
+      "at": [
+        -28.0,
+        6.6,
+        -28.0
+      ],
+      "wide": 56,
+      "deep": 56,
+      "columns": 8,
+      "rows": 8,
+      "spot": "cell",
+      "film": "film",
+      "volts": "supply"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "pad_row3": 487424,
+      "pad_row4": 487424,
+      "pad_volts": 300,
+      "hand_target": 0,
+      "finger_target": 0
+    },
+    "duration": 2
+  },
+  "id": "haptic_panel_with_its_firmware_machine"
+}

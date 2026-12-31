@@ -1,0 +1,225 @@
+{
+  "kind": "system",
+  "name": "Servo cat that follows a ball",
+  "description": "The cat of hobby servos with a camera in its head. What the camera sees goes to an emulated STM32H747 over its camera interface; the program finds the red ball in the picture and steers the cat to it. Move the ball while it runs. A ToF camera, a lidar and a microphone go with it; the ball beeps.",
+  "values": [
+    {
+      "name": "steps",
+      "value": 2,
+      "unit": "Hz"
+    },
+    {
+      "name": "hip_free",
+      "value": 84,
+      "unit": "mm"
+    },
+    {
+      "name": "knee_free",
+      "value": 80,
+      "unit": "mm"
+    },
+    {
+      "name": "ageing",
+      "value": 1,
+      "unit": ""
+    }
+  ],
+  "members": [
+    {
+      "name": "gait",
+      "set": {
+        "steps": "steps"
+      },
+      "part": "made_servo_cat_that_follows_a_ball_gait"
+    },
+    {
+      "name": "body",
+      "set": {
+        "steps": "steps",
+        "hip_free": "hip_free",
+        "knee_free": "knee_free",
+        "ageing": "ageing"
+      },
+      "part": "made_servo_cat_that_follows_a_ball_body"
+    },
+    {
+      "name": "power",
+      "part": "made_servo_cat_that_follows_a_ball_power"
+    },
+    {
+      "name": "motion",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "cables",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "ball_far",
+      "part": "slider",
+      "set": {
+        "minimum": 600,
+        "maximum": 5000,
+        "value": 1600
+      }
+    },
+    {
+      "name": "ball_side",
+      "part": "slider",
+      "set": {
+        "minimum": -1500,
+        "maximum": 1500,
+        "value": 350
+      }
+    },
+    {
+      "name": "pilot",
+      "part": "emulation_robot_cat_eye"
+    },
+    {
+      "name": "camera",
+      "part": "camera_view"
+    },
+    {
+      "name": "program_sees",
+      "part": "camera_view"
+    },
+    {
+      "name": "says",
+      "part": "serial_monitor"
+    },
+    {
+      "name": "aim",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "tof",
+      "part": "tof_view"
+    },
+    {
+      "name": "around",
+      "part": "lidar_view"
+    },
+    {
+      "name": "hears",
+      "part": "microphone_view"
+    }
+  ],
+  "wires": [
+    {
+      "a": "body.body_yaw",
+      "b": "gait.heading"
+    },
+    {
+      "a": "body.body_roll",
+      "b": "gait.roll"
+    },
+    {
+      "a": "gait.*",
+      "b": "body.*_target"
+    },
+    {
+      "a": "body.power",
+      "b": "power.power"
+    },
+    {
+      "a": "body.body_x",
+      "b": "motion.A"
+    },
+    {
+      "a": "body.body_y",
+      "b": "motion.B"
+    },
+    {
+      "a": "body.hip_1_angle",
+      "b": "motion.C"
+    },
+    {
+      "a": "body.knee_1_angle",
+      "b": "motion.D"
+    },
+    {
+      "a": "body.foot_lead_1_left",
+      "b": "cables.A"
+    },
+    {
+      "a": "body.knee_lead_1_left",
+      "b": "cables.B"
+    },
+    {
+      "a": "body.hip_lead_1_left",
+      "b": "cables.C"
+    },
+    {
+      "a": "body.eye_lead_left",
+      "b": "cables.D"
+    },
+    {
+      "a": "ball_far.value",
+      "b": "body.rail_target"
+    },
+    {
+      "a": "ball_side.value",
+      "b": "body.ball_target"
+    },
+    {
+      "a": "body.eye_feed",
+      "b": "pilot.feed"
+    },
+    {
+      "a": "body.body_yaw",
+      "b": "pilot.yaw"
+    },
+    {
+      "a": "pilot.go",
+      "b": "gait.go"
+    },
+    {
+      "a": "pilot.turn",
+      "b": "gait.turn"
+    },
+    {
+      "a": "body.uart:eye",
+      "b": "camera.A"
+    },
+    {
+      "a": "pilot.display:sees",
+      "b": "program_sees.A"
+    },
+    {
+      "a": "pilot.uart:console",
+      "b": "says.A"
+    },
+    {
+      "a": "body.uart:depth",
+      "b": "tof.A"
+    },
+    {
+      "a": "body.uart:lidar",
+      "b": "around.A"
+    },
+    {
+      "a": "body.uart:ear",
+      "b": "hears.A"
+    },
+    {
+      "a": "pilot.bearing",
+      "b": "aim.A"
+    },
+    {
+      "a": "pilot.distance",
+      "b": "aim.B"
+    },
+    {
+      "a": "body.body_yaw",
+      "b": "aim.C"
+    },
+    {
+      "a": "pilot.go",
+      "b": "aim.D"
+    }
+  ],
+  "pins": [],
+  "step": 0.005,
+  "id": "servo_cat_that_follows_a_ball"
+}

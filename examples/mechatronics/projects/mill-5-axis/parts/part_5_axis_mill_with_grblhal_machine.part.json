@@ -1,0 +1,1260 @@
+{
+  "description": "A gantry mill, 300 x 240 x 200 mm, with a trunnion that tilts the part and turns it. It shows what is left of the block, what is as wanted and what was cut away wrongly.",
+  "kind": "mechanism",
+  "name": "5-axis mill mechanics",
+  "values": [
+    {
+      "name": "ageing",
+      "value": 1,
+      "unit": ""
+    },
+    {
+      "name": "material",
+      "value": 2,
+      "unit": ""
+    }
+  ],
+  "wear": "ageing",
+  "links": [
+    {
+      "name": "frame",
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            520,
+            40,
+            420
+          ],
+          "at": [
+            0,
+            20,
+            -45
+          ],
+          "mass": 40,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            24,
+            260,
+            24
+          ],
+          "at": [
+            -235,
+            170,
+            -215
+          ],
+          "mass": 1.5,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            24,
+            260,
+            24
+          ],
+          "at": [
+            -235,
+            170,
+            105
+          ],
+          "mass": 1.5,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            24,
+            260,
+            24
+          ],
+          "at": [
+            235,
+            170,
+            -215
+          ],
+          "mass": 1.5,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            24,
+            260,
+            24
+          ],
+          "at": [
+            235,
+            170,
+            105
+          ],
+          "mass": 1.5,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            30,
+            14,
+            380
+          ],
+          "at": [
+            -235,
+            307,
+            -55
+          ],
+          "mass": 3,
+          "color": "#a9b0ba"
+        },
+        {
+          "shape": "box",
+          "size": [
+            30,
+            14,
+            380
+          ],
+          "at": [
+            235,
+            307,
+            -55
+          ],
+          "mass": 3,
+          "color": "#a9b0ba"
+        }
+      ]
+    },
+    {
+      "name": "gantry",
+      "parent": "frame",
+      "joint": "slide",
+      "axis": "z",
+      "at": [
+        0,
+        400,
+        120
+      ],
+      "low": -252,
+      "high": 12,
+      "start": -40.0,
+      "drive": "position",
+      "strength": 1500,
+      "stiff": 1760,
+      "damp": 10560,
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            500,
+            60,
+            30
+          ],
+          "at": [
+            0,
+            0,
+            -75
+          ],
+          "mass": 6,
+          "color": "#2f6fb5"
+        },
+        {
+          "shape": "box",
+          "size": [
+            12,
+            90,
+            80
+          ],
+          "at": [
+            -240,
+            -40,
+            -70
+          ],
+          "mass": 1,
+          "color": "#2f6fb5"
+        },
+        {
+          "shape": "box",
+          "size": [
+            12,
+            90,
+            80
+          ],
+          "at": [
+            240,
+            -40,
+            -70
+          ],
+          "mass": 1,
+          "color": "#2f6fb5"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            12,
+            480,
+            0
+          ],
+          "at": [
+            0,
+            0,
+            -56
+          ],
+          "mass": 0.4,
+          "color": "#a9b0ba",
+          "turn": [
+            0,
+            0,
+            90
+          ]
+        }
+      ],
+      "work_low": -150,
+      "work_high": -90,
+      "pace": 40
+    },
+    {
+      "name": "carriage",
+      "parent": "gantry",
+      "joint": "slide",
+      "axis": "x",
+      "at": [
+        -150,
+        0,
+        0
+      ],
+      "low": -12,
+      "high": 312,
+      "start": 40.0,
+      "drive": "position",
+      "strength": 1500,
+      "stiff": 770,
+      "damp": 4620,
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            90,
+            110,
+            16
+          ],
+          "at": [
+            0,
+            10,
+            -46
+          ],
+          "mass": 2,
+          "color": "#a9b0ba"
+        },
+        {
+          "shape": "box",
+          "size": [
+            14,
+            124,
+            14
+          ],
+          "at": [
+            0,
+            120,
+            -61
+          ],
+          "mass": 0.1,
+          "color": "#3b4048"
+        }
+      ],
+      "work_low": 120,
+      "work_high": 180,
+      "pace": 40
+    },
+    {
+      "name": "ram",
+      "parent": "carriage",
+      "joint": "slide",
+      "axis": "y",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "low": -205,
+      "high": 12,
+      "start": -40.0,
+      "drive": "position",
+      "strength": 1500,
+      "stiff": 385,
+      "damp": 2310,
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            70,
+            90,
+            10
+          ],
+          "at": [
+            0,
+            50,
+            -34
+          ],
+          "mass": 0.6,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            180,
+            8,
+            16
+          ],
+          "at": [
+            120,
+            52,
+            -28
+          ],
+          "mass": 0.1,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            62,
+            110,
+            0
+          ],
+          "at": [
+            0,
+            46,
+            0
+          ],
+          "mass": 2.2,
+          "color": "#a9b0ba"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            24,
+            36,
+            0
+          ],
+          "at": [
+            0,
+            -27,
+            0
+          ],
+          "mass": 0.15,
+          "color": "#d7dbe0"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            50,
+            40,
+            0
+          ],
+          "at": [
+            0,
+            121,
+            0
+          ],
+          "mass": 0.4,
+          "color": "#3b4048"
+        }
+      ],
+      "work_low": -130,
+      "work_high": -60,
+      "pace": 20
+    },
+    {
+      "name": "bearings",
+      "parent": "frame",
+      "at": [
+        0,
+        170,
+        0
+      ],
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            24,
+            155,
+            60
+          ],
+          "at": [
+            -100,
+            -52.5,
+            0
+          ],
+          "mass": 2.5,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "box",
+          "size": [
+            24,
+            155,
+            60
+          ],
+          "at": [
+            100,
+            -52.5,
+            0
+          ],
+          "mass": 2.5,
+          "color": "#3b4048"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            56,
+            60,
+            0
+          ],
+          "at": [
+            -142,
+            0,
+            0
+          ],
+          "mass": 1.2,
+          "color": "#3b4048",
+          "turn": [
+            0,
+            0,
+            90
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tilt",
+      "parent": "bearings",
+      "joint": "hinge",
+      "axis": "x",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "start": 0,
+      "drive": "position",
+      "strength": 60,
+      "rotor": 0.015,
+      "stiff": 57.6,
+      "damp": 19.8,
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            170,
+            10,
+            70
+          ],
+          "at": [
+            0,
+            -42,
+            0
+          ],
+          "mass": 0.9,
+          "color": "#b98a4a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            12,
+            70,
+            60
+          ],
+          "at": [
+            -79,
+            -12,
+            0
+          ],
+          "mass": 0.4,
+          "color": "#b98a4a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            12,
+            70,
+            60
+          ],
+          "at": [
+            79,
+            -12,
+            0
+          ],
+          "mass": 0.4,
+          "color": "#b98a4a"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            42,
+            40,
+            0
+          ],
+          "at": [
+            0,
+            -67,
+            0
+          ],
+          "mass": 0.5,
+          "color": "#3b4048"
+        }
+      ],
+      "low": -5,
+      "high": 100,
+      "work_low": 0,
+      "work_high": 90,
+      "pace": 4
+    },
+    {
+      "name": "table",
+      "parent": "tilt",
+      "joint": "hinge",
+      "axis": "y",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "start": 0,
+      "drive": "position",
+      "strength": 25,
+      "rotor": 0.003,
+      "stiff": 11.52,
+      "damp": 3.96,
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            90,
+            12,
+            0
+          ],
+          "at": [
+            0,
+            -26,
+            0
+          ],
+          "mass": 0.6,
+          "color": "#a9b0ba"
+        }
+      ]
+    }
+  ],
+  "leads": [
+    {
+      "name": "spindle_lead",
+      "wire": "sheathed-1",
+      "cores": 3,
+      "start": "Spindle drive",
+      "end": "Spindle, 500 W",
+      "path": [
+        {
+          "link": "frame",
+          "at": [
+            252,
+            60,
+            -180
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "link": "frame",
+          "at": [
+            252,
+            225,
+            -40
+          ],
+          "way": [
+            0,
+            0,
+            1
+          ],
+          "chain": 20
+        },
+        {
+          "link": "gantry",
+          "at": [
+            252,
+            -35,
+            -60
+          ],
+          "way": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "link": "gantry",
+          "at": [
+            -20,
+            36,
+            -80
+          ],
+          "way": [
+            1,
+            0,
+            0
+          ],
+          "chain": 20
+        },
+        {
+          "link": "carriage",
+          "at": [
+            0,
+            176,
+            -80
+          ],
+          "way": [
+            -1,
+            0,
+            0
+          ]
+        },
+        {
+          "link": "carriage",
+          "at": [
+            60,
+            70,
+            -20
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ],
+          "chain": 20
+        },
+        {
+          "link": "ram",
+          "at": [
+            200,
+            60,
+            -20
+          ],
+          "way": [
+            0,
+            -1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "x_motor",
+      "wire": "sheathed-05",
+      "cores": 4,
+      "start": "Driver x",
+      "end": "Motor of x",
+      "path": [
+        {
+          "link": "frame",
+          "at": [
+            260,
+            60,
+            -190
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "link": "frame",
+          "at": [
+            261,
+            225,
+            -40
+          ],
+          "way": [
+            0,
+            0,
+            1
+          ],
+          "chain": 20
+        },
+        {
+          "link": "gantry",
+          "at": [
+            261,
+            -35,
+            -60
+          ],
+          "way": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "link": "gantry",
+          "at": [
+            240,
+            0,
+            -96
+          ],
+          "way": [
+            -1,
+            0,
+            0
+          ]
+        }
+      ],
+      "feeds": "carriage"
+    },
+    {
+      "name": "z_motor",
+      "wire": "sheathed-05",
+      "cores": 4,
+      "start": "Driver z",
+      "end": "Motor of z",
+      "path": [
+        {
+          "link": "frame",
+          "at": [
+            268,
+            60,
+            -200
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "link": "frame",
+          "at": [
+            270,
+            225,
+            -40
+          ],
+          "way": [
+            0,
+            0,
+            1
+          ],
+          "chain": 20
+        },
+        {
+          "link": "gantry",
+          "at": [
+            270,
+            -35,
+            -60
+          ],
+          "way": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "link": "gantry",
+          "at": [
+            -20,
+            36,
+            -89
+          ],
+          "way": [
+            1,
+            0,
+            0
+          ],
+          "chain": 20
+        },
+        {
+          "link": "carriage",
+          "at": [
+            0,
+            176,
+            -89
+          ],
+          "way": [
+            -1,
+            0,
+            0
+          ]
+        },
+        {
+          "link": "carriage",
+          "at": [
+            0,
+            70,
+            -56
+          ],
+          "way": [
+            0,
+            -1,
+            0
+          ]
+        }
+      ],
+      "feeds": "ram"
+    },
+    {
+      "name": "y_motor",
+      "wire": "sheathed-05",
+      "cores": 4,
+      "start": "Driver y",
+      "end": "Motor of y",
+      "path": [
+        {
+          "link": "frame",
+          "at": [
+            -220,
+            60,
+            -200
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "link": "frame",
+          "at": [
+            -235,
+            300,
+            -250
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ]
+        }
+      ],
+      "feeds": "gantry"
+    },
+    {
+      "name": "a_motor",
+      "wire": "sheathed-05",
+      "cores": 4,
+      "start": "Driver a",
+      "end": "Motor of a",
+      "path": [
+        {
+          "link": "frame",
+          "at": [
+            -200,
+            50,
+            -150
+          ],
+          "way": [
+            0,
+            0.7,
+            0.7
+          ]
+        },
+        {
+          "link": "bearings",
+          "at": [
+            -180,
+            0,
+            0
+          ],
+          "way": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "feeds": "tilt"
+    },
+    {
+      "name": "c_motor",
+      "wire": "silicone-18",
+      "cores": 4,
+      "start": "Driver c",
+      "end": "Motor of c",
+      "path": [
+        {
+          "link": "frame",
+          "at": [
+            40,
+            30,
+            -215
+          ],
+          "way": [
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "link": "frame",
+          "at": [
+            40,
+            30,
+            -160
+          ],
+          "way": [
+            0,
+            0.7,
+            0.7
+          ]
+        },
+        {
+          "link": "tilt",
+          "at": [
+            40,
+            -62,
+            -20
+          ],
+          "way": [
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "feeds": "table"
+    }
+  ],
+  "ties": [],
+  "works": [
+    {
+      "name": "part",
+      "tool": "ram",
+      "tip": [
+        0,
+        -90,
+        0
+      ],
+      "table": "table",
+      "kind": "solid",
+      "stock": [
+        [
+          -20,
+          -20,
+          0
+        ],
+        [
+          20,
+          20,
+          48
+        ]
+      ],
+      "cell": 0.5,
+      "tools": [
+        {
+          "name": "flat 6",
+          "shape": "flat",
+          "across": 6,
+          "long": 45,
+          "holder": 24
+        },
+        {
+          "name": "ball 6",
+          "shape": "ball",
+          "across": 6,
+          "long": 45,
+          "holder": 24
+        },
+        {
+          "name": "flat 4",
+          "shape": "flat",
+          "across": 4,
+          "long": 45,
+          "holder": 24
+        }
+      ],
+      "wanted": [
+        {
+          "op": "add",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "along": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 17,
+          "tall": 60
+        },
+        {
+          "op": "keep",
+          "shape": "ball",
+          "at": [
+            0,
+            0,
+            18.92
+          ],
+          "radius": 27.08
+        },
+        {
+          "op": "add",
+          "shape": "box",
+          "low": [
+            -20,
+            -20,
+            0
+          ],
+          "high": [
+            20,
+            20,
+            10
+          ]
+        },
+        {
+          "op": "cut",
+          "shape": "cylinder",
+          "at": [
+            10,
+            0,
+            31
+          ],
+          "along": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "radius": 7,
+          "tall": 12
+        },
+        {
+          "op": "cut",
+          "shape": "slot",
+          "at": [
+            -12,
+            0,
+            26
+          ],
+          "along": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "way": [
+            0,
+            0,
+            10
+          ],
+          "radius": 3,
+          "tall": 12
+        },
+        {
+          "op": "cut",
+          "shape": "cylinder",
+          "at": [
+            0,
+            8,
+            31
+          ],
+          "along": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "radius": 4,
+          "tall": 14
+        },
+        {
+          "op": "cut",
+          "shape": "cylinder",
+          "at": [
+            0,
+            -8,
+            31
+          ],
+          "along": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "radius": 4,
+          "tall": 14
+        },
+        {
+          "op": "cut",
+          "shape": "cylinder",
+          "at": [
+            0,
+            14.5,
+            39.24
+          ],
+          "along": [
+            0.0,
+            0.7071067811865476,
+            0.7071067811865476
+          ],
+          "radius": 4.5,
+          "tall": 12
+        },
+        {
+          "op": "cut",
+          "shape": "cylinder",
+          "at": [
+            0,
+            -14.5,
+            39.24
+          ],
+          "along": [
+            0.0,
+            -0.7071067811865476,
+            0.7071067811865476
+          ],
+          "radius": 4.5,
+          "tall": 12
+        },
+        {
+          "op": "cut",
+          "shape": "cylinder",
+          "at": [
+            0,
+            8.84314575050762,
+            33.58314575050762
+          ],
+          "along": [
+            0.0,
+            0.7071067811865476,
+            0.7071067811865476
+          ],
+          "radius": 2,
+          "tall": 12
+        },
+        {
+          "op": "cut",
+          "shape": "cylinder",
+          "at": [
+            0,
+            -8.84314575050762,
+            33.58314575050762
+          ],
+          "along": [
+            0.0,
+            -0.7071067811865476,
+            0.7071067811865476
+          ],
+          "radius": 2,
+          "tall": 12
+        },
+        {
+          "op": "cut",
+          "shape": "groove",
+          "far": 19.2,
+          "radius": 3,
+          "rise": 6,
+          "turns": 1,
+          "at": [
+            0,
+            0,
+            14
+          ]
+        }
+      ],
+      "tolerance": 0.25,
+      "need": 0.05,
+      "rate": 2,
+      "clampings": [
+        {
+          "name": "on the platter",
+          "turn": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              -1.0,
+              0.0
+            ]
+          ],
+          "at": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "hold": [
+            [
+              [
+                -20,
+                -20,
+                -20
+              ],
+              [
+                20,
+                20,
+                0
+              ]
+            ]
+          ]
+        }
+      ],
+      "around": [
+        [
+          [
+            -32,
+            -32,
+            -32
+          ],
+          [
+            32,
+            -20,
+            32
+          ]
+        ]
+      ],
+      "machine": [
+        150.0,
+        120.0,
+        -140.0
+      ],
+      "material": "material",
+      "coolant": {
+        "kind": "emulsion",
+        "at": [
+          46.0,
+          -34.0,
+          34.0
+        ]
+      },
+      "power": 500
+    }
+  ],
+  "test": {
+    "inputs": {
+      "gantry_target": -120,
+      "carriage_target": 150,
+      "ram_target": -75,
+      "part_spin": 18000,
+      "part_tool": 1,
+      "part_clamping": 1,
+      "part_coolant": 0,
+      "table_target": 45,
+      "tilt_target": 30
+    },
+    "duration": 1.5
+  },
+  "id": "part_5_axis_mill_with_grblhal_machine"
+}

@@ -49,7 +49,8 @@ to three.
 
 ## All machines
 
-Each one is a start in **＋ Add component… › System**.
+Each one is a start in **＋ Add component… › System**. To run one without building it first, take **Open ▾ › Complete projects**: ready
+projects with their firmware, jobs and CAD, from `examples/mechatronics/projects`. The printer there still needs Klipper's host program.
 
 | Machine | What it does | Firmware in it | Needs |
 |---|---|---|---|
@@ -68,7 +69,7 @@ Each one is a start in **＋ Add component… › System**.
 | **Joint with firmware**, **Joint as a model** | one joint of that arm, both ways | STM32L476, none | Renode for the first |
 | **Boards on a serial line** | two boards that talk to each other | 2 × STM32F405 | Renode |
 
-One more is a project to open, `examples/mechatronics/laptop-cooling`: [a quieter laptop](laptop-cooling/index.md), two simulated blowers and the
+One more is only a project in that menu, `examples/mechatronics/laptop-cooling`: [a quieter laptop](laptop-cooling/index.md), two simulated blowers and the
 firmware that controls them.
 
 ![The humanoid robot in the Lab's 3-D view](../images/machine-humanoid.png)

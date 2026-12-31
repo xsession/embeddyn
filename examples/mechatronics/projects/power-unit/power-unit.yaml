@@ -1,0 +1,154 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Power unit with a load
+step_seconds: 0.001
+duration_seconds: 3600.0
+instances:
+  power_unit_with_a_load_unit_draw:
+    domain: environment
+    model: parts/power_unit_with_a_load_unit_draw_part_f2b605a399.py:Part_power_unit_with_a_load_unit_draw
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        mechanical: power_unit_with_a_load_watts.value
+      outputs:
+        current: power_unit_with_a_load_unit_draw.current
+        loss: power_unit_with_a_load_unit_draw.loss
+      made: power_unit_with_a_load_unit_draw
+      values:
+        voltage: 48.1
+  power_unit_with_a_load_unit_sink:
+    domain: environment
+    model: parts/power_unit_with_a_load_unit_sink_part.py:Part_power_unit_with_a_load_unit_sink
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        taken: power_unit_with_a_load_unit_draw.current
+      outputs:
+        load: power_unit_with_a_load_unit_sink.load
+      made: power_unit_with_a_load_unit_sink
+  power_unit_with_a_load_unit_battery:
+    domain: electrical
+    model: parts/power_unit_with_a_load_unit_battery_part_6f033283e5.cir
+    options:
+      backend: ngspice-shared
+      inline_bindings:
+      - signal: power_unit_with_a_load_unit_battery.bus
+        direction: output
+        vector: V(net_bus)
+        mode: mean
+      - signal: power_unit_with_a_load_unit_battery.load
+        direction: input
+        current_source: I_load
+      made: power_unit_with_a_load_unit_battery
+      values:
+        cells: 13.0
+signals:
+  power_unit_with_a_load_watts.value:
+    domain: environment
+    unit: ''
+    initial: 200.0
+  power_unit_with_a_load_unit_draw.current:
+    domain: environment
+    unit: A
+    initial: 6.375606376
+  power_unit_with_a_load_unit_draw.loss:
+    domain: environment
+    unit: W
+    initial: 71.666666667
+  power_unit_with_a_load_unit_sink.load:
+    domain: environment
+    unit: A
+    initial: -6.375606376
+  power_unit_with_a_load_unit_battery.bus:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  power_unit_with_a_load_unit_battery.load:
+    domain: environment
+    unit: A
+    initial: 0.0
+couplings:
+- source: power_unit_with_a_load_unit_sink.load
+  target: power_unit_with_a_load_unit_battery.load
+metadata:
+  description: Battery and drive electronics. The slider is the mechanical power that the drives give.
+  gui:
+    layout:
+      power_unit_with_a_load_unit_draw:
+      - 410.0
+      - 0.0
+      power_unit_with_a_load_unit_sink:
+      - 740.0
+      - 0.0
+      power_unit_with_a_load_unit_battery:
+      - 1070.0
+      - 0.0
+      power_unit_with_a_load_watts:
+      - 0.0
+      - 0.0
+      power_unit_with_a_load_scope:
+      - 0.0
+      - 100.0
+    nodes:
+    - id: power_unit_with_a_load_watts
+      kind: source
+      part: slider
+      label: power_unit_with_a_load_watts
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1500.0
+        value: 200.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: power_unit_with_a_load_watts.value
+    - id: power_unit_with_a_load_scope
+      kind: instrument
+      part: oscilloscope
+      label: power_unit_with_a_load_scope
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: power_unit_with_a_load_unit_battery.bus
+        B: power_unit_with_a_load_unit_draw.current
+        C: power_unit_with_a_load_unit_draw.loss
+    view:
+      groups:
+      - id: power_unit_with_a_load_group
+        label: power_unit_with_a_load
+        path: power_unit_with_a_load
+        members:
+        - power_unit_with_a_load_watts
+        - power_unit_with_a_load_scope
+      - id: power_unit_with_a_load_unit_group
+        label: unit
+        path: power_unit_with_a_load/unit
+        members:
+        - power_unit_with_a_load_unit_draw
+        - power_unit_with_a_load_unit_sink
+        - power_unit_with_a_load_unit_battery

@@ -23,6 +23,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | plot what a running firmware sends, read and write its variables | [Monitor](monitor.md) | Alt+2 |
 | design a filter, a match or an amplifier; analyse an antenna or a noise spectrum | [RF / EMC](rf.md) | Alt+3 |
 | design an antenna and let two of them hear each other | [Antenna designer](antenna.md) | |
+| connect ESP32, ESP8266 and nRF52840 by Wi-Fi and Bluetooth, and see who hears whom | [Radio networks](radio.md) | |
 | turn a radar dish, steer the beam of an array, find and follow targets | [Radar and beam-forming arrays](radar.md) | |
 | see which code of the firmware runs, how often, and what never runs | [Performance](performance.md) | |
 | see where, when and for what a machine needs power | [Power](power.md) | |

@@ -1,0 +1,27 @@
+{
+  "description": "The angle as the voltage that the controller reads: 0 to 3.3 V for -86 to 86 degrees.",
+  "kind": "environment",
+  "name": "Command line",
+  "values": [],
+  "inputs": [
+    {
+      "name": "command",
+      "unit": "deg"
+    }
+  ],
+  "signals": [
+    {
+      "name": "volts",
+      "shape": "formula",
+      "formula": "clamp(1.65 + 1.1*command*pi/180, 0, 3.3)",
+      "unit": "V"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "command": 30
+    },
+    "duration": 1
+  },
+  "id": "robot_arm_with_firmware_shoulder_line"
+}

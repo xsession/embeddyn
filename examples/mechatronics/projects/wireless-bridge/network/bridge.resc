@@ -1,0 +1,32 @@
+# Two ESP32 with the bridge's firmware in one air. The Lab connects the serial ports of one machine, pc_end: far1 and far2 bring
+# field_end's console and its RS-485 port there.
+$air_scripts?=$ORIGIN/../../../../../embeddyn/mechatronics/peripherals
+$quantum?="0.0002"
+include $air_scripts/radio-air.resc
+include $air_scripts/ResetButton.cs
+include $air_scripts/LedGlow.cs
+
+$board="field_end"; $image=$ORIGIN/../firmware/wireless-bridge.bin; $symbols=$ORIGIN/../firmware/wireless-bridge.elf; $id="02"
+include $air_scripts/radio-esp32.resc
+$board="pc_end"; $image=$ORIGIN/../firmware/wireless-bridge.bin; $symbols=$ORIGIN/../firmware/wireless-bridge.elf; $id="01"
+include $air_scripts/radio-esp32.resc
+
+# a workshop
+air Exponent 3
+air Place "pc_end" 0 0 1
+air Place "field_end" 10 0 1
+
+# Through a variable: the Lab reads this script for the names of the serial ports, and would find only these files' own.
+$bridge=$ORIGIN/..
+mach set "field_end"
+machine LoadPlatformDescription $bridge/boards/esp32_bridge/esp32_bridge.repl
+# the ROLE jumper is in here from the start: the firmware reads it once
+sysbus.gpio OnGPIO 13 false
+
+mach set "pc_end"
+machine LoadPlatformDescription $bridge/boards/esp32_bridge/esp32_bridge.repl
+machine LoadPlatformDescription $bridge/network/ports.repl
+sysbus.gpio OnGPIO 13 true
+air Port sysbus.airport
+sysbus.far1 Show air "field_end"
+sysbus.far2 ShowPort "field_end" "uart2"

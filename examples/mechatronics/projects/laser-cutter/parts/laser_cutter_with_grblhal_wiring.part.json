@@ -1,0 +1,119 @@
+{
+  "description": "Where the step motors want the axes, the end switches, the switch of the window and the emergency stop, and the light that comes out.",
+  "kind": "environment",
+  "name": "Switches and supply of the laser",
+  "values": [
+    {
+      "name": "tube",
+      "value": 40,
+      "unit": "W"
+    },
+    {
+      "name": "head_at",
+      "value": -300,
+      "unit": "mm"
+    },
+    {
+      "name": "gantry_at",
+      "value": -120,
+      "unit": "mm"
+    }
+  ],
+  "inputs": [
+    {
+      "name": "x",
+      "unit": "mm"
+    },
+    {
+      "name": "y",
+      "unit": "mm"
+    },
+    {
+      "name": "duty",
+      "unit": ""
+    },
+    {
+      "name": "head",
+      "unit": "mm"
+    },
+    {
+      "name": "gantry",
+      "unit": "mm"
+    },
+    {
+      "name": "lid",
+      "unit": "deg"
+    },
+    {
+      "name": "opened",
+      "unit": ""
+    },
+    {
+      "name": "stopped",
+      "unit": ""
+    }
+  ],
+  "signals": [
+    {
+      "name": "head_target",
+      "shape": "formula",
+      "formula": "head_at + x",
+      "unit": "mm"
+    },
+    {
+      "name": "gantry_target",
+      "shape": "formula",
+      "formula": "gantry_at + y",
+      "unit": "mm"
+    },
+    {
+      "name": "lid_target",
+      "shape": "formula",
+      "formula": "-70 if opened > 0.5 else 0",
+      "unit": "deg"
+    },
+    {
+      "name": "x_free",
+      "shape": "formula",
+      "formula": "0 if head < -521 else 1",
+      "unit": ""
+    },
+    {
+      "name": "y_free",
+      "shape": "formula",
+      "formula": "0 if gantry < -276 else 1",
+      "unit": ""
+    },
+    {
+      "name": "run_ok",
+      "shape": "formula",
+      "formula": "0 if stopped > 0.5 else 1",
+      "unit": ""
+    },
+    {
+      "name": "light",
+      "shape": "formula",
+      "formula": "0 if stopped > 0.5 or lid < -2 else tube*duty",
+      "unit": "W"
+    },
+    {
+      "name": "place_x",
+      "shape": "formula",
+      "formula": "head - (-516)",
+      "unit": "mm"
+    },
+    {
+      "name": "place_y",
+      "shape": "formula",
+      "formula": "gantry - (-271)",
+      "unit": "mm"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "duty": 0.5
+    },
+    "duration": 1
+  },
+  "id": "laser_cutter_with_grblhal_wiring"
+}

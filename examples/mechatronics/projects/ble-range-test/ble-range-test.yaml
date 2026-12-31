@@ -1,0 +1,216 @@
+# Two nRF52840 SuperMini in one emulated air (network/range.resc). See README.md.
+name: BLE range test (2 x nRF52840 SuperMini)
+step_seconds: 0.01
+duration_seconds: 3600.0
+instances:
+  boards:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: receiver
+      port: auto
+      script: network/range.resc
+      inline_bindings:
+      - signal: distance.value
+        object: sysbus
+        property: sysbus
+        address: 1593835552
+        width: 4
+        direction: input
+        scale: 1000.0
+        label: Distance
+      - signal: loss.value
+        object: sysbus
+        property: sysbus
+        address: 1593836032
+        width: 4
+        direction: input
+        scale: 10.0
+        label: Packets lost
+      - signal: air.strength
+        object: sysbus
+        property: sysbus
+        address: 1593856024
+        width: 4
+        direction: output
+        offset: -256.0
+        label: Strength at the receiver
+      - signal: air.heard
+        object: sysbus
+        property: sysbus
+        address: 1593856016
+        width: 4
+        direction: output
+        label: Packets heard
+      uarts:
+      - name: receiver
+        peripheral: sysbus.uart0
+        signal: receiver.console
+      - name: beacon
+        peripheral: sysbus.far1
+        signal: beacon.console
+      - name: radio_map
+        peripheral: sysbus.airport
+        signal: air.lines
+signals:
+  receiver.console:
+    domain: firmware
+    kind: event
+  beacon.console:
+    domain: firmware
+    kind: event
+  air.lines:
+    domain: firmware
+    kind: event
+  air.strength:
+    domain: firmware
+    unit: dBm
+    initial: 0.0
+  air.heard:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  distance.value:
+    domain: environment
+    unit: m
+    initial: 10.0
+  loss.value:
+    domain: environment
+    unit: '%'
+    initial: 0.0
+metadata:
+  description: One nRF52840 SuperMini sends ten numbered Bluetooth packets a second, the other counts them and measures their strength.
+    Pull the distance until packets get lost. The same firmware goes onto two real boards.
+  gui:
+    layout:
+      boards:
+      - 560.0
+      - 100.0
+      distance:
+      - 20.0
+      - 60.0
+      loss:
+      - 20.0
+      - 260.0
+      strength:
+      - 20.0
+      - 460.0
+      receiver_console:
+      - 900.0
+      - 40.0
+      beacon_console:
+      - 900.0
+      - 330.0
+      map:
+      - 420.0
+      - 620.0
+    nodes:
+    - id: distance
+      kind: source
+      part: slider
+      label: Distance between the boards
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 1.0
+        maximum: 400.0
+        value: 10.0
+        unit: m
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: distance.value
+    - id: loss
+      kind: source
+      part: slider
+      label: Packets lost by disturbance
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 0.0
+        maximum: 100.0
+        value: 0.0
+        unit: '%'
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: loss.value
+    - id: strength
+      kind: instrument
+      part: multimeter
+      label: Strength at the receiver
+      icon: meter
+      settings:
+        mode: value
+        card:
+          w: 375
+          h: 165
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: air.strength
+    - id: receiver_console
+      kind: instrument
+      part: serial_monitor
+      label: Receiver
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 750
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: receiver.console
+    - id: beacon_console
+      kind: instrument
+      part: serial_monitor
+      label: Beacon
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 750
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: beacon.console
+    - id: map
+      kind: instrument
+      part: topology_view
+      label: Range
+      icon: net
+      settings:
+        view: air
+        label: share
+        card:
+          w: 750
+          h: 420
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      channels:
+        A: air.lines

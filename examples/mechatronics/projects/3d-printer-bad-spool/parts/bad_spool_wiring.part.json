@@ -1,0 +1,136 @@
+{
+  "description": "Two motors on crossed belts move the head and the bridge; what the controller hears of the ends and the thermistors; the heaters.",
+  "kind": "environment",
+  "name": "Belts, switches and heaters",
+  "values": [],
+  "inputs": [
+    {
+      "name": "a",
+      "unit": "mm"
+    },
+    {
+      "name": "b",
+      "unit": "mm"
+    },
+    {
+      "name": "z",
+      "unit": "mm"
+    },
+    {
+      "name": "head",
+      "unit": "mm"
+    },
+    {
+      "name": "bridge",
+      "unit": "mm"
+    },
+    {
+      "name": "bed",
+      "unit": "mm"
+    },
+    {
+      "name": "hotend",
+      "unit": "degC"
+    },
+    {
+      "name": "plate",
+      "unit": "degC"
+    },
+    {
+      "name": "hotend_on",
+      "unit": ""
+    },
+    {
+      "name": "plate_on",
+      "unit": ""
+    }
+  ],
+  "signals": [
+    {
+      "name": "head_target",
+      "shape": "formula",
+      "formula": "10 + (a + b)/2",
+      "unit": "mm"
+    },
+    {
+      "name": "bridge_target",
+      "shape": "formula",
+      "formula": "7.4 - (a - b)/2",
+      "unit": "mm"
+    },
+    {
+      "name": "bed_target",
+      "shape": "formula",
+      "formula": "-96.15 - z",
+      "unit": "mm"
+    },
+    {
+      "name": "place_x",
+      "shape": "formula",
+      "formula": "(head - -60)*1",
+      "unit": "mm"
+    },
+    {
+      "name": "place_y",
+      "shape": "formula",
+      "formula": "(bridge - 67.4)*-1",
+      "unit": "mm"
+    },
+    {
+      "name": "place_z",
+      "shape": "formula",
+      "formula": "(bed - 3.85)*-1",
+      "unit": "mm"
+    },
+    {
+      "name": "x_end",
+      "shape": "formula",
+      "formula": "1 if (head - -60)*1 >= 120 else 0",
+      "unit": ""
+    },
+    {
+      "name": "y_end",
+      "shape": "formula",
+      "formula": "1 if (bridge - 67.4)*-1 >= 120 else 0",
+      "unit": ""
+    },
+    {
+      "name": "z_end",
+      "shape": "formula",
+      "formula": "1 if (bed - 3.85)*-1 >= 120 else 0",
+      "unit": ""
+    },
+    {
+      "name": "hotend_level",
+      "shape": "formula",
+      "formula": "4095/(1 + 4700/(100000*exp(3950*(1/(hotend + 273.15) - 1/298.15))))",
+      "unit": ""
+    },
+    {
+      "name": "bed_level",
+      "shape": "formula",
+      "formula": "4095/(1 + 4700/(100000*exp(3950*(1/(plate + 273.15) - 1/298.15))))",
+      "unit": ""
+    },
+    {
+      "name": "hotend_heat",
+      "shape": "formula",
+      "formula": "40*hotend_on",
+      "unit": "W"
+    },
+    {
+      "name": "plate_heat",
+      "shape": "formula",
+      "formula": "60*plate_on",
+      "unit": "W"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "hotend": 25,
+      "plate": 25
+    },
+    "duration": 1
+  },
+  "id": "bad_spool_wiring"
+}

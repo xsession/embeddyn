@@ -1,0 +1,42 @@
+{
+  "description": "Bends down and up again every period while it turns.",
+  "kind": "environment",
+  "name": "Arm motion",
+  "values": [
+    {
+      "name": "period",
+      "value": 4,
+      "unit": "s"
+    },
+    {
+      "name": "bend",
+      "value": 50,
+      "unit": "deg"
+    }
+  ],
+  "signals": [
+    {
+      "name": "turn",
+      "shape": "formula",
+      "formula": "40*sin(2*pi*t/(2*period))",
+      "unit": "deg"
+    },
+    {
+      "name": "upper",
+      "shape": "formula",
+      "formula": "-bend/2*(1 - cos(2*pi*max(t - 0.2, 0)/period))",
+      "unit": "deg"
+    },
+    {
+      "name": "fore",
+      "shape": "formula",
+      "formula": "-0.6*bend*(1 - cos(2*pi*max(t - 0.2, 0)/period))",
+      "unit": "deg"
+    }
+  ],
+  "test": {
+    "inputs": {},
+    "duration": 8
+  },
+  "id": "robot_arm_with_firmware_motion"
+}

@@ -1,0 +1,18 @@
+# One ESP32 on the air, see radio-air.resc. $symbols: its ELF (or one with only the symbols), for the Bluetooth controller.
+mach create $board
+machine LoadPlatformDescription @platforms/cpus/espressif/esp32.repl
+sysbus Unregister sysbus.wdev
+sysbus Unregister sysbus.ana
+sysbus Unregister sysbus.sens
+machine LoadPlatformDescription $ORIGIN/esp32-radio.repl
+sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+spi1.flash LoadImage $image 0
+air Attach sysbus.wifi $board
+air Attach sysbus.bt $board
+air Console $board sysbus.uart0
+sysbus LoadSymbolsFrom $symbols
+bt Hook
+air Number $board $id
+logLevel 3
+# the names above belong to no machine only while none is chosen
+mach clear

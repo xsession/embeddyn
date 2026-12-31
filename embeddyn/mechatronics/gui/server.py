@@ -44,15 +44,18 @@ def _netlist_path(body: dict[str, Any], key: str = "path") -> Path:
 
 
 def _examples() -> list[dict[str, Any]]:
+    """The projects that come with embeddyn: single files, then the complete ones, each in a folder with its firmware, jobs and CAD."""
     result = []
-    for path in sorted(EXAMPLES.glob("*.yaml")):
+    complete = [p for p in (*EXAMPLES.glob("projects/*/*.yaml"), *EXAMPLES.glob("laptop-cooling/laptop-cooling.yaml"))
+                if not p.name.endswith(".hall.yaml")]
+    for path in (*sorted(EXAMPLES.glob("*.yaml")), *sorted(complete, key=lambda p: p.name)):
         try:
             raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         except (OSError, yaml.YAMLError):
             continue
         description = str((raw.get("metadata") or {}).get("description", "")).strip()
         result.append({"name": str(raw.get("name", path.stem)), "file": path.name, "path": str(path),
-                       "description": " ".join(description.split())[:240]})
+                       "group": "" if path.parent == EXAMPLES else "projects", "description": " ".join(description.split())[:240]})
     return result
 
 

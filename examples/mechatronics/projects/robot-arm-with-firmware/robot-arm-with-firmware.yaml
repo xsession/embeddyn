@@ -1,0 +1,1178 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Robot arm with firmware
+step_seconds: 0.001
+duration_seconds: 3600.0
+instances:
+  robot_arm_with_firmware_motion:
+    domain: environment
+    model: parts/robot_arm_with_firmware_motion_part_ddc2fc638b.py:Part_robot_arm_with_firmware_motion
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs: {}
+      outputs:
+        turn: robot_arm_with_firmware_motion.turn
+        upper: robot_arm_with_firmware_motion.upper
+        fore: robot_arm_with_firmware_motion.fore
+      made: robot_arm_with_firmware_motion
+      values:
+        period: 4.0
+  robot_arm_with_firmware_base_control:
+    domain: environment
+    model: parts/robot_arm_with_firmware_base_control_part_638bd6159c.py:Part_robot_arm_with_firmware_base_control
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        temperature: robot_arm_with_firmware_base_winding.temperature
+        speed: robot_arm_with_firmware_base_gear.seen
+        command: robot_arm_with_firmware_motion.turn
+        angle: robot_arm_with_firmware_arm.turn_angle
+      outputs:
+        duty: robot_arm_with_firmware_base_control.duty
+        fault: robot_arm_with_firmware_base_control.fault
+      made: robot_arm_with_firmware_base_control
+      values:
+        kp: 9.0
+        kd: 0.16
+  robot_arm_with_firmware_base_around:
+    domain: environment
+    model: parts/robot_arm_with_firmware_base_around_part_7d3d01e5a0.py:Part_robot_arm_with_firmware_base_around
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs: {}
+      outputs:
+        volts: robot_arm_with_firmware_base_around.volts
+        air: robot_arm_with_firmware_base_around.air
+      made: robot_arm_with_firmware_base_around
+      values:
+        supply: 24.0
+        ambient: 25.0
+  robot_arm_with_firmware_base_motor:
+    domain: electrical
+    model: embeddyn.mechatronics.plants:DCMotorRL
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        resistance: 2.0
+      inputs:
+        duty: robot_arm_with_firmware_base_control.duty
+        supply: robot_arm_with_firmware_base_around.volts
+        speed: robot_arm_with_firmware_base_gear.motor_speed
+      outputs:
+        current: robot_arm_with_firmware_base_motor.current
+        voltage: robot_arm_with_firmware_base_motor.voltage
+        power: robot_arm_with_firmware_base_motor.power
+        torque: robot_arm_with_firmware_base_motor.torque
+        back_emf: robot_arm_with_firmware_base_motor.back_emf
+  robot_arm_with_firmware_base_gear:
+    domain: environment
+    model: parts/robot_arm_with_firmware_base_gear_part.py:Part_robot_arm_with_firmware_base_gear
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        torque: robot_arm_with_firmware_base_motor.torque
+        speed: robot_arm_with_firmware_arm.turn_speed
+      outputs:
+        motor_speed: robot_arm_with_firmware_base_gear.motor_speed
+        joint_torque: robot_arm_with_firmware_base_gear.joint_torque
+        seen: robot_arm_with_firmware_base_gear.seen
+      made: robot_arm_with_firmware_base_gear
+  robot_arm_with_firmware_base_winding:
+    domain: thermal
+    model: embeddyn.mechatronics.plants:ThermalRC
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        resistance_20c: 2.0
+      inputs:
+        ambient: robot_arm_with_firmware_base_around.air
+        current: robot_arm_with_firmware_base_motor.current
+      outputs:
+        temperature: robot_arm_with_firmware_base_winding.temperature
+        resistance: robot_arm_with_firmware_base_winding.resistance
+        copper_loss: robot_arm_with_firmware_base_winding.copper_loss
+  robot_arm_with_firmware_shoulder_line:
+    domain: environment
+    model: parts/robot_arm_with_firmware_shoulder_line_part.py:Part_robot_arm_with_firmware_shoulder_line
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        command: robot_arm_with_firmware_motion.upper
+      outputs:
+        volts: robot_arm_with_firmware_shoulder_line.volts
+      made: robot_arm_with_firmware_shoulder_line
+  robot_arm_with_firmware_shoulder_mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      emulation: robot_arm_with_firmware_arm_joint_l476
+      machine: l476
+      port: auto
+      script: renode/stm32l476-arm.resc
+      firmware: firmware/arm-joint-l476.elf
+      variables:
+        quantum: 1e-05
+      inline_bindings:
+      - signal: robot_arm_with_firmware_shoulder_mcu.command
+        property: adc
+        direction: input
+        object: sysbus.adc1
+        channel: 1
+        scale: 1000000.0
+        min: 0
+        label: command (adc1 1)
+        unit: V
+      - signal: robot_arm_with_firmware_shoulder_mcu.encoder
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1073742884
+        width: 4
+        signed: true
+        scale: 227.55556
+        label: encoder (0x40000424)
+        unit: deg
+      - signal: robot_arm_with_firmware_shoulder_mcu.temperature
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1593835520
+        float32: true
+        label: temperature (0x5F000000)
+        unit: degC
+      - signal: robot_arm_with_firmware_shoulder_mcu.kp
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870916
+        float32: true
+        label: kp (arm_cal+4)
+      - signal: robot_arm_with_firmware_shoulder_mcu.ki
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870920
+        float32: true
+        label: ki (arm_cal+8)
+      - signal: robot_arm_with_firmware_shoulder_mcu.kd
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870924
+        float32: true
+        label: kd (arm_cal+12)
+      - signal: robot_arm_with_firmware_shoulder_mcu.features
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870964
+        width: 4
+        label: features (arm_cal+52)
+      - signal: robot_arm_with_firmware_shoulder_mcu.in1
+        property: gpio_duty
+        direction: output
+        object: sysbus.timer2
+        pin: 0
+        label: in1 (timer2 0)
+      - signal: robot_arm_with_firmware_shoulder_mcu.in2
+        property: gpio_duty
+        direction: output
+        object: sysbus.timer2
+        pin: 1
+        label: in2 (timer2 1)
+      - signal: robot_arm_with_firmware_shoulder_mcu.target
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870972
+        float32: true
+        label: target (tm+4)
+        unit: rad
+      - signal: robot_arm_with_firmware_shoulder_mcu.angle
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870976
+        float32: true
+        label: angle (tm+8)
+        unit: rad
+      - signal: robot_arm_with_firmware_shoulder_mcu.duty_limit
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871004
+        float32: true
+        label: duty_limit (tm+36)
+      - signal: robot_arm_with_firmware_shoulder_mcu.fault
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871008
+        width: 4
+        label: fault (tm+40)
+  robot_arm_with_firmware_shoulder_bridge:
+    domain: electrical
+    model: embeddyn.mechatronics.plants:HBridgePWM
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters: {}
+      inputs:
+        in1: robot_arm_with_firmware_shoulder_mcu.in1
+        in2: robot_arm_with_firmware_shoulder_mcu.in2
+      outputs:
+        duty: robot_arm_with_firmware_shoulder_bridge.duty
+  robot_arm_with_firmware_shoulder_around:
+    domain: environment
+    model: parts/robot_arm_with_firmware_shoulder_around_part_7d3d01e5a0.py:Part_robot_arm_with_firmware_shoulder_around
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs: {}
+      outputs:
+        volts: robot_arm_with_firmware_shoulder_around.volts
+        air: robot_arm_with_firmware_shoulder_around.air
+      made: robot_arm_with_firmware_shoulder_around
+      values:
+        supply: 24.0
+        ambient: 25.0
+  robot_arm_with_firmware_shoulder_motor:
+    domain: electrical
+    model: embeddyn.mechatronics.plants:DCMotorRL
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        resistance: 2.0
+      inputs:
+        duty: robot_arm_with_firmware_shoulder_bridge.duty
+        supply: robot_arm_with_firmware_shoulder_around.volts
+        speed: robot_arm_with_firmware_shoulder_gear.motor_speed
+      outputs:
+        current: robot_arm_with_firmware_shoulder_motor.current
+        voltage: robot_arm_with_firmware_shoulder_motor.voltage
+        power: robot_arm_with_firmware_shoulder_motor.power
+        torque: robot_arm_with_firmware_shoulder_motor.torque
+        back_emf: robot_arm_with_firmware_shoulder_motor.back_emf
+  robot_arm_with_firmware_shoulder_gear:
+    domain: environment
+    model: parts/robot_arm_with_firmware_shoulder_gear_part.py:Part_robot_arm_with_firmware_shoulder_gear
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        torque: robot_arm_with_firmware_shoulder_motor.torque
+        speed: robot_arm_with_firmware_arm.upper_speed
+      outputs:
+        motor_speed: robot_arm_with_firmware_shoulder_gear.motor_speed
+        joint_torque: robot_arm_with_firmware_shoulder_gear.joint_torque
+      made: robot_arm_with_firmware_shoulder_gear
+  robot_arm_with_firmware_shoulder_winding:
+    domain: thermal
+    model: embeddyn.mechatronics.plants:ThermalRC
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        resistance_20c: 2.0
+      inputs:
+        ambient: robot_arm_with_firmware_shoulder_around.air
+        current: robot_arm_with_firmware_shoulder_motor.current
+      outputs:
+        temperature: robot_arm_with_firmware_shoulder_winding.temperature
+        resistance: robot_arm_with_firmware_shoulder_winding.resistance
+        copper_loss: robot_arm_with_firmware_shoulder_winding.copper_loss
+  robot_arm_with_firmware_elbow_line:
+    domain: environment
+    model: parts/robot_arm_with_firmware_elbow_line_part.py:Part_robot_arm_with_firmware_elbow_line
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        command: robot_arm_with_firmware_motion.fore
+      outputs:
+        volts: robot_arm_with_firmware_elbow_line.volts
+      made: robot_arm_with_firmware_elbow_line
+  robot_arm_with_firmware_elbow_mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      emulation: robot_arm_with_firmware_arm_joint_l476
+      machine: l476
+      port: auto
+      script: renode/stm32l476-arm.resc
+      firmware: firmware/arm-joint-l476.elf
+      variables:
+        quantum: 1e-05
+      inline_bindings:
+      - signal: robot_arm_with_firmware_elbow_mcu.command
+        property: adc
+        direction: input
+        object: sysbus.adc1
+        channel: 1
+        scale: 1000000.0
+        min: 0
+        label: command (adc1 1)
+        unit: V
+      - signal: robot_arm_with_firmware_elbow_mcu.encoder
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1073742884
+        width: 4
+        signed: true
+        scale: 227.55556
+        label: encoder (0x40000424)
+        unit: deg
+      - signal: robot_arm_with_firmware_elbow_mcu.temperature
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1593835520
+        float32: true
+        label: temperature (0x5F000000)
+        unit: degC
+      - signal: robot_arm_with_firmware_elbow_mcu.kp
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870916
+        float32: true
+        label: kp (arm_cal+4)
+      - signal: robot_arm_with_firmware_elbow_mcu.ki
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870920
+        float32: true
+        label: ki (arm_cal+8)
+      - signal: robot_arm_with_firmware_elbow_mcu.kd
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870924
+        float32: true
+        label: kd (arm_cal+12)
+      - signal: robot_arm_with_firmware_elbow_mcu.features
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870964
+        width: 4
+        label: features (arm_cal+52)
+      - signal: robot_arm_with_firmware_elbow_mcu.in1
+        property: gpio_duty
+        direction: output
+        object: sysbus.timer2
+        pin: 0
+        label: in1 (timer2 0)
+      - signal: robot_arm_with_firmware_elbow_mcu.in2
+        property: gpio_duty
+        direction: output
+        object: sysbus.timer2
+        pin: 1
+        label: in2 (timer2 1)
+      - signal: robot_arm_with_firmware_elbow_mcu.target
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870972
+        float32: true
+        label: target (tm+4)
+        unit: rad
+      - signal: robot_arm_with_firmware_elbow_mcu.angle
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870976
+        float32: true
+        label: angle (tm+8)
+        unit: rad
+      - signal: robot_arm_with_firmware_elbow_mcu.duty_limit
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871004
+        float32: true
+        label: duty_limit (tm+36)
+      - signal: robot_arm_with_firmware_elbow_mcu.fault
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871008
+        width: 4
+        label: fault (tm+40)
+  robot_arm_with_firmware_elbow_bridge:
+    domain: electrical
+    model: embeddyn.mechatronics.plants:HBridgePWM
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters: {}
+      inputs:
+        in1: robot_arm_with_firmware_elbow_mcu.in1
+        in2: robot_arm_with_firmware_elbow_mcu.in2
+      outputs:
+        duty: robot_arm_with_firmware_elbow_bridge.duty
+  robot_arm_with_firmware_elbow_around:
+    domain: environment
+    model: parts/robot_arm_with_firmware_elbow_around_part_7d3d01e5a0.py:Part_robot_arm_with_firmware_elbow_around
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs: {}
+      outputs:
+        volts: robot_arm_with_firmware_elbow_around.volts
+        air: robot_arm_with_firmware_elbow_around.air
+      made: robot_arm_with_firmware_elbow_around
+      values:
+        supply: 24.0
+        ambient: 25.0
+  robot_arm_with_firmware_elbow_motor:
+    domain: electrical
+    model: embeddyn.mechatronics.plants:DCMotorRL
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        resistance: 2.0
+      inputs:
+        duty: robot_arm_with_firmware_elbow_bridge.duty
+        supply: robot_arm_with_firmware_elbow_around.volts
+        speed: robot_arm_with_firmware_elbow_gear.motor_speed
+      outputs:
+        current: robot_arm_with_firmware_elbow_motor.current
+        voltage: robot_arm_with_firmware_elbow_motor.voltage
+        power: robot_arm_with_firmware_elbow_motor.power
+        torque: robot_arm_with_firmware_elbow_motor.torque
+        back_emf: robot_arm_with_firmware_elbow_motor.back_emf
+  robot_arm_with_firmware_elbow_gear:
+    domain: environment
+    model: parts/robot_arm_with_firmware_elbow_gear_part.py:Part_robot_arm_with_firmware_elbow_gear
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        torque: robot_arm_with_firmware_elbow_motor.torque
+        speed: robot_arm_with_firmware_arm.fore_speed
+      outputs:
+        motor_speed: robot_arm_with_firmware_elbow_gear.motor_speed
+        joint_torque: robot_arm_with_firmware_elbow_gear.joint_torque
+      made: robot_arm_with_firmware_elbow_gear
+  robot_arm_with_firmware_elbow_winding:
+    domain: thermal
+    model: embeddyn.mechatronics.plants:ThermalRC
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        resistance_20c: 2.0
+      inputs:
+        ambient: robot_arm_with_firmware_elbow_around.air
+        current: robot_arm_with_firmware_elbow_motor.current
+      outputs:
+        temperature: robot_arm_with_firmware_elbow_winding.temperature
+        resistance: robot_arm_with_firmware_elbow_winding.resistance
+        copper_loss: robot_arm_with_firmware_elbow_winding.copper_loss
+  robot_arm_with_firmware_arm:
+    domain: mechanical
+    model: parts/robot_arm_with_firmware_arm_part.py:Mechanism_robot_arm_with_firmware_arm
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        payload: 0.5
+      inputs:
+        turn_torque: robot_arm_with_firmware_base_gear.joint_torque
+        upper_torque: robot_arm_with_firmware_shoulder_gear.joint_torque
+        fore_torque: robot_arm_with_firmware_elbow_gear.joint_torque
+      outputs:
+        turn_angle: robot_arm_with_firmware_arm.turn_angle
+        turn_speed: robot_arm_with_firmware_arm.turn_speed
+        upper_angle: robot_arm_with_firmware_arm.upper_angle
+        upper_speed: robot_arm_with_firmware_arm.upper_speed
+        fore_angle: robot_arm_with_firmware_arm.fore_angle
+        fore_speed: robot_arm_with_firmware_arm.fore_speed
+        power: robot_arm_with_firmware_arm.power
+      made: robot_arm_with_firmware_arm
+signals:
+  robot_arm_with_firmware_motion.turn:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  robot_arm_with_firmware_motion.upper:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  robot_arm_with_firmware_motion.fore:
+    domain: environment
+    unit: deg
+    initial: -0.0
+  robot_arm_with_firmware_base_control.duty:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_base_control.fault:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_base_around.volts:
+    domain: environment
+    unit: V
+    initial: 24.0
+  robot_arm_with_firmware_base_around.air:
+    domain: environment
+    unit: degC
+    initial: 25.0
+  robot_arm_with_firmware_base_motor.current:
+    domain: electrical
+    unit: A
+    initial: 0.0
+  robot_arm_with_firmware_base_motor.voltage:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  robot_arm_with_firmware_base_motor.power:
+    domain: electrical
+    unit: W
+    initial: 0.0
+  robot_arm_with_firmware_base_motor.torque:
+    domain: electrical
+    unit: N*m
+    initial: 0.0
+  robot_arm_with_firmware_base_motor.back_emf:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  robot_arm_with_firmware_base_gear.motor_speed:
+    domain: environment
+    unit: rad/s
+    initial: 0.0
+  robot_arm_with_firmware_base_gear.joint_torque:
+    domain: environment
+    unit: N*m
+    initial: 0.0
+  robot_arm_with_firmware_base_gear.seen:
+    domain: environment
+    unit: deg/s
+    initial: 0.0
+  robot_arm_with_firmware_base_winding.temperature:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  robot_arm_with_firmware_base_winding.resistance:
+    domain: thermal
+    unit: ohm
+    initial: 2.0393
+  robot_arm_with_firmware_base_winding.copper_loss:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_line.volts:
+    domain: environment
+    unit: V
+    initial: 1.65
+  robot_arm_with_firmware_shoulder_mcu.command:
+    domain: environment
+    unit: V
+    initial: 1.65
+  robot_arm_with_firmware_shoulder_mcu.encoder:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_mcu.temperature:
+    domain: environment
+    unit: degC
+    initial: 25.0
+  robot_arm_with_firmware_shoulder_mcu.kp:
+    domain: environment
+    unit: ''
+    initial: 9.0
+  robot_arm_with_firmware_shoulder_mcu.ki:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  robot_arm_with_firmware_shoulder_mcu.kd:
+    domain: environment
+    unit: ''
+    initial: 0.16
+  robot_arm_with_firmware_shoulder_mcu.features:
+    domain: environment
+    unit: ''
+    initial: 4.0
+  robot_arm_with_firmware_shoulder_mcu.in1:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_mcu.in2:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_mcu.target:
+    domain: firmware
+    unit: rad
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_mcu.angle:
+    domain: firmware
+    unit: rad
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_mcu.duty_limit:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_mcu.fault:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_bridge.duty:
+    domain: electrical
+    unit: '1'
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_around.volts:
+    domain: environment
+    unit: V
+    initial: 24.0
+  robot_arm_with_firmware_shoulder_around.air:
+    domain: environment
+    unit: degC
+    initial: 25.0
+  robot_arm_with_firmware_shoulder_motor.current:
+    domain: electrical
+    unit: A
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_motor.voltage:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_motor.power:
+    domain: electrical
+    unit: W
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_motor.torque:
+    domain: electrical
+    unit: N*m
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_motor.back_emf:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_gear.motor_speed:
+    domain: environment
+    unit: rad/s
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_gear.joint_torque:
+    domain: environment
+    unit: N*m
+    initial: 0.0
+  robot_arm_with_firmware_shoulder_winding.temperature:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  robot_arm_with_firmware_shoulder_winding.resistance:
+    domain: thermal
+    unit: ohm
+    initial: 2.0393
+  robot_arm_with_firmware_shoulder_winding.copper_loss:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  robot_arm_with_firmware_elbow_line.volts:
+    domain: environment
+    unit: V
+    initial: 1.65
+  robot_arm_with_firmware_elbow_mcu.command:
+    domain: environment
+    unit: V
+    initial: 1.65
+  robot_arm_with_firmware_elbow_mcu.encoder:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  robot_arm_with_firmware_elbow_mcu.temperature:
+    domain: environment
+    unit: degC
+    initial: 25.0
+  robot_arm_with_firmware_elbow_mcu.kp:
+    domain: environment
+    unit: ''
+    initial: 9.0
+  robot_arm_with_firmware_elbow_mcu.ki:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  robot_arm_with_firmware_elbow_mcu.kd:
+    domain: environment
+    unit: ''
+    initial: 0.16
+  robot_arm_with_firmware_elbow_mcu.features:
+    domain: environment
+    unit: ''
+    initial: 4.0
+  robot_arm_with_firmware_elbow_mcu.in1:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_elbow_mcu.in2:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_elbow_mcu.target:
+    domain: firmware
+    unit: rad
+    initial: 0.0
+  robot_arm_with_firmware_elbow_mcu.angle:
+    domain: firmware
+    unit: rad
+    initial: 0.0
+  robot_arm_with_firmware_elbow_mcu.duty_limit:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_elbow_mcu.fault:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  robot_arm_with_firmware_elbow_bridge.duty:
+    domain: electrical
+    unit: '1'
+    initial: 0.0
+  robot_arm_with_firmware_elbow_around.volts:
+    domain: environment
+    unit: V
+    initial: 24.0
+  robot_arm_with_firmware_elbow_around.air:
+    domain: environment
+    unit: degC
+    initial: 25.0
+  robot_arm_with_firmware_elbow_motor.current:
+    domain: electrical
+    unit: A
+    initial: 0.0
+  robot_arm_with_firmware_elbow_motor.voltage:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  robot_arm_with_firmware_elbow_motor.power:
+    domain: electrical
+    unit: W
+    initial: 0.0
+  robot_arm_with_firmware_elbow_motor.torque:
+    domain: electrical
+    unit: N*m
+    initial: 0.0
+  robot_arm_with_firmware_elbow_motor.back_emf:
+    domain: electrical
+    unit: V
+    initial: 0.0
+  robot_arm_with_firmware_elbow_gear.motor_speed:
+    domain: environment
+    unit: rad/s
+    initial: 0.0
+  robot_arm_with_firmware_elbow_gear.joint_torque:
+    domain: environment
+    unit: N*m
+    initial: 0.0
+  robot_arm_with_firmware_elbow_winding.temperature:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  robot_arm_with_firmware_elbow_winding.resistance:
+    domain: thermal
+    unit: ohm
+    initial: 2.0393
+  robot_arm_with_firmware_elbow_winding.copper_loss:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  robot_arm_with_firmware_arm.turn_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_arm_with_firmware_arm.turn_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  robot_arm_with_firmware_arm.upper_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_arm_with_firmware_arm.upper_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  robot_arm_with_firmware_arm.fore_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  robot_arm_with_firmware_arm.fore_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  robot_arm_with_firmware_arm.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+couplings:
+- source: robot_arm_with_firmware_shoulder_line.volts
+  target: robot_arm_with_firmware_shoulder_mcu.command
+- source: robot_arm_with_firmware_shoulder_winding.temperature
+  target: robot_arm_with_firmware_shoulder_mcu.temperature
+- source: robot_arm_with_firmware_elbow_line.volts
+  target: robot_arm_with_firmware_elbow_mcu.command
+- source: robot_arm_with_firmware_elbow_winding.temperature
+  target: robot_arm_with_firmware_elbow_mcu.temperature
+- source: robot_arm_with_firmware_arm.upper_angle
+  target: robot_arm_with_firmware_shoulder_mcu.encoder
+- source: robot_arm_with_firmware_arm.fore_angle
+  target: robot_arm_with_firmware_elbow_mcu.encoder
+scheduler:
+  parallel: true
+metadata:
+  description: 'An arm of three joints. Shoulder and elbow each have an STM32 in Renode that runs the joint''s program;
+    the base is a model with the same pins. A second of it takes about ten: an emulated processor is slower than
+    a real one.'
+  gui:
+    layout:
+      robot_arm_with_firmware_motion:
+      - 0.0
+      - 0.0
+      robot_arm_with_firmware_base_control:
+      - 330.0
+      - 440.0
+      robot_arm_with_firmware_base_around:
+      - 0.0
+      - 440.0
+      robot_arm_with_firmware_base_motor:
+      - 660.0
+      - 440.0
+      robot_arm_with_firmware_base_gear:
+      - 990.0
+      - 440.0
+      robot_arm_with_firmware_base_winding:
+      - 990.0
+      - 560.0
+      robot_arm_with_firmware_shoulder_line:
+      - 0.0
+      - 1300.0
+      robot_arm_with_firmware_shoulder_mcu:
+      - 330.0
+      - 1300.0
+      robot_arm_with_firmware_shoulder_bridge:
+      - 660.0
+      - 1300.0
+      robot_arm_with_firmware_shoulder_around:
+      - 0.0
+      - 1400.0
+      robot_arm_with_firmware_shoulder_motor:
+      - 990.0
+      - 1300.0
+      robot_arm_with_firmware_shoulder_gear:
+      - 990.0
+      - 1460.0
+      robot_arm_with_firmware_shoulder_winding:
+      - 990.0
+      - 1560.0
+      robot_arm_with_firmware_elbow_line:
+      - 0.0
+      - 800.0
+      robot_arm_with_firmware_elbow_mcu:
+      - 330.0
+      - 800.0
+      robot_arm_with_firmware_elbow_bridge:
+      - 660.0
+      - 800.0
+      robot_arm_with_firmware_elbow_around:
+      - 0.0
+      - 900.0
+      robot_arm_with_firmware_elbow_motor:
+      - 990.0
+      - 800.0
+      robot_arm_with_firmware_elbow_gear:
+      - 990.0
+      - 960.0
+      robot_arm_with_firmware_elbow_winding:
+      - 990.0
+      - 1060.0
+      robot_arm_with_firmware_arm:
+      - 0.0
+      - 120.0
+      robot_arm_with_firmware_arm_body:
+      - 660.0
+      - 0.0
+      robot_arm_with_firmware_scope:
+      - 330.0
+      - 0.0
+    nodes:
+    - id: robot_arm_with_firmware_arm_body
+      kind: scene
+      part: scene_model
+      label: robot_arm_with_firmware_arm_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: post__1
+            shape: cylinder
+            size:
+            - 160.0
+            - 200.0
+            - 160.0
+            at:
+            - 0.0
+            - 100.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ''
+          - id: turn__1
+            shape: cylinder
+            size:
+            - 120.0
+            - 60.0
+            - 120.0
+            at:
+            - 0.0
+            - 230.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#c9ced6'
+            fixed: true
+            rides: turn_angle
+          - id: upper__1
+            shape: ball
+            size:
+            - 80.0
+            - 80.0
+            - 80.0
+            at:
+            - 0.0
+            - 280.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: upper_angle
+          - id: upper__2
+            shape: box
+            size:
+            - 50.0
+            - 250.0
+            - 50.0
+            at:
+            - 0.0
+            - 405.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fdf'
+            fixed: true
+            rides: upper_angle
+          - id: fore__1
+            shape: ball
+            size:
+            - 65.0
+            - 65.0
+            - 65.0
+            at:
+            - 0.0
+            - 530.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: fore_angle
+          - id: fore__2
+            shape: box
+            size:
+            - 40.0
+            - 250.0
+            - 40.0
+            at:
+            - 0.0
+            - 655.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fdf'
+            fixed: true
+            rides: fore_angle
+          - id: fore__3
+            shape: ball
+            size:
+            - 60.0
+            - 60.0
+            - 60.0
+            at:
+            - 0.0
+            - 780.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: fore_angle
+          rules: []
+          joints:
+          - id: turn_angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 200.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: upper_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 280.0
+            - 0.0
+            rides: turn_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: fore_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 530.0
+            - 0.0
+            rides: upper_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+      ports:
+      - name: turn_angle
+        direction: in
+        unit: deg
+      - name: upper_angle
+        direction: in
+        unit: deg
+      - name: fore_angle
+        direction: in
+        unit: deg
+      channels:
+        turn_angle: robot_arm_with_firmware_arm.turn_angle
+        upper_angle: robot_arm_with_firmware_arm.upper_angle
+        fore_angle: robot_arm_with_firmware_arm.fore_angle
+    - id: robot_arm_with_firmware_scope
+      kind: instrument
+      part: oscilloscope
+      label: robot_arm_with_firmware_scope
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: robot_arm_with_firmware_motion.upper
+        B: robot_arm_with_firmware_arm.upper_angle
+        C: robot_arm_with_firmware_shoulder_motor.current
+        D: robot_arm_with_firmware_elbow_motor.current
+    view:
+      groups:
+      - id: robot_arm_with_firmware_group
+        label: robot_arm_with_firmware
+        path: robot_arm_with_firmware
+        members:
+        - robot_arm_with_firmware_motion
+        - robot_arm_with_firmware_arm
+        - robot_arm_with_firmware_arm_body
+        - robot_arm_with_firmware_scope
+      - id: robot_arm_with_firmware_base_group
+        label: base
+        path: robot_arm_with_firmware/base
+        members:
+        - robot_arm_with_firmware_base_control
+        - robot_arm_with_firmware_base_around
+        - robot_arm_with_firmware_base_motor
+        - robot_arm_with_firmware_base_gear
+        - robot_arm_with_firmware_base_winding
+      - id: robot_arm_with_firmware_shoulder_group
+        label: shoulder
+        path: robot_arm_with_firmware/shoulder
+        members:
+        - robot_arm_with_firmware_shoulder_line
+        - robot_arm_with_firmware_shoulder_mcu
+        - robot_arm_with_firmware_shoulder_bridge
+        - robot_arm_with_firmware_shoulder_around
+        - robot_arm_with_firmware_shoulder_motor
+        - robot_arm_with_firmware_shoulder_gear
+        - robot_arm_with_firmware_shoulder_winding
+      - id: robot_arm_with_firmware_elbow_group
+        label: elbow
+        path: robot_arm_with_firmware/elbow
+        members:
+        - robot_arm_with_firmware_elbow_line
+        - robot_arm_with_firmware_elbow_mcu
+        - robot_arm_with_firmware_elbow_bridge
+        - robot_arm_with_firmware_elbow_around
+        - robot_arm_with_firmware_elbow_motor
+        - robot_arm_with_firmware_elbow_gear
+        - robot_arm_with_firmware_elbow_winding

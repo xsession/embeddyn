@@ -1,0 +1,168 @@
+{
+  "kind": "system",
+  "name": "Haptic panel with its firmware",
+  "description": "A flat panel of 64 electroosmotic pumps that raise its film into shapes, as in Flat Panel Haptics (CMU, 2023), shaped by the firmware of an emulated STM32F405: a key that gives way under the finger (shape 2), a wave (1), letters (3).",
+  "step": 0.002,
+  "values": [],
+  "members": [
+    {
+      "name": "shape",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 3,
+        "value": 2,
+        "step": 1
+      }
+    },
+    {
+      "name": "auto",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1,
+        "value": 1,
+        "step": 1
+      }
+    },
+    {
+      "name": "press",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1,
+        "value": 0,
+        "step": 0
+      }
+    },
+    {
+      "name": "side",
+      "part": "slider",
+      "set": {
+        "minimum": -28,
+        "maximum": 28,
+        "value": 0
+      }
+    },
+    {
+      "name": "controller",
+      "part": "emulation_haptic_panel_haptic_panel_f405"
+    },
+    {
+      "name": "finger",
+      "part": "made_haptic_panel_with_its_firmware_finger"
+    },
+    {
+      "name": "machine",
+      "part": "made_haptic_panel_with_its_firmware_machine"
+    },
+    {
+      "name": "above",
+      "part": "camera_view"
+    },
+    {
+      "name": "says",
+      "part": "serial_monitor"
+    },
+    {
+      "name": "felt",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "shape.value",
+      "b": "controller.shape"
+    },
+    {
+      "a": "auto.value",
+      "b": "finger.auto"
+    },
+    {
+      "a": "press.value",
+      "b": "finger.press"
+    },
+    {
+      "a": "side.value",
+      "b": "finger.side"
+    },
+    {
+      "a": "controller.row0",
+      "b": "machine.pad_row0"
+    },
+    {
+      "a": "controller.row1",
+      "b": "machine.pad_row1"
+    },
+    {
+      "a": "controller.row2",
+      "b": "machine.pad_row2"
+    },
+    {
+      "a": "controller.row3",
+      "b": "machine.pad_row3"
+    },
+    {
+      "a": "controller.row4",
+      "b": "machine.pad_row4"
+    },
+    {
+      "a": "controller.row5",
+      "b": "machine.pad_row5"
+    },
+    {
+      "a": "controller.row6",
+      "b": "machine.pad_row6"
+    },
+    {
+      "a": "controller.row7",
+      "b": "machine.pad_row7"
+    },
+    {
+      "a": "finger.volts",
+      "b": "machine.pad_volts"
+    },
+    {
+      "a": "finger.height",
+      "b": "machine.finger_target"
+    },
+    {
+      "a": "finger.across",
+      "b": "machine.hand_target"
+    },
+    {
+      "a": "machine.pad_force",
+      "b": "machine.finger_push"
+    },
+    {
+      "a": "machine.pad_force",
+      "b": "controller.force"
+    },
+    {
+      "a": "machine.uart:pad",
+      "b": "above.A"
+    },
+    {
+      "a": "controller.uart:console",
+      "b": "says.A"
+    },
+    {
+      "a": "machine.pad_force",
+      "b": "felt.A"
+    },
+    {
+      "a": "machine.finger_position",
+      "b": "felt.B"
+    },
+    {
+      "a": "machine.pad_top",
+      "b": "felt.C"
+    },
+    {
+      "a": "machine.pad_power",
+      "b": "felt.D"
+    }
+  ],
+  "pins": [],
+  "id": "haptic_panel_with_its_firmware"
+}

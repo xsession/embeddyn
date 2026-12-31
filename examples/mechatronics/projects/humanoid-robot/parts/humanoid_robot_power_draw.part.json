@@ -1,0 +1,49 @@
+{
+  "description": "What the drives and the computer take from the battery, and the heat that is left in the motors.",
+  "kind": "environment",
+  "name": "Drive electronics",
+  "values": [
+    {
+      "name": "efficiency",
+      "value": 0.75,
+      "unit": ""
+    },
+    {
+      "name": "computer",
+      "value": 40,
+      "unit": "W"
+    },
+    {
+      "name": "voltage",
+      "value": 48,
+      "unit": "V"
+    }
+  ],
+  "inputs": [
+    {
+      "name": "mechanical",
+      "unit": "W"
+    }
+  ],
+  "signals": [
+    {
+      "name": "current",
+      "shape": "formula",
+      "formula": "(computer + mechanical/efficiency) / voltage",
+      "unit": "A"
+    },
+    {
+      "name": "loss",
+      "shape": "formula",
+      "formula": "mechanical * (1/efficiency - 1) + 5",
+      "unit": "W"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "mechanical": 200
+    },
+    "duration": 1
+  },
+  "id": "humanoid_robot_power_draw"
+}

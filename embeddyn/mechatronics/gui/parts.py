@@ -181,6 +181,8 @@ _INSTRUMENTS = [
     ("radar_view", "Radar screen", "ppi", 2, "What a radar hears around it, north at the top, with its plots and tracks: A the radar's lines, B the tracks. The mouse tells range, bearing, speed and course.",
      {"reach": "", "glow": "1", "tracks": "1"}),
     ("beam_view", "Beam pattern", "array", 1, "The beam of a dish or an array as it is now: across and upwards, with its side lobes and nulls.", {"form": "polar"}),
+    ("topology_view", "Radio topology", "net", 2, "A radio network as a map: the boards, who hears whom, how strong and how much comes through. A the shared air of an emulation, B the console of a mesh node. Drag a board, or switch its radio off, while it runs.",
+     {"view": "air", "label": "dbm"}),
     ("microphone_view", "Microphone analyser", "mic", 1, "What a microphone on a machine hears, or any signal as sound: wave, spectrum, waterfall; listen, or save it as WAV.",
      {"volume": 0.5, "muted": True, "gain": 1.0}),
 ]

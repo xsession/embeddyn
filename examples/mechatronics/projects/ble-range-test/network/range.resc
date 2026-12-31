@@ -1,0 +1,16 @@
+# Two nRF52840 SuperMini boards in one air. The beacon stays at 0, the Lab moves the receiver.
+$air_scripts?=$ORIGIN/../../../../../embeddyn/mechatronics/peripherals
+$quantum?="0.0001"
+include $air_scripts/radio-air.resc
+
+$board="beacon"; $image=$ORIGIN/../firmware/range_beacon.elf; $id="01"
+include $air_scripts/radio-nrf52840.resc
+$board="receiver"; $image=$ORIGIN/../firmware/range_receiver.elf; $id="02"
+include $air_scripts/radio-nrf52840.resc
+
+air Place "beacon" 0 0 1
+air Place "receiver" 5 0 1
+mach set "receiver"
+machine LoadPlatformDescriptionFromString "airport: Wireless.AirPort @ sysbus 0x5F000000; far1: Wireless.FarConsole @ sysbus 0x5F010000"
+air Port sysbus.airport
+sysbus.far1 Show air "beacon"

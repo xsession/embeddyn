@@ -1,0 +1,188 @@
+{
+  "kind": "system",
+  "name": "Small CNC with grblHAL",
+  "description": "The OLSK Small CNC, an open-source router of 400 x 600 mm, run by grblHAL with the machine's own settings on an emulated STM32F446. It lifts its spindle, looks for its zero with its end switches and mills a small round plate with a pocket and four holes. The camera shows what is cut away. Put your own G-code in with the emulation's monitor line, or type it into the serial monitor.",
+  "step": 0.002,
+  "values": [
+    {
+      "name": "ageing",
+      "value": 1,
+      "unit": ""
+    }
+  ],
+  "members": [
+    {
+      "name": "run",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1,
+        "value": 1
+      }
+    },
+    {
+      "name": "controller",
+      "part": "emulation_small_cnc_small_cnc_f446"
+    },
+    {
+      "name": "stop",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1,
+        "value": 0
+      }
+    },
+    {
+      "name": "plate",
+      "part": "camera_view"
+    },
+    {
+      "name": "cutting",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "wiring",
+      "part": "made_small_cnc_with_grblhal_wiring"
+    },
+    {
+      "name": "machine",
+      "set": {
+        "ageing": "ageing"
+      },
+      "part": "made_small_cnc_with_grblhal_machine"
+    },
+    {
+      "name": "says",
+      "part": "serial_monitor"
+    },
+    {
+      "name": "motion",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "cables",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "machine.slide_position",
+      "b": "wiring.slide"
+    },
+    {
+      "a": "machine.gantry_position",
+      "b": "wiring.gantry"
+    },
+    {
+      "a": "machine.head_position",
+      "b": "wiring.head"
+    },
+    {
+      "a": "wiring.slide_target",
+      "b": "machine.slide_target"
+    },
+    {
+      "a": "wiring.gantry_target",
+      "b": "machine.gantry_target"
+    },
+    {
+      "a": "wiring.head_target",
+      "b": "machine.head_target"
+    },
+    {
+      "a": "wiring.place_x",
+      "b": "motion.A"
+    },
+    {
+      "a": "wiring.place_y",
+      "b": "motion.B"
+    },
+    {
+      "a": "wiring.place_z",
+      "b": "motion.C"
+    },
+    {
+      "a": "controller.x",
+      "b": "wiring.x"
+    },
+    {
+      "a": "controller.y",
+      "b": "wiring.y"
+    },
+    {
+      "a": "controller.z",
+      "b": "wiring.z"
+    },
+    {
+      "a": "run.value",
+      "b": "controller.send"
+    },
+    {
+      "a": "stop.value",
+      "b": "wiring.stopped"
+    },
+    {
+      "a": "controller.spindle",
+      "b": "wiring.duty"
+    },
+    {
+      "a": "wiring.x_free",
+      "b": "controller.x_free"
+    },
+    {
+      "a": "wiring.y_free",
+      "b": "controller.y_free"
+    },
+    {
+      "a": "wiring.run_ok",
+      "b": "controller.run_ok"
+    },
+    {
+      "a": "wiring.spin",
+      "b": "motion.D"
+    },
+    {
+      "a": "wiring.z_free",
+      "b": "controller.z_free"
+    },
+    {
+      "a": "machine.uart:plate",
+      "b": "plate.A"
+    },
+    {
+      "a": "wiring.spin",
+      "b": "machine.plate_spin"
+    },
+    {
+      "a": "machine.plate_load",
+      "b": "cutting.A"
+    },
+    {
+      "a": "machine.plate_removed",
+      "b": "cutting.B"
+    },
+    {
+      "a": "machine.plate_crash",
+      "b": "cutting.C"
+    },
+    {
+      "a": "controller.uart:console",
+      "b": "says.A"
+    },
+    {
+      "a": "machine.motor_2_left",
+      "b": "cables.A"
+    },
+    {
+      "a": "machine.motor_4_left",
+      "b": "cables.B"
+    },
+    {
+      "a": "machine.spindle_left",
+      "b": "cables.C"
+    }
+  ],
+  "pins": [],
+  "id": "small_cnc_with_grblhal"
+}

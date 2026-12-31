@@ -1,0 +1,342 @@
+{
+  "description": "A cat of 45 cm with four legs of three joints, a head and a springy tail.",
+  "kind": "mechanism",
+  "name": "Cat body",
+  "values": [
+    {
+      "name": "length",
+      "value": 300,
+      "unit": "mm"
+    },
+    {
+      "name": "width",
+      "value": 130,
+      "unit": "mm"
+    },
+    {
+      "name": "upper",
+      "value": 110,
+      "unit": "mm"
+    },
+    {
+      "name": "lower",
+      "value": 110,
+      "unit": "mm"
+    },
+    {
+      "name": "body_mass",
+      "value": 3.5,
+      "unit": "kg"
+    },
+    {
+      "name": "strong",
+      "value": 9,
+      "unit": "N*m"
+    }
+  ],
+  "links": [
+    {
+      "name": "body",
+      "joint": "free",
+      "at": [
+        0,
+        "0.87*(upper + lower) + 13",
+        0
+      ],
+      "speed": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            "length + 40",
+            90,
+            "width - 50"
+          ],
+          "at": [
+            0,
+            10,
+            0
+          ],
+          "mass": "0.6*body_mass",
+          "color": "#e08a2a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            "0.6*length",
+            20,
+            50
+          ],
+          "at": [
+            0,
+            62,
+            0
+          ],
+          "mass": 0,
+          "color": "#3a4049"
+        }
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "body",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        "length/2 + 20",
+        40,
+        0
+      ],
+      "low": -40,
+      "high": 50,
+      "drive": "position",
+      "strength": 2,
+      "rotor": 0.0005,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            90,
+            90,
+            90
+          ],
+          "at": [
+            45,
+            35,
+            0
+          ],
+          "mass": "0.07*body_mass",
+          "color": "#e08a2a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            40,
+            25,
+            40
+          ],
+          "at": [
+            92,
+            22,
+            0
+          ],
+          "mass": 0.02,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            12,
+            34,
+            22
+          ],
+          "at": [
+            40,
+            88,
+            -26
+          ],
+          "mass": 0,
+          "color": "#e08a2a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            12,
+            34,
+            22
+          ],
+          "at": [
+            40,
+            88,
+            26
+          ],
+          "mass": 0,
+          "color": "#e08a2a"
+        }
+      ]
+    },
+    {
+      "name": "side",
+      "parent": "body",
+      "joint": "hinge",
+      "axis": "x",
+      "at": [
+        "length/2 * (1 if i <= 2 else -1)",
+        0,
+        "width/2 * (-1)^i"
+      ],
+      "low": -30,
+      "high": 30,
+      "drive": "position",
+      "strength": "strong",
+      "rotor": 0.001,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            46,
+            46,
+            46
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": "0.02*body_mass",
+          "color": "#3a4049"
+        }
+      ],
+      "count": 4
+    },
+    {
+      "name": "hip",
+      "parent": "side",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "low": -80,
+      "high": 80,
+      "drive": "position",
+      "strength": "strong",
+      "rotor": 0.001,
+      "load": true,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            30,
+            "upper - 20",
+            0
+          ],
+          "at": [
+            0,
+            "-upper/2",
+            0
+          ],
+          "mass": "0.03*body_mass",
+          "color": "#e08a2a"
+        }
+      ],
+      "count": 4
+    },
+    {
+      "name": "knee",
+      "parent": "hip",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        "-upper",
+        0
+      ],
+      "low": -130,
+      "high": 130,
+      "drive": "position",
+      "strength": "strong",
+      "rotor": 0.001,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            30,
+            30,
+            30
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0.01,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            20,
+            "lower - 15",
+            0
+          ],
+          "at": [
+            0,
+            "-lower/2",
+            0
+          ],
+          "mass": "0.012*body_mass",
+          "color": "#3a4049"
+        },
+        {
+          "shape": "ball",
+          "size": [
+            26,
+            26,
+            26
+          ],
+          "at": [
+            0,
+            "-lower",
+            0
+          ],
+          "mass": 0.015,
+          "color": "#e8eaee"
+        }
+      ],
+      "count": 4,
+      "touch": true,
+      "grip": 1.2
+    },
+    {
+      "name": "tail",
+      "parent": "body",
+      "count": 5,
+      "chain": true,
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        "-length/2 - 20 if i < 2 else -50",
+        "40 if i < 2 else 0",
+        0
+      ],
+      "spring": 0.15,
+      "damping": 0.004,
+      "low": -60,
+      "high": 60,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            "22 - 2*i",
+            50,
+            0
+          ],
+          "at": [
+            -25,
+            0,
+            0
+          ],
+          "mass": 0.012,
+          "color": "#e08a2a",
+          "turn": [
+            0,
+            0,
+            90
+          ]
+        }
+      ]
+    }
+  ],
+  "ties": [],
+  "test": {
+    "inputs": {},
+    "duration": 2
+  },
+  "id": "robot_cat_body"
+}

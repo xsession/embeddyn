@@ -1,0 +1,16 @@
+// The radio of an ESP8266 for Renode: include RadioAir.cs, EspAnalog.cs and EspWifi.cs first, then
+//   sysbus Unregister sysbus.wdev; sysbus Unregister sysbus.sar; machine LoadPlatformDescription @esp8266-radio.repl
+
+wifi: Wireless.Esp8266Wifi @ sysbus 0x3FF20000
+    Irq -> dport@9
+
+baseband: Wireless.Esp8266Baseband @ sysbus 0x60009800
+    wifi: wifi
+
+adc: Analog.Esp8266Adc @ sysbus 0x60000D00
+
+// analog front end: the driver configures it, nothing here depends on it
+fe: ESP8266.ESP8266_Registers @ sysbus 0x60000500
+    size: 0x100
+    init:
+        SetFixed 0x7C 0x80000000        // the measurement of the calibration is done

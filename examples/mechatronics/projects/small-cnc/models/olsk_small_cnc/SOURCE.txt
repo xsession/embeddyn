@@ -1,0 +1,3 @@
+OLSK Small CNC V3: CNC router with a tool changer, 400 x 600 x 150 mm, by InMachines Ingrassia GmbH / Open Lab Starter Kit
+From https://github.com/Open-Lab-Starter-Kit/OLSK-Small-CNC, licence CERN-OHL-W-2.0.
+Changed by embeddyn: sorted into the links that move, small parts left out, fewer triangles, some colours.

@@ -1,0 +1,4 @@
+// What the Lab reads and sets of the air, and field_end's console and RS-485 port on pc_end's bus. Not hardware.
+airport: Wireless.AirPort @ sysbus 0x5F000000
+far1: Wireless.FarConsole @ sysbus 0x5F010000
+far2: Wireless.FarConsole @ sysbus 0x5F010100

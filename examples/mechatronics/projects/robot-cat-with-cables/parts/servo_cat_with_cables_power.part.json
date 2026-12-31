@@ -1,0 +1,62 @@
+{
+  "description": "Battery and drive electronics.",
+  "kind": "system",
+  "name": "Power unit",
+  "values": [
+    {
+      "name": "cells",
+      "value": 2,
+      "unit": ""
+    }
+  ],
+  "members": [
+    {
+      "name": "draw",
+      "set": {
+        "voltage": "cells*3.7",
+        "computer": 3
+      },
+      "part": "made_servo_cat_with_cables_power_draw"
+    },
+    {
+      "name": "sink",
+      "part": "made_servo_cat_with_cables_power_sink"
+    },
+    {
+      "name": "battery",
+      "set": {
+        "cells": "cells"
+      },
+      "part": "made_servo_cat_with_cables_power_battery"
+    }
+  ],
+  "wires": [
+    {
+      "a": "draw.current",
+      "b": "sink.taken"
+    },
+    {
+      "a": "sink.load",
+      "b": "battery.load"
+    }
+  ],
+  "pins": [
+    {
+      "name": "power",
+      "to": "draw.mechanical"
+    },
+    {
+      "name": "loss",
+      "to": "draw.loss"
+    },
+    {
+      "name": "bus",
+      "to": "battery.bus"
+    },
+    {
+      "name": "current",
+      "to": "draw.current"
+    }
+  ],
+  "id": "servo_cat_with_cables_power"
+}

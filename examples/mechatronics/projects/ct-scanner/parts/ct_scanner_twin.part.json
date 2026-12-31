@@ -1,0 +1,136 @@
+{
+  "kind": "system",
+  "name": "CT scanner twin",
+  "description": "A CT as a digital twin: gantry, table, scan protocol and the heat of the X-ray tube, with a second tube that stands for the measured one until a CSV replay takes its place.",
+  "values": [
+    {
+      "name": "rotation",
+      "value": 0.5,
+      "unit": "s"
+    },
+    {
+      "name": "milliamp",
+      "value": 250,
+      "unit": "mA"
+    },
+    {
+      "name": "patient",
+      "value": 90,
+      "unit": "kg"
+    },
+    {
+      "name": "anode",
+      "value": 350,
+      "unit": "J/K"
+    },
+    {
+      "name": "glow_area",
+      "value": 0.06,
+      "unit": "m^2"
+    },
+    {
+      "name": "bearing",
+      "value": 5,
+      "unit": "K/W"
+    }
+  ],
+  "members": [
+    {
+      "name": "protocol",
+      "set": {
+        "rotation": "rotation",
+        "milliamp": "milliamp"
+      },
+      "part": "made_ct_scanner_twin_protocol"
+    },
+    {
+      "name": "gantry",
+      "set": {
+        "patient": "patient"
+      },
+      "part": "made_ct_scanner_twin_gantry"
+    },
+    {
+      "name": "source",
+      "set": {
+        "anode": "anode",
+        "glow_area": "glow_area",
+        "bearing": "bearing"
+      },
+      "part": "made_ct_scanner_twin_source"
+    },
+    {
+      "name": "pump",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1,
+        "value": 1
+      }
+    },
+    {
+      "name": "motion",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "twin",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "protocol.*",
+      "b": "gantry.*_target"
+    },
+    {
+      "a": "protocol.tube_power",
+      "b": "source.power"
+    },
+    {
+      "a": "protocol.tube_power",
+      "b": "source.real_power"
+    },
+    {
+      "a": "pump.value",
+      "b": "source.pump"
+    },
+    {
+      "a": "pump.value",
+      "b": "source.real_pump"
+    },
+    {
+      "a": "gantry.ring_speed",
+      "b": "motion.A"
+    },
+    {
+      "a": "gantry.table_position",
+      "b": "motion.B"
+    },
+    {
+      "a": "gantry.lift_position",
+      "b": "motion.C"
+    },
+    {
+      "a": "protocol.beam",
+      "b": "motion.D"
+    },
+    {
+      "a": "source.anode",
+      "b": "twin.A"
+    },
+    {
+      "a": "source.drift",
+      "b": "twin.B"
+    },
+    {
+      "a": "source.match",
+      "b": "twin.C"
+    },
+    {
+      "a": "source.alarm",
+      "b": "twin.D"
+    }
+  ],
+  "pins": [],
+  "id": "ct_scanner_twin"
+}

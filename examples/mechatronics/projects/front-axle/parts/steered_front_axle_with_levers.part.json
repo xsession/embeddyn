@@ -1,0 +1,72 @@
+{
+  "kind": "system",
+  "name": "Steered front axle with levers",
+  "description": "Turn the steering wheel and press on the chassis with sliders while it runs: the 3-D view shows the force in rack, rods and springs.",
+  "step": 0.002,
+  "values": [
+    {
+      "name": "weight",
+      "value": 250,
+      "unit": "kg"
+    }
+  ],
+  "members": [
+    {
+      "name": "steer",
+      "part": "slider",
+      "set": {
+        "minimum": -380,
+        "maximum": 380,
+        "value": 0
+      }
+    },
+    {
+      "name": "press",
+      "part": "slider",
+      "set": {
+        "minimum": -2000,
+        "maximum": 0,
+        "value": 0
+      }
+    },
+    {
+      "name": "machine",
+      "set": {
+        "weight": "weight"
+      },
+      "part": "made_steered_front_axle_with_levers_machine"
+    },
+    {
+      "name": "bears",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "steer.value",
+      "b": "machine.wheel_target"
+    },
+    {
+      "a": "press.value",
+      "b": "machine.chassis_push"
+    },
+    {
+      "a": "machine.steering_force",
+      "b": "bears.A"
+    },
+    {
+      "a": "machine.left_rod_force",
+      "b": "bears.B"
+    },
+    {
+      "a": "machine.left_spring_force",
+      "b": "bears.C"
+    },
+    {
+      "a": "machine.right_spring_force",
+      "b": "bears.D"
+    }
+  ],
+  "pins": [],
+  "id": "steered_front_axle_with_levers"
+}

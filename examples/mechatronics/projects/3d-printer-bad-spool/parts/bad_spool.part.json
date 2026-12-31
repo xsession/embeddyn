@@ -1,0 +1,309 @@
+{
+  "kind": "system",
+  "name": "3-D printer with a bad spool",
+  "description": "With filament that hung in a damp room, has bubbles inside and a thick place that gets stuck: set its values and see what comes out. A sensor on the filament lets Klipper pause. The Voron V0.2, an open-source CoreXY printer, run by Klipper: its firmware on an emulated STM32F407 and its host program beside it, both in simulated time. It homes, warms up (quick and bed_quick times as fast as the real one) and prints a small tag. The serial monitor is Klipper's console.",
+  "step": 0.002,
+  "values": [
+    {
+      "name": "ageing",
+      "value": 1,
+      "unit": ""
+    },
+    {
+      "name": "quick",
+      "value": 8,
+      "unit": ""
+    },
+    {
+      "name": "bed_quick",
+      "value": 25,
+      "unit": ""
+    },
+    {
+      "name": "plastic",
+      "value": 1,
+      "unit": ""
+    },
+    {
+      "name": "humidity",
+      "value": 85,
+      "unit": "%"
+    },
+    {
+      "name": "days",
+      "value": 30,
+      "unit": ""
+    },
+    {
+      "name": "dry_hours",
+      "value": 0,
+      "unit": "h"
+    },
+    {
+      "name": "voids",
+      "value": 4,
+      "unit": "%"
+    },
+    {
+      "name": "across",
+      "value": 1.75,
+      "unit": "mm"
+    },
+    {
+      "name": "scatter",
+      "value": 0.02,
+      "unit": "mm"
+    },
+    {
+      "name": "lump",
+      "value": 0.45,
+      "unit": "mm"
+    },
+    {
+      "name": "lump_at",
+      "value": 42,
+      "unit": "mm"
+    },
+    {
+      "name": "clog",
+      "value": 0,
+      "unit": "%"
+    }
+  ],
+  "members": [
+    {
+      "name": "print",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1,
+        "value": 1
+      }
+    },
+    {
+      "name": "controller",
+      "part": "emulation_klipper_f407_spool"
+    },
+    {
+      "name": "wiring",
+      "part": "made_bad_spool_wiring"
+    },
+    {
+      "name": "heat",
+      "set": {
+        "quick": "quick",
+        "bed_quick": "bed_quick"
+      },
+      "part": "made_bad_spool_heat"
+    },
+    {
+      "name": "machine",
+      "set": {
+        "ageing": "ageing",
+        "plastic": "plastic",
+        "humidity": "humidity",
+        "days": "days",
+        "dry_hours": "dry_hours",
+        "voids": "voids",
+        "across": "across",
+        "scatter": "scatter",
+        "lump": "lump",
+        "lump_at": "lump_at",
+        "clog": "clog"
+      },
+      "part": "made_bad_spool_machine"
+    },
+    {
+      "name": "part",
+      "part": "camera_view"
+    },
+    {
+      "name": "says",
+      "part": "serial_monitor"
+    },
+    {
+      "name": "motion",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "warm",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "cables",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "filament",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "print.value",
+      "b": "controller.print"
+    },
+    {
+      "a": "controller.a",
+      "b": "wiring.a"
+    },
+    {
+      "a": "controller.b",
+      "b": "wiring.b"
+    },
+    {
+      "a": "controller.z",
+      "b": "wiring.z"
+    },
+    {
+      "a": "controller.hotend_heater",
+      "b": "wiring.hotend_on"
+    },
+    {
+      "a": "controller.bed_heater",
+      "b": "wiring.plate_on"
+    },
+    {
+      "a": "machine.head_position",
+      "b": "wiring.head"
+    },
+    {
+      "a": "machine.bridge_position",
+      "b": "wiring.bridge"
+    },
+    {
+      "a": "machine.bed_position",
+      "b": "wiring.bed"
+    },
+    {
+      "a": "heat.hotend_temp",
+      "b": "wiring.hotend"
+    },
+    {
+      "a": "heat.plate_temp",
+      "b": "wiring.plate"
+    },
+    {
+      "a": "wiring.x_end",
+      "b": "controller.x_end"
+    },
+    {
+      "a": "wiring.y_end",
+      "b": "controller.y_end"
+    },
+    {
+      "a": "wiring.z_end",
+      "b": "controller.z_end"
+    },
+    {
+      "a": "wiring.hotend_level",
+      "b": "controller.hotend_level"
+    },
+    {
+      "a": "wiring.bed_level",
+      "b": "controller.bed_level"
+    },
+    {
+      "a": "wiring.head_target",
+      "b": "machine.head_target"
+    },
+    {
+      "a": "wiring.bridge_target",
+      "b": "machine.bridge_target"
+    },
+    {
+      "a": "wiring.bed_target",
+      "b": "machine.bed_target"
+    },
+    {
+      "a": "wiring.hotend_heat",
+      "b": "heat.hotend_heat"
+    },
+    {
+      "a": "wiring.plate_heat",
+      "b": "heat.plate_heat"
+    },
+    {
+      "a": "controller.part_fan",
+      "b": "heat.part_fan"
+    },
+    {
+      "a": "controller.hotend_fan",
+      "b": "heat.hotend_fan"
+    },
+    {
+      "a": "controller.feed",
+      "b": "machine.part_feed"
+    },
+    {
+      "a": "machine.uart:part",
+      "b": "part.A"
+    },
+    {
+      "a": "controller.uart:console",
+      "b": "says.A"
+    },
+    {
+      "a": "wiring.place_x",
+      "b": "motion.A"
+    },
+    {
+      "a": "wiring.place_y",
+      "b": "motion.B"
+    },
+    {
+      "a": "wiring.place_z",
+      "b": "motion.C"
+    },
+    {
+      "a": "controller.feed",
+      "b": "motion.D"
+    },
+    {
+      "a": "heat.hotend_temp",
+      "b": "warm.A"
+    },
+    {
+      "a": "heat.plate_temp",
+      "b": "warm.B"
+    },
+    {
+      "a": "machine.hotend_power_left",
+      "b": "cables.A"
+    },
+    {
+      "a": "machine.extruder_motor_left",
+      "b": "cables.B"
+    },
+    {
+      "a": "machine.bed_power_left",
+      "b": "cables.C"
+    },
+    {
+      "a": "heat.hotend_temp",
+      "b": "machine.part_hot"
+    },
+    {
+      "a": "machine.part_wheel",
+      "b": "controller.spool"
+    },
+    {
+      "a": "machine.part_flow",
+      "b": "filament.A"
+    },
+    {
+      "a": "machine.part_force",
+      "b": "filament.B"
+    },
+    {
+      "a": "machine.part_across",
+      "b": "filament.C"
+    },
+    {
+      "a": "machine.part_stuck",
+      "b": "filament.D"
+    }
+  ],
+  "pins": [],
+  "id": "bad_spool"
+}

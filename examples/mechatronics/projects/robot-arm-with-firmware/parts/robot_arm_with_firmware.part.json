@@ -1,0 +1,117 @@
+{
+  "kind": "system",
+  "name": "Robot arm with firmware",
+  "description": "An arm of three joints. Shoulder and elbow each have an STM32 in Renode that runs the joint's program; the base is a model with the same pins. A second of it takes about ten: an emulated processor is slower than a real one.",
+  "values": [
+    {
+      "name": "payload",
+      "value": 0.5,
+      "unit": "kg"
+    },
+    {
+      "name": "period",
+      "value": 4,
+      "unit": "s"
+    }
+  ],
+  "members": [
+    {
+      "name": "motion",
+      "set": {
+        "period": "period"
+      },
+      "part": "made_robot_arm_with_firmware_motion"
+    },
+    {
+      "name": "base",
+      "part": "made_robot_arm_with_firmware_base"
+    },
+    {
+      "name": "shoulder",
+      "part": "made_robot_arm_with_firmware_shoulder"
+    },
+    {
+      "name": "elbow",
+      "part": "made_robot_arm_with_firmware_elbow"
+    },
+    {
+      "name": "arm",
+      "set": {
+        "payload": "payload"
+      },
+      "part": "made_robot_arm_with_firmware_arm"
+    },
+    {
+      "name": "scope",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "motion.turn",
+      "b": "base.command"
+    },
+    {
+      "a": "arm.turn_angle",
+      "b": "base.angle"
+    },
+    {
+      "a": "arm.turn_speed",
+      "b": "base.speed"
+    },
+    {
+      "a": "base.torque",
+      "b": "arm.turn_torque"
+    },
+    {
+      "a": "motion.upper",
+      "b": "shoulder.command"
+    },
+    {
+      "a": "arm.upper_angle",
+      "b": "shoulder.angle"
+    },
+    {
+      "a": "arm.upper_speed",
+      "b": "shoulder.speed"
+    },
+    {
+      "a": "shoulder.torque",
+      "b": "arm.upper_torque"
+    },
+    {
+      "a": "motion.fore",
+      "b": "elbow.command"
+    },
+    {
+      "a": "arm.fore_angle",
+      "b": "elbow.angle"
+    },
+    {
+      "a": "arm.fore_speed",
+      "b": "elbow.speed"
+    },
+    {
+      "a": "elbow.torque",
+      "b": "arm.fore_torque"
+    },
+    {
+      "a": "motion.upper",
+      "b": "scope.A"
+    },
+    {
+      "a": "arm.upper_angle",
+      "b": "scope.B"
+    },
+    {
+      "a": "shoulder.current",
+      "b": "scope.C"
+    },
+    {
+      "a": "elbow.current",
+      "b": "scope.D"
+    }
+  ],
+  "pins": [],
+  "id": "robot_arm_with_firmware"
+}

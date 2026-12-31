@@ -1,0 +1,98 @@
+{
+  "description": "The anode gives its heat off by radiation to the housing; oil carries it to the cooler.",
+  "kind": "thermal",
+  "name": "X-ray tube",
+  "ambient": 24,
+  "values": [
+    {
+      "name": "anode",
+      "value": 350,
+      "unit": "J/K"
+    },
+    {
+      "name": "glow_area",
+      "value": 0.06,
+      "unit": "m^2"
+    },
+    {
+      "name": "emissivity",
+      "value": 0.8,
+      "unit": ""
+    },
+    {
+      "name": "bearing",
+      "value": 5,
+      "unit": "K/W"
+    },
+    {
+      "name": "oil",
+      "value": 0.2,
+      "unit": "kg/s"
+    }
+  ],
+  "bodies": [
+    {
+      "name": "anode",
+      "capacity": "anode",
+      "heat": true,
+      "output": true,
+      "alarm": 1300
+    },
+    {
+      "name": "housing",
+      "capacity": 12000,
+      "output": true,
+      "alarm": 75
+    },
+    {
+      "name": "cooler",
+      "capacity": 6000,
+      "output": true
+    }
+  ],
+  "paths": [
+    {
+      "a": "anode",
+      "b": "housing",
+      "kind": "radiation",
+      "area": "glow_area",
+      "emissivity": "emissivity"
+    },
+    {
+      "a": "anode",
+      "b": "housing",
+      "resistance": "bearing"
+    },
+    {
+      "a": "housing",
+      "b": "cooler",
+      "kind": "flow",
+      "rate": "oil",
+      "specific": 1900,
+      "pin": "pump"
+    },
+    {
+      "a": "cooler",
+      "b": "housing",
+      "kind": "flow",
+      "rate": "oil",
+      "specific": 1900,
+      "pin": "pump"
+    },
+    {
+      "a": "cooler",
+      "b": "surroundings",
+      "kind": "convection",
+      "area": 4,
+      "film": 45
+    }
+  ],
+  "test": {
+    "inputs": {
+      "anode_heat": 30000,
+      "pump": 1
+    },
+    "duration": 30
+  },
+  "id": "ct_scanner_twin_source_model"
+}

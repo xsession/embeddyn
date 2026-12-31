@@ -1,0 +1,77 @@
+{
+  "kind": "system",
+  "name": "Differential with levers",
+  "description": "Drive the engine and brake either wheel with sliders while it runs: both wheels get the same torque, and share the turns.",
+  "step": 0.002,
+  "values": [],
+  "members": [
+    {
+      "name": "engine",
+      "part": "slider",
+      "set": {
+        "minimum": -1440,
+        "maximum": 1440,
+        "value": 0
+      }
+    },
+    {
+      "name": "left_brake",
+      "part": "slider",
+      "set": {
+        "minimum": -20,
+        "maximum": 20,
+        "value": 0
+      }
+    },
+    {
+      "name": "right_brake",
+      "part": "slider",
+      "set": {
+        "minimum": -20,
+        "maximum": 20,
+        "value": 0
+      }
+    },
+    {
+      "name": "machine",
+      "set": {},
+      "part": "made_differential_with_levers_machine"
+    },
+    {
+      "name": "bears",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "engine.value",
+      "b": "machine.engine_speed_target"
+    },
+    {
+      "a": "left_brake.value",
+      "b": "machine.left_torque"
+    },
+    {
+      "a": "right_brake.value",
+      "b": "machine.right_torque"
+    },
+    {
+      "a": "machine.left_1_force",
+      "b": "bears.A"
+    },
+    {
+      "a": "machine.right_1_force",
+      "b": "bears.B"
+    },
+    {
+      "a": "machine.engine_load",
+      "b": "bears.C"
+    },
+    {
+      "a": "machine.engine_speed",
+      "b": "bears.D"
+    }
+  ],
+  "pins": [],
+  "id": "differential_with_levers"
+}

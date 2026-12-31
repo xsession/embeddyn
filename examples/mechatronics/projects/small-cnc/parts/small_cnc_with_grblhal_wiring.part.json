@@ -1,0 +1,119 @@
+{
+  "description": "What lies between the controller and the machine: where the motors want the axes, and what the end switches say.",
+  "kind": "environment",
+  "name": "Small CNC with grblHAL: switches and drives",
+  "values": [
+    {
+      "name": "fastest",
+      "value": 31500.0,
+      "unit": "rpm"
+    }
+  ],
+  "inputs": [
+    {
+      "name": "slide",
+      "unit": "mm"
+    },
+    {
+      "name": "gantry",
+      "unit": "mm"
+    },
+    {
+      "name": "head",
+      "unit": "mm"
+    },
+    {
+      "name": "x",
+      "unit": "mm"
+    },
+    {
+      "name": "y",
+      "unit": "mm"
+    },
+    {
+      "name": "z",
+      "unit": "mm"
+    },
+    {
+      "name": "duty",
+      "unit": ""
+    },
+    {
+      "name": "stopped",
+      "unit": ""
+    }
+  ],
+  "signals": [
+    {
+      "name": "slide_target",
+      "shape": "formula",
+      "formula": "-175.0 + (1)*(x)",
+      "unit": "mm"
+    },
+    {
+      "name": "gantry_target",
+      "shape": "formula",
+      "formula": "259.0 + (-1)*(y)",
+      "unit": "mm"
+    },
+    {
+      "name": "head_target",
+      "shape": "formula",
+      "formula": "-23.1 + (1)*(z)",
+      "unit": "mm"
+    },
+    {
+      "name": "place_x",
+      "shape": "formula",
+      "formula": "(slide - (-200.0))*1",
+      "unit": "mm"
+    },
+    {
+      "name": "place_y",
+      "shape": "formula",
+      "formula": "(gantry - (284.0))*-1",
+      "unit": "mm"
+    },
+    {
+      "name": "place_z",
+      "shape": "formula",
+      "formula": "(head - (-153.1))*1",
+      "unit": "mm"
+    },
+    {
+      "name": "x_free",
+      "shape": "formula",
+      "formula": "0 if (slide - (-200.0))*1 < -5 else 1",
+      "unit": ""
+    },
+    {
+      "name": "y_free",
+      "shape": "formula",
+      "formula": "0 if (gantry - (284.0))*-1 < -5 else 1",
+      "unit": ""
+    },
+    {
+      "name": "run_ok",
+      "shape": "formula",
+      "formula": "0 if stopped > 0.5 else 1",
+      "unit": ""
+    },
+    {
+      "name": "spin",
+      "shape": "formula",
+      "formula": "0 if stopped > 0.5 else fastest*duty",
+      "unit": "rpm"
+    },
+    {
+      "name": "z_free",
+      "shape": "formula",
+      "formula": "0 if (head - (-153.1))*1 > 155.0 else 1",
+      "unit": ""
+    }
+  ],
+  "test": {
+    "inputs": {},
+    "duration": 1
+  },
+  "id": "small_cnc_with_grblhal_wiring"
+}

@@ -1,0 +1,1416 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: CT scanner twin
+step_seconds: 0.001
+duration_seconds: 3600.0
+instances:
+  ct_scanner_twin_protocol:
+    domain: environment
+    model: parts/ct_scanner_twin_protocol_part_90dbb6d6ba.py:Part_ct_scanner_twin_protocol
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs: {}
+      outputs:
+        lift: ct_scanner_twin_protocol.lift
+        table: ct_scanner_twin_protocol.table
+        tilt: ct_scanner_twin_protocol.tilt
+        ring_speed: ct_scanner_twin_protocol.ring_speed
+        beam: ct_scanner_twin_protocol.beam
+        tube_power: ct_scanner_twin_protocol.tube_power
+      made: ct_scanner_twin_protocol
+      values:
+        rotation: 0.5
+        milliamp: 250.0
+  ct_scanner_twin_gantry:
+    domain: mechanical
+    model: parts/ct_scanner_twin_gantry_part.py:Mechanism_ct_scanner_twin_gantry
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        patient: 90.0
+      inputs:
+        lift_target: ct_scanner_twin_protocol.lift
+        table_target: ct_scanner_twin_protocol.table
+        tilt_target: ct_scanner_twin_protocol.tilt
+        ring_speed_target: ct_scanner_twin_protocol.ring_speed
+      outputs:
+        lift_position: ct_scanner_twin_gantry.lift_position
+        lift_load: ct_scanner_twin_gantry.lift_load
+        tilt_angle: ct_scanner_twin_gantry.tilt_angle
+        tilt_load: ct_scanner_twin_gantry.tilt_load
+        table_position: ct_scanner_twin_gantry.table_position
+        table_load: ct_scanner_twin_gantry.table_load
+        ring_angle: ct_scanner_twin_gantry.ring_angle
+        ring_speed: ct_scanner_twin_gantry.ring_speed
+        ring_load: ct_scanner_twin_gantry.ring_load
+        power: ct_scanner_twin_gantry.power
+      made: ct_scanner_twin_gantry
+  ct_scanner_twin_source_model:
+    domain: thermal
+    model: parts/ct_scanner_twin_source_model_part_bfbb1b7ec5.py:Part_ct_scanner_twin_source_model
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        anode_heat: ct_scanner_twin_protocol.tube_power
+        pump: ct_scanner_twin_pump.value
+      outputs:
+        anode_temp: ct_scanner_twin_source_model.anode_temp
+        anode_hot: ct_scanner_twin_source_model.anode_hot
+        housing_temp: ct_scanner_twin_source_model.housing_temp
+        housing_hot: ct_scanner_twin_source_model.housing_hot
+        cooler_temp: ct_scanner_twin_source_model.cooler_temp
+      made: ct_scanner_twin_source_model
+      values:
+        anode: 350.0
+        glow_area: 0.06
+        bearing: 5.0
+  ct_scanner_twin_source_real:
+    domain: thermal
+    model: parts/ct_scanner_twin_source_real_part_00d52c38e5.py:Part_ct_scanner_twin_source_real
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        anode_heat: ct_scanner_twin_protocol.tube_power
+        pump: ct_scanner_twin_pump.value
+      outputs:
+        anode_temp: ct_scanner_twin_source_real.anode_temp
+        anode_hot: ct_scanner_twin_source_real.anode_hot
+        housing_temp: ct_scanner_twin_source_real.housing_temp
+        housing_hot: ct_scanner_twin_source_real.housing_hot
+        cooler_temp: ct_scanner_twin_source_real.cooler_temp
+      made: ct_scanner_twin_source_real
+      values:
+        anode: 350.0
+        glow_area: 0.06
+        bearing: 5.0
+        emissivity: 0.48
+  ct_scanner_twin_source_twin:
+    domain: firmware
+    model: embeddyn.mechatronics.plants:TwinMonitor
+    options:
+      backend: python
+      max_step: 0.0001
+      parameters:
+        tolerance: 10.0
+        window: 2.0
+      inputs:
+        measured: ct_scanner_twin_source_real.anode_temp
+        model: ct_scanner_twin_source_model.anode_temp
+      outputs:
+        error: ct_scanner_twin_source_twin.error
+        rms: ct_scanner_twin_source_twin.rms
+        offset: ct_scanner_twin_source_twin.offset
+        match: ct_scanner_twin_source_twin.match
+        alarm: ct_scanner_twin_source_twin.alarm
+signals:
+  ct_scanner_twin_protocol.lift:
+    domain: environment
+    unit: mm
+    initial: 0.0
+  ct_scanner_twin_protocol.table:
+    domain: environment
+    unit: mm
+    initial: 0.0
+  ct_scanner_twin_protocol.tilt:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  ct_scanner_twin_protocol.ring_speed:
+    domain: environment
+    unit: deg/s
+    initial: 0.0
+  ct_scanner_twin_protocol.beam:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_protocol.tube_power:
+    domain: environment
+    unit: W
+    initial: 0.0
+  ct_scanner_twin_gantry.lift_position:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  ct_scanner_twin_gantry.lift_load:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  ct_scanner_twin_gantry.tilt_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  ct_scanner_twin_gantry.tilt_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  ct_scanner_twin_gantry.table_position:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  ct_scanner_twin_gantry.table_load:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  ct_scanner_twin_gantry.ring_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  ct_scanner_twin_gantry.ring_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  ct_scanner_twin_gantry.ring_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  ct_scanner_twin_gantry.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  ct_scanner_twin_source_model.anode_temp:
+    domain: thermal
+    unit: degC
+    initial: 24.0
+  ct_scanner_twin_source_model.anode_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_source_model.housing_temp:
+    domain: thermal
+    unit: degC
+    initial: 24.0
+  ct_scanner_twin_source_model.housing_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_source_model.cooler_temp:
+    domain: thermal
+    unit: degC
+    initial: 24.0
+  ct_scanner_twin_source_real.anode_temp:
+    domain: thermal
+    unit: degC
+    initial: 24.0
+  ct_scanner_twin_source_real.anode_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_source_real.housing_temp:
+    domain: thermal
+    unit: degC
+    initial: 24.0
+  ct_scanner_twin_source_real.housing_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_source_real.cooler_temp:
+    domain: thermal
+    unit: degC
+    initial: 24.0
+  ct_scanner_twin_source_twin.error:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_source_twin.rms:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_source_twin.offset:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_source_twin.match:
+    domain: firmware
+    unit: '%'
+    initial: 100.0
+  ct_scanner_twin_source_twin.alarm:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  ct_scanner_twin_pump.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+metadata:
+  description: 'A CT as a digital twin: gantry, table, scan protocol and the heat of the X-ray tube, with a second
+    tube that stands for the measured one until a CSV replay takes its place.'
+  gui:
+    layout:
+      ct_scanner_twin_protocol:
+      - 0.0
+      - 0.0
+      ct_scanner_twin_gantry:
+      - 330.0
+      - 0.0
+      ct_scanner_twin_source_model:
+      - 0.0
+      - 540.0
+      ct_scanner_twin_source_real:
+      - 0.0
+      - 700.0
+      ct_scanner_twin_source_twin:
+      - 330.0
+      - 540.0
+      ct_scanner_twin_gantry_body:
+      - 990.0
+      - 0.0
+      ct_scanner_twin_pump:
+      - 0.0
+      - 180.0
+      ct_scanner_twin_motion:
+      - 660.0
+      - 0.0
+      ct_scanner_twin_twin:
+      - 0.0
+      - 280.0
+    nodes:
+    - id: ct_scanner_twin_gantry_body
+      kind: scene
+      part: scene_model
+      label: ct_scanner_twin_gantry_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: stand__1
+            shape: box
+            size:
+            - 500.0
+            - 120.0
+            - 2000.0
+            at:
+            - 0.0
+            - 60.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ''
+          - id: stand__2
+            shape: box
+            size:
+            - 240.0
+            - 990.0
+            - 200.0
+            at:
+            - 0.0
+            - 555.0
+            - -900.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: ''
+          - id: stand__3
+            shape: box
+            size:
+            - 240.0
+            - 990.0
+            - 200.0
+            at:
+            - 0.0
+            - 555.0
+            - 900.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: ''
+          - id: lift__1
+            shape: box
+            size:
+            - 900.0
+            - 160.0
+            - 420.0
+            at:
+            - -1500.0
+            - 500.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: lift_position
+          - id: tilt__1
+            shape: box
+            size:
+            - 200.0
+            - 120.0
+            - 1500.0
+            at:
+            - 0.0
+            - 290.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: tilt_angle
+          - id: tilt__2
+            shape: box
+            size:
+            - 200.0
+            - 120.0
+            - 1500.0
+            at:
+            - 0.0
+            - 1810.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: tilt_angle
+          - id: table__1
+            shape: box
+            size:
+            - 2200.0
+            - 50.0
+            - 420.0
+            at:
+            - -1700.0
+            - 630.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: table_position
+          - id: table__2
+            shape: box
+            size:
+            - 1500.0
+            - 180.0
+            - 340.0
+            at:
+            - -1600.0
+            - 745.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#d9b08c'
+            fixed: true
+            rides: table_position
+          - id: table__3
+            shape: ball
+            size:
+            - 190.0
+            - 190.0
+            - 190.0
+            at:
+            - -740.0
+            - 750.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#d9b08c'
+            fixed: true
+            rides: table_position
+          - id: ring__1
+            shape: box
+            size:
+            - 260.0
+            - 260.0
+            - 340.0
+            at:
+            - 0.0
+            - 1650.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fdf'
+            fixed: true
+            rides: ring_angle
+          - id: ring__2
+            shape: box
+            size:
+            - 200.0
+            - 200.0
+            - 300.0
+            at:
+            - 0.0
+            - 1050.0
+            - 660.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#c9ced6'
+            fixed: true
+            rides: ring_angle
+          - id: ring__3
+            shape: box
+            size:
+            - 200.0
+            - 200.0
+            - 300.0
+            at:
+            - 0.0
+            - 1050.0
+            - -660.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#c9ced6'
+            fixed: true
+            rides: ring_angle
+          - id: ring__4
+            shape: box
+            size:
+            - 60.0
+            - 60.0
+            - 60.0
+            at:
+            - 0.0
+            - 390.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ring_angle
+          - id: shell_1__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1449.444
+            - 129.787
+            turn:
+            - 18.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_2__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1389.787
+            - 246.87
+            turn:
+            - 36.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_3__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1296.87
+            - 339.787
+            turn:
+            - 54.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_4__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1179.787
+            - 399.444
+            turn:
+            - 72.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_5__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1050.0
+            - 420.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_6__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 920.213
+            - 399.444
+            turn:
+            - 108.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_7__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 803.13
+            - 339.787
+            turn:
+            - 126.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_8__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 710.213
+            - 246.87
+            turn:
+            - 144.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_9__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 650.556
+            - 129.787
+            turn:
+            - 162.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_10__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 630.0
+            - 0.0
+            turn:
+            - 180.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_11__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 650.556
+            - -129.787
+            turn:
+            - -162.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_12__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 710.213
+            - -246.87
+            turn:
+            - -144.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_13__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 803.13
+            - -339.787
+            turn:
+            - -126.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_14__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 920.213
+            - -399.444
+            turn:
+            - -108.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_15__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1050.0
+            - -420.0
+            turn:
+            - -90.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_16__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1179.787
+            - -399.444
+            turn:
+            - -72.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_17__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1296.87
+            - -339.787
+            turn:
+            - -54.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_18__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1389.787
+            - -246.87
+            turn:
+            - -36.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_19__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1449.444
+            - -129.787
+            turn:
+            - -18.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: shell_20__1
+            shape: box
+            size:
+            - 300.0
+            - 20.0
+            - 131.9469
+            at:
+            - 0.0
+            - 1470.0
+            - -0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e8eaee'
+            fixed: true
+            rides: tilt_angle
+          - id: module_1__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 531.047
+            - -339.245
+            turn:
+            - 33.1731
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_2__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 514.632
+            - -312.699
+            turn:
+            - 30.2885
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_3__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 499.574
+            - -285.361
+            turn:
+            - 27.4038
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_4__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 485.91
+            - -257.299
+            turn:
+            - 24.5192
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_5__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 473.677
+            - -228.585
+            turn:
+            - 21.6346
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_6__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 462.903
+            - -199.292
+            turn:
+            - 18.75
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_7__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 453.618
+            - -169.494
+            turn:
+            - 15.8654
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_8__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 445.844
+            - -139.267
+            turn:
+            - 12.9808
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_9__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 439.601
+            - -108.686
+            turn:
+            - 10.0962
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_10__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 434.905
+            - -77.83
+            turn:
+            - 7.2115
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_11__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 431.767
+            - -46.777
+            turn:
+            - 4.3269
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_12__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 430.196
+            - -15.606
+            turn:
+            - 1.4423
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_13__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 430.196
+            - 15.606
+            turn:
+            - -1.4423
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_14__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 431.767
+            - 46.777
+            turn:
+            - -4.3269
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_15__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 434.905
+            - 77.83
+            turn:
+            - -7.2115
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_16__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 439.601
+            - 108.686
+            turn:
+            - -10.0962
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_17__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 445.844
+            - 139.267
+            turn:
+            - -12.9808
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_18__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 453.618
+            - 169.494
+            turn:
+            - -15.8654
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_19__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 462.903
+            - 199.292
+            turn:
+            - -18.75
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_20__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 473.677
+            - 228.585
+            turn:
+            - -21.6346
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_21__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 485.91
+            - 257.299
+            turn:
+            - -24.5192
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_22__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 499.574
+            - 285.361
+            turn:
+            - -27.4038
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_23__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 514.632
+            - 312.699
+            turn:
+            - -30.2885
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          - id: module_24__1
+            shape: box
+            size:
+            - 160.0
+            - 60.0
+            - 28.0
+            at:
+            - 0.0
+            - 531.047
+            - 339.245
+            turn:
+            - -33.1731
+            - 0.0
+            - -0.0
+            color: '#e08a2a'
+            fixed: true
+            rides: ring_angle
+          rules: []
+          joints:
+          - id: lift_position
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - -1500.0
+            - 500.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: tilt_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 1050.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: table_position
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - -1500.0
+            - 630.0
+            - 0.0
+            rides: lift_position
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: ring_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 1050.0
+            - 0.0
+            rides: tilt_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+      ports:
+      - name: lift_position
+        direction: in
+        unit: mm
+      - name: tilt_angle
+        direction: in
+        unit: deg
+      - name: table_position
+        direction: in
+        unit: mm
+      - name: ring_angle
+        direction: in
+        unit: deg
+      channels:
+        lift_position: ct_scanner_twin_gantry.lift_position
+        tilt_angle: ct_scanner_twin_gantry.tilt_angle
+        table_position: ct_scanner_twin_gantry.table_position
+        ring_angle: ct_scanner_twin_gantry.ring_angle
+    - id: ct_scanner_twin_pump
+      kind: source
+      part: slider
+      label: ct_scanner_twin_pump
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: ct_scanner_twin_pump.value
+    - id: ct_scanner_twin_motion
+      kind: instrument
+      part: oscilloscope
+      label: ct_scanner_twin_motion
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: ct_scanner_twin_gantry.ring_speed
+        B: ct_scanner_twin_gantry.table_position
+        C: ct_scanner_twin_gantry.lift_position
+        D: ct_scanner_twin_protocol.beam
+    - id: ct_scanner_twin_twin
+      kind: instrument
+      part: oscilloscope
+      label: ct_scanner_twin_twin
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: ct_scanner_twin_source_model.anode_temp
+        B: ct_scanner_twin_source_twin.offset
+        C: ct_scanner_twin_source_twin.match
+        D: ct_scanner_twin_source_twin.alarm
+    view:
+      groups:
+      - id: ct_scanner_twin_group
+        label: ct_scanner_twin
+        path: ct_scanner_twin
+        members:
+        - ct_scanner_twin_protocol
+        - ct_scanner_twin_gantry
+        - ct_scanner_twin_gantry_body
+        - ct_scanner_twin_pump
+        - ct_scanner_twin_motion
+        - ct_scanner_twin_twin
+      - id: ct_scanner_twin_source_group
+        label: source
+        path: ct_scanner_twin/source
+        members:
+        - ct_scanner_twin_source_model
+        - ct_scanner_twin_source_real
+        - ct_scanner_twin_source_twin

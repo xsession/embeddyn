@@ -1,0 +1,104 @@
+{
+  "description": "Table up and in, the ring to speed, then a helical scan with X-rays on.",
+  "kind": "environment",
+  "name": "Scan protocol",
+  "values": [
+    {
+      "name": "rotation",
+      "value": 0.5,
+      "unit": "s"
+    },
+    {
+      "name": "pitch",
+      "value": 1,
+      "unit": ""
+    },
+    {
+      "name": "collimation",
+      "value": 40,
+      "unit": "mm"
+    },
+    {
+      "name": "kilovolt",
+      "value": 120,
+      "unit": "kV"
+    },
+    {
+      "name": "milliamp",
+      "value": 250,
+      "unit": "mA"
+    },
+    {
+      "name": "begin",
+      "value": 8,
+      "unit": "s"
+    },
+    {
+      "name": "scan",
+      "value": 6,
+      "unit": "s"
+    },
+    {
+      "name": "height",
+      "value": 340,
+      "unit": "mm"
+    },
+    {
+      "name": "start_at",
+      "value": 700,
+      "unit": "mm"
+    },
+    {
+      "name": "slant",
+      "value": 0,
+      "unit": "deg"
+    }
+  ],
+  "inputs": [],
+  "signals": [
+    {
+      "name": "lift",
+      "shape": "move",
+      "start": 0,
+      "end": "height",
+      "at": 0.2,
+      "fastest": 150,
+      "acceleration": 200,
+      "unit": "mm"
+    },
+    {
+      "name": "table",
+      "shape": "formula",
+      "formula": "start_at*(3*clamp((t - 2.5)/5, 0, 1)^2 - 2*clamp((t - 2.5)/5, 0, 1)^3) + pitch*collimation/rotation*clamp(t - begin, 0, scan)",
+      "unit": "mm"
+    },
+    {
+      "name": "tilt",
+      "shape": "formula",
+      "formula": "slant*clamp(t/3, 0, 1)",
+      "unit": "deg"
+    },
+    {
+      "name": "ring_speed",
+      "shape": "formula",
+      "formula": "360/rotation*clamp((t - 1)/6, 0, 1)*clamp((begin + scan + 5 - t)/4, 0, 1)",
+      "unit": "deg/s"
+    },
+    {
+      "name": "beam",
+      "shape": "formula",
+      "formula": "1 if begin <= t <= begin + scan else 0"
+    },
+    {
+      "name": "tube_power",
+      "shape": "formula",
+      "formula": "kilovolt*milliamp if begin <= t <= begin + scan else 0",
+      "unit": "W"
+    }
+  ],
+  "test": {
+    "inputs": {},
+    "duration": 20
+  },
+  "id": "ct_scanner_twin_protocol"
+}

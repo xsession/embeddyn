@@ -1,0 +1,522 @@
+{
+  "description": "18 driven joints on a free body: 1.6 m, about 45 kg. Every joint has a position drive of limited torque.",
+  "kind": "mechanism",
+  "name": "Humanoid body",
+  "values": [
+    {
+      "name": "thigh",
+      "value": 400,
+      "unit": "mm"
+    },
+    {
+      "name": "shin",
+      "value": 400,
+      "unit": "mm"
+    },
+    {
+      "name": "ankle",
+      "value": 80,
+      "unit": "mm"
+    },
+    {
+      "name": "hips",
+      "value": 200,
+      "unit": "mm"
+    },
+    {
+      "name": "shoulders",
+      "value": 380,
+      "unit": "mm"
+    },
+    {
+      "name": "arm",
+      "value": 280,
+      "unit": "mm"
+    },
+    {
+      "name": "body_mass",
+      "value": 45,
+      "unit": "kg"
+    },
+    {
+      "name": "strong",
+      "value": 150,
+      "unit": "N*m"
+    }
+  ],
+  "links": [
+    {
+      "name": "body",
+      "joint": "free",
+      "at": [
+        0,
+        "thigh + shin + ankle + 1",
+        0
+      ],
+      "speed": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            140,
+            120,
+            "hips + 80"
+          ],
+          "at": [
+            0,
+            40,
+            0
+          ],
+          "mass": "0.2*body_mass",
+          "color": "#3a4049"
+        }
+      ]
+    },
+    {
+      "name": "waist",
+      "parent": "body",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        120,
+        0
+      ],
+      "low": -30,
+      "high": 60,
+      "drive": "position",
+      "strength": "strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            170,
+            380,
+            "shoulders - 90"
+          ],
+          "at": [
+            0,
+            210,
+            0
+          ],
+          "mass": "0.3*body_mass",
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            20,
+            120,
+            160
+          ],
+          "at": [
+            90,
+            260,
+            0
+          ],
+          "mass": 0,
+          "color": "#2f6fdf"
+        }
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "waist",
+      "joint": "hinge",
+      "axis": "y",
+      "at": [
+        0,
+        420,
+        0
+      ],
+      "low": -80,
+      "high": 80,
+      "drive": "position",
+      "strength": 10,
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            60,
+            60,
+            0
+          ],
+          "at": [
+            0,
+            20,
+            0
+          ],
+          "mass": 0.3,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "box",
+          "size": [
+            170,
+            200,
+            150
+          ],
+          "at": [
+            10,
+            140,
+            0
+          ],
+          "mass": "0.05*body_mass",
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            10,
+            60,
+            120
+          ],
+          "at": [
+            98,
+            160,
+            0
+          ],
+          "mass": 0,
+          "color": "#3a4049"
+        }
+      ]
+    },
+    {
+      "name": "shoulder",
+      "parent": "waist",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        350,
+        "shoulders/2 * (-1)^i"
+      ],
+      "low": -170,
+      "high": 170,
+      "drive": "position",
+      "strength": "0.4*strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            100,
+            100,
+            100
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": "0.01*body_mass",
+          "color": "#3a4049"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "spread",
+      "parent": "shoulder",
+      "joint": "hinge",
+      "axis": "x",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "low": -100,
+      "high": 100,
+      "drive": "position",
+      "strength": "0.4*strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            70,
+            "arm - 40",
+            0
+          ],
+          "at": [
+            0,
+            "-arm/2",
+            0
+          ],
+          "mass": "0.02*body_mass",
+          "color": "#c9ced6"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "elbow",
+      "parent": "spread",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        "-arm",
+        0
+      ],
+      "low": 0,
+      "high": 140,
+      "drive": "position",
+      "strength": "0.3*strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            75,
+            75,
+            75
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0.1,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            60,
+            "arm - 40",
+            0
+          ],
+          "at": [
+            0,
+            "-arm/2",
+            0
+          ],
+          "mass": "0.015*body_mass",
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "box",
+          "size": [
+            50,
+            90,
+            30
+          ],
+          "at": [
+            0,
+            "-arm - 30",
+            0
+          ],
+          "mass": 0.3,
+          "color": "#3a4049"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "sway",
+      "parent": "body",
+      "joint": "hinge",
+      "axis": "x",
+      "at": [
+        0,
+        0,
+        "hips/2 * (-1)^i"
+      ],
+      "low": -30,
+      "high": 30,
+      "drive": "position",
+      "strength": "strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            110,
+            110,
+            110
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": "0.02*body_mass",
+          "color": "#3a4049"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "hip",
+      "parent": "sway",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "low": -40,
+      "high": 120,
+      "drive": "position",
+      "strength": "strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            110,
+            "thigh - 60",
+            0
+          ],
+          "at": [
+            0,
+            "-thigh/2",
+            0
+          ],
+          "mass": "0.08*body_mass",
+          "color": "#e8eaee"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "knee",
+      "parent": "hip",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        "-thigh",
+        0
+      ],
+      "low": -150,
+      "high": 0,
+      "drive": "position",
+      "strength": "strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            110,
+            110,
+            110
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0.3,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            90,
+            "shin - 60",
+            0
+          ],
+          "at": [
+            0,
+            "-shin/2",
+            0
+          ],
+          "mass": "0.05*body_mass",
+          "color": "#e8eaee"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "ankle",
+      "parent": "knee",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        "-shin",
+        0
+      ],
+      "low": -60,
+      "high": 60,
+      "drive": "position",
+      "strength": "0.8*strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            70,
+            70,
+            70
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0.2,
+          "color": "#3a4049"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "foot",
+      "parent": "ankle",
+      "joint": "hinge",
+      "axis": "x",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "low": -30,
+      "high": 30,
+      "drive": "position",
+      "strength": "0.6*strong",
+      "rotor": 0.02,
+      "load": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            250,
+            40,
+            110
+          ],
+          "at": [
+            40,
+            "-ankle + 20",
+            0
+          ],
+          "mass": "0.015*body_mass",
+          "color": "#3a4049"
+        }
+      ],
+      "count": 2,
+      "touch": true,
+      "grip": 1
+    }
+  ],
+  "ties": [],
+  "test": {
+    "inputs": {},
+    "duration": 2
+  },
+  "id": "humanoid_robot_body"
+}

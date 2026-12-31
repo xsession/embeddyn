@@ -1,0 +1,37 @@
+{
+  "description": "The voltage the bridge switches and the air round the motor.",
+  "kind": "environment",
+  "name": "Joint supply",
+  "values": [
+    {
+      "name": "supply",
+      "value": 24,
+      "unit": "V"
+    },
+    {
+      "name": "ambient",
+      "value": 25,
+      "unit": "degC"
+    }
+  ],
+  "inputs": [],
+  "signals": [
+    {
+      "name": "volts",
+      "shape": "formula",
+      "formula": "supply",
+      "unit": "V"
+    },
+    {
+      "name": "air",
+      "shape": "formula",
+      "formula": "ambient",
+      "unit": "degC"
+    }
+  ],
+  "test": {
+    "inputs": {},
+    "duration": 1
+  },
+  "id": "robot_arm_with_firmware_base_around"
+}

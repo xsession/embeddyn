@@ -1,0 +1,49 @@
+{
+  "description": "20 turns of the motor for one of the joint.",
+  "kind": "environment",
+  "name": "Joint gear",
+  "values": [
+    {
+      "name": "ratio",
+      "value": 20,
+      "unit": ""
+    },
+    {
+      "name": "efficiency",
+      "value": 0.9,
+      "unit": ""
+    }
+  ],
+  "inputs": [
+    {
+      "name": "speed",
+      "unit": "deg/s"
+    },
+    {
+      "name": "torque",
+      "unit": "N*m"
+    }
+  ],
+  "signals": [
+    {
+      "name": "motor_speed",
+      "shape": "formula",
+      "formula": "ratio*speed*pi/180",
+      "unit": "rad/s"
+    },
+    {
+      "name": "joint_torque",
+      "shape": "formula",
+      "formula": "ratio*efficiency*torque",
+      "unit": "N*m"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "speed": 90,
+      "torque": 0.5
+    },
+    "duration": 1
+  },
+  "id": "robot_arm_with_firmware_shoulder_gear"
+}

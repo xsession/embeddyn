@@ -1,0 +1,67 @@
+{
+  "description": "A 40 W heater in the hotend and 60 W under the bed. The two fans of the head take heat from the hotend while they turn. They warm up faster than they do: quick times the hotend, bed_quick times the bed; 1 is the true time.",
+  "kind": "thermal",
+  "name": "Hotend and bed",
+  "ambient": 25,
+  "values": [
+    {
+      "name": "quick",
+      "value": 8,
+      "unit": ""
+    },
+    {
+      "name": "bed_quick",
+      "value": 25,
+      "unit": ""
+    }
+  ],
+  "bodies": [
+    {
+      "name": "hotend",
+      "capacity": "14/quick",
+      "heat": true,
+      "output": true,
+      "alarm": 300
+    },
+    {
+      "name": "plate",
+      "capacity": "190/bed_quick",
+      "heat": true,
+      "output": true,
+      "alarm": 130
+    }
+  ],
+  "paths": [
+    {
+      "a": "hotend",
+      "b": "surroundings",
+      "resistance": 12
+    },
+    {
+      "a": "hotend",
+      "b": "surroundings",
+      "resistance": 21,
+      "pin": "part_fan",
+      "power": 0.78
+    },
+    {
+      "a": "hotend",
+      "b": "surroundings",
+      "resistance": 60,
+      "pin": "hotend_fan"
+    },
+    {
+      "a": "plate",
+      "b": "surroundings",
+      "resistance": 2.2
+    }
+  ],
+  "test": {
+    "inputs": {
+      "hotend_heat": 20,
+      "plate_heat": 30
+    },
+    "duration": 60
+  },
+  "id": "bad_spool_heat"
+}

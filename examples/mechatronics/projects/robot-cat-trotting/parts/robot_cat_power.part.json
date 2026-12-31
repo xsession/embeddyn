@@ -1,0 +1,61 @@
+{
+  "description": "Battery and drive electronics.",
+  "kind": "system",
+  "name": "Power unit",
+  "values": [
+    {
+      "name": "cells",
+      "value": 3,
+      "unit": ""
+    }
+  ],
+  "members": [
+    {
+      "name": "draw",
+      "set": {
+        "voltage": "cells*3.7"
+      },
+      "part": "made_robot_cat_power_draw"
+    },
+    {
+      "name": "sink",
+      "part": "made_robot_cat_power_sink"
+    },
+    {
+      "name": "battery",
+      "set": {
+        "cells": "cells"
+      },
+      "part": "made_robot_cat_power_battery"
+    }
+  ],
+  "wires": [
+    {
+      "a": "draw.current",
+      "b": "sink.taken"
+    },
+    {
+      "a": "sink.load",
+      "b": "battery.load"
+    }
+  ],
+  "pins": [
+    {
+      "name": "power",
+      "to": "draw.mechanical"
+    },
+    {
+      "name": "loss",
+      "to": "draw.loss"
+    },
+    {
+      "name": "bus",
+      "to": "battery.bus"
+    },
+    {
+      "name": "current",
+      "to": "draw.current"
+    }
+  ],
+  "id": "robot_cat_power"
+}

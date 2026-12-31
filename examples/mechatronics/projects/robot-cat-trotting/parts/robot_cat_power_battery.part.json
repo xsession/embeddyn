@@ -1,0 +1,87 @@
+{
+  "description": "Cells in series with their inner resistance.",
+  "kind": "electrical",
+  "name": "Battery pack",
+  "mode": "drawing",
+  "values": [
+    {
+      "name": "cells",
+      "value": 13,
+      "unit": ""
+    },
+    {
+      "name": "cell_voltage",
+      "value": 3.7,
+      "unit": "V"
+    },
+    {
+      "name": "cell_resistance",
+      "value": 0.008,
+      "unit": "ohm"
+    }
+  ],
+  "drawing": {
+    "parts": [
+      {
+        "id": "B1",
+        "type": "battery",
+        "value": "{cells*cell_voltage} {cells*cell_resistance}",
+        "at": [
+          0,
+          40
+        ]
+      },
+      {
+        "id": "GND1",
+        "type": "ground",
+        "value": "",
+        "at": [
+          0,
+          100
+        ]
+      },
+      {
+        "id": "OUT1",
+        "type": "out_v",
+        "name": "bus",
+        "value": "mean",
+        "at": [
+          180,
+          0
+        ]
+      },
+      {
+        "id": "IIN1",
+        "type": "in_i",
+        "name": "load",
+        "value": "",
+        "at": [
+          -60,
+          0
+        ],
+        "turn": 0
+      }
+    ],
+    "links": [
+      [
+        "B1|-",
+        "GND1|gnd"
+      ],
+      [
+        "B1|+",
+        "OUT1|pin"
+      ],
+      [
+        "IIN1|pin",
+        "B1|+"
+      ]
+    ]
+  },
+  "test": {
+    "inputs": {
+      "load": -5
+    },
+    "duration": 0.01
+  },
+  "id": "robot_cat_power_battery"
+}

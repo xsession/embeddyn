@@ -1,0 +1,41 @@
+{
+  "kind": "system",
+  "name": "Boards on a serial line",
+  "description": "Two emulated STM32F405, USART1 of each on one line. The same program runs on both: it sends five bytes and tells on its console what the other board sent.",
+  "step": 0.005,
+  "values": [],
+  "members": [
+    {
+      "name": "left",
+      "part": "emulation_boards_on_a_serial_line_serial_link_f405"
+    },
+    {
+      "name": "right",
+      "part": "emulation_boards_on_a_serial_line_serial_link_f405"
+    },
+    {
+      "name": "left_hears",
+      "part": "serial_monitor"
+    },
+    {
+      "name": "right_hears",
+      "part": "serial_monitor"
+    }
+  ],
+  "wires": [
+    {
+      "a": "left.usart1",
+      "b": "right.usart1"
+    },
+    {
+      "a": "left.uart:console",
+      "b": "left_hears.A"
+    },
+    {
+      "a": "right.uart:console",
+      "b": "right_hears.A"
+    }
+  ],
+  "pins": [],
+  "id": "boards_on_a_serial_line"
+}

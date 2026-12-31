@@ -1,0 +1,2784 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: 4-axis mill with grblHAL
+step_seconds: 0.002
+duration_seconds: 3600.0
+instances:
+  part_4_axis_mill_with_grblhal_controller:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      emulation: mill_4_axis_mill_4axis_f446
+      machine: f446
+      port: auto
+      script: renode/controller-4axis.resc
+      firmware: firmware/grblhal-f446-4axis.elf
+      variables:
+        quantum: '0.001'
+      inline_bindings:
+      - signal: part_4_axis_mill_with_grblhal_controller.x_free
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortC
+        pin: 7
+        label: x_free (gpioPortC.7)
+      - signal: part_4_axis_mill_with_grblhal_controller.y_free
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortB
+        pin: 6
+        label: y_free (gpioPortB.6)
+      - signal: part_4_axis_mill_with_grblhal_controller.run_ok
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortA
+        pin: 0
+        label: run_ok (gpioPortA.0)
+      - signal: part_4_axis_mill_with_grblhal_controller.send
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1595932672
+        width: 4
+        label: send (0x5F200000)
+      - signal: part_4_axis_mill_with_grblhal_controller.spindle
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884352
+        width: 4
+        scale: 1.0e-06
+        label: spindle (0x5F100100)
+      - signal: part_4_axis_mill_with_grblhal_controller.lines
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1595932676
+        width: 4
+        label: lines (0x5F200004)
+      - signal: part_4_axis_mill_with_grblhal_controller.errors
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1595932680
+        width: 4
+        label: errors (0x5F200008)
+      - signal: part_4_axis_mill_with_grblhal_controller.state
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1595932684
+        width: 4
+        label: state (0x5F20000C)
+      - signal: part_4_axis_mill_with_grblhal_controller.z_free
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortA
+        pin: 6
+        label: z_free (gpioPortA.6)
+      - signal: part_4_axis_mill_with_grblhal_controller.x
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884096
+        width: 4
+        signed: true
+        scale: -0.005
+        label: x (0x5F100000)
+        unit: mm
+      - signal: part_4_axis_mill_with_grblhal_controller.y
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884100
+        width: 4
+        signed: true
+        scale: -0.005
+        label: y (0x5F100004)
+        unit: mm
+      - signal: part_4_axis_mill_with_grblhal_controller.z
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884104
+        width: 4
+        signed: true
+        scale: -0.005
+        label: z (0x5F100008)
+        unit: mm
+      - signal: part_4_axis_mill_with_grblhal_controller.a
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884108
+        width: 4
+        signed: true
+        scale: -0.0125
+        label: a (0x5F10000C)
+        unit: deg
+      - signal: part_4_axis_mill_with_grblhal_controller.tool
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1595932692
+        width: 4
+        label: tool (0x5F200014)
+      - signal: part_4_axis_mill_with_grblhal_controller.clamping
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1595932696
+        width: 4
+        label: clamping (0x5F200018)
+      - signal: part_4_axis_mill_with_grblhal_controller.coolant
+        property: gpio_state
+        direction: output
+        object: sysbus.gpioPortB
+        pin: 0
+        label: coolant (gpioPortB.0)
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: part_4_axis_mill_with_grblhal_controller.console
+  part_4_axis_mill_with_grblhal_wiring:
+    domain: environment
+    model: parts/part_4_axis_mill_with_grblhal_wiring_part.py:Part_part_4_axis_mill_with_grblhal_wiring
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        stopped: part_4_axis_mill_with_grblhal_stop.value
+        x: part_4_axis_mill_with_grblhal_controller.x
+        y: part_4_axis_mill_with_grblhal_controller.y
+        z: part_4_axis_mill_with_grblhal_controller.z
+        a: part_4_axis_mill_with_grblhal_controller.a
+        duty: part_4_axis_mill_with_grblhal_controller.spindle
+        carriage: part_4_axis_mill_with_grblhal_machine.carriage_position
+        gantry: part_4_axis_mill_with_grblhal_machine.gantry_position
+        ram: part_4_axis_mill_with_grblhal_machine.ram_position
+      outputs:
+        carriage_target: part_4_axis_mill_with_grblhal_wiring.carriage_target
+        gantry_target: part_4_axis_mill_with_grblhal_wiring.gantry_target
+        ram_target: part_4_axis_mill_with_grblhal_wiring.ram_target
+        table_target: part_4_axis_mill_with_grblhal_wiring.table_target
+        place_x: part_4_axis_mill_with_grblhal_wiring.place_x
+        place_y: part_4_axis_mill_with_grblhal_wiring.place_y
+        place_z: part_4_axis_mill_with_grblhal_wiring.place_z
+        x_free: part_4_axis_mill_with_grblhal_wiring.x_free
+        y_free: part_4_axis_mill_with_grblhal_wiring.y_free
+        z_free: part_4_axis_mill_with_grblhal_wiring.z_free
+        run_ok: part_4_axis_mill_with_grblhal_wiring.run_ok
+        spin: part_4_axis_mill_with_grblhal_wiring.spin
+      made: part_4_axis_mill_with_grblhal_wiring
+  part_4_axis_mill_with_grblhal_machine:
+    domain: mechanical
+    model: parts/part_4_axis_mill_with_grblhal_machine_part.py:Mechanism_part_4_axis_mill_with_grblhal_machine
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        ageing: 1.0
+        material: 2.0
+      inputs:
+        carriage_target: part_4_axis_mill_with_grblhal_wiring.carriage_target
+        gantry_target: part_4_axis_mill_with_grblhal_wiring.gantry_target
+        ram_target: part_4_axis_mill_with_grblhal_wiring.ram_target
+        table_target: part_4_axis_mill_with_grblhal_wiring.table_target
+        part_spin: part_4_axis_mill_with_grblhal_wiring.spin
+        part_tool: part_4_axis_mill_with_grblhal_controller.tool
+        part_clamping: part_4_axis_mill_with_grblhal_controller.clamping
+        part_coolant: part_4_axis_mill_with_grblhal_controller.coolant
+      outputs:
+        gantry_position: part_4_axis_mill_with_grblhal_machine.gantry_position
+        carriage_position: part_4_axis_mill_with_grblhal_machine.carriage_position
+        table_angle: part_4_axis_mill_with_grblhal_machine.table_angle
+        ram_position: part_4_axis_mill_with_grblhal_machine.ram_position
+        power: part_4_axis_mill_with_grblhal_machine.power
+        spindle_lead_left: part_4_axis_mill_with_grblhal_machine.spindle_lead_left
+        x_motor_left: part_4_axis_mill_with_grblhal_machine.x_motor_left
+        z_motor_left: part_4_axis_mill_with_grblhal_machine.z_motor_left
+        part_removed: part_4_axis_mill_with_grblhal_machine.part_removed
+        part_load: part_4_axis_mill_with_grblhal_machine.part_load
+        part_crash: part_4_axis_mill_with_grblhal_machine.part_crash
+        part_left: part_4_axis_mill_with_grblhal_machine.part_left
+        part_gouge: part_4_axis_mill_with_grblhal_machine.part_gouge
+        part_force: part_4_axis_mill_with_grblhal_machine.part_force
+        part_bend: part_4_axis_mill_with_grblhal_machine.part_bend
+        part_edge: part_4_axis_mill_with_grblhal_machine.part_edge
+        part_heat: part_4_axis_mill_with_grblhal_machine.part_heat
+        part_warm: part_4_axis_mill_with_grblhal_machine.part_warm
+        part_hottest: part_4_axis_mill_with_grblhal_machine.part_hottest
+        part_grown: part_4_axis_mill_with_grblhal_machine.part_grown
+        part_wear: part_4_axis_mill_with_grblhal_machine.part_wear
+        part_tank: part_4_axis_mill_with_grblhal_machine.part_tank
+        part_flute: part_4_axis_mill_with_grblhal_machine.part_flute
+        part_piled: part_4_axis_mill_with_grblhal_machine.part_piled
+        part_recut: part_4_axis_mill_with_grblhal_machine.part_recut
+      events:
+        part: part_4_axis_mill_with_grblhal_machine.part
+      made: part_4_axis_mill_with_grblhal_machine
+signals:
+  part_4_axis_mill_with_grblhal_run.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_stop.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.x_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_controller.y_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_controller.run_ok:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_controller.send:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.spindle:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.lines:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.errors:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.state:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.z_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_controller.x:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.y:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.z:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.a:
+    domain: firmware
+    unit: deg
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.tool:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.clamping:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_controller.coolant:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_wiring.carriage_target:
+    domain: environment
+    unit: mm
+    initial: 40.0
+  part_4_axis_mill_with_grblhal_wiring.gantry_target:
+    domain: environment
+    unit: mm
+    initial: -40.0
+  part_4_axis_mill_with_grblhal_wiring.ram_target:
+    domain: environment
+    unit: mm
+    initial: -40.0
+  part_4_axis_mill_with_grblhal_wiring.table_target:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_wiring.place_x:
+    domain: environment
+    unit: mm
+    initial: 40.0
+  part_4_axis_mill_with_grblhal_wiring.place_y:
+    domain: environment
+    unit: mm
+    initial: 40.0
+  part_4_axis_mill_with_grblhal_wiring.place_z:
+    domain: environment
+    unit: mm
+    initial: -40.0
+  part_4_axis_mill_with_grblhal_wiring.x_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_wiring.y_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_wiring.z_free:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_wiring.run_ok:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  part_4_axis_mill_with_grblhal_wiring.spin:
+    domain: environment
+    unit: rpm
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.gantry_position:
+    domain: mechanical
+    unit: mm
+    initial: -40.0
+  part_4_axis_mill_with_grblhal_machine.carriage_position:
+    domain: mechanical
+    unit: mm
+    initial: 40.0
+  part_4_axis_mill_with_grblhal_machine.table_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.ram_position:
+    domain: mechanical
+    unit: mm
+    initial: -40.0
+  part_4_axis_mill_with_grblhal_machine.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.spindle_lead_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  part_4_axis_mill_with_grblhal_machine.x_motor_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  part_4_axis_mill_with_grblhal_machine.z_motor_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  part_4_axis_mill_with_grblhal_machine.part_removed:
+    domain: mechanical
+    unit: mm3
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_load:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_crash:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_left:
+    domain: mechanical
+    unit: mm3
+    initial: 33648.8359375
+  part_4_axis_mill_with_grblhal_machine.part_gouge:
+    domain: mechanical
+    unit: mm3
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_bend:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_edge:
+    domain: mechanical
+    unit: degC
+    initial: 22.0
+  part_4_axis_mill_with_grblhal_machine.part_heat:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_warm:
+    domain: mechanical
+    unit: degC
+    initial: 22.0
+  part_4_axis_mill_with_grblhal_machine.part_hottest:
+    domain: mechanical
+    unit: degC
+    initial: 22.0
+  part_4_axis_mill_with_grblhal_machine.part_grown:
+    domain: mechanical
+    unit: um
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_wear:
+    domain: mechanical
+    unit: '%'
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_tank:
+    domain: mechanical
+    unit: degC
+    initial: 22.0
+  part_4_axis_mill_with_grblhal_machine.part_flute:
+    domain: mechanical
+    unit: '%'
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_piled:
+    domain: mechanical
+    unit: mm3
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part_recut:
+    domain: mechanical
+    unit: mm3
+    initial: 0.0
+  part_4_axis_mill_with_grblhal_machine.part:
+    domain: mechanical
+    kind: event
+couplings:
+- source: part_4_axis_mill_with_grblhal_run.value
+  target: part_4_axis_mill_with_grblhal_controller.send
+- source: part_4_axis_mill_with_grblhal_wiring.x_free
+  target: part_4_axis_mill_with_grblhal_controller.x_free
+- source: part_4_axis_mill_with_grblhal_wiring.y_free
+  target: part_4_axis_mill_with_grblhal_controller.y_free
+- source: part_4_axis_mill_with_grblhal_wiring.z_free
+  target: part_4_axis_mill_with_grblhal_controller.z_free
+- source: part_4_axis_mill_with_grblhal_wiring.run_ok
+  target: part_4_axis_mill_with_grblhal_controller.run_ok
+metadata:
+  description: 'Mills a valve body with a dome, slanted ports, side pockets and a groove round it, by grblHAL on
+    an emulated STM32F446. Its table turns the part about x, so two clampings do. The operator who changes tools
+    and clampings is played by the program that sends the G-code. The camera shows what still has to go (straw),
+    what is as wanted (grey) and what was cut away wrongly (red); 2 clampings, three tools. The material of the
+    block is a number: 1 foam, 2 POM, 3 aluminium, 4 brass, 5 cast iron, 6 steel, 7 stainless, 8 titanium. The job
+    is made for POM: let Optimize the job fit it to another one.'
+  gui:
+    layout:
+      part_4_axis_mill_with_grblhal_controller:
+      - 330.0
+      - 0.0
+      part_4_axis_mill_with_grblhal_wiring:
+      - 1220.0
+      - 0.0
+      part_4_axis_mill_with_grblhal_machine:
+      - 1550.0
+      - 0.0
+      part_4_axis_mill_with_grblhal_run:
+      - 0.0
+      - 0.0
+      part_4_axis_mill_with_grblhal_stop:
+      - 0.0
+      - 100.0
+      part_4_axis_mill_with_grblhal_machine_body:
+      - 2630.0
+      - 0.0
+      part_4_axis_mill_with_grblhal_part:
+      - 1550.0
+      - 580.0
+      part_4_axis_mill_with_grblhal_says:
+      - 890.0
+      - 0.0
+      part_4_axis_mill_with_grblhal_motion:
+      - 1550.0
+      - 680.0
+      part_4_axis_mill_with_grblhal_quality:
+      - 1550.0
+      - 820.0
+      part_4_axis_mill_with_grblhal_cutting:
+      - 1550.0
+      - 960.0
+      part_4_axis_mill_with_grblhal_setup:
+      - 2070.0
+      - 0.0
+    nodes:
+    - id: part_4_axis_mill_with_grblhal_run
+      kind: source
+      part: slider
+      label: part_4_axis_mill_with_grblhal_run
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: part_4_axis_mill_with_grblhal_run.value
+    - id: part_4_axis_mill_with_grblhal_stop
+      kind: source
+      part: slider
+      label: part_4_axis_mill_with_grblhal_stop
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: part_4_axis_mill_with_grblhal_stop.value
+    - id: part_4_axis_mill_with_grblhal_machine_body
+      kind: scene
+      part: scene_model
+      label: part_4_axis_mill_with_grblhal_machine_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: frame__1
+            shape: box
+            size:
+            - 520.0
+            - 40.0
+            - 420.0
+            at:
+            - 0.0
+            - 20.0
+            - -45.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: frame__2
+            shape: box
+            size:
+            - 24.0
+            - 260.0
+            - 24.0
+            at:
+            - -235.0
+            - 170.0
+            - -215.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: frame__3
+            shape: box
+            size:
+            - 24.0
+            - 260.0
+            - 24.0
+            at:
+            - -235.0
+            - 170.0
+            - 105.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: frame__4
+            shape: box
+            size:
+            - 24.0
+            - 260.0
+            - 24.0
+            at:
+            - 235.0
+            - 170.0
+            - -215.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: frame__5
+            shape: box
+            size:
+            - 24.0
+            - 260.0
+            - 24.0
+            at:
+            - 235.0
+            - 170.0
+            - 105.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: frame__6
+            shape: box
+            size:
+            - 30.0
+            - 14.0
+            - 380.0
+            at:
+            - -235.0
+            - 307.0
+            - -55.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: ''
+          - id: frame__7
+            shape: box
+            size:
+            - 30.0
+            - 14.0
+            - 380.0
+            at:
+            - 235.0
+            - 307.0
+            - -55.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: ''
+          - id: gantry__1
+            shape: box
+            size:
+            - 500.0
+            - 60.0
+            - 30.0
+            at:
+            - 0.0
+            - 400.0
+            - 45.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: gantry_position
+          - id: gantry__2
+            shape: box
+            size:
+            - 12.0
+            - 90.0
+            - 80.0
+            at:
+            - -240.0
+            - 360.0
+            - 50.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: gantry_position
+          - id: gantry__3
+            shape: box
+            size:
+            - 12.0
+            - 90.0
+            - 80.0
+            at:
+            - 240.0
+            - 360.0
+            - 50.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: gantry_position
+          - id: gantry__4
+            shape: cylinder
+            size:
+            - 12.0
+            - 480.0
+            - 12.0
+            at:
+            - 0.0
+            - 400.0
+            - 64.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: gantry_position
+          - id: head__1
+            shape: box
+            size:
+            - 70.0
+            - 90.0
+            - 90.0
+            at:
+            - -92.0
+            - 170.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: ''
+          - id: head__2
+            shape: box
+            size:
+            - 90.0
+            - 85.0
+            - 100.0
+            at:
+            - -92.0
+            - 82.5
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: head__3
+            shape: cylinder
+            size:
+            - 56.0
+            - 60.0
+            - 56.0
+            at:
+            - -157.0
+            - 170.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: carriage__1
+            shape: box
+            size:
+            - 90.0
+            - 110.0
+            - 16.0
+            at:
+            - -150.0
+            - 410.0
+            - 74.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: carriage_position
+          - id: carriage__2
+            shape: box
+            size:
+            - 14.0
+            - 124.0
+            - 14.0
+            at:
+            - -150.0
+            - 520.0
+            - 59.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: carriage_position
+          - id: table__1
+            shape: cylinder
+            size:
+            - 64.0
+            - 16.0
+            - 64.0
+            at:
+            - -48.0
+            - 170.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - 90.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: table_angle
+          - id: ram__1
+            shape: box
+            size:
+            - 70.0
+            - 90.0
+            - 10.0
+            at:
+            - -150.0
+            - 450.0
+            - 86.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ram_position
+          - id: ram__2
+            shape: box
+            size:
+            - 180.0
+            - 8.0
+            - 16.0
+            at:
+            - -30.0
+            - 452.0
+            - 92.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ram_position
+          - id: ram__3
+            shape: cylinder
+            size:
+            - 62.0
+            - 110.0
+            - 62.0
+            at:
+            - -150.0
+            - 446.0
+            - 120.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: ram_position
+          - id: ram__4
+            shape: cylinder
+            size:
+            - 24.0
+            - 36.0
+            - 24.0
+            at:
+            - -150.0
+            - 373.0
+            - 120.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#d7dbe0'
+            fixed: true
+            rides: ram_position
+          - id: ram__5
+            shape: cylinder
+            size:
+            - 50.0
+            - 40.0
+            - 50.0
+            at:
+            - -150.0
+            - 521.0
+            - 120.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ram_position
+          rules: []
+          joints:
+          - id: gantry_position
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 400.0
+            - 120.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: carriage_position
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - -150.0
+            - 400.0
+            - 120.0
+            rides: gantry_position
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: table_angle
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 170.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: ram_position
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - -150.0
+            - 400.0
+            - 120.0
+            rides: carriage_position
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          cables:
+          - name: spindle_lead
+            thick: 6.6
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - 252.0
+              - 60.0
+              - -180.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 252.0
+              - 225.0
+              - -40.0
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - 252.0
+              - 365.0
+              - 60.0
+              way:
+              - 0.0
+              - 0.0
+              - -1.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - -20.0
+              - 436.0
+              - 40.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: carriage_position
+              at:
+              - -150.0
+              - 576.0
+              - 40.0
+              way:
+              - -1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: carriage_position
+              at:
+              - -90.0
+              - 470.0
+              - 100.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ram_position
+              at:
+              - 50.0
+              - 460.0
+              - 100.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - pin: gantry_position
+              from: -252.0
+              to: 12.0
+              bend: 0
+              length: 382.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              chain: 20.0
+            - {}
+            - pin: carriage_position
+              from: -12.0
+              to: 312.0
+              bend: 1
+              length: 412.0
+              axis:
+              - 0.0
+              - 0.0
+              - 1.0
+              chain: 20.0
+            - {}
+            - pin: ram_position
+              from: -205.0
+              to: 12.0
+              bend: 2
+              length: 445.0
+              axis:
+              - 0.0
+              - 0.0
+              - -1.0
+              chain: 20.0
+            feeds: ''
+            wears: true
+          - name: x_motor
+            thick: 6.2
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - 260.0
+              - 60.0
+              - -190.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 261.0
+              - 225.0
+              - -40.0
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - 261.0
+              - 365.0
+              - 60.0
+              way:
+              - 0.0
+              - 0.0
+              - -1.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - 240.0
+              - 400.0
+              - 24.0
+              way:
+              - -1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - pin: gantry_position
+              from: -252.0
+              to: 12.0
+              bend: 0
+              length: 382.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              chain: 20.0
+            - {}
+            feeds: carriage
+            wears: true
+          - name: z_motor
+            thick: 6.2
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - 268.0
+              - 60.0
+              - -200.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 270.0
+              - 225.0
+              - -40.0
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - 270.0
+              - 365.0
+              - 60.0
+              way:
+              - 0.0
+              - 0.0
+              - -1.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: gantry_position
+              at:
+              - -20.0
+              - 436.0
+              - 31.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: carriage_position
+              at:
+              - -150.0
+              - 576.0
+              - 31.0
+              way:
+              - -1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: carriage_position
+              at:
+              - -150.0
+              - 470.0
+              - 64.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - pin: gantry_position
+              from: -252.0
+              to: 12.0
+              bend: 0
+              length: 382.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              chain: 20.0
+            - {}
+            - pin: carriage_position
+              from: -12.0
+              to: 312.0
+              bend: 1
+              length: 412.0
+              axis:
+              - 0.0
+              - 0.0
+              - 1.0
+              chain: 20.0
+            - {}
+            feeds: ram
+            wears: true
+          - name: y_motor
+            thick: 6.2
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -220.0
+              - 60.0
+              - -200.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -235.0
+              - 300.0
+              - -250.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            feeds: gantry
+            wears: false
+          - name: a_motor
+            thick: 6.2
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -200.0
+              - 50.0
+              - -150.0
+              way:
+              - 0.0
+              - 0.7071
+              - 0.7071
+              across:
+              - 0.0
+              - 0.7071
+              - -0.7071
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -195.0
+              - 170.0
+              - 0.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            feeds: table
+            wears: false
+          bends:
+          - - - 25
+              - 220
+              - 415
+              - 610
+              - 805
+              - 1000
+              - 1195
+              - 1390
+              - 1585
+              - 1779
+              - 1974
+              - 2169
+              - 2364
+              - 2559
+              - 2754
+              - 2949
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 63
+              - 258
+              - 453
+              - 648
+              - 843
+              - 1038
+              - 1233
+              - 1427
+              - 1622
+              - 1817
+              - 2012
+              - 2207
+              - 2402
+              - 2597
+              - 2792
+              - 2987
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 101
+              - 296
+              - 491
+              - 686
+              - 880
+              - 1075
+              - 1270
+              - 1465
+              - 1660
+              - 1855
+              - 2050
+              - 2245
+              - 2440
+              - 2635
+              - 2829
+              - 3024
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 139
+              - 334
+              - 528
+              - 723
+              - 918
+              - 1113
+              - 1308
+              - 1503
+              - 1698
+              - 1893
+              - 2088
+              - 2283
+              - 2477
+              - 2672
+              - 2867
+              - 3062
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 176
+              - 371
+              - 566
+              - 761
+              - 956
+              - 1151
+              - 1346
+              - 1541
+              - 1736
+              - 1930
+              - 2125
+              - 2320
+              - 2515
+              - 2710
+              - 2905
+              - 3100
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 19
+              - 214
+              - 409
+              - 604
+              - 799
+              - 994
+              - 1189
+              - 1384
+              - 1578
+              - 1773
+              - 1968
+              - 2163
+              - 2358
+              - 2553
+              - 2748
+              - 2943
+              - 3138
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 57
+              - 252
+              - 447
+              - 642
+              - 837
+              - 1032
+              - 1226
+              - 1421
+              - 1616
+              - 1811
+              - 2006
+              - 2201
+              - 2396
+              - 2591
+              - 2786
+              - 2980
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 95
+              - 290
+              - 485
+              - 679
+              - 874
+              - 1069
+              - 1264
+              - 1459
+              - 1654
+              - 1849
+              - 2044
+              - 2239
+              - 2434
+              - 2628
+              - 2823
+              - 3018
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 133
+              - 327
+              - 522
+              - 717
+              - 912
+              - 1107
+              - 1302
+              - 1497
+              - 1692
+              - 1887
+              - 2082
+              - 2276
+              - 2471
+              - 2666
+              - 2861
+              - 3056
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 170
+              - 365
+              - 560
+              - 755
+              - 950
+              - 1145
+              - 1340
+              - 1535
+              - 1729
+              - 1924
+              - 2119
+              - 2314
+              - 2509
+              - 2704
+              - 2899
+              - 3094
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 13
+              - 208
+              - 403
+              - 598
+              - 793
+              - 988
+              - 1183
+              - 1377
+              - 1572
+              - 1767
+              - 1962
+              - 2157
+              - 2352
+              - 2547
+              - 2742
+              - 2937
+              - 3132
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 51
+              - 246
+              - 441
+              - 636
+              - 830
+              - 1025
+              - 1220
+              - 1415
+              - 1610
+              - 1805
+              - 2000
+              - 2195
+              - 2390
+              - 2585
+              - 2779
+              - 2974
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 89
+              - 284
+              - 478
+              - 673
+              - 868
+              - 1063
+              - 1258
+              - 1453
+              - 1648
+              - 1843
+              - 2038
+              - 2233
+              - 2427
+              - 2622
+              - 2817
+              - 3012
+              - 3142
+              - 3142
+          - - - 0
+              - 0
+              - 168
+              - 378
+              - 588
+              - 798
+              - 1009
+              - 1219
+              - 1429
+              - 1639
+              - 1849
+              - 2060
+              - 2270
+              - 2480
+              - 2690
+              - 2900
+              - 3111
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 185
+              - 395
+              - 605
+              - 816
+              - 1026
+              - 1236
+              - 1446
+              - 1657
+              - 1867
+              - 2077
+              - 2287
+              - 2497
+              - 2708
+              - 2918
+              - 3128
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 202
+              - 413
+              - 623
+              - 833
+              - 1043
+              - 1253
+              - 1464
+              - 1674
+              - 1884
+              - 2094
+              - 2304
+              - 2515
+              - 2725
+              - 2935
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 10
+              - 220
+              - 430
+              - 640
+              - 850
+              - 1061
+              - 1271
+              - 1481
+              - 1691
+              - 1901
+              - 2112
+              - 2322
+              - 2532
+              - 2742
+              - 2952
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 27
+              - 237
+              - 447
+              - 658
+              - 868
+              - 1078
+              - 1288
+              - 1498
+              - 1709
+              - 1919
+              - 2129
+              - 2339
+              - 2549
+              - 2760
+              - 2970
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 44
+              - 254
+              - 465
+              - 675
+              - 885
+              - 1095
+              - 1305
+              - 1516
+              - 1726
+              - 1936
+              - 2146
+              - 2357
+              - 2567
+              - 2777
+              - 2987
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 62
+              - 272
+              - 482
+              - 692
+              - 902
+              - 1113
+              - 1323
+              - 1533
+              - 1743
+              - 1953
+              - 2164
+              - 2374
+              - 2584
+              - 2794
+              - 3004
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 79
+              - 289
+              - 499
+              - 710
+              - 920
+              - 1130
+              - 1340
+              - 1550
+              - 1761
+              - 1971
+              - 2181
+              - 2391
+              - 2601
+              - 2812
+              - 3022
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 96
+              - 307
+              - 517
+              - 727
+              - 937
+              - 1147
+              - 1358
+              - 1568
+              - 1778
+              - 1988
+              - 2198
+              - 2409
+              - 2619
+              - 2829
+              - 3039
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 114
+              - 324
+              - 534
+              - 744
+              - 954
+              - 1165
+              - 1375
+              - 1585
+              - 1795
+              - 2005
+              - 2216
+              - 2426
+              - 2636
+              - 2846
+              - 3057
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 131
+              - 341
+              - 551
+              - 762
+              - 972
+              - 1182
+              - 1392
+              - 1602
+              - 1813
+              - 2023
+              - 2233
+              - 2443
+              - 2653
+              - 2864
+              - 3074
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 148
+              - 359
+              - 569
+              - 779
+              - 989
+              - 1199
+              - 1410
+              - 1620
+              - 1830
+              - 2040
+              - 2250
+              - 2461
+              - 2671
+              - 2881
+              - 3091
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 166
+              - 376
+              - 586
+              - 796
+              - 1007
+              - 1217
+              - 1427
+              - 1637
+              - 1847
+              - 2058
+              - 2268
+              - 2478
+              - 2688
+              - 2898
+              - 3109
+          - - - 41
+              - 269
+              - 496
+              - 723
+              - 950
+              - 1177
+              - 1404
+              - 1631
+              - 1858
+              - 2085
+              - 2312
+              - 2539
+              - 2766
+              - 2993
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 139
+              - 366
+              - 593
+              - 820
+              - 1047
+              - 1275
+              - 1502
+              - 1729
+              - 1956
+              - 2183
+              - 2410
+              - 2637
+              - 2864
+              - 3091
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 10
+              - 237
+              - 464
+              - 691
+              - 918
+              - 1145
+              - 1372
+              - 1599
+              - 1826
+              - 2054
+              - 2281
+              - 2508
+              - 2735
+              - 2962
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 108
+              - 335
+              - 562
+              - 789
+              - 1016
+              - 1243
+              - 1470
+              - 1697
+              - 1924
+              - 2151
+              - 2378
+              - 2605
+              - 2833
+              - 3060
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 206
+              - 433
+              - 660
+              - 887
+              - 1114
+              - 1341
+              - 1568
+              - 1795
+              - 2022
+              - 2249
+              - 2476
+              - 2703
+              - 2930
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 77
+              - 304
+              - 531
+              - 758
+              - 985
+              - 1212
+              - 1439
+              - 1666
+              - 1893
+              - 2120
+              - 2347
+              - 2574
+              - 2801
+              - 3028
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 175
+              - 402
+              - 629
+              - 856
+              - 1083
+              - 1310
+              - 1537
+              - 1764
+              - 1991
+              - 2218
+              - 2445
+              - 2672
+              - 2899
+              - 3126
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 45
+              - 272
+              - 500
+              - 727
+              - 954
+              - 1181
+              - 1408
+              - 1635
+              - 1862
+              - 2089
+              - 2316
+              - 2543
+              - 2770
+              - 2997
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 143
+              - 370
+              - 597
+              - 824
+              - 1051
+              - 1279
+              - 1506
+              - 1733
+              - 1960
+              - 2187
+              - 2414
+              - 2641
+              - 2868
+              - 3095
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 14
+              - 241
+              - 468
+              - 695
+              - 922
+              - 1149
+              - 1376
+              - 1603
+              - 1830
+              - 2058
+              - 2285
+              - 2512
+              - 2739
+              - 2966
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 112
+              - 339
+              - 566
+              - 793
+              - 1020
+              - 1247
+              - 1474
+              - 1701
+              - 1928
+              - 2155
+              - 2382
+              - 2609
+              - 2837
+              - 3064
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 210
+              - 437
+              - 664
+              - 891
+              - 1118
+              - 1345
+              - 1572
+              - 1799
+              - 2026
+              - 2253
+              - 2480
+              - 2707
+              - 2934
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 81
+              - 308
+              - 535
+              - 762
+              - 989
+              - 1216
+              - 1443
+              - 1670
+              - 1897
+              - 2124
+              - 2351
+              - 2578
+              - 2805
+              - 3032
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+          works:
+          - name: part
+            kind: solid
+            rides: table_angle
+            clampings:
+            - at:
+              - 0.0
+              - 150.0
+              - 0.0
+              turn:
+              - - 1.0
+                - 0.0
+                - 0.0
+              - - 0.0
+                - 0.0
+                - 1.0
+              - - 0.0
+                - -1.0
+                - 0.0
+              hold:
+              - - - -20.0
+                  - -20.0
+                  - -20.0
+                - - 20.0
+                  - 20.0
+                  - 0.0
+              - - - -40.0
+                  - -25.0
+                  - -28.0
+                - - 22.0
+                  - 25.0
+                  - -20.0
+              - - - -40.0
+                  - -25.0
+                  - -20.0
+                - - -34.0
+                  - 25.0
+                  - 45.0
+            - at:
+              - -20.0
+              - 170.0
+              - 0.0
+              turn:
+              - - 0.0
+                - 0.0
+                - 1.0
+              - - -1.0
+                - 0.0
+                - 0.0
+              - - 0.0
+                - -1.0
+                - 0.0
+              hold:
+              - - - -20.0
+                  - -20.0
+                  - -20.0
+                - - 20.0
+                  - 20.0
+                  - 0.0
+            stock:
+            - - -20.0
+              - -20.0
+              - 0.0
+            - - 20.0
+              - 20.0
+              - 48.0
+            tools:
+            - name: flat 6
+              shape: flat
+              across: 6.0
+              long: 45.0
+              holder: 24.0
+              teeth: 2.0
+            - name: ball 6
+              shape: ball
+              across: 6.0
+              long: 45.0
+              holder: 24.0
+              teeth: 2.0
+            - name: flat 4
+              shape: flat
+              across: 4.0
+              long: 45.0
+              holder: 24.0
+              teeth: 2.0
+            corners: []
+            tool: ram_position
+            tip:
+            - -150.0
+            - 310.0
+            - 120.0
+            up:
+            - 0.0
+            - 1.0
+            - 0.0
+            material: pom
+            color:
+            - 226
+            - 224
+            - 214
+            coolant:
+              kind: emulsion
+              at:
+              - -104.0
+              - 366.0
+              - 154.0
+              flow: 4
+              nozzle: 4
+              tank: 10
+      ports:
+      - name: gantry_position
+        direction: in
+        unit: mm
+      - name: carriage_position
+        direction: in
+        unit: mm
+      - name: table_angle
+        direction: in
+        unit: deg
+      - name: ram_position
+        direction: in
+        unit: mm
+      channels:
+        gantry_position: part_4_axis_mill_with_grblhal_machine.gantry_position
+        carriage_position: part_4_axis_mill_with_grblhal_machine.carriage_position
+        table_angle: part_4_axis_mill_with_grblhal_machine.table_angle
+        ram_position: part_4_axis_mill_with_grblhal_machine.ram_position
+    - id: part_4_axis_mill_with_grblhal_part
+      kind: instrument
+      part: camera_view
+      label: part_4_axis_mill_with_grblhal_part
+      icon: camera
+      settings:
+        grid: ''
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: part_4_axis_mill_with_grblhal_machine.part
+    - id: part_4_axis_mill_with_grblhal_says
+      kind: instrument
+      part: serial_monitor
+      label: part_4_axis_mill_with_grblhal_says
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: part_4_axis_mill_with_grblhal_controller.console
+    - id: part_4_axis_mill_with_grblhal_motion
+      kind: instrument
+      part: oscilloscope
+      label: part_4_axis_mill_with_grblhal_motion
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: part_4_axis_mill_with_grblhal_wiring.place_x
+        B: part_4_axis_mill_with_grblhal_wiring.place_y
+        C: part_4_axis_mill_with_grblhal_wiring.place_z
+        D: part_4_axis_mill_with_grblhal_wiring.spin
+    - id: part_4_axis_mill_with_grblhal_quality
+      kind: instrument
+      part: oscilloscope
+      label: part_4_axis_mill_with_grblhal_quality
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: part_4_axis_mill_with_grblhal_machine.part_left
+        B: part_4_axis_mill_with_grblhal_machine.part_gouge
+        C: part_4_axis_mill_with_grblhal_machine.part_crash
+        D: part_4_axis_mill_with_grblhal_machine.part_load
+    - id: part_4_axis_mill_with_grblhal_cutting
+      kind: instrument
+      part: oscilloscope
+      label: part_4_axis_mill_with_grblhal_cutting
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: part_4_axis_mill_with_grblhal_machine.part_force
+        B: part_4_axis_mill_with_grblhal_machine.part_hottest
+        C: part_4_axis_mill_with_grblhal_machine.part_flute
+        D: part_4_axis_mill_with_grblhal_machine.part_piled
+    - id: part_4_axis_mill_with_grblhal_setup
+      kind: instrument
+      part: oscilloscope
+      label: part_4_axis_mill_with_grblhal_setup
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: part_4_axis_mill_with_grblhal_controller.tool
+        B: part_4_axis_mill_with_grblhal_controller.clamping
+        C: part_4_axis_mill_with_grblhal_machine.table_angle
+    view:
+      groups:
+      - id: part_4_axis_mill_with_grblhal_group
+        label: part_4_axis_mill_with_grblhal
+        path: part_4_axis_mill_with_grblhal
+        members:
+        - part_4_axis_mill_with_grblhal_run
+        - part_4_axis_mill_with_grblhal_stop
+        - part_4_axis_mill_with_grblhal_controller
+        - part_4_axis_mill_with_grblhal_wiring
+        - part_4_axis_mill_with_grblhal_machine
+        - part_4_axis_mill_with_grblhal_machine_body
+        - part_4_axis_mill_with_grblhal_part
+        - part_4_axis_mill_with_grblhal_says
+        - part_4_axis_mill_with_grblhal_motion
+        - part_4_axis_mill_with_grblhal_quality
+        - part_4_axis_mill_with_grblhal_cutting
+        - part_4_axis_mill_with_grblhal_setup

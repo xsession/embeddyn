@@ -1,0 +1,52 @@
+// The radio of an ESP32 for Renode: include RadioAir.cs, EspAnalog.cs, EspWifi.cs and Esp32Bluetooth.cs first, then
+//   sysbus Unregister sysbus.wdev; sysbus Unregister sysbus.ana; sysbus Unregister sysbus.sens; machine LoadPlatformDescription @esp32-radio.repl
+
+wifi: Wireless.Esp32Wifi @ {
+        sysbus 0x3FF73000;
+        sysbus 0x60033000
+    }
+    Irq -> dport@0
+
+rfpll: Wireless.Esp32Synthesizer @ {
+        sysbus 0x3FF4E000;
+        sysbus 0x6000E000
+    }
+    wifi: wifi
+
+// analog front end and baseband: the driver configures them, nothing here depends on it
+fe2: ESP8266.ESP8266_Registers @ sysbus 0x3FF45000
+    size: 0x1000
+
+fe: ESP8266.ESP8266_Registers @ sysbus 0x3FF46000
+    size: 0x1000
+    init:
+        SetFixed 0x7C 0x80000000        // the measurement of the calibration is done
+
+nrx: Wireless.Esp32Baseband @ {
+        sysbus 0x3FF5C000;
+        sysbus 0x6001C000
+    }
+    synthesizer: rfpll
+
+btmac: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF51000;
+        sysbus 0x60011000
+    }
+    size: 0x1000
+
+coex: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF71000;
+        sysbus 0x60031000
+    }
+    size: 0x1000
+
+syscon2: ESP8266.ESP8266_Registers @ sysbus 0x3FF6D000
+    size: 0x1000
+
+// the Bluetooth controller: after the firmware is loaded, sysbus LoadSymbolsFrom @firmware.elf; sysbus.bt Hook
+bt: Wireless.Esp32Bluetooth @ sysbus 0x3FF7F000
+
+adc: Analog.Esp32Adc @ {
+        sysbus 0x3FF48800;
+        sysbus 0x60008800
+    }

@@ -1,0 +1,25 @@
+{
+  "description": "Part of Power unit",
+  "kind": "environment",
+  "name": "Load of the battery",
+  "values": [],
+  "inputs": [
+    {
+      "name": "taken",
+      "unit": "A"
+    }
+  ],
+  "signals": [
+    {
+      "name": "load",
+      "shape": "formula",
+      "formula": "-taken",
+      "unit": "A"
+    }
+  ],
+  "test": {
+    "inputs": {},
+    "duration": 1
+  },
+  "id": "servo_cat_that_follows_a_ball_power_sink"
+}

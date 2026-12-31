@@ -573,8 +573,8 @@ async function init() {
   const designs = $('design-list'), showDesigns = () => { const rows = designRows(openPath); designs.replaceChildren(...rows); designs.previousElementSibling.hidden = !rows.length; };
   showDesigns();
   document.addEventListener('libraries-changed', showDesigns);
-  const list = $('example-list');
   for (const ex of info.examples) {
+    const list = $(ex.group ? 'project-list' : 'example-list');
     const item = document.createElement('div');
     item.className = 'menu-item';
     item.innerHTML = `<b>${ex.file}</b><small>${ex.description || ex.name}</small>`;

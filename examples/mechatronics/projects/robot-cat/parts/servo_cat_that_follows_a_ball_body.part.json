@@ -1,0 +1,1760 @@
+{
+  "description": "The servo cat with the camera in its head, and what there is to see: a red ball that beeps and rolls on a rail where its pins say, boxes and a post of other colours.",
+  "kind": "mechanism",
+  "name": "Servo cat and a ball",
+  "values": [
+    {
+      "name": "length",
+      "value": 220,
+      "unit": "mm"
+    },
+    {
+      "name": "width",
+      "value": 90,
+      "unit": "mm"
+    },
+    {
+      "name": "upper",
+      "value": 85,
+      "unit": "mm"
+    },
+    {
+      "name": "lower",
+      "value": 90,
+      "unit": "mm"
+    },
+    {
+      "name": "steps",
+      "value": 2,
+      "unit": "Hz"
+    },
+    {
+      "name": "side_free",
+      "value": 66,
+      "unit": "mm"
+    },
+    {
+      "name": "hip_free",
+      "value": 84,
+      "unit": "mm"
+    },
+    {
+      "name": "knee_free",
+      "value": 80,
+      "unit": "mm"
+    },
+    {
+      "name": "head_free",
+      "value": 82,
+      "unit": "mm"
+    },
+    {
+      "name": "ageing",
+      "value": 1,
+      "unit": ""
+    }
+  ],
+  "wear": "ageing",
+  "links": [
+    {
+      "name": "body",
+      "joint": "free",
+      "at": [
+        0,
+        "0.914*upper + 0.809*lower + 11",
+        0
+      ],
+      "speed": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            "length + 30",
+            6,
+            "width - 10"
+          ],
+          "at": [
+            0,
+            -18,
+            0
+          ],
+          "mass": 0.16,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            105,
+            26,
+            28
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0.19,
+          "color": "#3a4049",
+          "looks": "battery"
+        },
+        {
+          "shape": "box",
+          "size": [
+            100,
+            4,
+            34
+          ],
+          "at": [
+            0,
+            21.5,
+            0
+          ],
+          "mass": 0.012,
+          "color": "#17603a",
+          "looks": "controller"
+        },
+        {
+          "shape": "box",
+          "size": [
+            22.8,
+            28.5,
+            12.2
+          ],
+          "at": [
+            "length/2 + 8.7",
+            40,
+            -17
+          ],
+          "mass": 0.0134,
+          "color": "#3a4049",
+          "turn": [
+            -90,
+            0,
+            180
+          ],
+          "looks": "servo"
+        },
+        {
+          "shape": "box",
+          "size": [
+            40.7,
+            42.9,
+            19.7
+          ],
+          "at": [
+            "1*(length/2 - 56)",
+            0,
+            "-1*(width/2 - 10.5)"
+          ],
+          "mass": 0.055,
+          "color": "#3a4049",
+          "turn": [
+            -90,
+            0,
+            -90
+          ],
+          "looks": "servo"
+        },
+        {
+          "shape": "box",
+          "size": [
+            40.7,
+            42.9,
+            19.7
+          ],
+          "at": [
+            "1*(length/2 - 56)",
+            0,
+            "1*(width/2 - 10.5)"
+          ],
+          "mass": 0.055,
+          "color": "#3a4049",
+          "turn": [
+            90,
+            0,
+            -90
+          ],
+          "looks": "servo"
+        },
+        {
+          "shape": "box",
+          "size": [
+            40.7,
+            42.9,
+            19.7
+          ],
+          "at": [
+            "-1*(length/2 - 56)",
+            0,
+            "-1*(width/2 - 10.5)"
+          ],
+          "mass": 0.055,
+          "color": "#3a4049",
+          "turn": [
+            90,
+            0,
+            90
+          ],
+          "looks": "servo"
+        },
+        {
+          "shape": "box",
+          "size": [
+            40.7,
+            42.9,
+            19.7
+          ],
+          "at": [
+            "-1*(length/2 - 56)",
+            0,
+            "1*(width/2 - 10.5)"
+          ],
+          "mass": 0.055,
+          "color": "#3a4049",
+          "turn": [
+            -90,
+            0,
+            90
+          ],
+          "looks": "servo"
+        },
+        {
+          "shape": "box",
+          "size": [
+            176,
+            2,
+            36
+          ],
+          "at": [
+            0,
+            16,
+            0
+          ],
+          "mass": 0,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            5,
+            30,
+            0
+          ],
+          "at": [
+            -80,
+            0,
+            -11
+          ],
+          "mass": 0,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            5,
+            30,
+            0
+          ],
+          "at": [
+            -80,
+            0,
+            11
+          ],
+          "mass": 0,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            5,
+            30,
+            0
+          ],
+          "at": [
+            80,
+            0,
+            -11
+          ],
+          "mass": 0,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            5,
+            30,
+            0
+          ],
+          "at": [
+            80,
+            0,
+            11
+          ],
+          "mass": 0,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "box",
+          "size": [
+            4,
+            48,
+            12
+          ],
+          "at": [
+            "length/2 - 6",
+            9,
+            -17
+          ],
+          "mass": 0,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            12,
+            3,
+            30
+          ],
+          "at": [
+            "length/2 + 14",
+            21,
+            0
+          ],
+          "mass": 0,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            20,
+            3,
+            12
+          ],
+          "at": [
+            "length/2 + 4",
+            32,
+            -17
+          ],
+          "mass": 0,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            44,
+            3,
+            40
+          ],
+          "at": [
+            -66,
+            74.5,
+            0
+          ],
+          "mass": 0.006,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            4,
+            57,
+            0
+          ],
+          "at": [
+            -83,
+            45.5,
+            -16.5
+          ],
+          "mass": 0,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            4,
+            57,
+            0
+          ],
+          "at": [
+            -83,
+            45.5,
+            16.5
+          ],
+          "mass": 0,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            4,
+            57,
+            0
+          ],
+          "at": [
+            -49,
+            45.5,
+            -16.5
+          ],
+          "mass": 0,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            4,
+            57,
+            0
+          ],
+          "at": [
+            -49,
+            45.5,
+            16.5
+          ],
+          "mass": 0,
+          "color": "#c9ced6"
+        },
+        {
+          "shape": "box",
+          "size": [
+            38,
+            34,
+            38
+          ],
+          "at": [
+            -66,
+            93,
+            0
+          ],
+          "mass": 0.047,
+          "color": "#3a4049",
+          "looks": "lidar"
+        },
+        {
+          "shape": "box",
+          "size": [
+            18,
+            4,
+            14
+          ],
+          "at": [
+            "length/2 + 17",
+            -14,
+            0
+          ],
+          "mass": 0.002,
+          "color": "#3a4049",
+          "turn": [
+            0,
+            0,
+            -90
+          ],
+          "looks": "tof"
+        }
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "body",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        "length/2 + 14",
+        40,
+        0
+      ],
+      "low": -35,
+      "high": 45,
+      "drive": "position",
+      "strength": 0.216,
+      "damping": 0.0206,
+      "rotor": 0.0001,
+      "load": true,
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            58,
+            58,
+            58
+          ],
+          "at": [
+            32,
+            20,
+            0
+          ],
+          "mass": 0.05,
+          "color": "#e08a2a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            45,
+            15,
+            20
+          ],
+          "at": [
+            62,
+            10,
+            0
+          ],
+          "mass": 0.009,
+          "color": "#3a4049",
+          "turn": [
+            -90,
+            0,
+            -90
+          ],
+          "looks": "arduino:hc-sr04"
+        },
+        {
+          "shape": "box",
+          "size": [
+            16,
+            2,
+            16
+          ],
+          "at": [
+            0,
+            0,
+            -1
+          ],
+          "mass": 0,
+          "color": "#c9ced6",
+          "looks": "horn",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "box",
+          "size": [
+            22,
+            14,
+            22
+          ],
+          "at": [
+            64,
+            33,
+            0
+          ],
+          "mass": 0.004,
+          "color": "#3a4049",
+          "turn": [
+            0,
+            0,
+            -102
+          ],
+          "looks": "camera"
+        },
+        {
+          "shape": "box",
+          "size": [
+            30,
+            5,
+            4
+          ],
+          "at": [
+            14,
+            0,
+            2
+          ],
+          "mass": 0,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            8,
+            22,
+            14
+          ],
+          "at": [
+            28,
+            55,
+            -17
+          ],
+          "mass": 0,
+          "color": "#e08a2a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            8,
+            22,
+            14
+          ],
+          "at": [
+            28,
+            55,
+            17
+          ],
+          "mass": 0,
+          "color": "#e08a2a"
+        }
+      ],
+      "work_low": 2,
+      "work_high": 14,
+      "pace": 24
+    },
+    {
+      "name": "side",
+      "parent": "body",
+      "joint": "hinge",
+      "axis": "x",
+      "at": [
+        "length/2 * (1 if i <= 2 else -1)",
+        0,
+        "width/2 * (-1)^i"
+      ],
+      "low": -25,
+      "high": 25,
+      "drive": "position",
+      "strength": 1.08,
+      "damping": 0.1444,
+      "rotor": 0.0004,
+      "load": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            26,
+            3,
+            34
+          ],
+          "at": [
+            "-18*(1 if i <= 2 else -1)",
+            -12,
+            "(-1)^i*12"
+          ],
+          "mass": 0.02,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            40.7,
+            42.9,
+            19.7
+          ],
+          "at": [
+            "-10.5*(1 if i <= 2 else -1)",
+            0,
+            "(-1)^i*13.5"
+          ],
+          "mass": 0.055,
+          "color": "#3a4049",
+          "turn": [
+            "-90*(1 if i <= 2 else -1)*(-1)^i",
+            0,
+            "90 + 90*(1 if i <= 2 else -1)"
+          ],
+          "looks": "servo"
+        },
+        {
+          "shape": "box",
+          "size": [
+            21,
+            2.5,
+            21
+          ],
+          "at": [
+            "-33*(1 if i <= 2 else -1)",
+            0,
+            0
+          ],
+          "mass": 0,
+          "color": "#c9ced6",
+          "looks": "horn",
+          "turn": [
+            0,
+            0,
+            90
+          ]
+        },
+        {
+          "shape": "box",
+          "size": [
+            18,
+            2.5,
+            36
+          ],
+          "at": [
+            6,
+            21,
+            "(-1)^i*30"
+          ],
+          "mass": 0,
+          "color": "#e8eaee"
+        },
+        {
+          "shape": "box",
+          "size": [
+            4,
+            12,
+            10
+          ],
+          "at": [
+            0,
+            15,
+            "(-1)^i*18"
+          ],
+          "mass": 0,
+          "color": "#e8eaee"
+        }
+      ],
+      "count": 4,
+      "work_low": -7,
+      "work_high": 7,
+      "pace": "60*steps"
+    },
+    {
+      "name": "hip",
+      "parent": "side",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        0,
+        "(-1)^i*40"
+      ],
+      "low": -60,
+      "high": 75,
+      "drive": "position",
+      "strength": 1.08,
+      "damping": 0.1444,
+      "rotor": 0.0004,
+      "load": true,
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            24,
+            "upper - 10",
+            5
+          ],
+          "at": [
+            0,
+            "-upper/2",
+            0
+          ],
+          "mass": 0.022,
+          "color": "#e08a2a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            40.7,
+            42.9,
+            19.7
+          ],
+          "at": [
+            0,
+            "10.5 - upper",
+            "-(-1)^i*31"
+          ],
+          "mass": 0.055,
+          "color": "#3a4049",
+          "turn": [
+            "90*(-1)^i",
+            "90*(-1)^i",
+            0
+          ],
+          "looks": "servo"
+        },
+        {
+          "shape": "box",
+          "size": [
+            21,
+            2.5,
+            21
+          ],
+          "at": [
+            0,
+            0,
+            "-3.7*(-1)^i"
+          ],
+          "mass": 0,
+          "color": "#c9ced6",
+          "looks": "horn",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            24,
+            5,
+            0
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0,
+          "color": "#e08a2a",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "box",
+          "size": [
+            10,
+            10,
+            4
+          ],
+          "at": [
+            -14,
+            -48,
+            "(-1)^i*1.5"
+          ],
+          "mass": 0,
+          "color": "#e08a2a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            10,
+            10,
+            7
+          ],
+          "at": [
+            14,
+            "24 - upper",
+            "(-1)^i*3"
+          ],
+          "mass": 0,
+          "color": "#e08a2a"
+        }
+      ],
+      "count": 4,
+      "start": 24,
+      "work_low": 13,
+      "work_high": 42,
+      "pace": "60*steps"
+    },
+    {
+      "name": "knee",
+      "parent": "hip",
+      "joint": "hinge",
+      "axis": "z",
+      "at": [
+        0,
+        "-upper",
+        0
+      ],
+      "low": -115,
+      "high": 5,
+      "drive": "position",
+      "strength": 1.08,
+      "damping": 0.1444,
+      "rotor": 0.0004,
+      "load": true,
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            24,
+            10,
+            0
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0.006,
+          "color": "#3a4049",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "box",
+          "size": [
+            21,
+            2.5,
+            21
+          ],
+          "at": [
+            0,
+            0,
+            "-6.5*(-1)^i"
+          ],
+          "mass": 0,
+          "color": "#c9ced6",
+          "looks": "horn",
+          "turn": [
+            90,
+            0,
+            0
+          ]
+        },
+        {
+          "shape": "cylinder",
+          "size": [
+            14,
+            "lower - 12",
+            0
+          ],
+          "at": [
+            0,
+            "-lower/2",
+            0
+          ],
+          "mass": 0.018,
+          "color": "#3a4049"
+        },
+        {
+          "shape": "ball",
+          "size": [
+            22,
+            22,
+            22
+          ],
+          "at": [
+            0,
+            "-lower",
+            0
+          ],
+          "mass": 0.008,
+          "color": "#e8eaee"
+        }
+      ],
+      "count": 4,
+      "touch": true,
+      "grip": 1.2,
+      "start": -60,
+      "work_low": -95,
+      "work_high": -59,
+      "pace": "60*steps"
+    },
+    {
+      "name": "rail",
+      "joint": "slide",
+      "axis": "x",
+      "at": [
+        0,
+        2,
+        0
+      ],
+      "low": 300,
+      "high": 6000,
+      "start": 1600,
+      "drive": "position",
+      "strength": 40,
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            12,
+            3,
+            4000
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0.4,
+          "color": "#3a4049"
+        }
+      ]
+    },
+    {
+      "name": "ball",
+      "parent": "rail",
+      "joint": "slide",
+      "axis": "z",
+      "at": [
+        0,
+        81,
+        0
+      ],
+      "low": -1800,
+      "high": 1800,
+      "start": 350,
+      "drive": "position",
+      "strength": 20,
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "ball",
+          "size": [
+            160,
+            160,
+            160
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "mass": 0.2,
+          "color": "#d01818"
+        }
+      ]
+    },
+    {
+      "name": "crate",
+      "at": [
+        2600,
+        0,
+        -1100
+      ],
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            400,
+            400,
+            400
+          ],
+          "at": [
+            0,
+            200,
+            0
+          ],
+          "mass": 0,
+          "color": "#2f6fdf"
+        }
+      ]
+    },
+    {
+      "name": "post",
+      "at": [
+        3000,
+        0,
+        900
+      ],
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            160,
+            900,
+            0
+          ],
+          "at": [
+            0,
+            450,
+            0
+          ],
+          "mass": 0,
+          "color": "#2e9e5b"
+        }
+      ]
+    },
+    {
+      "name": "shelf",
+      "at": [
+        4200,
+        0,
+        0
+      ],
+      "touches": "nothing",
+      "parts": [
+        {
+          "shape": "box",
+          "size": [
+            200,
+            700,
+            1200
+          ],
+          "at": [
+            0,
+            350,
+            0
+          ],
+          "mass": 0,
+          "color": "#c9b48a"
+        }
+      ]
+    }
+  ],
+  "leads": [
+    {
+      "name": "side_lead",
+      "count": 4,
+      "wire": "servo-26",
+      "cores": 3,
+      "feeds": "side",
+      "end": "MG996R servo",
+      "path": [
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*24",
+            38,
+            "(-1)^i*13"
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ],
+          "plug": "dupont"
+        },
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*(length/2 - 73)",
+            0,
+            "(-1)^i*(width/2 + 13)"
+          ],
+          "way": [
+            0,
+            0,
+            "-(-1)^i"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hip_lead",
+      "count": 4,
+      "wire": "servo-26",
+      "cores": 3,
+      "feeds": "hip",
+      "end": "MG996R servo",
+      "path": [
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*28",
+            38,
+            "(-1)^i*13"
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ],
+          "plug": "dupont"
+        },
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*84",
+            24,
+            "(-1)^i*11"
+          ],
+          "way": [
+            "(1 if i <= 2 else -1)",
+            0,
+            0
+          ]
+        },
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*(length/2 + 14)",
+            26,
+            "(-1)^i*(width/2 - 36)"
+          ],
+          "way": [
+            0,
+            -0.5,
+            "0.866*(-1)^i"
+          ],
+          "length": "side_free"
+        },
+        {
+          "link": "side",
+          "at": [
+            "14*(1 if i <= 2 else -1)",
+            4,
+            "(-1)^i*20"
+          ],
+          "way": [
+            0,
+            0.5,
+            "0.866*(-1)^i"
+          ]
+        },
+        {
+          "link": "side",
+          "at": [
+            "13*(1 if i <= 2 else -1)",
+            0,
+            "-3.5*(-1)^i"
+          ],
+          "way": [
+            "-(1 if i <= 2 else -1)",
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "knee_lead",
+      "count": 4,
+      "wire": "servo-26",
+      "cores": 3,
+      "feeds": "knee",
+      "end": "MG996R servo",
+      "path": [
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*32",
+            38,
+            "(-1)^i*13"
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ],
+          "plug": "dupont"
+        },
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*84",
+            24,
+            "(-1)^i*11"
+          ],
+          "way": [
+            "(1 if i <= 2 else -1)",
+            0,
+            0
+          ]
+        },
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*(length/2 + 14)",
+            26,
+            "(-1)^i*(width/2 - 36)"
+          ],
+          "way": [
+            0,
+            -0.5,
+            "0.866*(-1)^i"
+          ],
+          "length": "side_free"
+        },
+        {
+          "link": "side",
+          "at": [
+            "14*(1 if i <= 2 else -1)",
+            4,
+            "(-1)^i*20"
+          ],
+          "way": [
+            0,
+            0.5,
+            "0.866*(-1)^i"
+          ]
+        },
+        {
+          "link": "side",
+          "at": [
+            14,
+            24,
+            "(-1)^i*46"
+          ],
+          "way": [
+            0,
+            -1,
+            0
+          ],
+          "length": "hip_free"
+        },
+        {
+          "link": "hip",
+          "at": [
+            -14,
+            -48,
+            "(-1)^i*6"
+          ],
+          "way": [
+            0.5,
+            -0.866,
+            0
+          ]
+        },
+        {
+          "link": "hip",
+          "at": [
+            14,
+            "19 - upper",
+            "-3*(-1)^i"
+          ],
+          "way": [
+            0,
+            -0.5,
+            "-0.866*(-1)^i"
+          ]
+        },
+        {
+          "link": "hip",
+          "at": [
+            0,
+            "-upper - 13",
+            "-48*(-1)^i"
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "foot_lead",
+      "count": 4,
+      "wire": "servo-26",
+      "cores": 2,
+      "end": "Foot switch",
+      "path": [
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*36",
+            38,
+            "(-1)^i*13"
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ],
+          "plug": "dupont"
+        },
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*84",
+            24,
+            "(-1)^i*11"
+          ],
+          "way": [
+            "(1 if i <= 2 else -1)",
+            0,
+            0
+          ]
+        },
+        {
+          "link": "body",
+          "at": [
+            "(1 if i <= 2 else -1)*(length/2 + 14)",
+            26,
+            "(-1)^i*(width/2 - 36)"
+          ],
+          "way": [
+            0,
+            -0.5,
+            "0.866*(-1)^i"
+          ],
+          "length": "side_free"
+        },
+        {
+          "link": "side",
+          "at": [
+            "14*(1 if i <= 2 else -1)",
+            4,
+            "(-1)^i*20"
+          ],
+          "way": [
+            0,
+            0.5,
+            "0.866*(-1)^i"
+          ]
+        },
+        {
+          "link": "side",
+          "at": [
+            14,
+            24,
+            "(-1)^i*46"
+          ],
+          "way": [
+            0,
+            -1,
+            0
+          ],
+          "length": "hip_free"
+        },
+        {
+          "link": "hip",
+          "at": [
+            -14,
+            -48,
+            "(-1)^i*6"
+          ],
+          "way": [
+            0.5,
+            -0.866,
+            0
+          ]
+        },
+        {
+          "link": "hip",
+          "at": [
+            14,
+            "24 - upper",
+            "9*(-1)^i"
+          ],
+          "way": [
+            0,
+            -1,
+            0
+          ],
+          "length": "knee_free"
+        },
+        {
+          "link": "knee",
+          "at": [
+            0,
+            -48,
+            "9*(-1)^i"
+          ],
+          "way": [
+            0,
+            -1,
+            0
+          ]
+        },
+        {
+          "link": "knee",
+          "at": [
+            0,
+            "8 - lower",
+            "5*(-1)^i"
+          ],
+          "way": [
+            0,
+            -1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "head_lead",
+      "wire": "servo-26",
+      "cores": 3,
+      "feeds": "head",
+      "end": "MG90S servo",
+      "path": [
+        {
+          "link": "body",
+          "at": [
+            44,
+            38,
+            -8
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ],
+          "plug": "dupont"
+        },
+        {
+          "link": "body",
+          "at": [
+            "length/2 - 24",
+            38,
+            -14
+          ],
+          "way": [
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "link": "body",
+          "at": [
+            "length/2 - 5",
+            40,
+            -28
+          ],
+          "way": [
+            1,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "eye_lead",
+      "wire": "servo-26",
+      "cores": 4,
+      "end": "Ultrasonic sensor HC-SR04",
+      "path": [
+        {
+          "link": "body",
+          "at": [
+            44,
+            38,
+            8
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ],
+          "plug": "dupont"
+        },
+        {
+          "link": "body",
+          "at": [
+            "length/2 - 32",
+            52,
+            16
+          ],
+          "way": [
+            0.866,
+            -0.5,
+            0
+          ],
+          "length": "head_free"
+        },
+        {
+          "link": "head",
+          "at": [
+            30,
+            8,
+            16
+          ],
+          "way": [
+            0.866,
+            0.5,
+            0
+          ]
+        },
+        {
+          "link": "head",
+          "at": [
+            59,
+            -10,
+            0
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ],
+          "plug": "dupont"
+        }
+      ]
+    },
+    {
+      "name": "camera_lead",
+      "wire": "ffc-05",
+      "cores": 24,
+      "end": "Camera OV2640",
+      "path": [
+        {
+          "link": "body",
+          "at": [
+            33,
+            27,
+            0
+          ],
+          "way": [
+            0.5,
+            0.866,
+            0
+          ],
+          "plug": "ffc"
+        },
+        {
+          "link": "head",
+          "at": [
+            17,
+            47,
+            0
+          ],
+          "way": [
+            0.866,
+            0.5,
+            0
+          ]
+        },
+        {
+          "link": "head",
+          "at": [
+            62,
+            45.5,
+            0
+          ],
+          "way": [
+            0.6,
+            -0.8,
+            0
+          ],
+          "plug": "ffc"
+        }
+      ]
+    },
+    {
+      "name": "power_lead",
+      "wire": "silicone-16",
+      "cores": 2,
+      "start": "Battery",
+      "end": "Controller, supply",
+      "path": [
+        {
+          "link": "body",
+          "at": [
+            -54,
+            4,
+            0
+          ],
+          "way": [
+            -1,
+            0,
+            0
+          ]
+        },
+        {
+          "link": "body",
+          "at": [
+            -93,
+            17,
+            0
+          ],
+          "way": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "link": "body",
+          "at": [
+            -58,
+            27,
+            0
+          ],
+          "way": [
+            1,
+            0,
+            0
+          ],
+          "plug": "xt60"
+        }
+      ]
+    }
+  ],
+  "cameras": [
+    {
+      "name": "eye",
+      "link": "head",
+      "at": [
+        72,
+        31.3,
+        0
+      ],
+      "turn": [
+        0,
+        0,
+        -12
+      ],
+      "fov": 42,
+      "width": 160,
+      "height": 120,
+      "rate": 10
+    },
+    {
+      "name": "depth",
+      "kind": "depth",
+      "link": "body",
+      "at": [
+        "length/2 + 20",
+        -14,
+        0
+      ],
+      "turn": [
+        0,
+        0,
+        0
+      ],
+      "fov": 45,
+      "width": 32,
+      "height": 32,
+      "rate": 10,
+      "range": 4000,
+      "noise": 8
+    }
+  ],
+  "ties": [],
+  "test": {
+    "inputs": {
+      "hip_1_target": 24,
+      "hip_2_target": 24,
+      "hip_3_target": 24,
+      "hip_4_target": 24,
+      "knee_1_target": -60,
+      "knee_2_target": -60,
+      "knee_3_target": -60,
+      "knee_4_target": -60
+    },
+    "duration": 2
+  },
+  "lidars": [
+    {
+      "name": "lidar",
+      "link": "body",
+      "at": [
+        -66,
+        98,
+        0
+      ],
+      "rays": 360,
+      "span": 360,
+      "range": 8000,
+      "rate": 10,
+      "noise": 10
+    }
+  ],
+  "sounds": [
+    {
+      "name": "beeper",
+      "link": "ball",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "kind": "beep",
+      "frequency": 2000,
+      "level": 80
+    }
+  ],
+  "mics": [
+    {
+      "name": "ear",
+      "link": "head",
+      "at": [
+        28,
+        66,
+        17
+      ],
+      "loudest": 94,
+      "servos": 38
+    }
+  ],
+  "id": "servo_cat_that_follows_a_ball_body"
+}

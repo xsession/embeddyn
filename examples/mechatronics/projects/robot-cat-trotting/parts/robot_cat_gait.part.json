@@ -1,0 +1,96 @@
+{
+  "description": "A trot: the two legs across from each other swing together. go: 0 stands, 1 trots, -0.5 goes back; turn: the heading, 1 is 60 degrees to the left. bend: how much longer the steps of one side get.",
+  "kind": "environment",
+  "name": "Cat gait",
+  "values": [
+    {
+      "name": "steps",
+      "value": 3.5,
+      "unit": "Hz"
+    },
+    {
+      "name": "stride",
+      "value": 12,
+      "unit": "deg"
+    },
+    {
+      "name": "lift",
+      "value": 45,
+      "unit": "deg"
+    },
+    {
+      "name": "crouch",
+      "value": 30,
+      "unit": "deg"
+    },
+    {
+      "name": "lean",
+      "value": -6,
+      "unit": "deg"
+    },
+    {
+      "name": "steer",
+      "value": 0.06,
+      "unit": "1/deg"
+    },
+    {
+      "name": "bend",
+      "value": 0.2,
+      "unit": ""
+    }
+  ],
+  "inputs": [
+    {
+      "name": "go",
+      "unit": ""
+    },
+    {
+      "name": "turn",
+      "unit": ""
+    },
+    {
+      "name": "heading",
+      "unit": "deg"
+    },
+    {
+      "name": "roll",
+      "unit": "deg"
+    }
+  ],
+  "signals": [
+    {
+      "name": "side",
+      "shape": "formula",
+      "formula": "-0.5*clamp(roll, -20, 20)",
+      "unit": "deg",
+      "count": 4
+    },
+    {
+      "name": "hip",
+      "shape": "formula",
+      "formula": "crouch + lean + clamp(go, -1, 1) * clamp((t - 1)/1.5, 0, 1) * stride * (1 + clamp(steer*((heading - 60*turn) - 360*floor((heading - 60*turn)/360 + 0.5)), -bend, bend) * (-1)^(i + 1) * (1 if go >= 0 else -1)) * cos(2*pi*(steps*max(t - 1, 0) + (0 if (i - 1)*(4 - i) == 0 else 0.5))) + 0.5 * lift * min(1, 3*abs(clamp(go, -1, 1) * clamp((t - 1)/1.5, 0, 1))) * max(0, -sin(2*pi*(steps*max(t - 1, 0) + (0 if (i - 1)*(4 - i) == 0 else 0.5))))",
+      "unit": "deg",
+      "count": 4
+    },
+    {
+      "name": "knee",
+      "shape": "formula",
+      "formula": "-2*crouch - lift * min(1, 3*abs(clamp(go, -1, 1) * clamp((t - 1)/1.5, 0, 1))) * max(0, -sin(2*pi*(steps*max(t - 1, 0) + (0 if (i - 1)*(4 - i) == 0 else 0.5))))",
+      "unit": "deg",
+      "count": 4
+    },
+    {
+      "name": "head",
+      "shape": "formula",
+      "formula": "8 + 6*sin(2*pi*0.4*t)",
+      "unit": "deg"
+    }
+  ],
+  "test": {
+    "inputs": {
+      "go": 1
+    },
+    "duration": 4
+  },
+  "id": "robot_cat_gait"
+}

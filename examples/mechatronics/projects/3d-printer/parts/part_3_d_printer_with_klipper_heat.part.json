@@ -1,0 +1,54 @@
+{
+  "description": "A 40 W heater in the hotend and 60 W under the bed. They warm up faster than they do: quick times the hotend, bed_quick times the bed.",
+  "kind": "thermal",
+  "name": "Hotend and bed",
+  "ambient": 25,
+  "values": [
+    {
+      "name": "quick",
+      "value": 8,
+      "unit": ""
+    },
+    {
+      "name": "bed_quick",
+      "value": 25,
+      "unit": ""
+    }
+  ],
+  "bodies": [
+    {
+      "name": "hotend",
+      "capacity": "14/quick",
+      "heat": true,
+      "output": true,
+      "alarm": 300
+    },
+    {
+      "name": "plate",
+      "capacity": "190/bed_quick",
+      "heat": true,
+      "output": true,
+      "alarm": 130
+    }
+  ],
+  "paths": [
+    {
+      "a": "hotend",
+      "b": "surroundings",
+      "resistance": 12
+    },
+    {
+      "a": "plate",
+      "b": "surroundings",
+      "resistance": 2.2
+    }
+  ],
+  "test": {
+    "inputs": {
+      "hotend_heat": 20,
+      "plate_heat": 30
+    },
+    "duration": 60
+  },
+  "id": "part_3_d_printer_with_klipper_heat"
+}

@@ -1,0 +1,250 @@
+{
+  "kind": "system",
+  "name": "5-axis mill with grblHAL",
+  "description": "Mills a valve body with a dome, slanted ports, side pockets and a groove round it, by grblHAL on an emulated STM32F446. Its trunnion turns the part under the tool, so one clamping does, and grblHAL keeps the tool's tip on its way over the part while the table turns (RTCP). The operator who changes tools and clampings is played by the program that sends the G-code. The camera shows what still has to go (straw), what is as wanted (grey) and what was cut away wrongly (red); 1 clamping, three tools. The material of the block is a number: 1 foam, 2 POM, 3 aluminium, 4 brass, 5 cast iron, 6 steel, 7 stainless, 8 titanium. The job is made for POM: let Optimize the job fit it to another one.",
+  "step": 0.002,
+  "values": [
+    {
+      "name": "ageing",
+      "value": 1,
+      "unit": ""
+    },
+    {
+      "name": "material",
+      "value": 2,
+      "unit": ""
+    }
+  ],
+  "members": [
+    {
+      "name": "run",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1,
+        "value": 1
+      }
+    },
+    {
+      "name": "stop",
+      "part": "slider",
+      "set": {
+        "minimum": 0,
+        "maximum": 1,
+        "value": 0
+      }
+    },
+    {
+      "name": "controller",
+      "part": "emulation_mill_5_axis_mill_5axis_f446"
+    },
+    {
+      "name": "wiring",
+      "part": "made_part_5_axis_mill_with_grblhal_wiring"
+    },
+    {
+      "name": "machine",
+      "set": {
+        "ageing": "ageing",
+        "material": "material"
+      },
+      "part": "made_part_5_axis_mill_with_grblhal_machine"
+    },
+    {
+      "name": "part",
+      "part": "camera_view"
+    },
+    {
+      "name": "says",
+      "part": "serial_monitor"
+    },
+    {
+      "name": "motion",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "quality",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "cutting",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "setup",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "run.value",
+      "b": "controller.send"
+    },
+    {
+      "a": "stop.value",
+      "b": "wiring.stopped"
+    },
+    {
+      "a": "controller.x",
+      "b": "wiring.x"
+    },
+    {
+      "a": "controller.y",
+      "b": "wiring.y"
+    },
+    {
+      "a": "controller.z",
+      "b": "wiring.z"
+    },
+    {
+      "a": "controller.a",
+      "b": "wiring.a"
+    },
+    {
+      "a": "controller.c",
+      "b": "wiring.c"
+    },
+    {
+      "a": "controller.spindle",
+      "b": "wiring.duty"
+    },
+    {
+      "a": "machine.carriage_position",
+      "b": "wiring.carriage"
+    },
+    {
+      "a": "machine.gantry_position",
+      "b": "wiring.gantry"
+    },
+    {
+      "a": "machine.ram_position",
+      "b": "wiring.ram"
+    },
+    {
+      "a": "wiring.carriage_target",
+      "b": "machine.carriage_target"
+    },
+    {
+      "a": "wiring.gantry_target",
+      "b": "machine.gantry_target"
+    },
+    {
+      "a": "wiring.ram_target",
+      "b": "machine.ram_target"
+    },
+    {
+      "a": "wiring.tilt_target",
+      "b": "machine.tilt_target"
+    },
+    {
+      "a": "wiring.table_target",
+      "b": "machine.table_target"
+    },
+    {
+      "a": "wiring.x_free",
+      "b": "controller.x_free"
+    },
+    {
+      "a": "wiring.y_free",
+      "b": "controller.y_free"
+    },
+    {
+      "a": "wiring.z_free",
+      "b": "controller.z_free"
+    },
+    {
+      "a": "wiring.run_ok",
+      "b": "controller.run_ok"
+    },
+    {
+      "a": "wiring.spin",
+      "b": "machine.part_spin"
+    },
+    {
+      "a": "controller.tool",
+      "b": "machine.part_tool"
+    },
+    {
+      "a": "controller.clamping",
+      "b": "machine.part_clamping"
+    },
+    {
+      "a": "controller.coolant",
+      "b": "machine.part_coolant"
+    },
+    {
+      "a": "machine.uart:part",
+      "b": "part.A"
+    },
+    {
+      "a": "controller.uart:console",
+      "b": "says.A"
+    },
+    {
+      "a": "wiring.place_x",
+      "b": "motion.A"
+    },
+    {
+      "a": "wiring.place_y",
+      "b": "motion.B"
+    },
+    {
+      "a": "wiring.place_z",
+      "b": "motion.C"
+    },
+    {
+      "a": "wiring.spin",
+      "b": "motion.D"
+    },
+    {
+      "a": "machine.part_left",
+      "b": "quality.A"
+    },
+    {
+      "a": "machine.part_gouge",
+      "b": "quality.B"
+    },
+    {
+      "a": "machine.part_crash",
+      "b": "quality.C"
+    },
+    {
+      "a": "machine.part_load",
+      "b": "quality.D"
+    },
+    {
+      "a": "machine.part_force",
+      "b": "cutting.A"
+    },
+    {
+      "a": "machine.part_hottest",
+      "b": "cutting.B"
+    },
+    {
+      "a": "machine.part_flute",
+      "b": "cutting.C"
+    },
+    {
+      "a": "machine.part_piled",
+      "b": "cutting.D"
+    },
+    {
+      "a": "controller.tool",
+      "b": "setup.A"
+    },
+    {
+      "a": "controller.clamping",
+      "b": "setup.B"
+    },
+    {
+      "a": "machine.tilt_angle",
+      "b": "setup.C"
+    },
+    {
+      "a": "machine.table_angle",
+      "b": "setup.D"
+    }
+  ],
+  "pins": [],
+  "id": "part_5_axis_mill_with_grblhal"
+}

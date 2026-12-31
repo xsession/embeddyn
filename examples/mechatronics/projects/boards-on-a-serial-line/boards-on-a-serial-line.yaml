@@ -1,0 +1,112 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Boards on a serial line
+step_seconds: 0.005
+duration_seconds: 3600.0
+instances:
+  boards_on_a_serial_line_left:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      emulation: boards_on_a_serial_line_serial_link_f405
+      machine: f405
+      port: auto
+      script: renode/serial-link-f405.resc
+      firmware: firmware/serial-link-f405.elf
+      variables:
+        quantum: 1e-05
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: boards_on_a_serial_line_left.console
+      serial:
+      - port: usart1
+        publish: serial.boards_on_a_serial_line
+        subscribe: serial.boards_on_a_serial_line
+        name: boards_on_a_serial_line_left
+        baud: 115200
+  boards_on_a_serial_line_right:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      emulation: boards_on_a_serial_line_serial_link_f405
+      machine: f405
+      port: auto
+      script: renode/serial-link-f405.resc
+      firmware: firmware/serial-link-f405.elf
+      variables:
+        quantum: 1e-05
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: boards_on_a_serial_line_right.console
+      serial:
+      - port: usart1
+        publish: serial.boards_on_a_serial_line
+        subscribe: serial.boards_on_a_serial_line
+        name: boards_on_a_serial_line_right
+        baud: 115200
+signals:
+  serial.boards_on_a_serial_line:
+    domain: environment
+    kind: event
+scheduler:
+  parallel: true
+metadata:
+  description: 'Two emulated STM32F405, USART1 of each on one line. The same program runs on both: it sends five
+    bytes and tells on its console what the other board sent.'
+  gui:
+    layout:
+      boards_on_a_serial_line_left:
+      - 0.0
+      - 0.0
+      boards_on_a_serial_line_right:
+      - 560.0
+      - 0.0
+      boards_on_a_serial_line_left_hears:
+      - 560.0
+      - 100.0
+      boards_on_a_serial_line_right_hears:
+      - 1120.0
+      - 0.0
+      bus_serial_boards_on_a_serial_line:
+      - 0.0
+      - 240.0
+    nodes:
+    - id: boards_on_a_serial_line_left_hears
+      kind: instrument
+      part: serial_monitor
+      label: boards_on_a_serial_line_left_hears
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: boards_on_a_serial_line_left.console
+    - id: boards_on_a_serial_line_right_hears
+      kind: instrument
+      part: serial_monitor
+      label: boards_on_a_serial_line_right_hears
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: boards_on_a_serial_line_right.console
+    view:
+      groups:
+      - id: boards_on_a_serial_line_group
+        label: boards_on_a_serial_line
+        path: boards_on_a_serial_line
+        members:
+        - boards_on_a_serial_line_left
+        - boards_on_a_serial_line_right
+        - boards_on_a_serial_line_left_hears
+        - boards_on_a_serial_line_right_hears

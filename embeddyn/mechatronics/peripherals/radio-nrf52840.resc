@@ -1,0 +1,10 @@
+# One nRF52840 SuperMini on the air, see radio-air.resc. $image: an ELF.
+mach create $board
+machine LoadPlatformDescription @platforms/boards/nordic/nrf52840_supermini.repl
+sysbus LoadELF $image
+air Attach sysbus.radio $board
+air Console $board sysbus.uart0
+air Number $board $id
+logLevel 3
+# the names above belong to no machine only while none is chosen
+mach clear

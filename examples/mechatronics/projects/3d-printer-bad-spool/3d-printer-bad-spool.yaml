@@ -1,0 +1,2800 @@
+# Saved by an embeddyn agent. Layout and instruments live in metadata.gui.
+name: 3-D printer with a bad spool
+step_seconds: 0.002
+duration_seconds: 3600.0
+instances:
+  bad_spool_controller:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      emulation: voron_klipper_spool
+      machine: f407
+      port: auto
+      script: renode/klipper-f407-spool.resc
+      firmware: firmware/klipper-f407.elf
+      variables:
+        quantum: '0.0005'
+      inline_bindings:
+      - signal: bad_spool_controller.x_end
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortE
+        pin: 0
+        label: x_end (gpioPortE.0)
+      - signal: bad_spool_controller.y_end
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortE
+        pin: 1
+        label: y_end (gpioPortE.1)
+      - signal: bad_spool_controller.z_end
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortE
+        pin: 2
+        label: z_end (gpioPortE.2)
+      - signal: bad_spool_controller.spool
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortE
+        pin: 3
+        label: spool (gpioPortE.3)
+      - signal: bad_spool_controller.hotend_level
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1073816064
+        width: 4
+        label: hotend_level (0x40012200)
+      - signal: bad_spool_controller.bed_level
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1073816068
+        width: 4
+        label: bed_level (0x40012204)
+      - signal: bad_spool_controller.print
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 1596981248
+        width: 4
+        label: print (0x5F300000)
+      - signal: bad_spool_controller.a
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884096
+        width: 4
+        signed: true
+        scale: 0.0125
+        label: a (0x5F100000)
+        unit: mm
+      - signal: bad_spool_controller.b
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884100
+        width: 4
+        signed: true
+        scale: 0.0125
+        label: b (0x5F100004)
+        unit: mm
+      - signal: bad_spool_controller.z
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884104
+        width: 4
+        signed: true
+        scale: 0.0025
+        label: z (0x5F100008)
+        unit: mm
+      - signal: bad_spool_controller.feed
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1594884108
+        width: 4
+        signed: true
+        scale: 0.0014175
+        label: feed (0x5F10000C)
+        unit: mm
+      - signal: bad_spool_controller.hotend_heater
+        property: gpio_duty
+        direction: output
+        object: sysbus.gpioPortE
+        pin: 8
+        label: hotend_heater (gpioPortE.8)
+      - signal: bad_spool_controller.bed_heater
+        property: gpio_duty
+        direction: output
+        object: sysbus.gpioPortE
+        pin: 9
+        label: bed_heater (gpioPortE.9)
+      - signal: bad_spool_controller.hotend_fan
+        property: gpio_duty
+        direction: output
+        object: sysbus.gpioPortE
+        pin: 10
+        label: hotend_fan (gpioPortE.10)
+      - signal: bad_spool_controller.part_fan
+        property: gpio_duty
+        direction: output
+        object: sysbus.gpioPortE
+        pin: 11
+        label: part_fan (gpioPortE.11)
+      - signal: bad_spool_controller.ready
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 1596981252
+        width: 4
+        label: ready (0x5F300004)
+      uarts:
+      - name: console
+        peripheral: sysbus.klippy
+        signal: bad_spool_controller.console
+  bad_spool_wiring:
+    domain: environment
+    model: parts/bad_spool_wiring_part.py:Part_bad_spool_wiring
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        a: bad_spool_controller.a
+        b: bad_spool_controller.b
+        z: bad_spool_controller.z
+        hotend_on: bad_spool_controller.hotend_heater
+        plate_on: bad_spool_controller.bed_heater
+        head: bad_spool_machine.head_position
+        bridge: bad_spool_machine.bridge_position
+        bed: bad_spool_machine.bed_position
+        hotend: bad_spool_heat.hotend_temp
+        plate: bad_spool_heat.plate_temp
+      outputs:
+        head_target: bad_spool_wiring.head_target
+        bridge_target: bad_spool_wiring.bridge_target
+        bed_target: bad_spool_wiring.bed_target
+        place_x: bad_spool_wiring.place_x
+        place_y: bad_spool_wiring.place_y
+        place_z: bad_spool_wiring.place_z
+        x_end: bad_spool_wiring.x_end
+        y_end: bad_spool_wiring.y_end
+        z_end: bad_spool_wiring.z_end
+        hotend_level: bad_spool_wiring.hotend_level
+        bed_level: bad_spool_wiring.bed_level
+        hotend_heat: bad_spool_wiring.hotend_heat
+        plate_heat: bad_spool_wiring.plate_heat
+      made: bad_spool_wiring
+  bad_spool_heat:
+    domain: thermal
+    model: parts/bad_spool_heat_part_b05c0f8909.py:Part_bad_spool_heat
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        hotend_heat: bad_spool_wiring.hotend_heat
+        plate_heat: bad_spool_wiring.plate_heat
+        part_fan: bad_spool_controller.part_fan
+        hotend_fan: bad_spool_controller.hotend_fan
+      outputs:
+        hotend_temp: bad_spool_heat.hotend_temp
+        hotend_hot: bad_spool_heat.hotend_hot
+        plate_temp: bad_spool_heat.plate_temp
+        plate_hot: bad_spool_heat.plate_hot
+      made: bad_spool_heat
+      values:
+        quick: 8.0
+        bed_quick: 25.0
+  bad_spool_machine:
+    domain: mechanical
+    model: parts/bad_spool_machine_part.py:Mechanism_bad_spool_machine
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        ageing: 1.0
+        plastic: 1.0
+        humidity: 85.0
+        days: 30.0
+        dry_hours: 0.0
+        voids: 4.0
+        across: 1.75
+        scatter: 0.02
+        lump: 0.45
+        lump_at: 42.0
+        clog: 0.0
+      inputs:
+        head_target: bad_spool_wiring.head_target
+        bridge_target: bad_spool_wiring.bridge_target
+        bed_target: bad_spool_wiring.bed_target
+        part_feed: bad_spool_controller.feed
+        part_hot: bad_spool_heat.hotend_temp
+      outputs:
+        bridge_position: bad_spool_machine.bridge_position
+        bridge_speed: bad_spool_machine.bridge_speed
+        bed_position: bad_spool_machine.bed_position
+        bed_speed: bad_spool_machine.bed_speed
+        head_position: bad_spool_machine.head_position
+        head_speed: bad_spool_machine.head_speed
+        power: bad_spool_machine.power
+        hotend_power_left: bad_spool_machine.hotend_power_left
+        extruder_motor_left: bad_spool_machine.extruder_motor_left
+        hotend_sensor_left: bad_spool_machine.hotend_sensor_left
+        head_fans_left: bad_spool_machine.head_fans_left
+        bed_power_left: bad_spool_machine.bed_power_left
+        bed_sensor_left: bad_spool_machine.bed_sensor_left
+        part_volume: bad_spool_machine.part_volume
+        part_height: bad_spool_machine.part_height
+        part_flow: bad_spool_machine.part_flow
+        part_force: bad_spool_machine.part_force
+        part_slip: bad_spool_machine.part_slip
+        part_across: bad_spool_machine.part_across
+        part_water: bad_spool_machine.part_water
+        part_voids: bad_spool_machine.part_voids
+        part_gaps: bad_spool_machine.part_gaps
+        part_moved: bad_spool_machine.part_moved
+        part_wheel: bad_spool_machine.part_wheel
+        part_stuck: bad_spool_machine.part_stuck
+      events:
+        part: bad_spool_machine.part
+      made: bad_spool_machine
+signals:
+  bad_spool_print.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  bad_spool_controller.x_end:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.y_end:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.z_end:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.spool:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.hotend_level:
+    domain: environment
+    unit: ''
+    initial: 3900.0
+  bad_spool_controller.bed_level:
+    domain: environment
+    unit: ''
+    initial: 3900.0
+  bad_spool_controller.print:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.a:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  bad_spool_controller.b:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  bad_spool_controller.z:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  bad_spool_controller.feed:
+    domain: firmware
+    unit: mm
+    initial: 0.0
+  bad_spool_controller.hotend_heater:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.bed_heater:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.hotend_fan:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.part_fan:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  bad_spool_controller.ready:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  bad_spool_wiring.head_target:
+    domain: environment
+    unit: mm
+    initial: 10.0
+  bad_spool_wiring.bridge_target:
+    domain: environment
+    unit: mm
+    initial: 7.4
+  bad_spool_wiring.bed_target:
+    domain: environment
+    unit: mm
+    initial: -96.15
+  bad_spool_wiring.place_x:
+    domain: environment
+    unit: mm
+    initial: 70.0
+  bad_spool_wiring.place_y:
+    domain: environment
+    unit: mm
+    initial: 60.0
+  bad_spool_wiring.place_z:
+    domain: environment
+    unit: mm
+    initial: 100.0
+  bad_spool_wiring.x_end:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  bad_spool_wiring.y_end:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  bad_spool_wiring.z_end:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  bad_spool_wiring.hotend_level:
+    domain: environment
+    unit: ''
+    initial: 3911.1747851
+  bad_spool_wiring.bed_level:
+    domain: environment
+    unit: ''
+    initial: 3911.1747851
+  bad_spool_wiring.hotend_heat:
+    domain: environment
+    unit: W
+    initial: 0.0
+  bad_spool_wiring.plate_heat:
+    domain: environment
+    unit: W
+    initial: 0.0
+  bad_spool_heat.hotend_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  bad_spool_heat.hotend_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  bad_spool_heat.plate_temp:
+    domain: thermal
+    unit: degC
+    initial: 25.0
+  bad_spool_heat.plate_hot:
+    domain: thermal
+    unit: ''
+    initial: 0.0
+  bad_spool_machine.bridge_position:
+    domain: mechanical
+    unit: mm
+    initial: 7.4
+  bad_spool_machine.bridge_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  bad_spool_machine.bed_position:
+    domain: mechanical
+    unit: mm
+    initial: -96.15
+  bad_spool_machine.bed_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  bad_spool_machine.head_position:
+    domain: mechanical
+    unit: mm
+    initial: 10.0
+  bad_spool_machine.head_speed:
+    domain: mechanical
+    unit: mm/s
+    initial: 0.0
+  bad_spool_machine.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  bad_spool_machine.hotend_power_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  bad_spool_machine.extruder_motor_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  bad_spool_machine.hotend_sensor_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  bad_spool_machine.head_fans_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  bad_spool_machine.bed_power_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  bad_spool_machine.bed_sensor_left:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  bad_spool_machine.part_volume:
+    domain: mechanical
+    unit: mm3
+    initial: 0.0
+  bad_spool_machine.part_height:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  bad_spool_machine.part_flow:
+    domain: mechanical
+    unit: '%'
+    initial: 100.0
+  bad_spool_machine.part_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  bad_spool_machine.part_slip:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  bad_spool_machine.part_across:
+    domain: mechanical
+    unit: mm
+    initial: 1.743274896
+  bad_spool_machine.part_water:
+    domain: mechanical
+    unit: '%'
+    initial: 0.3995
+  bad_spool_machine.part_voids:
+    domain: mechanical
+    unit: '%'
+    initial: 7.47593233
+  bad_spool_machine.part_gaps:
+    domain: mechanical
+    unit: ''
+    initial: 0.0
+  bad_spool_machine.part_moved:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  bad_spool_machine.part_wheel:
+    domain: mechanical
+    unit: ''
+    initial: 0.0
+  bad_spool_machine.part_stuck:
+    domain: mechanical
+    unit: ''
+    initial: 0.0
+  bad_spool_machine.part:
+    domain: mechanical
+    kind: event
+couplings:
+- source: bad_spool_print.value
+  target: bad_spool_controller.print
+- source: bad_spool_wiring.x_end
+  target: bad_spool_controller.x_end
+- source: bad_spool_wiring.y_end
+  target: bad_spool_controller.y_end
+- source: bad_spool_wiring.z_end
+  target: bad_spool_controller.z_end
+- source: bad_spool_wiring.hotend_level
+  target: bad_spool_controller.hotend_level
+- source: bad_spool_wiring.bed_level
+  target: bad_spool_controller.bed_level
+- source: bad_spool_machine.part_wheel
+  target: bad_spool_controller.spool
+metadata:
+  description: 'The Voron V0.2 with Klipper and damp filament that has bubbles and a thick place: the print gets gaps,
+    then the filament gets stuck and Klipper pauses.'
+  gui:
+    layout:
+      bad_spool_controller:
+      - 330.0
+      - 0.0
+      bad_spool_wiring:
+      - 1220.0
+      - 0.0
+      bad_spool_heat:
+      - 1220.0
+      - 320.0
+      bad_spool_machine:
+      - 1220.0
+      - 460.0
+      bad_spool_print:
+      - 0.0
+      - 0.0
+      bad_spool_machine_body:
+      - 2060.0
+      - 0.0
+      bad_spool_part:
+      - 1620.0
+      - 0.0
+      bad_spool_says:
+      - 890.0
+      - 0.0
+      bad_spool_motion:
+      - 1620.0
+      - 100.0
+      bad_spool_warm:
+      - 1620.0
+      - 240.0
+      bad_spool_cables:
+      - 1620.0
+      - 380.0
+      bad_spool_filament:
+      - 1620.0
+      - 520.0
+    nodes:
+    - id: bad_spool_print
+      kind: source
+      part: slider
+      label: bad_spool_print
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: bad_spool_print.value
+    - id: bad_spool_machine_body
+      kind: scene
+      part: scene_model
+      label: bad_spool_machine_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: frame__model
+            shape: file
+            file: models/voron_0/frame.glb
+            size:
+            - 325.0174
+            - 314.6483
+            - 349.5915
+            at:
+            - 45.011
+            - 157.242
+            - -32.193
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: ''
+          - id: covers__model
+            shape: file
+            file: models/voron_0/covers.glb
+            size:
+            - 243.3949
+            - 336.184
+            - 275.9299
+            at:
+            - 0.136
+            - 218.05
+            - 5.511
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: ''
+          - id: bridge__model
+            shape: file
+            file: models/voron_0/bridge.glb
+            size:
+            - 227.2161
+            - 48.774
+            - 31.431
+            at:
+            - 0.034
+            - 258.617
+            - 5.09
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: bridge_position
+          - id: bed__model
+            shape: file
+            file: models/voron_0/bed.glb
+            size:
+            - 139.2588
+            - 168.5011
+            - 164.2025
+            at:
+            - 4.94
+            - 136.45
+            - 19.789
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: bed_position
+          - id: head__model
+            shape: file
+            file: models/voron_0/head.glb
+            size:
+            - 58.6821
+            - 105.7098
+            - 81.0337
+            at:
+            - -0.269
+            - 277.406
+            - 6.657
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#8a93a0'
+            fixed: true
+            rides: head_position
+          rules: []
+          joints:
+          - id: bridge_position
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0.0
+            - 266.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: bed_position
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 195.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: head_position
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            rides: bridge_position
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          cables:
+          - name: hotend_power
+            thick: 1.6
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            places:
+            - rides: head_position
+              at:
+              - -6.0
+              - 304.0
+              - -31.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -6.0
+              - 252.0
+              - -84.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -6.0
+              - 215.0
+              - -88.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -18.0
+              - 184.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - pin: head_position
+              from: 2.26422969486559
+              to: 137.3062270984095
+              bend: 0
+              length: 191.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              loop: true
+            - {}
+            - {}
+            feeds: ''
+            wears: true
+          - name: extruder_motor
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            - '#e08a2a'
+            - '#d8c020'
+            places:
+            - rides: head_position
+              at:
+              - -2.0
+              - 304.0
+              - -31.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -2.0
+              - 252.0
+              - -84.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -2.0
+              - 215.0
+              - -88.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -26.0
+              - 184.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - pin: head_position
+              from: 2.26422969486559
+              to: 137.3062270984095
+              bend: 0
+              length: 191.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              loop: true
+            - {}
+            - {}
+            feeds: ''
+            wears: true
+          - name: hotend_sensor
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            places:
+            - rides: head_position
+              at:
+              - 2.0
+              - 304.0
+              - -31.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 2.0
+              - 252.0
+              - -84.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 2.0
+              - 215.0
+              - -88.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -34.0
+              - 184.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - pin: head_position
+              from: 2.26422969486559
+              to: 137.3062270984095
+              bend: 0
+              length: 191.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              loop: true
+            - {}
+            - {}
+            feeds: ''
+            wears: true
+          - name: head_fans
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            - '#e08a2a'
+            places:
+            - rides: head_position
+              at:
+              - 6.0
+              - 304.0
+              - -31.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 6.0
+              - 252.0
+              - -84.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - -1.0
+              - 0.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 6.0
+              - 215.0
+              - -88.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -42.0
+              - 184.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - pin: head_position
+              from: 2.26422969486559
+              to: 137.3062270984095
+              bend: 0
+              length: 191.0
+              axis:
+              - -1.0
+              - 0.0
+              - 0.0
+              loop: true
+            - {}
+            - {}
+            feeds: ''
+            wears: true
+          - name: bed_power
+            thick: 1.6
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            places:
+            - rides: ''
+              at:
+              - -14.0
+              - 100.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 20.0
+              - 72.0
+              - -80.0
+              way:
+              - 0.8
+              - 0.0
+              - 0.6
+              across:
+              - 0.0
+              - 1.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 47.0
+              - 76.0
+              - -58.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: bed_position
+              at:
+              - 77.0
+              - 181.0
+              - -58.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: bed_position
+              at:
+              - 70.0
+              - 191.0
+              - -30.0
+              way:
+              - 0.0
+              - 0.4983
+              - 0.867
+              across:
+              - 0.0
+              - 0.867
+              - -0.4983
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: bed_position
+              at:
+              - 40.0
+              - 203.0
+              - 20.0
+              way:
+              - -0.7071
+              - 0.7071
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            - pin: bed_position
+              from: -120.0
+              to: 4.5
+              bend: 1
+              length: 167.0
+              axis:
+              - 0.0
+              - 0.0
+              - -1.0
+              chain: 12.0
+            - {}
+            - {}
+            feeds: ''
+            wears: true
+          - name: bed_sensor
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            places:
+            - rides: ''
+              at:
+              - -20.0
+              - 100.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 20.0
+              - 76.0
+              - -80.0
+              way:
+              - 0.8
+              - 0.0
+              - 0.6
+              across:
+              - 0.0
+              - 1.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 47.0
+              - 76.0
+              - -54.5
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: bed_position
+              at:
+              - 77.0
+              - 181.0
+              - -54.5
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: bed_position
+              at:
+              - 66.0
+              - 191.0
+              - -30.0
+              way:
+              - 0.0
+              - 0.4983
+              - 0.867
+              across:
+              - 0.0
+              - 0.867
+              - -0.4983
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: bed_position
+              at:
+              - 20.0
+              - 204.0
+              - 30.0
+              way:
+              - -0.9138
+              - 0.4061
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            - pin: bed_position
+              from: -120.0
+              to: 4.5
+              bend: 1
+              length: 167.0
+              axis:
+              - 0.0
+              - 0.0
+              - -1.0
+              chain: 12.0
+            - {}
+            - {}
+            feeds: ''
+            wears: true
+          - name: a_motor
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            - '#e08a2a'
+            - '#d8c020'
+            places:
+            - rides: ''
+              at:
+              - -50.0
+              - 184.0
+              - -92.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -70.0
+              - 196.0
+              - -88.0
+              way:
+              - -0.7071
+              - 0.7071
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -82.0
+              - 199.0
+              - -83.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            feeds: head
+            wears: false
+          - name: b_motor
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            - '#e08a2a'
+            - '#d8c020'
+            places:
+            - rides: ''
+              at:
+              - -46.0
+              - 184.0
+              - -92.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 10.0
+              - 198.0
+              - -90.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 70.0
+              - 194.0
+              - -88.0
+              way:
+              - 0.8
+              - 0.6
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 82.0
+              - 199.0
+              - -83.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            - {}
+            feeds: bridge
+            wears: false
+          - name: z_motor
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            - '#e08a2a'
+            - '#d8c020'
+            places:
+            - rides: ''
+              at:
+              - -26.0
+              - 100.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -24.0
+              - 62.0
+              - -84.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -18.0
+              - 34.0
+              - -66.0
+              way:
+              - 0.7071
+              - 0.0
+              - 0.7071
+              across:
+              - 0.0
+              - 1.0
+              - 0.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            feeds: bed
+            wears: false
+          - name: z_switch
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            places:
+            - rides: ''
+              at:
+              - -32.0
+              - 100.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -34.0
+              - 70.0
+              - -76.0
+              way:
+              - 0.0
+              - -0.6
+              - 0.8
+              across:
+              - 0.0
+              - 0.8
+              - 0.6
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -32.0
+              - 60.0
+              - -50.0
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - 0.0
+              - 1.0
+              - 0.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            feeds: ''
+            wears: false
+          - name: filament_switch
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            places:
+            - rides: ''
+              at:
+              - -38.0
+              - 100.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 0.0
+              - 64.0
+              - -90.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 86.0
+              - 50.0
+              - -96.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            feeds: ''
+            wears: false
+          - name: case_fan
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            places:
+            - rides: ''
+              at:
+              - -44.0
+              - 100.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -10.0
+              - 68.0
+              - -94.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 30.0
+              - 60.0
+              - -98.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            feeds: ''
+            wears: false
+          - name: pi_link
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            - '#e08a2a'
+            - '#d8c020'
+            places:
+            - rides: ''
+              at:
+              - -8.0
+              - 150.0
+              - -92.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 21.0
+              - 160.0
+              - -92.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            feeds: ''
+            wears: false
+          - name: display_link
+            thick: 1.5
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            - '#e08a2a'
+            - '#d8c020'
+            places:
+            - rides: ''
+              at:
+              - 62.0
+              - 98.0
+              - -92.0
+              way:
+              - 0.0
+              - -1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - 100.0
+              - 40.0
+              - -60.0
+              way:
+              - 0.0
+              - -0.2873
+              - 0.9578
+              across:
+              - 0.0
+              - 0.9578
+              - 0.2873
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 103.0
+              - 30.0
+              - 60.0
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - 0.0
+              - 1.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - 36.0
+              - 26.0
+              - 116.0
+              way:
+              - -1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            - {}
+            feeds: ''
+            wears: false
+          - name: board_supply
+            thick: 2.3
+            colors:
+            - '#7a4b2a'
+            - '#cc3333'
+            places:
+            - rides: ''
+              at:
+              - -58.0
+              - 38.0
+              - 40.0
+              way:
+              - -1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -74.0
+              - 36.0
+              - -20.0
+              way:
+              - 0.0
+              - 0.0
+              - -1.0
+              across:
+              - 0.0
+              - -1.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -70.0
+              - 66.0
+              - -84.0
+              way:
+              - 0.0
+              - 1.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -54.0
+              - 112.0
+              - -91.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - -1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            - {}
+            feeds: ''
+            wears: false
+          - name: mains
+            thick: 6.6
+            colors:
+            - '#26282c'
+            places:
+            - rides: ''
+              at:
+              - -66.0
+              - 29.0
+              - -94.0
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - 0.0
+              - 1.0
+              - 0.0
+              lane: 0.0
+              many: 1
+            - rides: ''
+              at:
+              - -84.0
+              - 28.0
+              - -30.0
+              way:
+              - 0.0
+              - 0.0
+              - 1.0
+              across:
+              - 0.0
+              - 1.0
+              - 0.0
+              lane: 0.0
+              tied: true
+              many: 1
+            - rides: ''
+              at:
+              - -58.0
+              - 32.0
+              - 24.0
+              way:
+              - 1.0
+              - 0.0
+              - 0.0
+              across:
+              - 0.0
+              - 0.0
+              - 1.0
+              lane: 0.0
+              many: 1
+            sections:
+            - {}
+            - {}
+            feeds: ''
+            wears: false
+          bends:
+          - - - 6
+              - 52
+              - 133
+              - 249
+              - 402
+              - 593
+              - 820
+              - 1081
+              - 1371
+              - 1683
+              - 2005
+              - 2327
+              - 2636
+              - 2922
+              - 3178
+              - 3399
+              - 3584
+              - 3731
+              - 3842
+              - 3917
+              - 3957
+              - 3964
+              - 3936
+              - 3874
+              - 3776
+              - 3642
+              - 3471
+              - 3263
+            - - 4
+              - 46
+              - 120
+              - 228
+              - 371
+              - 549
+              - 760
+              - 1004
+              - 1275
+              - 1566
+              - 1870
+              - 2175
+              - 2472
+              - 2750
+              - 3002
+              - 3224
+              - 3412
+              - 3565
+              - 3684
+              - 3769
+              - 3820
+              - 3838
+              - 3824
+              - 3777
+              - 3697
+              - 3583
+              - 3434
+              - 3250
+            - - 6
+              - 48
+              - 122
+              - 227
+              - 364
+              - 533
+              - 733
+              - 962
+              - 1216
+              - 1489
+              - 1773
+              - 2060
+              - 2341
+              - 2607
+              - 2850
+              - 3067
+              - 3254
+              - 3410
+              - 3533
+              - 3624
+              - 3685
+              - 3714
+              - 3712
+              - 3680
+              - 3617
+              - 3522
+              - 3395
+              - 3237
+            - - 10
+              - 58
+              - 135
+              - 241
+              - 376
+              - 540
+              - 731
+              - 948
+              - 1187
+              - 1442
+              - 1707
+              - 1975
+              - 2238
+              - 2488
+              - 2720
+              - 2928
+              - 3110
+              - 3264
+              - 3389
+              - 3485
+              - 3552
+              - 3590
+              - 3600
+              - 3582
+              - 3536
+              - 3460
+              - 3356
+              - 3223
+            - - 16
+              - 74
+              - 159
+              - 269
+              - 404
+              - 566
+              - 750
+              - 957
+              - 1182
+              - 1420
+              - 1666
+              - 1915
+              - 2158
+              - 2391
+              - 2607
+              - 2804
+              - 2979
+              - 3128
+              - 3252
+              - 3350
+              - 3422
+              - 3469
+              - 3489
+              - 3484
+              - 3454
+              - 3398
+              - 3316
+              - 3208
+            - - 25
+              - 96
+              - 191
+              - 307
+              - 446
+              - 607
+              - 787
+              - 984
+              - 1196
+              - 1418
+              - 1645
+              - 1873
+              - 2096
+              - 2310
+              - 2510
+              - 2693
+              - 2857
+              - 3000
+              - 3121
+              - 3219
+              - 3294
+              - 3347
+              - 3378
+              - 3386
+              - 3372
+              - 3335
+              - 3276
+              - 3194
+            - - 35
+              - 123
+              - 230
+              - 356
+              - 500
+              - 661
+              - 837
+              - 1026
+              - 1225
+              - 1431
+              - 1639
+              - 1847
+              - 2049
+              - 2243
+              - 2425
+              - 2592
+              - 2744
+              - 2878
+              - 2993
+              - 3090
+              - 3168
+              - 3226
+              - 3266
+              - 3286
+              - 3288
+              - 3271
+              - 3234
+              - 3179
+            - - 47
+              - 155
+              - 278
+              - 415
+              - 565
+              - 728
+              - 900
+              - 1081
+              - 1267
+              - 1457
+              - 1646
+              - 1833
+              - 2013
+              - 2186
+              - 2349
+              - 2500
+              - 2637
+              - 2761
+              - 2869
+              - 2963
+              - 3041
+              - 3104
+              - 3152
+              - 3184
+              - 3202
+              - 3204
+              - 3191
+              - 3163
+            - - 61
+              - 192
+              - 334
+              - 484
+              - 642
+              - 806
+              - 976
+              - 1148
+              - 1321
+              - 1494
+              - 1664
+              - 1829
+              - 1987
+              - 2139
+              - 2281
+              - 2414
+              - 2536
+              - 2647
+              - 2747
+              - 2836
+              - 2913
+              - 2980
+              - 3035
+              - 3079
+              - 3112
+              - 3134
+              - 3146
+              - 3147
+            - - 77
+              - 236
+              - 399
+              - 564
+              - 731
+              - 898
+              - 1063
+              - 1226
+              - 1386
+              - 1541
+              - 1690
+              - 1833
+              - 1969
+              - 2098
+              - 2219
+              - 2332
+              - 2437
+              - 2535
+              - 2625
+              - 2708
+              - 2783
+              - 2851
+              - 2913
+              - 2968
+              - 3017
+              - 3060
+              - 3097
+              - 3128
+            - - 97
+              - 288
+              - 476
+              - 658
+              - 834
+              - 1003
+              - 1164
+              - 1316
+              - 1461
+              - 1597
+              - 1725
+              - 1845
+              - 1957
+              - 2062
+              - 2161
+              - 2254
+              - 2341
+              - 2424
+              - 2502
+              - 2577
+              - 2648
+              - 2717
+              - 2784
+              - 2850
+              - 2914
+              - 2979
+              - 3043
+              - 3108
+            - - 122
+              - 352
+              - 569
+              - 770
+              - 955
+              - 1124
+              - 1279
+              - 1419
+              - 1546
+              - 1661
+              - 1766
+              - 1862
+              - 1950
+              - 2031
+              - 2106
+              - 2178
+              - 2246
+              - 2312
+              - 2377
+              - 2441
+              - 2507
+              - 2575
+              - 2645
+              - 2720
+              - 2801
+              - 2887
+              - 2982
+              - 3085
+            - - 154
+              - 435
+              - 686
+              - 908
+              - 1101
+              - 1267
+              - 1411
+              - 1535
+              - 1641
+              - 1733
+              - 1813
+              - 1883
+              - 1945
+              - 2001
+              - 2053
+              - 2102
+              - 2150
+              - 2198
+              - 2248
+              - 2300
+              - 2358
+              - 2421
+              - 2493
+              - 2575
+              - 2670
+              - 2780
+              - 2907
+              - 3056
+          - - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 282
+              - 679
+              - 1077
+              - 1474
+              - 1872
+              - 2270
+              - 2667
+              - 3065
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 333
+              - 731
+              - 1129
+              - 1526
+              - 1924
+              - 2321
+              - 2719
+              - 3117
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 385
+              - 783
+              - 1180
+              - 1578
+              - 1976
+              - 2373
+              - 2771
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 39
+              - 437
+              - 834
+              - 1232
+              - 1630
+              - 2027
+              - 2425
+              - 2823
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 91
+              - 489
+              - 886
+              - 1284
+              - 1682
+              - 2079
+              - 2477
+              - 2874
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 143
+              - 540
+              - 938
+              - 1336
+              - 1733
+              - 2131
+              - 2529
+              - 2926
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 195
+              - 592
+              - 990
+              - 1387
+              - 1785
+              - 2183
+              - 2580
+              - 2978
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 246
+              - 644
+              - 1042
+              - 1439
+              - 1837
+              - 2234
+              - 2632
+              - 3030
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 298
+              - 696
+              - 1093
+              - 1491
+              - 1889
+              - 2286
+              - 2684
+              - 3082
+              - 3142
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 350
+              - 748
+              - 1145
+              - 1543
+              - 1940
+              - 2338
+              - 2736
+              - 3133
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 4
+              - 402
+              - 799
+              - 1197
+              - 1595
+              - 1992
+              - 2390
+              - 2787
+              - 3142
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 56
+              - 454
+              - 851
+              - 1249
+              - 1646
+              - 2044
+              - 2442
+              - 2839
+              - 3142
+              - 3142
+            - - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 108
+              - 505
+              - 903
+              - 1301
+              - 1698
+              - 2096
+              - 2493
+              - 2891
+              - 3142
+          works:
+          - name: part
+            kind: bead
+            rides: bed_position
+            corners:
+            - - -60.0
+              - 220.7
+              - -28.0
+            - - 60.0
+              - 220.7
+              - -28.0
+            - - 60.0
+              - 220.7
+              - 92.0
+            - - -60.0
+              - 220.7
+              - 92.0
+            tool: head_position
+            tip:
+            - 0.0
+            - 224.55
+            - 24.6
+      ports:
+      - name: bridge_position
+        direction: in
+        unit: mm
+      - name: bed_position
+        direction: in
+        unit: mm
+      - name: head_position
+        direction: in
+        unit: mm
+      channels:
+        bridge_position: bad_spool_machine.bridge_position
+        bed_position: bad_spool_machine.bed_position
+        head_position: bad_spool_machine.head_position
+    - id: bad_spool_part
+      kind: instrument
+      part: camera_view
+      label: bad_spool_part
+      icon: camera
+      settings:
+        grid: ''
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: bad_spool_machine.part
+    - id: bad_spool_says
+      kind: instrument
+      part: serial_monitor
+      label: bad_spool_says
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: bad_spool_controller.console
+    - id: bad_spool_motion
+      kind: instrument
+      part: oscilloscope
+      label: bad_spool_motion
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: bad_spool_wiring.place_x
+        B: bad_spool_wiring.place_y
+        C: bad_spool_wiring.place_z
+        D: bad_spool_controller.feed
+    - id: bad_spool_warm
+      kind: instrument
+      part: oscilloscope
+      label: bad_spool_warm
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: bad_spool_heat.hotend_temp
+        B: bad_spool_heat.plate_temp
+    - id: bad_spool_cables
+      kind: instrument
+      part: oscilloscope
+      label: bad_spool_cables
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: bad_spool_machine.hotend_power_left
+        B: bad_spool_machine.extruder_motor_left
+        C: bad_spool_machine.bed_power_left
+    - id: bad_spool_filament
+      kind: instrument
+      part: oscilloscope
+      label: bad_spool_filament
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: bad_spool_machine.part_flow
+        B: bad_spool_machine.part_force
+        C: bad_spool_machine.part_across
+        D: bad_spool_machine.part_stuck
+    view:
+      groups:
+      - id: bad_spool_group
+        label: bad_spool
+        path: bad_spool
+        members:
+        - bad_spool_print
+        - bad_spool_controller
+        - bad_spool_wiring
+        - bad_spool_heat
+        - bad_spool_machine
+        - bad_spool_machine_body
+        - bad_spool_part
+        - bad_spool_says
+        - bad_spool_motion
+        - bad_spool_warm
+        - bad_spool_cables
+        - bad_spool_filament

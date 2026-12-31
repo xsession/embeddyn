@@ -1,0 +1,85 @@
+{
+  "kind": "system",
+  "name": "Excavator arm with levers",
+  "description": "Move boom, stick and bucket with three sliders while it runs: the 3-D view shows how hard each cylinder pushes.",
+  "step": 0.002,
+  "values": [
+    {
+      "name": "soil",
+      "value": 120,
+      "unit": "kg"
+    }
+  ],
+  "members": [
+    {
+      "name": "boom",
+      "part": "slider",
+      "set": {
+        "minimum": -80,
+        "maximum": 180,
+        "value": 0
+      }
+    },
+    {
+      "name": "stick",
+      "part": "slider",
+      "set": {
+        "minimum": -140,
+        "maximum": 190,
+        "value": 0
+      }
+    },
+    {
+      "name": "bucket",
+      "part": "slider",
+      "set": {
+        "minimum": -110,
+        "maximum": 140,
+        "value": 0
+      }
+    },
+    {
+      "name": "machine",
+      "set": {
+        "soil": "soil"
+      },
+      "part": "made_excavator_arm_with_levers_machine"
+    },
+    {
+      "name": "bears",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "boom.value",
+      "b": "machine.boom_rod_target"
+    },
+    {
+      "a": "stick.value",
+      "b": "machine.stick_rod_target"
+    },
+    {
+      "a": "bucket.value",
+      "b": "machine.bucket_rod_target"
+    },
+    {
+      "a": "machine.boom_rod_load",
+      "b": "bears.A"
+    },
+    {
+      "a": "machine.stick_rod_load",
+      "b": "bears.B"
+    },
+    {
+      "a": "machine.bucket_rod_load",
+      "b": "bears.C"
+    },
+    {
+      "a": "machine.boom_angle",
+      "b": "bears.D"
+    }
+  ],
+  "pins": [],
+  "id": "excavator_arm_with_levers"
+}

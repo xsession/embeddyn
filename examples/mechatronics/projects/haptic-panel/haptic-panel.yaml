@@ -1,0 +1,684 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Haptic panel with its firmware
+step_seconds: 0.002
+duration_seconds: 3600.0
+instances:
+  haptic_panel_with_its_firmware_controller:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      emulation: haptic_panel_haptic_panel_f405
+      machine: mcu
+      port: auto
+      script: renode/haptic_panel_haptic_panel_f405.resc
+      firmware: firmware/haptic-panel-f405.elf
+      variables:
+        quantum: '0.002'
+      inline_bindings:
+      - signal: haptic_panel_with_its_firmware_controller.shape
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870912
+        width: 4
+        label: shape (shape)
+      - signal: haptic_panel_with_its_firmware_controller.force
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870916
+        width: 4
+        scale: 1000.0
+        label: force (force_mn)
+        unit: N
+      - signal: haptic_panel_with_its_firmware_controller.presses
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870920
+        width: 4
+        label: presses (presses)
+      - signal: haptic_panel_with_its_firmware_controller.row0
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870924
+        width: 4
+        label: row0 (rows)
+      - signal: haptic_panel_with_its_firmware_controller.row1
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870928
+        width: 4
+        label: row1 (rows+4)
+      - signal: haptic_panel_with_its_firmware_controller.row2
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870932
+        width: 4
+        label: row2 (rows+8)
+      - signal: haptic_panel_with_its_firmware_controller.row3
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870936
+        width: 4
+        label: row3 (rows+12)
+      - signal: haptic_panel_with_its_firmware_controller.row4
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870940
+        width: 4
+        label: row4 (rows+16)
+      - signal: haptic_panel_with_its_firmware_controller.row5
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870944
+        width: 4
+        label: row5 (rows+20)
+      - signal: haptic_panel_with_its_firmware_controller.row6
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870948
+        width: 4
+        label: row6 (rows+24)
+      - signal: haptic_panel_with_its_firmware_controller.row7
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870952
+        width: 4
+        label: row7 (rows+28)
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: haptic_panel_with_its_firmware_controller.console
+  haptic_panel_with_its_firmware_finger:
+    domain: environment
+    model: parts/haptic_panel_with_its_firmware_finger_part.py:Part_haptic_panel_with_its_firmware_finger
+    options:
+      backend: python
+      max_step: 0.05
+      parameters: {}
+      inputs:
+        auto: haptic_panel_with_its_firmware_auto.value
+        press: haptic_panel_with_its_firmware_press.value
+        side: haptic_panel_with_its_firmware_side.value
+      outputs:
+        height: haptic_panel_with_its_firmware_finger.height
+        across: haptic_panel_with_its_firmware_finger.across
+        volts: haptic_panel_with_its_firmware_finger.volts
+      made: haptic_panel_with_its_firmware_finger
+  haptic_panel_with_its_firmware_machine:
+    domain: mechanical
+    model: parts/haptic_panel_with_its_firmware_machine_part.py:Mechanism_haptic_panel_with_its_firmware_machine
+    options:
+      backend: python
+      max_step: 0.01
+      parameters: {}
+      inputs:
+        pad_row0: haptic_panel_with_its_firmware_controller.row0
+        pad_row1: haptic_panel_with_its_firmware_controller.row1
+        pad_row2: haptic_panel_with_its_firmware_controller.row2
+        pad_row3: haptic_panel_with_its_firmware_controller.row3
+        pad_row4: haptic_panel_with_its_firmware_controller.row4
+        pad_row5: haptic_panel_with_its_firmware_controller.row5
+        pad_row6: haptic_panel_with_its_firmware_controller.row6
+        pad_row7: haptic_panel_with_its_firmware_controller.row7
+        pad_volts: haptic_panel_with_its_firmware_finger.volts
+        finger_target: haptic_panel_with_its_firmware_finger.height
+        hand_target: haptic_panel_with_its_firmware_finger.across
+        finger_push: haptic_panel_with_its_firmware_machine.pad_force
+      outputs:
+        hand_position: haptic_panel_with_its_firmware_machine.hand_position
+        finger_position: haptic_panel_with_its_firmware_machine.finger_position
+        power: haptic_panel_with_its_firmware_machine.power
+        pad_top: haptic_panel_with_its_firmware_machine.pad_top
+        pad_force: haptic_panel_with_its_firmware_machine.pad_force
+        pad_pressure: haptic_panel_with_its_firmware_machine.pad_pressure
+        pad_power: haptic_panel_with_its_firmware_machine.pad_power
+      events:
+        pad: haptic_panel_with_its_firmware_machine.pad
+      made: haptic_panel_with_its_firmware_machine
+signals:
+  haptic_panel_with_its_firmware_shape.value:
+    domain: environment
+    unit: ''
+    initial: 2.0
+  haptic_panel_with_its_firmware_auto.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  haptic_panel_with_its_firmware_press.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_side.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.shape:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  haptic_panel_with_its_firmware_controller.force:
+    domain: environment
+    unit: N
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.presses:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.row0:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.row1:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.row2:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.row3:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.row4:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.row5:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.row6:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_controller.row7:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  haptic_panel_with_its_firmware_finger.height:
+    domain: environment
+    unit: mm
+    initial: 8.0
+  haptic_panel_with_its_firmware_finger.across:
+    domain: environment
+    unit: mm
+    initial: 0.0
+  haptic_panel_with_its_firmware_finger.volts:
+    domain: environment
+    unit: V
+    initial: 300.0
+  haptic_panel_with_its_firmware_machine.hand_position:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  haptic_panel_with_its_firmware_machine.finger_position:
+    domain: mechanical
+    unit: mm
+    initial: 12.0
+  haptic_panel_with_its_firmware_machine.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  haptic_panel_with_its_firmware_machine.pad_top:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  haptic_panel_with_its_firmware_machine.pad_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  haptic_panel_with_its_firmware_machine.pad_pressure:
+    domain: mechanical
+    unit: kPa
+    initial: 0.0
+  haptic_panel_with_its_firmware_machine.pad_power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  haptic_panel_with_its_firmware_machine.pad:
+    domain: mechanical
+    kind: event
+couplings:
+- source: haptic_panel_with_its_firmware_shape.value
+  target: haptic_panel_with_its_firmware_controller.shape
+- source: haptic_panel_with_its_firmware_machine.pad_force
+  target: haptic_panel_with_its_firmware_controller.force
+metadata:
+  description: 'A flat panel of 64 electroosmotic pumps that raise its film into shapes, as in Flat Panel Haptics
+    (CMU, 2023), shaped by the firmware of an emulated STM32F405: a key that gives way under the finger (shape 2),
+    a wave (1), letters (3).'
+  gui:
+    layout:
+      haptic_panel_with_its_firmware_controller:
+      - 660.0
+      - 0.0
+      haptic_panel_with_its_firmware_finger:
+      - 330.0
+      - 0.0
+      haptic_panel_with_its_firmware_machine:
+      - 1220.0
+      - 0.0
+      haptic_panel_with_its_firmware_shape:
+      - 0.0
+      - 0.0
+      haptic_panel_with_its_firmware_auto:
+      - 0.0
+      - 100.0
+      haptic_panel_with_its_firmware_press:
+      - 0.0
+      - 200.0
+      haptic_panel_with_its_firmware_side:
+      - 0.0
+      - 300.0
+      haptic_panel_with_its_firmware_machine_body:
+      - 2110.0
+      - 0.0
+      haptic_panel_with_its_firmware_above:
+      - 1780.0
+      - 0.0
+      haptic_panel_with_its_firmware_says:
+      - 1220.0
+      - 300.0
+      haptic_panel_with_its_firmware_felt:
+      - 1780.0
+      - 100.0
+    nodes:
+    - id: haptic_panel_with_its_firmware_shape
+      kind: source
+      part: slider
+      label: haptic_panel_with_its_firmware_shape
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 3.0
+        value: 2.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: haptic_panel_with_its_firmware_shape.value
+    - id: haptic_panel_with_its_firmware_auto
+      kind: source
+      part: slider
+      label: haptic_panel_with_its_firmware_auto
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: haptic_panel_with_its_firmware_auto.value
+    - id: haptic_panel_with_its_firmware_press
+      kind: source
+      part: slider
+      label: haptic_panel_with_its_firmware_press
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: haptic_panel_with_its_firmware_press.value
+    - id: haptic_panel_with_its_firmware_side
+      kind: source
+      part: slider
+      label: haptic_panel_with_its_firmware_side
+      icon: slider
+      settings:
+        minimum: -28.0
+        maximum: 28.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: haptic_panel_with_its_firmware_side.value
+    - id: haptic_panel_with_its_firmware_machine_body
+      kind: scene
+      part: scene_model
+      label: haptic_panel_with_its_firmware_machine_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: panel__1
+            shape: box
+            size:
+            - 80.0
+            - 1.6
+            - 76.0
+            at:
+            - 0.0
+            - 0.8
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#17603a'
+            fixed: true
+            rides: ''
+          - id: panel__2
+            shape: box
+            size:
+            - 60.0
+            - 5.0
+            - 60.0
+            at:
+            - 0.0
+            - 4.1
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#30343a'
+            fixed: true
+            rides: ''
+          - id: panel__3
+            shape: box
+            size:
+            - 7.0
+            - 1.2
+            - 10.0
+            at:
+            - 35.5
+            - 2.2
+            - -24.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ''
+          - id: panel__4
+            shape: box
+            size:
+            - 7.0
+            - 1.2
+            - 10.0
+            at:
+            - 35.5
+            - 2.2
+            - -8.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ''
+          - id: panel__5
+            shape: box
+            size:
+            - 7.0
+            - 1.2
+            - 10.0
+            at:
+            - 35.5
+            - 2.2
+            - 8.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ''
+          - id: panel__6
+            shape: box
+            size:
+            - 7.0
+            - 1.2
+            - 10.0
+            at:
+            - 35.5
+            - 2.2
+            - 24.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3a4049'
+            fixed: true
+            rides: ''
+          - id: panel__7
+            shape: box
+            size:
+            - 4.0
+            - 3.0
+            - 30.0
+            at:
+            - -37.0
+            - 3.1
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#9aa3ad'
+            fixed: true
+            rides: ''
+          - id: hand__1
+            shape: cylinder
+            size:
+            - 3.0
+            - 6.0
+            - 3.0
+            at:
+            - 0.0
+            - 68.6
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#d9a58a'
+            fixed: true
+            rides: hand_position
+          - id: finger__1
+            shape: ball
+            size:
+            - 16.0
+            - 16.0
+            - 16.0
+            at:
+            - 0.0
+            - 14.6
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#d9a58a'
+            fixed: true
+            rides: finger_position
+          - id: finger__2
+            shape: cylinder
+            size:
+            - 16.0
+            - 40.0
+            - 16.0
+            at:
+            - 0.0
+            - 34.6
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#d9a58a'
+            fixed: true
+            rides: finger_position
+          rules: []
+          joints:
+          - id: hand_position
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0.0
+            - 6.6
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: finger_position
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 6.6
+            - 0.0
+            rides: hand_position
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          works:
+          - name: pad
+            kind: cells
+            grid:
+            - 8
+            - 8
+            - 5.0
+            - 3.0
+            - 24
+            rides: ''
+            corners:
+            - - -28.0
+              - 6.6
+              - -28.0
+            - - 28.0
+              - 6.6
+              - -28.0
+            - - 28.0
+              - 6.6
+              - 28.0
+            - - -28.0
+              - 6.6
+              - 28.0
+            tool: finger_position
+            tip:
+            - 0.0
+            - 6.6
+            - 0.0
+      ports:
+      - name: hand_position
+        direction: in
+        unit: mm
+      - name: finger_position
+        direction: in
+        unit: mm
+      channels:
+        hand_position: haptic_panel_with_its_firmware_machine.hand_position
+        finger_position: haptic_panel_with_its_firmware_machine.finger_position
+    - id: haptic_panel_with_its_firmware_above
+      kind: instrument
+      part: camera_view
+      label: haptic_panel_with_its_firmware_above
+      icon: camera
+      settings:
+        grid: ''
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: haptic_panel_with_its_firmware_machine.pad
+    - id: haptic_panel_with_its_firmware_says
+      kind: instrument
+      part: serial_monitor
+      label: haptic_panel_with_its_firmware_says
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: haptic_panel_with_its_firmware_controller.console
+    - id: haptic_panel_with_its_firmware_felt
+      kind: instrument
+      part: oscilloscope
+      label: haptic_panel_with_its_firmware_felt
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: haptic_panel_with_its_firmware_machine.pad_force
+        B: haptic_panel_with_its_firmware_machine.finger_position
+        C: haptic_panel_with_its_firmware_machine.pad_top
+        D: haptic_panel_with_its_firmware_machine.pad_power
+    view:
+      groups:
+      - id: haptic_panel_with_its_firmware_group
+        label: haptic_panel_with_its_firmware
+        path: haptic_panel_with_its_firmware
+        members:
+        - haptic_panel_with_its_firmware_shape
+        - haptic_panel_with_its_firmware_auto
+        - haptic_panel_with_its_firmware_press
+        - haptic_panel_with_its_firmware_side
+        - haptic_panel_with_its_firmware_controller
+        - haptic_panel_with_its_firmware_finger
+        - haptic_panel_with_its_firmware_machine
+        - haptic_panel_with_its_firmware_machine_body
+        - haptic_panel_with_its_firmware_above
+        - haptic_panel_with_its_firmware_says
+        - haptic_panel_with_its_firmware_felt

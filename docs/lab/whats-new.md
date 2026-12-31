@@ -15,6 +15,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Identify** | measure a real motor, gearbox, servo or belt, or fit it to a recording, and get its model | [Identify a real actuator](identify.md) |
 | **Antenna designer** | an antenna from its sizes or wire by wire: match, beam, tuning, and a part with a 3-D body that sends to and hears others | [Antenna designer](antenna.md) |
 | **Radar and arrays** | a rotating dish that finds and follows aircraft, a beam-forming array with a null against a jammer, a radar screen, and the pages to design them | [Radar and beam-forming arrays](radar.md) |
+| **Radio networks** | emulated ESP32, ESP8266 and nRF52840 with working Wi-Fi and Bluetooth, a BLE range test, a mesh of all three, and a map of who hears whom | [Radio networks](radio.md) |
 | **Check a KiCad board** | impedance and length matching of fast traces, voltage drop and impedance of the supplies, from a file or straight from KiCad | [Fast signals and supplies](board.md) |
 | **USB and USB-C analysers** | what goes over USB, in words, and what a USB-C charger and a device agree on, on the Bench tab | [USB analysers](../services/pyontrust/modules-usb.md) |
 | **Belts** | toothed, flat and V-belts and a belt axis that stretch, slip and jump teeth | [Belts](actuators.md#belts) |
@@ -78,6 +79,8 @@ A leg is a system of joints, a robot a system of legs. Write the leg once and sa
 
 ![The system editor with the humanoid robot](../images/lab-system-editor.png)
 
+- **Open ▾ › Complete projects** has these machines ready to run, a touch menu for the T-Beam (ESP32, MPR121), and a
+  wireless bridge from RS-232 to Modbus on RS-485 (2 × ESP32).
 - **Starts:** humanoid robot, three robot cats, CT scanner twin, 3-D printer, laser cutter, four CNC mills, a crane, an excavator arm, robot arm with firmware, and an empty one.
 - **⌂ Whole machine** in the status bar is the tree of all its parts. A click on a subsystem shows only that one: in the schematic, the 3-D
   view, the instruments, the design rule check, **Metrics** and **Runs**.

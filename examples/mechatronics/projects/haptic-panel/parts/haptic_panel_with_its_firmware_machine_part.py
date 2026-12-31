@@ -1,0 +1,12 @@
+"""Haptic panel with a finger: a mechanism of the embeddyn Lab, written when it is saved in its editor."""
+from embeddyn.mechatronics.mechanism import Mechanism
+
+
+class Mechanism_haptic_panel_with_its_firmware_machine(Mechanism):
+    doc = {'values': [{'name': 'cell', 'value': 5, 'unit': 'mm'}, {'name': 'film', 'value': 0.15, 'unit': 'mm'}, {'name': 'supply', 'value': 300, 'unit': 'V'}], 'links': [{'name': 'panel', 'touches': 'nothing', 'parts': [{'shape': 'box', 'size': [80, 1.6, 76], 'at': [0, 0.8, 0], 'mass': 0.02, 'color': '#17603a'}, {'shape': 'box', 'size': [60, 5, 60], 'at': [0, 4.1, 0], 'mass': 0.02, 'color': '#30343a'}, {'shape': 'box', 'size': [7, 1.2, 10], 'at': [35.5, 2.2, -24], 'mass': 0.001, 'color': '#3a4049'}, {'shape': 'box', 'size': [7, 1.2, 10], 'at': [35.5, 2.2, -8], 'mass': 0.001, 'color': '#3a4049'}, {'shape': 'box', 'size': [7, 1.2, 10], 'at': [35.5, 2.2, 8], 'mass': 0.001, 'color': '#3a4049'}, {'shape': 'box', 'size': [7, 1.2, 10], 'at': [35.5, 2.2, 24], 'mass': 0.001, 'color': '#3a4049'}, {'shape': 'box', 'size': [4, 3, 30], 'at': [-37, 3.1, 0], 'mass': 0.003, 'color': '#9aa3ad'}]}, {'name': 'hand', 'parent': 'panel', 'joint': 'slide', 'axis': 'x', 'at': [0, 6.6, 0], 'low': -30, 'high': 30, 'start': 0, 'drive': 'position', 'strength': 10, 'stiff': 2, 'damp': 20, 'touches': 'nothing', 'parts': [{'shape': 'cylinder', 'size': [3, 6, 0], 'at': [0, 62, 0], 'mass': 0.05, 'color': '#d9a58a'}]}, {'name': 'finger', 'parent': 'hand', 'joint': 'slide', 'axis': 'y', 'at': [0, 0, 0], 'low': -4, 'high': 30, 'start': 12, 'drive': 'position', 'strength': 8, 'stiff': 1, 'damp': 10, 'touches': 'nothing', 'push': 'y', 'parts': [{'shape': 'ball', 'size': [16, 16, 16], 'at': [0, 8, 0], 'mass': 0.01, 'color': '#d9a58a'}, {'shape': 'cylinder', 'size': [16, 40, 0], 'at': [0, 28, 0], 'mass': 0.03, 'color': '#d9a58a'}]}], 'works': [{'name': 'pad', 'kind': 'cells', 'tool': 'finger', 'tip': [0, 0, 0], 'table': 'panel', 'at': [-28.0, 6.6, -28.0], 'wide': 56, 'deep': 56, 'columns': 8, 'rows': 8, 'spot': 'cell', 'film': 'film', 'volts': 'supply'}]}
+    inputs = ('hand_target', 'finger_target', 'finger_push', 'pad_row0', 'pad_row1', 'pad_row2', 'pad_row3', 'pad_row4', 'pad_row5', 'pad_row6', 'pad_row7', 'pad_volts')
+    outputs = ('hand_position', 'finger_position', 'power', 'pad_top', 'pad_force', 'pad_pressure', 'pad_power')
+    event_outputs = text_outputs = ('pad',)
+
+    def __init__(self, cell=5.0, film=0.15, supply=300.0, **_):
+        super().__init__(cell=cell, film=film, supply=supply)

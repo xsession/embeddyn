@@ -1,0 +1,60 @@
+{
+  "description": "Every motor warms its housing, and the housing the air.",
+  "kind": "thermal",
+  "name": "Motor heat",
+  "ambient": 25,
+  "values": [
+    {
+      "name": "motors",
+      "value": 18,
+      "unit": ""
+    },
+    {
+      "name": "winding",
+      "value": 60,
+      "unit": "J/K"
+    },
+    {
+      "name": "housing",
+      "value": 400,
+      "unit": "J/K"
+    }
+  ],
+  "bodies": [
+    {
+      "name": "motor",
+      "count": "motors",
+      "capacity": "winding",
+      "heat": true,
+      "shared": true,
+      "output": true,
+      "alarm": 110
+    },
+    {
+      "name": "case",
+      "count": "motors",
+      "capacity": "housing"
+    }
+  ],
+  "paths": [
+    {
+      "a": "motor",
+      "b": "case",
+      "resistance": 1.5
+    },
+    {
+      "a": "case",
+      "b": "surroundings",
+      "kind": "convection",
+      "area": 0.03,
+      "film": 12
+    }
+  ],
+  "test": {
+    "inputs": {
+      "motor_heat": 50
+    },
+    "duration": 600
+  },
+  "id": "humanoid_robot_heat"
+}

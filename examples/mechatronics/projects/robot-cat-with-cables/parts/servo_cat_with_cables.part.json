@@ -1,0 +1,144 @@
+{
+  "kind": "system",
+  "name": "Servo cat with cables",
+  "description": "A cat of thirteen hobby servos that trots, with the cables over its joints. They age while it walks. Make hip_free 5 mm shorter and ageing 5000: the leads over the hips crack within seconds and the legs go limp.",
+  "values": [
+    {
+      "name": "steps",
+      "value": 2,
+      "unit": "Hz"
+    },
+    {
+      "name": "hip_free",
+      "value": 84,
+      "unit": "mm"
+    },
+    {
+      "name": "knee_free",
+      "value": 80,
+      "unit": "mm"
+    },
+    {
+      "name": "ageing",
+      "value": 1,
+      "unit": ""
+    }
+  ],
+  "members": [
+    {
+      "name": "go",
+      "part": "slider",
+      "set": {
+        "minimum": -0.5,
+        "maximum": 1,
+        "value": 1
+      }
+    },
+    {
+      "name": "turn",
+      "part": "slider",
+      "set": {
+        "minimum": -1,
+        "maximum": 1,
+        "value": 0
+      }
+    },
+    {
+      "name": "gait",
+      "set": {
+        "steps": "steps"
+      },
+      "part": "made_servo_cat_with_cables_gait"
+    },
+    {
+      "name": "body",
+      "set": {
+        "steps": "steps",
+        "hip_free": "hip_free",
+        "knee_free": "knee_free",
+        "ageing": "ageing"
+      },
+      "part": "made_servo_cat_with_cables_body"
+    },
+    {
+      "name": "power",
+      "part": "made_servo_cat_with_cables_power"
+    },
+    {
+      "name": "motion",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "cables",
+      "part": "oscilloscope"
+    },
+    {
+      "name": "eye_view",
+      "part": "camera_view"
+    }
+  ],
+  "wires": [
+    {
+      "a": "body.uart:eye",
+      "b": "eye_view.A"
+    },
+    {
+      "a": "go.value",
+      "b": "gait.go"
+    },
+    {
+      "a": "turn.value",
+      "b": "gait.turn"
+    },
+    {
+      "a": "body.body_yaw",
+      "b": "gait.heading"
+    },
+    {
+      "a": "body.body_roll",
+      "b": "gait.roll"
+    },
+    {
+      "a": "gait.*",
+      "b": "body.*_target"
+    },
+    {
+      "a": "body.power",
+      "b": "power.power"
+    },
+    {
+      "a": "body.body_x",
+      "b": "motion.A"
+    },
+    {
+      "a": "body.body_y",
+      "b": "motion.B"
+    },
+    {
+      "a": "body.hip_1_angle",
+      "b": "motion.C"
+    },
+    {
+      "a": "body.knee_1_angle",
+      "b": "motion.D"
+    },
+    {
+      "a": "body.foot_lead_1_left",
+      "b": "cables.A"
+    },
+    {
+      "a": "body.knee_lead_1_left",
+      "b": "cables.B"
+    },
+    {
+      "a": "body.hip_lead_1_left",
+      "b": "cables.C"
+    },
+    {
+      "a": "body.eye_lead_left",
+      "b": "cables.D"
+    }
+  ],
+  "pins": [],
+  "id": "servo_cat_with_cables"
+}

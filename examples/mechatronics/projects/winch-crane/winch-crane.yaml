@@ -1,0 +1,1001 @@
+# Saved by embeddyn Lab. Layout and instruments live in metadata.gui.
+name: Winch crane with levers
+step_seconds: 0.002
+duration_seconds: 3600.0
+instances:
+  winch_crane_with_levers_machine:
+    domain: mechanical
+    model: parts/winch_crane_with_levers_machine_part.py:Mechanism_winch_crane_with_levers_machine
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        load: 150.0
+      inputs:
+        motor_speed_target: winch_crane_with_levers_hoist.value
+        slew_pinion_speed_target: winch_crane_with_levers_swing.value
+      outputs:
+        load_x: winch_crane_with_levers_machine.load_x
+        load_y: winch_crane_with_levers_machine.load_y
+        load_z: winch_crane_with_levers_machine.load_z
+        load_yaw: winch_crane_with_levers_machine.load_yaw
+        load_pitch: winch_crane_with_levers_machine.load_pitch
+        load_roll: winch_crane_with_levers_machine.load_roll
+        slew_angle: winch_crane_with_levers_machine.slew_angle
+        slew_fx: winch_crane_with_levers_machine.slew_fx
+        slew_fy: winch_crane_with_levers_machine.slew_fy
+        slew_fz: winch_crane_with_levers_machine.slew_fz
+        slew_tx: winch_crane_with_levers_machine.slew_tx
+        slew_ty: winch_crane_with_levers_machine.slew_ty
+        slew_tz: winch_crane_with_levers_machine.slew_tz
+        slew_pinion_angle: winch_crane_with_levers_machine.slew_pinion_angle
+        slew_pinion_load: winch_crane_with_levers_machine.slew_pinion_load
+        motor_angle: winch_crane_with_levers_machine.motor_angle
+        motor_speed: winch_crane_with_levers_machine.motor_speed
+        motor_load: winch_crane_with_levers_machine.motor_load
+        shaft_angle: winch_crane_with_levers_machine.shaft_angle
+        shaft_fx: winch_crane_with_levers_machine.shaft_fx
+        shaft_fy: winch_crane_with_levers_machine.shaft_fy
+        shaft_fz: winch_crane_with_levers_machine.shaft_fz
+        shaft_tx: winch_crane_with_levers_machine.shaft_tx
+        shaft_ty: winch_crane_with_levers_machine.shaft_ty
+        shaft_tz: winch_crane_with_levers_machine.shaft_tz
+        drum_angle: winch_crane_with_levers_machine.drum_angle
+        drum_fx: winch_crane_with_levers_machine.drum_fx
+        drum_fy: winch_crane_with_levers_machine.drum_fy
+        drum_fz: winch_crane_with_levers_machine.drum_fz
+        drum_tx: winch_crane_with_levers_machine.drum_tx
+        drum_ty: winch_crane_with_levers_machine.drum_ty
+        drum_tz: winch_crane_with_levers_machine.drum_tz
+        power: winch_crane_with_levers_machine.power
+        first_force: winch_crane_with_levers_machine.first_force
+        second_force: winch_crane_with_levers_machine.second_force
+        ring_force: winch_crane_with_levers_machine.ring_force
+        hoist_force: winch_crane_with_levers_machine.hoist_force
+        hoist_length: winch_crane_with_levers_machine.hoist_length
+        hoist_long: winch_crane_with_levers_machine.hoist_long
+      made: winch_crane_with_levers_machine
+signals:
+  winch_crane_with_levers_hoist.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  winch_crane_with_levers_swing.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  winch_crane_with_levers_machine.load_x:
+    domain: mechanical
+    unit: mm
+    initial: 1500.0
+  winch_crane_with_levers_machine.load_y:
+    domain: mechanical
+    unit: mm
+    initial: 520.0
+  winch_crane_with_levers_machine.load_z:
+    domain: mechanical
+    unit: mm
+    initial: 0.0
+  winch_crane_with_levers_machine.load_yaw:
+    domain: mechanical
+    unit: deg
+    initial: -0.0
+  winch_crane_with_levers_machine.load_pitch:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  winch_crane_with_levers_machine.load_roll:
+    domain: mechanical
+    unit: deg
+    initial: -0.0
+  winch_crane_with_levers_machine.slew_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  winch_crane_with_levers_machine.slew_fx:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  winch_crane_with_levers_machine.slew_fy:
+    domain: mechanical
+    unit: N
+    initial: 2305.35
+  winch_crane_with_levers_machine.slew_fz:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  winch_crane_with_levers_machine.slew_tx:
+    domain: mechanical
+    unit: N*m
+    initial: -9.86886
+  winch_crane_with_levers_machine.slew_ty:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  winch_crane_with_levers_machine.slew_tz:
+    domain: mechanical
+    unit: N*m
+    initial: -858.483891
+  winch_crane_with_levers_machine.slew_pinion_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  winch_crane_with_levers_machine.slew_pinion_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  winch_crane_with_levers_machine.motor_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  winch_crane_with_levers_machine.motor_speed:
+    domain: mechanical
+    unit: deg/s
+    initial: 0.0
+  winch_crane_with_levers_machine.motor_load:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  winch_crane_with_levers_machine.shaft_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  winch_crane_with_levers_machine.shaft_fx:
+    domain: mechanical
+    unit: N
+    initial: -0.0
+  winch_crane_with_levers_machine.shaft_fy:
+    domain: mechanical
+    unit: N
+    initial: 30.411
+  winch_crane_with_levers_machine.shaft_fz:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  winch_crane_with_levers_machine.shaft_tx:
+    domain: mechanical
+    unit: N*m
+    initial: -1.90314
+  winch_crane_with_levers_machine.shaft_ty:
+    domain: mechanical
+    unit: N*m
+    initial: -0.0
+  winch_crane_with_levers_machine.shaft_tz:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  winch_crane_with_levers_machine.drum_angle:
+    domain: mechanical
+    unit: deg
+    initial: 0.0
+  winch_crane_with_levers_machine.drum_fx:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  winch_crane_with_levers_machine.drum_fy:
+    domain: mechanical
+    unit: N
+    initial: 104.967
+  winch_crane_with_levers_machine.drum_fz:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  winch_crane_with_levers_machine.drum_tx:
+    domain: mechanical
+    unit: N*m
+    initial: -4.06134
+  winch_crane_with_levers_machine.drum_ty:
+    domain: mechanical
+    unit: N*m
+    initial: 0.0
+  winch_crane_with_levers_machine.drum_tz:
+    domain: mechanical
+    unit: N*m
+    initial: -0.0
+  winch_crane_with_levers_machine.power:
+    domain: mechanical
+    unit: W
+    initial: 0.0
+  winch_crane_with_levers_machine.first_force:
+    domain: mechanical
+    unit: N
+    initial: -0.0
+  winch_crane_with_levers_machine.second_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  winch_crane_with_levers_machine.ring_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  winch_crane_with_levers_machine.hoist_force:
+    domain: mechanical
+    unit: N
+    initial: 0.0
+  winch_crane_with_levers_machine.hoist_length:
+    domain: mechanical
+    unit: mm
+    initial: 2543.0
+  winch_crane_with_levers_machine.hoist_long:
+    domain: mechanical
+    unit: mm
+    initial: 2543.0
+metadata:
+  description: 'Lower, lift and swing a load with two sliders while it runs: the 3-D view shows the force at every
+    tooth, bearing and in the rope.'
+  gui:
+    layout:
+      winch_crane_with_levers_machine:
+      - 330.0
+      - 0.0
+      winch_crane_with_levers_hoist:
+      - 0.0
+      - 0.0
+      winch_crane_with_levers_swing:
+      - 0.0
+      - 100.0
+      winch_crane_with_levers_machine_body:
+      - 990.0
+      - 0.0
+      winch_crane_with_levers_bears:
+      - 660.0
+      - 0.0
+    nodes:
+    - id: winch_crane_with_levers_hoist
+      kind: source
+      part: slider
+      label: winch_crane_with_levers_hoist
+      icon: slider
+      settings:
+        minimum: -1500.0
+        maximum: 1500.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: winch_crane_with_levers_hoist.value
+    - id: winch_crane_with_levers_swing
+      kind: source
+      part: slider
+      label: winch_crane_with_levers_swing
+      icon: slider
+      settings:
+        minimum: -150.0
+        maximum: 150.0
+        value: 0.0
+        unit: ''
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: winch_crane_with_levers_swing.value
+    - id: winch_crane_with_levers_machine_body
+      kind: scene
+      part: scene_model
+      label: winch_crane_with_levers_machine_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: tower__1
+            shape: box
+            size:
+            - 500.0
+            - 40.0
+            - 500.0
+            at:
+            - 0.0
+            - 20.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: ''
+          - id: tower__2
+            shape: box
+            size:
+            - 160.0
+            - 1100.0
+            - 160.0
+            at:
+            - 0.0
+            - 590.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e0a52a'
+            fixed: true
+            rides: ''
+          - id: tower__3
+            shape: gear
+            size:
+            - 360.0
+            - 30.0
+            - 360.0
+            at:
+            - 0.0
+            - 1155.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: ''
+            teeth: 90
+            module: 4.0
+            inside: false
+            phase: 89.0
+          - id: load__1
+            shape: box
+            size:
+            - 260.0
+            - 260.0
+            - 260.0
+            at:
+            - 0.0
+            - -150.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#b98a4a'
+            fixed: true
+            rides: load_roll
+          - id: load__2
+            shape: ball
+            size:
+            - 40.0
+            - 40.0
+            - 40.0
+            at:
+            - 0.0
+            - 0.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: load_roll
+          - id: slew__1
+            shape: box
+            size:
+            - 700.0
+            - 30.0
+            - 220.0
+            at:
+            - -200.0
+            - 1195.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: slew_angle
+          - id: slew__2
+            shape: box
+            size:
+            - 1650.0
+            - 60.0
+            - 60.0
+            at:
+            - 775.0
+            - 1270.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#e0a52a'
+            fixed: true
+            rides: slew_angle
+          - id: slew__3
+            shape: cylinder
+            size:
+            - 60.0
+            - 40.0
+            - 60.0
+            at:
+            - 1500.0
+            - 1320.0
+            - 0.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: slew_angle
+          - id: slew__4
+            shape: box
+            size:
+            - 160.0
+            - 160.0
+            - 220.0
+            at:
+            - -620.0
+            - 1240.0
+            - 0.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: slew_angle
+          - id: slew__5
+            shape: box
+            size:
+            - 420.0
+            - 130.0
+            - 8.0
+            at:
+            - -360.0
+            - 1275.0
+            - -48.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: slew_angle
+          - id: slew__6
+            shape: box
+            size:
+            - 420.0
+            - 130.0
+            - 8.0
+            at:
+            - -360.0
+            - 1275.0
+            - 122.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: slew_angle
+          - id: slew_pinion__1
+            shape: gear
+            size:
+            - 60.0
+            - 34.0
+            - 60.0
+            at:
+            - 0.0
+            - 1155.0
+            - 210.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#b98a4a'
+            fixed: true
+            rides: slew_pinion_angle
+            teeth: 15
+            module: 4.0
+            inside: false
+            phase: 0.0
+          - id: slew_pinion__2
+            shape: cylinder
+            size:
+            - 24.0
+            - 90.0
+            - 24.0
+            at:
+            - 0.0
+            - 1210.0
+            - 210.0
+            turn:
+            - -0.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: slew_pinion_angle
+          - id: motor__1
+            shape: gear
+            size:
+            - 36.0
+            - 24.0
+            - 36.0
+            at:
+            - -450.0
+            - 1260.0
+            - 60.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#b98a4a'
+            fixed: true
+            rides: motor_angle
+            teeth: 18
+            module: 2.0
+            inside: false
+            phase: 0.0
+          - id: motor__2
+            shape: cylinder
+            size:
+            - 100.0
+            - 130.0
+            - 100.0
+            at:
+            - -450.0
+            - 1260.0
+            - -20.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#2f6fb5'
+            fixed: true
+            rides: motor_angle
+          - id: shaft__1
+            shape: gear
+            size:
+            - 144.0
+            - 20.0
+            - 144.0
+            at:
+            - -360.0
+            - 1260.0
+            - 60.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: shaft_angle
+            teeth: 72
+            module: 2.0
+            inside: false
+            phase: 182.5
+          - id: shaft__2
+            shape: gear
+            size:
+            - 54.0
+            - 30.0
+            - 54.0
+            at:
+            - -360.0
+            - 1260.0
+            - 92.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#b98a4a'
+            fixed: true
+            rides: shaft_angle
+            teeth: 18
+            module: 3.0
+            inside: false
+            phase: 0.0
+          - id: shaft__3
+            shape: cylinder
+            size:
+            - 22.0
+            - 160.0
+            - 22.0
+            at:
+            - -360.0
+            - 1260.0
+            - 40.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: shaft_angle
+          - id: drum__1
+            shape: gear
+            size:
+            - 180.0
+            - 26.0
+            - 180.0
+            at:
+            - -243.0
+            - 1260.0
+            - 92.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#a9b0ba'
+            fixed: true
+            rides: drum_angle
+            teeth: 60
+            module: 3.0
+            inside: false
+            phase: 183.0
+          - id: drum__2
+            shape: cylinder
+            size:
+            - 112.0
+            - 80.0
+            - 112.0
+            at:
+            - -243.0
+            - 1260.0
+            - 0.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#c0392b'
+            fixed: true
+            rides: drum_angle
+          - id: drum__3
+            shape: cylinder
+            size:
+            - 150.0
+            - 6.0
+            - 150.0
+            at:
+            - -243.0
+            - 1260.0
+            - -42.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: drum_angle
+          - id: drum__4
+            shape: cylinder
+            size:
+            - 150.0
+            - 6.0
+            - 150.0
+            at:
+            - -243.0
+            - 1260.0
+            - 42.0
+            turn:
+            - 90.0
+            - 0.0
+            - -0.0
+            color: '#3b4048'
+            fixed: true
+            rides: drum_angle
+          rules: []
+          joints:
+          - id: load_x
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: load_y
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: load_x
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: load_z
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: load_y
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: load_yaw
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: load_z
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: load_pitch
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: load_yaw
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: load_roll
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: load_pitch
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: slew_angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 1180.0
+            - 0.0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: slew_pinion_angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0.0
+            - 1155.0
+            - 210.0
+            rides: slew_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: motor_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -450.0
+            - 1260.0
+            - 0.0
+            rides: slew_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: shaft_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -360.0
+            - 1260.0
+            - 0.0
+            rides: slew_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: drum_angle
+            type: turn
+            axis: z
+            of: ''
+            at:
+            - -243.0
+            - 1260.0
+            - 0.0
+            rides: slew_angle
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          lines:
+          - name: hoist
+            kind: rope
+            path:
+            - rides: slew_angle
+              at:
+              - -243.0
+              - 1320.0
+              - 0.0
+            - rides: slew_angle
+              at:
+              - 1500.0
+              - 1320.0
+              - 0.0
+            - rides: load_roll
+              at:
+              - 0.0
+              - 0.0
+              - 0.0
+            long: 2543.0
+            rated: 3000.0
+            winch: false
+          tooth_forces:
+          - name: first
+            kind: mesh
+            rides: slew_angle
+            at:
+            - -432.0
+            - 1260.0
+            - 60.0
+            way:
+            - 0.0
+            - 1.0
+            - 0.0
+            rated: 700.0
+          - name: second
+            kind: mesh
+            rides: slew_angle
+            at:
+            - -333.0
+            - 1260.0
+            - 92.0
+            way:
+            - 0.0
+            - 1.0
+            - 0.0
+            rated: 2200.0
+          - name: ring
+            kind: mesh
+            rides: slew_angle
+            at:
+            - 0.0
+            - 1155.0
+            - 180.0
+            way:
+            - -1.0
+            - 0.0
+            - 0.0
+            rated: 2500.0
+          loads:
+          - name: slew
+            rides: slew_angle
+            at:
+            - 0.0
+            - 1180.0
+            - 0.0
+            rated_force: 9000.0
+            rated_torque: 8000.0
+          - name: shaft
+            rides: shaft_angle
+            at:
+            - -360.0
+            - 1260.0
+            - 0.0
+            rated_force: 2500.0
+            rated_torque: 0
+          - name: drum
+            rides: drum_angle
+            at:
+            - -243.0
+            - 1260.0
+            - 0.0
+            rated_force: 6000.0
+            rated_torque: 200.0
+      ports:
+      - name: load_x
+        direction: in
+        unit: mm
+      - name: load_y
+        direction: in
+        unit: mm
+      - name: load_z
+        direction: in
+        unit: mm
+      - name: load_yaw
+        direction: in
+        unit: deg
+      - name: load_pitch
+        direction: in
+        unit: deg
+      - name: load_roll
+        direction: in
+        unit: deg
+      - name: slew_angle
+        direction: in
+        unit: deg
+      - name: slew_pinion_angle
+        direction: in
+        unit: deg
+      - name: motor_angle
+        direction: in
+        unit: deg
+      - name: shaft_angle
+        direction: in
+        unit: deg
+      - name: drum_angle
+        direction: in
+        unit: deg
+      channels:
+        load_x: winch_crane_with_levers_machine.load_x
+        load_y: winch_crane_with_levers_machine.load_y
+        load_z: winch_crane_with_levers_machine.load_z
+        load_yaw: winch_crane_with_levers_machine.load_yaw
+        load_pitch: winch_crane_with_levers_machine.load_pitch
+        load_roll: winch_crane_with_levers_machine.load_roll
+        slew_angle: winch_crane_with_levers_machine.slew_angle
+        slew_pinion_angle: winch_crane_with_levers_machine.slew_pinion_angle
+        motor_angle: winch_crane_with_levers_machine.motor_angle
+        shaft_angle: winch_crane_with_levers_machine.shaft_angle
+        drum_angle: winch_crane_with_levers_machine.drum_angle
+    - id: winch_crane_with_levers_bears
+      kind: instrument
+      part: oscilloscope
+      label: winch_crane_with_levers_bears
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: winch_crane_with_levers_machine.hoist_force
+        B: winch_crane_with_levers_machine.first_force
+        C: winch_crane_with_levers_machine.ring_force
+        D: winch_crane_with_levers_machine.motor_load
+    view:
+      groups:
+      - id: winch_crane_with_levers_group
+        label: winch_crane_with_levers
+        path: winch_crane_with_levers
+        members:
+        - winch_crane_with_levers_hoist
+        - winch_crane_with_levers_swing
+        - winch_crane_with_levers_machine
+        - winch_crane_with_levers_machine_body
+        - winch_crane_with_levers_bears

@@ -1,0 +1,103 @@
+{
+  "kind": "system",
+  "name": "Robot cat",
+  "description": "A cat robot with 13 driven joints that trots at the push of a slider and holds the heading it is given.",
+  "values": [
+    {
+      "name": "mass",
+      "value": 3.5,
+      "unit": "kg"
+    },
+    {
+      "name": "steps",
+      "value": 3.5,
+      "unit": "Hz"
+    }
+  ],
+  "members": [
+    {
+      "name": "go",
+      "part": "slider",
+      "set": {
+        "minimum": -0.5,
+        "maximum": 1,
+        "value": 1
+      }
+    },
+    {
+      "name": "turn",
+      "part": "slider",
+      "set": {
+        "minimum": -1,
+        "maximum": 1,
+        "value": 0
+      }
+    },
+    {
+      "name": "gait",
+      "set": {
+        "steps": "steps"
+      },
+      "part": "made_robot_cat_gait"
+    },
+    {
+      "name": "body",
+      "set": {
+        "body_mass": "mass"
+      },
+      "part": "made_robot_cat_body"
+    },
+    {
+      "name": "power",
+      "part": "made_robot_cat_power"
+    },
+    {
+      "name": "scope",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "go.value",
+      "b": "gait.go"
+    },
+    {
+      "a": "turn.value",
+      "b": "gait.turn"
+    },
+    {
+      "a": "body.body_yaw",
+      "b": "gait.heading"
+    },
+    {
+      "a": "body.body_roll",
+      "b": "gait.roll"
+    },
+    {
+      "a": "gait.*",
+      "b": "body.*_target"
+    },
+    {
+      "a": "body.power",
+      "b": "power.power"
+    },
+    {
+      "a": "body.body_x",
+      "b": "scope.A"
+    },
+    {
+      "a": "body.body_y",
+      "b": "scope.B"
+    },
+    {
+      "a": "body.hip_1_angle",
+      "b": "scope.C"
+    },
+    {
+      "a": "body.knee_1_touch",
+      "b": "scope.D"
+    }
+  ],
+  "pins": [],
+  "id": "robot_cat"
+}

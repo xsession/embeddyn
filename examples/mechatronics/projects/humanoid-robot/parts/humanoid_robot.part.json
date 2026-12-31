@@ -1,0 +1,81 @@
+{
+  "kind": "system",
+  "name": "Humanoid robot",
+  "description": "A 1.6 m humanoid with 18 joints: body, motion with balance, power and heat. It stands, squats and waves; it does not walk.",
+  "values": [
+    {
+      "name": "size",
+      "value": 1,
+      "unit": ""
+    },
+    {
+      "name": "mass",
+      "value": 45,
+      "unit": "kg"
+    }
+  ],
+  "members": [
+    {
+      "name": "motion",
+      "part": "made_humanoid_robot_motion"
+    },
+    {
+      "name": "body",
+      "set": {
+        "thigh": "400*size",
+        "shin": "400*size",
+        "arm": "280*size",
+        "body_mass": "mass"
+      },
+      "part": "made_humanoid_robot_body"
+    },
+    {
+      "name": "power",
+      "part": "made_humanoid_robot_power"
+    },
+    {
+      "name": "heat",
+      "part": "made_humanoid_robot_heat"
+    },
+    {
+      "name": "scope",
+      "part": "oscilloscope"
+    }
+  ],
+  "wires": [
+    {
+      "a": "motion.*",
+      "b": "body.*_target"
+    },
+    {
+      "a": "body.*",
+      "b": "motion.*"
+    },
+    {
+      "a": "body.power",
+      "b": "power.power"
+    },
+    {
+      "a": "power.loss",
+      "b": "heat.motor_heat"
+    },
+    {
+      "a": "body.body_y",
+      "b": "scope.A"
+    },
+    {
+      "a": "body.body_pitch",
+      "b": "scope.B"
+    },
+    {
+      "a": "body.knee_1_load",
+      "b": "scope.C"
+    },
+    {
+      "a": "power.bus",
+      "b": "scope.D"
+    }
+  ],
+  "pins": [],
+  "id": "humanoid_robot"
+}

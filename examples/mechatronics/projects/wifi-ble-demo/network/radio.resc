@@ -1,0 +1,23 @@
+# An ESP32 as access point and Bluetooth peripheral, an ESP32 that joins it and reads it over both, and an ESP8266 that joins over Wi-Fi.
+$air_scripts?=$ORIGIN/../../../../../embeddyn/mechatronics/peripherals
+include $air_scripts/radio-air.resc
+
+$board="hub"; $image=$ORIGIN/../firmware/esp32_hub.bin; $symbols=$ORIGIN/../firmware/esp32_hub.elf; $id="10"
+include $air_scripts/radio-esp32.resc
+$board="station"; $image=$ORIGIN/../firmware/esp32_station.bin; $symbols=$ORIGIN/../firmware/esp32_station.elf; $id="20"
+include $air_scripts/radio-esp32.resc
+$board="esp8266"; $image=$ORIGIN/../firmware/esp8266_station.bin; $id="30"
+include $air_scripts/radio-esp8266.resc
+
+# inside a building
+air Exponent 3
+air Place "hub" 0 0
+air Place "station" 5 0
+air Place "esp8266" 3 4
+
+# The Lab connects the serial ports of one machine: far1 and far2 bring the consoles of the others there.
+mach set "hub"
+machine LoadPlatformDescriptionFromString "airport: Wireless.AirPort @ sysbus 0x5F000000; far1: Wireless.FarConsole @ sysbus 0x5F010000; far2: Wireless.FarConsole @ sysbus 0x5F010100"
+air Port sysbus.airport
+sysbus.far1 Show air "station"
+sysbus.far2 Show air "esp8266"

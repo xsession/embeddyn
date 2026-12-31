@@ -1,0 +1,16 @@
+id: esp32_bridge
+name: Wireless bridge (ESP32)
+mcu: ESP32
+platform: cpus/espressif/esp32
+console: uart0
+size: [70, 40]
+color: "#16324f"
+setup:
+  - sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+load: spi1.flash LoadImage $bin 0
+notes: One end of the wireless bridge. With the jumper to GND it is the RS-485 end, without it the computer's RS-232 end.
+parts:
+  - {id: role, kind: switch, label: "ROLE to GND: RS-485 end", pin: GPIO13, active_low: true, at: [16, 28]}
+  - {id: link, kind: led, label: LINK, pin: GPIO2, color: green, at: [14, 10], size: [3, 3]}
+  - {id: traffic, kind: led, label: TRAFFIC, pin: GPIO18, color: blue, at: [34, 10], size: [3, 3]}
+  - {id: drive, kind: led, label: "RS-485 DE", pin: GPIO4, color: orange, at: [54, 10], size: [3, 3]}

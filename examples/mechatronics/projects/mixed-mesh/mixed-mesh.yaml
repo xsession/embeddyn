@@ -1,0 +1,262 @@
+# Six boards with three kinds of radio in one emulated air (network/mesh.resc). See README.md.
+name: Mesh of ESP32, ESP8266 and nRF52840
+step_seconds: 0.01
+duration_seconds: 3600.0
+instances:
+  boards:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: esp32_1
+      port: auto
+      script: network/mesh.resc
+      inline_bindings:
+      - signal: temperature1.value
+        object: sysbus
+        property: sysbus
+        address: 1072991000
+        width: 4
+        direction: input
+        scale: 100.0
+        offset: -1500.0
+        label: GPIO34 of node 1
+      - signal: temperature6.value
+        object: sysbus
+        property: sysbus
+        address: 1610616256
+        width: 4
+        direction: input
+        machine: esp8266_6
+        scale: 100.0
+        offset: -1500.0
+        label: A0 of node 6
+      - signal: loss.value
+        object: sysbus
+        property: sysbus
+        address: 1593836032
+        width: 4
+        direction: input
+        scale: 10.0
+        label: Packets lost
+      uarts:
+      - name: node1
+        peripheral: sysbus.uart0
+        signal: node1.console
+      - name: node2
+        peripheral: sysbus.far1
+        signal: node2.console
+      - name: node3
+        peripheral: sysbus.far2
+        signal: node3.console
+      - name: radio_map
+        peripheral: sysbus.airport
+        signal: air.lines
+signals:
+  node1.console:
+    domain: firmware
+    kind: event
+  node2.console:
+    domain: firmware
+    kind: event
+  node3.console:
+    domain: firmware
+    kind: event
+  air.lines:
+    domain: firmware
+    kind: event
+  temperature1.value:
+    domain: environment
+    unit: degC
+    initial: 21.0
+  temperature6.value:
+    domain: environment
+    unit: degC
+    initial: 18.0
+  loss.value:
+    domain: environment
+    unit: '%'
+    initial: 0.0
+metadata:
+  description: 'Two ESP32, two ESP8266 and two nRF52840 pass each other''s readings on, over ESP-NOW and Bluetooth; the ESP32 join the
+    two. Switch a board''s radio off or drag it away: the packets take another way.'
+  gui:
+    layout:
+      boards:
+      - 560.0
+      - 40.0
+      temperature1:
+      - 20.0
+      - 20.0
+      temperature6:
+      - 20.0
+      - 210.0
+      loss:
+      - 20.0
+      - 400.0
+      map:
+      - 20.0
+      - 610.0
+      mesh:
+      - 800.0
+      - 610.0
+      node1_console:
+      - 900.0
+      - 20.0
+      node2_console:
+      - 1580.0
+      - 20.0
+      node3_console:
+      - 1580.0
+      - 310.0
+    nodes:
+    - id: map
+      kind: instrument
+      part: topology_view
+      label: The air
+      icon: net
+      settings:
+        view: air
+        label: dbm
+        card:
+          w: 750
+          h: 560
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      channels:
+        A: air.lines
+        B: node1.console
+    - id: mesh
+      kind: instrument
+      part: topology_view
+      label: What node 1 knows
+      icon: net
+      settings:
+        view: mesh
+        label: dbm
+        card:
+          w: 750
+          h: 560
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      channels:
+        A: air.lines
+        B: node1.console
+    - id: temperature1
+      kind: source
+      part: slider
+      label: Temperature at node 1 (ESP32)
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 15.0
+        maximum: 40.0
+        value: 21.0
+        unit: degC
+        step: 0.1
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: temperature1.value
+    - id: temperature6
+      kind: source
+      part: slider
+      label: Temperature at node 6 (ESP8266)
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 15.0
+        maximum: 25.0
+        value: 18.0
+        unit: degC
+        step: 0.1
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: temperature6.value
+    - id: loss
+      kind: source
+      part: slider
+      label: Packets lost by disturbance
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 0.0
+        maximum: 100.0
+        value: 0.0
+        unit: '%'
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: loss.value
+    - id: node1_console
+      kind: instrument
+      part: serial_monitor
+      label: Node 1 (ESP32)
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 900
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: node1.console
+    - id: node2_console
+      kind: instrument
+      part: serial_monitor
+      label: Node 2 (ESP8266)
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 900
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: node2.console
+    - id: node3_console
+      kind: instrument
+      part: serial_monitor
+      label: Node 3 (nRF52840)
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 900
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: node3.console

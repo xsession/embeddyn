@@ -1,0 +1,120 @@
+{
+  "description": "Squats, waves and looks round; the ankles, the waist and the feet hold the balance from the tilt of the body.",
+  "kind": "environment",
+  "name": "Humanoid motion",
+  "values": [
+    {
+      "name": "squat",
+      "value": 50,
+      "unit": "deg"
+    },
+    {
+      "name": "wave",
+      "value": 25,
+      "unit": "deg"
+    },
+    {
+      "name": "hold",
+      "value": 1.2,
+      "unit": ""
+    },
+    {
+      "name": "calm",
+      "value": 0.15,
+      "unit": "s"
+    }
+  ],
+  "inputs": [
+    {
+      "name": "body_pitch",
+      "unit": "deg"
+    },
+    {
+      "name": "body_pitch_speed",
+      "unit": "deg/s"
+    },
+    {
+      "name": "body_roll",
+      "unit": "deg"
+    },
+    {
+      "name": "body_roll_speed",
+      "unit": "deg/s"
+    }
+  ],
+  "signals": [
+    {
+      "name": "hip",
+      "shape": "formula",
+      "formula": "squat * 0.5 * (1 - cos(2*pi*max(t - 1, 0)/6))",
+      "unit": "deg",
+      "count": 2
+    },
+    {
+      "name": "knee",
+      "shape": "formula",
+      "formula": "-2 * squat * 0.5 * (1 - cos(2*pi*max(t - 1, 0)/6))",
+      "unit": "deg",
+      "count": 2
+    },
+    {
+      "name": "ankle",
+      "shape": "formula",
+      "formula": "squat * 0.5 * (1 - cos(2*pi*max(t - 1, 0)/6)) + clamp(hold*body_pitch + calm*body_pitch_speed, -15, 15)",
+      "unit": "deg",
+      "count": 2
+    },
+    {
+      "name": "sway",
+      "shape": "formula",
+      "formula": "0",
+      "unit": "deg",
+      "count": 2
+    },
+    {
+      "name": "foot",
+      "shape": "formula",
+      "formula": "clamp(hold*body_roll + calm*body_roll_speed, -10, 10)",
+      "unit": "deg",
+      "count": 2
+    },
+    {
+      "name": "waist",
+      "shape": "formula",
+      "formula": "-0.25 * squat * 0.5 * (1 - cos(2*pi*max(t - 1, 0)/6))",
+      "unit": "deg"
+    },
+    {
+      "name": "neck",
+      "shape": "formula",
+      "formula": "35 * sin(2*pi*t/5)",
+      "unit": "deg"
+    },
+    {
+      "name": "shoulder",
+      "shape": "formula",
+      "formula": "0.9 * squat * 0.5 * (1 - cos(2*pi*max(t - 1, 0)/6)) * (2 - i) + (i - 1) * 150 * clamp(t/2, 0, 1)",
+      "unit": "deg",
+      "count": 2
+    },
+    {
+      "name": "spread",
+      "shape": "formula",
+      "formula": "8 * (-1)^(i+1)",
+      "unit": "deg",
+      "count": 2
+    },
+    {
+      "name": "elbow",
+      "shape": "formula",
+      "formula": "20 + (i - 1) * (30 + wave * sin(2*pi*1.2*t))",
+      "unit": "deg",
+      "count": 2
+    }
+  ],
+  "test": {
+    "inputs": {},
+    "duration": 8
+  },
+  "id": "humanoid_robot_motion"
+}
