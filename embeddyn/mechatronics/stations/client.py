@@ -17,8 +17,10 @@ import os
 import random
 import re
 import secrets
+import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -36,6 +38,8 @@ _NAME = re.compile(r"^[A-Za-z0-9][\w.-]{0,39}$")
 _SSH = re.compile(r"^[A-Za-z0-9_][\w.@-]*(:\d{1,5})?$")
 _HOST = re.compile(r"^[A-Za-z0-9][\w.-]*$|^[0-9a-fA-F:]+$")
 _LONGEST_ANSWER = 64 << 20
+
+PLUG = Path(__file__).with_name("plug.py")
 
 
 class StationError(RuntimeError):
@@ -264,6 +268,8 @@ _tunnels_lock = threading.Lock()                         # one after the other: 
 
 @atexit.register
 def close_all() -> None:
+    for plug in list(plugs.values()):
+        plug.close()
     for f in list(forwards.values()):
         f.close()
     with _tunnels_lock:
@@ -447,6 +453,7 @@ def _waiting(file: Any, sock: socket.socket) -> bool:
 
 
 forwards: dict[str, Forward] = {}
+plugs: dict[str, Plug] = {}
 
 
 def debug(name: str, probe: str, chip: str, reset: str = "none", ports: tuple[str, ...] = ("gdb", "tcl")) -> dict[str, Forward]:
@@ -519,6 +526,92 @@ class SerialForward(Forward):
             self.busy.release()
 
 
+def _usb_way(name: str) -> Forward:
+    return next((f for f in forwards.values() if f.station == name and f.what == "usbip"), None) or Forward(name, "usbip", "Whole USB devices", {"do": "usbip"})
+
+
+def lend(name: str, device: str, on: bool = True) -> str:
+    """The station shares a USB device, after it has installed what that needs. The person there has to agree, so it can take minutes.
+    Returns the place of the device on the USB bus there."""
+    try:
+        return str(ask(name, "lend", timeout=agent.LEND_WAITS + 30, address=device, on=on)["bus"])
+    except StationError as error:
+        if "does not know 'lend'" in str(error):
+            raise StationError(f"{name} has an older embeddyn, which cannot do this by itself. Update it there and share that computer again") from error
+        raise
+
+
+def plug_impossible() -> str:
+    """Why this computer cannot take a USB device by itself, or nothing."""
+    if agent.WINDOWS:
+        return "Windows needs a USB/IP client with a driver on this computer, which the Lab does not install"
+    if not sys.platform.startswith("linux"):
+        return "only Linux and Windows can take a USB device of another computer"
+    if not Path("/usr/bin/python3").exists():
+        return "this needs /usr/bin/python3"
+    return "" if os.geteuid() == 0 or shutil.which("pkexec") else "this needs pkexec, which asks for the administrator's password"
+
+
+class Plug:
+    """A USB device of a station in this computer: plugged in once the password was given, until :meth:`close` or the end of the Lab."""
+
+    def __init__(self, station: str, bus: str, device: str, title: str) -> None:
+        if why := plug_impossible():
+            raise StationError(why)
+        if not re.match(r"^\d+-\d+(\.\d+)*$", bus):
+            raise StationError(f"{bus!r} is no place on a USB bus")
+        for p in [p for p in plugs.values() if (p.station, p.bus) == (station, bus)]:
+            if p.state != "over":
+                raise StationError(f"{title} is plugged in here already")
+            plugs.pop(p.id, None)                        # that one failed
+        self.id, self.station, self.bus, self.device, self.title = secrets.token_hex(4), station, bus, device, title
+        self.state, self.error, self.closing = "asks", "", False                # asks, plugged, lost, over
+        self.way = _usb_way(station)
+        self.process = subprocess.Popen([*([] if os.geteuid() == 0 else ["pkexec"]), "/usr/bin/python3", "-I", str(PLUG), str(self.way.port), bus],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        plugs[self.id] = self
+        threading.Thread(target=self._follow, name="usb plug", daemon=True).start()
+
+    def _follow(self) -> None:
+        assert self.process.stdout and self.process.stderr
+        for line in self.process.stdout:
+            self.state = line.strip()
+        said, code = self.process.stderr.read().strip().splitlines(), self.process.wait()
+        self.state = "over"
+        if code and not self.closing:
+            self.error = "no password was given, so it was not plugged in" if code in (126, 127) else self.way.error or (said or ["this computer did not take the device"])[-1]
+        if not self.error:
+            plugs.pop(self.id, None)
+        if not any(p.way is self.way and p.state != "over" for p in list(plugs.values())):
+            self.way.close()
+
+    def close(self) -> None:
+        self.closing = True
+        plugs.pop(self.id, None)
+        try:
+            assert self.process.stdin
+            self.process.stdin.close()                   # the helper gives the device back
+            self.process.wait(5)
+        except (OSError, subprocess.TimeoutExpired):     # it still waits for the password
+            try:
+                self.process.terminate()
+            except OSError:
+                pass
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "station": self.station, "device": self.device, "title": self.title, "state": self.state, "error": self.error}
+
+
+def unplug(ident: str) -> None:
+    """Gives a device back. On Linux the kernel there holds it until it is told otherwise."""
+    if (plug := plugs.get(ident)) is None:
+        return
+    given = plug.state in ("plugged", "lost")
+    plug.close()
+    if given and ask(plug.station, "info")["system"] != "win32":
+        lend(plug.station, plug.device, False)
+
+
 def whole_usb(name: str, bus: str) -> dict[str, Any]:
     """A USB device there as one that is plugged in here (USB/IP): any program and driver can use it. Both ends need administrator rights,
     so these are commands for the person; the way between the computers is a Forward."""
@@ -535,9 +628,7 @@ def whole_usb(name: str, bus: str) -> dict[str, Any]:
         there.append("winget install usbipd" if windows else "sudo modprobe usbip-host && sudo usbipd -D")
     if not one.get("shared"):
         there.append(f"usbipd bind --busid {bus}" if windows else f"sudo usbip bind -b {bus}")
-    f = next((f for f in forwards.values() if f.station == name and f.what == "usbip"), None)
-    if f is None and info["usbip"]:
-        f = Forward(name, "usbip", "Whole USB devices", {"do": "usbip"})
+    f = _usb_way(name) if info["usbip"] else None
     attach = f and f"{'usbip.exe' if agent.WINDOWS else 'usbip'} --tcp-port {f.port} attach -r 127.0.0.1 -b {bus}"
     return {"windows": windows, "there": there, "away": bool(one.get("away")), "undo": f"usbipd unbind --busid {bus}" if windows else f"sudo usbip unbind -b {bus}",
             "here_windows": agent.WINDOWS, "here": [attach if agent.WINDOWS else f"sudo modprobe vhci-hcd && sudo {attach}"] if f else [],

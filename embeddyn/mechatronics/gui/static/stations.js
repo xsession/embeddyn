@@ -12,7 +12,7 @@ const h = (tag, attrs = {}, ...children) => {
   return node;
 };
 const KEY = 'embeddynLabPlace';
-let now = { stations: [], forwards: [], sharing: { on: false, pairing: [], at: [], said: [], users: {}, settings: { listen: [], port: 48620, shared: [] } } }, chosen = '', look = () => {};
+let now = { stations: [], forwards: [], plugs: [], sharing: { on: false, pairing: [], at: [], said: [], users: {}, settings: { listen: [], port: 48620, shared: [] } } }, chosen = '', look = () => {};
 try { chosen = localStorage.getItem(KEY) || ''; } catch { /* private mode: then this computer */ }
 
 const ask = (body) => api('station', body).catch((error) => { throw new Error(error.message.replace(/^\w+Error: /, '')); });
@@ -45,7 +45,8 @@ function draw() {
     h('button', { type: 'button', title: 'Boards and tools that are plugged into another computer of your VPN', onclick: add }, '＋ Another computer…'),
     chosen && h('button', { type: 'button', title: `Forget ${chosen}. Parts of a project that use it stop working`, onclick: trying(async () => { now = await ask({ do: 'remove', station: chosen }); choose(''); }) }, 'Forget'),
     h('button', { type: 'button', class: now.sharing.on ? 'primary' : null, title: 'Let your other computers use what is plugged into this one', onclick: share }, now.sharing.on ? 'Shared' : 'Share this one…')));
-  $('hw-ways').replaceChildren(...now.forwards.map((f) => h('div', { class: 'hw-way' }, h('b', {}, `${f.title} · ${{ serial: 'serial port', gdb: 'GDB', tcl: 'OpenOCD Tcl', net: 'network', usbip: 'USB' }[f.what] || f.what}`), h('code', {}, f.address), f.error && h('small', {}, f.error),
+  $('hw-ways').replaceChildren(...now.plugs.map((p) => h('div', { class: 'hw-way' }, h('b', {}, `${p.title} · USB of ${p.station}`), h('span', {}, PLUGGED[p.state] || p.state), p.error && h('small', {}, p.error),
+    h('div', { class: 'btn-row' }, h('button', { type: 'button', title: `${p.station} can use it again`, onclick: unplug(p) }, p.state === 'over' ? 'Close' : 'Give back')))), ...now.forwards.map((f) => h('div', { class: 'hw-way' }, h('b', {}, `${f.title} · ${{ serial: 'serial port', gdb: 'GDB', tcl: 'OpenOCD Tcl', net: 'network', usbip: 'USB' }[f.what] || f.what}`), h('code', {}, f.address), f.error && h('small', {}, f.error),
     h('div', { class: 'btn-row' }, h('button', { type: 'button', onclick: () => copy(f.address) }, 'Copy'), h('button', { type: 'button', title: 'Close this way. The device there is free again', onclick: trying(async () => { now = await ask({ do: 'close', id: f.id }); draw(); }) }, 'Close')))));
 }
 export async function showWays() {
@@ -189,7 +190,7 @@ export function extras(d) {
     d.kind === 'net' && btn('Open a way', 'A port on this computer that leads to the instrument', trying(async () => opened(await ask({ do: 'forward', station: d.station, device: d.there, title: d.name })))),
     d.kind === 'probe' && [btn('Debug…', 'A GDB port on this computer for the chip on this probe', () => debug(d)), btn('Flash…', 'Put a firmware into the chip on this probe', () => flash(d, false))],
     d.kind === 'usb' && btn('Flash an FPGA…', 'Put a bitstream into an FPGA board, with openFPGALoader there', () => flash(d, true)),
-    (d.bus || d.whole) && btn('Whole USB device…', 'As if it were plugged in here, for the programs of its maker. Needs administrator rights on both computers', trying(() => whole(d)))];
+    (d.bus || d.whole) && btn('Whole USB device…', 'As if it were plugged in here, for the programs of its maker. Both computers ask for the administrator once', () => whole(d))];
 }
 function debug(d) {
   const chip = h('input', { value: chipOf(), placeholder: 'STM32L476RG, or target/rp2040.cfg', spellcheck: 'false' }), why = h('p', { class: 'hw-why', role: 'alert' }), go = h('button', { type: 'submit', class: 'primary' }, 'Open');
@@ -224,25 +225,48 @@ function flash(d, fpga) {
   };
   const box = dialog(`Flash at ${d.station}`, form);
 }
-async function whole(d) {
-  const inside = h('div', {});
-  const show = (r) => inside.replaceChildren(...[
-    h('p', {}, 'Every program and driver here can then use it. The computer there no longer can, until you give it back. These commands need administrator rights, so you run them yourself.'),
+const PLUGGED = { asks: 'waits for your password', plugged: 'plugged in here', lost: 'unplugged there, is fetched again', over: 'not plugged in' };
+const unplug = (p) => trying(async () => { now = await ask({ do: 'unplug', id: p.id }); draw(); look(); });
+function whole(d) {
+  const say = h('p', { role: 'status' }), why = h('p', { class: 'hw-why', role: 'alert' }), hand = h('div', {});
+  const go = h('button', { type: 'button', class: 'primary' }, 'Plug it in here');
+  const again = (text) => { say.textContent = ''; why.textContent = text; go.disabled = false; go.textContent = 'Try again'; };
+  const byHand = async () => { try { hand.replaceChildren(h('details', {}, h('summary', {}, 'Do it by hand'), commands(d, await ask({ do: 'usb', station: d.station, bus: d.bus || '' })))); } catch { /* the reason stands above already */ } };
+  go.onclick = async () => {
+    go.disabled = true; why.textContent = ''; hand.replaceChildren();
+    say.textContent = `${d.station} prepares the device. If a window there asks for permission, somebody has to agree. The first time it also installs USB sharing, which can take some minutes.`;
+    try {
+      const lent = await ask({ do: 'lend', station: d.station, device: d.there });
+      if (lent.impossible) { d = { ...d, bus: lent.bus }; again(`${d.station} shares it now, but ${lent.impossible}.`); await byHand(); return; }
+      say.textContent = 'This computer asks for your password now, because a new USB device needs the rights of the administrator.';
+      const { plug } = await ask({ do: 'plug', station: d.station, device: d.there, bus: lent.bus, title: d.name });
+      for (;;) {
+        now = await ask({ do: 'state' });
+        const p = now.plugs.find((one) => one.id === plug.id);
+        if (!p) throw new Error('It was given back');
+        if (p.error) throw new Error(p.error);
+        if (p.state === 'plugged') break;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      draw(); look(); box.close(); toast(`${d.name} is plugged in here now`);
+    } catch (error) { again(error.message); await byHand(); }
+  };
+  const box = dialog(`${d.name} as a USB device of this computer`,
+    h('p', {}, `Every program and driver here can then use it. ${d.station} no longer can, until you give it back or close the Lab.`), say, why,
+    h('div', { class: 'btn-row' }, go, h('button', { type: 'button', onclick: () => box.close() }, 'Close')), hand);
+}
+function commands(d, r) {
+  return [
     r.away && h('p', { class: 'hw-why' }, 'Another computer has it now.'),
-    r.there.length && [h('h3', {}, `On ${d.station}${r.windows ? ', in a terminal as administrator' : ''}`), r.there.map(command), h('p', { class: 'note' }, 'USB sharing knows no password and listens on every network of that computer: let its firewall refuse TCP port 3240 from outside. This Lab goes through the station instead.'),
-      d.bus ? h('button', { type: 'button', class: 'primary', onclick: trying(async () => show(await get())) }, 'Done, go on') : h('button', { type: 'button', class: 'primary', onclick: () => { box.close(); look(); } }, 'Done, look again')],
-    !r.there.length && [h('h3', {}, 'On this computer'), r.here_windows && h('p', {}, 'Windows needs a USB/IP client with a driver, such as usbip-win2 (github.com/vadimgrn/usbip-win2). Its installer restarts the USB hubs for a moment. Then:'), r.here.map(command), r.again && h('p', {}, 'Does the board restart while you flash it? Then USB sees it unplugged and plugged in again. This fetches it each time, until Ctrl+C:'), r.again && command(r.again),
-      h('p', { class: 'note' }, 'To give it back: '), command(r.here_windows ? 'usbip.exe port   # its number, then: usbip.exe detach -p <number>' : 'sudo usbip port   # its number, then: sudo usbip detach -p <number>'), h('p', { class: 'note' }, `And on ${d.station}: `, h('code', {}, r.undo))],
-    h('div', { class: 'btn-row' }, h('button', { type: 'button', onclick: () => box.close() }, 'Close'))].flat(Infinity).filter(Boolean));
-  const get = async () => { const r = await ask({ do: 'usb', station: d.station, bus: d.bus || '' }); now = r; draw(); return r; };
-  const first = await get();
-  const box = dialog(`${d.name} as a USB device of this computer`, inside);
-  show(first);
+    r.there.length && [h('h3', {}, `On ${d.station}, in a terminal${r.windows ? ' as administrator' : ''}`), r.there.map(command), h('p', { class: 'note' }, 'USB sharing knows no password and listens on every network of that computer: let its firewall refuse TCP port 3240 from outside. This Lab goes through the station instead.')],
+    !r.there.length && [h('h3', {}, 'On this computer'), r.here_windows && h('p', {}, 'Windows needs a USB/IP client with a driver, such as usbip-win2 (github.com/vadimgrn/usbip-win2). Its installer restarts the USB hubs for a moment. Then:'), r.here.map(command),
+      r.again && [h('p', {}, 'Does the board restart while you flash it? This fetches it each time, until Ctrl+C:'), command(r.again)],
+      h('p', { class: 'note' }, 'To give it back: '), command(r.here_windows ? 'usbip.exe port   # its number, then: usbip.exe detach -p <number>' : 'sudo usbip port   # its number, then: sudo usbip detach -p <number>'), h('p', { class: 'note' }, `And on ${d.station}: `, h('code', {}, r.undo))]].flat(Infinity).filter(Boolean);
 }
 
 export function initPlaces(again) {
   look = again;
   draw(); showWays();
   setInterval(() => { if (!document.hidden && now.sharing.on && !document.querySelector('.hw-ask')) ask({ do: 'state' }).then((r) => { now = r; draw(); }).catch(() => {}); }, 5000);
-  setInterval(() => { if ($('ws-realparts').classList.contains('active') && !document.hidden && now.forwards.length) showWays(); }, 4000);
+  setInterval(() => { if ($('ws-realparts').classList.contains('active') && !document.hidden && (now.forwards.length || now.plugs.length)) showWays(); }, 4000);
 }

@@ -53,6 +53,7 @@ def bundle_data(stage: Path) -> list[tuple[Path, str]]:
             raise FileNotFoundError(f"Required resource directory is missing: {source}")
     # sent as text to other computers over SSH (stations/client.py), so its source has to be there
     data.append((ROOT / "embeddyn/mechatronics/stations/agent.py", "embeddyn/mechatronics/stations"))
+    data.append((ROOT / "embeddyn/mechatronics/stations/plug.py", "embeddyn/mechatronics/stations"))
     found = importlib.util.find_spec("serial")
     if found:                                            # for a Windows computer that has none
         data.append((Path(found.origin).parent, "embeddyn/mechatronics/stations/serial"))

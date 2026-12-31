@@ -481,6 +481,78 @@ def firewall(hosts, port):
     return ("New-NetFirewallRule -DisplayName 'embeddyn station' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress %s -LocalPort %d" % (",".join(hosts), port)) if WINDOWS else ""
 
 
+# -- a whole USB device for another computer (USB/IP) ----------------------------------------------------------------------------------
+LEND_WAITS = 900                                         # s: somebody has to agree, and the program is fetched
+LEND_FAILS = {10: "usbipd-win could not be installed there (winget install usbipd says why)", 11: "the device is not plugged in there any more, or usbipd-win does not see it",
+              12: "usbipd-win does not share this device", 13: "winget is missing there: install usbipd-win from https://github.com/dorssel/usbipd-win/releases",
+              20: "USB/IP could not be installed there: its package is called usbip or linux-tools", 21: "the kernel there has no usbip-host",
+              22: "usbipd does not start there", 23: "the kernel there does not share this device", 24: "the kernel there does not take the device back"}
+# With the rights of the administrator, in one go: there is one question. The new program opens its port to the whole network and knows no
+# password; the station needs it on this computer alone, so that rule is switched off when it was installed from here.
+LEND_WINDOWS = r"""
+$ProgressPreference = 'SilentlyContinue'
+$u = Join-Path $env:ProgramFiles 'usbipd-win\usbipd.exe'
+if (-not (Test-Path -LiteralPath $u)) {
+  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { exit 13 }
+  winget install --id dorssel.usbipd-win --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-Null
+  if (-not (Test-Path -LiteralPath $u)) { exit 10 }
+  Get-NetFirewallRule -DisplayName 'usbipd*' -ErrorAction SilentlyContinue | Disable-NetFirewallRule
+}
+Start-Service usbipd -ErrorAction SilentlyContinue
+$d = @((& $u state | Out-String | ConvertFrom-Json).Devices | Where-Object { $_.BusId -and $_.InstanceId -eq '%s' })
+if ($d.Count -ne 1) { exit 11 }
+if (-not $d[0].PersistedGuid) { & $u bind --busid $d[0].BusId | Out-Null; if ($LASTEXITCODE -ne 0) { exit 12 } }
+exit 0
+"""
+ELEVATE = r"""
+try { $p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', '%s' } catch { exit 126 }
+exit $p.ExitCode
+"""
+LEND_LINUX = r"""
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH DEBIAN_FRONTEND=noninteractive
+if [ "$2" = off ]; then usbip unbind -b "$1" || exit 24; exit 0; fi
+if ! usbip version >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null; then apt-get install -y usbip || { apt-get update; apt-get install -y "linux-tools-$(uname -r)" || apt-get install -y usbip; }
+  elif command -v dnf >/dev/null; then dnf install -y usbip
+  elif command -v pacman >/dev/null; then pacman -S --noconfirm --needed usbip
+  elif command -v zypper >/dev/null; then zypper --non-interactive install usbip; fi
+  usbip version >/dev/null 2>&1 || exit 20
+fi
+modprobe usbip-host || exit 21
+pidof usbipd >/dev/null || usbipd -D || exit 22
+[ -e "/sys/bus/usb/drivers/usbip-host/$1" ] || usbip bind -b "$1" || exit 23
+"""
+
+
+def powershell(script):
+    import base64
+    return base64.b64encode(script.encode("utf-16-le")).decode()
+
+
+def administrator():
+    if WINDOWS:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    return os.geteuid() == 0
+
+
+def lend_command(d, on):
+    """What shares the USB device ``d`` of usb(), or takes it back. It asks the person at this computer when it needs to."""
+    if WINDOWS:
+        if not re.match(r"^USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}\\[ -&(-~]+\Z", d["path"]):       # it goes into a command of the administrator
+            raise Refused("this device has a name that cannot be used: %r" % d["path"])
+        script = powershell(LEND_WINDOWS % d["path"])
+        return ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", script if administrator() else powershell(ELEVATE % script)]
+    command = ["/bin/sh", "-c", LEND_LINUX, "lend", d["bus"], "on" if on else "off"]
+    if administrator():
+        return command
+    if shutil.which("sudo") and subprocess.run(["sudo", "-n", "true"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        return ["sudo", "-n"] + command
+    if shutil.which("pkexec") and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return ["pkexec"] + command
+    raise Refused("that computer has no desktop on which it could ask for the administrator's password")
+
+
 # -- the station ------------------------------------------------------------------------------------------------------------------------
 class Station:
     def __init__(self, key, name="", shared=None, bench=None, say=lambda text: None):
@@ -854,6 +926,46 @@ class Station:
         if where is None:
             raise Refused("that computer does not share this instrument: start its station with --share name=host:port")
         self._pipe(where, sock, answer)
+
+    def do_lend(self, body, sock, file, answer):
+        """Shares one USB device with USB/IP, or takes it back. What that needs is installed first; the person at this computer has to agree."""
+        address, on = str(body.get("address") or ""), body.get("on") is not False
+        if not (WINDOWS or sys.platform.startswith("linux")):
+            raise Refused("whole USB devices need Linux or Windows on that computer")
+        known = self.devices()
+        one = next((d for d in known if d["address"] == address), None)
+        if one is None:                                  # on Windows it gets its bus number, and so another address, when it is shared
+            alike = [d for d in known if d["kind"] == "usb" and "bus:" + d["usb"] == address]
+            one = alike[0] if len(alike) == 1 else None
+        if one is None:
+            raise Refused("%s is not plugged in there any more" % address)
+        if one.get("user"):
+            raise Refused("it is in use by %s" % one["user"])
+        if one.get("away") and on:
+            raise Refused("another computer has it now")
+        fits = [d for d in usb() if d["bus"] == one["bus"]] if one.get("bus") else [d for d in usb() if d["vendor"] + ":" + d["product"] == one.get("usb") and d["serial"] in ("", one.get("serial") or d["serial"])]
+        if len(fits) != 1:
+            raise Refused("there is more than one device like it: unplug the others for a moment" if fits else "it is no USB device")
+        d = fits[0]
+        if on != bool(d.get("shared")) and (on or not WINDOWS) or on and not answers(3240):
+            self._take("sharing of USB devices", body["who"])
+            try:
+                self.say("%s asks for the USB device %s" % (body["who"], one["name"]))
+                try:
+                    code = subprocess.run(lend_command(d, on), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=LEND_WAITS, **quiet()).returncode
+                except subprocess.TimeoutExpired:
+                    raise Refused("nobody agreed at that computer in %d minutes" % (LEND_WAITS // 60))
+            finally:
+                self._leave("sharing of USB devices")
+            if code:
+                raise Refused("nobody agreed at that computer: a window there asks for the administrator's permission" if code in (126, 127) else LEND_FAILS.get(code, "it did not work there (code %d)" % code))
+        now = next((n for n in usb() if n["path"] == d["path"]), None)
+        until = time.time() + 10                          # its service has just been started
+        while on and time.time() < until and not answers(3240):
+            time.sleep(0.3)
+        if on and not (now and now["bus"] and answers(3240)):
+            raise Refused("USB sharing does not run on that computer after all")
+        answer(ok=True, bus=now["bus"] if now else "")
 
     def do_usbip(self, body, sock, file, answer):
         self._pipe(("127.0.0.1", 3240), sock, answer, "USB sharing does not run on that computer: " + ("install usbipd-win" if WINDOWS else "sudo modprobe usbip-host && sudo usbipd -D"))

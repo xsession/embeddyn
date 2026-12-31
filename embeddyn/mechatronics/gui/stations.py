@@ -19,7 +19,8 @@ _lock = threading.Lock()
 
 def now() -> dict[str, Any]:
     at = [s.getsockname()[:2] for s in _own.listeners] if _own else []
-    return {"stations": client.known(), "forwards": [f.as_dict() for f in list(client.forwards.values()) if f.what != "bench"],
+    return {"stations": client.known(), "forwards": [f.as_dict() for f in list(client.forwards.values()) if f.what != "bench" and not any(p.way is f for p in list(client.plugs.values()))],
+            "plugs": [p.as_dict() for p in list(client.plugs.values())],
             "sharing": {"on": _own is not None, "pairing": list(_lines), "at": [f"{host}:{port}" for host, port in at], "settings": client.own_settings(),
                         "firewall": agent.firewall([host for host, _ in at], at[0][1]) if at else "", "said": list(_said), "users": dict(_own.users) if _own else {}}}
 
@@ -68,6 +69,13 @@ def do(body: dict[str, Any]) -> dict[str, Any]:
             return {"made": [f.as_dict() for f in made], **now()}
         if what == "usb":
             return {**client.whole_usb(name, str(body.get("bus") or "")), **now()}
+        if what == "lend":
+            return {"bus": client.lend(name, device), "impossible": client.plug_impossible(), **now()}
+        if what == "plug":
+            return {"plug": client.Plug(name, str(body.get("bus") or ""), device, str(body.get("title") or device)).as_dict(), **now()}
+        if what == "unplug":
+            client.unplug(str(body.get("id")))
+            return now()
         if what == "close":
             if (f := client.forwards.get(str(body.get("id")))) is not None:
                 f.close()

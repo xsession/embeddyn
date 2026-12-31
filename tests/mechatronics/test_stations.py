@@ -641,3 +641,101 @@ def test_the_page_is_told_why_a_run_ended():
     session = SimpleNamespace(id="1", status="error", error="WireError: the connection broke", finished=True)
     told = hardware.look(SimpleNamespace(latest_session=lambda: session), {"do": "state"})
     assert told["ended"] == "the connection broke" and "error" not in told        # the page takes "error" for a question that failed
+
+
+# -- a whole USB device without typing a command -----------------------------------------------------------------------------------------------
+def test_a_station_shares_a_usb_device_by_itself(lab, monkeypatch):
+    ran, state = [], {"shared": False, "on": False, "code": 0}
+    monkeypatch.setattr(agent, "WINDOWS", False)
+    monkeypatch.setattr(agent.sys, "platform", "linux")
+    monkeypatch.setattr(agent, "usb", lambda: [{**PROBE, "shared": state["shared"]}])
+    monkeypatch.setattr(agent, "answers", lambda port: state["on"])
+
+    def command(d, on):
+        ran.append((d["bus"], on))
+        if not state["code"]:
+            state.update(shared=on, on=True)
+        return [sys.executable, "-c", f"raise SystemExit({state['code']})"]
+    monkeypatch.setattr(agent, "lend_command", command)
+    state["code"] = 126
+    with pytest.raises(client.StationError, match="nobody agreed"):
+        client.lend("lab", "TESTPROBE")
+    state["code"] = 0
+    assert client.lend("lab", "TESTPROBE") == "1-1" and client.lend("lab", "TESTPROBE") == "1-1"
+    assert ran == [("1-1", True)] * 2                                                   # it is asked for once only
+    client.lend("lab", "TESTPROBE", False)
+    assert ran[-1] == ("1-1", False) and not lab.users
+    with pytest.raises(client.StationError, match="not plugged in"):
+        client.lend("lab", "1-1; rm x")
+    monkeypatch.delattr(agent.Station, "do_lend")
+    with pytest.raises(client.StationError, match="older embeddyn"):
+        client.lend("lab", "TESTPROBE")
+
+
+def test_a_device_that_was_shared_keeps_its_old_address_too(lab, monkeypatch):
+    monkeypatch.setattr(agent, "WINDOWS", True)
+    monkeypatch.setattr(agent, "answers", lambda port: True)
+    stick = {**PROBE, "vendor": "1234", "product": "5678", "name": "Stick", "serial": "", "path": "USB\\VID_1234&PID_5678\\1:0", "bus": "1-8", "shared": True}
+    monkeypatch.setattr(agent, "usb", lambda: [stick])
+    monkeypatch.setattr(agent, "serial_ports", list)
+    assert client.lend("lab", "bus:1234:5678") == client.lend("lab", "bus:1-8") == "1-8"
+
+
+def test_what_the_administrator_of_a_windows_station_is_asked_for(monkeypatch):
+    def script(command):
+        return base64.b64decode(command[-1]).decode("utf-16-le")
+    monkeypatch.setattr(agent, "WINDOWS", True)
+    monkeypatch.setattr(agent, "administrator", lambda: True)
+    device = {**PROBE, "path": "USB\\VID_1A86&PID_7523\\5&1A2B&0&4"}
+    inner = script(agent.lend_command(device, True))
+    assert "dorssel.usbipd-win" in inner and "-eq 'USB\\VID_1A86&PID_7523\\5&1A2B&0&4'" in inner
+    monkeypatch.setattr(agent, "administrator", lambda: False)
+    outer = script(agent.lend_command(device, True))
+    assert "-Verb RunAs" in outer and agent.powershell(inner) in outer
+    with pytest.raises(agent.Refused):
+        agent.lend_command({**device, "path": "USB\\VID_1A86&PID_7523\\5'; calc; '"}, True)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the kernel of Linux")
+def test_a_device_is_fetched_again_and_given_back(tmp_path, monkeypatch):
+    from embeddyn.mechatronics.stations import plug
+    (tmp_path / "status").write_text("hub port sta spd dev      sockfd local_busid\nhs  0000 006 003 00010002 000005 1-1\nhs  0001 004 000 00000000 000000 0-0\nss  0008 004 000 00000000 000000 0-0\n")
+    monkeypatch.setattr(plug, "HUB", tmp_path)
+    server = socket.create_server(("127.0.0.1", 0))
+
+    def give():
+        for status in (0, 1):
+            s, _ = server.accept()
+            assert s.recv(40)[8:].rstrip(b"\0") == b"2-3"
+            s.sendall(struct.pack(">HHI", 0x0111, 3, status) + (b"" if status else b"\0" * 288 + struct.pack(">III", 2, 5, 3) + b"\0" * 12))
+            s.close()
+    threading.Thread(target=give, daemon=True).start()
+    port = server.getsockname()[1]
+    assert plug.attach(port, "2-3") == 1                                                # the first port is taken, the third is for faster ones
+    number, _, device, speed = (tmp_path / "attach").read_text().split()
+    assert (number, int(device), speed) == ("1", 2 << 16 | 5, "3")
+    with pytest.raises(OSError, match="does not give"):
+        plug.attach(port, "2-3")
+    server.close()
+
+
+def test_a_device_there_is_plugged_in_here(lab, monkeypatch, tmp_path):
+    from embeddyn.mechatronics.gui import stations
+    helper = tmp_path / "plug.py"
+    helper.write_text("import sys\nprint('plugged', flush=True)\nsys.stdin.read()\n")
+    monkeypatch.setattr(client, "PLUG", helper)
+    monkeypatch.setattr(client, "plug_impossible", lambda: "")
+    monkeypatch.setattr(client.os, "geteuid", lambda: 0, raising=False)
+    lent = []
+    monkeypatch.setattr(client, "lend", lambda *a: lent.append(a) or "1-1")
+    made = stations.do({"do": "plug", "station": "lab", "device": "TESTPROBE", "bus": "1-1", "title": "Probe"})["plug"]
+    until(lambda: stations.do({"do": "state"})["plugs"][0]["state"] == "plugged")
+    assert stations.do({"do": "state"})["forwards"] == []                               # the way below it is not a thing of its own
+    with pytest.raises(ValueError, match="already"):
+        stations.do({"do": "plug", "station": "lab", "device": "TESTPROBE", "bus": "1-1"})
+    assert stations.do({"do": "unplug", "id": made["id"]})["plugs"] == []
+    until(lambda: not client.forwards)
+    assert lent == ([("lab", "TESTPROBE", False)] if sys.platform != "win32" else [])
+    helper.write_text("import sys\nsys.exit('no such device')\n")
+    stations.do({"do": "plug", "station": "lab", "device": "TESTPROBE", "bus": "1-1"})
+    until(lambda: stations.do({"do": "state"})["plugs"][0]["error"] == "no such device")

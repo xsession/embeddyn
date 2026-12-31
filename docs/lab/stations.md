@@ -110,13 +110,25 @@ Nothing else in that network can be reached through the station.
 
 ### Whole USB devices
 
-This is USB/IP: part of Linux, and for Windows computers [usbipd-win](https://github.com/dorssel/usbipd-win). It needs
-administrator rights on both sides, so the Lab shows the commands and you run them. A Lab on Windows needs a USB/IP client with a driver,
-such as [usbip-win2](https://github.com/vadimgrn/usbip-win2); its installer restarts the USB hubs for a moment.
+**Whole USB device… › Plug it in here** makes a device of the other computer a USB device of this one, for the programs of its maker.
+The Lab does all of it:
 
-A board that restarts into its bootloader is unplugged and plugged in again, as USB sees it. The dialog has a command that
-fetches it again each time (Linux). USB/IP itself knows no password: let the firewall of the other computer refuse TCP port 3240. The Lab
-goes through the station, so it does not need that port to be open.
+1. The station shares this one device. A window on that computer asks for the administrator's permission, so somebody has to be there and
+   agree. The first time this also installs what is missing: [usbipd-win](https://github.com/dorssel/usbipd-win) on Windows, the package
+   `usbip` or `linux-tools` on Linux.
+2. This computer asks for your password and plugs the device in.
+
+A board that restarts into its bootloader is unplugged and plugged in again, as USB sees it. The Lab fetches it again each time. **Give back**
+in the list of the Hardware workspace returns the device; closing the Lab does so too.
+
+- **Old station:** a computer with an embeddyn from before 31 December 2026 has to be updated first.
+- **A Lab on Windows** needs a USB/IP client with a driver, such as [usbip-win2](https://github.com/vadimgrn/usbip-win2). The Lab does not
+  install it, and shows the commands for that side.
+- **A Linux station without a desktop** cannot ask for a password. It shares devices only if its user is root or may use `sudo` without a
+  password. Otherwise the window shows the commands under **Do it by hand**.
+- **Safety:** USB/IP itself knows no password. When the Lab installs usbipd-win, it switches off the firewall rule that would open TCP port
+  3240 to the network, because the station needs it on its own computer alone. If you use usbipd-win from WSL, switch the rule `usbipd` on
+  again. On Linux, let the firewall refuse port 3240.
 
 ## When the network fails
 
