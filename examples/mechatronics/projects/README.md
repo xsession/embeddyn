@@ -41,6 +41,7 @@ Work them with their sliders. The **Forces** button in the 3-D view shows what e
 | `robot-cat-trotting` | The simple cat: trots and holds a heading | none |
 | `humanoid-robot` | Stands, squats, waves. It does not walk | none |
 | `ct-scanner` | A helical scan, and a worn X-ray tube that a monitor tells from a good one | none |
+| `spect-scanner` | A SPECT camera from the firmware to the image: it finds its centre of rotation with a point source; it follows the body of a drawn patient and shows the heart. [More](spect-scanner/README.md) | 1 or 2 x STM32L476 |
 | `haptic-panel` | Raises keys, waves and letters under a finger | STM32F405 |
 | `robot-arm-with-firmware` | Three joints; shoulder and elbow each have their own controller | 2 x STM32L476 |
 | `joint-with-firmware` | One such joint turns an arm to the angle of a slider | STM32L476 |

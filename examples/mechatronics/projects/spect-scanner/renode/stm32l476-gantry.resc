@@ -1,0 +1,11 @@
+# The gantry controller (firmware/gantry-l476): the platform of the contour controller and TIM3, which counts the encoder.
+mach create "gantry"
+machine LoadPlatformDescription $ORIGIN/stm32l476-contour.repl
+machine LoadPlatformDescriptionFromString "timer3: Timers.STM32_Timer @ sysbus 0x40000400 { frequency: 80000000; initialLimit: 0xFFFF; -> nvic@29 }"
+
+$bin?=$ORIGIN/../firmware/gantry-l476.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+
+$quantum?="0.00001"
+emulation SetGlobalQuantum $quantum

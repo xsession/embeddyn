@@ -1,0 +1,209 @@
+# Heart scan of a drawn patient: contour following, continuous motion, reconstruction.
+name: spect-patient
+step_seconds: 0.0001
+duration_seconds: 16
+metadata:
+  description: >
+    A dual-head SPECT camera scans a drawn patient. One STM32L476 keeps the heads near the body with infrared light curtains, another one turns the gantry and opens the detector gate; the image is made from what they report.
+  gui:
+    layout: {gantry_mcu: [0, 0], mechanics: [460, 0], sensors: [460, 520], camera: [900, 0], raw_view: [1400, 0], image_view: [1400, 120], gantry_says: [1400, 240], motion: [1400, 340], distance: [1400, 560], contour_mcu: [0, 900], scanner_body: [900, 520]}
+    nodes:
+      - {"id": "scanner_body", "kind": "scene", "part": "scene_model", "label": "Scanner", "icon": "model", "settings": {"x": 0.0, "z": 0.0, "yaw": 0.0, "unit": "auto", "model": {"params": [], "solids": [{"id": "floor_plate", "shape": "box", "size": [1500.0, 40.0, 1700.0], "at": [150.0, 20.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#3a4049", "fixed": true, "rides": ""}, {"id": "post_left", "shape": "box", "size": [260.0, 1000.0, 120.0], "at": [320.0, 540.0, 800.0], "turn": [0.0, 0.0, 0.0], "color": "#e8eaee", "fixed": true, "rides": ""}, {"id": "post_right", "shape": "box", "size": [260.0, 1000.0, 120.0], "at": [320.0, 540.0, -800.0], "turn": [0.0, 0.0, 0.0], "color": "#e8eaee", "fixed": true, "rides": ""}, {"id": "cradle", "shape": "box", "size": [260.0, 140.0, 1500.0], "at": [320.0, 160.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#e8eaee", "fixed": true, "rides": ""}, {"id": "ring", "shape": "tube", "size": [1440.0, 110.0, ""], "at": [320.0, 1000.0, 0.0], "turn": [0.0, 0.0, 90.0], "color": "#c9ced6", "rides": "orbit", "wall": 90.0}, {"id": "ring_mark", "shape": "box", "size": [114.0, 60.0, 40.0], "at": [320.0, 1690.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#e0a020", "rides": "orbit"}, {"id": "guide_a_l", "shape": "box", "size": [40.0, 340.0, 40.0], "at": [265.0, 1470.0, 190.0], "turn": [0.0, 0.0, 0.0], "color": "#7d8794", "rides": "orbit", "finish": "metal"}, {"id": "guide_a_r", "shape": "box", "size": [40.0, 340.0, 40.0], "at": [265.0, 1470.0, -190.0], "turn": [0.0, 0.0, 0.0], "color": "#7d8794", "rides": "orbit", "finish": "metal"}, {"id": "carriage_a", "shape": "box", "size": [60.0, 60.0, 440.0], "at": [215.0, 1100.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#4a525d", "rides": "radius_a"}, {"id": "head_a", "shape": "box", "size": [400.0, 85.0, 540.0], "at": [0.0, 1077.5, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#dfe3e8", "rides": "radius_a"}, {"id": "collimator_a", "shape": "box", "size": [400.0, 35.0, 540.0], "at": [0.0, 1017.5, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#59616b", "rides": "radius_a", "finish": "metal"}, {"id": "stripe_a", "shape": "box", "size": [404.0, 14.0, 544.0], "at": [0.0, 1092.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#2f6fdf", "rides": "radius_a"}, {"id": "curtain_a_e", "shape": "box", "size": [400.0, 16.0, 30.0], "at": [0.0, 992.0, 290.0], "turn": [0.0, 0.0, 0.0], "color": "#22262c", "rides": "radius_a"}, {"id": "curtain_a_r", "shape": "box", "size": [400.0, 16.0, 30.0], "at": [0.0, 992.0, -290.0], "turn": [0.0, 0.0, 0.0], "color": "#22262c", "rides": "radius_a"}, {"id": "guide_b_l", "shape": "box", "size": [40.0, 340.0, 40.0], "at": [265.0, 530.0, 190.0], "turn": [0.0, 0.0, 0.0], "color": "#7d8794", "rides": "orbit", "finish": "metal"}, {"id": "guide_b_r", "shape": "box", "size": [40.0, 340.0, 40.0], "at": [265.0, 530.0, -190.0], "turn": [0.0, 0.0, 0.0], "color": "#7d8794", "rides": "orbit", "finish": "metal"}, {"id": "carriage_b", "shape": "box", "size": [60.0, 60.0, 440.0], "at": [215.0, 900.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#4a525d", "rides": "radius_b"}, {"id": "head_b", "shape": "box", "size": [400.0, 85.0, 540.0], "at": [0.0, 922.5, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#dfe3e8", "rides": "radius_b"}, {"id": "collimator_b", "shape": "box", "size": [400.0, 35.0, 540.0], "at": [0.0, 982.5, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#59616b", "rides": "radius_b", "finish": "metal"}, {"id": "stripe_b", "shape": "box", "size": [404.0, 14.0, 544.0], "at": [0.0, 908.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#e08a20", "rides": "radius_b"}, {"id": "curtain_b_e", "shape": "box", "size": [400.0, 16.0, 30.0], "at": [0.0, 1008.0, 290.0], "turn": [0.0, 0.0, 0.0], "color": "#22262c", "rides": "radius_b"}, {"id": "curtain_b_r", "shape": "box", "size": [400.0, 16.0, 30.0], "at": [0.0, 1008.0, -290.0], "turn": [0.0, 0.0, 0.0], "color": "#22262c", "rides": "radius_b"}, {"id": "table", "shape": "box", "size": [2000.0, 30.0, 500.0], "at": [0.0, 875.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#5a626e", "fixed": true, "rides": ""}, {"id": "table_foot", "shape": "box", "size": [420.0, 820.0, 340.0], "at": [-790.0, 450.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#e8eaee", "fixed": true, "rides": ""}, {"id": "torso", "shape": "ball", "size": [900.0, 220.0, 340.0], "at": [0.0, 1000.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#edc29e", "fixed": true, "rides": ""}, {"id": "patient_head", "shape": "ball", "size": [230.0, 190.0, 170.0], "at": [545.0, 990.0, 0.0], "turn": [0.0, 0.0, 0.0], "color": "#edc29e", "fixed": true, "rides": ""}, {"id": "arm_left", "shape": "cylinder", "size": [90.0, 600.0, ""], "at": [0.0, 1000.0, 235.0], "turn": [0.0, 0.0, 90.0], "color": "#edc29e", "fixed": true, "rides": ""}, {"id": "hand_left", "shape": "ball", "size": [90.0, 90.0, 90.0], "at": [-300.0, 1000.0, 235.0], "turn": [0.0, 0.0, 0.0], "color": "#edc29e", "fixed": true, "rides": ""}, {"id": "shoulder_left", "shape": "ball", "size": [90.0, 90.0, 90.0], "at": [300.0, 1000.0, 235.0], "turn": [0.0, 0.0, 0.0], "color": "#edc29e", "fixed": true, "rides": ""}, {"id": "arm_right", "shape": "cylinder", "size": [90.0, 600.0, ""], "at": [0.0, 1000.0, -235.0], "turn": [0.0, 0.0, 90.0], "color": "#edc29e", "fixed": true, "rides": ""}, {"id": "hand_right", "shape": "ball", "size": [90.0, 90.0, 90.0], "at": [-300.0, 1000.0, -235.0], "turn": [0.0, 0.0, 0.0], "color": "#edc29e", "fixed": true, "rides": ""}, {"id": "shoulder_right", "shape": "ball", "size": [90.0, 90.0, 90.0], "at": [300.0, 1000.0, -235.0], "turn": [0.0, 0.0, 0.0], "color": "#edc29e", "fixed": true, "rides": ""}], "rules": [], "joints": [{"id": "orbit", "type": "turn", "axis": "x", "of": "", "at": [0.0, 1000.0, 0.0], "rides": "", "min": "", "max": "", "reverse": false, "drive": "pin"}, {"id": "radius_a", "type": "slide", "axis": "y", "of": "", "at": [0.0, 1000.0, 0.0], "rides": "orbit", "min": "", "max": "", "reverse": false, "drive": "pin"}, {"id": "radius_b", "type": "slide", "axis": "y", "of": "", "at": [0.0, 1000.0, 0.0], "rides": "orbit", "min": "", "max": "", "reverse": true, "drive": "pin"}]}}, "ports": [{"name": "orbit", "direction": "in", "unit": "rad"}, {"name": "radius_a", "direction": "in", "unit": "m"}, {"name": "radius_b", "direction": "in", "unit": "m"}], "channels": {"orbit": "gantry.angle", "radius_a": "gantry.head_a_radius", "radius_b": "gantry.head_b_radius"}}
+      - {id: raw_view, kind: instrument, part: camera_view, label: What the heads count, icon: camera, settings: {grid: ""}, ports: [{name: A, direction: in, unit: ""}], channels: {A: camera.projections}}
+      - {id: image_view, kind: instrument, part: camera_view, label: Image, icon: camera, settings: {grid: ""}, ports: [{name: A, direction: in, unit: ""}], channels: {A: camera.image}}
+      - {id: gantry_says, kind: instrument, part: serial_monitor, label: Gantry controller, icon: terminal, settings: {line_end: none}, ports: [{name: A, direction: in, unit: ""}], channels: {A: gantry_mcu.console}}
+      - {id: motion, kind: instrument, part: oscilloscope, label: Gantry motion, icon: scope, settings: {timebase: 0.5, mode: roll, layout: stack}, ports: [{name: A, direction: in, unit: ""}, {name: B, direction: in, unit: ""}, {name: C, direction: in, unit: ""}, {name: D, direction: in, unit: ""}], channels: {A: gantry.angle, B: gantry_mcu.speed, C: gantry_mcu.torque, D: gantry_mcu.gate}}
+      - {id: distance, kind: instrument, part: oscilloscope, label: Distance to the body, icon: scope, settings: {timebase: 0.5, mode: roll, layout: stack}, ports: [{name: A, direction: in, unit: ""}, {name: B, direction: in, unit: ""}, {name: C, direction: in, unit: ""}, {name: D, direction: in, unit: ""}], channels: {A: gantry.gap_a, B: gantry.gap_b, C: gantry.head_a_radius, D: gantry.head_b_radius}}
+scheduler:
+  parallel: true                   # the two controllers run at the same time
+instances:
+  gantry_mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      api: message
+      machine: gantry
+      port: auto
+      script: renode/stm32l476-gantry.resc
+      firmware: firmware/gantry-l476.elf
+      uarts:
+        - {name: console, peripheral: sysbus.usart2, signal: gantry_mcu.console}
+      inline_bindings:
+        - {signal: sensors.encoder, property: sysbus, direction: input, object: sysbus, address: 0x40000424, width: 4, signed: true}
+        - {signal: sensors.home, property: gpio, direction: input, object: sysbus.gpioPortC, pin: 4}
+        - {signal: gantry.stop_chain, property: gpio, direction: input, object: sysbus.gpioPortC, pin: 5}
+        - {signal: sensors.volts_a, property: adc, direction: input, object: sysbus.adc1, channel: 1, scale: 1.0e6, min: 0, max: 3300000, unit: V}
+        - {signal: sensors.volts_b, property: adc, direction: input, object: sysbus.adc1, channel: 2, scale: 1.0e6, min: 0, max: 3300000, unit: V}
+        - {signal: camera.views, property: sysbus, direction: input, object: sysbus, address: 0x20000180, width: 4}
+        - {signal: camera.middle_a, property: sysbus, direction: input, object: sysbus, address: 0x20000184, float32: true, unit: mm}
+        - {signal: camera.middle_b, property: sysbus, direction: input, object: sysbus, address: 0x20000188, float32: true, unit: mm}
+        - {signal: set.centre_a, property: sysbus, direction: input, object: sysbus, address: 0x20000008, float32: true, unit: mm}
+        - {signal: set.centre_b, property: sysbus, direction: input, object: sysbus, address: 0x2000000c, float32: true, unit: mm}
+        - {signal: set.sequence, property: sysbus, direction: input, object: sysbus, address: 0x20000010, width: 4}
+        - {signal: set.views, property: sysbus, direction: input, object: sysbus, address: 0x20000014, width: 4}
+        - {signal: set.arc, property: sysbus, direction: input, object: sysbus, address: 0x2000001c, float32: true, unit: rad}
+        - {signal: set.v_scan, property: sysbus, direction: input, object: sysbus, address: 0x20000024, float32: true, unit: rad/s}
+        - {signal: set.a_max, property: sysbus, direction: input, object: sysbus, address: 0x20000028, float32: true, unit: rad/s2}
+        - {signal: set.dwell_ms, property: sysbus, direction: input, object: sysbus, address: 0x2000002c, width: 4, unit: ms}
+        - {signal: set.start_delay_ms, property: sysbus, direction: input, object: sysbus, address: 0x20000054, width: 4, unit: ms}
+        - {signal: gantry_mcu.gate, property: gpio_state, direction: output, object: sysbus.gpioPortB, pin: 0}
+        - {signal: gantry_mcu.state, property: sysbus, direction: output, object: sysbus, address: 0x20000104, width: 4, interval: 0.001}
+        - {signal: gantry_mcu.scan, property: sysbus, direction: output, object: sysbus, address: 0x20000108, width: 4, interval: 0.001}
+        - {signal: gantry_mcu.view, property: sysbus, direction: output, object: sysbus, address: 0x2000010c, width: 4, interval: 0.001}
+        - {signal: gantry_mcu.angle, property: sysbus, direction: output, object: sysbus, address: 0x20000114, float32: true, interval: 0.001, unit: rad}
+        - {signal: gantry_mcu.speed, property: sysbus, direction: output, object: sysbus, address: 0x20000118, float32: true, interval: 0.001, unit: rad/s}
+        - {signal: gantry_mcu.torque, property: sysbus, direction: output, object: sysbus, address: 0x2000011c, float32: true, interval: 0.001, unit: N*m}
+        - {signal: gantry_mcu.radius_a, property: sysbus, direction: output, object: sysbus, address: 0x20000120, float32: true, interval: 0.001, unit: m}
+        - {signal: gantry_mcu.radius_b, property: sysbus, direction: output, object: sysbus, address: 0x20000124, float32: true, interval: 0.001, unit: m}
+        - {signal: gantry_mcu.centre_a, property: sysbus, direction: output, object: sysbus, address: 0x20000128, float32: true, interval: 0.001, unit: mm}
+        - {signal: gantry_mcu.centre_b, property: sysbus, direction: output, object: sysbus, address: 0x2000012c, float32: true, interval: 0.001, unit: mm}
+        - {signal: gantry_mcu.fault, property: sysbus, direction: output, object: sysbus, address: 0x20000130, width: 4, interval: 0.001}
+        - {signal: gantry_mcu.fit_a, property: sysbus, direction: output, object: sysbus, address: 0x20000138, float32: true, interval: 0.001, unit: mm}
+        - {signal: gantry_mcu.fit_b, property: sysbus, direction: output, object: sysbus, address: 0x2000013c, float32: true, interval: 0.001, unit: mm}
+  contour_mcu:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      api: message
+      machine: l476
+      port: auto
+      script: renode/stm32l476-contour.resc
+      firmware: firmware/body-contour-l476.elf
+      bindings: renode/contour-bindings.yaml
+      uarts:
+        - {name: console, peripheral: sysbus.usart2, signal: mcu.console}
+  mechanics:
+    domain: mechanical
+    model: mujoco/patient.xml
+    options:
+      backend: mujoco
+      inputs:
+        ctrl:orbit: gantry_mcu.torque
+        ctrl:a_drive: mcu.head_a_speed
+        ctrl:b_drive: mcu.head_b_speed
+      outputs:
+        qpos:orbit: gantry.angle
+        qpos:a_radius: gantry.head_a_radius
+        qpos:b_radius: gantry.head_b_radius
+        sensor:a_touch: gantry.touch_a
+        sensor:b_touch: gantry.touch_b
+      initial: {"qpos:orbit": -0.06, "qpos:a_radius": 0.25, "qpos:b_radius": 0.25}
+      light_curtain:
+        heads:
+          - {emitters: a_em, receivers: a_rx, count: 16, body: head_a}
+          - {emitters: b_em, receivers: b_rx, count: 16, body: head_b}
+        address: {signal: mcu.curtain_port, shift: 0, bits: 5}
+        enable: {signal: mcu.curtain_port, bit: 5}
+        voltage: curtain.rx_voltage
+        detect: curtain.rx_detect
+        blocked: [curtain.blocked_a, curtain.blocked_b]
+        geomgroup: [1, 1, 1, 0, 0, 0]          # the gantry ring (group 3) is not in the light path
+        ray_refresh: 200 us                    # a beam is lit for one 200 us slot: cast it once per slot
+        optics:
+          intensity: 10 mW/sr                  # 940 nm IRED, narrow beam
+          emitter_half_angle: 10 deg
+          receiver_half_angle: 20 deg
+          receiver_area: 7 mm^2
+          gain: 1.0e7                          # V/A
+          tau: 20 us                           # receiver settling after the multiplexer switches
+          ambient: 1 W/m^2                     # room lighting, 100 Hz flicker, 80 dB rejection
+          threshold_on: 0.6 V
+          threshold_off: 0.4 V
+          seed: 1
+      clearance:                               # ground truth: head (face and rails) to the patient
+        - {signal: gantry.gap_a, geoms: [a_face, a_rail_e, a_rail_r], to: [torso, arm_l, arm_r, couch], max: 0.5}
+        - {signal: gantry.gap_b, geoms: [b_face, b_rail_e, b_rail_r], to: [torso, arm_l, arm_r, couch], max: 0.5}
+  sensors:
+    domain: mechanical
+    model: parts/gantry_sensors.py:GantrySensors
+    options:
+      backend: python
+      parameters: {shift_a: 0.0, shift_b: 0.0}
+      inputs: {angle: gantry.angle, radius_a: gantry.head_a_radius, radius_b: gantry.head_b_radius}
+      outputs: {encoder: sensors.encoder, home: sensors.home, volts_a: sensors.volts_a, volts_b: sensors.volts_b, shift_a: sensors.shift_a, shift_b: sensors.shift_b}
+  camera:
+    domain: electrical
+    model: embeddyn.mechatronics.imaging.gammacamera:GammaCamera
+    options:
+      backend: python
+      parameters: {phantom: torso, time_factor: 115, seed: 1, name: spect-patient}
+      inputs:                      # true: from the mechanics; said: from the firmware's registers
+        angle: gantry.angle
+        radius_a: gantry.head_a_radius
+        radius_b: gantry.head_b_radius
+        shift_a: sensors.shift_a
+        shift_b: sensors.shift_b
+        said_angle: gantry_mcu.angle
+        said_radius_a: gantry_mcu.radius_a
+        said_radius_b: gantry_mcu.radius_b
+        said_centre_a: gantry_mcu.centre_a
+        said_centre_b: gantry_mcu.centre_b
+        state: gantry_mcu.state
+        scan: gantry_mcu.scan
+        view: gantry_mcu.view
+        gate: gantry_mcu.gate
+        fault: gantry_mcu.fault
+      outputs: {views: camera.views, middle_a: camera.middle_a, middle_b: camera.middle_b, rate_a: camera.rate_a, rate_b: camera.rate_b, counts: camera.counts, images: camera.images}
+      events: {projections: camera.projections, image: camera.image, blocks: camera.blocks}
+
+signals:
+  gantry.angle: {domain: mechanical, unit: rad, initial: -0.06}
+  gantry.head_a_radius: {domain: mechanical, unit: m, initial: 0.25}
+  gantry.head_b_radius: {domain: mechanical, unit: m, initial: 0.25}
+  gantry.stop_chain: {domain: electrical, kind: discrete, initial: 1.0}       # 1 = closed, nobody has pressed a stop
+  sensors.encoder: {domain: mechanical, kind: discrete, initial: 0.0}
+  sensors.home: {domain: mechanical, kind: discrete, initial: 0.0}
+  sensors.volts_a: {domain: mechanical, unit: V, initial: 1.25}
+  sensors.volts_b: {domain: mechanical, unit: V, initial: 1.25}
+  sensors.shift_a: {domain: mechanical, unit: mm, initial: 0.0}
+  sensors.shift_b: {domain: mechanical, unit: mm, initial: 0.0}
+  set.centre_a: {domain: firmware, unit: mm, initial: 0.0}
+  set.centre_b: {domain: firmware, unit: mm, initial: 0.0}
+  set.sequence: {domain: firmware, initial: 6}
+  set.views: {domain: firmware, initial: 60}
+  set.arc: {domain: firmware, unit: rad, initial: 3.14159265}
+  set.v_scan: {domain: firmware, unit: rad/s, initial: 0.3}
+  set.a_max: {domain: firmware, initial: 1.0}
+  set.dwell_ms: {domain: firmware, initial: 40}
+  set.start_delay_ms: {domain: firmware, initial: 1800}
+  gantry_mcu.gate: {domain: firmware, kind: discrete, initial: 0.0}
+  gantry_mcu.state: {domain: firmware, kind: discrete, initial: 0.0}
+  gantry_mcu.scan: {domain: firmware, kind: discrete, initial: 0.0}
+  gantry_mcu.view: {domain: firmware, kind: discrete, initial: 0.0}
+  gantry_mcu.angle: {domain: firmware, unit: rad, initial: 0.0}
+  gantry_mcu.speed: {domain: firmware, unit: rad/s, initial: 0.0}
+  gantry_mcu.torque: {domain: firmware, unit: N*m, initial: 0.0}
+  gantry_mcu.radius_a: {domain: firmware, unit: m, initial: 0.0}
+  gantry_mcu.radius_b: {domain: firmware, unit: m, initial: 0.0}
+  gantry_mcu.centre_a: {domain: firmware, unit: mm, initial: 0.0}
+  gantry_mcu.centre_b: {domain: firmware, unit: mm, initial: 0.0}
+  gantry_mcu.fault: {domain: firmware, kind: discrete, initial: 0.0}
+  gantry_mcu.fit_a: {domain: firmware, unit: mm, initial: 0.0}
+  gantry_mcu.fit_b: {domain: firmware, unit: mm, initial: 0.0}
+  gantry_mcu.console: {domain: firmware, kind: event}
+  camera.views: {domain: electrical, kind: discrete, initial: 0.0}
+  camera.middle_a: {domain: electrical, unit: mm, initial: 0.0}
+  camera.middle_b: {domain: electrical, unit: mm, initial: 0.0}
+  camera.rate_a: {domain: electrical, unit: 1/s, initial: 0.0}
+  camera.rate_b: {domain: electrical, unit: 1/s, initial: 0.0}
+  camera.counts: {domain: electrical, kind: discrete, initial: 0.0}
+  camera.images: {domain: electrical, kind: discrete, initial: 0.0}
+  camera.projections: {domain: electrical, kind: event}
+  camera.image: {domain: electrical, kind: event}
+  camera.blocks: {domain: electrical, kind: event}
+  gantry.touch_a: {domain: mechanical, unit: N, initial: 0.0}
+  gantry.touch_b: {domain: mechanical, unit: N, initial: 0.0}
+  gantry.gap_a: {domain: mechanical, unit: m, initial: 0.1}
+  gantry.gap_b: {domain: mechanical, unit: m, initial: 0.1}
+  curtain.rx_voltage: {domain: mechanical, unit: V, initial: 0.05}
+  curtain.rx_detect: {domain: mechanical, initial: 0.0}
+  curtain.blocked_a: {domain: mechanical, initial: 0.0}
+  curtain.blocked_b: {domain: mechanical, initial: 0.0}
+  mcu.curtain_port: {domain: firmware, kind: discrete, initial: 0.0}
+  mcu.head_a_speed: {domain: firmware, unit: m/s, initial: 0.0}
+  mcu.head_b_speed: {domain: firmware, unit: m/s, initial: 0.0}
+  mcu.dark_beams: {domain: firmware, kind: discrete, initial: 0.0}
+  mcu.fault: {domain: firmware, initial: 0.0}
+  mcu.console: {domain: firmware, kind: event}

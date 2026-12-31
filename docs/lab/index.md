@@ -48,6 +48,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | design the enclosure and the mechanism, check air flow and heat | [Mechanical](mechanical.md) | |
 | make a blower quieter by the shape of its blades and chamber | [Fan](fan.md) | |
 | design a cryostat for an MRI magnet, a quantum computer or a lab, and learn how to build it | [Cryo](cryo.md) | |
+| scan a patient or a point source with a SPECT camera and see what its firmware does to the image | [Medical scanner](scanner.md) | |
 | draw the state machine of the firmware and watch it run | [States](states.md) | |
 | design the operator's screens | [UI](uidesign.md) | |
 | design a controller and get its code | [Control](control.md) | |
