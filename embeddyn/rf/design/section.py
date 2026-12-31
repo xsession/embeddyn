@@ -56,9 +56,9 @@ def _graded(marks: list[float], low: float, high: float, fine: float, grow: floa
 
 class Section:
     """``layers``: plastics from the ground up (h, er, tand); ``strips``: x (left edge), w, layer (the plastic it lies on top of), t, ground;
-    ``cover``: height of a lid above the top plastic, 0 for open air. A strip between two layers is embedded in the upper one."""
+    ``cover``: height of a lid above the top plastic, 0 for open air; ``lid``: a ground right on the top plastic (stripline). A strip between two layers is embedded in the upper one."""
 
-    def __init__(self, layers: list[Mapping[str, float]], strips: list[Mapping[str, Any]], cover: float = 0.0, fine: float = 1.0) -> None:
+    def __init__(self, layers: list[Mapping[str, float]], strips: list[Mapping[str, Any]], cover: float = 0.0, fine: float = 1.0, lid: bool = False) -> None:
         if not layers or len(layers) > 12 or not strips or len(strips) > MAX_STRIPS:
             raise DesignError(f"a section has 1 to 12 layers and 1 to {MAX_STRIPS} strips")
         if any(q["h"] <= 0 or q["er"] < 1 or q.get("tand", 0) < 0 for q in layers) or any(s["w"] <= 0 or s["t"] <= 0 for s in strips) or cover < 0:
@@ -76,7 +76,7 @@ class Section:
             y = float(tops[int(s["layer"]) - 1])
             self.boxes.append((s["x"], y, s["x"] + s["w"], y + s["t"]))
         for i, a in enumerate(self.boxes):
-            if cover and a[3] >= self.total + cover:
+            if (cover or lid) and a[3] >= self.total + cover:
                 raise DesignError("a strip touches the lid")
             for b in self.boxes[:i]:
                 if a[0] < b[2] + 1e-9 and b[0] < a[2] + 1e-9 and a[1] < b[3] and b[1] < a[3]:
@@ -85,8 +85,8 @@ class Section:
         size = max(self.total, x1 - x0, max(b[3] for b in self.boxes))
         if x1 - x0 > 5000 * min(sizes):
             raise DesignError("the strips lie too far apart for their size: check the units (mm, u, mil)")
-        room = 12 * size if not cover else 6 * max(self.total + cover, x1 - x0)
-        self.top = self.total + cover if cover else self.total + 12 * size
+        room = 12 * size if not (cover or lid) else 6 * max(self.total + cover, x1 - x0)
+        self.top = self.total + cover if cover or lid else self.total + 12 * size
         least = min([*(s["w"] for s in strips), *(q["h"] for q in layers), *(b[0] - a[2] for a in self.boxes for b in self.boxes if b[0] > a[2] and a[1] < b[3] and b[1] < a[3])])
         xs = [v for b in self.boxes for v in (b[0], b[2])]
         ys = [v for b in self.boxes for v in (b[1], b[3])] + [float(v) for v in tops]
@@ -102,7 +102,7 @@ class Section:
         self.owner = np.full((nx, ny), -1, int)                                                              # which conductor a node belongs to; 0 is ground
         self.owner[:, 0] = 0
         self.owner[[0, -1], :] = 0
-        if cover:
+        if cover or lid:
             self.owner[:, -1] = 0
         inside = np.zeros_like(self.kind, bool)
         count = 0

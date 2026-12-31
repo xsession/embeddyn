@@ -150,6 +150,7 @@ services:
       - {src: docs/troubleshooting.md, title: Troubleshooting}
       - {src: docs/hardware/ad3-wiring-guide.md, title: Analog Discovery 3 wiring}
       - {src: docs/modules/sdr-hackrf.md, title: SDR with a HackRF}
+      - {src: docs/modules/usb.md, title: "USB and USB-C power"}
   system_monitor:
     title: System Monitor
     path: externals/system_monitor

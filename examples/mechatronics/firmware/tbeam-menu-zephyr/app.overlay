@@ -1,0 +1,68 @@
+/*
+ * What hangs on the pins of pins/pins.overlay: LilyGO T-Beam V1.x with its OLED, and an MPR121 keypad on the same bus.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <zephyr/dt-bindings/lvgl/lvgl.h>
+
+/ {
+	chosen {
+		zephyr,display = &oled;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		status_led: led_0 {
+			gpios = <&gpio0 4 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	keypad {
+		compatible = "zephyr,lvgl-keypad-input";
+		input = <&touch_keys>;
+		input-codes = <INPUT_KEY_UP INPUT_KEY_DOWN INPUT_KEY_BACK INPUT_KEY_ENTER>;
+		lvgl-codes = <LV_KEY_UP LV_KEY_DOWN LV_KEY_ESC LV_KEY_ENTER>;
+	};
+};
+
+&i2c0 {
+	clock-frequency = <I2C_BITRATE_FAST>; /* a whole picture takes 25 ms, at 100 kHz it would be 95 */
+
+	oled: ssd1306@3c {
+		compatible = "solomon,ssd1306fb";
+		reg = <0x3c>;
+		width = <128>;
+		height = <64>;
+		segment-offset = <0>;
+		page-offset = <0>;
+		display-offset = <0>;
+		multiplex-ratio = <63>;
+		segment-remap;
+		com-invdir;
+		prechargep = <0x22>;
+	};
+
+	touch_keys: mpr121@5a {
+		compatible = "nxp,mpr121";
+		reg = <0x5a>;
+		/* electrodes 0 to 11 of a 3 x 4 keypad; 0 = not used */
+		input-codes = <0              INPUT_KEY_UP    0
+			       INPUT_KEY_BACK INPUT_KEY_ENTER 0
+			       0              INPUT_KEY_DOWN  0
+			       0              0               0>;
+		/* with IRQ wired to GPIO25 the bus is read only when a touch changed:
+		 * irq-gpios = <&gpio0 25 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+		 */
+	};
+};
+
+/* the DevKitC's SPI pins are other things on a T-Beam */
+&spi2 {
+	status = "disabled";
+};
+
+&spi3 {
+	status = "disabled";
+};

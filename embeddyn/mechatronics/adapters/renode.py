@@ -560,7 +560,9 @@ class RenodeAdapter(SimulatorAdapter):
         if not self.launch:
             return None
         from ...local.codeheat import Meter
-        self.meter = Meter(memory)
+        # an image for a serial flash (ESP32) goes into the flash's model: Renode does not know it as the machine's program
+        flash = bool(self.firmware) and Path(self.firmware).suffix.lower() == ".bin"
+        self.meter = Meter(memory, Path(self.firmware).resolve().as_posix() if flash else "")
         return self.meter
 
     def prepare(self, context: Mapping[str, Any]) -> None:

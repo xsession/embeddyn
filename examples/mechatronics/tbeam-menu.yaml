@@ -1,0 +1,265 @@
+# The T-Beam menu: LVGL on Zephyr, an SSD1306 and an MPR121 keypad. firmware/tbeam-menu-zephyr has the source.
+name: tbeam-menu
+step_seconds: 0.01
+duration_seconds: 3600.0
+instances:
+  tbeam:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: tbeam_touch
+      port: auto
+      script: boards/tbeam_touch/tbeam_touch.resc
+      firmware: firmware/tbeam-menu-zephyr.bin
+      board: tbeam_touch
+      variables:
+        quantum: '0.00001'
+      inline_bindings:
+      - signal: tbeam.led
+        object: sysbus
+        property: sysbus
+        address: 4040163328
+        width: 4
+        scale: 1.0e-06
+        direction: output
+        label: LED
+      - signal: tbeam.reset
+        object: sysbus
+        property: sysbus
+        address: 4037017600
+        width: 4
+        direction: input
+        label: RESET
+      - signal: tbeam.keypad_touched
+        object: sysbus
+        property: sysbus
+        address: 4041213952
+        float32: true
+        direction: input
+        label: Touch keypad touched ()
+      uarts:
+      - name: console
+        peripheral: sysbus.uart0
+        signal: tbeam.console
+      displays:
+      - name: screen_screen
+        signal: tbeam.screen_screen
+        controller: frame
+        base: 4026531840
+        period: 0.1
+        label: OLED
+  pads:
+    domain: environment
+    model: boards/tbeam_touch/pads.py:TouchPads
+    options:
+      backend: python
+      max_step: 0.01
+      inputs:
+        up: pads.up
+        down: pads.down
+        back: pads.back
+        enter: pads.enter
+      outputs:
+        touched: tbeam.keypad_touched
+signals:
+  pads.up:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  pads.down:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  pads.back:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  pads.enter:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  tbeam.led:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  tbeam.reset:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  tbeam.keypad_touched:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  tbeam.console:
+    domain: firmware
+    kind: event
+  tbeam.screen_screen:
+    domain: firmware
+    kind: event
+metadata:
+  gui:
+    layout:
+      tbeam:
+      - 580.0
+      - 80.0
+      pads:
+      - 340.0
+      - 220.0
+      tbeam_board:
+      - 1120.0
+      - 240.0
+      tbeam_reset:
+      - 100.0
+      - 80.0
+      pad_up:
+      - 100.0
+      - 150.0
+      pad_down:
+      - 100.0
+      - 220.0
+      pad_back:
+      - 100.0
+      - 290.0
+      pad_enter:
+      - 100.0
+      - 360.0
+      tbeam_screen_screen:
+      - 1120.0
+      - 80.0
+      tbeam_console:
+      - 860.0
+      - 240.0
+    nodes:
+    - id: tbeam_board
+      kind: instrument
+      part: board_panel
+      label: T-Beam with a touch keypad board
+      icon: board
+      settings:
+        board: tbeam_touch
+      ports:
+      - name: screen_screen
+        direction: in
+        unit: ''
+      - name: keypad_touched
+        direction: in
+        unit: ''
+      - name: led
+        direction: in
+        unit: ''
+      channels:
+        screen_screen: tbeam.screen_screen
+        keypad_touched: tbeam.keypad_touched
+        led: tbeam.led
+    - id: tbeam_reset
+      kind: source
+      part: switch
+      label: 'T-Beam with a touch keypad: RESET'
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: tbeam.reset
+    - id: pad_up
+      kind: source
+      part: switch
+      label: Up (pad 1)
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: pads.up
+    - id: pad_down
+      kind: source
+      part: switch
+      label: Down (pad 7)
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: pads.down
+    - id: pad_back
+      kind: source
+      part: switch
+      label: Back (pad 3)
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: pads.back
+    - id: pad_enter
+      kind: source
+      part: switch
+      label: Enter (pad 4)
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: true
+        unit: ''
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: pads.enter
+    - id: tbeam_screen_screen
+      kind: instrument
+      part: display
+      label: 'T-Beam with a touch keypad: OLED'
+      icon: lcd
+      settings:
+        rotate: 0
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: tbeam.screen_screen
+    - id: tbeam_console
+      kind: instrument
+      part: serial_monitor
+      label: 'T-Beam with a touch keypad: console (uart0)'
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: tbeam.console

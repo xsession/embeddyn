@@ -6,6 +6,12 @@
   "runtime": {"type": "python", "min_version": "3.9"},
   "actions": [
     {
+      "identifier": "check", "name": "Check signals and power",
+      "description": "Sends the board to the embeddyn Lab: impedance and length of the fast traces, coupling, voltage drop and supply impedance",
+      "show-button": true, "scopes": ["pcb"], "entrypoint": "check.py",
+      "icons-light": ["check-24.png", "check-48.png"], "icons-dark": ["check-24.png", "check-48.png"]
+    },
+    {
       "identifier": "study", "name": "RF field study of the selection",
       "description": "Sends the selected copper to the embeddyn Lab, which solves its S-parameters, losses, radiation and field in 3-D",
       "show-button": true, "scopes": ["pcb"], "entrypoint": "study.py",

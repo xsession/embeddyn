@@ -160,6 +160,7 @@ nav:
           - Hardware at another computer: lab/stations.md
           - Production hall: lab/hall.md
           - Drone: lab/drone.md
+          - Fast signals and supplies: lab/board.md
           - Antenna designer: lab/antenna.md
           - Radar and arrays: lab/radar.md
           - Optical discs: lab/disc.md
@@ -380,6 +381,7 @@ nav:
               - "Troubleshooting": services/pyontrust/troubleshooting.md
               - "Analog Discovery 3 wiring": services/pyontrust/hardware-ad3-wiring-guide.md
               - "SDR with a HackRF": services/pyontrust/modules-sdr-hackrf.md
+              - "USB and USB-C power": services/pyontrust/modules-usb.md
       - "The computer itself":
           - "System Monitor":
               - "In embeddyn": tools/system-monitor.md

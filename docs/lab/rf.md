@@ -19,7 +19,7 @@ The other mode, **Antenna and EMC**:
 
 ![The Antenna and EMC mode: the S11 of a measured antenna, its Smith chart and the verdict](../images/lab/rf-antenna.png)
 
-The workspace has four modes, chosen at the top left:
+The workspace has five modes, chosen at the top left:
 
 | Mode | What it is for |
 |---|---|
@@ -27,6 +27,7 @@ The workspace has four modes, chosen at the top left:
 | **Antenna and EMC** | a measured or simulated S11, a patch antenna, and spectra against EMC limits |
 | **3-D field** | the copper of a design, a patch antenna or a noise source inside a CAD design, solved in 3-D by [SolidCraft](mechanical.md) |
 | **Antennas and radar** | an antenna from its sizes or wire by wire, tuned and put on the schematic: [Antenna designer](antenna.md); beam-forming arrays, finding directions, dishes and radars whose antenna turns; what you design becomes a part of the schematic: [Radar and beam-forming arrays](radar.md) |
+| **Board** | a KiCad board before you order it: impedance, length matching and noise of its fast traces, voltage drop and impedance of its supplies: [Fast signals and supplies](board.md) |
 
 ## When to use it
 
@@ -145,13 +146,15 @@ A crowded circuit cannot always be placed by itself on one layer. Then an end st
 
 **Install the plugin** copies a plugin into the plugin folder of KiCad 9 or 10. In KiCad switch on **Preferences >
 Plugins > Enable KiCad API** and start it again; it then fetches the Python package it needs (`kicad-python`). The PCB
-editor gets two buttons and the **Tools > External Plugins** menu a third action:
+editor gets three buttons and the **Tools > External Plugins** menu a fourth action:
 
 - **Place the RF layout from embeddyn** puts the copper sent with **To KiCad** on the board: shapes, vias and solder mask
   openings. Press it again after a change and the copper is brought up to date where it lies, also when you moved or
   turned it.
 - **RF field study of the selection** takes the selected tracks, pads, vias and zones with the board's stackup to a 3-D field study.
   Ports go to pads or loose ends; a chip resistor, coil or capacitor between them counts with its value.
+- **Check signals and power** sends the whole board to the mode **Board**: impedances, lengths, noise and
+  supplies ([page](board.md)).
 - **Open the RF layout editor** opens this page.
 
 The plugin starts the Lab when none is running.

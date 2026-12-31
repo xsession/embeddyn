@@ -14,6 +14,7 @@ import pytest
 import yaml
 
 from embeddyn.rf import kicad
+from embeddyn.rf.board import service as board_service
 from embeddyn.rf.design import layout
 from embeddyn.rf.design.circuit import Circuit, DesignError
 
@@ -126,6 +127,12 @@ class Board:
     def get_shapes(self):
         return [i for i in self.items if isinstance(i, BoardPolygon)]
 
+    def get_tracks(self):
+        return [i for i in self.items if isinstance(i, (Track, ArcTrack))]
+
+    def get_zones(self):
+        return [i for i in self.items if isinstance(i, Zone)]
+
     def get_vias(self):
         return [i for i in self.items if isinstance(i, Via)]
 
@@ -177,13 +184,13 @@ def plugin(monkeypatch, tmp_path):
     for m in (kipy, errors, kinds, geometry):
         monkeypatch.setitem(sys.modules, m.__name__, m)
     monkeypatch.syspath_prepend(str(kicad.PLUGIN))
-    names = ("lab", "copper", "place", "study", "edit")
+    names = ("lab", "copper", "place", "study", "edit", "check")
     for n in names:
         sys.modules.pop(n, None)
     mods = types.SimpleNamespace(**{n: importlib.import_module(n) for n in names}, board=board, shown=[])
     monkeypatch.setattr(mods.lab, "find", lambda: "http://lab/")
     monkeypatch.setattr(mods.lab, "show", lambda url, query: mods.shown.append(query))
-    monkeypatch.setattr(mods.lab, "call", lambda url, path, body=None: json.loads(json.dumps({"rfkicad/layout": lambda b: kicad.layout(), "rfkicad/placed": kicad.placed}[path](body))))
+    monkeypatch.setattr(mods.lab, "call", lambda url, path, body=None: json.loads(json.dumps({"rfkicad/layout": lambda b: kicad.layout(), "rfkicad/placed": kicad.placed, "rfboard/act": lambda b: board_service.plain(board_service.act(b["what"], b))}[path](body))))
     yield mods
     for n in names:
         sys.modules.pop(n, None)
@@ -319,3 +326,24 @@ def test_the_plugin_is_copied_to_kicads_folder(monkeypatch, tmp_path):
     assert json.loads((Path(row["folder"]) / "settings.json").read_text())["start"][0] == sys.executable
     with pytest.raises(ValueError):
         kicad.install("../..")
+
+
+def test_the_whole_board_is_checked_in_the_lab(plugin):
+    b, ns = plugin.board, types.SimpleNamespace
+    at = lambda x, y: V(x * MM, y * MM)                                                              # noqa: E731
+    b.items = [Track(net=Net(name="USB_D+"), layer=3, width=int(0.6 * MM), start=at(0, 0), end=at(20, 0)), Track(net=Net(name="USB_D-"), layer=3, width=int(0.6 * MM), start=at(0, 1), end=at(20, 1)),
+               Zone(net=Net(name="GND"), filled_polygons={4: [Poly([at(-5, -5), at(25, -5), at(25, 6), at(-5, 6)])]}),
+               Via(net=Net(name="GND"), position=at(10, 4), diameter=int(0.5 * MM), drill_diameter=int(0.25 * MM), padstack=ns(drill=ns(start_layer=3, end_layer=4)))]
+    foot = lambda ref, x: FootprintInstance(definition=ns(pads=[], id=ns(name="USB_C")), reference_field=ns(text=ns(value=ref)), value_field=ns(text=ns(value="X")), position=at(x, 0))      # noqa: E731
+    b.feet = [foot("J1", 0), foot("U1", 20)]
+    for f, x in zip(b.feet, (0, 20)):
+        for n, name in enumerate(("USB_D+", "USB_D-")):
+            p = Pad(net=Net(name=name), number=str(n + 1), position=at(x, n), size=(0.6, 0.6), proto=ns())
+            b.pads.append(p)
+            f.definition.pads.append(p)
+    said = plugin.check.main()
+    assert "radio" in said and plugin.shown == ["rf=board&board=live"]
+    got = board_service.act("open", {"path": "live"})
+    pair = next(s for s in got["signals"] if s["id"] == "USB_D+")
+    assert pair["mate"] == "USB_D-" and pair["length"] == pytest.approx(20, abs=0.01) and pair["rule"]["id"] == "usb2" and {pair["from"], pair["to"]} == {"J1.1", "U1.1"} and pair["z"] > 60
+    assert got["copper"] == ["F.Cu", "In1.Cu", "B.Cu"] and board_service._open["live"]["analysis"].board.vias[0]["bottom"] == "In1.Cu"

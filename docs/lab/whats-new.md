@@ -15,6 +15,8 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Identify** | measure a real motor, gearbox, servo or belt, or fit it to a recording, and get its model | [Identify a real actuator](identify.md) |
 | **Antenna designer** | an antenna from its sizes or wire by wire: match, beam, tuning, and a part with a 3-D body that sends to and hears others | [Antenna designer](antenna.md) |
 | **Radar and arrays** | a rotating dish that finds and follows aircraft, a beam-forming array with a null against a jammer, a radar screen, and the pages to design them | [Radar and beam-forming arrays](radar.md) |
+| **Check a KiCad board** | impedance and length matching of fast traces, voltage drop and impedance of the supplies, from a file or straight from KiCad | [Fast signals and supplies](board.md) |
+| **USB and USB-C analysers** | what goes over USB, in words, and what a USB-C charger and a device agree on, on the Bench tab | [USB analysers](../services/pyontrust/modules-usb.md) |
 | **Belts** | toothed, flat and V-belts and a belt axis that stretch, slip and jump teeth | [Belts](actuators.md#belts) |
 | **Parts with pictures** | the library and the catalog show every part in 3-D beside its pins, as cards, details or large icons | [Look through the library](builder.md#look-through-the-library) |
 | **Spelling** | the desktop app checks what you write in several languages at once | [Spelling in your languages](settings.md#spelling-in-your-languages) |

@@ -1,0 +1,17 @@
+id: tbeam_touch
+name: T-Beam with a touch keypad
+mcu: ESP32
+platform: cpus/espressif/esp32
+console: uart0
+size: [100, 40]
+color: "#16324f"
+setup:
+  - sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+  - 'machine LoadPlatformDescriptionFromString "keypad: { Interrupt -> gpio@25 }"'
+load: spi1.flash LoadImage $bin 0
+notes: The parts of a LilyGO T-Beam that the menu example uses, and an MPR121 on the same I2C bus. Its slider is a
+  bit for each electrode (electrode 4 is 16). Its IRQ is on GPIO25. The firmware is firmware/devboards/esp32/tbeam_menu.
+parts:
+  - {id: screen, kind: oled, label: OLED, pins: {bus: i2c0}, address: "0x3C", at: [30, 20], size: [42, 21]}
+  - {id: keypad, kind: sensor, chip: MPR121, label: Touch keypad, pins: {bus: i2c0}, address: "0x5A", at: [75, 20], size: [20, 20]}
+  - {id: led, kind: led, label: LED, pin: GPIO4, active_low: true, color: blue, at: [94, 8], size: [3, 3]}

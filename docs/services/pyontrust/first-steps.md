@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/first-steps.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/first-steps.md`](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/first-steps.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/first-steps.md`](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/first-steps.md). To change it, change it there.
 
 
 This page takes you through one complete test without any hardware. You run

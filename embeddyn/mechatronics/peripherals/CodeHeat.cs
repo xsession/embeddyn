@@ -33,13 +33,13 @@ namespace Antmicro.Renode.Embeddyn
 {
     public static class CodeHeatExtensions
     {
-        public static void CodeHeatStart(this Emulation emulation, string path)
+        public static void CodeHeatStart(this Emulation emulation, string path, string image = "")
         {
             if(meter != null)
             {
                 meter.Dispose();
             }
-            meter = new CodeHeat(emulation, path);
+            meter = new CodeHeat(emulation, path, image);
         }
 
         /// Also counts which function reads and writes which word of memory. Slower.
@@ -67,7 +67,7 @@ namespace Antmicro.Renode.Embeddyn
 
     public sealed class CodeHeat : IDisposable
     {
-        public CodeHeat(Emulation emulation, string path)
+        public CodeHeat(Emulation emulation, string path, string image)
         {
             this.path = path;
             foreach(var machine in emulation.Machines)
@@ -81,7 +81,7 @@ namespace Antmicro.Renode.Embeddyn
                     }
                     if(cpu is TranslationCPU translated)
                     {
-                        cores.Add(new Core(machine, machineName, name, translated));
+                        cores.Add(new Core(machine, machineName, name, translated, image));
                     }
                     else
                     {
@@ -300,13 +300,15 @@ namespace Antmicro.Renode.Embeddyn
                 Lost = false;
             }
 
-            public void Tell(StringBuilder text)
+            /// The events, then one more unless it is empty. A core that never ran has none of its own.
+            public void Tell(StringBuilder text, string last)
             {
                 for(var i = 0; i < count; i++)
                 {
                     var at = (next - count + i + times.Length) % times.Length;
                     text.Append(i > 0 ? ",[" : "[").Append(times[at]).Append(',').Append(nodes[at]).Append(']');
                 }
+                text.Append(count > 0 && last != "" ? "," : "").Append(last);
             }
 
             public bool Lost { get; private set; }
@@ -330,8 +332,9 @@ namespace Antmicro.Renode.Embeddyn
 
         private sealed class Core
         {
-            public Core(IMachine machine, string machineName, string name, TranslationCPU cpu)
+            public Core(IMachine machine, string machineName, string name, TranslationCPU cpu, string image)
             {
+                this.image = image;
                 this.machine = machine;
                 this.machineName = machineName;
                 this.name = name;
@@ -341,13 +344,16 @@ namespace Antmicro.Renode.Embeddyn
 
             public ulong Total => total;
 
+            /// What the machine loaded, and an image that went into a flash without its bus.
+            private IEnumerable<string> Files => Bus.GetLoadedFingerprints().Select(f => f.FileName).Concat(image == "" ? new string[0] : new[] { image }).Distinct();
+
             public void Attach()
             {
                 startedAt = Now;
                 baseTime = NowInNs;
                 attached = true;
                 // a HEX or BIN file has no names: the ELF file beside it has
-                foreach(var file in Bus.GetLoadedFingerprints().Select(f => f.FileName).Distinct().ToArray())
+                foreach(var file in Files.ToArray())
                 {
                     var kind = Path.GetExtension(file).ToLowerInvariant();
                     var elf = Path.ChangeExtension(file, ".elf");
@@ -485,7 +491,7 @@ namespace Antmicro.Renode.Embeddyn
             {
                 lock(counts)
                 {
-                    var files = Bus.GetLoadedFingerprints().Select(f => Quoted(f.FileName)).Distinct();
+                    var files = Files.Select(Quoted);
                     text.Append($"{{\"machine\":{Quoted(machineName)},\"name\":{Quoted(name)},\"model\":{Quoted(cpu.Model)},\"architecture\":{Quoted(cpu.Architecture)}");
                     text.Append($",\"mips\":{cpu.PerformanceInMips},\"start_us\":{startedAt},\"now_us\":{Now},\"instructions\":{total},\"cycles\":{(avr ? spent : 0)}");
                     text.Append(",\"files\":[").Append(string.Join(",", files)).Append("],\"blocks\":[");
@@ -539,11 +545,10 @@ namespace Antmicro.Renode.Embeddyn
                     text.Append($"{{\"now_ns\":{Math.Max(NowInNs, latest)},\"moments_lost\":{(moments.Lost ? "true" : "false")},\"changes_lost\":{(changes.Lost ? "true" : "false")},\"moments\":[");
                     // asleep at this moment: Time() notes it only when the core wakes
                     var awake = Math.Max(latest, baseTime + (Spent - baseTotal) * 1000 / cpu.PerformanceInMips);
-                    var end = node != null && NowInNs > awake + LeastSleep ? $",[{awake},{Asleep}]" : "";
-                    moments.Tell(text);
-                    text.Append(end).Append("],\"changes\":[");
-                    changes.Tell(text);
-                    text.Append(end);
+                    var end = node != null && NowInNs > awake + LeastSleep ? $"[{awake},{Asleep}]" : "";
+                    moments.Tell(text, end);
+                    text.Append("],\"changes\":[");
+                    changes.Tell(text, end);
                     text.Append("]}");
                 }
             }
@@ -1062,6 +1067,7 @@ namespace Antmicro.Renode.Embeddyn
             private readonly string machineName;
             private readonly string name;
             private readonly TranslationCPU cpu;
+            private readonly string image;
             private readonly Dictionary<ulong, Block> counts = new Dictionary<ulong, Block>();
             private readonly Dictionary<ulong, ulong> interrupts = new Dictionary<ulong, ulong>();
             private readonly List<Aside> left = new List<Aside>();

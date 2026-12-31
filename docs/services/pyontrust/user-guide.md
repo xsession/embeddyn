@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/user-guide.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/user-guide.md`](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/user-guide.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/user-guide.md`](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/user-guide.md). To change it, change it there.
 
 
 The gateway serves one web application at `http://127.0.0.1:5200`. A sidebar
@@ -57,6 +57,8 @@ The self-test runs when you press **Run self-test**, or when you open **Station*
 |---|---|---|
 | **Oscilloscope** | `/waveforms/` | Oscilloscope, spectrum analyser and [signal generator](#oscilloscope-the-signal-generator) for Digilent WaveForms hardware such as the Analog Discovery. |
 | **CAN Bus** | `/can/` | Captures, sends, filters, decodes and exports CAN traffic. Includes CANopen tools (NMT, SDO read and write, object dictionary). |
+| **USB** | `/usb/` | What goes over USB, in words: requests, descriptors, data and mistakes, from this computer, a capture file, or D+ and D− with an Analog Discovery. See [USB](modules-usb.md). |
+| **USB-C power** | `/usbpd/` | What a USB-C charger and a device agree on, and whether VBUS follows, with an Analog Discovery. See [USB-C power](modules-usb.md#the-usb-c-power-page). |
 | **Device registers** | `/ifdoc/` | A control panel for the registers and messages of a device's interfaces. |
 | **SDR** | `/sdr/` | HackRF One: live spectrum and waterfall, sweeps, IQ recordings, FM / AM reception. See [SDR](modules-sdr-hackrf.md). |
 | **Thermal** | `/thermal/` | Shows the thermal camera live. Click the picture for a point, drag for a rectangle; **Measure** tests these regions against their limits, **Track** records them over a long time. **History** keeps the reports. |
@@ -189,12 +191,12 @@ the `pip install` command. `GET /api/health` lists these pages under
 | Topic | Page |
 |---|---|
 | Wiring an Analog Discovery 3 | [AD3 Wiring Guide](hardware-ad3-wiring-guide.md) |
-| Seek Thermal cameras | [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/hardware/seek-thermal-integration.md) |
-| Optical inspection | [AOI Machine Vision](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/aoi-machine-vision.md) |
-| Focus stacking and depth | [Focus Stacking & Depth](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/focus-stacking-depth.md) |
-| Spectroscopy | [Mobile Spectroscopy](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/mobile-spectroscopy.md) |
-| Phones as sensors | [Phone Subsystems & Automation](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/phone-subsystems.md) |
-| Tools for a local AI model | [LM Studio MCP Bridge](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/lm-studio-mcp.md) |
+| Seek Thermal cameras | [Seek Thermal Integration](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/hardware/seek-thermal-integration.md) |
+| Optical inspection | [AOI Machine Vision](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/modules/aoi-machine-vision.md) |
+| Focus stacking and depth | [Focus Stacking & Depth](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/modules/focus-stacking-depth.md) |
+| Spectroscopy | [Mobile Spectroscopy](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/modules/mobile-spectroscopy.md) |
+| Phones as sensors | [Phone Subsystems & Automation](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/modules/phone-subsystems.md) |
+| Tools for a local AI model | [LM Studio MCP Bridge](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/modules/lm-studio-mcp.md) |
 
 ## Inside embeddyn
 

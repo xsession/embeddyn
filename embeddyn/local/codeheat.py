@@ -30,19 +30,22 @@ PAGE = 256                                                       # bytes: code w
 class Meter:
     """One Renode's counts: the monitor commands that begin to count, and the file they arrive in."""
 
-    def __init__(self, memory: bool = False) -> None:
+    def __init__(self, memory: bool = False, image: str = "") -> None:
         self.memory = memory                                     # count its accesses to memory from the start
         self._folder = tempfile.TemporaryDirectory(prefix="embeddyn-heat-")      # gone with this object
         self.path = Path(self._folder.name) / "heat.json"
         self._read: dict[Path, tuple[int, dict[str, Any]]] = {}
         self._lock = threading.Lock()
 
+        self.image = image                                       # a firmware that is not loaded over the bus, which Renode does not tell
+
     def commands(self) -> str:
         model = Path(self._folder.name) / "CodeHeat.cs"
         shutil.copyfile(str(package_files("embeddyn.mechatronics").joinpath("peripherals/CodeHeat.cs")), model)
         if any(c.isspace() or c in ';"' for c in str(model)):
             raise ValueError(f"the folder for temporary files must not contain spaces, ';' or quotes: {model.parent}")
-        return f'include @{model.as_posix()}; emulation CodeHeatStart "{self.path.as_posix()}"' + ("; emulation CodeHeatMemory true" if self.memory else "")
+        image = f' "{self.image}"' if self.image else ""
+        return f'include @{model.as_posix()}; emulation CodeHeatStart "{self.path.as_posix()}"{image}' + ("; emulation CodeHeatMemory true" if self.memory else "")
 
     def ask(self, what: str, timeout: float = 2.0) -> bool:
         """``flush``, ``clear`` or ``memory`` (also count the accesses to memory); False when no Renode answered."""
@@ -99,6 +102,10 @@ def _avr(code: bytes, at: int) -> int:
     return 4 if word & 0xFE0C == 0x940C or word & 0xFC0F == 0x9000 else 2      # JMP, CALL, LDS, STS
 
 
+def _xtensa(code: bytes, at: int) -> int:
+    return 2 if 8 <= code[at] & 15 <= 13 else 3                                # the code density option
+
+
 def instruction_length(architecture: str) -> Callable[[bytes, int], int] | None:
     """How long the instruction at a place is; None for an instruction set whose lengths are not known here."""
     name = architecture.lower()
@@ -108,6 +115,8 @@ def instruction_length(architecture: str) -> Callable[[bytes, int], int] | None:
         return _riscv
     if name == "avr":
         return _avr
+    if name == "xtensa":
+        return _xtensa
     if name in ("arm64", "aarch64", "ppc", "ppc64", "sparc", "mips", "mips32"):
         return lambda code, at: 4
     return None

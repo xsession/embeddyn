@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from embeddyn.local import codeheat
+from embeddyn.local import codeheat, coderuntime
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples/mechatronics"
@@ -72,12 +72,14 @@ def test_lengths_of_instructions():
     thumb, riscv = codeheat.instruction_length("arm-m"), codeheat.instruction_length("riscv")
     assert [thumb(bytes.fromhex(x), 0) for x in ("00bf", "00f0", "ffe7", "4ff0")] == [2, 4, 2, 4]
     assert [riscv(bytes.fromhex(x), 0) for x in ("0100", "13000000")] == [2, 4]
-    assert codeheat.instruction_length("xtensa") is None
+    xtensa = codeheat.instruction_length("xtensa")
+    assert [xtensa(bytes.fromhex(x), 0) for x in ("364100", "1df0", "3df0", "e50100")] == [3, 2, 2, 3]   # entry, retw.n, nop.n, call8
+    assert codeheat.instruction_length("msp430") is None
 
 
 @needs_firmware
 def test_unknown_instruction_lengths_keep_the_sum():
-    code = codeheat.CodeMap([ELF], "xtensa")
+    code = codeheat.CodeMap([ELF], "msp430")
     main = code.functions[index(code, "main")]
     made = codeheat.picture(core(code, [[main["address"], 7, 3]]), code)
     assert not made["exact"] and made["heat"][0][1] == 21
@@ -95,6 +97,7 @@ def test_meter_without_renode_does_not_wait():
     meter = codeheat.Meter()
     assert meter.read() is None and meter.ask("flush") is False
     assert "CodeHeatStart" in meter.commands()
+    assert ' "/work/app.bin"' in codeheat.Meter(image="/work/app.bin").commands()
 
 
 @pytest.mark.skipif(not os.environ.get("RENODE_BIN"), reason="RENODE_BIN needed")
@@ -113,3 +116,23 @@ def test_renode_counts_every_instruction():
     names = [f["name"] for f in codeheat.code_map(one["files"], one["architecture"]).functions]
     assert [names[i] for i, _ in made["interrupts"]] == ["TIM2_IRQHandler"]
     assert json.dumps(made)
+
+
+@pytest.mark.skipif(not os.environ.get("RENODE_BIN"), reason="RENODE_BIN needed")
+@pytest.mark.skipif(not (EXAMPLES / "firmware/tbeam-menu-zephyr.elf").exists(), reason="tbeam-menu-zephyr has not been built here")
+def test_an_image_in_a_serial_flash_has_names_tasks_and_times():
+    """The ESP32 starts from a flash that Renode does not count as loaded, and its second core never runs."""
+    image = EXAMPLES / "firmware/tbeam-menu-zephyr.bin"
+    meter = codeheat.Meter(image=image.as_posix())
+    script = (f'$bin=@{image}; include @{EXAMPLES}/boards/tbeam_touch/tbeam_touch.resc; emulation SetGlobalAdvanceImmediately true; {meter.commands()}; '
+              'emulation RunFor "0.4"; emulation CodeHeatStop; quit')
+    done = subprocess.run([os.environ["RENODE_BIN"], "--disable-gui", "--console", "--plain", "-e", script], stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, timeout=120)
+    data, times = meter.read(), meter.read(".time")
+    assert data and times, done.stdout[-2000:]
+    core = data["cores"][0]
+    code = codeheat.code_map(core["files"], core["architecture"])
+    made = codeheat.picture(core, code)
+    assert made["exact"] and "lv_obj_create" in {code.functions[i]["name"] for i, *_ in made["heat"] if i < len(code.functions)}
+    assert {"idle", "sysworkq"} <= set(coderuntime.task_names(core, code).values())
+    assert coderuntime.timeline(core, times["cores"][0], code)["moments"] and len(times["cores"]) == 2

@@ -37,7 +37,7 @@ export function tip(text, e) {
 }
 
 /** series: {x, y, color, name, right, dash, faint}; limits: {from, to, value, op, right}; right: a second axis. */
-export function plot(canvas, { series, limits = [], xunit = 'Hz', ylabel = 'dB', y2label = '', log = false, ylo, yhi, marker, onpick, xname }) {
+export function plot(canvas, { series, limits = [], xunit = 'Hz', ylabel = 'dB', y2label = '', log = false, ylo, yhi, marker, onpick, xname, ytext }) {
   const s = surface(canvas);
   if (!s) return;
   const { g, w, h } = s, right = series.some((c) => c.right);
@@ -60,7 +60,7 @@ export function plot(canvas, { series, limits = [], xunit = 'Hz', ylabel = 'dB',
   const py = (v, side) => { const r = side ? Y2 : Y; return a.y + (1 - (v - r[0]) / (r[1] - r[0])) * a.h; };
   g.lineWidth = 1; g.strokeStyle = css('--line');
   g.textBaseline = 'middle'; g.textAlign = 'right';
-  for (const v of ticks(...Y, Math.floor(a.h / 34))) { const y = Math.round(py(v)) + .5; g.beginPath(); g.moveTo(a.x, y); g.lineTo(a.x + a.w, y); g.stroke(); g.fillText(Number(v.toPrecision(6)), a.x - 4, y); }
+  for (const v of ticks(...Y, Math.floor(a.h / 34))) { const y = Math.round(py(v)) + .5; g.beginPath(); g.moveTo(a.x, y); g.lineTo(a.x + a.w, y); g.stroke(); g.fillText(ytext ? ytext(v) : Number(v.toPrecision(6)), a.x - 4, y); }
   if (right) { g.textAlign = 'left'; for (const v of ticks(...Y2, Math.floor(a.h / 34))) g.fillText(Number(v.toPrecision(5)), a.x + a.w + 4, py(v, true)); }
   g.textAlign = 'center'; g.textBaseline = 'top';
   const xt = log ? Array.from({ length: 16 }, (_, i) => 10 ** i).flatMap((d) => [d, 2 * d, 5 * d]).filter((v) => v >= X[0] && v <= X[1]) : ticks(...X, Math.floor(a.w / 78));
@@ -90,7 +90,7 @@ export function plot(canvas, { series, limits = [], xunit = 'Hz', ylabel = 'dB',
   canvas.onpointermove = (e) => {
     const v = at(e);
     if (v == null) return tip('');
-    const lines = series.filter((c) => c.name && !c.faint).map((c) => { let k = 0; for (let i = 1; i < c.x.length; i++) if (Math.abs(c.x[i] - v) < Math.abs(c.x[k] - v)) k = i; return `${c.name.padEnd(9)} ${num(c.y[k], 3)}`; });
+    const lines = series.filter((c) => c.name && !c.faint).map((c) => { let k = 0; for (let i = 1; i < c.x.length; i++) if (Math.abs(c.x[i] - v) < Math.abs(c.x[k] - v)) k = i; return `${c.name.padEnd(9)} ${ytext ? ytext(c.y[k]) : num(c.y[k], 3)}`; });
     tip([xunit === 'Hz' ? eng(v, 'Hz', 5) : `${num(v)} ${xunit}`, ...lines].join('\n'), e);
   };
   canvas.onpointerleave = () => tip('');

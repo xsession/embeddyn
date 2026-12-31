@@ -2,7 +2,7 @@
 
 <!-- Fetched by tools/docs/fetch_service_docs.py from externals/pyontrust/docs/modules/sdr-hackrf.md. Do not edit here. -->
 !!! info "This page belongs to Test bench (pyontrust)"
-    It is the tool's own documentation, shown here as it is in its repository: [`docs/modules/sdr-hackrf.md`](https://github.com/xsession/pyontrust/blob/1776a0ac4827fdb2c27314651eef9e0fcd4a66c5/docs/modules/sdr-hackrf.md). To change it, change it there.
+    It is the tool's own documentation, shown here as it is in its repository: [`docs/modules/sdr-hackrf.md`](https://github.com/xsession/pyontrust/blob/245357b00c7de4f1e2c86cbfe062522ab19d521a/docs/modules/sdr-hackrf.md). To change it, change it there.
 
 
 pyontrust receives with a **HackRF One** and processes the samples itself. GNU Radio, gr-osmosdr and SoapySDR are

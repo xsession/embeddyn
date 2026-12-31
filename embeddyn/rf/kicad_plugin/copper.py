@@ -61,6 +61,32 @@ def stackup(board: Any) -> list[dict[str, Any]]:
     return out[first:last + 1]
 
 
+def whole(board: Any) -> dict[str, Any]:
+    """The whole board: all its copper, its outline and its net classes."""
+    from kipy.board_types import BoardLayer
+    items = [*board.get_tracks(), *board.get_vias(), *board.get_zones(), *board.get_pads()]
+    out = read(board, items)
+    layer = names()
+    for via, row in zip((i for i in items if type(i).__name__ == "Via"), out["vias"]):
+        try:                                                                                     # blind and buried ones; a through via has the outer layers
+            row["top"], row["bottom"] = layer[via.padstack.drill.start_layer], layer[via.padstack.drill.end_layer]
+        except (AttributeError, KeyError):
+            pass
+    out["edges"] = []
+    for shape in board.get_shapes():
+        if getattr(shape, "layer", None) != getattr(BoardLayer, "BL_Edge_Cuts", None) or not hasattr(shape, "start"):
+            continue
+        a, b = xy(shape.start), xy(shape.end)
+        kind = type(shape).__name__
+        out["edges"].append(arc(a, xy(shape.mid), b) if hasattr(shape, "mid") else [a, [b[0], a[1]], b, [a[0], b[1]], a] if "Rectangle" in kind else [a, b])
+    try:                                                                                          # KiCad 9.0.1 and later
+        nets = list(board.get_nets())
+        out["net_class"] = {n: c.name for n, c in board.get_netclass_for_nets(nets).items() if c.name != "Default"}
+    except Exception:                                                                             # noqa: BLE001 - the classes are a help, not a need
+        out["net_class"] = {}
+    return out
+
+
 def read(board: Any, items: list[Any]) -> dict[str, Any]:
     """The selected tracks, vias, pads, copper areas and parts."""
     from kipy.board_types import ArcTrack, BoardPolygon, FootprintInstance, Pad, Track, Via, Zone
@@ -100,5 +126,6 @@ def read(board: Any, items: list[Any]) -> dict[str, Any]:
                 continue
             f = texts.get(ids.get(p.id.value, ""))
             out["pads"].append({**_area(shape, net(p), name), "number": p.number, "alone": p.id.value in single, "ref": f.reference_field.text.value if f else "",
-                                "value": f.value_field.text.value if f else ""})
+                                "value": f.value_field.text.value if f else "",
+                                "footprint": str(getattr(getattr(f.definition, "id", None), "name", "") or "") if f else ""})
     return out

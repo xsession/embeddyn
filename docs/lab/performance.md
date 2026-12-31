@@ -52,7 +52,7 @@ session**. It counts from that moment on.
 A main loop is found by itself: the loop that still goes round, or `loop()` of an Arduino sketch.
 
 Tasks are told apart for FreeRTOS, ThreadX, Zephyr and µC/OS by the variable that points to the current task. Their names
-come from the debug information. Only FreeRTOS has been tried.
+come from the debug information. FreeRTOS and Zephyr have been tried.
 
 ## A real chip
 
@@ -129,9 +129,10 @@ On a real chip:
 
 - Only cores that Renode translates can be counted (Arm, RISC-V, Xtensa and others). A core with its own simulator, such
   as the MSP430X, is named as not countable.
-- Lines and the part that ran need the lengths of the instructions, which the Lab knows for Cortex-M, RISC-V, AVR and
+- Lines and the part that ran need the lengths of the instructions, which the Lab knows for Cortex-M, RISC-V, AVR, Xtensa and
   instruction sets with a fixed length of 4 bytes. On others a block of code counts for its first line.
-- For a `.hex` or `.bin` file the names come from an `.elf`, `.out` or `.axf` file of the same name beside it.
+- For a `.hex` or `.bin` file the names come from an `.elf`, `.out` or `.axf` file of the same name beside it. That
+  includes an image for the serial flash of an ESP32.
 - Runs with **mock hardware** execute no firmware, so there is nothing to measure.
 - The timeline keeps the latest 30,000 changes between tasks, interrupts and sleep, and the latest 60,000 calls and
   returns. In firmware that never sleeps those are the last tenths of a second.

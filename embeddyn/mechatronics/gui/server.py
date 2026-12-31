@@ -680,6 +680,9 @@ def make_handler(state: LabState):
                 if url.path == "/api/rfkicad":
                     from ...rf import kicad
                     return self._json(kicad.status())
+                if url.path == "/api/rfboard":
+                    from ...rf.board import service
+                    return self._json(service.status())
                 if url.path == "/api/rfkicad/layout":
                     from ...rf import kicad
                     return self._json(kicad.layout())
@@ -1560,6 +1563,10 @@ def make_handler(state: LabState):
             model = kicad.board_model(body)
             made = self._mechanical_do(lambda: rffield.build(self._mechanical(), model, kicad.free_name(kicad.study_name(body), mechanical.data_dir()), "Copper from KiCad"))
             return {**made, "ports": len(model["ports"])}
+
+        def _post_rfboard_act(self, body: dict[str, Any]) -> dict[str, Any]:       # a whole KiCad board (rf/board)
+            from ...rf.board import service
+            return service.plain(service.act(str(body.get("what") or ""), body))
 
         def _post_rffield_emission(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import rffield

@@ -23,6 +23,7 @@ bench says what does.
 | FlowLab | builds a test from blocks and wires |
 | CAN Bus | capture, send, decode, replay |
 | Oscilloscope | oscilloscope, spectrum and generator of an Analog Discovery |
+| USB, USB-C power | [USB traffic in words, and what a USB-C charger and a device agree on](../services/pyontrust/modules-usb.md) |
 | SDR | live spectrum, sweeps, recordings and FM / AM reception with a HackRF One; the same as blocks in FlowLab |
 | Thermal, Microscopy, 3D Scan, Spectroscopy | camera measurements (need OpenCV) |
 | Test results | every run with its verdict, trace, report and files |
