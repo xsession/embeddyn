@@ -3,6 +3,7 @@
 A design is ``<name>.cryo.yaml`` in ``$EMBEDDYN_CRYO_DIR``, else ``~/.local/share/embeddyn/cryo``."""
 from __future__ import annotations
 
+import base64
 import os
 import re
 from pathlib import Path
@@ -10,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from ..cryo import build, coolers, lines, magnet, materials, ready, study, thermal
+from ..cryo import build, coolers, drawings, lines, magnet, materials, ready, study, thermal
 
 
 def folder() -> Path:
@@ -67,4 +68,9 @@ def do(body: dict[str, Any]) -> dict[str, Any]:
         return study.study(body.get("design"), bool(body.get("deep")))
     if what == "csv":
         return {"text": build.as_csv(study.study(body.get("design"), False)["parts"])}
+    if what == "drawings":
+        why = drawings.can(body.get("design") or {})
+        return {"none": why} if why else drawings.sheets(body["design"])
+    if what == "drawings_zip":
+        return {"zip": base64.b64encode(drawings.pack(body.get("design") or {})).decode()}
     raise ValueError(f"unknown: {what!r}")

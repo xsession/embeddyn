@@ -24,7 +24,7 @@ const watts = (w) => { const a = Math.abs(w); return !Number.isFinite(w) ? '—'
 const lasts = (t) => (t < 120 ? `${digits(t)} s` : t < 7200 ? `${digits(t / 60)} min` : t < 172800 ? `${digits(t / 3600)} h` : `${digits(t / 86400)} days`);
 
 const KINDS = { radiation: ['Radiation', 'works'], support: ['Supports and necks', 'served'], wires: ['Wires', 'waits'], signal: ['Signals', 'broken'], gas: ['Gas in the vacuum', 'blocked'], own: ['Of its own', 'closed'] };
-const TABS = { heat: 'Heat loads', magnet: 'Magnet', lines: 'Signal lines', cool: 'Cool-down', what: 'What if', parts: 'Material list', checks: 'Checks', steps: 'How to build it', stuff: 'Materials' };
+const TABS = { heat: 'Heat loads', magnet: 'Magnet', lines: 'Signal lines', cool: 'Cool-down', what: 'What if', parts: 'Material list', checks: 'Checks', steps: 'How to build it', draw: 'Drawings', stuff: 'Materials' };
 
 let known = null, doc = null, name = '', dirty = false, pick = ['general', 0], found = null, wrong = '', tab = 'heat', past = [], ahead = [], turn = 0;
 
@@ -232,9 +232,23 @@ const ANSWERS = {
     return [h('div', { class: 'hl-stats' }, stat(`${digits(found.kg)} kg`, 'weight'), stat(`${Math.round(found.price).toLocaleString('en')} €`, 'about, without work')), table(['part', 'material and size', 'amount', 'kg', 'about €'], groups.flatMap((g) => [h('tr', { class: 'cr-group' }, h('td', { colspan: 5 }, g)), ...found.parts.filter((p) => p.group === g).map((p) => h('tr', { title: p.why }, h('td', {}, p.what), h('td', {}, [p.material, p.size].filter(Boolean).join(', ')), h('td', { class: 'num' }, `${digits(p.amount)} ${p.unit}`), h('td', { class: 'num' }, p.kg ? digits(p.kg) : ''), h('td', { class: 'num' }, p.price ? Math.round(p.price).toLocaleString('en') : '')))]), 'cr-list'), h('p', { class: 'hl-note' }, 'Prices are only for orientation: what such things usually cost, not offers. Hold the mouse over a row to see what the part is for.')]; },
   checks: () => [said(found.checks), h('p', { class: 'hl-note' }, 'Textbook formulas, to see whether a size is about right. Vessels under pressure and magnets near people are calculated and accepted by those who are allowed to (EN 13458, EN 13445, ASME VIII).')],
   steps: () => [h('ol', { class: 'cr-steps' }, found.steps.map((q) => h('li', {}, h('h3', {}, q.title), h('ul', {}, q.do.map((t) => h('li', {}, t))), h('p', {}, h('b', {}, 'Go on when: '), q.test)))) ],
+  draw: () => { const now = JSON.stringify(doc);
+    if (drawn.of !== now) { drawn = { of: now }; ask({ do: 'drawings', design: doc }).then((d) => { if (drawn.of === now) { drawn.is = d; if (tab === 'draw') answer(); } }, (e) => { if (drawn.of === now) { drawn.is = { none: e.message }; if (tab === 'draw') answer(); } }); }
+    const d = drawn.is; if (!d) return [waiting()];
+    if (d.none) return [h('p', { class: 'hl-note' }, d.none), Object.keys(doc.drawing || {}).length ? h('button', { type: 'button', onclick: () => edit(() => { delete doc.drawing; }) }, 'Back to the usual sizes') : ''];
+    return [d.problems.length ? said(d.problems.map((text) => ({ level: 'bad', what: 'Does not fit', text }))) : '',
+      h('p', { class: 'hl-note' }, `${d.sheets.length} sheets A3, and ${d.flat.length} flat parts 1:1 as DXF for the laser, the water jet or the mill. Click a sheet to see it large.`), h('div', {}, h('button', { type: 'button', class: 'primary', onclick: trying(zipped) }, 'Save all of them (ZIP)')),
+      h('details', { class: 'cr-assumed', open: assumedOpen, ontoggle: (e) => { assumedOpen = e.target.open; } }, h('summary', {}, 'Sizes that the design does not say'), h('p', { class: 'hl-note' }, 'Those of the cooler are placeholders: take them from the drawing that comes with yours. All in mm.'),
+        h('div', { class: 'cr-sizes' }, d.assumed.map((a) => h('label', {}, h('span', {}, a.text), small(a.value, (v) => { doc.drawing = { ...doc.drawing, [a.key]: v }; }, a.text, { min: 1, 'data-f': `draw-${a.key}` }))))),
+      h('div', { class: 'cr-sheets' }, d.sheets.map((q) => h('button', { type: 'button', class: large === q.key ? 'large' : '', 'aria-label': `${q.title}: ${large === q.key ? 'smaller' : 'larger'}`, onclick: () => { large = large === q.key ? '' : q.key; answer(); } }, h('img', { alt: q.title, src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(q.svg)}` }))))]; },
   stuff: () => [table(['material', '4 K', '20 K', '77 K', '300 K', '300 to 77 K', '77 to 4 K', 'shrinks', 'heat to 4 K', '€/kg', 'from'], known.materials.map((m) => h('tr', { title: `${m.use} Mind: ${m.avoid}` }, h('td', {}, h('b', {}, m.title), h('br'), h('small', {}, m.use)), ...['4', '20', '77', '300'].map((t) => h('td', { class: 'num' }, digits(m.k[t]))), h('td', { class: 'num' }, digits(m.warm)), h('td', { class: 'num' }, digits(m.cold)), h('td', { class: 'num' }, `${digits(m.shrink)} mm/m`), h('td', { class: 'num' }, `${digits(m.heat)} kJ/kg`), h('td', { class: 'num' }, digits(m.price)), h('td', {}, m.source))), 'cr-wide'),
     h('p', { class: 'hl-note' }, 'Conductivity at four temperatures in W/(m·K), and summed up between two temperatures in kW/m: that number times section by length is the heat through a support. Handbook values differ by 20 % from lot to lot.')],
 };
+let drawn = {}, large = '', assumedOpen = false;
+async function zipped() {
+  const { zip } = await ask({ do: 'drawings_zip', design: doc }), url = URL.createObjectURL(new Blob([Uint8Array.from(atob(zip), (c) => c.charCodeAt(0))], { type: 'application/zip' }));
+  h('a', { href: url, download: `${(name || doc.name || 'cryostat').replace(/[^\w.-]+/g, '-')}-drawings.zip` }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 function answer() {
   const box = $('cr-answer'), at = box.scrollTop;
   $('cr-tabs').replaceChildren(...Object.entries(TABS).map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; box.scrollTop = 0; answer(); } }, t)));

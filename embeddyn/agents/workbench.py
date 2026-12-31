@@ -1058,11 +1058,12 @@ class Workbench:
         return {"estimate": study.lines(study.study(halls.read(path), path.parent))}
 
     @tool("Cryostats: MRI magnets, dilution refrigerators for quantum computers, 4 K cryostats, dewars. Nothing given: the ready and the saved ones. `name`: its temperatures, heat loads, magnet, cool-down, "
-          "checks; `design` (a document as `name` with `document` shows it) works out one that is given. `steps`: how to build it. `parts`: its material list. `save` keeps a given design under this name.",
-          {"name": _s("a ready design such as mri, dilution or dry, a saved one, or a .cryo.yaml file"), "design": {"type": "object"}, "document": {"type": "boolean"}, "steps": {"type": "boolean"}, "parts": {"type": "boolean"}, "save": _s("a name to save `design` under")})
-    def cryo(self, name: str = "", design: dict[str, Any] | None = None, document: bool = False, steps: bool = False, parts: bool = False, save: str = "") -> dict[str, Any]:
+          "checks; `design` (a document as `name` with `document` shows it) works out one that is given. `steps`: how to build it. `parts`: its material list. `drawings`: writes workshop drawings (SVG) and flat parts (DXF) of a closed 4 K cryostat into this folder and says what does not fit. `save` keeps a given design under this name.",
+          {"name": _s("a ready design such as mri, dilution or dry, a saved one, or a .cryo.yaml file"), "design": {"type": "object"}, "document": {"type": "boolean"}, "steps": {"type": "boolean"}, "parts": {"type": "boolean"}, "drawings": _s("a folder for its drawings"), "save": _s("a name to save `design` under")})
+    def cryo(self, name: str = "", design: dict[str, Any] | None = None, document: bool = False, steps: bool = False, parts: bool = False, drawings: str = "", save: str = "") -> dict[str, Any]:
         from pathlib import Path
 
+        from ..mechatronics.cryo import drawings as sheets
         from ..mechatronics.cryo import ready, study
         from ..mechatronics.gui import cryo as lab
         if not name and not design:
@@ -1076,6 +1077,12 @@ class Workbench:
             out["steps"] = found["steps"]
         if parts:
             out["parts"] = [{k: p[k] for k in ("what", "material", "size", "amount", "unit", "price")} for p in found["parts"]]
+        if drawings:
+            files, folder = sheets.files(doc), Path(drawings)
+            folder.mkdir(parents=True, exist_ok=True)
+            for file, text in files.items():
+                (folder / file).write_text(text, encoding="utf-8", newline="")
+            out["drawings"] = {"folder": str(folder), "files": list(files), "does_not_fit": sheets.geometry(doc)["problems"]}
         if save:
             out["saved"] = lab.do({"do": "save", "name": save, "design": doc})
         return out

@@ -60,10 +60,10 @@ def _warmed(t: float, watts: float, mass: float, material: str, dt: float, low: 
 
 
 class Cryocooler(_Slow):
-    """A cooler of two stages with the shield and the plate it cools. Without a vacuum it only cools the room."""
-    inputs = ("on", "water", "pressure", "heat1", "heat2")
+    """A cooler of two stages with the shield and the plate it cools. Without a vacuum it only cools the room. ``heater``: W that warm both stages up again."""
+    inputs = ("on", "water", "pressure", "heat1", "heat2", "heater")
     outputs = ("first", "second", "power", "lift1", "lift2", "running", "fault")
-    units = {"on": "1", "water": "degC", "pressure": "mbar", "heat1": "W", "heat2": "W", "first": "K", "second": "K", "power": "kW", "lift1": "W", "lift2": "W", "running": "1", "fault": "1"}
+    units = {"on": "1", "water": "degC", "pressure": "mbar", "heat1": "W", "heat2": "W", "heater": "W", "first": "K", "second": "K", "power": "kW", "lift1": "W", "lift2": "W", "running": "1", "fault": "1"}
 
     def __init__(self, model: str = "pt15", health: float = 1.0, mass1: float = 15.0, mass2: float = 10.0, area1: float = 1.5, area2: float = 1.0, layers: int = 30, start: float = 293.0, hurry: float = 600.0) -> None:
         """``mass1`` kg of aluminium at the first stage, ``mass2`` kg of copper at the second; ``area1``, ``area2`` m2 that the radiation finds; ``health``: 1 new, 0.7 worn."""
@@ -79,7 +79,8 @@ class Cryocooler(_Slow):
         p = max(u.get("pressure", 1e-7), 1e-9)
         outer = thermal.radiation(293.0, self.t[0], self.area[0], self.layers, "clean") + thermal.gas(293.0, self.t[0], self.area[0], p, self.layers)
         inner = thermal.radiation(self.t[0], self.t[1], self.area[1], self.layers // 3, "clean") + thermal.gas(self.t[0], self.t[1], self.area[1], p, self.layers // 3)
-        return outer - inner + u.get("heat1", 0.0), inner + u.get("heat2", 0.0)
+        warm = max(0.0, u.get("heater", 0.0))            # the heaters for warming up, 60 % of them at the first stage
+        return outer - inner + u.get("heat1", 0.0) + 0.6 * warm, inner + u.get("heat2", 0.0) + 0.4 * warm
 
     def pace(self, u: U) -> float:
         return max(0.5, min(120.0, *(0.05 * t * m * materials.capacity(k, t) / 60.0 for t, m, k in zip(self.t, self.mass, ("al6061", "cu")))))

@@ -1,0 +1,8 @@
+# The controller of the 4 K cryostat: an STM32L476 at 16 MHz with what firmware/cryo-controller uses.
+mach create "cryo"
+machine LoadPlatformDescription $ORIGIN/cryo-controller.repl
+$bin?=$ORIGIN/../firmware/cryo-controller.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+$quantum?="0.001"
+emulation SetGlobalQuantum $quantum

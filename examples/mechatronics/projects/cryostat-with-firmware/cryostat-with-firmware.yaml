@@ -1,0 +1,670 @@
+name: 4 K cryostat with its firmware
+step_seconds: 0.02
+duration_seconds: 100000.0
+instances:
+  vacuum:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:VacuumChamber
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        volume: 50.0
+        area: 1.5
+        hurry: 300.0
+      inputs:
+        pump: controller.pumps
+        leak: leak.value
+        coldest: cooler.second
+      outputs:
+        pressure: vacuum.pressure
+        turbo: vacuum.turbo
+        gauge: vacuum.gauge
+        ready: vacuum.ready
+  cooler:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:Cryocooler
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        model: pt10
+        mass1: 4.5
+        mass2: 3.5
+        area1: 0.5
+        area2: 0.15
+        hurry: 300.0
+      inputs:
+        'on': controller.compressor
+        water: water.value
+        pressure: vacuum.pressure
+        heat1: posts.heat
+        heat2: sample.heat
+        heater: controller.warming
+      outputs:
+        first: cooler.first
+        second: cooler.second
+        power: cooler.power
+        lift1: cooler.lift1
+        lift2: cooler.lift2
+        running: cooler.running
+        fault: cooler.fault
+  posts:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:HeatLink
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        material: g10
+        area: 60.0
+        length: 60.0
+        count: 3
+      inputs:
+        cold: cooler.first
+      outputs:
+        heat: posts.heat
+  sample:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:ColdPlate
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        material: cu
+        mass: 0.2
+        strap: cu
+        area: 4.0
+        length: 100.0
+        hurry: 300.0
+      inputs:
+        cold: cooler.second
+        heater: controller.heater
+      outputs:
+        temperature: sample.temperature
+        heat: sample.heat
+  shield_diode:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:CryoSensor
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        kind: diode
+        current: 10.0
+        gain: 1.9
+        noise: 0.0005
+      inputs:
+        temperature: cooler.first
+      outputs:
+        signal: shield_diode.signal
+        volts: shield_diode.volts
+        reading: shield_diode.reading
+        own_heat: shield_diode.own_heat
+  plate_diode:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:CryoSensor
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        kind: diode
+        current: 10.0
+        gain: 1.9
+        noise: 0.0005
+      inputs:
+        temperature: cooler.second
+      outputs:
+        signal: plate_diode.signal
+        volts: plate_diode.volts
+        reading: plate_diode.reading
+        own_heat: plate_diode.own_heat
+  sample_diode:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:CryoSensor
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        kind: diode
+        current: 10.0
+        gain: 1.9
+        noise: 0.0005
+      inputs:
+        temperature: sample.temperature
+      outputs:
+        signal: sample_diode.signal
+        volts: sample_diode.volts
+        reading: sample_diode.reading
+        own_heat: sample_diode.own_heat
+  controller:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: cryo
+      port: auto
+      script: renode/cryo-controller.resc
+      firmware: firmware/cryo-controller.elf
+      variables:
+        quantum: 0.001
+      inline_bindings:
+      - signal: controller.shield_diode
+        property: adc
+        direction: input
+        object: sysbus.adc1
+        channel: 1
+        scale: 1000000.0
+        min: 0
+        max: 3300000
+        label: PC0 diode of the shield
+        unit: V
+      - signal: controller.plate_diode
+        property: adc
+        direction: input
+        object: sysbus.adc1
+        channel: 2
+        scale: 1000000.0
+        min: 0
+        max: 3300000
+        label: PC1 diode of the plate
+        unit: V
+      - signal: controller.sample_diode
+        property: adc
+        direction: input
+        object: sysbus.adc1
+        channel: 3
+        scale: 1000000.0
+        min: 0
+        max: 3300000
+        label: PC2 diode of the sample
+        unit: V
+      - signal: controller.gauge
+        property: adc
+        direction: input
+        object: sysbus.adc1
+        channel: 4
+        scale: 300000.0
+        min: 0
+        max: 3300000
+        label: PC3 vacuum gauge, 0.3 of its volts
+        unit: V
+      - signal: controller.switch
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortB
+        pin: 4
+        label: PB4 cold / warm
+      - signal: controller.compressor_fault
+        property: gpio
+        direction: input
+        object: sysbus.gpioPortB
+        pin: 5
+        label: PB5 compressor fault
+      - signal: controller.target
+        property: sysbus
+        direction: input
+        object: sysbus
+        address: 536870916
+        float32: true
+        label: target (cry_cal+4)
+        unit: K
+      - signal: controller.pumps
+        property: gpio_state
+        direction: output
+        object: sysbus.gpioPortB
+        pin: 0
+        label: PB0 pumps
+      - signal: controller.compressor
+        property: gpio_state
+        direction: output
+        object: sysbus.gpioPortB
+        pin: 1
+        label: PB1 compressor
+      - signal: controller.alarm
+        property: gpio_state
+        direction: output
+        object: sysbus.gpioPortB
+        pin: 2
+        label: PB2 alarm
+      - signal: controller.heater
+        property: register_ratio
+        direction: output
+        object: sysbus
+        address: 1073741876
+        denominator_address: 1073741868
+        denominator_offset: 1
+        scale: 10.0
+        label: PA0 heater of the sample, 10 W
+        unit: W
+      - signal: controller.warming
+        property: register_ratio
+        direction: output
+        object: sysbus
+        address: 1073741880
+        denominator_address: 1073741868
+        denominator_offset: 1
+        scale: 200.0
+        label: PA1 heaters for warming up, 200 W
+        unit: W
+      - signal: controller.state
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536870996
+        width: 4
+        label: state (cry_tm+4)
+      - signal: controller.fault_code
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871000
+        width: 4
+        label: fault (cry_tm+8)
+      - signal: controller.sample_read
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871012
+        float32: true
+        label: sample (cry_tm+20)
+        unit: K
+      - signal: controller.setpoint
+        property: sysbus
+        direction: output
+        object: sysbus
+        address: 536871020
+        float32: true
+        label: setpoint (cry_tm+28)
+        unit: K
+      uarts:
+      - name: console
+        peripheral: sysbus.usart2
+        signal: controller.console
+signals:
+  vacuum.pressure:
+    domain: thermal
+    unit: mbar
+    initial: 1013.0
+  vacuum.turbo:
+    domain: thermal
+    unit: '%'
+    initial: 0.0
+  vacuum.gauge:
+    domain: thermal
+    unit: V
+    initial: 8.0
+  vacuum.ready:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  cooler.first:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  cooler.second:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  cooler.power:
+    domain: thermal
+    unit: kW
+    initial: 0.0
+  cooler.lift1:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  cooler.lift2:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  cooler.running:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  cooler.fault:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  posts.heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  sample.temperature:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  sample.heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  shield_diode.signal:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  shield_diode.volts:
+    domain: thermal
+    unit: V
+    initial: 0.0
+  shield_diode.reading:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  shield_diode.own_heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  plate_diode.signal:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  plate_diode.volts:
+    domain: thermal
+    unit: V
+    initial: 0.0
+  plate_diode.reading:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  plate_diode.own_heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  sample_diode.signal:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  sample_diode.volts:
+    domain: thermal
+    unit: V
+    initial: 0.0
+  sample_diode.reading:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  sample_diode.own_heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  controller.shield_diode:
+    domain: firmware
+    unit: V
+    initial: 1.0
+  controller.plate_diode:
+    domain: firmware
+    unit: V
+    initial: 1.0
+  controller.sample_diode:
+    domain: firmware
+    unit: V
+    initial: 1.0
+  controller.gauge:
+    domain: firmware
+    unit: V
+    initial: 8.0
+  controller.switch:
+    domain: firmware
+    unit: ''
+    initial: 1.0
+  controller.compressor_fault:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.target:
+    domain: firmware
+    unit: K
+    initial: 10.0
+  controller.pumps:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.compressor:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.alarm:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.heater:
+    domain: firmware
+    unit: W
+    initial: 0.0
+  controller.warming:
+    domain: firmware
+    unit: W
+    initial: 0.0
+  controller.state:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.fault_code:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  controller.sample_read:
+    domain: firmware
+    unit: K
+    initial: 0.0
+  controller.setpoint:
+    domain: firmware
+    unit: K
+    initial: 0.0
+  switch.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  target.value:
+    domain: environment
+    unit: K
+    initial: 10.0
+  leak.value:
+    domain: environment
+    unit: mbar*l/s
+    initial: 0.0
+  water.value:
+    domain: environment
+    unit: degC
+    initial: 20.0
+couplings:
+- source: shield_diode.volts
+  target: controller.shield_diode
+- source: plate_diode.volts
+  target: controller.plate_diode
+- source: sample_diode.volts
+  target: controller.sample_diode
+- source: vacuum.gauge
+  target: controller.gauge
+- source: switch.value
+  target: controller.switch
+- source: cooler.fault
+  target: controller.compressor_fault
+- source: target.value
+  target: controller.target
+metadata:
+  description: 'A 4 K cryostat run by real firmware on an STM32L476: it pumps, starts the cooler when the vacuum is good,
+    holds the sample at the target, and warms everything up when the switch goes to 0. A second is five minutes. Open the
+    leak or let the cooling water get warm and see what the firmware does; it says so in the log.'
+  gui:
+    layout:
+      switch:
+      - 0.0
+      - 0.0
+      target:
+      - 0.0
+      - 130.0
+      leak:
+      - 0.0
+      - 260.0
+      water:
+      - 0.0
+      - 390.0
+      temperatures:
+      - 1500.0
+      - 0.0
+      course:
+      - 1500.0
+      - 360.0
+      log:
+      - 1500.0
+      - 720.0
+      posts:
+      - 330.0
+      - 640.0
+      controller:
+      - 330.0
+      - 0.0
+      vacuum:
+      - 760.0
+      - 0.0
+      cooler:
+      - 760.0
+      - 240.0
+      sample:
+      - 760.0
+      - 560.0
+      shield_diode:
+      - 1130.0
+      - 0.0
+      plate_diode:
+      - 1130.0
+      - 200.0
+      sample_diode:
+      - 1130.0
+      - 400.0
+    nodes:
+    - id: switch
+      kind: source
+      part: slider
+      label: 'switch: 1 cold, 0 warm'
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: switch.value
+    - id: target
+      kind: source
+      part: slider
+      label: target of the sample
+      icon: slider
+      settings:
+        minimum: 4.0
+        maximum: 60.0
+        value: 10.0
+        unit: K
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: K
+      channels:
+        value: target.value
+    - id: leak
+      kind: source
+      part: slider
+      label: leak
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 50.0
+        value: 0.0
+        unit: mbar*l/s
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: mbar*l/s
+      channels:
+        value: leak.value
+    - id: water
+      kind: source
+      part: slider
+      label: cooling water
+      icon: slider
+      settings:
+        minimum: 10.0
+        maximum: 45.0
+        value: 20.0
+        unit: degC
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: degC
+      channels:
+        value: water.value
+    - id: temperatures
+      kind: instrument
+      part: oscilloscope
+      label: temperatures
+      icon: scope
+      settings:
+        timebase: 60.0
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: cooler.first
+        B: cooler.second
+        C: sample.temperature
+        D: controller.heater
+    - id: course
+      kind: instrument
+      part: oscilloscope
+      label: course
+      icon: scope
+      settings:
+        timebase: 60.0
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: controller.state
+        B: vacuum.gauge
+        C: controller.warming
+        D: cooler.power
+    - id: log
+      kind: instrument
+      part: serial_monitor
+      label: log
+      icon: terminal
+      settings:
+        line_end: CRLF
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: controller.console

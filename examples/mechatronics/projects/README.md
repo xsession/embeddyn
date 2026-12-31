@@ -45,6 +45,7 @@ Work them with their sliders. The **Forces** button in the 3-D view shows what e
 | `robot-arm-with-firmware` | Three joints; shoulder and elbow each have their own controller | 2 x STM32L476 |
 | `joint-with-firmware` | One such joint turns an arm to the angle of a slider | STM32L476 |
 | `joint-as-a-model` | The same with the controller as a formula: much faster | none |
+| `cryostat-with-firmware` | A 4 K cryostat pumps itself, cools down, holds a sample at 10 K and warms up again; open a leak or let its cooling water get warm. [More](cryostat-with-firmware/README.md) | STM32L476 |
 | [`../laptop-cooling`](../laptop-cooling) | Two blowers, heat pipes and fins of a 15-inch gaming laptop under a changing load; the firmware keeps the processors cool with as little noise as it can | STM32L476 |
 | `boards-on-a-serial-line` | Two boards send each other bytes; see the two serial monitors | 2 x STM32F405 |
 | `touch-menu` | A menu on the OLED of a LilyGO T-Beam, worked with four pads of an MPR121 touch chip. Tick **real-time ×** first; the four push buttons are the pads. [Source and lecture](../firmware/tbeam-menu-zephyr/README.md) | Zephyr and LVGL, ESP32 |

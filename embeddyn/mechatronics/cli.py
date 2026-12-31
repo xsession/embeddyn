@@ -1548,10 +1548,12 @@ def cryogenics(
     example: Optional[Path] = typer.Option(None, "--example", help="Write the ready design into this file, to begin from."),
     parts: Optional[Path] = typer.Option(None, "--parts", help="Write its material list into this CSV file."),
     steps: bool = typer.Option(False, "--steps", help="Also say how to build it, step by step."),
+    drawings: Optional[Path] = typer.Option(None, "--drawings", help="Write its workshop drawings (SVG) and flat parts (DXF) into this folder; for a closed 4 K cryostat."),
     as_json: bool = typer.Option(False, "--json", help="Everything."),
 ) -> None:
     """A cryostat (MRI magnet, dilution refrigerator, 4 K, dewar): temperatures, heat loads, magnet, material list."""
     from .cryo import build, ready, study
+    from .cryo import drawings as sheets
     from .gui import cryo as lab
     if not design:
         typer.echo("\n".join([*(f"{c['id']}: {c['name']}" for c in ready.cards()), *(f"yours: {n}" for n in lab.names())]))
@@ -1565,8 +1567,14 @@ def cryogenics(
             typer.echo(f"wrote {example}")
             return
         found = study.study(doc)
+        drawn = sheets.files(doc) if drawings else {}
     except (LookupError, ValueError) as error:
         raise typer.BadParameter(str(error)) from None
+    if drawings:
+        drawings.mkdir(parents=True, exist_ok=True)
+        for file, text in drawn.items():
+            (drawings / file).write_text(text, encoding="utf-8", newline="")
+        typer.echo("\n".join([f"wrote {len(drawn)} files into {drawings}", *(f"does not fit: {p}" for p in sheets.geometry(doc)["problems"])]), err=True)
     if parts:
         parts.write_text(build.as_csv(found["parts"]), encoding="utf-8")
     lines = study.report(found)

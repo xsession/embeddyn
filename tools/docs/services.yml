@@ -32,9 +32,11 @@ services:
       - {src: docs/getting-started.md, title: Getting started}
       - {src: docs/editor.md, title: The editor}
       - {src: docs/reference.md, title: Reference}
+      - {src: docs/crf.md, title: The CRF library}
+      - {src: docs/c-modules.md, title: C modules}
       - {src: docs/troubleshooting.md, title: Troubleshooting}
       - {src: vscode-debug/README.md, title: Debug sessions in VS Code}
-      - {src: README.md, title: "Overview, CRF and the C modules"}
+      - {src: README.md, title: Overview}
   openocd:
     title: OpenOCD and debug extensions
     path: externals/openocd

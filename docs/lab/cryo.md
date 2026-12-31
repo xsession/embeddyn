@@ -8,7 +8,7 @@ Then put its parts on the schematic and try your firmware on a cooler, a magnet 
 | **Open it** | the button with the snowflake in the **HW** group of the activity bar |
 | **Needs** | nothing. Seven ready designs to begin from |
 | **Simulated parts** | **+ Add component… › Library**, group **Cryogenics** |
-| **Examples** | **Open ▾**: `cryostat-4k.yaml`, `dilution-refrigerator.yaml`, `mri-magnet-quench.yaml` |
+| **Examples** | **Open ▾**: `cryostat-4k.yaml`, `dilution-refrigerator.yaml`, `mri-magnet-quench.yaml`. With firmware: **Complete projects › cryostat-with-firmware.yaml** |
 | **Also** | `embeddyn mechatronics cryo`, and the tool `cryo` of the AI assistants |
 
 ![A dilution refrigerator: its five plates, and what heats each of them](../images/lab/cryo-dilution.png)
@@ -73,13 +73,38 @@ The tab has the numbers from 4 K to 300 K of all of them, with where they come f
 
 ![The materials with their numbers](../images/lab/cryo-materials.png)
 
+## Drawings of the 4 K cryostat
+
+The design **4 K cryostat for a lab bench**, and yours that you make from it, has a tab **Drawings**: eight A3 sheets and
+nine flat parts for the laser, the water jet or the mill.
+
+![The section of the 4 K cryostat, with its parts numbered](../images/lab/cryo-drawing.png)
+
+1. Click a sheet to see it large.
+2. Open **Sizes that the design does not say**. The sizes of the cooler there are placeholders. **Take them from the drawing
+   that comes with your cooler**: how deep its two stages hang decides the length of the neck and of the spacers.
+3. Change the vessel, the shield or the posts at the right, and the drawings follow. If something does not fit any more, a
+   line at the top says what: holes too near to each other, posts too long for the cooler, no room for the insulation.
+4. **Save all of them (ZIP)**. The SVG sheets have the size of A3 paper. The DXF files are 1:1 in mm, with a layer for each kind of thread.
+
+| Sheet | Shows |
+|---|---|
+| 1 | section, and the list of parts with their weight |
+| 2, 3 | vacuum vessel, its flange with the groove for the O-ring |
+| 4 | lid with neck, ports and screws |
+| 5, 6 | shield and its top plate |
+| 7 | 4 K plate with a grid of M6 threads, 25 x 25 mm |
+| 8 | neck, posts of glass epoxy, their cups, spacers |
+
+Other designs have no drawings yet: only a vessel, one shield and one plate on a two-stage cooler are drawn.
+
 ## The simulated parts
 
 Cold machines are slow, so most of these parts have the parameter **hurry**: how many seconds pass for them in one second of the run.
 
 | Part | What it does |
 |---|---|
-| **Cryocooler, two stages** | cools two stages by its curve; trips when the cooling water is too warm; without a vacuum it only cools the room |
+| **Cryocooler, two stages** | cools two stages by its curve, and has a pin for the heaters that warm them up again; trips when the cooling water is too warm; without a vacuum it only cools the room |
 | **Cold plate on a strap** | a plate on a strap, with a heater |
 | **Support, neck or strap** | the heat through a support or a wire between two temperatures |
 | **Cryogenic thermometer** | diode, resistor, RuO₂ or Pt100: gives volts for an ADC, and warms itself when its current is too high |
@@ -105,7 +130,23 @@ move the sliders while it runs:
 
 ![The MRI magnet, ready wired, a few seconds after a kick: the current dies, the helium boils, and the oxygen in the room is gone](../images/lab/cryo-parts.png)
 
-Replace the ready controller by your firmware: wire the thermometer's **volts** to an ADC pin and a PWM or DAC pin to the heater.
+## A 4 K cryostat run by firmware
+
+**Open ▾ › Complete projects › cryostat-with-firmware.yaml.** An STM32L476 replaces the ready controller. It reads three diodes and the
+vacuum gauge through its ADC, switches the pumps and the cooler, and drives the heaters with PWM.
+
+![The firmware holds the sample at 10 K](../images/lab/cryo-firmware.png)
+
+1. Tick **real-time**, then **Run**. After about 30 s the sample is held at 10 K.
+2. Set **target** to 40 K, then to 5 K.
+3. Set **leak** to 20, or **cooling water** to 45 °C. The firmware switches off what could do harm and says why in the **log**.
+4. Set the leak or the water back, then **switch** to 0: it warms everything up. Set it to 1 to cool again.
+
+The source, the wires and what to change for a real cryostat are in the
+[folder of the project](https://github.com/xsession/embeddyn/tree/main/examples/mechatronics/projects/cryostat-with-firmware).
+
+For your own firmware: wire the thermometer's **volts** to an ADC pin and a PWM or DAC pin to the heater. Give your controller the
+same **hurry** as the parts, or it is hundreds of times too slow for them.
 
 ## From the command line
 
@@ -113,6 +154,7 @@ Replace the ready controller by your firmware: wire the thermometer's **volts** 
 embeddyn mechatronics cryo                                 # the ready designs and yours
 embeddyn mechatronics cryo dilution                        # temperatures, heat loads, checks
 embeddyn mechatronics cryo dry --steps --parts parts.csv   # how to build it, and the material list
+embeddyn mechatronics cryo dry --drawings drawings           # sheets (SVG) and flat parts (DXF)
 embeddyn mechatronics cryo mri --example mine.cryo.yaml    # a file to change
 embeddyn mechatronics cryo mine.cryo.yaml --json           # everything, for a program
 ```

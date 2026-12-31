@@ -214,8 +214,9 @@ lamp_functions.c is yours and has no lamp_blink yet
 - [Reference](reference.md): the labels, the drawing file, the command line, the languages, jobs, the HTTP API.
 - [Troubleshooting](troubleshooting.md): messages and what to do about them.
 - [Tutorial: write your own code template](https://github.com/xsession/chsm/blob/a989ef90ffcaa4a853f6ee6eaae3baa59c7f4d09/docs/tutorial/index.md): for a language or a coding style that CHSM does not have.
-- The CRF library for machines with queues, events with data, defer and recall: `languages/c/c_rf`. Start one with
+- [The CRF library](crf.md): machines with queues, events with data, defer and recall. Start one with
   `chsm new my_module --kind crf`.
+- [C modules](c-modules.md): bus masters, CANopen and chip drivers that are ready to use.
 
 ## Inside embeddyn
 

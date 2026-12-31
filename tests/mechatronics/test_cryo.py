@@ -1,22 +1,30 @@
 """Cryogenics (cryo/): materials against published numbers, the ready designs, magnet and quench, the simulated parts, and the Lab's side."""
 from __future__ import annotations
 
+import base64
 import csv
 import importlib
 import io
 import json
 import math
+import os
+import zipfile
+from xml.etree import ElementTree
 
 import numpy as np
 import pytest
 import yaml
 from typer.testing import CliRunner
 
-from embeddyn.mechatronics.cryo import build, coolers, lines, magnet, materials, plant, ready, study, thermal
+from embeddyn.mechatronics.cryo import build, coolers, drawings, lines, magnet, materials, plant, ready, study, thermal
 from embeddyn.mechatronics.cryo.catalog import CATEGORY, PARTS, sets
 from embeddyn.mechatronics.gui import bodymodel, cryo as lab, partkinds, partlooks, parts, systemparts
-from embeddyn.mechatronics.devboards import EXAMPLES
+from embeddyn.mechatronics.cli import mechatronics_app
+from embeddyn.mechatronics.devboards import EXAMPLES, renode_executable
+from embeddyn.mechatronics.factory import build_adapters
 from embeddyn.mechatronics.gui.document import load_graph, project_from_graph, wiring_issues
+from embeddyn.mechatronics.model import MechatronicProject
+from embeddyn.mechatronics.orchestrator import CoSimulationOrchestrator
 
 
 @pytest.fixture(autouse=True)
@@ -329,3 +337,140 @@ def test_the_command_and_the_assistants_tool(tmp_path):
     from embeddyn.agents.workbench import Workbench
     tool = Workbench.cryo
     assert "mri" in {c["id"] for c in tool(None)["ready"]} and tool(None, "dry", document=True)["design"]["kind"] == "dry" and tool(None, "dry", steps=True, parts=True)["steps"]
+
+
+# -- the 4 K cryostat: drawings, and the firmware that runs it --------------------------------------------------------------------------------
+def dxf(text):
+    """{layer: [(x, y, d) of each circle]} and the ends of all lines, read from the pairs of a DXF file."""
+    rows = text.split("\r\n")
+    pairs, circles, ends, now = list(zip(rows[::2], rows[1::2])), {}, [], {}
+    assert pairs[0] == ("0", "SECTION") and pairs[-1] == ("0", "EOF")
+    for code, value in pairs:
+        if code == "0":
+            if now.get("0") == "CIRCLE":
+                circles.setdefault(now["8"], []).append((float(now["10"]), float(now["20"]), 2 * float(now["40"])))
+            elif now.get("0") == "LINE":
+                ends.append(tuple(float(now[k]) for k in ("10", "20", "11", "21")))
+            now = {}
+        now[code] = value
+    return circles, ends
+
+
+def test_the_ready_4_k_cryostat_fits_together():
+    g = drawings.geometry(ready.design("dry"))
+    assert g["problems"] == [] and all(drawings.clash(p) == "" for p in g["flat"])
+    c = g["c"]                                            # from the cooler's flange down to each plate, by the posts and by the cooler
+    assert g["neck"] + g["stand1"] == pytest.approx(c["depth1"] + drawings.STRAP)
+    assert g["neck"] + g["stand1"] + g["shield_top"] + g["spacer"] + g["stand2"] == pytest.approx(c["depth2"] + drawings.STRAP)
+    assert g["lid"] >= 1.4 * build.lid(g["v"]) and g["lid"] > 10 + 3        # the threads for the posts end inside it
+    kg = {r["what"]: r["kg"] for r in drawings.cut_list(g)}
+    assert kg["4 K plate"] == pytest.approx(0.9 * 3.5, rel=0.1)             # the plate of the drawing weighs what the design says
+    area = math.pi / 4 * (g["tubes"][0][0] ** 2 - g["tubes"][0][1] ** 2)
+    assert area == pytest.approx(60, rel=0.03)            # the posts carry the heat that was calculated
+
+
+def test_the_dxf_files_are_the_parts_in_full_size():
+    found = drawings.flats(ready.design("dry"))
+    assert set(found) == {f"{k}.dxf" for k in ("lid", "flange", "bottom", "shield-top", "shield-ring", "shield-bottom", "plate", "vessel-sheet", "shield-sheet")}
+    lid, ring = dxf(found["lid.dxf"])[0], dxf(found["flange.dxf"])[0]
+    assert (0.0, 0.0, 380.0) in lid["CUT"] and len(lid["TAP_M6"]) == 3 and len(ring["GROOVE"]) == 2
+    screws = sorted((x, y) for x, y, d in lid["CUT"] if d == 9.0)
+    assert len(screws) == 12 and screws == sorted((x, y) for x, y, _ in ring["TAP_M8"])         # lid and flange can be screwed together
+    top, holder = dxf(found["shield-top.dxf"])[0], dxf(found["shield-ring.dxf"])[0]
+    assert sorted((x, y) for x, y, d in top["CUT"] if d == 4.5) == sorted((x, y) for x, y, _ in holder["TAP_M4"])
+    assert {(round(x, 3), round(y, 3)) for x, y, _ in lid["TAP_M6"]} <= {(round(x, 3), round(y, 3)) for x, y, d in top["CUT"] if d == 6.6}
+    circles, ends = dxf(found["vessel-sheet.dxf"])
+    assert not circles and len(ends) == 4 and max(e[2] for e in ends) == pytest.approx(math.pi * 315, abs=0.01)
+
+
+def test_the_sheets_are_pictures_with_the_names_of_the_design_made_harmless():
+    doc = ready.design("dry")
+    doc["name"] = 'A <script>alert("1")</script> & more'
+    got = drawings.sheets(doc)
+    assert len(got["sheets"]) == 8
+    for s in got["sheets"]:
+        root = ElementTree.fromstring(s["svg"])
+        assert root.get("width") == "420mm" and not root.findall(".//{*}script") and doc["name"] in [t.text for t in root.iter("{http://www.w3.org/2000/svg}text")]
+    with zipfile.ZipFile(io.BytesIO(drawings.pack(doc))) as box:
+        assert box.testzip() is None and len(box.namelist()) == 17
+
+
+@pytest.mark.parametrize("change, says", [
+    (lambda d: d["links"][0].update(length=400), "shorter posts"), (lambda d: d["links"][1].update(length=300), "too long for the distance"), (lambda d: d["stages"][0]["shell"].update(length=570), "longer"),
+    (lambda d: d.update(drawing={"pump": 150}), "too near"), (lambda d: d.update(drawing={"stage1": 130}), "does not go through its neck"), (lambda d: d.update(drawing={"stage2": 90}), "second stage needs a hole")])
+def test_what_does_not_fit_is_said(change, says):
+    doc = ready.design("dry")
+    change(doc)
+    got = drawings.sheets(doc)
+    assert any(says in p for p in got["problems"]) and len(got["sheets"]) == 8
+
+
+def test_drawings_are_refused_where_they_would_be_wrong():
+    for other in ("mri", "dilution", "bath", "nitrogen"):
+        assert "closed cryostat" in lab.do({"do": "drawings", "design": ready.design(other)})["none"]
+        with pytest.raises(ValueError, match="closed cryostat"):
+            drawings.pack(ready.design(other))
+    with pytest.raises(ValueError, match="unknown colour"):
+        drawings.geometry({**ready.design("dry"), "drawing": {"colour": 3}})
+    with pytest.raises(ValueError):
+        drawings.geometry({**ready.design("dry"), "drawing": {"hole": "wide"}})
+
+
+def test_the_lab_and_the_command_give_the_same_drawings(tmp_path):
+    doc = ready.design("dry")
+    assert lab.do({"do": "drawings", "design": doc})["problems"] == []
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(lab.do({"do": "drawings_zip", "design": doc})["zip"]))) as box:
+        packed = {n: box.read(n) for n in box.namelist()}
+    result = CliRunner().invoke(mechatronics_app, ["cryo", "dry", "--drawings", str(tmp_path / "out")])
+    assert result.exit_code == 0 and {p.name: p.read_bytes() for p in (tmp_path / "out").iterdir()} == packed
+
+
+def test_heaters_warm_the_stages_of_a_cooler_up():
+    p = {"c": plant.Cryocooler("pt10", mass1=4.5, mass2=3.5, area1=0.5, area2=0.15, start=30.0, hurry=300.0)}
+    got = play(p, {"c": {"on": "on", "heater": "heater"}}, 20, on=0.0, heater=200.0)
+    assert got["c.first"][-1] > 250 and got["c.second"][-1] > 250
+    idle = play({"c": plant.Cryocooler("pt10", mass1=4.5, mass2=3.5, area1=0.5, area2=0.15, start=30.0, hurry=300.0)}, {"c": {"on": "on"}}, 20, on=0.0)
+    assert idle["c.first"][-1] < 60
+
+
+FIRMWARE = EXAMPLES / "projects/cryostat-with-firmware/cryostat-with-firmware.yaml"
+IDLE, PUMP, COOL, HOLD, WARM, FAULT = range(6)
+
+
+def cryostat(seconds, knobs):
+    """Runs the project on Renode. ``knobs(t)``: values forced at a time. Gives the rows and the log."""
+    if not renode_executable() or os.environ.get("EMBEDDYN_SKIP_RENODE"):
+        pytest.skip("no Renode (RENODE_BIN)")
+    project = MechatronicProject.load(FIRMWARE)
+    project.duration_seconds = seconds
+    run, rows, log = CoSimulationOrchestrator(project, build_adapters(project)), [], ""
+    for row in run.iterate():
+        run.forced.update(knobs(run.current_time))
+        log += "\n".join(str(e["payload"]) for e in row.get("__events__", []) if e["topic"] == "controller.console")
+        rows.append({k: v for k, v in row.items() if isinstance(v, float)} | {"t": run.current_time})
+    return rows, log
+
+
+def at(rows, t):
+    return min(rows, key=lambda r: abs(r["t"] - t))
+
+
+def test_the_firmware_cools_holds_and_stops_at_a_leak():
+    rows, log = cryostat(48.0, lambda t: {"target.value": 10.0 if t < 34 else 30.0, "leak.value": 20.0 if t > 42 else 0.0})
+    order = [r["controller.state"] for a, r in zip(rows, rows[1:]) if r["controller.state"] != a["controller.state"]]
+    assert order == [PUMP, COOL, HOLD, FAULT]
+    start = next(r for r in rows if r["controller.compressor"])
+    assert start["vacuum.pressure"] < 1e-3                # never the cooler before the vacuum
+    assert at(rows, 33)["sample.temperature"] == pytest.approx(10, abs=0.05) and at(rows, 41)["sample.temperature"] == pytest.approx(30, abs=0.3)
+    end = rows[-1]
+    assert (end["controller.fault_code"], end["controller.compressor"], end["controller.heater"], end["controller.warming"], end["controller.pumps"], end["controller.alarm"]) == (2, 0, 0, 0, 1, 1)
+    assert "HOLD" in log and "vacuum lost" in log
+
+
+def test_the_firmware_warms_up_and_a_broken_thermometer_stops_the_heaters():
+    rows, log = cryostat(56.0, lambda t: {"switch.value": 1.0 if t < 28 or t > 53 else 0.0, "controller.sample_diode": 3.3} if t > 54 else {"switch.value": 1.0 if t < 28 or t > 53 else 0.0})
+    warm = [r for r in rows if r["controller.state"] == WARM]
+    assert warm and not any(r["controller.compressor"] for r in warm) and max(r["cooler.first"] for r in rows) < 300
+    ready_again = next(r for r in rows if r["t"] > 30 and r["controller.state"] == IDLE)
+    assert min(ready_again["cooler.first"], ready_again["cooler.second"], ready_again["sample.temperature"]) > 280 and not ready_again["controller.pumps"]
+    assert rows[-1]["controller.fault_code"] == 1 and rows[-1]["controller.heater"] == 0 and "thermometer broken" in log

@@ -299,9 +299,11 @@ nav:
               - "Getting started": services/chsm/getting-started.md
               - "The editor": services/chsm/editor.md
               - "Reference": services/chsm/reference.md
+              - "The CRF library": services/chsm/crf.md
+              - "C modules": services/chsm/c-modules.md
               - "Troubleshooting": services/chsm/troubleshooting.md
               - "Debug sessions in VS Code": services/chsm/vscode-debug-overview.md
-              - "Overview, CRF and the C modules": services/chsm/index.md
+              - "Overview": services/chsm/index.md
           - "OpenOCD and debug extensions":
               - "In embeddyn": tools/openocd.md
               - "Overview": services/openocd/index.md
