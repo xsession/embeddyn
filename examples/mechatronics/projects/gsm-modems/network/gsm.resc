@@ -1,0 +1,30 @@
+# Two ESP32 in one emulated mobile network: the gate with a SIM900, the car with a BG96. Nothing leaves this computer.
+$scripts?=$ORIGIN/../../../../../embeddyn/mechatronics/peripherals
+include $scripts/ResetButton.cs
+include $scripts/RadioAir.cs
+$here=$ORIGIN
+# time in steps of 1 ms: the two boards talk by radio network only
+emulation SetGlobalQuantum "0.001"
+
+mach create "gate"
+machine LoadPlatformDescription @platforms/cpus/espressif/esp32.repl
+machine LoadPlatformDescription $here/gate.repl
+sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+spi1.flash LoadImage $here/../firmware/gsm_gate.bin 0
+sysbus LoadSymbolsFrom $here/../firmware/gsm_gate.elf
+sysbus.modem Number "+15550101"
+logLevel 3
+mach clear
+
+mach create "car"
+machine LoadPlatformDescription @platforms/cpus/espressif/esp32.repl
+machine LoadPlatformDescription $here/car.repl
+sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+spi1.flash LoadImage $here/../firmware/gsm_car.bin 0
+sysbus LoadSymbolsFrom $here/../firmware/gsm_car.elf
+sysbus.modem Number "+15550102"
+logLevel 3
+mach clear
+
+mach set "car"
+sysbus.far1 ShowPort "gate" "uart0"

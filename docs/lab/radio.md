@@ -11,6 +11,8 @@ emulated boards, and does not know the difference. A map shows who hears whom.
 | **ESP8266** | station with WPA2, ESP-NOW | has none |
 | **nRF52840** | has none | advertising and scanning |
 
+LoRa is there too, on the TTGO LoRa32: [LoRa and GPS](lora-gps.md).
+
 They need the Renode that comes with embeddyn.
 
 ## Your first five minutes

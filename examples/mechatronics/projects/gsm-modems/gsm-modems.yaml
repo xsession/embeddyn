@@ -1,0 +1,340 @@
+# An ESP32 with a SIM900 and one with a BG96 in one emulated mobile network (network/gsm.resc). See README.md.
+name: GSM and LTE modems (SIM900, BG96)
+step_seconds: 0.01
+duration_seconds: 3600.0
+instances:
+  boards:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: car
+      port: auto
+      script: network/gsm.resc
+      inline_bindings:
+      - signal: car.signal
+        object: sysbus
+        property: sysbus
+        address: 4034920448
+        width: 4
+        float32: true
+        direction: input
+        label: 'Car: mobile signal'
+      - signal: car.latitude
+        object: sysbus
+        property: sysbus
+        address: 4034920452
+        width: 4
+        float32: true
+        direction: input
+        label: 'Car: latitude'
+      - signal: car.longitude
+        object: sysbus
+        property: sysbus
+        address: 4034920456
+        width: 4
+        float32: true
+        direction: input
+        label: 'Car: longitude'
+      - signal: car.satellites
+        object: sysbus
+        property: sysbus
+        address: 4034920460
+        width: 4
+        float32: true
+        direction: input
+        label: 'Car: satellites'
+      - signal: gate.signal
+        object: sysbus
+        property: sysbus
+        address: 4034920448
+        width: 4
+        float32: true
+        direction: input
+        label: 'Gate: mobile signal'
+        machine: gate
+      - signal: car.button
+        object: sysbus.gpio
+        property: gpio
+        pin: 0
+        invert: true
+        direction: input
+        label: 'Car: button (GPIO0)'
+      - signal: gate.open
+        object: sysbus.gpio
+        property: gpio_state
+        pin: 2
+        invert: false
+        direction: output
+        label: 'Gate: relay (GPIO2)'
+        machine: gate
+      - signal: car.reset
+        object: sysbus
+        property: sysbus
+        address: 4037017600
+        width: 4
+        direction: input
+        label: 'Car: RESET'
+      - signal: gate.reset
+        object: sysbus
+        property: sysbus
+        address: 4037017600
+        width: 4
+        direction: input
+        machine: gate
+        label: 'Gate: RESET'
+      uarts:
+      - name: car
+        peripheral: sysbus.uart0
+        signal: car.console
+      - name: gate
+        peripheral: sysbus.far1
+        signal: gate.console
+signals:
+  car.console:
+    domain: firmware
+    kind: event
+  gate.console:
+    domain: firmware
+    kind: event
+  gate.open:
+    domain: firmware
+    unit: ''
+    initial: 0.0
+  car.signal:
+    domain: environment
+    unit: dBm
+    initial: -73.0
+  gate.signal:
+    domain: environment
+    unit: dBm
+    initial: -73.0
+  car.latitude:
+    domain: environment
+    unit: deg
+    initial: 47.4979
+  car.longitude:
+    domain: environment
+    unit: deg
+    initial: 19.0402
+  car.satellites:
+    domain: environment
+    unit: ''
+    initial: 8.0
+  car.button:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  car.reset:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  gate.reset:
+    domain: environment
+    unit: ''
+    initial: 0.0
+metadata:
+  description: 'A car with a BG96 tells an MQTT server where it is and opens a gate by text message; the gate has a SIM900 and answers.
+    Unchanged Arduino firmware in an emulated mobile network: weaken the signal and see what the programs do.'
+  gui:
+    layout:
+      boards:
+      - 560.0
+      - 20.0
+      button:
+      - 20.0
+      - 20.0
+      gate:
+      - 20.0
+      - 160.0
+      car_signal:
+      - 20.0
+      - 350.0
+      gate_signal:
+      - 20.0
+      - 540.0
+      latitude:
+      - 20.0
+      - 730.0
+      longitude:
+      - 560.0
+      - 730.0
+      satellites:
+      - 1100.0
+      - 730.0
+      car_console:
+      - 900.0
+      - 20.0
+      gate_console:
+      - 900.0
+      - 300.0
+    nodes:
+    - id: button
+      kind: source
+      part: switch
+      label: 'Car: button to the gate'
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: true
+        unit: ''
+        card:
+          w: 375
+          h: 110
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: car.button
+    - id: gate
+      kind: instrument
+      part: led
+      label: The gate is open
+      icon: led
+      settings:
+        threshold: 0.5
+        color: '#34c759'
+        card:
+          w: 375
+          h: 165
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: gate.open
+    - id: car_signal
+      kind: source
+      part: slider
+      label: 'Car: mobile signal'
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: -120.0
+        maximum: -51.0
+        value: -73.0
+        unit: dBm
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: car.signal
+    - id: gate_signal
+      kind: source
+      part: slider
+      label: 'Gate: mobile signal'
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: -120.0
+        maximum: -51.0
+        value: -73.0
+        unit: dBm
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: gate.signal
+    - id: latitude
+      kind: source
+      part: slider
+      label: 'Car: latitude'
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 47.0
+        maximum: 48.0
+        value: 47.4979
+        unit: deg
+        step: 0.001
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: car.latitude
+    - id: longitude
+      kind: source
+      part: slider
+      label: 'Car: longitude'
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 18.5
+        maximum: 19.5
+        value: 19.0402
+        unit: deg
+        step: 0.001
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: car.longitude
+    - id: satellites
+      kind: source
+      part: slider
+      label: 'Car: satellites'
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 0.0
+        maximum: 12.0
+        value: 8.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: car.satellites
+    - id: car_console
+      kind: instrument
+      part: serial_monitor
+      label: 'Car: ESP32 and BG96'
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 900
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: car.console
+    - id: gate_console
+      kind: instrument
+      part: serial_monitor
+      label: 'Gate: ESP32 and SIM900'
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 900
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: gate.console

@@ -4,7 +4,7 @@
 import { choose, element, newest, sheet, words } from './senses.js';
 import { api, data, emit, state } from './store.js';
 
-const KINDS = [['Wi-Fi', '#3fa7d6', []], ['Bluetooth', '#e3a12f', [7, 4]], ['802.15.4', '#4caf6a', [2, 4]]];
+const KINDS = [['Wi-Fi', '#3fa7d6', []], ['Bluetooth', '#e3a12f', [7, 4]], ['802.15.4', '#4caf6a', [2, 4]], ['LoRa', '#c678dd', []]];
 const BACK = '#0f1418', LOST = '#e5714d', SPAN = 8;                     // seconds that the delivery is taken over
 const going = () => state.session && !['done', 'stopped', 'error'].includes(state.session.status);
 
@@ -126,7 +126,7 @@ export function topologyCard(node, header) {
     let best = null;
     for (const [k, both] of pairs) {
       const [a, b, kind] = k.split('>').map(Number), sent = both.reduce((n, l) => n + l.sent, 0), heard = both.reduce((n, l) => n + l.heard, 0), good = sent ? heard / sent : 0;
-      const twin = [0, 1, 2].some((o) => o !== kind && pairs.has(`${a}>${b}>${o}`)), mine = !chosen || [nodes[a].name, nodes[b].name].includes(chosen);
+      const twin = KINDS.some((_, o) => o !== kind && pairs.has(`${a}>${b}>${o}`)), mine = !chosen || [nodes[a].name, nodes[b].name].includes(chosen);
       if (!heard && !mine) continue;
       const mid = line(g, spots[a], spots[b], heard ? KINDS[kind][1] : '#59636d', heard ? KINDS[kind][2] : [2, 6], heard ? 1.5 + 2.5 * good : 1, mine ? 0.35 + 0.65 * good : 0.15, twin ? (kind ? 0.1 : -0.1) : 0);
       const live = both.filter((l) => l.heard), dbm = live.length ? Math.round(live.reduce((n, l) => n + l.dbm, 0) / live.length) : null, row = { a, b, kind, both, good, heard, dbm };

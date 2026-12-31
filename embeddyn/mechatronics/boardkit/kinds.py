@@ -717,7 +717,37 @@ def _gnss(b: Wiring, p: PartView) -> None:
     b.knobs += [Knob(f"{p.id}_lat", f"set sysbus.{p.id}.Latitude", "deg", 47.4979, -90.0, 90.0, f"{p.label} latitude"),
                 Knob(f"{p.id}_lon", f"set sysbus.{p.id}.Longitude", "deg", 19.0402, -180.0, 180.0, f"{p.label} longitude"),
                 Knob(f"{p.id}_speed", f"set sysbus.{p.id}.SpeedKnots", "kn", 0.0, 0.0, 100.0, f"{p.label} speed")]
+    if model == "Parts.UbloxNeo6":
+        b.knobs += [Knob(f"{p.id}_alt", f"set sysbus.{p.id}.Altitude", "m", 110.0, -400.0, 10000.0, f"{p.label} height"),
+                    Knob(f"{p.id}_sats", f"set sysbus.{p.id}.Satellites", "", 8.0, 0.0, 12.0, f"{p.label} satellites", step=1.0)]
+        if p.has("pps"):
+            gpio, pin = p.pin("pps")
+            b.models.append(f"{p.id}:\n    Pps -> {gpio}@{pin}")
+    elif p.has("pps"):
+        raise PartError(f"{p.id}: only the NEO-6M has a time pulse here")
     b.shapes.append(p.place(type="sensor", signal=f"{p.id}_lat", label=p.label, unit="deg"))
+
+
+MODEM_MODELS = {"BG96": ("Parts.BG96", 115200), "SIM900": ("Parts.SIM900", 9600)}
+
+
+def _modem(b: Wiring, p: PartView) -> None:
+    """A mobile network modem (AT commands) on a UART or on two pins. Without a power key pin it is on from the start."""
+    model, baud = MODEM_MODELS[str(p.opt("model"))]
+    key = p.maybe("pwrkey")
+    b.model(p.id, model, uart=_serial(b, p, baud), powerKey=key is not None)
+    if key:
+        through_transistor = str(p.opt("key")) == "high"
+        b.wire(key if through_transistor else p.chip.open_drain(key), f"{p.id}@{int(through_transistor)}")
+    if p.has("status"):
+        gpio, pin = p.pin("status")
+        b.models.append(f"{p.id}:\n    Status -> {gpio}@{pin}")
+    b.knobs += [Knob(f"{p.id}_signal", f"set sysbus.{p.id}.SignalDbm", "dBm", -73.0, -120.0, -51.0, f"{p.label} signal", step=1.0)]
+    if model == "Parts.BG96":
+        b.knobs += [Knob(f"{p.id}_lat", f"set sysbus.{p.id}.Latitude", "deg", 47.4979, -90.0, 90.0, f"{p.label} latitude"),
+                    Knob(f"{p.id}_lon", f"set sysbus.{p.id}.Longitude", "deg", 19.0402, -180.0, 180.0, f"{p.label} longitude"),
+                    Knob(f"{p.id}_sats", f"set sysbus.{p.id}.Satellites", "", 8.0, 0.0, 12.0, f"{p.label} satellites", step=1.0)]
+    b.shapes.append(p.place(type="sensor", signal=f"{p.id}_signal", label=p.label, unit="dBm"))
 
 
 def _hall(b: Wiring, p: PartView) -> None:
@@ -1471,9 +1501,13 @@ KINDS: dict[str, Kind] = {k.id: k for k in (
          (*SERIAL_ROLES, Role("set", "PMS5003 / PMS7003 SET", False), Role("pwm", "MH-Z19B PWM", False),
           Role("out", "LD2410 OUT / LD2420 OT2 pin (LD2410 and LD2450 at 256000 baud need a hardware UART)", False)),
          (Option("model", "PMS5003", "module", tuple(UART_SENSORS)),), (40.0, 30.0), _uart_sensor, True),
-    Kind("gnss", "GNSS receiver (GPS, BeiDou, ...)", "Sensors", SERIAL_ROLES,
+    Kind("gnss", "GNSS receiver (GPS, BeiDou, ...)", "Sensors", (*SERIAL_ROLES, Role("pps", "time pulse of a NEO-6M (NEO-6M-0-001): MCU pin", False)),
          (Option("model", "NEO-M9N", "receiver", tuple(GNSS_MODELS)), Option("baud", 0, "baud rate (0: the module's default)")),
          (25.0, 35.0), _gnss, True),
+    Kind("modem", "Mobile network modem, BG96 (LTE-M, NB-IoT, GPS) / SIM900 (GSM)", "Other",
+         (*SERIAL_ROLES, Role("pwrkey", "PWRKEY of the module: MCU pin (empty: always on)", False),
+          Role("status", "STATUS of the module: MCU pin (BG96: low while on)", False)),
+         (Option("model", "BG96", "modem", tuple(MODEM_MODELS)), Option("key", "low", "level that presses PWRKEY (high: through a transistor)", ("low", "high"))), (30.0, 30.0), _modem, True),
     Kind("sensor", "Sensor or other chip on I2C or SPI", "Sensors", (Role("bus", "I2C or SPI bus", what="bus"), Role("cs", "chip select (SPI)", False)),
          (Option("chip", "", "chip", tuple(sensors.table())), Option("address", "", "I2C address")), (3.0, 3.0), _sensor_chip),
     Kind("flash", "Serial flash memory", "Other", (Role("bus", "SPI bus", what="spi"), Role("cs", "chip select")), (Option("chip", "MT25QL256ABA", "chip", FLASHES),

@@ -2,6 +2,7 @@
 //
 //   emulation CreateRadioAir "air"                       one for all machines of the emulation
 //   air Attach sysbus.wifi "kitchen"                     a radio (Wi-Fi MAC, Bluetooth controller or nRF52840 RADIO) and its board's name
+//   air AttachLora sysbus.spi3.lora "kitchen"            a LoRa chip, see LoraAir.cs
 //   air Place "kitchen" 0 0 0                            metres; boards of the same name share a place
 //   air Exponent 2.4                                     2 open field, 2.4 .. 3.5 inside a building
 //   air Walls "kitchen" "garage" 12                      extra loss in dB between two boards
@@ -27,7 +28,7 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.Wireless
 {
-    public enum AirKind { Wifi = 0, Ble = 1, Ieee802154 = 2 }
+    public enum AirKind { Wifi = 0, Ble = 1, Ieee802154 = 2, Lora = 3 }
 
     /// <summary>One transmission: the bytes on the air and how they were sent.</summary>
     public sealed class AirFrame
@@ -55,6 +56,12 @@ namespace Antmicro.Renode.Peripherals.Wireless
         bool Acknowledges(AirFrame frame);
     }
 
+    /// <summary>One of Renode's own radios brought on the air: the chip is what stands in the machine.</summary>
+    public interface IAirGuest : IAirRadio
+    {
+        IPeripheral Chip { get; }
+    }
+
     public static class RadioAirExtensions
     {
         public static void CreateRadioAir(this Emulation emulation, string name)
@@ -66,6 +73,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
     public sealed class RadioAir : IExternal
     {
         public const int MaxNodes = 24;
+        public const int Kinds = 4;
 
         public double Exponent { get; set; } = 2.4;
         public double Fading { get; set; } = 2.0;         // standard deviation in dB
@@ -110,13 +118,15 @@ namespace Antmicro.Renode.Peripherals.Wireless
 
         public void Port(AirPort port) => port.Air = this;
 
+        private static IPeripheral Chip(IAirRadio radio) => radio is IAirGuest guest ? guest.Chip : radio;
+
         /// <summary>Gives the last byte of the addresses of a board, two hex digits. Every maker's prefix stays.</summary>
         public void Number(string board, string id)
         {
             var last = Convert.ToByte(id, 16);
             foreach(var entry in radios.Where(e => e.Node.Name == board))
             {
-                var bus = (entry.Radio is NordicOnAir n ? n.Radio : (IPeripheral)entry.Radio).GetMachine().SystemBus;
+                var bus = Chip(entry.Radio).GetMachine().SystemBus;
                 foreach(var there in bus.GetRegisteredPeripherals().Select(r => r.Peripheral).Distinct())
                 {
                     if(there is Antmicro.Renode.Peripherals.Nordic.NRF52840_FICR ficr)
@@ -158,7 +168,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 {
                     foreach(var b in nodes)
                     {
-                        for(var kind = 0; kind < 3; kind++)
+                        for(var kind = 0; kind < Kinds; kind++)
                         {
                             var link = links[kind, a.Index, b.Index];
                             if(link.Sent > 0)
@@ -219,7 +229,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 {
                     foreach(var b in nodes.Where(n => n != a))
                     {
-                        for(var kind = 0; kind < 3; kind++)
+                        for(var kind = 0; kind < Kinds; kind++)
                         {
                             var link = links[kind, a.Index, b.Index];
                             if(link.Sent > 0)
@@ -231,6 +241,44 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 }
                 return text;
             }
+        }
+
+        /// <summary>A long transmission begins (LoRa: up to seconds). Whoever hears it is called now, the frame itself follows with Send at its end.</summary>
+        public void Announce(IAirRadio sender, AirFrame frame, Action<IAirRadio> heard)
+        {
+            var hearing = new List<IAirRadio>();
+            lock(sync)
+            {
+                var from = radios.First(e => ReferenceEquals(e.Radio, sender)).Node;
+                chirps.RemoveAll(other => other.Item1.End < frame.Start - 20);
+                if(from.Off)
+                {
+                    return;
+                }
+                chirps.Add(Tuple.Create(frame, from));
+                hearing.AddRange(radios.Where(e => e.Node != from && !e.Node.Off && e.Radio.AirKind == frame.Kind && e.Radio.Listens(frame)
+                                                   && Received(from, e.Node, frame) > frame.Sensitivity).Select(e => e.Radio));
+            }
+            hearing.ForEach(heard);
+        }
+
+        /// <summary>The strongest announced transmission of this kind, rate and frequency that a board receives now, in dBm above its sensitivity.</summary>
+        public double Activity(IAirRadio listener, double now, AirKind kind, int rate, double frequency)
+        {
+            lock(sync)
+            {
+                var me = radios.First(e => ReferenceEquals(e.Radio, listener)).Node;
+                return chirps.Where(c => c.Item2 != me && !c.Item2.Off && !me.Off && c.Item1.Kind == kind && c.Item1.Rate == rate && c.Item1.Start <= now && c.Item1.End > now
+                                         && Math.Abs(c.Item1.Frequency - frequency) < c.Item1.Bandwidth / 4)
+                             .Select(c => Received(c.Item2, me, c.Item1) - c.Item1.Sensitivity).DefaultIfEmpty(double.NegativeInfinity).Max();
+            }
+        }
+
+        /// <summary>Where a board is, in metres.</summary>
+        public double[] PlaceOf(string board)
+        {
+            var node = NodeOf(board, true);
+            return new[] { node.X, node.Y, node.Z };
         }
 
         /// <summary>Puts a frame on the air. Returns true when somebody it is addressed to acknowledged it.</summary>
@@ -246,14 +294,17 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 {
                     return false;
                 }
-                active.RemoveAll(other => other.Item1.End < frame.Start - 0.005);
+                if(frame.Kind != AirKind.Lora)
+                {
+                    active.RemoveAll(other => other.Item1.End < frame.Start - 0.005);
+                }
                 foreach(var entry in radios)
                 {
                     if(entry.Node == from || entry.Node.Off || entry.Radio.AirKind != frame.Kind)
                     {
                         continue;
                     }
-                    var rssi = Received(from, entry.Node, frame.Power) + Fading * Gauss();
+                    var rssi = Received(from, entry.Node, frame) + Fading * Gauss();
                     var listens = entry.Radio.Listens(frame);
                     ref var link = ref links[(int)frame.Kind, from.Index, entry.Node.Index];
                     if(!listens)
@@ -274,13 +325,15 @@ namespace Antmicro.Renode.Peripherals.Wireless
                         acknowledged = true;
                     }
                 }
-                active.Add(Tuple.Create(frame, from));
+                if(frame.Kind != AirKind.Lora)
+                {
+                    active.Add(Tuple.Create(frame, from));
+                }
             }
             var stamp = TimeDomainsManager.Instance.GetEffectiveVirtualTimeStamp();
             foreach(var one in through)
             {
-                var target = one.Item1 is NordicOnAir n ? n.Radio : (IPeripheral)one.Item1;
-                target.GetMachine().HandleTimeDomainEvent<AirFrame, int>(one.Item1.Hear, frame, one.Item2, stamp);
+                Chip(one.Item1).GetMachine().HandleTimeDomainEvent<AirFrame, int>(one.Item1.Hear, frame, one.Item2, stamp);
             }
             return acknowledged;
         }
@@ -295,7 +348,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 foreach(var other in active)
                 {
                     if(other.Item2 != me && other.Item1.End > free && other.Item1.Start <= now && Overlap(other.Item1, frequency, bandwidth)
-                       && Received(other.Item2, me, other.Item1.Power) > -85)
+                       && Received(other.Item2, me, other.Item1) > -85)
                     {
                         free = other.Item1.End;
                     }
@@ -333,10 +386,16 @@ namespace Antmicro.Renode.Peripherals.Wireless
             {
                 return false;
             }
-            foreach(var other in active)
+            // LoRa: another spreading factor hardly disturbs, and of two alike the one that is 6 dB stronger comes through
+            var lora = frame.Kind == AirKind.Lora;
+            foreach(var other in lora ? chirps : active)
             {
-                if(other.Item2 != from && other.Item2 != to && other.Item1.Start < frame.End && other.Item1.End > frame.Start
-                   && Overlap(other.Item1, frame.Frequency, frame.Bandwidth) && Received(other.Item2, to, other.Item1.Power) > rssi - 8)
+                if(lora && other.Item1.Rate != frame.Rate)
+                {
+                    continue;
+                }
+                if(other.Item2 != from && other.Item2 != to && !(lora && other.Item2.Off) && other.Item1.Start < frame.End && other.Item1.End > frame.Start
+                   && Overlap(other.Item1, frame.Frequency, frame.Bandwidth) && Received(other.Item2, to, other.Item1) > rssi - (lora ? 6 : 8))
                 {
                     return false;
                 }
@@ -344,8 +403,10 @@ namespace Antmicro.Renode.Peripherals.Wireless
             return true;
         }
 
-        private double Received(Node a, Node b, double power)
+        private double Received(Node a, Node b, AirFrame frame)
         {
+            // the first metre costs 40 dB at 2.4 GHz and less at a lower frequency (free space)
+            var power = frame.Power + (frame.Frequency < 2000 ? 20 * Math.Log10(2440 / frame.Frequency) : 0);
             var d = Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
             walls.TryGetValue(Pair(a.Index, b.Index), out var wall);
             return Math.Min(0, power - 40 - 10 * Exponent * Math.Log10(Math.Max(d, 0.1)) - wall);
@@ -389,9 +450,10 @@ namespace Antmicro.Renode.Peripherals.Wireless
         private readonly List<Node> nodes = new List<Node>();
         private readonly List<Entry> radios = new List<Entry>();
         private readonly List<Tuple<AirFrame, Node>> active = new List<Tuple<AirFrame, Node>>();
+        private readonly List<Tuple<AirFrame, Node>> chirps = new List<Tuple<AirFrame, Node>>();
         private readonly Dictionary<int, double> walls = new Dictionary<int, double>();
         private readonly Dictionary<string, IUART> consoles = new Dictionary<string, IUART>();
-        private readonly Link[,,] links = new Link[3, MaxNodes, MaxNodes];
+        private readonly Link[,,] links = new Link[Kinds, MaxNodes, MaxNodes];
         private readonly Random random = new Random(2400);
         private readonly object sync = new object();
     }
@@ -468,7 +530,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
             var at = (int)(offset - 0x1000);
             var kind = at / 0x4000;
             var pair = at % 0x4000 / 16;
-            if(kind > 2 || pair >= RadioAir.MaxNodes * RadioAir.MaxNodes)
+            if(kind >= RadioAir.Kinds || pair >= RadioAir.MaxNodes * RadioAir.MaxNodes)
             {
                 return 0;
             }
@@ -484,10 +546,12 @@ namespace Antmicro.Renode.Peripherals.Wireless
 
         public void WriteDoubleWord(long offset, uint value)
         {
-            if(Air == null)
+            // A slider is written on every step: only a new value counts, or it would undo what was dragged on the map.
+            if(Air == null || (written.TryGetValue(offset, out var before) && before == value))
             {
                 return;
             }
+            written[offset] = value;
             if(offset >= 0x10 && offset < 0x190)
             {
                 Air.SetAxis((int)(offset - 0x10) / 16, (int)(offset & 0xF) / 4, (int)value / 1000.0);
@@ -498,6 +562,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
             }
         }
 
+        private readonly Dictionary<long, uint> written = new Dictionary<long, uint>();
         private string line = "";
         private readonly LimitTimer clock;
         private readonly IMachine machine;
@@ -543,8 +608,10 @@ namespace Antmicro.Renode.Peripherals.Wireless
     }
 
     /// <summary>Renode's nRF52840 radio on this air: power and mode from its registers, RSSI and CRC result for its reader.</summary>
-    public sealed class NordicOnAir : IAirRadio
+    public sealed class NordicOnAir : IAirGuest
     {
+        public IPeripheral Chip => Radio;
+
         public NordicOnAir(RadioAir air, NRF52840_Radio radio, string board)
         {
             this.air = air;

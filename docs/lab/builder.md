@@ -397,9 +397,15 @@ the ready one a panel of yours, where that is possible.
   signals of the last run, or of the one that is going on. **Apply to** keeps its wires.
 - **LED array** is also in the parts list, ready to wire, with 8 signals. **✎ Change…** is for the labels, and for more signals (up to 16).
 
-**The size of an instrument**, in the **Instruments** page below the schematic, can be changed at any time, also while the
-simulation runs: drag its right edge, its bottom edge or its corner. **⛶** fills the page with it and goes back. A double click on
-the edge gives the usual size again. The size is saved with the project. The corner also takes the arrow keys.
+**The Instruments page** below the schematic arranges itself: all instruments are to be seen at once as long as they fit. Sliders,
+switches and meters take one line, and the rest goes to maps, displays and consoles. Pull the top edge of the page up for more room.
+
+![Eleven instruments of one project on the Instruments page](../images/lab/lora-gps.png)
+
+- **⛶** fills the page with one instrument and goes back. What a narrow one leaves out, such as its settings, is there again.
+- **Another size:** drag its right edge, its bottom edge or its corner, also while the simulation runs. It keeps that size, and the
+  others make room. A double click on the edge gives it back. The size is saved with the project. The corner also takes the arrow keys.
+- **fit** off, at the right above the page: every instrument in its own size, one after the other, and you scroll.
 
 ## The electrical editor
 

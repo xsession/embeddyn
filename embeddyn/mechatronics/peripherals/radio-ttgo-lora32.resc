@@ -1,0 +1,18 @@
+# One TTGO LoRa32 V2.1 on the air with its LoRa chip, Wi-Fi and Bluetooth: like radio-esp32.resc. Include LoraAir.cs once, after radio-air.resc.
+mach create $board
+machine LoadPlatformDescription @platforms/boards/lilygo/ttgo_lora32_v2_1.repl
+sysbus Unregister sysbus.wdev
+sysbus Unregister sysbus.ana
+sysbus Unregister sysbus.sens
+machine LoadPlatformDescription $ORIGIN/esp32-radio.repl
+sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+spi1.flash LoadImage $image 0
+air Attach sysbus.wifi $board
+air Attach sysbus.bt $board
+air AttachLora sysbus.spi3.lora $board
+air Console $board sysbus.uart0
+sysbus LoadSymbolsFrom $symbols
+bt Hook
+air Number $board $id
+logLevel 3
+mach clear

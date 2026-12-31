@@ -211,6 +211,17 @@ body[data-lab-window="analysis"] .dock-bar { flex-wrap: wrap; }
 .card-grip.both { right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 58%, transparent 58%, transparent 70%, var(--muted) 70%, var(--muted) 78%, transparent 78%); }
 .card-grip:hover { background-color: color-mix(in srgb, var(--accent) 45%, transparent); } .card-grip:focus-visible { outline: 1px solid var(--accent); }
 #instrument-grid.solo { height: 100%; box-sizing: border-box; } #instrument-grid.solo > .card:not(.full) { display: none; } #instrument-grid.solo > .card.full { flex: 1 1 100%; width: 100% !important; max-width: none; height: 100% !important; }
+/* the whole panel used (instrumentlayout.js): the places come from there, and a small card leaves out what is said elsewhere */
+.dock-bar:has([data-dock="instruments"]:not(.active)) #fit-instruments { display: none; }
+#instrument-grid.fit { display: block; position: relative; padding: 4px; } #instrument-grid.fit > .card, #instrument-grid.fit > .card.wide { position: absolute; max-width: none; min-height: 0; }
+#instrument-grid.fit.solo { height: 100% !important; } #instrument-grid.fit.solo > .card.full { left: 4px !important; top: 4px !important; width: calc(100% - 8px) !important; height: calc(100% - 8px) !important; }
+#instrument-grid.fit .card-kind { display: none; } #instrument-grid.fit .card-head { padding: 1px 6px; min-height: 22px; box-sizing: border-box; flex: none; white-space: nowrap; overflow: hidden; }
+#instrument-grid.fit .sense-foot { font-size: 11px; padding: 1px 6px; min-height: 14px; } #instrument-grid.fit .serial { font-size: 11px; padding: 3px 6px; white-space: pre-wrap; overflow-wrap: anywhere; } #instrument-grid.fit .serial-input { padding: 2px 6px; } .serial-input > input { min-width: 0; }
+@container (max-width: 380px) { #instrument-grid.fit .card-head > :is(select, input, label), #instrument-grid.fit .card-head > button:not(.card-full) { display: none; } }
+@container (max-height: 110px) { #instrument-grid.fit .control { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 8px; overflow: hidden; }
+  #instrument-grid.fit .control .big { font-size: 16px; flex: none; white-space: nowrap; } #instrument-grid.fit .control .note { display: none; } #instrument-grid.fit .control .toggle { transform: scale(.65); margin: -8px -12px; } }
+@container (max-height: 110px) and (min-width: 300px) { #instrument-grid.fit .control .note.stats { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; } }
+@container (max-height: 150px) { #instrument-grid.fit .sense-foot { display: none; } }
 .empty { color: var(--muted); padding: 20px; text-align: center; }
 .card { background: #0f1113; border: 1px solid var(--line); border-radius: 2px; display: flex; flex-direction: column;
   min-height: 120px; }

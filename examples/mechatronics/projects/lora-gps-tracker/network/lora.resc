@@ -1,0 +1,29 @@
+# Two TTGO LoRa32 on one air; the tracker has a GPS that reads where it stands on the map. The Lab moves the tracker.
+$air_scripts?=$ORIGIN/../../../../../embeddyn/mechatronics/peripherals
+# LoRa and serial lines have time; Wi-Fi and Bluetooth, if you add them, need the smaller steps of radio-air.resc
+$quantum?="0.0005"
+include $air_scripts/radio-air.resc
+include $air_scripts/LoraAir.cs
+include $air_scripts/ResetButton.cs
+
+$board="tracker"; $image=$ORIGIN/../firmware/lora_tracker.bin; $symbols=$ORIGIN/../firmware/lora_tracker.elf; $id="01"
+include $air_scripts/radio-ttgo-lora32.resc
+$board="base"; $image=$ORIGIN/../firmware/lora_base.bin; $symbols=$ORIGIN/../firmware/lora_base.elf; $id="02"
+include $air_scripts/radio-ttgo-lora32.resc
+
+# villages and fields; the base stands where its program believes it does
+air Exponent 3.2
+air Origin 47.4979 19.0402 110
+air Place "base" 0 0 0
+air Place "tracker" 400 300 0
+
+$lora=$ORIGIN
+mach set "tracker"
+machine LoadPlatformDescription $lora/neo6m.repl
+air FollowGps sysbus.gps "tracker"
+
+mach set "base"
+machine LoadPlatformDescription $lora/lab.repl
+air Port sysbus.airport
+sysbus.far1 Show air "tracker"
+sysbus.farscreen Show "tracker" "i2c0.oled"

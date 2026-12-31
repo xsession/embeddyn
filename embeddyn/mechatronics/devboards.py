@@ -202,6 +202,8 @@ class DevBoard:
             return self.image
         if not self.demo:
             return None
+        if self.image is not None:
+            return self.image
         image = FIRMWARE / f"{self.program or self.id}.bin"                # a flash image (ESP32), where the board loads one
         return image if "LoadImage" in self.load else FIRMWARE / f"{self.program or self.id}.elf"
 
@@ -389,6 +391,18 @@ BOARDS: tuple[DevBoard, ...] = (
              notes="Classic ESP32; also stands in for the NodeMCU-32S until its board file exists. The demo is an "
                    "Arduino sketch (esp32/build.sh) that also shows the count on the OLED. Wi-Fi and Bluetooth are "
                    "not emulated."),
+    *(DevBoard(f"ttgo_lora32_{key}", f"TTGO LoRa32 {name} 433/470 MHz (ESP32, SX1278)", "ESP32", f"lilygo/ttgo_lora32_{file}", "lora32", "uart0",
+               leds, buttons, (Display("oled", "oled", "OLED 128x64 (SSD1306)", tint=0x9AD8FF),),
+               load="spi1.flash LoadImage $bin 0", before=("sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf",), reset="RST",
+               firmware_kinds="merged 4 MB flash image (bootloader at 0x1000, partitions 0x8000, app 0x10000)",
+               image=EXAMPLES / "boards" / "ttgo_lora32" / f"ttgo_lora32_{key}.bin", notes=notes + " LoRa from board to board: "
+               "docs/lab/lora-gps.md. Sketches: Arduino's TTGO LoRa32-OLED with this revision.")
+      for key, name, file, leds, buttons, notes in (
+          ("v21", "V2.1", "v2_1", (Led("led", "gpio", 25, color=GREEN, label="LED (GPIO25)"),), (),
+           "Marked T3 V1.6 on the board, the usual one today. LoRa reset on GPIO23, DIO1 on 33, DIO2 on 32. Its card slot is empty."),
+          ("v2", "V2.0", "v2", (), (), "LoRa reset on GPIO12. Its LED hangs on the OLED's clock wire (GPIO22) and is not shown."),
+          ("v1", "V1", "v1", (Led("led", "gpio", 2, color=BLUE, label="LED (GPIO2)"),),
+           (Button("prg", "gpio", 0, active_low=True, label="PRG (GPIO0)"),), "OLED on GPIO4 and 15, LoRa reset on GPIO14."))),
     # AVR Arduino boards (the Renode fork's AVR core): what Wokwi projects mostly use. No demo firmware: choose
     # an arduino-cli / PlatformIO build (.elf; an imported Wokwi project's .hex is converted, see gui/wokwi.py).
     DevBoard("arduino_uno", "Arduino Uno R3", "ATmega328P", "arduino/arduino_uno", "uno", "usart0",
@@ -446,7 +460,7 @@ def write_fpga_board(b: DevBoard, design, directory: Path) -> Path:
 
 def script_text(b: DevBoard, design=None, directory: Path = SCRIPTS) -> str:
     demo = f"$bin?=@{b.firmware}\n" if b.firmware and b.folder else \
-        f"$bin?=$ORIGIN/../../firmware/devboards/bin/{b.firmware.name}\n" if b.firmware else \
+        f"$bin?=$ORIGIN/{os.path.relpath(b.firmware, SCRIPTS).replace(os.sep, '/')}\n" if b.firmware else \
         "# No demo firmware for this board: the Lab passes the firmware you choose as $bin.\n"
     before = "".join(line + "\n" for line in b.before)
     shields = "".join(f"machine LoadPlatformDescription @platforms/boards/{shield}.repl\n" for shield in b.shields)

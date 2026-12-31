@@ -74,6 +74,7 @@ python -m embeddyn.mechatronics.arduino_parts write                   # the cata
 | A3144, GUVA-S12SD, MAX4466, PAM8403 | Hall switch, UV sensor, microphone amplifier, class-D amplifier | `Parts.HallSwitch`, `UvSensorModule`, `ElectretAmplifier`, `ClassDAmplifier`; the `microphone` and `speaker` kinds | analog module sketch |
 | DYNAMIXEL XL430-W250, Feetech STS3215 | smart servos on a half-duplex bus | `Parts.DynamixelXL430`, `Parts.FeetechSTS3215` on `HalfDuplexServoBus`, kind `smart_servo` | Dynamixel2Arduino; a protocol sketch for the STS3215 |
 | ATGM336H, u-blox NEO-M9N, ZED-F9P | GNSS receivers (NMEA, UBX, RTK) | `Parts.ATGM336H`, `UbloxNeoM9N`, `UbloxZedF9P`, kind `gnss` | TinyGPSPlus, NMEA and UBX sketches |
+| SIMCom SIM900, Quectel BG96 | mobile network modems (AT commands) | `Parts.SIM900`, `Parts.BG96`, kind `modem` | an Arduino sketch for each in `examples/mechatronics/projects/gsm-modems`; [guide](../lab/modems.md) |
 | PMS5003, MH-Z19B, SDS011 | particle and CO2 sensors on UART | `Parts.PMS5003`, `MHZ19B`, `SDS011`, kind `uart_sensor` | PMS Library, MH-Z19, Nova Fitness SDS |
 | TF-Luna, TFmini-S | lidar rangers (UART or I2C) | `Parts.TFLuna`, `Parts.TFminiS` | TFMPlus |
 

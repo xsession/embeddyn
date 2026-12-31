@@ -1,0 +1,14 @@
+// What the Lab reads and sets, on the base's bus. Not hardware.
+airport: Wireless.AirPort @ sysbus 0x5F000000
+far1: Wireless.FarConsole @ sysbus 0x5F010000
+farscreen: Wireless.FarDisplay @ sysbus 0x5F010200
+
+base_screen: Video.DisplayFrame @ sysbus 0xF0000000
+    source: oled
+    tint: 0x9AD8FF
+
+tracker_screen: Video.DisplayFrame @ sysbus 0xF0400000
+    source: farscreen
+    tint: 0x9AD8FF
+
+resetButton: Miscellaneous.ResetButton @ sysbus 0xF0A00000

@@ -9,6 +9,7 @@ import { cameraCard, capture, lidarCard, microphoneScopeCard } from './senses.js
 import { beamCard, radarCard } from './radarview.js';
 import { microphoneCard, speakerCard } from './sound.js';
 import { topologyCard } from './topology.js';
+import { layout, shared } from './instrumentlayout.js';
 
 const grid = document.getElementById('instrument-grid');
 const empty = document.getElementById('instrument-empty');
@@ -217,12 +218,12 @@ const DRAW = {
     const value = signalValue(port?.signal);
     const lit = value !== null && value > Number(node.settings.threshold ?? 0.5);
     const color = node.settings.color || '#ff3b30';
-    const r = Math.min(w, hgt) * 0.25, cx = w / 2, cy = hgt / 2 - 8;
+    const flat = hgt < 70, r = flat ? hgt * 0.32 : Math.min(w, hgt) * 0.25, cx = flat ? hgt * 0.6 : w / 2, cy = flat ? hgt / 2 : hgt / 2 - 8;
     if (lit) { const g = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 2.4); g.addColorStop(0, color + 'aa'); g.addColorStop(1, color + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, hgt); }
     ctx.fillStyle = lit ? color : '#3a2525'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
     ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#aab'; ctx.textAlign = 'center'; ctx.font = '12px system-ui';
-    ctx.fillText(port?.signal ? `${port.signal} = ${formatValue(value)}` : 'wire a signal to A', cx, hgt - 10);
+    ctx.fillStyle = '#aab'; ctx.textAlign = flat ? 'left' : 'center'; ctx.font = '12px system-ui';
+    ctx.fillText(port?.signal ? `${port.signal} = ${formatValue(value)}` : 'wire a signal to A', flat ? hgt * 1.2 : cx, flat ? hgt / 2 + 4 : hgt - 10);
     ctx.textAlign = 'left';
   },
 };
@@ -243,7 +244,7 @@ function meterStats(signal, seconds) {
 // -- cards -------------------------------------------------------------------------
 function header(node, ...controls) {
   const part = state.partsById[node.part];
-  return h('div', { class: 'card-head' }, h('span', {}, part?.name || node.kind, ':'), h('b', { title: node.id }, node.label || node.id), ...controls);
+  return h('div', { class: 'card-head' }, h('span', { class: 'card-kind' }, part?.name || node.kind, ':'), h('b', { title: `${part?.name || node.kind}: ${node.label || node.id}` }, node.label || node.id), ...controls);
 }
 
 function setting(node, key, value) {
@@ -286,7 +287,7 @@ function buildCard(node) {
     return { ...c, draw: () => { const { ctx, w, h: hh } = fitCanvas(c.canvas); DRAW[kind](node, ctx, w, hh); } };
   }
   if (kind === 'multimeter') {
-    const big = h('div', { class: 'big' }), stats = h('div', { class: 'note' });
+    const big = h('div', { class: 'big' }), stats = h('div', { class: 'note stats' });
     const root = h('div', { class: 'card' }, header(node, select(['value', 'mean', 'rms', 'min', 'max', 'pp'], node.settings.mode || 'value', (v) => setting(node, 'mode', v)),
       select([0.02, 0.1, 0.5, 1, 5], node.settings.window || 0.1, (v) => setting(node, 'window', Number(v)), (v) => 'window ' + fmtTime(v))),
     h('div', { class: 'control' }, big, stats));
@@ -360,19 +361,62 @@ function panelCard(node) {
   return { ...c, draw };
 }
 
+// -- the whole panel used ---------------------------------------------------------------------------------------------
+const page = grid.parentElement, fitBox = document.getElementById('opt-fit'), FIT = 'embeddyn-lab-fit-instruments';
+let fitted = localStorage.getItem(FIT) !== '0', plan = null;
+const SMALL = { slider: 1, switch: 0.8, multimeter: 1.3, led: 0.8 };           // these say all they have in one line
+const VIEWS = {                                                                // [least, usual size, how much it is worth]
+  serial_monitor: [[220, 96], [600, 230], 2.5], gauge: [[130, 110], [240, 190], 1.5], topology_view: [[200, 140], [600, 380], 3],
+  oscilloscope: [[200, 100], [600, 230], 3], logic_analyser: [[220, 90], [600, 200], 2.5], xy_plotter: [[150, 120], [300, 260], 2], instrument_panel: [[220, 140], [600, 300], 3],
+  board_panel: [[200, 150], [640, 480], 3], board_3d: [[200, 150], [640, 480], 3], speaker: [[200, 90], [320, 160], 1.5], microphone: [[200, 90], [320, 160], 1.5],
+};
+
+/** What the layout has to know of a card. The size in the project says how large it would like to be; one that was dragged here has exactly that size. */
+function wish(node, order) {
+  const size = node.settings?.card, pin = size?.pin ? { w: size.w, h: size.h } : null, common = { id: node.id, order, pin };
+  if (node.part in SMALL) return { ...common, control: true, min: [150, 52], ideal: [260, 52], keep: false, grow: 0, weight: SMALL[node.part] };
+  if (node.part === 'data_table') { const tall = 40 + 22 * Math.max(1, channels(node).length); return { ...common, control: false, min: [160, Math.min(tall, 106)], ideal: [260, tall], keep: false, grow: 0, weight: 2 }; }
+  const picture = node.part === 'display' || node.part?.startsWith('displaymod_');
+  const [min, usual, weight] = picture ? [[150, 110], [400, 260], 2] : VIEWS[node.part] || [[200, 150], [600, 400], 3];
+  return { ...common, control: false, min, ideal: size ? [Math.max(min[0], size.w), Math.max(min[1], size.h)] : usual, keep: picture, grow: 1, weight };
+}
+
+/** Puts every card where it shows the most. `hold`: leave each in its column, while one of them is being dragged. */
+function arrange(hold = false) {
+  grid.classList.toggle('fit', fitted);
+  if (!fitted) { grid.style.height = ''; return; }
+  if (!page.offsetWidth || !cards.size) return;
+  const items = [...cards.values()].map((card, i) => wish(card.node, i)), H = page.offsetHeight - 8;
+  let W = page.offsetWidth - 8, made = layout(items, W, H, { before: plan, hold });
+  if (made.height > H + 1) made = layout(items, W -= 14, H, { before: made.plan, hold: true });       // the scroll bar takes some
+  plan = made.plan;
+  const names = [...cards.values()].map((card) => card.node.label || card.node.id), known = shared(names).length;
+  for (const [id, card] of cards) {
+    const r = made.rects[id], name = card.root.querySelector('.card-head > b');
+    if (name && known) name.textContent = (card.node.label || id).slice(known);
+    Object.assign(card.root.style, { left: `${Math.round(r.x) + 4}px`, top: `${Math.round(r.y) + 4}px`, width: `${Math.floor(r.w)}px`, height: `${Math.floor(r.h)}px` });
+  }
+  grid.style.height = `${Math.floor(made.height)}px`;
+  redrawAll();
+}
+new ResizeObserver(() => arrange()).observe(page, { box: 'border-box' });
+fitBox.checked = fitted;
+fitBox.addEventListener('change', () => { fitted = fitBox.checked; localStorage.setItem(FIT, fitted ? '1' : '0'); plan = null; rebuild(true); });
+
 // -- the size of a card -----------------------------------------------------------------------------------------------
 const LEAST = { w: 170, h: 90 };
 /** Handles at the edges of a card: it can be drawn to any size, also while the project runs. The size is kept in the project
  *  (settings.card); a double-click on a handle takes it back to the usual one. */
 function dress(node, root, redraw) {
-  const usual = root.style.height, page = grid.parentElement;
+  const usual = root.style.height;
   const show = () => {
     const size = node.settings?.card;
-    root.classList.toggle('sized', Boolean(size));
+    root.classList.toggle('sized', fitted || Boolean(size));
+    if (fitted) return;
     root.style.width = size ? `${size.w}px` : ''; root.style.height = size ? `${size.h}px` : usual;
   };
-  const keep = (w, h) => { (node.settings ||= {}).card = { w: Math.round(Math.max(LEAST.w, w)), h: Math.round(Math.max(LEAST.h, h)) }; show(); redraw(); };
-  const normal = () => { if (!node.settings?.card) return; delete node.settings.card; show(); redraw(); markDirty(); };
+  const keep = (w, h) => { (node.settings ||= {}).card = { w: Math.round(Math.max(LEAST.w, w)), h: Math.round(Math.max(LEAST.h, h)) }; if (fitted) { node.settings.card.pin = true; arrange(true); } else { show(); redraw(); } };
+  const normal = () => { if (!node.settings?.card) return; delete node.settings.card; show(); arrange(); redraw(); markDirty(); };
   const grip = (kind, title) => {
     const el = h('div', { class: `card-grip ${kind}`, title: `${title}; double-click: its usual size`, role: 'separator', 'aria-label': title, tabindex: kind === 'both' ? 0 : null });
     el.addEventListener('mousedown', (e) => e.stopPropagation());          // the drag is not a click on the instrument
@@ -386,7 +430,7 @@ function dress(node, root, redraw) {
       const move = (m) => { last = m; if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 3) return; moved = true; put(); };
       // at the foot of the panel the page goes on, so that a card can become higher than the panel
       const timer = setInterval(() => { if (!moved || kind === 'wide' || last.clientY < page.getBoundingClientRect().bottom - 14) return; down += 8; put(); page.scrollTop += 8; }, 30);
-      const up = () => { clearInterval(timer); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (moved) markDirty(); };
+      const up = () => { clearInterval(timer); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (moved) { arrange(); markDirty(); } };
       el.setPointerCapture(e.pointerId);
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
@@ -402,6 +446,7 @@ function dress(node, root, redraw) {
   root.querySelector('.card-head')?.append(whole);
   root.append(grip('wide', 'Drag: wider or narrower'), grip('high', 'Drag: higher or lower'), grip('both', 'Drag: any size'));
   show();
+  if (cards.has(node.id)) arrange();                              // its own code came later
 }
 
 function serialCard(node) {
@@ -445,9 +490,10 @@ function displayCard(node) {
   const body = h('div', { class: 'card-body lcd-body' }, img);
   const rotate = select([0, 90, 180, 270], Number(node.settings.rotate || 0), (v) => setting(node, 'rotate', Number(v)), (v) => `${v}°`);
   const take = capture(node);
-  const root = h('div', { class: 'card wide' }, header(node, 'rotate', rotate, ...take.buttons), body, h('div', { class: 'note sense-foot' }, info, take.note));
+  const root = h('div', { class: 'card wide' }, header(node, h('label', {}, 'rotate ', rotate), ...take.buttons), body, h('div', { class: 'note sense-foot' }, info, take.note));
   root.style.height = '420px';
   let shown = null;
+  img.addEventListener('load', () => cards.get(node.id)?.draw());
   return { root, draw: () => {
     const signal = node.ports[0]?.signal;
     const session = state.session;
@@ -456,8 +502,12 @@ function displayCard(node) {
     img.style.transform = deg ? `rotate(${deg}deg)` : '';
     // a quarter turn swaps the picture's width and height: fit its unrotated box to the swapped card size
     const turned = deg === 90 || deg === 270, box = body.getBoundingClientRect();
-    img.style.maxWidth = (turned ? box.height : box.width) - 8 + 'px';
-    img.style.maxHeight = (turned ? box.width : box.height) - 8 + 'px';
+    const across = (turned ? box.height : box.width) - 8, down = (turned ? box.width : box.height) - 8;
+    img.style.maxWidth = across + 'px'; img.style.maxHeight = down + 'px';
+    if (img.naturalWidth) {                                       // a small screen fills the card too, with sharp pixels
+      const k = Math.min(across / img.naturalWidth, down / img.naturalHeight);
+      img.style.width = Math.max(1, img.naturalWidth * k) + 'px'; img.style.imageRendering = k > 1 ? 'pixelated' : '';
+    }
     if (!signal) { info.textContent = 'wire a display signal to A'; img.removeAttribute('src'); shown = null; return; }
     const now = data.now();
     let last = null;
@@ -481,7 +531,7 @@ function sliderCard(node) {
   const input = h('input', { type: 'range', min: s.minimum, max: s.maximum, step: s.step || (s.maximum - s.minimum) / 1000, value: s.value });
   input.addEventListener('input', () => { setControl(node, Number(input.value)); big.textContent = formatValue(Number(input.value), s.unit); });
   const num = (key) => h('input', { type: 'number', value: s[key], style: 'width:70px', onchange: (e) => { s[key] = Number(e.target.value); input.min = s.minimum; input.max = s.maximum; input.step = s.step || (s.maximum - s.minimum) / 1000; state.dirty = true; } });
-  const root = h('div', { class: 'card' }, header(node, 'min', num('minimum'), 'max', num('maximum')),
+  const root = h('div', { class: 'card' }, header(node, h('label', {}, 'min ', num('minimum')), h('label', {}, 'max ', num('maximum'))),
     h('div', { class: 'control' }, big, input, h('div', { class: 'note' }, `drives ${node.ports[0].signal} live`)));
   big.textContent = formatValue(Number(s.value), s.unit);
   return { root, draw: () => {} };
@@ -524,6 +574,7 @@ export function rebuild(force = false) {
     grid.append(card.root);
   }
   empty.classList.toggle('hidden', cards.size > 0);
+  arrange();
   redrawAll();
 }
 

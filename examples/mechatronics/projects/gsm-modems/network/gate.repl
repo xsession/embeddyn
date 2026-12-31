@@ -1,0 +1,18 @@
+// SIM900 on UART1 of the ESP32: TX -> GPIO16, RX <- GPIO17, PWRKEY <- GPIO4 through a transistor (high presses it).
+modem: Parts.SIM900 @ sysbus
+    uart: uart1
+    powerKey: true
+
+gpio:
+    4 -> modem@1
+
+feed: Miscellaneous.PropertyFeed @ sysbus 0xF0800000
+    targets: "sysbus.modem.SignalDbm"
+
+resetButton: Miscellaneous.ResetButton @ sysbus 0xF0A00000
+
+// the relay of the gate
+relay: Miscellaneous.LED @ gpio 2
+
+gpio:
+    2 -> relay@0

@@ -40,6 +40,9 @@ blink, and the sliders change what the sensors measure while it runs.
 | F28069M + Spartan-7 (SPI) | TMS320F28069M + XC7S50 | LD2, LD3, the FPGA's outputs | the FPGA's inputs | SCI-A | as the Artix-7 pair | yes |
 | Artix-7 with a RISC-V processor in it | XC7A100T (PicoRV32 in the FPGA) | four, on the FPGA | — | the processor's serial port | no other MCU: [guide](soft-mcu-in-fpga.md) | in the design |
 | LilyGO T-Beam V1.1 | ESP32 | LED (GPIO4) | IO38 | UART0 | OLED 128×64 (SSD1306) | yes (flash image) |
+| TTGO LoRa32 V2.1 433/470 MHz | ESP32 + SX1278 | LED (GPIO25) | reset | UART0 | OLED 128×64 (SSD1306), LoRa: [guide](../lab/lora-gps.md) | yes (flash image) |
+| TTGO LoRa32 V2.0 433/470 MHz | ESP32 + SX1278 | — | reset | UART0 | the same | yes (flash image) |
+| TTGO LoRa32 V1 433/470 MHz | ESP32 + SX1278 | LED (GPIO2) | PRG (GPIO0), reset | UART0 | the same | yes (flash image) |
 | Arduino Uno R3 | ATmega328P | L (D13) | — | USART0 (Serial) | — | no: your sketch's `.elf` (arduino-cli) |
 | Arduino Nano | ATmega328P | L (D13) | — | USART0 | — | no |
 | Arduino Mega 2560 | ATmega2560 | L (D13) | — | USART0 (Serial1-3 on USART1-3) | — | no |

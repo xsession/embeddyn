@@ -1,0 +1,368 @@
+# Two TTGO LoRa32 and a NEO-6M in one emulated air (network/lora.resc). See README.md.
+name: LoRa GPS tracker (2 x TTGO LoRa32, NEO-6M)
+step_seconds: 0.01
+duration_seconds: 3600.0
+instances:
+  boards:
+    domain: firmware
+    options:
+      backend: renode
+      launch: true
+      machine: base
+      port: auto
+      script: network/lora.resc
+      inline_bindings:
+      - signal: east.value
+        object: sysbus
+        property: sysbus
+        address: 1593835536
+        width: 4
+        direction: input
+        scale: 1000.0
+        label: 'Tracker: east of the base'
+      - signal: north.value
+        object: sysbus
+        property: sysbus
+        address: 1593835540
+        width: 4
+        direction: input
+        scale: 1000.0
+        label: 'Tracker: north of the base'
+      - signal: loss.value
+        object: sysbus
+        property: sysbus
+        address: 1593836032
+        width: 4
+        direction: input
+        scale: 10.0
+        label: Packets lost
+      - signal: satellites.value
+        object: sysbus
+        property: sysbus
+        address: 4034920448
+        width: 4
+        float32: true
+        direction: input
+        label: Satellites
+        machine: tracker
+      - signal: tracker.reset
+        object: sysbus
+        property: sysbus
+        address: 4037017600
+        width: 4
+        direction: input
+        machine: tracker
+        label: 'Tracker: RESET'
+      - signal: air.strength
+        object: sysbus
+        property: sysbus
+        address: 1593888792
+        width: 4
+        direction: output
+        offset: -256.0
+        label: Strength at the base
+      uarts:
+      - name: base
+        peripheral: sysbus.uart0
+        signal: base.console
+      - name: tracker
+        peripheral: sysbus.far1
+        signal: tracker.console
+      - name: radio_map
+        peripheral: sysbus.airport
+        signal: air.lines
+      displays:
+      - name: base
+        signal: base.screen
+        controller: frame
+        base: 4026531840
+        period: 0.25
+        label: OLED of the base
+      - name: tracker
+        signal: tracker.screen
+        controller: frame
+        base: 4030726144
+        period: 0.25
+        label: OLED of the tracker
+signals:
+  base.console:
+    domain: firmware
+    kind: event
+  tracker.console:
+    domain: firmware
+    kind: event
+  air.lines:
+    domain: firmware
+    kind: event
+  base.screen:
+    domain: firmware
+    kind: event
+  tracker.screen:
+    domain: firmware
+    kind: event
+  air.strength:
+    domain: firmware
+    unit: dBm
+    initial: 0.0
+  east.value:
+    domain: environment
+    unit: m
+    initial: 400.0
+  north.value:
+    domain: environment
+    unit: m
+    initial: 300.0
+  satellites.value:
+    domain: environment
+    unit: ''
+    initial: 8.0
+  tracker.reset:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  loss.value:
+    domain: environment
+    unit: '%'
+    initial: 0.0
+metadata:
+  description: A TTGO LoRa32 with a NEO-6M GPS sends where it is over LoRa on 433 MHz; another one shows how far away that is and in
+    which direction. Drag the tracker on the map, take its satellites away, or pull it out of reach.
+  gui:
+    layout:
+      boards:
+      - 560.0
+      - 100.0
+      east:
+      - 20.0
+      - 20.0
+      north:
+      - 20.0
+      - 200.0
+      satellites:
+      - 20.0
+      - 380.0
+      loss:
+      - 20.0
+      - 560.0
+      tracker_reset:
+      - 20.0
+      - 740.0
+      map:
+      - 420.0
+      - 700.0
+      strength:
+      - 420.0
+      - 980.0
+      base_screen:
+      - 900.0
+      - 20.0
+      tracker_screen:
+      - 900.0
+      - 250.0
+      base_console:
+      - 1250.0
+      - 20.0
+      tracker_console:
+      - 1250.0
+      - 300.0
+    nodes:
+    - id: map
+      kind: instrument
+      part: topology_view
+      label: Where the tracker is
+      icon: net
+      settings:
+        view: air
+        label: dbm
+        card:
+          w: 750
+          h: 420
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      channels:
+        A: air.lines
+    - id: base_screen
+      kind: instrument
+      part: display
+      label: Base
+      icon: lcd
+      settings:
+        rotate: 0
+        card:
+          w: 480
+          h: 300
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: base.screen
+    - id: tracker_screen
+      kind: instrument
+      part: display
+      label: Tracker
+      icon: lcd
+      settings:
+        rotate: 0
+        card:
+          w: 480
+          h: 300
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: tracker.screen
+    - id: strength
+      kind: instrument
+      part: multimeter
+      label: Strength at the base
+      icon: meter
+      settings:
+        mode: value
+        card:
+          w: 375
+          h: 165
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: air.strength
+    - id: east
+      kind: source
+      part: slider
+      label: 'Tracker: east of the base'
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: -6000.0
+        maximum: 6000.0
+        value: 400.0
+        unit: m
+        step: 10.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: east.value
+    - id: north
+      kind: source
+      part: slider
+      label: 'Tracker: north of the base'
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: -6000.0
+        maximum: 6000.0
+        value: 300.0
+        unit: m
+        step: 10.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: north.value
+    - id: satellites
+      kind: source
+      part: slider
+      label: Satellites the GPS sees
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 0.0
+        maximum: 12.0
+        value: 8.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: satellites.value
+    - id: loss
+      kind: source
+      part: slider
+      label: Packets lost by disturbance
+      icon: slider
+      settings:
+        card:
+          w: 500
+          h: 165
+        minimum: 0.0
+        maximum: 100.0
+        value: 0.0
+        unit: '%'
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: loss.value
+    - id: base_console
+      kind: instrument
+      part: serial_monitor
+      label: Base
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 1100
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: base.console
+    - id: tracker_console
+      kind: instrument
+      part: serial_monitor
+      label: Tracker
+      icon: terminal
+      settings:
+        line_end: CRLF
+        card:
+          w: 1100
+          h: 250
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: tracker.console
+    - id: tracker_reset
+      kind: source
+      part: switch
+      label: 'Tracker: RST'
+      icon: switch
+      settings:
+        'off': 0.0
+        'on': 1.0
+        value: 0.0
+        momentary: true
+        unit: ''
+        card:
+          w: 375
+          h: 110
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: tracker.reset

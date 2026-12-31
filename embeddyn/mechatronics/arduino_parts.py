@@ -160,6 +160,17 @@ def board_devkit(length: float, width: float, color: str = BLACK_PCB, can: tuple
     return out
 
 
+def board_lora32(length: float = 65, width: float = 27, card: bool = True) -> list[Prim]:
+    """TTGO LoRa32: the OLED in the middle, the LoRa radio in its can under the board, the antenna socket at the end (sizes about right)."""
+    out = [p for p in board_nano(length, width, BLACK_PCB, "micro", chip=6) if p.get("look") != "qfp::8"]
+    out += [box(27, 2.6, 19, 5, 1.6, 0, "#101216"), box(22, 0.2, 11, 5, 4.2, -1.5, "#0a1630", e=True)]            # OLED
+    out += [box(16, 2.4, 16, 8, -2.4, 0, METAL, look="radio"), box(6.4, 6.4, 6.4, length / 2 + 2, -1, 6, GOLD)]     # radio, antenna socket
+    out += [box(7, 0.4, 5, length / 2 - 6, 1.6, -6, "#b08d3c")]                                                    # Wi-Fi antenna
+    if card:
+        out.append(box(14, 1.9, 14, -14, -1.9, 0, METAL))
+    return out
+
+
 def module(length: float, width: float, color: str = BLUE, pins: int = 4, chip: tuple[float, float, float] | None = (4, 1, 4),
            top: list[Prim] | None = None, side: str = "x-", thick: float = 1.6) -> list[Prim]:
     """A breakout: a PCB (or, with ``thick``, a body), a chip and a pin header on one edge."""
@@ -407,6 +418,15 @@ def gps() -> list[Prim]:
     return module(36, 26, BLUE, pins=4, chip=(12, 2.4, 16)) + [box(25, 4, 25, 60, 0, 0, "#c9b28a"), box(22, 0.3, 22, 60, 4, 0, METAL)]
 
 
+def modem(length: float = 60, width: float = 50, color: str = BLUE, can: tuple[float, float] = (24, 24), text: str = "SIM900") -> list[Prim]:
+    """A GSM or LTE breakout: the module, a card holder, the antenna socket and its short antenna (sizes about right)."""
+    out = pcb(length, width, color) + header(6, -length / 2 + 3, 0, along="z")
+    out += [box(can[0], 3, can[1], 4, 1.6, 4, METAL, look=f"ic:{text}:0"), box(15, 1.8, 14, 0, 1.6, -width / 2 + 9, "#b8bcc2")]      # module, SIM
+    out += [box(6.4, 6.4, 6.4, length / 2 + 2, 1.6, width / 2 - 9, GOLD), cyl(5, 46, length / 2 + 8, 1.6, width / 2 - 9, "#151515")]
+    out += [box(3, 0.8, 1.6, -length / 2 + 12, 1.6, width / 2 - 5, "#34c759", e=True), box(5, 3, 5, -length / 2 + 12, 1.6, -width / 2 + 6, "#b0b0b0", look="button")]
+    return out
+
+
 def load_cell() -> list[Prim]:
     return [box(80, 12.7, 12.7, 0, 0, 0, METAL), box(22, 0.4, 10, 0, 12.7, 0, WHITE)]
 
@@ -426,13 +446,13 @@ def motor_driver_l298() -> list[Prim]:
 
 
 SHAPES: dict[str, Callable[..., list[Prim]]] = {
-    "uno": board_uno, "mega": board_mega, "nano": board_nano, "devkit": board_devkit, "module": module, "hcsr04": hcsr04,
+    "uno": board_uno, "mega": board_mega, "nano": board_nano, "devkit": board_devkit, "lora32": board_lora32, "module": module, "hcsr04": hcsr04,
     "dht": dht, "pir": pir, "to92": to92, "probe": probe_ds18b20, "servo": servo, "dc_motor": dc_motor, "tt_motor": tt_motor,
     "gear_stepper": gear_stepper, "nema": nema, "relay": relay, "lcd_char": lcd_char, "oled": oled, "tft": tft,
     "seven_segment": seven_segment, "matrix8x8": matrix8x8, "neopixel_ring": neopixel_ring, "neopixel_strip": neopixel_strip,
     "led": led, "button": tact_button, "pot": potentiometer, "joystick": joystick, "encoder": encoder, "buzzer": buzzer,
     "keypad": keypad, "soil": soil_probe, "ldr": ldr, "pump": pump, "solenoid": solenoid, "fan": fan, "speaker": speaker,
-    "breadboard": breadboard_shape, "shield": shield, "camera": camera_module, "gps": gps, "load_cell": load_cell,
+    "breadboard": breadboard_shape, "shield": shield, "camera": camera_module, "gps": gps, "modem": modem, "load_cell": load_cell,
     "rfid": rfid, "sd": sd_module, "l298": motor_driver_l298, "epaper": epaper, "round_lcd": round_lcd,
 }
 
@@ -496,6 +516,12 @@ def _boards() -> list[dict[str, Any]]:
         b("arduino-lilypad", "LilyPad Arduino", A, "module", {"length": 50, "width": 50, "color": PURPLE, "pins": 0, "chip": (7, 1.2, 7)}, mcu="ATmega328P", fqbn="arduino:avr:lilypad"),
         b("digispark-attiny85", "Digispark ATtiny85", "Digistump", "devkit", {"length": 26, "width": 19, "color": BLACK_PCB, "can": None, "rows": False}, ["P0", "P1", "P2", "P3", "P4", "P5", "5V", "GND", "VIN"], mcu="ATtiny85"),
         b("esp32-devkit-v1", "ESP32 DevKit V1 (ESP-WROOM-32)", ESP, "devkit", {"length": 51.5, "width": 28}, [f"GPIO{i}" for i in (0, 2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39)] + ["3V3", "GND", "VIN", "EN"], mcu="ESP32", lab_board="ttgo_t_beam", fqbn="esp32:esp32:esp32", wokwi="wokwi-esp32-devkit-v1"),
+        *(b(f"ttgo-lora32-{key}", f"TTGO LoRa32 {name} 433/470 MHz (SX1278, OLED)", "LilyGO", "lora32", {"card": key != "v1"},
+            [f"GPIO{i}" for i in pins] + ["3V3", "5V", "GND", "RST"], mcu="ESP32 + SX1278", lab_board=f"ttgo_lora32_{key}",
+            fqbn=f"esp32:esp32:ttgo-lora32:Revision={rev}", renode_board=f"ttgo_lora32_{file}") for key, name, file, rev, pins in (
+            ("v21", "V2.1", "v2_1", "TTGO_LoRa32_v21new", (0, 2, 4, 12, 13, 14, 15, 21, 22, 25, 34, 35, 36, 39)),
+            ("v2", "V2.0", "v2", "TTGO_LoRa32_V2", (0, 2, 4, 13, 14, 15, 21, 22, 25, 32, 33, 34, 35, 36, 39)),
+            ("v1", "V1", "v1", "TTGO_LoRa32_V1", (0, 2, 12, 13, 17, 21, 22, 23, 25, 32, 33, 34, 35, 36, 37, 38, 39)))),
         b("esp32-s3-devkitc-1", "ESP32-S3-DevKitC-1", ESP, "devkit", {"length": 69, "width": 25.5, "usb": "c"}, [f"GPIO{i}" for i in range(1, 22)] + ["3V3", "5V", "GND", "RST"], mcu="ESP32-S3", fqbn="esp32:esp32:esp32s3"),
         b("esp32-c3-devkitm-1", "ESP32-C3-DevKitM-1", ESP, "devkit", {"length": 39, "width": 25.4, "can": (13, 12)}, [f"GPIO{i}" for i in range(0, 11)] + ["3V3", "5V", "GND", "RST"], mcu="ESP32-C3", fqbn="esp32:esp32:esp32c3"),
         b("esp32-cam", "ESP32-CAM (AI-Thinker)", "AI-Thinker", "devkit", {"length": 40.5, "width": 27, "usb": "micro"}, ["GPIO0", "GPIO1", "GPIO2", "GPIO3", "GPIO4", "GPIO12", "GPIO13", "GPIO14", "GPIO15", "GPIO16", "5V", "3V3", "GND"], mcu="ESP32 + OV2640", fqbn="esp32:esp32:esp32cam"),
@@ -605,7 +631,9 @@ def _sensors() -> list[dict[str, Any]]:
         s("ad8232-ecg", "AD8232 heart monitor breakout", "Analog Devices", "analog", args={"length": 36, "width": 30, "color": RED, "pins": 6}, pins=["GND", "3V3", "OUTPUT", "LO-", "LO+", "SDN"], renode_class="AnalogSensor"),
         s("mlx90614-breakout", "MLX90614 infrared thermometer (GY-906)", "Melexis", "i2c", args={"length": 17, "width": 11.5, "top": [cyl(8.3, 4.2, 3, 1.6, 0, METAL)]}, library="Adafruit MLX90614 Library"),
         s("amg8833-breakout", "AMG8833 8 x 8 thermal camera breakout", "Panasonic", "i2c", args={"length": 25.8, "width": 25.5}, library="Adafruit AMG88xx Library"),
-        s("neo-6m-gps", "u-blox NEO-6M GPS module (GY-NEO6MV2)", "u-blox", "uart", "gps", renode_class="UbloxNeo6", library="TinyGPSPlus", webots=("GPS", {})),
+        s("neo-6m-gps", "u-blox NEO-6M GPS module (NEO-6M-0-001, GY-NEO6MV2)", "u-blox", "uart", "gps", pins=["VCC", "RX", "TX", "GND", "PPS"], renode_class="UbloxNeo6", library="TinyGPSPlus", webots=("GPS", {})),
+        s("sim900-gsm", "SIM900 GSM/GPRS modem module", "SIMCom", "uart", "modem", {"text": "SIM900"}, ["VCC", "GND", "TX", "RX", "PWRKEY", "STATUS"], renode_class="SIM900", library="TinyGSM"),
+        s("bg96-lte", "BG96 LTE-M / NB-IoT / GSM modem module with GPS", "Quectel", "uart", "modem", {"length": 50, "width": 45, "color": BLACK_PCB, "can": (26.5, 22.5), "text": "BG96"}, ["VCC", "GND", "TX", "RX", "PWRKEY", "STATUS"], renode_class="BG96", library="TinyGSM"),
         s("atgm336h-gps", "ATGM336H GPS + BeiDou module (GP-02 / ATGM336H-5N)", "ZhongKeWei", "uart", "gps", renode_class="ATGM336H", library="TinyGPSPlus", webots=("GPS", {})),
         s("neo-m9n-gps", "u-blox NEO-M9N GNSS module", "u-blox", "uart", "gps", renode_class="UbloxNeoM9N", library="TinyGPSPlus", webots=("GPS", {})),
         s("zed-f9p-gps", "u-blox ZED-F9P RTK GNSS module", "u-blox", "uart", "gps", renode_class="UbloxZedF9P", library="TinyGPSPlus", webots=("GPS", {})),

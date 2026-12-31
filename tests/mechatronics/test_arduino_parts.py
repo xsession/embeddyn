@@ -1,6 +1,7 @@
 """The Arduino bench: the parts table, its catalog asset, shapes, Webots PROTOs and the Lab's API and page."""
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -59,6 +60,7 @@ def test_backends_point_at_things_that_exist():
     assert items["servo-sg90"]["metadata"]["webots"]["device"] == "RotationalMotor"
     parts_dir = ROOT / "externals" / "renode" / "src" / "Infrastructure" / "src" / "Emulator" / "Peripherals" / "Peripherals" / "Parts"
     if parts_dir.is_dir():                                         # the Renode tree is a submodule: check when it is there
+        @functools.cache
         def classes(folder):
             source = "".join(path.read_text(encoding="utf-8", errors="ignore") for path in (parts_dir.parent / folder).glob("*.cs"))
             return set(re.findall(r"public (?:sealed |abstract )?class (\w+)", source))

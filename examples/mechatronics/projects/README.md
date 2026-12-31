@@ -52,6 +52,8 @@ Work them with their sliders. The **Forces** button in the 3-D view shows what e
 | `wifi-ble-demo` | An ESP32 opens a Wi-Fi network and a Bluetooth service; another ESP32 and an ESP8266 join. [More](wifi-ble-demo/README.md) | Arduino and ESP8266 SDK |
 | `ble-range-test` | Two nRF52840 SuperMini count Bluetooth packets while you pull the distance. [More](ble-range-test/README.md) | Zephyr, 2 x nRF52840 |
 | `mixed-mesh` | Six boards pass readings on, over ESP-NOW and Bluetooth; switch one off and the others find another way. [More](mixed-mesh/README.md) | 2 x ESP32, 2 x ESP8266, 2 x nRF52840 |
+| `lora-gps-tracker` | A TTGO LoRa32 with a NEO-6M GPS sends where it is over LoRa; another one shows the distance. Drag the tracker over the map. [More](lora-gps-tracker/README.md) | Arduino, 2 x ESP32 with SX1278 |
+| `gsm-modems` | A car with a BG96 reports its position and opens a gate by text message; the gate has a SIM900 and answers. [More](gsm-modems/README.md) | Arduino, 2 x ESP32 |
 | `power-unit` | Battery and drive electronics under a load set by a slider | none |
 
 ## Run one

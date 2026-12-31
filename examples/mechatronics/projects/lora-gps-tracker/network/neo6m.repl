@@ -1,0 +1,11 @@
+// The NEO-6M (NEO-6M-0-001) on the tracker: TX -> GPIO34, RX <- GPIO4 (UART1), time pulse -> GPIO39.
+gps: Parts.UbloxNeo6 @ sysbus
+    uart: uart1
+    baud: 9600
+    Pps -> gpio@39
+
+// Not hardware: the Lab sets how many satellites it sees.
+feed: Miscellaneous.PropertyFeed @ sysbus 0xF0800000
+    targets: "sysbus.gps.Satellites"
+
+resetButton: Miscellaneous.ResetButton @ sysbus 0xF0A00000
