@@ -49,6 +49,16 @@ fi
 
 step() { printf '\n==> %s\n' "$*"; }
 
+# before the SDK download
+for tool in git cmake; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "missing prerequisite: $tool" >&2; exit 1; }
+done
+if [[ $HOST == windows ]]; then
+    command -v mingw32-make >/dev/null 2>&1 || command -v make >/dev/null 2>&1 \
+        || { echo "missing prerequisite: MinGW make (mingw32-make) - install MSYS2/MinGW or add it to PATH" >&2; exit 1; }
+    command -v gcc >/dev/null 2>&1 || { echo "missing prerequisite: gcc (MinGW)" >&2; exit 1; }
+fi
+
 # -- user-local toolchain -----------------------------------------------------------------
 if [[ $HOST == windows ]]; then
     DATA_HOME="${LOCALAPPDATA:-$HOME/AppData/Local}/embeddyn"
@@ -94,15 +104,6 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPE
 # Checkouts on volumes owned by another user trip git's ownership check.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'
 mkdir -p "$NUGET_PACKAGES" "$DOTNET_CLI_HOME"
-
-for tool in git cmake; do
-    command -v "$tool" >/dev/null 2>&1 || { echo "missing prerequisite: $tool" >&2; exit 1; }
-done
-if [[ $HOST == windows ]]; then
-    command -v mingw32-make >/dev/null 2>&1 || command -v make >/dev/null 2>&1 \
-        || { echo "missing prerequisite: MinGW make (mingw32-make) - install MSYS2/MinGW or add it to PATH" >&2; exit 1; }
-    command -v gcc >/dev/null 2>&1 || { echo "missing prerequisite: gcc (MinGW)" >&2; exit 1; }
-fi
 
 # -- build --------------------------------------------------------------------------------
 cd "$SRC"

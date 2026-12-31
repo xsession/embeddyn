@@ -36,11 +36,13 @@ function Repair-ManagedTree {
 }
 
 function Test-Library([string]$Path) {
+  $ErrorActionPreference = 'Continue'    # with 'Stop', Windows PowerShell 5.1 ends at the first line on a redirected stderr
   if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $false }
   $interpreters = @()
   if ($Python) { $interpreters += $Python }
   $interpreters += @('python', 'py')
   foreach ($interpreter in $interpreters) {
+    if (-not (Get-Command $interpreter -ErrorAction SilentlyContinue)) { continue }
     $argv = @()
     if ($interpreter -eq 'py') { $argv += '-3' }
     $argv += @('-c', "import ctypes,os,sys; p=sys.argv[1]; os.add_dll_directory(os.path.dirname(p)); ctypes.CDLL(p)", $Path)

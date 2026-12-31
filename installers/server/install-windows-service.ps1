@@ -44,8 +44,10 @@ if ($Remote) {
 $arguments = "-m embeddyn lab --host $hostName --port $Port$extra"
 # a Python that has embeddyn only from this checkout's folder (not installed) runs there
 Push-Location $env:USERPROFILE
+$ErrorActionPreference = 'Continue'      # with 'Stop', Windows PowerShell 5.1 ends at the first line on a redirected stderr
 & $python -c 'import embeddyn.mechatronics.gui.server' 2>$null
 $installed = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = 'Stop'
 Pop-Location
 $workdir = if ($installed) { $env:USERPROFILE } else { $root }
 $action = New-ScheduledTaskAction -Execute $pythonw -Argument $arguments -WorkingDirectory $workdir

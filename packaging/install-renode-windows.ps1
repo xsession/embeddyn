@@ -34,19 +34,21 @@ foreach ($candidate in @("$env:ProgramFiles\Git\usr\bin\bash.exe", "${env:Progra
   if (-not $bash -and (Test-Path -LiteralPath $candidate)) { $bash = $candidate }
 }
 if (-not $bash) { $found = Get-Command bash -ErrorAction SilentlyContinue; if ($found) { $bash = $found.Source } }
-if (-not $bash) { throw 'Git Bash not found: install Git for Windows (it brings bash, mingw32-make and the MinGW gcc Renode needs)' }
-$uname = (& $bash -c 'uname -s' 2>$null)
+if (-not $bash) { throw 'Git Bash not found: install Git for Windows (it brings bash; Renode also needs cmake and MinGW: gcc, mingw32-make)' }
+# From here on programs write to a redirected stderr, which ends the script in Windows PowerShell 5.1 under 'Stop'.
+$ErrorActionPreference = 'Continue'
+# -l: usr\bin\bash.exe has its own tools (uname, cygpath) on PATH only as a login shell
+$uname = (& $bash -lc 'uname -s' 2>$null | Select-Object -Last 1)
 if ($uname -notmatch '^(MINGW|MSYS|CYGWIN)') {
   throw "bash at $bash is not Git Bash/MSYS2 (uname: $uname); install Git for Windows or MSYS2"
 }
 
 $script = Join-Path $Root 'tools\renode\build-embeddyn.sh'
-$unixScript = (& $bash -c "cygpath -u '$(($script -replace '\\', '/'))'" 2>$null)
+$unixScript = (& $bash -lc "cygpath -u '$(($script -replace '\\', '/'))'" 2>$null)
 if (-not $unixScript) { $unixScript = $script }
-$args = @()
-if ($Force) { $args += '--force' }
+$options = if ($Force) { '--force' } else { '' }
 if (-not $Quiet) { Write-Host "Building the embeddyn Renode fork (first build takes a while)..." }
-& $bash -lc "bash '$unixScript' $($args -join ' ')" 2>&1 | ForEach-Object { if (-not $Quiet) { Write-Host $_ } }
+& $bash -lc "bash '$unixScript' $options" 2>&1 | ForEach-Object { if (-not $Quiet) { Write-Host $_ } }
 if ($LASTEXITCODE -ne 0) { throw "the Renode fork build failed ($LASTEXITCODE); see the output above" }
 
 if (-not (Test-Path -LiteralPath $Exe)) {

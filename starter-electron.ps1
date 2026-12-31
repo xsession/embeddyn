@@ -71,8 +71,8 @@ if ($Check) { Write-Host "`nCheck complete - run .\starter-electron.ps1 to open 
 
 if ($Packager) {
   Step 'Building the bundled backend (PyInstaller)'
-  & $python -c 'import PyInstaller' 2>$null
-  if ($LASTEXITCODE -ne 0) { & $python -m pip install pyinstaller }
+  & $python -m pip install --disable-pip-version-check pyinstaller      # does nothing when it is there
+  if ($LASTEXITCODE -ne 0) { throw 'installing PyInstaller failed' }
   & $python packaging/build_desktop.py --clean --onedir --name embeddyn-studio-backend
   if ($LASTEXITCODE -ne 0) { throw 'backend build failed' }
   Step 'Building the installer'

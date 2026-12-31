@@ -190,6 +190,17 @@ def test_every_system_has_a_file_to_start():
         assert "-m embeddyn.modules" in script and 'modules install "$modules" --only' in script
 
 
+def test_windows_scripts_find_python_in_one_place():
+    """`python` on PATH can be the Microsoft Store alias, and Windows PowerShell 5.1 ends a script under 'Stop' when a
+    program writes to a redirected stderr."""
+    for name in ("run.ps1", "install-windows.ps1", "bootstrap.ps1", "install.cmd"):
+        assert "find-python-windows.ps1" in (ROOT / name).read_text(encoding="utf-8"), name
+    scripts = [*ROOT.glob("*.ps1"), *(ROOT / "packaging").glob("*.ps1"), *(ROOT / "installers" / "server").glob("*.ps1")]
+    for path in scripts:
+        script = path.read_text(encoding="utf-8")
+        assert "2>" not in script or "$ErrorActionPreference = 'Continue'" in script, path.name
+
+
 def test_the_windows_installer_offers_the_same_modules():
     sys.path.insert(0, str(ROOT / "tools"))
     import deploy

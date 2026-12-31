@@ -30,6 +30,8 @@ PROJECT_VERSION = re.compile(r'(?m)^(version\s*=\s*")([^"]+)(")', )
 
 # what the server archive carries (paths relative to the checkout); externals/pin_configurator is added filtered
 SERVER_ITEMS = ["embeddyn", "vsd", "examples/mechatronics", "packaging/icons", "packaging/requirements-studio.txt",
+                "packaging/find-python-windows.ps1", "packaging/install-ngspice-windows.ps1",
+                "packaging/install-renode-windows.ps1",
                 "installers/server", "pyproject.toml", "README.md", "LICENSE", "run.sh", "run.ps1", "run.bat",
                 "start.sh", "start.bat", "install-linux.sh", "install-windows.ps1", "install-windows.bat",
                 "bootstrap.py", "bootstrap.sh", "bootstrap.ps1", "bootstrap.cmd", "embeddyn.yml", "embeddyn.lock.json",

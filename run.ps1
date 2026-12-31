@@ -22,6 +22,7 @@ if (Test-Path -LiteralPath $userEnv) { . $userEnv }
 
 function Step($text) { Write-Host "`n== $text ==" }
 function Renode-Version($exe) {
+  $ErrorActionPreference = 'Continue'
   try {
     $text = (& $exe --version 2>$null | Select-Object -First 1)
     if ($text -match '(\d+)\.(\d+)\.(\d+)') { return [version]$Matches[0] }
@@ -69,22 +70,23 @@ if (-not $env:RENODE_BIN -and $env:EMBEDDYN_RENODE -ne '0') {
     $env:RENODE_BIN = (Resolve-Path -LiteralPath $candidate).Path
   } else {
     Step 'Checking embeddyn-compatible Renode'
-    $renodeExe = & (Join-Path $PSScriptRoot 'packaging\install-renode-windows.ps1') -Quiet | Select-Object -Last 1
-    if ($renodeExe) { $env:RENODE_BIN = "$renodeExe" }
+    try {
+      $renodeExe = & (Join-Path $PSScriptRoot 'packaging\install-renode-windows.ps1') | Select-Object -Last 1
+      if ($renodeExe) { $env:RENODE_BIN = "$renodeExe" }
+    } catch {
+      Write-Host "note: Renode is not ready, so firmware cannot be simulated yet; the rest of the Lab works: $($_.Exception.Message)"
+    }
   }
   if ($env:RENODE_BIN) { Write-Host "RENODE_BIN=$env:RENODE_BIN" }
   }
 }
 function Have($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
 
-function Find-Python {
-  foreach ($candidate in @(@('py', '-3'), @('python'), @('python3'))) {
-    if (-not (Have $candidate[0])) { continue }
-    $argv = @($candidate | Select-Object -Skip 1) + @('-c', 'import sys; sys.exit(sys.version_info < (3, 10))')
-    & $candidate[0] @argv 2>$null
-    if ($LASTEXITCODE -eq 0) { return , $candidate }
-  }
-  return $null
+# Windows PowerShell 5.1 with 'Stop' ends the script when a program writes to a redirected stderr
+function Test-Import($exe, $modules) {
+  $ErrorActionPreference = 'Continue'
+  & $exe -c "import $modules" 2>$null | Out-Null
+  return $LASTEXITCODE -eq 0
 }
 
 if ($env:EMBEDDYN_PYTHON) {
@@ -92,23 +94,15 @@ if ($env:EMBEDDYN_PYTHON) {
   Step "Using $python"
 } else {
   Step 'Checking prerequisites'
-  $system = Find-Python
-  if (-not $system) {
-    if (-not (Have 'winget')) { throw 'Python 3.10+ not found and winget is missing: install Python from python.org and run .\run.ps1 again' }
-    Write-Host 'Python 3.10+ not found - installing with winget...'
-    winget install --id Python.Python.3.12 --exact --silent --accept-package-agreements --accept-source-agreements
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    $system = Find-Python
-    if (-not $system) { throw 'Python 3.10+ is still missing (open a new terminal and try again)' }
-  }
+  $system = & (Join-Path $PSScriptRoot 'packaging\find-python-windows.ps1') | Select-Object -Last 1
+  if (-not $system) { throw 'Python 3.10+ is required and could not be installed: get it from https://www.python.org and run .\run.ps1 again' }
   if (-not (Have 'git')) { throw 'git not found on PATH: install Git and run .\run.ps1 again' }
   $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
   $ready = $false
-  if (Test-Path $python) { & $python -c 'import fastapi, flask' 2>$null; $ready = ($LASTEXITCODE -eq 0) }
+  if (Test-Path $python) { $ready = Test-Import $python 'fastapi, flask' }
   if (-not $ready) {
     Step "Setting up the '$SetupProfile' profile (.venv)"
-    $bootstrap = @($system | Select-Object -Skip 1) + @('bootstrap.py', 'bootstrap', '--profile', $SetupProfile, '--no-sync', '--skip-doctor')
-    & $system[0] @bootstrap
+    & $system bootstrap.py bootstrap --profile $SetupProfile --no-sync --skip-doctor
     if ($LASTEXITCODE -ne 0) { throw "bootstrap failed ($LASTEXITCODE)" }
   }
 }

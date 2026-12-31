@@ -107,19 +107,12 @@ if ($Desktop -or $Release -or $File) {
 if (-not (Test-Path 'pyproject.toml') -or -not (Test-Path 'embeddyn\mechatronics\gui')) {
   throw 'run this from an embeddyn checkout, or use -Release / -File'
 }
-$python = $null
-foreach ($candidate in @(@('py', '-3'), @('python'))) {
-  if (-not (Have $candidate[0])) { continue }
-  $argv = @($candidate | Select-Object -Skip 1) + @('-c', 'import sys, venv; sys.exit(sys.version_info < (3, 10))')
-  & $candidate[0] @argv 2>$null
-  if ($LASTEXITCODE -eq 0) { $python = $candidate; break }
-}
-if (-not $python) { throw 'Python 3.10+ is required: winget install Python.Python.3.12 (or python.org), then run again' }
+$python = & (Join-Path $PSScriptRoot 'packaging\find-python-windows.ps1') | Select-Object -Last 1
+if (-not $python) { throw 'Python 3.10+ is required and could not be installed: get it from https://www.python.org, then run again' }
 $chosen = $Modules -join ','
 $extras = 'studio,pins,boards'
 if ($chosen) {
-  $argv = @($python | Select-Object -Skip 1) + @('-m', 'embeddyn.modules', $chosen)
-  $extras = & $python[0] @argv
+  $extras = & $python -m embeddyn.modules $chosen
   if ($LASTEXITCODE -ne 0) { throw 'these modules cannot be installed (see above)' }
 } elseif ((Test-Path .git) -and -not (Test-Path externals\pin_configurator\run.py)) { git submodule update --init externals/pin_configurator }
 
@@ -127,8 +120,7 @@ Step "Creating $venv"
 New-Item -ItemType Directory -Force -Path $appHome, $binDir | Out-Null
 $venvPython = Join-Path $venv 'Scripts\python.exe'
 if (-not (Test-Path $venvPython)) {
-  $argv = @($python | Select-Object -Skip 1) + @('-m', 'venv', $venv)
-  & $python[0] @argv
+  & $python -m venv $venv
   if ($LASTEXITCODE -ne 0) { throw 'creating the virtual environment failed' }
 }
 & $venvPython -m pip install --upgrade pip | Out-Null
