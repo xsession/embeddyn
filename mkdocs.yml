@@ -160,6 +160,8 @@ nav:
           - Hardware at another computer: lab/stations.md
           - Production hall: lab/hall.md
           - Drone: lab/drone.md
+          - Antenna designer: lab/antenna.md
+          - Radar and arrays: lab/radar.md
           - Optical discs: lab/disc.md
           - Floppies: lab/floppy.md
           - Logs: lab/logs.md

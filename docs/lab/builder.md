@@ -37,6 +37,7 @@ Choose by what you have in hand. The rail on the left says the same.
 | know what it weighs | **Mechanical** | inertias or masses on shafts, springs, dampers and gears |
 | have its datasheet | **Actuator** | a servo, motor, stepper, linear actuator or solenoid |
 | have it in your hand | **Identify** | a motor, gearbox, servo or belt from what you measure on it. See [Identify a real actuator](identify.md) |
+| want to send or hear radio | **Antenna** | an antenna from its sizes or wire by wire, solved and tuned, with its 3-D body. See [Antenna designer](antenna.md) |
 | see something get warm | **Thermal** | bodies with a heat capacity, and the ways their heat takes |
 | know what acts from outside | **Environment** | signals over the time: points to drag, sine, step, ramp, pulse, noise, a smooth move, or a formula that may use inputs |
 | know how it behaves | **Equation part** | inputs, parameters, states and outputs as equations |

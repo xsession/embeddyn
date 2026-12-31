@@ -1,0 +1,839 @@
+name: radio-link
+step_seconds: 0.001
+duration_seconds: 60.0
+instances:
+  yagi:
+    domain: electrical
+    model: embeddyn.mechatronics.radar.antenna:ReadyAntenna
+    options:
+      backend: python
+      max_step: 0.005
+      parameters:
+        shape: yagi
+      inputs:
+        turn: turn.value
+      outputs:
+        angle: yagi.angle
+        elevation: yagi.elevation
+        gain: yagi.gain
+        swr: yagi.swr
+        reflected: yagi.reflected
+        radiated: yagi.radiated
+        received: yagi.received
+        heard_from: yagi.heard_from
+      events:
+        air: air
+        pattern: yagi.pattern
+      subscribe:
+        hears: air
+      control: antenna_yagi
+  sender:
+    domain: electrical
+    model: embeddyn.mechatronics.radar.antenna:ReadyAntenna
+    options:
+      backend: python
+      max_step: 0.005
+      parameters:
+        shape: dipole
+        east: 1500.0
+        north: 2600.0
+      inputs:
+        power: power.value
+        frequency: frequency.value
+      outputs:
+        angle: sender.angle
+        elevation: sender.elevation
+        gain: sender.gain
+        swr: sender.swr
+        reflected: sender.reflected
+        radiated: sender.radiated
+        received: sender.received
+        heard_from: sender.heard_from
+      events:
+        air: air
+        pattern: sender.pattern
+      subscribe:
+        hears: air
+      control: antenna_dipole
+signals:
+  turn.value:
+    domain: environment
+    unit: deg
+    initial: 0.0
+  power.value:
+    domain: environment
+    unit: W
+    initial: 1.0
+  frequency.value:
+    domain: environment
+    unit: MHz
+    initial: 433.0
+  yagi.angle:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  yagi.elevation:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  yagi.gain:
+    domain: electrical
+    unit: dB
+    initial: 9.676
+  yagi.swr:
+    domain: electrical
+    unit: '1'
+    initial: 1.030798585
+  yagi.reflected:
+    domain: electrical
+    unit: W
+    initial: 0.0
+  yagi.radiated:
+    domain: electrical
+    unit: W
+    initial: 0.0
+  yagi.received:
+    domain: electrical
+    unit: dBm
+    initial: -174.0
+  yagi.heard_from:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  yagi.pattern:
+    domain: electrical
+    kind: event
+  sender.angle:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  sender.elevation:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  sender.gain:
+    domain: electrical
+    unit: dB
+    initial: 2.129
+  sender.swr:
+    domain: electrical
+    unit: '1'
+    initial: 1.44421559
+  sender.reflected:
+    domain: electrical
+    unit: W
+    initial: 0.03303
+  sender.radiated:
+    domain: electrical
+    unit: W
+    initial: 0.965519545
+  sender.received:
+    domain: electrical
+    unit: dBm
+    initial: -174.0
+  sender.heard_from:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  sender.pattern:
+    domain: electrical
+    kind: event
+metadata:
+  description: Radio link with a Yagi. A dipole 3 km away in the north-east sends; turn the Yagi until it hears
+    it best, at 30 degrees. From the side it hears nothing, from behind a little. Away from 433 MHz both antennas
+    take in less.
+  gui:
+    layout:
+      yagi:
+      - 330.0
+      - 0.0
+      sender:
+      - 330.0
+      - 280.0
+      turn:
+      - 0.0
+      - 0.0
+      power:
+      - 0.0
+      - 100.0
+      frequency:
+      - 0.0
+      - 200.0
+      yagi_body:
+      - 1130.0
+      - 0.0
+      sender_body:
+      - 1130.0
+      - 100.0
+      beam:
+      - 800.0
+      - 0.0
+      level:
+      - 800.0
+      - 100.0
+      scope:
+      - 800.0
+      - 200.0
+      bus_air:
+      - 1540.0
+      - 40.0
+    nodes:
+    - id: turn
+      kind: source
+      part: slider
+      label: turn
+      icon: slider
+      settings:
+        minimum: -180.0
+        maximum: 180.0
+        value: 0.0
+        unit: deg
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: turn.value
+    - id: power
+      kind: source
+      part: slider
+      label: power
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 10.0
+        value: 1.0
+        unit: W
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: power.value
+    - id: frequency
+      kind: source
+      part: slider
+      label: frequency
+      icon: slider
+      settings:
+        minimum: 380.0
+        maximum: 490.0
+        value: 433.0
+        unit: MHz
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: frequency.value
+    - id: yagi_body
+      kind: scene
+      part: scene_model
+      label: yagi_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: foot
+            shape: cylinder
+            size:
+            - 187.103
+            - 7.128
+            - ''
+            at:
+            - 0
+            - 3.564
+            - 0.0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#3a3f46'
+            finish: metal
+          - id: post
+            shape: cylinder
+            size:
+            - 26.729
+            - 380.4394333333334
+            - ''
+            at:
+            - 0
+            - 197.34745
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+          - id: collar
+            shape: cylinder
+            size:
+            - 57.913
+            - 10.692
+            - ''
+            at:
+            - 0
+            - 12.028
+            - 0.0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#c3c9cf'
+            finish: metal
+          - id: drive_box
+            shape: box
+            size:
+            - 53.458
+            - 40.093
+            - 53.458
+            at:
+            - 0
+            - 367.52041666666673
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+          - id: turntable
+            shape: cylinder
+            size:
+            - 49.003
+            - 7.128
+            - ''
+            at:
+            - 0
+            - 391.1310333333334
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#b9c0c8'
+            finish: metal
+            rides: angle
+          - id: fork
+            shape: box
+            size:
+            - 4.455
+            - 57.913
+            - 17.819
+            at:
+            - -15.146433333333334
+            - 423.2058333333334
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+            rides: angle
+          - id: fork_2
+            shape: box
+            size:
+            - 4.455
+            - 57.913
+            - 17.819
+            at:
+            - 15.146433333333334
+            - 423.2058333333334
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+            rides: angle
+          - id: pivot
+            shape: cylinder
+            size:
+            - 9.801
+            - 40.984
+            - ''
+            at:
+            - 0
+            - 445.48
+            - 0
+            turn:
+            - 0
+            - 0
+            - 90
+            color: '#b9c0c8'
+            finish: metal
+            rides: elevation
+          - id: wire
+            shape: cylinder
+            size:
+            - 2.769
+            - 333.408
+            - ''
+            at:
+            - 0.0
+            - 445.48
+            - -0.0
+            turn:
+            - 0.0
+            - 0
+            - -90.0
+            color: '#c98a4b'
+            finish: metal
+            rides: elevation
+          - id: wire_2
+            shape: cylinder
+            size:
+            - 2.769
+            - 352.108
+            - ''
+            at:
+            - 0.0
+            - 445.48
+            - 139.9
+            turn:
+            - 0.0
+            - 0
+            - -90.0
+            color: '#c98a4b'
+            finish: metal
+            rides: elevation
+          - id: wire_3
+            shape: cylinder
+            size:
+            - 2.769
+            - 298.808
+            - ''
+            at:
+            - 0.0
+            - 445.48
+            - -83.08
+            turn:
+            - 0.0
+            - 0
+            - -90.0
+            color: '#c98a4b'
+            finish: metal
+            rides: elevation
+          - id: wire_4
+            shape: cylinder
+            size:
+            - 2.769
+            - 297.319
+            - ''
+            at:
+            - 0.0
+            - 445.48
+            - -238.88
+            turn:
+            - 0.0
+            - 0
+            - -90.0
+            color: '#c98a4b'
+            finish: metal
+            rides: elevation
+          - id: wire_5
+            shape: cylinder
+            size:
+            - 2.769
+            - 295.831
+            - ''
+            at:
+            - 0.0
+            - 445.48
+            - -394.68
+            turn:
+            - 0.0
+            - 0
+            - -90.0
+            color: '#c98a4b'
+            finish: metal
+            rides: elevation
+          - id: feed
+            shape: box
+            size:
+            - 8.224
+            - 8.224
+            - 8.224
+            at:
+            - 0.0
+            - 445.48
+            - -0.0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#1d2024'
+            finish: gloss
+            rides: elevation
+          - id: boom
+            shape: box
+            size:
+            - 6.168
+            - 6.168
+            - 534.58
+            at:
+            - 0
+            - 440.957
+            - -127.39
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#3a3f46'
+            finish: gloss
+            rides: elevation
+          rules: []
+          joints:
+          - id: angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: true
+            drive: pin
+          - id: elevation
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 445.48
+            - 0
+            rides: angle
+            min: -90
+            max: 90
+            reverse: false
+            drive: pin
+          beam:
+            rides: elevation
+            at:
+            - 0.0
+            - 445.48
+            - -127.39
+            reach: 855.3
+          shown:
+            angle: 150
+            elevation: 8
+      ports:
+      - name: angle
+        direction: in
+        unit: deg
+      - name: elevation
+        direction: in
+        unit: deg
+      channels:
+        angle: yagi.angle
+        elevation: yagi.elevation
+    - id: sender_body
+      kind: scene
+      part: scene_model
+      label: sender_body
+      icon: model
+      settings:
+        x: 0.728
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: foot
+            shape: cylinder
+            size:
+            - 115.115
+            - 4.385
+            - ''
+            at:
+            - 0
+            - 2.193
+            - 0.0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#3a3f46'
+            finish: metal
+          - id: post
+            shape: cylinder
+            size:
+            - 16.444999999999997
+            - 234.06383333333332
+            - ''
+            at:
+            - 0
+            - 121.41725
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+          - id: collar
+            shape: cylinder
+            size:
+            - 35.631
+            - 6.578
+            - ''
+            at:
+            - 0
+            - 7.4
+            - 0.0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#c3c9cf'
+            finish: metal
+          - id: drive_box
+            shape: box
+            size:
+            - 32.89
+            - 24.667
+            - 32.89
+            at:
+            - 0
+            - 226.11541666666665
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+          - id: turntable
+            shape: cylinder
+            size:
+            - 30.149
+            - 4.385
+            - ''
+            at:
+            - 0
+            - 240.64183333333332
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#b9c0c8'
+            finish: metal
+            rides: angle
+          - id: fork
+            shape: box
+            size:
+            - 2.741
+            - 35.631
+            - 10.963
+            at:
+            - -9.318833333333332
+            - 260.37583333333333
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+            rides: angle
+          - id: fork_2
+            shape: box
+            size:
+            - 2.741
+            - 35.631
+            - 10.963
+            at:
+            - 9.318833333333332
+            - 260.37583333333333
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+            rides: angle
+          - id: pivot
+            shape: cylinder
+            size:
+            - 6.03
+            - 25.216
+            - ''
+            at:
+            - 0
+            - 274.08
+            - 0
+            turn:
+            - 0
+            - 0
+            - 90
+            color: '#b9c0c8'
+            finish: metal
+            rides: elevation
+          - id: wire
+            shape: cylinder
+            size:
+            - 2.769
+            - 330.008
+            - ''
+            at:
+            - 0.0
+            - 274.08
+            - -0.0
+            turn:
+            - 0.0
+            - 0
+            - -90.0
+            color: '#c98a4b'
+            finish: metal
+            rides: elevation
+          - id: feed
+            shape: box
+            size:
+            - 6.923
+            - 6.923
+            - 6.923
+            at:
+            - 0.0
+            - 274.08
+            - -0.0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#1d2024'
+            finish: gloss
+            rides: elevation
+          rules: []
+          joints:
+          - id: angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: true
+            drive: pin
+          - id: elevation
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 274.08
+            - 0
+            rides: angle
+            min: -90
+            max: 90
+            reverse: false
+            drive: pin
+          beam:
+            rides: elevation
+            at:
+            - 0.0
+            - 274.08
+            - -0.0
+            reach: 526.2
+          shown:
+            angle: 150
+            elevation: 8
+      ports:
+      - name: angle
+        direction: in
+        unit: deg
+      - name: elevation
+        direction: in
+        unit: deg
+      channels:
+        angle: sender.angle
+        elevation: sender.elevation
+    - id: beam
+      kind: instrument
+      part: beam_view
+      label: beam
+      icon: array
+      settings:
+        form: polar
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: yagi.pattern
+    - id: level
+      kind: instrument
+      part: multimeter
+      label: level
+      icon: meter
+      settings:
+        mode: value
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: yagi.received
+    - id: scope
+      kind: instrument
+      part: oscilloscope
+      label: scope
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: yagi.received
+        B: yagi.angle
+        C: sender.swr
+        D: sender.radiated
+    view:
+      groups:
+      - id: group
+        label: radar_set
+        path: radar_set
+        members:
+        - turn
+        - power
+        - frequency
+        - yagi
+        - yagi_body
+        - sender
+        - sender_body
+        - beam
+        - level
+        - scope

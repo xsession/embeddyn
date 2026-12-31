@@ -17,6 +17,7 @@ import * as machine from './machinebuilder.js';
 import * as panel from './panelbuilder.js';
 import { refill } from './refill.js';
 import { entries, entry, lookOfDoc, lookOfModel, lookOfPart, modelOf, picture, viewSwitch } from './partviews.js';
+import { antennaKind } from './antennadesign.js';
 import { cameraFor, orbit, paint } from './render3d.js';
 import { previewBodies } from './scene3d.js';
 import { api, DOMAIN_COLORS, emit, GLYPHS, KIND_COLORS, markDirty, state as lab, toast, TRACE_COLORS } from './store.js';
@@ -767,8 +768,9 @@ machine.use({ h, field, heading, select, slug, free, short, numberInput, howMany
 const machineStarts = (kind) => () => (info.starts?.[kind] || []);
 const mechanism = editor('mechanism', { ...machine.mechanism, starts: machineStarts('mechanism') });
 const system = editor('system', { ...machine.system, starts: machineStarts('system') });
+const antenna = editor('antenna', { ...antennaKind, starts: machineStarts('antenna') });
 
-export const EDITORS = { mechanism, system, electrical, thermal, mechanical, environment, source, instrument, scene, bus, version };
+export const EDITORS = { mechanism, system, electrical, thermal, mechanical, environment, source, instrument, scene, bus, version, antenna };
 
 /** What opens to change a library part, or null when it has nothing of its own to change. The ready part itself stays. */
 export function changer(part) {

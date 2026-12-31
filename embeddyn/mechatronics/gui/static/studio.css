@@ -568,7 +568,9 @@ body.pnl-dragging iframe { pointer-events: none; }          /* a framed workspac
 
 /* RF / EMC workspace: its Design page (rfdesign.js, rfsheet.js, rfplot.js) */
 #ws-rf .panel-view { inset: 31px 0 0 0; }
-#ws-rf:not([data-mode="check"]) #rf, #ws-rf:not([data-mode="design"]) :is(#rfd, #rfd-tools), #ws-rf:not([data-mode="field"]) #rff { display: none; }
+#ws-rf:not([data-mode="check"]) #rf, #ws-rf:not([data-mode="design"]) :is(#rfd, #rfd-tools), #ws-rf:not([data-mode="field"]) #rff, #ws-rf:not([data-mode="arrays"]) #rfa { display: none; }
+.rfa-two { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(320px, 3fr); gap: 8px; } .rfa-two > div { display: grid; gap: 8px; } .rfa .rfa-map { height: auto; min-height: 420px; }
+.rfa-go { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; } @media (max-width: 1100px) { .rfa-two { grid-template-columns: minmax(0, 1fr); } }
 .rff { position: absolute; inset: 31px 0 0 0; overflow: auto; padding: 8px; } .rff .rfd-split > div:first-child { display: grid; gap: 8px; } .rff .rfd-form .go select { flex: 1 1 100%; }
 .rfd-tools { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
 .rfd-tools label.small { display: inline-flex; align-items: center; gap: 4px; }
@@ -1294,3 +1296,16 @@ body[data-lab-window] #act-edge, body[data-lab-detached] #act-edge { display: no
 .md-said { flex: 1; color: var(--muted); }
 .md-close { margin-left: auto; }
 .wl-body .ml-total { bottom: -10px; }
+/* the antenna designer (antennadesign.js) */
+.pf-edit.pf-antenna { grid-template-columns: 330px minmax(0, 1fr) 210px; } .pf-antenna .pf-picture { overflow: auto; flex: 1; }
+.an-view { display: grid; gap: 8px; align-content: start; min-width: 0; } .an-view .rfd-plot [hidden], .an-view [hidden] { display: none; }
+.rfd-plot.an-space-box { height: 440px; } .an-space-box header button.active { border-color: var(--accent); color: var(--accent); } .an-space-box header button { padding: 1px 8px; }
+.an-space { touch-action: none; cursor: grab; } .an-space:active { cursor: grabbing; }
+.an-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; } .an-figures .rfd-plot { height: 270px; }
+.an-key { display: inline-flex; gap: 10px; } .an-key span { display: inline-flex; align-items: center; gap: 4px; } .an-key i { width: 12px; height: 3px; }
+.an-view .rfd-cards { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); } .an-note, .an-files { grid-column: 1 / -1; margin: 0; } .an-files { flex-wrap: wrap; }
+.an-size { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 6px; align-items: center; } .an-size .pf-tick { color: var(--muted); font-size: 11px; }
+.an-form label.pf-tick { display: flex; flex-flow: row nowrap; grid-template-columns: none; align-items: center; gap: 5px; width: auto; margin: 4px 0; white-space: normal; } .an-form .an-size label.pf-tick { margin: 0; } .an-form label.pf-tick input { margin: 0; width: auto; flex: none; } .an-wires .pf-rowhead { display: flex; flex-wrap: nowrap; gap: 5px; align-items: center; } .an-wires .pf-rowhead input { flex: 1; min-width: 0; } .an-wires .pf-rowhead button { flex: none; width: auto; }
+.an-point { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; } .an-point input { min-width: 0; padding-left: 4px; padding-right: 2px; }
+.an-wires { display: grid; gap: 6px; margin-bottom: 6px; } .an-wires .pf-item .be-field { grid-template-columns: 64px minmax(0, 1fr); } .an-wires .an-picked { border-color: #3fa7d6; box-shadow: inset 3px 0 #3fa7d6; }
+.an-tuned { margin: 4px 0; } .an-form { padding: 8px; overflow: visible; } .an-form .be-side { padding: 0; border: 0; overflow: visible; background: none; }

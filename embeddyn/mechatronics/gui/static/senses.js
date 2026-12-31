@@ -4,7 +4,7 @@ import { api, data, emit, state } from './store.js';
 import { listenTo, players } from './sound.js';
 
 const ENDED = ['done', 'stopped', 'error'], going = () => state.session && !ENDED.includes(state.session.status);
-const element = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+export const element = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 const query = (more) => new URLSearchParams(more).toString();
 
 /** The newest event of a signal up to the time that is shown (replay goes back). */
@@ -46,7 +46,7 @@ export function capture(node) {
   } };
 }
 
-function sheet(node, header, tools, tall = 420) {
+export function sheet(node, header, tools, tall = 420) {
   const canvas = element('canvas'), body = element('div', { className: 'card-body sense-body' }, canvas), foot = element('div', { className: 'note sense-foot' });
   const root = element('div', { className: 'card wide' }, header(node, ...tools), body, foot);
   root.style.height = `${tall}px`;
@@ -56,8 +56,8 @@ function sheet(node, header, tools, tall = 420) {
   canvas.onpointerleave = () => { at.x = at.y = null; };
   return { root, canvas, foot, fit, at };
 }
-const words = (g, text, x, y, align = 'left') => { g.font = '12px system-ui'; g.textAlign = align; g.lineWidth = 3; g.strokeStyle = '#000b'; g.strokeText(text, x, y); g.fillStyle = '#fff'; g.fillText(text, x, y); };
-const choose = (node, key, options, title) => { const e = element('select', { title, onchange: () => { node.settings[key] = e.value; state.dirty = true; } }, ...options.map(([value, label]) => element('option', { value, textContent: label, selected: String(node.settings[key] ?? options[0][0]) === value }))); e.setAttribute('aria-label', title); return e; };
+export const words = (g, text, x, y, align = 'left') => { g.font = '12px system-ui'; g.textAlign = align; g.lineWidth = 3; g.strokeStyle = '#000b'; g.strokeText(text, x, y); g.fillStyle = '#fff'; g.fillText(text, x, y); };
+export const choose = (node, key, options, title) => { const e = element('select', { title, onchange: () => { node.settings[key] = e.value; state.dirty = true; } }, ...options.map(([value, label]) => element('option', { value, textContent: label, selected: String(node.settings[key] ?? options[0][0]) === value }))); e.setAttribute('aria-label', title); return e; };
 const metres = (mm) => (mm >= 1000 ? `${(mm / 1000).toFixed(2)} m` : `${Math.round(mm)} mm`);
 
 /** The picture of a camera; with `depth` that of a time-of-flight camera, whose numbers show under the mouse. */

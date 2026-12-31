@@ -28,6 +28,7 @@ export function ticks(lo, hi, count) {
 }
 export function tip(text, e) {
   const t = document.getElementById('rfd-tip');
+  if (t.parentElement !== document.body) document.body.append(t);           // it is used outside its workspace, too
   t.classList.toggle('hidden', !text);
   if (!text) return;
   t.textContent = text;

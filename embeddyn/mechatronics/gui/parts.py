@@ -53,6 +53,7 @@ PORT_UNITS: dict[str, dict[str, str]] = {
 
 from ..drives.catalog import UNITS as _DRIVE_UNITS, parts as _drive_parts  # noqa: E402
 from ..motors import PORT_UNITS as _MOTOR_UNITS  # noqa: E402
+from ..radar.catalog import parts as _radar_parts  # noqa: E402
 
 PORT_UNITS.update(_MOTOR_UNITS)
 PORT_UNITS.update(_DRIVE_UNITS)
@@ -177,6 +178,9 @@ _INSTRUMENTS = [
     ("tof_view", "ToF camera", "tof", 1, "The picture of a time-of-flight camera on a machine: distances in colours, and as numbers under the mouse.", {}),
     ("lidar_view", "Lidar", "lidar", 1, "The scans of a lidar on a machine from above, with the nearest thing and the distance under the mouse.",
      {"reach": "", "trail": "1"}),
+    ("radar_view", "Radar screen", "ppi", 2, "What a radar hears around it, north at the top, with its plots and tracks: A the radar's lines, B the tracks. The mouse tells range, bearing, speed and course.",
+     {"reach": "", "glow": "1", "tracks": "1"}),
+    ("beam_view", "Beam pattern", "array", 1, "The beam of a dish or an array as it is now: across and upwards, with its side lobes and nulls.", {"form": "polar"}),
     ("microphone_view", "Microphone analyser", "mic", 1, "What a microphone on a machine hears, or any signal as sound: wave, spectrum, waterfall; listen, or save it as WAV.",
      {"volume": 0.5, "muted": True, "gain": 1.0}),
 ]
@@ -346,6 +350,7 @@ def part_library(made: bool = True) -> list[dict[str, Any]]:
     parts += encoder_parts()
     parts += motor_parts()
     parts += _drive_parts(_plant_part)                 # actuators, their drivers and power supplies
+    parts += _radar_parts(_plant_part)                 # dishes, arrays, the radar behind them and its targets
     try:
         from .control import parts as control_parts
         parts += control_parts()                     # the Control workspace's designs: a controller and its plant
@@ -637,9 +642,9 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
         if part_id == "state_machine":
             options["events"] = {"trace": f"{node_id}.trace"}
             new_signals[f"{node_id}.trace"] = {"domain": spec["domain"], "kind": "event"}
-        if part.get("made") == "mechanism":      # the pictures of its cameras
-            for port in part["ports"]:
-                if port.get("kind") == "event":
+        if part.get("made") == "mechanism" or "control" in options:      # the pictures of its cameras, the lines of a radar
+            for port in part.get("ports", []):
+                if port["name"].startswith("uart:"):
                     eye = port["name"].partition(":")[2]
                     options.setdefault("events", {})[eye] = f"{node_id}.{eye}"
                     new_signals[f"{node_id}.{eye}"] = {"domain": spec["domain"], "kind": "event"}

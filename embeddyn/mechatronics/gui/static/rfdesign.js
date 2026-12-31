@@ -4,6 +4,7 @@ import { askFields as askList, askSure } from './browse.js';
 import { open as openMenu, onRightClick } from './contextmenu.js';
 import { draw as drawSheet } from './rfsheet.js';
 import { COLORS, eng, num, plot, smith, tip } from './rfplot.js';
+import { openArrays } from './rfarrays.js';
 import { buildStudy, leaveField, openField } from './rffield.js';
 import { layoutRefresh, layoutSelect, openLayout } from './rflayout.js';
 import { api as call, toast } from './store.js';
@@ -610,7 +611,7 @@ function mode(m) {
   if ($('ws-rf').dataset.mode === 'field' && m !== 'field') leaveField();
   $('ws-rf').dataset.mode = m; store('embeddynRfMode', m);
   for (const b of $('rfd-mode').children) { b.classList.toggle('active', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); }
-  if (m === 'design') open(); else if (m === 'field') fieldStudies(); else window.dispatchEvent(new Event('resize'));
+  if (m === 'design') open(); else if (m === 'field') fieldStudies(); else if (m === 'arrays') openArrays({ h, form, F, figure, card, rows, table, tool, key, values: (id) => ui.forms[id] }); else window.dispatchEvent(new Event('resize'));
 }
 function init() {
   $('rfd-mode').onclick = (e) => { if (e.target.dataset.mode) mode(e.target.dataset.mode); };
@@ -630,7 +631,7 @@ function init() {
     else if (e.key === 'Delete' && part()) { e.preventDefault(); e.stopImmediatePropagation(); remove(part()); }
   }, true);
   const asked = new URLSearchParams(location.search);                    // KiCad's plugin opens the Lab at a page: ?detach=rf&rf=field&design=…
-  if (asked.get('rf')) { store('embeddynRfMode', asked.get('rf') === 'field' ? 'field' : 'design'); if (TABS[asked.get('tab')]) store('embeddynRfTab', asked.get('tab')); if (asked.get('design')) store('embeddynRffOpen', JSON.stringify([asked.get('design'), asked.get('study') || ''])); }
+  if (asked.get('rf')) { store('embeddynRfMode', ['field', 'arrays'].includes(asked.get('rf')) ? asked.get('rf') : 'design'); if (TABS[asked.get('tab')]) store('embeddynRfTab', asked.get('tab')); if (asked.get('design')) store('embeddynRffOpen', JSON.stringify([asked.get('design'), asked.get('study') || ''])); }
   document.addEventListener('workspace', (e) => { if (e.detail === 'rf') mode($('ws-rf').dataset.mode || store('embeddynRfMode') || 'design'); });
   let wait = 0; const again = () => { clearTimeout(wait); wait = setTimeout(() => { if (ui.doc && $('ws-rf').classList.contains('active') && $('ws-rf').dataset.mode === 'design') page(); }, 120); };
   let was = ''; new ResizeObserver(([e]) => { const now = `${Math.round(e.contentRect.width)} ${Math.round(e.contentRect.height)}`; if (now !== was) { was = now; again(); } }).observe($('rfd-page'));

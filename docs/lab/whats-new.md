@@ -13,6 +13,8 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Floppy drive** | floppies with real tracks: files, damage, the magnetisation up close, the drive for programs, virtual machines and the desktop | [Floppy](floppy.md) |
 | **Actuators and drivers** | 18 motors and actuators with driver and supply, ready wired, and the mistakes that destroy them | [Actuators](actuators.md) |
 | **Identify** | measure a real motor, gearbox, servo or belt, or fit it to a recording, and get its model | [Identify a real actuator](identify.md) |
+| **Antenna designer** | an antenna from its sizes or wire by wire: match, beam, tuning, and a part with a 3-D body that sends to and hears others | [Antenna designer](antenna.md) |
+| **Radar and arrays** | a rotating dish that finds and follows aircraft, a beam-forming array with a null against a jammer, a radar screen, and the pages to design them | [Radar and beam-forming arrays](radar.md) |
 | **Belts** | toothed, flat and V-belts and a belt axis that stretch, slip and jump teeth | [Belts](actuators.md#belts) |
 | **Parts with pictures** | the library and the catalog show every part in 3-D beside its pins, as cards, details or large icons | [Look through the library](builder.md#look-through-the-library) |
 | **Spelling** | the desktop app checks what you write in several languages at once | [Spelling in your languages](settings.md#spelling-in-your-languages) |

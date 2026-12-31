@@ -1,0 +1,1483 @@
+name: rotating-dish-radar
+step_seconds: 0.001
+duration_seconds: 120.0
+instances:
+  program:
+    domain: firmware
+    model: embeddyn.mechatronics.radar.plant:TurnProgram
+    options:
+      backend: python
+      max_step: 0.005
+      parameters: {}
+      inputs:
+        mode: mode.value
+        rpm: rpm.value
+        found: tracker.found
+        bearing: tracker.bearing
+        azimuth: dish.azimuth
+      outputs:
+        speed: program.speed
+        state: program.state
+      control: radar_turn_program
+  dish:
+    domain: electrical
+    model: embeddyn.mechatronics.radar.plant:DishAntenna
+    options:
+      backend: python
+      max_step: 0.002
+      parameters: {}
+      inputs:
+        rpm: program.speed
+        tilt: tilt.value
+        wind: wind.value
+      outputs:
+        angle: dish.angle
+        azimuth: dish.azimuth
+        elevation: dish.elevation
+        speed: dish.speed
+        north: dish.north
+        counts: dish.counts
+        torque: dish.torque
+        load: dish.load
+        power: dish.power
+        gain: dish.gain
+        width: dish.width
+      events:
+        beam: beam
+        pattern: dish.pattern
+      control: radar_dish
+  radar:
+    domain: electrical
+    model: embeddyn.mechatronics.radar.plant:Radar
+    options:
+      backend: python
+      max_step: 0.005
+      parameters:
+        measure: monopulse
+      inputs:
+        azimuth: dish.azimuth
+        elevation: dish.elevation
+      outputs:
+        bearing: radar.bearing
+        distance: radar.distance
+        snr: radar.snr
+        count: radar.count
+        lines: radar.lines
+        noise: radar.noise
+        mean_power: radar.mean_power
+      events:
+        plots: plots
+        video: radar.video
+      subscribe:
+        beam: beam
+        sky: sky
+      control: radar
+  tracker:
+    domain: firmware
+    model: embeddyn.mechatronics.radar.plant:Tracker
+    options:
+      backend: python
+      max_step: 0.005
+      parameters: {}
+      inputs:
+        select: select.value
+      outputs:
+        count: tracker.count
+        found: tracker.found
+        bearing: tracker.bearing
+        distance: tracker.distance
+        speed: tracker.speed
+        course: tracker.course
+        age: tracker.age
+      subscribe:
+        plots: plots
+      control: radar_tracker
+      events:
+        tracks: tracker.tracks
+  one:
+    domain: environment
+    model: embeddyn.mechatronics.radar.plant:Target
+    options:
+      backend: python
+      max_step: 0.01
+      parameters: {}
+      inputs: {}
+      outputs:
+        east: one.east
+        north: one.north
+        height: one.height
+        distance: one.distance
+        bearing: one.bearing
+        heading: one.heading
+        x: one.x
+        y: one.y
+        z: one.z
+      events:
+        sky: sky
+      control: radar_aircraft
+  two:
+    domain: environment
+    model: embeddyn.mechatronics.radar.plant:Target
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        name: T2
+        east: -9000.0
+        north: 3000.0
+        height: 900.0
+        speed: 210.0
+        course: 60.0
+        rcs: 20.0
+      inputs: {}
+      outputs:
+        east: two.east
+        north: two.north
+        height: two.height
+        distance: two.distance
+        bearing: two.bearing
+        heading: two.heading
+        x: two.x
+        y: two.y
+        z: two.z
+      events:
+        sky: sky
+      control: radar_aircraft
+  ship:
+    domain: environment
+    model: embeddyn.mechatronics.radar.plant:Target
+    options:
+      backend: python
+      max_step: 0.01
+      parameters:
+        name: S1
+        east: -5000.0
+        north: -6000.0
+        height: 12.0
+        speed: 9.0
+        course: 70.0
+        rcs: 800.0
+        steady: 1
+      inputs: {}
+      outputs:
+        east: ship.east
+        north: ship.north
+        height: ship.height
+        distance: ship.distance
+        bearing: ship.bearing
+        heading: ship.heading
+        x: ship.x
+        y: ship.y
+        z: ship.z
+      events:
+        sky: sky
+      control: radar_ship
+signals:
+  mode.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  rpm.value:
+    domain: environment
+    unit: rpm
+    initial: 24.0
+  tilt.value:
+    domain: environment
+    unit: deg
+    initial: 3.0
+  wind.value:
+    domain: environment
+    unit: m/s
+    initial: 0.0
+  select.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  program.speed:
+    domain: firmware
+    unit: rpm
+    initial: 0.0
+  program.state:
+    domain: firmware
+    unit: '1'
+    initial: 0.0
+  dish.angle:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  dish.azimuth:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  dish.elevation:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  dish.speed:
+    domain: electrical
+    unit: rpm
+    initial: 0.0
+  dish.north:
+    domain: electrical
+    unit: '1'
+    initial: 1.0
+  dish.counts:
+    domain: electrical
+    unit: '1'
+    initial: 0.0
+  dish.torque:
+    domain: electrical
+    unit: N*m
+    initial: 0.0
+  dish.load:
+    domain: electrical
+    unit: N*m
+    initial: 0.0
+  dish.power:
+    domain: electrical
+    unit: W
+    initial: 0.0
+  dish.gain:
+    domain: electrical
+    unit: dB
+    initial: 34.205177728
+  dish.width:
+    domain: electrical
+    unit: deg
+    initial: 1.764364073
+  dish.pattern:
+    domain: electrical
+    kind: event
+  radar.bearing:
+    domain: electrical
+    unit: deg
+    initial: 0.0
+  radar.distance:
+    domain: electrical
+    unit: m
+    initial: 0.0
+  radar.snr:
+    domain: electrical
+    unit: dB
+    initial: 0.0
+  radar.count:
+    domain: electrical
+    unit: '1'
+    initial: 0.0
+  radar.lines:
+    domain: electrical
+    unit: '1'
+    initial: 0.0
+  radar.noise:
+    domain: electrical
+    unit: dB
+    initial: 0.0
+  radar.mean_power:
+    domain: electrical
+    unit: W
+    initial: 7.5
+  radar.video:
+    domain: electrical
+    kind: event
+  tracker.count:
+    domain: firmware
+    unit: '1'
+    initial: 0.0
+  tracker.found:
+    domain: firmware
+    unit: '1'
+    initial: 0.0
+  tracker.bearing:
+    domain: firmware
+    unit: deg
+    initial: 0.0
+  tracker.distance:
+    domain: firmware
+    unit: m
+    initial: 0.0
+  tracker.speed:
+    domain: firmware
+    unit: m/s
+    initial: 0.0
+  tracker.course:
+    domain: firmware
+    unit: deg
+    initial: 0.0
+  tracker.age:
+    domain: firmware
+    unit: s
+    initial: 0.0
+  tracker.tracks:
+    domain: firmware
+    kind: event
+  one.east:
+    domain: environment
+    unit: m
+    initial: 6000.0
+  one.north:
+    domain: environment
+    unit: m
+    initial: 9000.0
+  one.height:
+    domain: environment
+    unit: m
+    initial: 600.0
+  one.distance:
+    domain: environment
+    unit: m
+    initial: 10833.282051161
+  one.bearing:
+    domain: environment
+    unit: deg
+    initial: 33.690067526
+  one.heading:
+    domain: environment
+    unit: deg
+    initial: 250.0
+  one.x:
+    domain: environment
+    unit: mm
+    initial: 3000.0
+  one.y:
+    domain: environment
+    unit: mm
+    initial: 1300.0
+  one.z:
+    domain: environment
+    unit: mm
+    initial: -4500.0
+  two.east:
+    domain: environment
+    unit: m
+    initial: -9000.0
+  two.north:
+    domain: environment
+    unit: m
+    initial: 3000.0
+  two.height:
+    domain: environment
+    unit: m
+    initial: 900.0
+  two.distance:
+    domain: environment
+    unit: m
+    initial: 9529.428104561
+  two.bearing:
+    domain: environment
+    unit: deg
+    initial: 288.434948823
+  two.heading:
+    domain: environment
+    unit: deg
+    initial: 60.0
+  two.x:
+    domain: environment
+    unit: mm
+    initial: -4500.0
+  two.y:
+    domain: environment
+    unit: mm
+    initial: 1450.0
+  two.z:
+    domain: environment
+    unit: mm
+    initial: -1500.0
+  ship.east:
+    domain: environment
+    unit: m
+    initial: -5000.0
+  ship.north:
+    domain: environment
+    unit: m
+    initial: -6000.0
+  ship.height:
+    domain: environment
+    unit: m
+    initial: 12.0
+  ship.distance:
+    domain: environment
+    unit: m
+    initial: 7810.258894557
+  ship.bearing:
+    domain: environment
+    unit: deg
+    initial: 219.805571092
+  ship.heading:
+    domain: environment
+    unit: deg
+    initial: 70.0
+  ship.x:
+    domain: environment
+    unit: mm
+    initial: -2500.0
+  ship.y:
+    domain: environment
+    unit: mm
+    initial: 1006.0
+  ship.z:
+    domain: environment
+    unit: mm
+    initial: 3000.0
+metadata:
+  description: Rotating dish radar. The dish turns, the screen shows what it hears, the tracker makes tracks. mode
+    1 sweeps a sector, 2 follows the track that select names. Tilt it down and the aircraft are gone; turn it too
+    fast and too few pulses meet each target.
+  gui:
+    layout:
+      program:
+      - 1090.0
+      - 0.0
+      dish:
+      - 1420.0
+      - 0.0
+      radar:
+      - 1830.0
+      - 0.0
+      tracker:
+      - 620.0
+      - 0.0
+      one:
+      - 0.0
+      - 500.0
+      two:
+      - 0.0
+      - 760.0
+      ship:
+      - 290.0
+      - 0.0
+      mode:
+      - 0.0
+      - 0.0
+      rpm:
+      - 0.0
+      - 100.0
+      tilt:
+      - 0.0
+      - 200.0
+      wind:
+      - 0.0
+      - 300.0
+      select:
+      - 0.0
+      - 400.0
+      dish_body:
+      - 2590.0
+      - 0.0
+      one_body:
+      - 2590.0
+      - 100.0
+      two_body:
+      - 2590.0
+      - 240.0
+      ship_body:
+      - 2590.0
+      - 380.0
+      screen:
+      - 2260.0
+      - 0.0
+      beam:
+      - 1830.0
+      - 240.0
+      scope:
+      - 2260.0
+      - 100.0
+      bus_beam:
+      - 1540.0
+      - 40.0
+      bus_sky:
+      - 1540.0
+      - 162.0
+      bus_plots:
+      - 1540.0
+      - 284.0
+    nodes:
+    - id: mode
+      kind: source
+      part: slider
+      label: mode
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 2.0
+        value: 0.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: mode.value
+    - id: rpm
+      kind: source
+      part: slider
+      label: rpm
+      icon: slider
+      settings:
+        minimum: 2.0
+        maximum: 60.0
+        value: 24.0
+        unit: rpm
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: rpm.value
+    - id: tilt
+      kind: source
+      part: slider
+      label: tilt
+      icon: slider
+      settings:
+        minimum: -5.0
+        maximum: 30.0
+        value: 3.0
+        unit: deg
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: tilt.value
+    - id: wind
+      kind: source
+      part: slider
+      label: wind
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 40.0
+        value: 0.0
+        unit: m/s
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: wind.value
+    - id: select
+      kind: source
+      part: slider
+      label: select
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 9.0
+        value: 0.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: select.value
+    - id: dish_body
+      kind: scene
+      part: scene_model
+      label: dish_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params:
+          - name: width
+            value: 1200
+            unit: mm
+            min: 200
+            max: 6000
+          - name: tall
+            value: 300
+            unit: mm
+            min: 60
+            max: 6000
+          - name: focus
+            value: 0.4
+            unit: mm
+            min: 0.25
+            max: 1
+          solids:
+          - id: foot
+            shape: cylinder
+            size:
+            - 420
+            - 16
+            - ''
+            at:
+            - 0
+            - 8
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#3a3f46'
+            finish: metal
+          - id: post
+            shape: cylinder
+            size:
+            - 110
+            - 670
+            - ''
+            at:
+            - 0
+            - 351.0
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+          - id: collar
+            shape: cylinder
+            size:
+            - 170
+            - 24
+            - ''
+            at:
+            - 0
+            - 27
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#c3c9cf'
+            finish: metal
+          - id: bolt
+            shape: box
+            size:
+            - 24
+            - 24
+            - 12
+            at:
+            - 170.0
+            - 18
+            - 0.0
+            turn:
+            - -90
+            - 0
+            - 0
+            color: '#b9c0c8'
+            looks: screw
+            finish: metal
+          - id: bolt_2
+            shape: box
+            size:
+            - 24
+            - 24
+            - 12
+            at:
+            - 85.00000000000001
+            - 18
+            - 147.22431864335456
+            turn:
+            - -90
+            - 0
+            - 0
+            color: '#b9c0c8'
+            looks: screw
+            finish: metal
+          - id: bolt_3
+            shape: box
+            size:
+            - 24
+            - 24
+            - 12
+            at:
+            - -84.99999999999996
+            - 18
+            - 147.2243186433546
+            turn:
+            - -90
+            - 0
+            - 0
+            color: '#b9c0c8'
+            looks: screw
+            finish: metal
+          - id: bolt_4
+            shape: box
+            size:
+            - 24
+            - 24
+            - 12
+            at:
+            - -170.0
+            - 18
+            - 2.0818995585505004e-14
+            turn:
+            - -90
+            - 0
+            - 0
+            color: '#b9c0c8'
+            looks: screw
+            finish: metal
+          - id: bolt_5
+            shape: box
+            size:
+            - 24
+            - 24
+            - 12
+            at:
+            - -85.00000000000007
+            - 18
+            - -147.22431864335454
+            turn:
+            - -90
+            - 0
+            - 0
+            color: '#b9c0c8'
+            looks: screw
+            finish: metal
+          - id: bolt_6
+            shape: box
+            size:
+            - 24
+            - 24
+            - 12
+            at:
+            - 85.00000000000001
+            - 18
+            - -147.22431864335456
+            turn:
+            - -90
+            - 0
+            - 0
+            color: '#b9c0c8'
+            looks: screw
+            finish: metal
+          - id: drive_box
+            shape: box
+            size:
+            - 230
+            - 130
+            - 230
+            at:
+            - 0
+            - 750
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+          - id: drive_door
+            shape: box
+            size:
+            - 170
+            - 90
+            - 4
+            at:
+            - 0
+            - 750
+            - 116
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#c3c9cf'
+            finish: gloss
+          - id: sign
+            shape: box
+            size:
+            - 120
+            - 20
+            - 1
+            at:
+            - 0
+            - 770
+            - 118.6
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#c3c9cf'
+            looks: print:+z AZIMUTH DRIVE
+          - id: cable
+            shape: cylinder
+            size:
+            - 22
+            - 660
+            - ''
+            at:
+            - 70
+            - 343.0
+            - 40
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#1d2024'
+            finish: rubber
+          - id: turntable
+            shape: cylinder
+            size:
+            - 210
+            - 26
+            - ''
+            at:
+            - 0
+            - 829
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#b9c0c8'
+            finish: metal
+            rides: angle
+          - id: mark
+            shape: box
+            size:
+            - 16
+            - 6
+            - 40
+            at:
+            - 0
+            - 845
+            - -80
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#b3262e'
+            rides: angle
+          - id: fork
+            shape: box
+            size:
+            - 22
+            - 170
+            - 90
+            at:
+            - -74
+            - 925
+            - 20
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+            rides: angle
+          - id: pivot
+            shape: cylinder
+            size:
+            - 44
+            - 34
+            - ''
+            at:
+            - -78
+            - 1000
+            - 0
+            turn:
+            - 0
+            - 0
+            - 90
+            color: '#b9c0c8'
+            finish: metal
+            rides: angle
+          - id: fork_2
+            shape: box
+            size:
+            - 22
+            - 170
+            - 90
+            at:
+            - 74
+            - 925
+            - 20
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#e4e8eb'
+            finish: gloss
+            rides: angle
+          - id: pivot_2
+            shape: cylinder
+            size:
+            - 44
+            - 34
+            - ''
+            at:
+            - 78
+            - 1000
+            - 0
+            turn:
+            - 0
+            - 0
+            - 90
+            color: '#b9c0c8'
+            finish: metal
+            rides: angle
+          - id: hub
+            shape: box
+            size:
+            - 118
+            - 90
+            - 90
+            at:
+            - 0
+            - 1000
+            - -10
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#c3c9cf'
+            finish: metal
+            rides: elevation
+          - id: neck
+            shape: cylinder
+            size:
+            - 80
+            - 60
+            - ''
+            at:
+            - 0
+            - 1000
+            - -60
+            turn:
+            - 90
+            - 0
+            - 0
+            color: '#c3c9cf'
+            finish: metal
+            rides: elevation
+          - id: receiver
+            shape: box
+            size:
+            - 104
+            - 70
+            - 60
+            at:
+            - 0
+            - 1000
+            - 60
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#3a3f46'
+            finish: gloss
+            rides: elevation
+          - id: rib
+            shape: box
+            size:
+            - width * 0.62
+            - 14
+            - 26
+            at:
+            - 0
+            - 1000
+            - -76
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#c3c9cf'
+            finish: metal
+            rides: elevation
+          - id: reflector
+            shape: box
+            size:
+            - width
+            - tall
+            - width / (16 * focus)
+            at:
+            - 0
+            - 1000
+            - -90 - width / (16 * focus) / 2
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#f3f5f6'
+            looks: reflector
+            finish: gloss
+            rides: elevation
+          - id: feed
+            shape: cone
+            size:
+            - width * 0.05
+            - width * 0.07
+            - ''
+            at:
+            - 0
+            - 1000
+            - -90 - width * focus - width * 0.035
+            turn:
+            - 90
+            - 0
+            - 0
+            color: '#d9b44a'
+            top: width * 0.028
+            finish: metal
+            rides: elevation
+          - id: feed_arm
+            shape: box
+            size:
+            - width * 0.016
+            - width * 0.022
+            - width * focus
+            at:
+            - 0
+            - 1000 - width * 0.03
+            - -90 - width * focus / 2
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#c3c9cf'
+            finish: metal
+            rides: elevation
+          rules: []
+          joints:
+          - id: angle
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: true
+            drive: pin
+          - id: elevation
+            type: turn
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 1000
+            - 0
+            rides: angle
+            min: -10
+            max: 90
+            reverse: false
+            drive: pin
+          beam:
+            rides: elevation
+            at:
+            - 0
+            - 1000
+            - -300
+            reach: 2600
+      ports:
+      - name: angle
+        direction: in
+        unit: deg
+      - name: elevation
+        direction: in
+        unit: deg
+      channels:
+        angle: dish.angle
+        elevation: dish.elevation
+    - id: one_body
+      kind: scene
+      part: scene_model
+      label: one_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: body
+            shape: box
+            size:
+            - 420
+            - 110
+            - 460
+            at:
+            - 0
+            - 0
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#eef1f3'
+            looks: aircraft
+            finish: gloss
+            rides: heading
+          rules: []
+          joints:
+          - id: x
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: z
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: x
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: y
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: z
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: heading
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: y
+            min: ''
+            max: ''
+            reverse: true
+            drive: pin
+          over: true
+      ports:
+      - name: x
+        direction: in
+        unit: mm
+      - name: z
+        direction: in
+        unit: mm
+      - name: y
+        direction: in
+        unit: mm
+      - name: heading
+        direction: in
+        unit: deg
+      channels:
+        x: one.x
+        z: one.z
+        y: one.y
+        heading: one.heading
+    - id: two_body
+      kind: scene
+      part: scene_model
+      label: two_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: body
+            shape: box
+            size:
+            - 420
+            - 110
+            - 460
+            at:
+            - 0
+            - 0
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#eef1f3'
+            looks: aircraft
+            finish: gloss
+            rides: heading
+          rules: []
+          joints:
+          - id: x
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: z
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: x
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: y
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: z
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: heading
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: y
+            min: ''
+            max: ''
+            reverse: true
+            drive: pin
+          over: true
+      ports:
+      - name: x
+        direction: in
+        unit: mm
+      - name: z
+        direction: in
+        unit: mm
+      - name: y
+        direction: in
+        unit: mm
+      - name: heading
+        direction: in
+        unit: deg
+      channels:
+        x: two.x
+        z: two.z
+        y: two.y
+        heading: two.heading
+    - id: ship_body
+      kind: scene
+      part: scene_model
+      label: ship_body
+      icon: model
+      settings:
+        x: 0.0
+        z: 0.0
+        yaw: 0.0
+        unit: auto
+        model:
+          params: []
+          solids:
+          - id: body
+            shape: box
+            size:
+            - 90
+            - 110
+            - 420
+            at:
+            - 0
+            - 0
+            - 0
+            turn:
+            - 0
+            - 0
+            - 0
+            color: '#2b3a55'
+            looks: ship
+            finish: gloss
+            rides: heading
+          rules: []
+          joints:
+          - id: x
+            type: slide
+            axis: x
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: ''
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: z
+            type: slide
+            axis: z
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: x
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: y
+            type: slide
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: z
+            min: ''
+            max: ''
+            reverse: false
+            drive: pin
+          - id: heading
+            type: turn
+            axis: y
+            of: ''
+            at:
+            - 0
+            - 0
+            - 0
+            rides: y
+            min: ''
+            max: ''
+            reverse: true
+            drive: pin
+          over: true
+      ports:
+      - name: x
+        direction: in
+        unit: mm
+      - name: z
+        direction: in
+        unit: mm
+      - name: y
+        direction: in
+        unit: mm
+      - name: heading
+        direction: in
+        unit: deg
+      channels:
+        x: ship.x
+        z: ship.z
+        y: ship.y
+        heading: ship.heading
+    - id: screen
+      kind: instrument
+      part: radar_view
+      label: screen
+      icon: ppi
+      settings:
+        reach: ''
+        glow: '1'
+        tracks: '1'
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      channels:
+        A: radar.video
+        B: tracker.tracks
+    - id: beam
+      kind: instrument
+      part: beam_view
+      label: beam
+      icon: array
+      settings:
+        form: polar
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: dish.pattern
+    - id: scope
+      kind: instrument
+      part: oscilloscope
+      label: scope
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: dish.speed
+        B: dish.torque
+        C: tracker.speed
+        D: radar.snr
+    view:
+      groups:
+      - id: group
+        label: radar_set
+        path: radar_set
+        members:
+        - mode
+        - rpm
+        - tilt
+        - wind
+        - select
+        - program
+        - dish
+        - dish_body
+        - radar
+        - tracker
+        - one
+        - one_body
+        - two
+        - two_body
+        - ship
+        - ship_body
+        - screen
+        - beam
+        - scope

@@ -112,8 +112,9 @@ def test_every_part_instantiates(tmp_path):
             events = [p for p in node["ports"] if p.get("kind") == "event"]
             assert outputs or events
             assert all(p["signal"] == f"x1.{p['name']}" for p in outputs)
-            assert set(result["signals"]) == {p["signal"] for p in outputs}
-            assert all(p["signal"] for p in events), part["id"]   # boards join their usual bus
+            text = {p["signal"] for p in events if p["direction"] == "out" and p["name"].startswith("uart:")}      # what a plant writes is a signal, too
+            assert set(result["signals"]) == {p["signal"] for p in outputs} | text
+            assert all(p["signal"] or p["name"] == "event:beam" for p in events), part["id"]   # boards join their usual bus; a radio antenna is before a radar only when wired to it
     servo_fw = instantiate_part("stm32l476_servo_fw", "mcu", tmp_path)["node"]
     if ROOT.drive == tmp_path.drive:                   # relative to the project; on Windows only on the same drive
         assert not Path(servo_fw["spec"]["options"]["bindings"]).is_absolute()

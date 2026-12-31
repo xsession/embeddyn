@@ -110,7 +110,7 @@ def _drawn(file, table):
 
 
 def test_every_detail_that_a_shape_names_can_be_drawn():
-    known = _drawn("detail3d.js", "DETAILS") | {"servo"}
+    known = _drawn("detail3d.js", "DETAILS") | _drawn("radar3d.js", "RADAR") | {"servo"}
     assert {s["looks"].split(":")[0] for key in partlooks.LOOKS for s in partlooks.model(key)["solids"] if s.get("looks")} - known == set()
 
 

@@ -19,13 +19,14 @@ The other mode, **Antenna and EMC**:
 
 ![The Antenna and EMC mode: the S11 of a measured antenna, its Smith chart and the verdict](../images/lab/rf-antenna.png)
 
-The workspace has three modes, chosen at the top left:
+The workspace has four modes, chosen at the top left:
 
 | Mode | What it is for |
 |---|---|
 | **Design** | draw an RF circuit, simulate, tune, synthesise filters and matching, amplifiers, layout, radio systems |
 | **Antenna and EMC** | a measured or simulated S11, a patch antenna, and spectra against EMC limits |
 | **3-D field** | the copper of a design, a patch antenna or a noise source inside a CAD design, solved in 3-D by [SolidCraft](mechanical.md) |
+| **Antennas and radar** | an antenna from its sizes or wire by wire, tuned and put on the schematic: [Antenna designer](antenna.md); beam-forming arrays, finding directions, dishes and radars whose antenna turns; what you design becomes a part of the schematic: [Radar and beam-forming arrays](radar.md) |
 
 ## When to use it
 

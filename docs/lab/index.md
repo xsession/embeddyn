@@ -22,6 +22,8 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | draw a system, run it, measure it, compare runs | [Design](design.md) | Alt+1 |
 | plot what a running firmware sends, read and write its variables | [Monitor](monitor.md) | Alt+2 |
 | design a filter, a match or an amplifier; analyse an antenna or a noise spectrum | [RF / EMC](rf.md) | Alt+3 |
+| design an antenna and let two of them hear each other | [Antenna designer](antenna.md) | |
+| turn a radar dish, steer the beam of an array, find and follow targets | [Radar and beam-forming arrays](radar.md) | |
 | see which code of the firmware runs, how often, and what never runs | [Performance](performance.md) | |
 | see where, when and for what a machine needs power | [Power](power.md) | |
 | let a real board, sensor or motor take part in a run | [Hardware](hardware.md) | |

@@ -12,6 +12,7 @@ import { drawnAs } from './looks3d.js';
 import { newest } from './senses.js';
 import { heatScale, showHeat, solidWork } from './solidwork.js';
 import { gauges, greatest, loadBodies, loadTable } from './loads3d.js';
+import { beamBodies } from './radar3d.js';
 
 const canvas = document.getElementById('scene');
 const HOME = { yaw: -0.7, pitch: 0.5, dist: 0.35, target: [0, 0.03, 0] };
@@ -173,6 +174,10 @@ function bodies(node) {
     case 'model': {                // a body of one's own: what its joints' pins say, in the pins' units
       const now = stands(node), solved = solvedOf(node);
       out.push(...solidBodies(solved, now, base));
+      if (forced === null && state.session && node.settings.model?.beam) {      // the beam of an antenna, as its part tells it
+        const moves = node.ports.find((p) => p.signal)?.signal, told = moves && newest(`${moves.slice(0, moves.lastIndexOf('.'))}.pattern`);
+        if (told) out.push(...beamBodies(node.id, node.settings.model.beam, told.payload, now, base));
+      }
       if (solved.cables.length) {
         const cables = cableBodies(node, solved, now, now.values, base, (name) => lifeLeft(node, name));
         out.push(...cables.bodies); out.broken = cables.broken;

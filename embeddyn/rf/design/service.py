@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 import numpy as np
 
-from . import amplifier, antennas, fabrication, layout, library, lines, nonlinear, section, synth, system, tune
+from . import amplifier, antennas, beamdesign, fabrication, layout, library, lines, nonlinear, ownantenna, section, synth, system, tune
 from . import envelope as slow
 from .circuit import PARTS, Circuit, DesignError, measure, touchstone
 from .units import engineering, value
@@ -313,6 +313,7 @@ TOOLS = {
     "transformer": lambda a: synth.transformer(_get(a, "z1", 50), _get(a, "z2"), _get(a, "f"), int(_get(a, "sections", 2)), _get(a, "ripple", 0)),
     "file": _file, "budget": system.budget, "link": system.link, "radar": system.radar, "array": system.array,
     "spurs": lambda a: system.spurs(*(_get(a, k) for k in ("rf_low", "rf_high", "lo_low", "lo_high", "if_low", "if_high")), int(_get(a, "order", 7))),
+    **beamdesign.TOOLS, **ownantenna.TOOLS,
 }
 
 

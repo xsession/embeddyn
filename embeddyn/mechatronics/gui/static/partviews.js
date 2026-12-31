@@ -52,6 +52,7 @@ function lookOfSystem(doc, deep = 0) {
     if (part?.made === 'mechanism') return lookOfPart(part);
     const below = deep < 4 ? inner?.kind === 'system' ? inner : part?.system : null;
     if (below) { const found = lookOfSystem(below, deep + 1); if (found.key.startsWith('m')) return found; if (!second && found.key !== 'look:machine') second = found; }
+    if (['dish', 'radar_dish_round', 'array'].includes(part?.look)) return named(part.look);      // a radar is known by its antenna
     if (part?.category === 'Actuators' && part.look !== 'chip' && !['mover_tank', 'mover_brake'].includes(part.look)) second ||= named(part.look);
   }
   return second || named('machine');
@@ -75,6 +76,7 @@ export function lookOfDoc(kind, doc) {
   if (kind === 'system') return lookOfSystem(doc);
   if (kind === 'mechanism') { const own = state.partsById[`made_${doc.id}`]; return own?.body ? lookOfModel(own.body) : { key: `mechanism:${doc.name}`, model: () => known.mechanisms[doc.name] || known.looks.gear }; }
   if (kind === 'version') return lookOfPart(base);
+  if (kind === 'antenna') { const own = state.partsById[`made_${doc.id}`]; return own?.body ? lookOfModel(own.body) : { key: `antenna:${doc.antenna?.shape}`, model: () => known.antennas[doc.antenna?.shape] || known.looks.array }; }
   if (['source', 'instrument', 'scene'].includes(kind)) return doc.settings?.model ? lookOfModel(doc.settings.model) : base ? lookOfPart({ ...base, settings: { ...base.settings, ...doc.settings } }) : named('box');
   if (kind === 'electrical') return doc.drawing?.parts?.length ? { svg: () => miniature(doc.drawing) } : named(doc.script ? 'terminal' : 'circuit');
   if (kind === 'environment') return { svg: () => curves(doc) };
@@ -163,7 +165,8 @@ function scene(look, values = {}) {
     return { bodies, box: Number.isFinite(low[0]) ? { low, high } : { low: [-60, 0, -60], high: [60, 120, 60] }, waits: true, joints: [] };
   }
   const model = look.model(), solved = look.solved ??= solve(model);
-  return { bodies: solidBodies(solved, frames(solved, values), I()), box: extent(solved), waits: solved.solids.some((s) => s.file || s.looks), joints: solved.joints.filter((j) => j.drive === 'pin') };
+  const pose = frames(solved, { ...model.shown, ...values });
+  return { bodies: solidBodies(solved, pose, I()), box: extent(solved, model.shown ? pose : null), waits: solved.solids.some((s) => s.file || s.looks), joints: solved.joints.filter((j) => j.drive === 'pin') };
 }
 
 const done = new Map(), queue = [];                                  // key -> its picture (a canvas)

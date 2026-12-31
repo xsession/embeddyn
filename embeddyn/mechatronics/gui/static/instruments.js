@@ -6,6 +6,7 @@ import { boardCard } from './boardpanel.js';
 import { Panel } from './panelview.js';
 import { spanName, spans } from './panelbuilder.js';
 import { cameraCard, capture, lidarCard, microphoneScopeCard } from './senses.js';
+import { beamCard, radarCard } from './radarview.js';
 import { microphoneCard, speakerCard } from './sound.js';
 
 const grid = document.getElementById('instrument-grid');
@@ -315,6 +316,8 @@ function buildCard(node) {
   if (kind === 'camera_view') return cameraCard(node, header);
   if (kind === 'tof_view') return cameraCard(node, header, true);
   if (kind === 'lidar_view') return lidarCard(node, header);
+  if (kind === 'radar_view') return radarCard(node, header);
+  if (kind === 'beam_view') return beamCard(node, header);
   if (kind === 'microphone_view') return microphoneScopeCard(node, header);
   if (kind === 'speaker') return speakerCard(node, header, setting);
   if (kind === 'microphone') return microphoneCard(node, header);

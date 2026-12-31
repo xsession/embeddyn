@@ -307,6 +307,14 @@ const SCREENS = {
     [[AMBER, 0.3, 0.17, (x) => Math.sin(x * 12.6)], [CYAN, 0.64, 0.11, (x) => (Math.sin(x * 25) > 0 ? 1 : -1) * (1 - 0.12 * Math.exp(-((x * 4) % 0.5) * 9))]].forEach(([c, y, a, f]) => { ctx.strokeStyle = c; ctx.lineWidth = W / 130; ctx.beginPath(); for (let k = 0; k <= 300; k++) ctx.lineTo((W * k) / 300, H * (y - a * f(k / 300))); ctx.stroke(); });
     ctx.fillStyle = '#0e2230'; ctx.fillRect(0, H * 0.88, W, H * 0.12); ctx.font = `600 ${H * 0.07}px sans-serif`; ctx.textBaseline = 'middle'; ctx.fillStyle = AMBER; ctx.fillText('CH1 1 V', W * 0.03, H * 0.94); ctx.fillStyle = CYAN; ctx.fillText('CH2 2 V', W * 0.33, H * 0.94); ctx.fillStyle = '#cfe3ee'; ctx.fillText('500 µs', W * 0.72, H * 0.94);
   },
+  /** The screen of a radar: rings, a beam that has just passed, and what it found. */
+  radar(ctx, W, H) {
+    const x = W / 2, y = H / 2, R = Math.min(W, H) * 0.46; ctx.fillStyle = '#04100a'; ctx.fillRect(0, 0, W, H);
+    for (let k = 0; k < 60; k++) { ctx.fillStyle = `rgba(60,220,120,${0.32 * (1 - k / 60)})`; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, -0.6 - (k + 1) * 0.02, -0.6 - k * 0.02 + 0.004); ctx.fill(); }
+    ctx.strokeStyle = '#2f7a50'; ctx.lineWidth = W / 220; for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.arc(x, y, (R * k) / 4, 0, 7); ctx.stroke(); } for (let a = 0; a < 6; a++) { const c = Math.cos((a * Math.PI) / 6) * R, s = Math.sin((a * Math.PI) / 6) * R; ctx.beginPath(); ctx.moveTo(x - c, y - s); ctx.lineTo(x + c, y + s); ctx.stroke(); }
+    for (const [a, r, d] of [[-0.9, 0.7, 1], [-1.5, 0.42, 0.8], [2.4, 0.62, 0.6], [0.7, 0.8, 0.5]]) { ctx.fillStyle = `rgba(190,255,190,${d})`; ctx.beginPath(); ctx.arc(x + Math.cos(a) * R * r, y + Math.sin(a) * R * r, R * 0.045, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = '#9dffc4'; ctx.lineWidth = W / 110; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(-0.6) * R, y + Math.sin(-0.6) * R); ctx.stroke();
+  },
   wave(ctx, W, H) { ctx.fillStyle = '#07131c'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = GREEN; ctx.lineWidth = W / 70; ctx.beginPath(); for (let k = 0; k <= 200; k++) ctx.lineTo(W * (0.05 + (0.9 * k) / 200), H * (0.6 - 0.24 * Math.sin((k / 200) * 12.6))); ctx.stroke(); ctx.font = `600 ${H * 0.15}px sans-serif`; ctx.fillStyle = '#cfe3ee'; ctx.fillText('1.000 kHz', W * 0.06, H * 0.2); },
   logic(ctx, W, H) {
     ctx.fillStyle = '#0a141d'; ctx.fillRect(0, 0, W, H);

@@ -2,6 +2,7 @@
 // shaft points along y, at the end of low x. The parts of machines and boards are in detail3d.js. `arduino:<id>` is a part of the catalogue (arduino_parts.py), to scale.
 import { DETAIL_NAMES, DETAILS as THINGS } from './detail3d.js';
 import { BOX, chain, CYL, CYL8, dressing, lathe, loadShapes, primBodies, rgb, S, shapes, T, mul, apply } from './render3d.js';
+import { RADAR, RADAR_NAMES } from './radar3d.js';
 import { ROBOT, ROBOT_NAMES } from './robot3d.js';
 
 export const LOOKS = [['', 'as it is'], ['servo', 'Hobby servo'], ['horn', 'Servo horn'], ['controller', 'Robot controller board'], ['battery', 'Lithium battery'], ['camera', 'Camera module'], ['lidar', 'Lidar'], ['tof', 'ToF sensor board'], ['arduino:hc-sr04', 'HC-SR04 ultrasonic sensor'], ['arduino:arduino-nano', 'Arduino Nano'],
@@ -94,7 +95,7 @@ function controller([l, h, w]) {
   return out;
 }
 
-const MADE = { servo, horn, battery, controller, camera, lidar, tof }, DETAILS = { ...THINGS, ...ROBOT }, kept = new Map();
+const MADE = { servo, horn, battery, controller, camera, lidar, tof }, DETAILS = { ...THINGS, ...ROBOT, ...RADAR }, kept = new Map();
 /** One of detail3d.js or robot3d.js: `kind:what is printed on it:how many`. */
 function detail(kind, s) {
   const rest = s.looks.slice(kind.length + 1), [, text, n] = /^(.*?)(?::(\d+))?$/.exec(rest);
@@ -109,7 +110,7 @@ export function drawnAs(looks, dims, color) {
 }
 dressing(drawnAs);
 /** What the 3-D body editor offers for a shape. */
-export const ALL_LOOKS = [...LOOKS, ...DETAIL_NAMES, ...ROBOT_NAMES];
+export const ALL_LOOKS = [...LOOKS, ...DETAIL_NAMES, ...ROBOT_NAMES, ...RADAR_NAMES];
 /** A shape as the thing it looks like: bodies for paint(), or null: draw it as it is. `matrix(scale, lift)` is where its box is, in metres. */
 export function looksOf(s, matrix, redraw) {
   const [kind, id] = s.looks.split(':');

@@ -1101,7 +1101,71 @@ def belt_axis() -> Body:
     return b.rod("nozzle_body", 14, 16, [45, 32, 20], DARK, "metal", "position").rod("nozzle", 3, 7, [45, 20.6, 20], GOLD, "metal", "position", shape="cone", top=9)
 
 
+def mast(b: Body, high: float) -> Body:
+    """What an antenna stands on: a foot, a post and the box with the drive, up to ``high``."""
+    b.rod("foot", 420, 16, [0, 8, 0], DARK, "metal").rod("post", 110, high - 190, [0, 16 + (high - 190) / 2, 0], "#e4e8eb", "gloss").rod("collar", 170, 24, [0, 27, 0], "#c3c9cf", "metal")
+    for k in range(6):
+        b.part("bolt", "screw", [24, 24, 12], [170 * math.cos(math.tau * k / 6), 18, 170 * math.sin(math.tau * k / 6)], STEEL, "metal", turn=[-90, 0, 0])
+    b.box("drive_box", [230, 130, 230], [0, high - 110, 0], "#e4e8eb", "gloss").box("drive_door", [170, 90, 4], [0, high - 110, 116], "#c3c9cf", "gloss").part("sign", "print:+z AZIMUTH DRIVE", [120, 20, 1], [0, high - 90, 118.6], "#c3c9cf")
+    return b.rod("cable", 22, high - 200, [70, (high - 200) / 2 + 13, 40], BLACK, "rubber")
+
+
+def dish(round_one: bool = False) -> Body:
+    """A reflector on a turntable; ``angle`` turns it, ``elevation`` tilts it. It looks to the back, which is north."""
+    b = Body(width=(1200, 200, 6000), tall=(1200 if round_one else 300, 60, 6000), focus=(0.4, 0.25, 1))
+    b.joint("angle", "turn", "y", [0, 0, 0], reverse=True).joint("elevation", "turn", "x", [0, 1000, 0], low=-10, high=90, rides="angle")
+    mast(b, 860)
+    b.rod("turntable", 210, 26, [0, 829, 0], STEEL, "metal", "angle").box("mark", [16, 6, 40], [0, 845, -80], RED, rides="angle")
+    for side in (-1, 1):
+        b.box("fork", [22, 170, 90], [side * 74, 925, 20], "#e4e8eb", "gloss", "angle").rod("pivot", 44, 34, [side * 78, 1000, 0], STEEL, "metal", "angle", "x")
+    b.box("hub", [118, 90, 90], [0, 1000, -10], "#c3c9cf", "metal", "elevation").rod("neck", 80, 60, [0, 1000, -60], "#c3c9cf", "metal", "elevation", "z").box("receiver", [104, 70, 60], [0, 1000, 60], DARK, "gloss", "elevation")
+    b.box("rib", ["width * 0.62", 14, 26], [0, 1000, -76], "#c3c9cf", "metal", "elevation")
+    deep = "width / (16 * focus)"
+    b.part("reflector", "reflector", ["width", "tall", deep], [0, 1000, f"-90 - {deep} / 2"], "#f3f5f6", "gloss", "elevation")
+    far = "-90 - width * focus"
+    b.rod("feed", "width * 0.05", "width * 0.07", [0, 1000, f"{far} - width * 0.035"], GOLD, "metal", "elevation", "z", shape="cone", top="width * 0.028")
+    b.box("feed_arm", ["width * 0.016", "width * 0.022", "width * focus"], [0, "1000 - width * 0.03", "-90 - width * focus / 2"], "#c3c9cf", "metal", "elevation")
+    b.model["beam"] = {"rides": "elevation", "at": [0, 1000, -300], "reach": 2600}
+    b.model["shown"] = {"angle": 150, "elevation": 12}   # in a picture one sees it from the front
+    return b
+
+
+def _antenna(shape: str) -> Body:
+    """One of the ready antennas for radio, as the antenna builder has it."""
+    from ...rf.design import ownantenna
+    from .antennabody import body
+    b = Body()
+    b.model = body(ownantenna.start(shape, 2450.0 if shape == "patch" else 433.0))
+    return b
+
+
+def array_panel() -> Body:
+    """A beam-forming array on a mast that need not turn; ``angle`` and ``panel_elevation`` move the panel, never the beam in it."""
+    b = Body(width=(480, 60, 4000), tall=(260, 40, 4000))
+    b.joint("angle", "turn", "y", [0, 0, 0], reverse=True).joint("panel_elevation", "turn", "x", [0, 1000, 0], low=-90, high=90, rides="angle")
+    mast(b, 860)
+    b.rod("turntable", 180, 26, [0, 829, 0], STEEL, "metal", "angle")
+    for side in (-1, 1):
+        b.box("fork", [18, 170, 70], [side * 64, 925, 20], "#e4e8eb", "gloss", "angle").rod("pivot", 40, 30, [side * 68, 1000, 0], STEEL, "metal", "angle", "x")
+    b.box("hub", [104, 80, 60], [0, 1000, -4], "#c3c9cf", "metal", "panel_elevation").part("cooler", "fins::14", ["width * 0.9", 30, "tall * 0.86"], [0, 1000, -40], DARK, "metal", "panel_elevation", [90, 0, 0])
+    b.box("housing", ["width", "tall", 34], [0, 1000, -72], "#e4e8eb", "gloss", "panel_elevation").part("elements", "patches::16", ["width * 0.96", "tall * 0.93", 4], [0, 1000, -91], "#1f5d45", "gloss", "panel_elevation")
+    b.model["beam"] = {"rides": "panel_elevation", "at": [0, 1000, -95], "reach": 2600}
+    b.model["shown"] = {"angle": 160, "panel_elevation": 10}
+    return b
+
+
+def flying(what: str, size: Place, color: str) -> Body:
+    """A target of the radar, that its own pins carry about; it stands where it is on the map, not beside the other bodies."""
+    b = Body()
+    b.joint("x", "slide", "x").joint("z", "slide", "z", rides="x").joint("y", "slide", "y", rides="z").joint("heading", "turn", "y", reverse=True, rides="y")
+    b.part("body", what, size, [0, 0, 0], color, "gloss", "heading")
+    b.model["over"] = True
+    return b
+
+
 LOOKS: dict[str, Callable[[], Body]] = {
+    **{f"antenna_{k}": (lambda k=k: _antenna(k)) for k in ("dipole", "ground_plane", "yagi", "helix", "patch")},
+    "dish": dish, "radar_dish_round": lambda: dish(True), "array": array_panel, "aircraft": lambda: flying("aircraft", [420, 110, 460], "#eef1f3"), "ship": lambda: flying("ship", [90, 110, 420], "#2b3a55"), "ppi": lambda: panel_screen("radar", 150, 140),
     "pack_bga": lambda: package(17, 17, 1.6, balls=12), "pack_qfp": lambda: package(10, 10, 1.4, sides=4, legs=12), "pack_soic": lambda: package(5, 4, 1.5, legs=4), "pack_tsop": lambda: package(12, 18.4, 1, legs=16),
     "breakout": breakout, "belt_gt2": lambda: belt(12.7, 38.2, 100, 6), "belt_flat": lambda: belt(20, 60, 120, 8, "#7a4a21"), "belt_v": lambda: belt(63, 160, 350, 13), "belt_axis": belt_axis,
     "mover_dc_130": lambda: can(20.4, 25, 2), "mover_dc_385": lambda: can(27.7, 38, 2.3, cap=BLACK), "mover_tt_gear": tt_gear, "mover_coreless_8520": coreless, "mover_vibration_coin": coin,
@@ -1128,7 +1192,7 @@ _OF = {"mover_bus_master": "chip", "driver_direction": "chip", "driver_ramp": "c
        "motor_bldc_42mm_24v": "motor_square", "motor_bldc_fan_12v": "motor_fan", "motor_induction_5_5kw_4p_400v_vf": "motor_large", "motor_lra_coin_175hz": "mover_vibration_coin", "motor_lra_x_axis_150hz": "mover_vibration_coin", "motor_erm_cylinder_3v": "motor_coreless",
        "encoder_absolute_14bit": "encoder_chip", "encoder_absolute_12bit": "encoder_chip", "encoder_hall_bldc_4pp": "encoder_chip", "encoder_gearmotor_hall_11": "motor_gear", "encoder_linear_scale_5um": "encoder_scale"}
 _STARTS = (("motor_induction", "mover_three_phase"), ("motor_erm", "mover_vibration_coin"), ("motor_usm", "motor_ring"), ("encoder_", "encoder"))
-MOVES = ("Actuators", "Motors", "Belts")                          # the categories whose parts bring their body to the 3-D view
+MOVES = ("Actuators", "Motors", "Belts", "Radar and antennas")                          # the categories whose parts bring their body to the 3-D view
 
 
 def key_of(part: dict[str, Any]) -> str:
@@ -1196,7 +1260,10 @@ def width(body: dict[str, Any]) -> float:
 
 
 def beside(node: dict[str, Any], others: list[dict[str, Any]]) -> None:
-    """Moves a new 3-D body to the right of those that are there."""
+    """Moves a new 3-D body to the right of those that are there; one that is ``over`` the map stays there."""
+    if node["settings"].get("model", {}).get("over"):
+        return
+    others = [n for n in others if not (n.get("settings") or {}).get("model", {}).get("over")] if node["kind"] == "scene" else others
     edges = [float(n["settings"].get("x") or 0) * 1000 + (width(n["settings"]["model"]) if "model" in n["settings"] else 100) / 2 for n in others if n["kind"] == "scene"]
     if edges:
         node["settings"]["x"] = round((max(edges) + width(node["settings"]["model"]) / 2 + 20) / 1000, 3)
@@ -1212,4 +1279,6 @@ def everything() -> dict[str, Any]:
             starts[row["name"]] = mechanism.body(mechanism.written_out(row["doc"]))
         except Exception:                                # noqa: BLE001 - a picture less
             continue
-    return {"looks": {key: _made(key) for key in LOOKS}, "mechanisms": starts}
+    from .antennabody import body
+    antennas = {row["doc"]["antenna"]["shape"]: body(row["doc"]["antenna"]) for row in machines.starts()["antenna"]}
+    return {"looks": {key: _made(key) for key in LOOKS}, "mechanisms": starts, "antennas": antennas}
