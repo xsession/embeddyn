@@ -59,7 +59,7 @@ All paths, with what each one needs, are on [Choose your learning path](getting-
 
 - :material-rocket-launch: **[Start here](getting-started/index.md)** — install, run the first example, learn the five ideas everything else builds on, and a glossary.
 - :material-school: **[Learn](tutorials/index.md)** — fourteen tutorials in four stages, video tutorials, and a lecture series with slides, videos and homework.
-- :material-monitor-dashboard: **[The Lab](lab/index.md)** — one page for each of the twenty-seven tabs of the browser workbench.
+- :material-monitor-dashboard: **[The Lab](lab/index.md)** — one page for each of the twenty-eight tabs of the browser workbench.
 - :material-robot-industrial: **[Machines](machines/index.md)** — a robot cat, a 3-D printer and a laser cutter at work, on video, and how to run them.
 - :material-tools: **[How-to guides](guides/index.md)** — recipes by topic: models, firmware, boards, circuits, FPGA, existing products, scale.
 - :material-cog-outline: **[How it works](theory/index.md)** — the master algorithm, the adapters and the analysis methods, with the equations.

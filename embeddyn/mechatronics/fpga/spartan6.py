@@ -34,7 +34,7 @@ def header(verilog: str, clocks: dict[str, int], module: str) -> str:
     # a pad clock that only feeds PLLs does not have to be toggled
     used = {name: hz for name, hz in clocks.items() if _used(verilog, name)}
     lines = [f'#include "V{module}.h"', f"using Design = V{module};",
-             f"constexpr int INPUTS = {len(inputs)}, OUTPUTS = {len(pins['output'])}, CLOCKS = {len(used)};",
+             f'constexpr const char* TOP_NAME = "{module}";', f"constexpr int INPUTS = {len(inputs)}, OUTPUTS = {len(pins['output'])}, CLOCKS = {len(used)};",
              f"constexpr uint64_t CLOCK_HZ[] = {{{', '.join(str(hz) for hz in used.values())}}};",
              f'constexpr const char* INPUT_NAMES = "{" ".join(inputs)}";',
              f'constexpr const char* OUTPUT_NAMES = "{" ".join(pins["output"])}";',
@@ -62,7 +62,7 @@ def configuration(file: Path, part: str, flash: str | None = None, direct: bool 
 
 
 def build(image: Path, constraints: Path, out: Path, *, part: str, clocks: dict[str, int], jobs: int = 4,
-          flash: str | None = None, direct: bool = False) -> dict:
+          flash: str | None = None, direct: bool = False, debug: bool = False) -> dict:
     """Program and decode the image and compile it to ``out/fpga.so``; returns the decoder's report with the clocks used."""
     if str(PILOT) not in sys.path:
         sys.path.insert(0, str(PILOT))
@@ -82,9 +82,10 @@ def build(image: Path, constraints: Path, out: Path, *, part: str, clocks: dict[
             raise ValueError(f"{name} is made from {source}: give its frequency")
         clocks[name] = clocks[source] * clock["multiply"] // clock["divide"]
     module = spartan6.MODULE
-    from .pins import compile_library
-    compile_library(sources, header(verilog, clocks, module), module, out, jobs)
-    report.update(clocks=clocks, loaded=loaded)
+    from .pins import _pins, compile_library
+    pins = header(verilog, clocks, module)
+    compile_library(sources, pins, module, out, jobs, debug)
+    report.update(clocks=clocks, loaded=loaded, pins=_pins(pins))
     (out / "report.json").write_text(json.dumps(report, indent=1))
     return report
 

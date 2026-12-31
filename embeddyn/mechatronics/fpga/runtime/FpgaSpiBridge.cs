@@ -14,6 +14,9 @@
 //   0x000 + 4 k   output lane k, 0 or 1 (read)
 //   0x100 + 4 k   input lane k, 0 or 1 (read, write)
 //   0x200         all output lanes        0x204  all input lanes        0x208  SPI frames so far
+//
+// A library with fpga_debug can be debugged (FpgaDebug.cs, debug.h): when the debugger holds the design at a clock edge,
+// the emulation waits there too, and no virtual time passes.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -21,6 +24,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Antmicro.Migrant;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Exceptions;
@@ -81,6 +85,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                     advance = Export<Advance>("fpga_advance");
                     drive = Export<DrivePins>("fpga_drive");
                     read = Export<ReadPins>("fpga_outputs");
+                    ask = NativeLibrary.TryGetExport(library, "fpga_debug", out _) ? Export<Ask>("fpga_debug") : null;
                     hz = clockHz;
                     Restart();
                 }
@@ -108,10 +113,28 @@ namespace Antmicro.Renode.Peripherals.SPI
                     NativeLibrary.Free(library);
                     library = IntPtr.Zero;
                 }
+                Monitor.PulseAll(gate);
             }
         }
 
         public void Dispose() { Unload(); }
+
+        // One line of the debugger (debug.h) and its answer, from any thread.
+        public string DebugAsk(string line)
+        {
+            Interlocked.Increment(ref asking);
+            lock(gate)
+            {
+                Interlocked.Decrement(ref asking);
+                if(model == IntPtr.Zero || ask == null)
+                {
+                    return "{\"error\": \"this FPGA model was not built for debugging\"}";
+                }
+                var answer = Marshal.PtrToStringUTF8(ask(model, line));
+                Monitor.PulseAll(gate);
+                return answer;
+            }
+        }
 
         public void Reset()
         {
@@ -384,7 +407,26 @@ namespace Antmicro.Renode.Peripherals.SPI
         private void Until(ulong target)
         {
             time = target;
-            advance(model, time);
+            if(model == IntPtr.Zero)
+            {
+                return;
+            }
+            while(advance(model, target) == Held)
+            {
+                Monitor.Wait(gate);                                         // until the debugger lets it go on
+                if(model == IntPtr.Zero)
+                {
+                    return;
+                }
+            }
+            if(Volatile.Read(ref asking) > 0)
+            {
+                Monitor.Wait(gate, 2);                                      // a debugger that asks while the design runs comes in here
+                if(model == IntPtr.Zero)
+                {
+                    return;
+                }
+            }
             outputs = (uint)read(model);
             Record();
         }
@@ -450,6 +492,10 @@ namespace Antmicro.Renode.Peripherals.SPI
                 return;
             }
             inputs = next;
+            if(model == IntPtr.Zero)
+            {
+                return;
+            }
             drive(model, inputs);
             outputs = (uint)read(model);
             Record();
@@ -520,6 +566,10 @@ namespace Antmicro.Renode.Peripherals.SPI
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DrivePins(IntPtr instance, uint value);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong ReadPins(IntPtr instance);
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr Ask(IntPtr instance, [MarshalAs(UnmanagedType.LPUTF8Str)] string line);
+
+        private const uint Held = 2;
         private const int Lanes = 32;
         private const int Sclk = 0, Mosi = 1, ChipSelect = 2, SerialLane = 31;
         private readonly object gate = new object();
@@ -530,7 +580,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         private uint hz, inputs, outputs, published, tracedIn, tracedOut;
         private ulong epoch, time, ticks;
         private uint sendShift;
-        private int sendBits, receiveBits;
+        private int sendBits, receiveBits, asking;
         private byte received;
         private readonly ConcurrentQueue<byte> toSend = new ConcurrentQueue<byte>();
         private bool selected;
@@ -542,5 +592,6 @@ namespace Antmicro.Renode.Peripherals.SPI
         [Transient] private Advance advance;
         [Transient] private DrivePins drive;
         [Transient] private ReadPins read;
+        [Transient] private Ask ask;
     }
 }

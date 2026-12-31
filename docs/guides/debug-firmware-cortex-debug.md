@@ -1,5 +1,8 @@
 # Debug emulated firmware with cortex-debug
 
+!!! tip
+    For a processor **inside an FPGA** (a RISC-V in the FPGA design), see [FPGA debug](../lab/fpga-debug.md).
+
 Every dev board in the Lab can be debugged at source level — breakpoints, stepping, variables, registers,
 peripheral view — with the [cortex-debug](https://github.com/Marus/cortex-debug) VS Code extension (or a
 fork of it; the configuration is identical). No OpenOCD, no probe, no hardware: Renode has a GDB server

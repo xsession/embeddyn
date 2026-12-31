@@ -2298,7 +2298,8 @@ def make_handler(state: LabState):
 
         def _post_run(self, body: dict[str, Any]) -> dict[str, Any]:
             session = RunSession(body["graph"], mock=bool(body.get("mock")), realtime=bool(body.get("realtime")),
-                                 speed=float(body.get("speed") or 1.0), duration=body.get("duration"), measure=body.get("measure") or False)
+                                 speed=float(body.get("speed") or 1.0), duration=body.get("duration"), measure=body.get("measure") or False,
+                                 debug=str(body.get("debug") or ""), debug_model=str(body.get("debug_model") or ""))
             state.new_session(session)
             return session.info()
 
@@ -2361,6 +2362,10 @@ def make_handler(state: LabState):
         def _post_hall(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import hall                              # a production hall: run time and tool wear (mechatronics/hall/)
             return hall.do(body)
+
+        def _post_fpgadebug(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import fpgadebug                         # the design in the emulated FPGA: signals, clock edges, the program of its processor
+            return fpgadebug.do(state, body)
 
         def _post_cryo(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import cryo                              # cryostats: temperatures, magnets, material lists (mechatronics/cryo/)

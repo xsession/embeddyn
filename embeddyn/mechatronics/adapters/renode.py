@@ -481,6 +481,7 @@ class RenodeAdapter(SimulatorAdapter):
         speakers: list[dict[str, Any]] | None = None,
         microphones: list[dict[str, Any]] | None = None,
         advance_immediately: bool = True,
+        fpga_debug: dict[str, Any] | None = None,
     ) -> None:
         self.host, self.port, self.timeout = host, int(port), float(timeout)
         self.machine = machine
@@ -525,6 +526,8 @@ class RenodeAdapter(SimulatorAdapter):
         if self.serial and not launch:
             raise ValueError("`serial` lines are made while Renode starts: they need `launch: true`")
         self._attach_folder: tempfile.TemporaryDirectory | None = None
+        self.fpga_debug = dict(fpga_debug or {})     # {design, report, peripheral, wait}: the board's FPGA has a debugger (fpga/attached.py)
+        self.fpga: Any = None                        # ... which is this, while the run goes on
         self._faults: Any = None                     # a FaultInjector with frame faults, if any
         self.spi = [_parse_spi(spec) for spec in spi or []]
         self.displays = [DisplayGrabber.from_spec(dict(spec)) for spec in displays or []]
@@ -612,6 +615,11 @@ class RenodeAdapter(SimulatorAdapter):
                 added = attach.commands(self.attached, script, self.machine, Path(self._attach_folder.name)) + "; "
             if self.serial:
                 added += attach.serial_commands(self.serial, script, self.machine, Path(self._attach_folder.name)) + "; "
+        if self.fpga_debug:
+            from ..fpga import RUNTIME
+            self.fpga_debug["port"] = _free_port()
+            added += (f"include @{RUNTIME / 'FpgaDebug.cs'}; {self.fpga_debug['peripheral']} StartFpgaDebug {self.fpga_debug['port']} "
+                      f"{'true' if self.fpga_debug.get('wait', True) else 'false'}; ")
         # embeddyn paces the run; Renode must not wait for the wall clock on top
         pace = "emulation SetGlobalAdvanceImmediately true; " if self.advance_immediately else ""
         overlay = _lm3s_overlay_prefix(script, self.executable)
@@ -638,6 +646,10 @@ class RenodeAdapter(SimulatorAdapter):
         if self.launch:
             self._launch()
         self.client = self._connect()
+        if self.fpga_debug:
+            from ..fpga.attached import Attached
+            from ..fpga.debug import Remote
+            self.fpga = Attached(Remote(self.fpga_debug["port"], self.timeout), self.fpga_debug["design"], self.fpga_debug.get("report"))
         self._origin_us = self._now_us = self.client.get_time_us()
         self._sent.clear()
         self._held.clear()
@@ -929,6 +941,9 @@ class RenodeAdapter(SimulatorAdapter):
             if uart.sock is not None:
                 uart.sock.close()
                 uart.sock = None
+        if self.fpga is not None:
+            self.fpga.close()
+            self.fpga = None
         if self.meter is not None and self.process is not None and self.process.poll() is None:
             self.meter.ask("flush")                  # the counts of the last moments
         if self.client is not None:

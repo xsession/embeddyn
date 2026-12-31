@@ -30,6 +30,13 @@ may then be left out). A ``.mcs`` is for the flash beside the FPGA: it goes thro
 routed with the open tools first. None has pad or routing delays. Spartan-6 has no ``image`` model here,
 because its place and route needs the vendor tool; a finished image runs through :mod:`.spartan6`.
 
+A processor in the design is told to the debugger (:mod:`.debug`) by ``"processor": {"program": "firmware/monitor.elf"}``; see
+:mod:`.processor` for the names it can have. ``build(design, debug=True)`` makes the model that can be debugged; ``debug="netlist"``
+chooses which one (:func:`debuggable`). ``"keep": ["tick"]`` are nets that synthesis must leave in the netlist for it.
+
+A design that is wired pin by pin (:mod:`.pins`, Renode's ``FpgaPins``) has ``"clocks": {"clk": 80000000}`` in place of ``clock``, ``spi``
+and the rest: every port of its top is a pin. For its bitstream the clocks are those of the pads: ``"image_clocks": {"CLK": 100000000}``.
+
 Build needs Verilator, a C++ compiler and make on the path (``netlist`` also Yosys); the OSS CAD Suite has all but
 the compiler. ``image`` needs the fpga_emulator checkout (the Renode submodule's, or ``FPGA_EMULATOR_HOME``), a
 Project X-Ray database (``XRAY_DB``) and, to make the image, the openXC7 package (``OPENXC7``). ``python -m embeddyn.mechatronics.fpga build <design.json>`` builds a model by hand.
@@ -43,7 +50,7 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -92,6 +99,10 @@ class Design:
     constraints: Path | None = None     # its pads (.xdc)
     flash: str = "MT25QL256ABA"         # the flash chip a .mcs image is written to
     uart: dict[str, Any] | None = None      # {"rx": port, "tx": port, "baud": rate}
+    processor: dict[str, Any] | None = None     # what the debugger is to know of a processor in the design (processor.py)
+    keep: tuple[str, ...] = ()                  # nets that stay in the netlist for the debugger
+    clocks: dict[str, int] | None = None        # {port: hz} of a design that is wired pin by pin (pins.py)
+    image_clocks: dict[str, int] | None = None  # ... and of its bitstream, at the pads
 
     @property
     def family(self) -> str | None:
@@ -167,7 +178,8 @@ def load(path: str | Path) -> Design:
 def parse(data: dict[str, Any], folder: Path, path: Path | None = None) -> Design:
     try:
         top = str(data["top"])
-        clock = data["clock"]
+        clocks = {str(port): int(hz) for port, hz in (data.get("clocks") or {}).items()} or None
+        clock = data["clock"] if clocks is None else {"port": next(iter(clocks)), "hz": next(iter(clocks.values()))}
         spi, uart = data.get("spi"), data.get("uart")
         sources = tuple((folder / str(name)).resolve() for name in data.get("hdl") or [])
         beside = lambda key: (folder / str(data[key])).resolve() if data.get(key) else None       # noqa: E731
@@ -182,10 +194,12 @@ def parse(data: dict[str, Any], folder: Path, path: Path | None = None) -> Desig
             uart={"rx": str(uart["rx"]), "tx": str(uart["tx"]), "baud": int(uart.get("baud", 115200))} if uart else None,
             inputs=_pins(data.get("inputs"), SPI_LANES), outputs=_pins(data.get("outputs"), 1),
             model=str(data.get("model", "rtl")), path=path, image=beside("image"), constraints=beside("constraints"),
-            flash=str(data.get("flash", "MT25QL256ABA")))
+            flash=str(data.get("flash", "MT25QL256ABA")), processor=dict(data["processor"]) if data.get("processor") else None,
+            keep=tuple(str(n) for n in data.get("keep") or ()), clocks=clocks,
+            image_clocks={str(port): int(hz) for port, hz in (data.get("image_clocks") or {}).items()} or None)
     except (KeyError, TypeError, ValueError) as error:
         raise FpgaError(f"incomplete FPGA design description: {error!r}") from None
-    if not design.spi and not design.uart and not (design.inputs or design.outputs):
+    if not design.spi and not design.uart and not (design.inputs or design.outputs or clocks):
         raise FpgaError("the design needs an \"spi\" or a \"uart\" connection, or inputs and outputs")
     names = [design.top, design.clock_port, *design.links]
     if design.reset_port:
@@ -195,7 +209,10 @@ def parse(data: dict[str, Any], folder: Path, path: Path | None = None) -> Desig
     if design.model not in ("rtl", "netlist", "image"):
         raise FpgaError("model is 'rtl', 'netlist' or 'image'")
     if design.model == "image":
-        series7_part(design.part)
+        if not clocks:
+            series7_part(design.part)
+        if clocks and not design.image:
+            raise FpgaError("the image model of a design with \"clocks\" needs its \"image\"")
         if design.constraints is None:
             raise FpgaError("the image model needs \"constraints\": the .xdc file that gives every port its pad")
     spi = design.spi or {"mode": 0, "hz": 1}
@@ -304,15 +321,45 @@ def cache_dir() -> Path:
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "embeddyn" / "fpga"
 
 
-def fingerprint(design: Design) -> str:
+def debug_models(design: Design) -> list[str]:
+    """Which models of a design the debugger can run, the best first."""
+    out = ["rtl"] if design.sources else []
+    if design.sources and design.family and not design.clocks:
+        out.append("netlist")
+    if design.constraints and (design.image and design.clocks or SERIES7.match(design.part.strip()) and (design.image or os.environ.get("OPENXC7") and not design.clocks)):
+        out.append("image")
+    return out
+
+
+def debuggable(design: Design, model: str | bool = True) -> Design:
+    """The design as it is debugged: its HDL, in which every signal has its name, unless another model is asked for."""
+    chosen = model if isinstance(model, str) and model else "rtl" if design.sources else design.model
+    if chosen not in ("rtl", "netlist", "image"):
+        raise FpgaError("model is 'rtl', 'netlist' or 'image'")
+    if chosen != design.model and chosen not in debug_models(design):
+        why = {"rtl": "it names no HDL", "netlist": "it needs HDL and a Spartan-6 or 7-series part" + (", and no pin-by-pin design" if design.clocks else ""),
+               "image": "it needs an Artix-7 or Spartan-7 part, constraints, and an image (or OPENXC7 to make one)"}
+        raise FpgaError(f"the debugger cannot run the {chosen} model of {design.name}: {why[chosen]}")
+    return replace(design, model=chosen)
+
+
+def fingerprint(design: Design, debug: bool = False) -> str:
     digest = hashlib.sha256()
-    for path in (*design.sources, design.image, design.constraints, RUNTIME / "model.cpp",
-                 RUNTIME / "xilinx_block_ram.v" if design.model == "netlist" else None):
+    here = Path(__file__).parent
+    for path in (*design.sources, design.image, design.constraints, RUNTIME / ("pins.cpp" if design.clocks else "model.cpp"), RUNTIME / "debug.h" if debug else None,
+                 here / "netlist.py" if debug and design.model == "netlist" else None, RUNTIME / "xilinx_block_ram.v" if design.model == "netlist" else None):
         if path:
             digest.update(path.read_bytes())
-    digest.update(wrapper(design).encode())
-    digest.update(f"{design.model}|{design.part}|{design.top}".encode())
+    digest.update((json.dumps([design.clocks, design.image_clocks]) if design.clocks else wrapper(design)).encode())
+    if debug:
+        digest.update(json.dumps([design.processor, design.keep, defines(design)], default=str).encode())
+    digest.update(f"{design.model}|{design.part}|{design.top}{'|debug' if debug else ''}".encode())
     return digest.hexdigest()[:16]
+
+
+def defines(design: Design) -> list[str]:
+    """Verilog macros of the model for the debugger, such as RISCV_FORMAL, with which many processors show what they do."""
+    return [str(name) for name in (design.processor or {}).get("defines") or []]
 
 
 def _run(command: list[str], cwd: Path, log: Path, timeout: float) -> None:
@@ -329,25 +376,50 @@ def _run(command: list[str], cwd: Path, log: Path, timeout: float) -> None:
         raise FpgaError(f"{Path(command[0]).name} failed (see {log}): " + " | ".join(tail))
 
 
-def _netlist(design: Design, work: Path, log: Path, timeout: float) -> list[Path]:
-    family = design.family
-    if family is None:
+def _netlist(design: Design, work: Path, log: Path, timeout: float, debug: bool = False) -> tuple[list[Path], list[str], Path | None]:
+    if design.family is None:
         raise FpgaError(f"no synthesis family for part {design.part!r}: use \"model\": \"rtl\", or a Spartan-6 or "
                         "7-series part")
-    reads = "; ".join(f"read_verilog -sv {json.dumps(str(source))}" for source in design.sources)
-    netlist = work / "netlist.v"
-    _run([_which("yosys") or "yosys", "-q", "-l", str(work / "yosys.log"), "-p",
-          f"{reads}; synth_xilinx -family {family} -top {design.top} -iopad; write_verilog -noattr {netlist.name}"],
-         work, log, timeout)
-    data = subprocess.run([_which("yosys-config") or "yosys-config", "--datdir"], capture_output=True, text=True,
-                          env=tool_environment(), timeout=60).stdout.strip()
-    library = Path(data) / "xilinx" / "cells_sim.v"
+    from . import netlist
+    return netlist.synthesise(design, work, log, timeout, _run, _which("yosys") or "yosys",
+                              netlist.datdir(_which("yosys-config") or "yosys-config", tool_environment()), debug)
+
+
+def verilate(sources: list[Path], top: str, library: Path, runner: Path, log: Path, timeout: float, *, options: list[str], cflags: str,
+             debug: bool = False, names: list[str] | None = None, memory: bool = False) -> None:
+    """The Verilog and its runner (model.cpp, pins.cpp) as a shared library, in the folder ``library`` is to be in.
+
+    For the debugger every signal can be read, or those in ``names``. It writes one with the model at rest and then has all that
+    follows from it computed anew (settle.h, which calls what Verilator made for the start of the model). That costs far less speed
+    than ``--public-flat-rw``, which expects a write at any time; that is still used where a Verilator has no such function."""
+    folder, work = library.parent, log.parent
+    command = [_which("verilator") or "verilator", "--cc", "--exe", "--top-module", top, "--Mdir", str(folder), "-Wno-fatal", "-O3", *options]
+    if debug:
+        from .netlist import exposed
+        (work / "names.vlt").write_text(exposed(names or [], memory))
+        flags = f"{cflags} -DFPGA_DEBUG -I{work}" + ("" if sys.platform == "win32" or "-march" in cflags else " -march=native")
+        tail = ["-CFLAGS", flags, "-LDFLAGS", "-shared", "-o", library.name, *(str(s) for s in sources), str(runner)]
+        _run([*command, str(work / "names.vlt"), *tail], work, log, timeout)
+        text = settle(folder, f"V{top}")
+        (work / "settle.h").write_text(text or "template <class Model> void settle(Model&) {}\n")
+        command += ["--build", "-j", "4", *([str(work / "names.vlt")] if text else ["--public-flat-rw"]), *tail]
+    else:
+        command += ["--build", "-j", "2", "-CFLAGS", cflags, "-LDFLAGS", "-shared", "-o", library.name, *(str(s) for s in sources), str(runner)]
+    _run(command, work, log, timeout)
     if not library.is_file():
-        raise FpgaError(f"the Yosys Xilinx cell models are missing at {library}")
-    cells = work / "xilinx_cells_sim.v"
-    text = re.sub(r"^`timescale.*$", "", library.read_text(), flags=re.M)
-    cells.write_text(re.sub(r"^module RAMB(?:18|36)E1 \(.*?^endmodule$", "", text, flags=re.M | re.S))   # empty there
-    return [netlist, cells, RUNTIME / "xilinx_block_ram.v"]
+        raise FpgaError(f"Verilator produced no model (see {log})")
+
+
+def settle(folder: Path, model: str) -> str | None:
+    """settle.h for a generated model: everything combinational computed again from the present registers."""
+    text, root = "".join(path.read_text(errors="replace") for path in sorted(folder.glob(f"{model}*.cpp"))), f"{model}___024root"
+    if re.search(rf"\bbool {root}___eval_stl\({root}\* vlSelf, (?:::)?CData[^,)]*\) \{{", text):
+        declared, call = f"bool {root}___eval_stl({root}*, CData);", f"for (bool first = true; {root}___eval_stl(model.rootp, first); first = false) {{}}"
+    elif re.search(rf"\bvoid {root}___eval_settle\({root}\* vlSelf\) \{{", text):
+        declared, call = f"void {root}___eval_settle({root}*);", f"{root}___eval_settle(model.rootp);"
+    else:
+        return None
+    return f"{declared}\ninline void settle({model}& model) {{ {call} }}\n"
 
 
 def _image(design: Design, work: Path, log: Path, timeout: float) -> tuple[list[Path], dict[str, Any]]:
@@ -392,19 +464,24 @@ def cells(netlist: Path) -> dict[str, int]:
 
 
 def build(design: Design | str | Path, directory: Path | None = None, timeout: float = 600.0,
-          force: bool = False) -> dict[str, Any]:
-    """Compile the design to ``fpga.so``. A model built from the same sources is reused."""
+          force: bool = False, debug: bool | str = False) -> dict[str, Any]:
+    """Compile the design to ``fpga.so``. A model built from the same sources is reused.
+
+    ``debug``: with the signals in reach of the debugger (:mod:`.debug`), at about two thirds of the speed; ``"netlist"`` or ``"image"``
+    is another model than the HDL (:func:`debuggable`). ``names`` in the report is a file for :class:`.debug.Debugger`."""
     if not isinstance(design, Design):
         design = load(design)
+    if debug:
+        design, debug = debuggable(design, debug), True
     missing = [name for name, found in tools(design).items() if not found]
     if missing:
         raise FpgaError(f"building the FPGA model needs {', '.join(missing)} on the path (set OSS_CAD_SUITE_ROOT "
                         "for Verilator and Yosys)")
-    work = Path(directory) if directory else cache_dir() / f"{design.name}-{fingerprint(design)}"
-    library, report_path = work / "obj" / "fpga.so", work / "model.json"
+    work = Path(directory) if directory else cache_dir() / f"{design.name}-{fingerprint(design, debug)}"
+    library, report_path = work / "fpga.so" if design.clocks else work / "obj" / "fpga.so", work / "model.json"
     if library.is_file() and report_path.is_file() and not force:
         report = json.loads(report_path.read_text())
-        if report.get("fingerprint") == fingerprint(design):
+        if report.get("fingerprint") == fingerprint(design, debug):
             return {**report, "cached": True}
     if any(ch.isspace() or ch in ';"' for ch in str(work)):
         raise FpgaError(f"the model folder must not contain whitespace, ';' or quotes: {work}")
@@ -412,11 +489,24 @@ def build(design: Design | str | Path, directory: Path | None = None, timeout: f
     log = work / "build.log"
     log.write_bytes(b"")
     report: dict[str, Any] = {"name": design.name, "part": design.part, "top": design.top, "model": design.model,
-                              "clock_hz": design.clock_hz, "fingerprint": fingerprint(design),
+                              "clock_hz": design.clock_hz, "fingerprint": fingerprint(design, debug), "debug": debug,
                               "library": str(library), "log": str(log)}
+    if design.clocks:
+        from . import pins
+        try:
+            made = pins.build(list(design.sources) if design.model == "rtl" else [design.image], work, clocks=design.clocks if design.model == "rtl" else design.image_clocks or design.clocks,
+                              part=series7_part(design.part) if SERIES7.match(design.part.strip()) else design.part, constraints=design.constraints, top=design.top, flash=design.flash if design.image and design.image.suffix.lower() == ".mcs" else None,
+                              direct=not _which("openFPGALoader") and not os.environ.get("OPENFPGALOADER"), debug=debug)
+        except (RuntimeError, ValueError, KeyError) as error:
+            raise FpgaError(str(error)) from None
+        report.update(library=str(work / "fpga.so"), clocks=made["clocks"], pins=made["pins"])
+        report_path.write_text(json.dumps(report, indent=2) + "\n")
+        return {**report, "cached": False}
     lenient: list[str] = []
+    names: list[str] = []
     if design.model == "netlist":
-        sources = _netlist(design, work, log, timeout)
+        sources, names, pieces = _netlist(design, work, log, timeout, debug)
+        report["names"] = str(pieces) if pieces else None
         report["cells"] = cells(sources[0])
         lenient = ["-Wno-PINMISSING", "-Wno-PINCONNECTEMPTY"]      # a fitted netlist leaves unused cell pins open
     elif design.model == "image":
@@ -429,13 +519,9 @@ def build(design: Design | str | Path, directory: Path | None = None, timeout: f
     (work / "fpga_top.v").write_text(wrapper(design, decoded))
     if library.parent.is_dir():
         shutil.rmtree(library.parent)
-    _run([_which("verilator") or "verilator", "--cc", "--exe", "--build", "-j", "2", "--top-module", "fpga_top",
-          "--Mdir", str(library.parent), "-Wno-fatal", "-O3", "--x-assign", "fast", "--x-initial", "fast",
-          "--noassert", "-CFLAGS", "-std=c++17 -fPIC -O3", "-LDFLAGS", "-shared",
-          *lenient, "-o", library.name, *(str(s) for s in sources), str(work / "fpga_top.v"),
-          str(RUNTIME / "model.cpp")], work, log, timeout)
-    if not library.is_file():
-        raise FpgaError(f"Verilator produced no model (see {log})")
+    macros = [f"+define+{name}" for name in defines(design)] if debug and design.model == "rtl" else []
+    verilate([*sources, work / "fpga_top.v"], "fpga_top", library, RUNTIME / "model.cpp", log, timeout, cflags="-std=c++17 -fPIC -O3", debug=debug, names=names, memory=bool(names),
+             options=["--x-assign", "fast", "--x-initial", "fast", "--noassert", *lenient, *macros])
     report_path.write_text(json.dumps(report, indent=2) + "\n")
     return {**report, "cached": False}
 
@@ -661,6 +747,46 @@ def script_lines(controller: str, design: Design, library: str = "$fpga", name: 
     return [f'{path} NamePins "{inputs}" "{outputs}"', f"{path} Load {library} {design.clock_hz}"]
 
 
+def _debug(args: Any) -> int:
+    from .attached import Attached
+    from .debug import Local
+    from .gdb import commands
+    try:
+        design = debuggable(load(args.design), args.model or True)
+        print("building the design for the debugger", file=sys.stderr)
+
+        def show(data: bytes) -> None:
+            sys.stdout.write(data.decode("utf-8", "replace").replace("\r", ""))
+            sys.stdout.flush()
+        report = build(design, debug=design.model)
+        link = Local(report["library"], design, show)
+        attached = Attached(link, design, report)
+        if attached.note:
+            raise FpgaError(attached.note)
+        if attached.processor is None:
+            raise FpgaError("the debugger knows no processor in this design. Its signals are debugged in the Lab: the FPGA debug workspace")
+        if args.program:
+            attached.processor.load(args.program.resolve())
+        program = attached.processor.program
+        port = attached.gdb(args.port)
+    except FpgaError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"{attached.processor.about['title']} in {design.name}. In another terminal:\n  "
+          f"{commands(str(program.path) if program else 'program.elf', port)}\nWhat you type here goes to the serial port. Ctrl+C ends it.", file=sys.stderr)
+    if args.run:
+        attached.debugger.run()
+    try:
+        for line in sys.stdin:
+            link.write(line.rstrip("\n").encode() + b"\r")
+        while True:                              # no terminal: until it is ended
+            link.thread.join(1)
+    except KeyboardInterrupt:
+        pass
+    attached.close()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(prog="python -m embeddyn.mechatronics.fpga", description=__doc__.split("\n")[0])
@@ -670,7 +796,15 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--out", type=Path, help="folder for the model (default: the cache)")
     one.add_argument("--model", choices=("rtl", "netlist", "image"), help="override the description's model")
     one.add_argument("--force", action="store_true")
+    two = sub.add_parser("debug", help="run a design alone, with the debugger: GDB for the processor in it, its serial port in this terminal")
+    two.add_argument("design", type=Path)
+    two.add_argument("--model", choices=("rtl", "netlist", "image"), help="what is debugged: the HDL (default), the synthesised netlist, or the bitstream")
+    two.add_argument("--port", type=int, default=3335, help="where GDB connects (default 3335)")
+    two.add_argument("--program", type=Path, help="an ELF file to load into the processor's memory")
+    two.add_argument("--run", action="store_true", help="do not wait for GDB before the first clock")
     args = parser.parse_args(argv)
+    if args.command == "debug":
+        return _debug(args)
     try:
         design = load(args.design)
         if args.model:

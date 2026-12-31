@@ -71,7 +71,7 @@ Name: "firmware\screens"; Description: "Operator screens: The visual designer fo
 Name: "firmware\debug"; Description: "Flash and debug real boards: OpenOCD and its Studio, for JTAG and SWD probes"; Types: everything; Flags: dontinheritcheck
 Name: "firmware\gdb"; Description: "GDB for dsPIC, C28x and AVR: Debuggers for chips that are not Arm"; Types: everything; Flags: dontinheritcheck
 Name: "fpga"; Description: "FPGA"; Types: everything
-Name: "fpga\fpga"; Description: "FPGA design: OpenHDL Designer: diagrams, registers, simulation"; Types: everything; Flags: dontinheritcheck
+Name: "fpga\fpga"; Description: "FPGA design: OpenHDL Designer: diagrams, registers, simulation, and a debugger for the emulated FPGA"; Types: everything; Flags: dontinheritcheck
 Name: "fpga\fpga_build"; Description: "FPGA build tools: Yosys, nextpnr and friends (OSS CAD Suite). About 1.5 GB when unpacked"; Types: everything; Flags: dontinheritcheck
 Name: "fpga\fpga_loader"; Description: "Program FPGAs: openFPGALoader and its Control Center"; Types: everything; Flags: dontinheritcheck
 Name: "electronics"; Description: "Electronics and mechanics"; Types: everything

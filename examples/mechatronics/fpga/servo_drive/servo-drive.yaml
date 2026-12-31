@@ -175,6 +175,8 @@ instances:
       machine: servo
       port: auto
       script: board/lab.resc
+      fpga:
+        design: fpga.json
       can:
         bus: extcan
         signal: mcu.can
@@ -224,6 +226,7 @@ instances:
     options:
       backend: renode-part
       of: mcu
+      fpga: true
       inline_bindings:
       - signal: board.spi
         object: sysbus
@@ -620,8 +623,8 @@ instances:
       subscribe:
         can_rx: can
 metadata:
-  description: 'A two-axis servo drive: a dual-core F28M35H52C1 (Cortex-M3 and C28x) and an XC7A35T that runs its
-    own bitstream, decoded back into logic. Run make model first.'
+  description: 'A two-axis servo drive: a dual-core F28M35H52C1 (Cortex-M3 and C28x) and an XC7A35T.
+    The Lab builds the FPGA from its HDL; fpga.json can choose its bitstream, decoded back into logic.'
   analyzer:
     topics:
     - can

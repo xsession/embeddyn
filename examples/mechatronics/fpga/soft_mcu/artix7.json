@@ -7,5 +7,6 @@
   "uart": {"rx": "rx", "tx": "tx", "baud": 115200},
   "outputs": [{"port": "led", "width": 4}],
   "constraints": "artix7.xdc",
+  "processor": {"program": "firmware/monitor.elf"},
   "model": "rtl"
 }

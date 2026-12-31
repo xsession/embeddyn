@@ -93,6 +93,7 @@
   <button data-ws="pins" title="Pins: pin configurator, devicetree, clocks (Alt+8)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/><circle cx="12" cy="12" r="1.5"/></svg></button>
   <button data-ws="hdl" title="HDL: FPGA designer, registers, simulation, build"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3v8H3"/><path d="M6 12h4"/><rect x="10" y="7" width="6" height="10"/><path d="M16 10h5M16 14h5"/></svg></button>
   <button data-ws="probe" title="Debug probe: flash and debug microcontrollers over JTAG or SWD (OpenOCD Studio)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5a3 3 0 0 1 6 0"/><rect x="7.5" y="7.5" width="9" height="11" rx="4.5"/><path d="M12 10.5v8M3.5 10h4M16.5 10h4M3.5 14h4M16.5 14h4M4.5 19l3.5-2M19.5 19l-3.5-2M9.5 5L8 3M14.5 5L16 3"/></svg></button>
+  <button data-ws="fpgadebug" title="FPGA debug: hold the emulated FPGA at a clock, watch its signals, step through the program of its processor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/><path d="M10.5 9.5v5l4-2.5z"/></svg></button>
   <button data-ws="loader" title="FPGA loader: program FPGAs and their flash (openFPGALoader Control Center)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="14" height="11"/><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5"/><path d="M8 16h2M14 16h2"/></svg></button>
   <button data-ws="bench" title="Bench: measure and test the real board, and compare it with the emulated one (pyontrust)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M6 11c1.5-5 3-5 4 0s2.5 5 4 0"/><circle cx="17.5" cy="8" r="1"/><circle cx="17.5" cy="12" r="1"/><path d="M7 16v3M17 16v3M4 20h16"/></svg></button>
   <button data-ws="sdr" title="SDR: HackRF One: live spectrum and waterfall, sweeps, IQ recordings, FM / AM reception; the same radio as blocks in FlowLab (pyontrust)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8M8 21h8"/><circle cx="12" cy="11" r="1.6"/><path d="M8.3 14.2a5 5 0 0 1 0-6.4M15.7 7.8a5 5 0 0 1 0 6.4M5.4 16.6a9 9 0 0 1 0-11.2M18.6 5.4a9 9 0 0 1 0 11.2"/></svg></button>
@@ -1429,6 +1430,47 @@
   </div>
   <div id="ct-tip" class="ct-tip hidden"></div>
 </div>
+<div class="workspace" id="ws-fpgadebug" aria-label="FPGA debug">
+  <div class="ws-toolbar">
+    <b>FPGA debug</b>
+    <select id="fgd-part" aria-label="FPGA" title="The part whose FPGA is debugged"></select><select id="fgd-model" aria-label="Debugged as" title="The HDL as written, or what was made of it"></select>
+    <button id="fgd-start" class="primary" title="Run the project with the debugger. The design waits before its first clock">Start</button>
+    <button id="fgd-run" title="Go on to the next stop (F8)">Continue</button><button id="fgd-pause" title="Hold the design now (F8)">Hold</button>
+    <button id="fgd-clock" title="So many clocks of the FPGA (F9)">Clock</button><input id="fgd-clocks" class="fgd-count" type="number" min="1" step="1" value="1" aria-label="How many clocks" title="How many clocks"><select id="fgd-domain" aria-label="Clock" title="The design has several clocks. It is held at the edges of this one, and they are counted" hidden></select>
+    <button id="fgd-line" title="To the next line of the program, into functions (F11)">Line</button><button id="fgd-over" title="To the next line, over functions (F10)">Over</button><button id="fgd-out" title="To the end of this function (Shift+F11)">Out</button><button id="fgd-step" title="One instruction of the processor">Instruction</button>
+    <button id="fgd-reset" title="The FPGA as just loaded with its design. The rest of the run goes on">Reset</button>
+    <button id="fgd-gdb" title="Debug the program from GDB or VS Code">GDB…</button>
+    <span id="fgd-said" class="hl-note" role="status"></span>
+  </div>
+  <div id="fgd-empty" class="hl-empty"><h2>What does the FPGA do?</h2>
+    <div id="fgd-some"><p>Hold the design at any clock edge, look at each of its signals, and step through the C program of a processor inside it. The microcontroller and the rest of the run wait meanwhile.</p><div class="btn-row"><button id="fgd-start2" class="primary">Start with the debugger</button></div></div>
+    <p id="fgd-none">This project has no FPGA. In Design, drag one of the FPGA boards from Dev boards onto the schematic, such as “Artix-7 with a RISC-V processor in it”.</p><p id="fgd-wait"></p></div>
+  <div id="fgd-body" class="hl-body fgd-body" hidden>
+    <nav class="hl-tree fgd-tree" aria-label="Signals of the design"><input id="fgd-filter" type="search" placeholder="Find a signal" aria-label="Find a signal" spellcheck="false"><div id="fgd-signals"></div></nav>
+    <div class="hl-main">
+      <p id="fgd-note" class="hl-note fgd-pad" hidden></p>
+      <div id="fgd-source-box" class="fgd-source-box"><div id="fgd-files" class="hl-tabs" role="tablist"></div><div id="fgd-source" class="fgd-source" tabindex="0" aria-label="Source"></div></div>
+      <div class="fgd-record"><div class="fgd-bar"><b>Last clocks</b><select id="fgd-base" aria-label="Numbers as" title="How numbers are shown"><option value="16">hexadecimal</option><option value="10">decimal</option><option value="s">with sign</option><option value="2">binary</option></select>
+        <button id="fgd-less" title="More clocks (wheel)" aria-label="More clocks">−</button><button id="fgd-in" title="Fewer clocks (wheel)" aria-label="Fewer clocks">+</button><button id="fgd-now" title="To the newest clock">Newest</button><button id="fgd-vcd" title="The record as a VCD file, for GTKWave or Surfer">Save as VCD</button></div>
+        <div class="fgd-waves"><div id="fgd-values"></div><canvas id="fgd-wave" tabindex="0" aria-label="The watched signals over the last clocks. Click for the values at a clock, drag to move, turn the wheel to zoom"></canvas></div></div>
+    </div>
+    <aside class="hl-form fgd-side" aria-label="Stops and processor">
+      <h2>Stops</h2>
+      <div class="fgd-add"><input id="fgd-break" spellcheck="false" aria-label="Stop when" title="Stops at the clock after which this has become true. Also: changes(irq), !soc.resetn, several with &amp;&amp;"><button id="fgd-break-add" title="Stop when this becomes true">Add</button></div>
+      <ul id="fgd-breaks" class="fgd-list"></ul>
+      <section id="fgd-cpu" hidden>
+        <h2 id="fgd-cpu-name"></h2>
+        <div class="fgd-add"><span id="fgd-program" class="hl-note"></span><button id="fgd-open" title="Show the source of another program (an ELF file)">Open…</button><button id="fgd-load" title="Write the program into the FPGA's memory and start the FPGA anew. The design itself is not built again">Load</button></div>
+        <p id="fgd-differs" class="hl-warn" hidden>Another program is in the memory. Press Load to run this one.</p>
+        <div class="fgd-add"><input id="fgd-stop" spellcheck="false" placeholder="main, monitor.c:80 or 0x1c4" aria-label="Breakpoint at" title="A function, a line or an address. Or click a line number of the source"><button id="fgd-stop-add" title="Stop before this instruction">Add</button></div>
+        <h4>Call stack</h4><ol id="fgd-stack" class="fgd-list"></ol>
+        <h4>Registers</h4><div id="fgd-registers" class="fgd-registers"></div>
+        <h4>Memory</h4><div class="fgd-add"><input id="fgd-address" spellcheck="false" placeholder="0x1f80" aria-label="Address"></div><div id="fgd-memory"></div>
+      </section>
+    </aside>
+  </div>
+  <div id="fgd-gdb-box" class="fgd-gdb-box" role="dialog" aria-label="GDB" hidden></div>
+</div>
 <div class="workspace" id="ws-hdl" aria-label="HDL designer">
   <div class="ws-toolbar">
     <b>HDL designer</b><span id="hdl-state" class="pill">—</span><span id="hdl-version" class="small"></span>
@@ -1539,6 +1581,7 @@
 <script type="module" src="/partstudio.js"></script>
 <script type="module" src="/pins.js"></script>
 <script type="module" src="/hdl.js"></script>
+<script type="module" src="/fpgadebug.js"></script>
 <script type="module" src="/harness.js"></script>
 <script type="module" src="/links.js"></script>
 <script type="module" src="/workspaces.js"></script>

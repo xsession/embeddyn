@@ -119,6 +119,9 @@ In the Lab the same thing needs no command: build a design in the **HDL** worksp
   the cases `artix7-100t-riscv` and `spartan7-50-riscv` do it from a bitstream.
 - **Programming the real board.** [openFPGALoader](openfpgaloader.md) loads the same image into the board's SRAM.
 
+To look inside a design while it runs, use the [FPGA debug](../lab/fpga-debug.md) tab of the Lab. It holds the HDL, the
+netlist or the decoded bitstream at any clock.
+
 ## What is not established
 
 - **Vendor tools.** No Vivado-routed logic has been run. Quartus netlists and Arria 10 programming files are not

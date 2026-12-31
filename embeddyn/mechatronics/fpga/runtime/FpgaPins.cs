@@ -7,6 +7,9 @@
 // design's time is then ahead for the length of the transfer and waits. What its outputs do meanwhile is delivered
 // when the machine gets there.
 //
+// A model built for the debugger (debug.h) can hold the design at a clock edge: whoever moves the design's time then waits, and so
+// does the machine. FpgaDebug.cs opens the way to it.
+//
 // Bus window (not hardware; for the bench, such as the Lab's schematic). Pin k is the k-th of Outputs or Inputs:
 //   0x000        SPI transfers so far
 //   0x004-0x010  the output pins, 32 a word
@@ -20,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Antmicro.Migrant;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Exceptions;
@@ -37,7 +41,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             this.machine = machine;
             poll = new LimitTimer(machine.ClockSource, pollHz, this, "poll", 1, Direction.Ascending, false,
                 WorkMode.Periodic, true, true);
-            poll.LimitReached += () => { lock(gate) { Synchronize(); } };
+            poll.LimitReached += () => Alone(Synchronize);
         }
 
         public void Load(string path)
@@ -58,6 +62,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     timeOf = Export<TimeOf>("fpga_time");
                     drive = Export<DrivePin>("fpga_drive");
                     read = Export<ReadPins>("fpga_outputs");
+                    debug = NativeLibrary.TryGetExport(library, "fpga_debug", out var asks) ? Marshal.GetDelegateForFunctionPointer<Ask>(asks) : null;
                     inputs = Marshal.PtrToStringAnsi(Export<Names>("fpga_input_names")()).Split(' ');
                     outputs = Marshal.PtrToStringAnsi(Export<Names>("fpga_output_names")()).Split(' ');
                     levels = new bool[inputs.Length];
@@ -87,6 +92,28 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     NativeLibrary.Free(library);
                     library = IntPtr.Zero;
                 }
+                Monitor.PulseAll(gate);             // a design that is held waits no more
+            }
+        }
+
+        /// <summary>One line to the debugger inside the model, and its answer (debug.h).</summary>
+        public string DebugAsk(string line)
+        {
+            Interlocked.Increment(ref asking);
+            lock(gate)
+            {
+                Interlocked.Decrement(ref asking);
+                if(model == IntPtr.Zero || debug == null)
+                {
+                    return "{\"error\": \"" + (model == IntPtr.Zero ? "no design is loaded" : "the model was not built for debugging") + "\"}";
+                }
+                var answer = Marshal.PtrToStringAnsi(debug(model, line));
+                if(read(model, 0) != now[0] || read(model, 1) != now[1])
+                {
+                    Note();                         // a written value or a reset moved outputs
+                }
+                Monitor.PulseAll(gate);
+                return answer;
             }
         }
 
@@ -103,26 +130,26 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 {
                     throw new RecoverableException("Speed is 0 to 1.");
                 }
-                lock(gate)
+                Alone(() =>
                 {
                     Synchronize();
                     baseFpga = Math.Max(baseFpga, Target);
                     baseMachine = Now;
                     speed = value;
                     poll.Enabled = model != IntPtr.Zero && speed > 0;
-                }
+                });
             }
         }
 
         /// <summary>Level of an input pin.</summary>
         public void Drive(string pin, bool level)
         {
-            lock(gate)
+            Alone(() =>
             {
                 Synchronize();
                 Set(Input(pin), level);
                 Deliver();
-            }
+            });
         }
 
         /// <summary>Call <paramref name="action"/> with each new level of an output pin.</summary>
@@ -142,12 +169,14 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public bool Level(string pin)
         {
-            lock(gate)
+            var level = false;
+            Alone(() =>
             {
                 Synchronize();
                 var i = Array.IndexOf(outputs, pin);
-                return i >= 0 ? Bit(delivered, i) : levels[Input(pin)];
-            }
+                level = i >= 0 ? Bit(delivered, i) : levels[Input(pin)];
+            });
+            return level;
         }
 
         /// <summary>Which pins are the SPI slave port (chip select active low).</summary>
@@ -165,11 +194,12 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         /// <summary>One SPI frame, most significant bit first. Frames without a pause share one chip select.</summary>
         public uint SpiFrame(uint data, int bits, double halfPeriodNs)
         {
-            lock(gate)
+            var result = (uint)((1UL << bits) - 1);
+            Alone(() =>
             {
                 if(model == IntPtr.Zero || spi == null)
                 {
-                    return (uint)((1UL << bits) - 1);
+                    return;
                 }
                 Synchronize();
                 if(selected && Now >= lastFrame + FrameGapNs)
@@ -188,7 +218,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     Set(spi[2], false);
                     Step();
                 }
-                uint result = 0;
+                result = 0;
                 for(var bit = bits - 1; bit >= 0; bit--)
                 {
                     if(second)
@@ -208,8 +238,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 lastFrame = Now;
                 sent.Add(data);
                 received.Add(result);
-                return result;
-            }
+            });
+            return result;
         }
 
         public long Size => 0x700;
@@ -372,6 +402,35 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             Deliver();
         }
 
+        // One operation at a time, also while the debugger holds the design in the middle of one: another processor's waits.
+        private void Alone(Action operation)
+        {
+            lock(gate)
+            {
+                while(holder != null && holder != Thread.CurrentThread)
+                {
+                    Monitor.Wait(gate);
+                }
+                depth++;
+                try
+                {
+                    operation();
+                }
+                finally
+                {
+                    if(--depth == 0 && holder != null)
+                    {
+                        holder = null;
+                        Monitor.PulseAll(gate);
+                    }
+                }
+                if(depth == 0 && Volatile.Read(ref asking) > 0)
+                {
+                    Monitor.Wait(gate, 2);          // a debugger that asks while the design runs comes in here
+                }
+            }
+        }
+
         // Chip select goes high: the transfer is over.
         private void Finish()
         {
@@ -393,8 +452,19 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private void Advance(ulong target)
         {
-            while(target > FpgaTime && run(model, target) != 0)
+            while(model != IntPtr.Zero && target > FpgaTime)
             {
+                var end = run(model, target);
+                if(end == 0)
+                {
+                    return;
+                }
+                if(end == Held)
+                {
+                    holder = Thread.CurrentThread;
+                    Monitor.Wait(gate);             // until the debugger lets it go on
+                    continue;
+                }
                 Note();
             }
         }
@@ -491,7 +561,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong TimeOf(IntPtr instance);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint DrivePin(IntPtr instance, uint pin, uint level);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong ReadPins(IntPtr instance, uint word);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate IntPtr Ask(IntPtr instance, string line);
 
+        private const uint Held = 2;
         private readonly object gate = new object();
         private readonly IMachine machine;
         private readonly LimitTimer poll;
@@ -506,7 +578,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private double speed = 1, baseFpga, spiTime, half = 50;
         private ulong baseMachine, lastFrame;
         private int[] spi;
-        private int spiMode;
+        private int spiMode, asking, depth;
         private bool selected;
         [Transient] private StreamWriter trace, transferLog;
         [Transient] private IntPtr library, model;
@@ -516,5 +588,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         [Transient] private TimeOf timeOf;
         [Transient] private DrivePin drive;
         [Transient] private ReadPins read;
+        [Transient] private Ask debug;
+        [Transient] private Thread holder;
     }
 }

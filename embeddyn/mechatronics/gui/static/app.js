@@ -291,6 +291,7 @@ async function run(options) {
   try {
     if (!(await validate(true)) || !(await designGate())) return;
     const body = { graph: state.graph, mock: $('opt-mock').checked, realtime: $('opt-realtime').checked, speed: Number($('opt-speed').value) || 1,
+      debug: options?.debug || '', debug_model: options?.debug_model || '',      // the part whose FPGA is debugged, and as what (fpgadebug.js)
       measure: options?.measure || localStorage.getItem('embeddynLabMeasureRuns') === '1' };
     const info = await api('run', body);
     data.reset(info.names || [], info.units || {});

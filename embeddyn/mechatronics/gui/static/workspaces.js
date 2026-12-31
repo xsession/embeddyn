@@ -13,7 +13,7 @@ export const GROUPS = [
   ['project', 'Project', 'PROJ', 'Draw the system, run it, and describe the parts it is made of', ['design', 'catalog', 'builder']],
   ['firmware', 'Firmware', 'FW', 'What runs on the chip: pins and clocks, state machines, screens, lights, control loops', ['pins', 'states', 'uidesign', 'leds', 'control', 'firmware']],
   ['run', 'Run and debug', 'RUN', 'Run the firmware emulated or on the board, and watch what it does', ['emulation', 'monitor', 'performance', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy', 'probe', 'logs']],
-  ['fpga', 'FPGA', 'FPGA', 'Logic: design, simulate, build and program it', ['hdl', 'loader']],
+  ['fpga', 'FPGA', 'FPGA', 'Logic: design, simulate, debug, build and program it', ['hdl', 'fpgadebug', 'loader']],
   ['hardware', 'Electronics and mechanics', 'HW', 'Wiring, the enclosure and its physics, antennas and EMC', ['harness', 'mechanical', 'fan', 'cryo', 'rf']],
   ['test', 'Test and measure', 'TEST', 'The real board on the bench, the radio spectrum, and this computer', ['bench', 'sdr', 'computer']],
   ['plugins', 'Plugins', 'PLUG', 'Workspaces that plugins add', [...document.querySelectorAll('#activity [data-ws^="plugin-"]')].map((button) => button.dataset.ws)],
@@ -22,7 +22,7 @@ export const GROUPS = [
 export const PRESETS = [
   ['Everything', null],
   ['Firmware', ['design', 'pins', 'states', 'control', 'emulation', 'monitor', 'performance', 'power', 'realparts', 'probe', 'firmware', 'logs']],
-  ['FPGA', ['design', 'hdl', 'loader', 'emulation', 'monitor', 'logs']],
+  ['FPGA', ['design', 'hdl', 'fpgadebug', 'loader', 'emulation', 'monitor', 'logs']],
   ['Electronics', ['design', 'catalog', 'builder', 'pins', 'harness', 'power', 'rf', 'bench', 'sdr']],
   ['Control and mechanics', ['design', 'control', 'mechanical', 'fan', 'cryo', 'emulation', 'monitor', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy']],
   ['HMI and lights', ['design', 'uidesign', 'leds', 'states', 'pins', 'emulation']],

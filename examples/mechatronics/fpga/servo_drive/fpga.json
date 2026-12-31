@@ -1,0 +1,11 @@
+{
+  "name": "servo_drive",
+  "part": "XC7A35T-1CSG324",
+  "top": "servo_core",
+  "hdl": ["hdl/servo_core.v", "hdl/spi_frame.v", "hdl/quadrature.v", "hdl/bridge_pwm.v", "hdl/supervisor.v", "hdl/trace_ram.v"],
+  "clocks": {"clk": 80000000},
+  "image": "image/servo_io.bit",
+  "constraints": "image/arty_a7.xdc",
+  "image_clocks": {"CLK": 100000000},
+  "model": "rtl"
+}

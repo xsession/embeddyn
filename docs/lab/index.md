@@ -1,6 +1,6 @@
 # The Lab, tab by tab
 
-The Lab is embeddyn in the browser: one window with twenty-seven tabs ("workspaces") on the bar at the left. Each tab does
+The Lab is embeddyn in the browser: one window with twenty-eight tabs ("workspaces") on the bar at the left. Each tab does
 one job of a product's engineering, and they all work on the same project. This section has one short page for each
 tab: what it is for, a first five minutes, what is on the screen and where to read more.
 
@@ -55,6 +55,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | design a controller and get its code | [Control](control.md) | |
 | make light effects for an LED chain or matrix | [LEDs](leds.md) | |
 | flash and debug a real chip | [Debug probe](probe.md) | |
+| find a fault in the FPGA design, or in the firmware of a processor inside it | [FPGA debug](fpga-debug.md) | |
 | load a real FPGA | [FPGA loader](loader.md) | |
 | measure the real board and compare it with the emulation | [Bench](bench.md) | |
 | see the radio spectrum, record it, test a transmitter (HackRF One) | [SDR](sdr.md) | |
@@ -69,7 +70,7 @@ The bar orders the tabs by the kind of work, with a small caption above each gro
 | **PROJ** | [Design](design.md), [Catalog](catalog.md), [Builder](builder.md) |
 | **FW** | [Pins](pins.md), [States](states.md), [UI](uidesign.md), [LEDs](leds.md), [Control](control.md), [Firmware RE](firmware.md) |
 | **RUN** | [Emulation](emulation.md), [Monitor](monitor.md), [Performance](performance.md), [Power](power.md), [Hardware](hardware.md), [Hall](hall.md), [Drone](drone.md), [Disc](disc.md), [Floppy](floppy.md), [Debug probe](probe.md), [Logs](logs.md) |
-| **FPGA** | [HDL](hdl.md), [FPGA loader](loader.md) |
+| **FPGA** | [HDL](hdl.md), [FPGA debug](fpga-debug.md), [FPGA loader](loader.md) |
 | **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [Cryo](cryo.md), [RF / EMC](rf.md) |
 | **TEST** | [Bench](bench.md), [SDR](sdr.md), [Computer](computer.md) |
 

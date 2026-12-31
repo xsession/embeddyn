@@ -1,8 +1,8 @@
 # The servo drive: F28M35H52C1 (Cortex-M3 and C28x, both from flash), the FPGA and two motors, on one CAN bus.
-# $model is the FPGA: build/image (make model) or build/rtl (make model-rtl).
+# $fpga is the FPGA: build/image (make model) or build/rtl (make model-rtl). The Lab makes its own from fpga.json.
 $servo?=$ORIGIN/..
 $fpgaCode?=$servo/../../../../embeddyn/mechatronics/fpga/runtime
-$model?=$servo/build/image/fpga.so
+$fpga?=$servo/build/image/fpga.so
 using sysbus
 mach create "servo"
 # the processors and the FPGA take turns every 10 us; TICK comes every 50
@@ -16,7 +16,7 @@ sysbus LoadELF $servo/firmware/bin/servo_m3.elf false m3
 m3 VectorTableOffset 0
 c28 LoadTIProgram $servo/firmware/bin/servo_c28.out false
 
-fpga Load $model
+fpga Load $fpga
 fpga SpiPins "SPI_SCLK" "SPI_MOSI" "SPI_CS_N" "SPI_MISO" 1
 fpga FromSsi ssi0 75000000
 # The DMA fills the FIFO, so the select line stays low for 16 words. Seen from the machine's time slices the words can

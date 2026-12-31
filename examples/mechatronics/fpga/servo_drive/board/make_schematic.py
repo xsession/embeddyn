@@ -105,10 +105,10 @@ project = {
     "name": "servo-drive", "step_seconds": 0.005, "duration_seconds": 3600.0, "signals": signals,
     "instances": {
         "mcu": {"domain": "firmware", "options": {
-            "backend": "renode", "launch": True, "machine": "servo", "port": "auto", "script": "board/lab.resc",
+            "backend": "renode", "launch": True, "machine": "servo", "port": "auto", "script": "board/lab.resc", "fpga": {"design": "fpga.json"},
             "can": {"bus": "extcan", "signal": "mcu.can", "publish": "can", "subscribe": "can", "name": "mcu"},
             "inline_bindings": mcu}},
-        "fpga": {"domain": "firmware", "options": {"backend": "renode-part", "of": "mcu", "inline_bindings": fpga}},
+        "fpga": {"domain": "firmware", "options": {"backend": "renode-part", "of": "mcu", "fpga": True, "inline_bindings": fpga}},
         "motors": {"domain": "firmware", "options": {"backend": "renode-part", "of": "mcu", "inline_bindings": motors}},
         "master": {"domain": "firmware", "model": "embeddyn.mechatronics.comms.boards:CanopenMaster", "options": {
             "backend": "python", "parameters": {"node_id": 1, "nodes": [2], "heartbeat_ms": 500.0, "sync_ms": 50.0},
@@ -116,8 +116,8 @@ project = {
             "outputs": {n: f"master.{n}" for n in ("nmt_state", "nodes_operational", "axis_position_mm")},
             "events": {"can_tx": "can"}, "subscribe": {"can_rx": "can"}}}},
     "metadata": {
-        "description": "A two-axis servo drive: a dual-core F28M35H52C1 (Cortex-M3 and C28x) and an XC7A35T that runs its own "
-                       "bitstream, decoded back into logic. Run make model first.",
+        "description": "A two-axis servo drive: a dual-core F28M35H52C1 (Cortex-M3 and C28x) and an XC7A35T. The Lab builds "
+                       "the FPGA from its HDL; fpga.json can choose its bitstream, decoded back into logic.",
         "analyzer": {"topics": ["can"], "canopen": {"master": 1, "nodes": {1: "master", 2: "servo drive"}}},
         "gui": {"layout": layout, "nodes": gui, "view": {"groups": [
             {"id": "inputs", "label": "Buttons and inputs", "members": [n["id"] for n in gui if n["part"] == "switch"]},

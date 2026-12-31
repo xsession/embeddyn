@@ -32,7 +32,7 @@ def monitor(model: Path, trace: str | None, log: Path) -> list[str]:
     move = lambda um: frame(0x202, struct.pack("<iH", um, 0x000F))
     run = lambda ms: f'emulation RunFor "{ms / 1000}"'
     ask = lambda index: frame(0x602, bytes([0x40]) + struct.pack("<HB", index, 0) + bytes(4))
-    commands = [f"$model=@{model}",
+    commands = [f"$fpga=@{model}",
                 f"include @{HERE / 'board/servo.resc'}", "logLevel 3", f"uart0 CreateFileBackend @{log.with_suffix('.uart')} true",
                 f"python \"execfile('{HERE / 'board/can.py'}')\"", f'fpga LogTransfers "{log}"']
     commands += [run(4)] + ([f'fpga Trace "{trace}"'] if trace else [])

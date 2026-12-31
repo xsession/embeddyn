@@ -21,13 +21,14 @@ class RunSession:
     """
 
     def __init__(self, graph: dict[str, Any], mock: bool = False, realtime: bool = False, speed: float = 1.0,
-                 duration: float | None = None, measure: bool | str = False) -> None:
+                 duration: float | None = None, measure: bool | str = False, debug: str = "", debug_model: str = "") -> None:
         self.id = uuid.uuid4().hex[:12]
         self.graph = graph
         self.mock, self.realtime, self.speed = bool(mock), bool(realtime), max(float(speed or 1.0), 1e-3)
         self.duration = duration
         self.measure = measure                         # count what the emulated chips execute (performance.py); "memory": also what they read and write
         self.meters: dict[str, Any] = {}               # instance -> its Meter
+        self.debug, self.debug_model = str(debug or ""), str(debug_model or "")      # the part whose FPGA is debugged in this run, and as rtl, netlist or image (fpgadebug.py)
         self.status = "starting"
         self.error: str | None = None
         self.log: list[str] = []
@@ -74,6 +75,13 @@ class RunSession:
     def stop(self) -> None:
         self._stop.set()
         self._resume.set()
+        fpga = self.fpga()
+        if fpga is not None:                           # the emulation may wait for its debugger
+            fpga.close()
+
+    def fpga(self) -> Any:
+        """The debugger of the FPGA of this run (fpga/attached.py); None before it is there and after the run."""
+        return next((a.fpga for a in (self._orchestrator.adapters.values() if self._orchestrator else ()) if getattr(a, "fpga", None) is not None), None)
 
     def join(self, timeout: float | None = None) -> None:
         self._thread.join(timeout)
@@ -321,6 +329,12 @@ class RunSession:
             project = project_from_graph(self.graph)
             if self.duration:
                 project.duration_seconds = float(self.duration)
+            if self.debug:
+                chosen = project.simulator_instances().get(self.debug)
+                if chosen is None or not chosen.options.get("fpga"):
+                    raise ValueError(f"{self.debug} has no FPGA")
+                chosen.options["fpga"] = {**chosen.options["fpga"], "debug": {"wait": True, "model": self.debug_model}}
+                self.log.append(f"building the FPGA design of {self.debug} for the debugger" + (f" ({self.debug_model})" if self.debug_model else ""))
             from ..model import SignalKind
             self.names = [name for name, sig in project.signals.items()
                           if sig.kind in (SignalKind.CONTINUOUS, SignalKind.DISCRETE)]
@@ -375,6 +389,8 @@ class RunSession:
                     ahead = float(row["time"]) / self.speed - (time.monotonic() - t0)
                     if ahead > 0:
                         time.sleep(min(ahead, 0.5))
+                    elif self.debug and ahead < -0.5:
+                        t0 -= ahead                    # the debugger held it: it does not hurry afterwards
             stopped = self._stop.is_set()
             generator.close()
             generator = None

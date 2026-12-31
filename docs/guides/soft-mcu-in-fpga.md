@@ -30,6 +30,16 @@ RISC-V in the FPGA
 `led N` sets the four lamps beside the board. The emulated FPGA runs slower than a real one: on the PC this was written
 on, one second of its 12 MHz clock took about 12 seconds.
 
+## Debug the firmware
+
+Right-click the board, **Debug the FPGA**, **Start**. The processor stops before its first instruction. Click a line
+number of `monitor.c` to set a breakpoint, press **Continue**, then **Line**, **Over** or **Out**. Registers, call stack,
+memory and the signals of the design are on the same page: [FPGA debug](../lab/fpga-debug.md). GDB and VS Code work too.
+
+`firmware/build.sh` compiles `monitor.c` into `firmware/monitor.elf`. To try a changed program, press **Load** in the
+debugger: it goes into the memory of the running model, and the FPGA design is not built again. That is for trying. The
+next run has the program of `hdl/riscv_memory.v` again, so put the final one there as the next section says.
+
 ## Your own firmware
 
 The program is part of the design, as it is on the real part: block RAM gets its contents from the bitstream. Write a C

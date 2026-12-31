@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from .adapters import (
@@ -26,6 +27,20 @@ def _port(options: dict) -> int:
     return int(value)
 
 
+def _loads_fpga(script: Path, depth: int = 4) -> str | None:
+    """The Renode peripheral that loads ``$fpga``, in this script or in one it includes."""
+    try:
+        text = script.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    if found := re.search(r"^\s*(\S+) Load \$fpga\b", text, re.M):
+        return found[1]
+    for name in re.findall(r"^\s*(?:include|i) (?:@|\$ORIGIN/)(\S+\.resc)", text, re.M) if depth else []:
+        if found := _loads_fpga(script.parent / name, depth - 1):
+            return found
+    return None
+
+
 def renode_kwargs(project: MechatronicProject, cfg) -> dict:
     """Translate `simulators.firmware` options into RenodeAdapter keyword arguments."""
     options = dict(cfg.options)
@@ -48,7 +63,7 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         if found is not None:
             options["script"] = str(emulations.script_path(emulations.read(found)))
 
-    variables = dict(options.get("variables", {}))
+    variables, fpga_debug = dict(options.get("variables", {})), None
     if options.get("fpga") and options.get("launch"):
         # an FPGA beside the MCU: compile its model (cached) and hand the library to the board's script
         from . import fpga
@@ -56,7 +71,19 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         design = fpga.load(project.resolve(slot["design"]))
         if slot.get("model"):
             design = fpga.Design(**{**design.__dict__, "model": str(slot["model"])})
-        variables["fpga"] = fpga.build(design)["library"]
+        debug = slot.get("debug")
+        if debug:                                    # gui/fpgadebug.py: {wait: false} lets the design run from the start, {model: netlist} runs another model than the HDL
+            debug = {} if isinstance(debug, bool) else dict(debug)
+            design = fpga.debuggable(design, str(debug.get("model") or "") or True)
+            script = project.resolve(options.get("script")) or project.resolve(cfg.model)
+            peripheral = _loads_fpga(Path(script)) if script else None
+            if not peripheral:
+                raise ValueError(f"the FPGA cannot be debugged: {script} does not load $fpga")
+            report = fpga.build(design, debug=design.model)
+            fpga_debug = {"design": design, "report": report, "peripheral": peripheral, "wait": bool(debug.get("wait", True))}
+        else:
+            report = fpga.build(design)
+        variables["fpga"] = report["library"]
 
     return {
         "host": str(options.get("host", "127.0.0.1")),
@@ -83,6 +110,7 @@ def renode_kwargs(project: MechatronicProject, cfg) -> dict:
         "spi": list(options.get("spi") or []),
         "displays": list(options.get("displays") or []),
         "network": path("network"),
+        "fpga_debug": fpga_debug,
         "advance_immediately": bool(options.get("advance_immediately", True)),
         "speakers": [{**spec, "wav": str(project.resolve(spec["wav"]))} if spec.get("wav") else dict(spec)
                      for spec in options.get("speakers") or []],

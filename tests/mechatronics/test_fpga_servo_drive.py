@@ -81,7 +81,8 @@ def test_the_drive_runs_with_the_bitstream(image_model):
 @needs_renode
 def test_the_schematic_moves_the_axes(hdl_model, tmp_path):
     raw = yaml.safe_load((EXAMPLE / "servo-drive.yaml").read_text())
-    (tmp_path / "lab.resc").write_text(f"$model=@{hdl_model}\ninclude @{EXAMPLE / 'board/lab.resc'}\n")
+    (tmp_path / "lab.resc").write_text(f"$fpga=@{hdl_model}\ninclude @{EXAMPLE / 'board/lab.resc'}\n")
+    del raw["instances"]["mcu"]["options"]["fpga"]         # the model of this test, not one built from fpga.json
     raw["instances"]["mcu"]["options"]["script"] = str(tmp_path / "lab.resc")
     raw["duration_seconds"], raw["signals"]["target"]["initial"] = 2.5, 0.2
     project = MechatronicProject.from_mapping(raw, tmp_path)

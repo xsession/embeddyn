@@ -76,7 +76,7 @@ MODULES: tuple[Module, ...] = (
     Module("debug", "Flash and debug real boards", "OpenOCD and its Studio, for JTAG and SWD probes", "Firmware", ("probe",),
            services=("node", "openocd", "openocd-studio"), submodules=("externals/openocd",), starts=("probe",)),
     Module("gdb", "GDB for dsPIC, C28x and AVR", "Debuggers for chips that are not Arm", "Firmware", services=("gdb-mcu",)),
-    Module("fpga", "FPGA design", "OpenHDL Designer: diagrams, registers, simulation", "FPGA", ("hdl",), services=("node", "openhdl"),
+    Module("fpga", "FPGA design", "OpenHDL Designer: diagrams, registers, simulation, and a debugger for the emulated FPGA", "FPGA", ("hdl", "fpgadebug"), services=("node", "openhdl"),
            submodules=("externals/openhdl-designer",), starts=("hdl",), mb=5),
     Module("fpga-build", "FPGA build tools", "Yosys, nextpnr and friends (OSS CAD Suite). About 1.5 GB when unpacked", "FPGA", services=("fpga-tools",)),
     Module("fpga-loader", "Program FPGAs", "openFPGALoader and its Control Center", "FPGA", ("loader",), services=("node", "openfpgaloader"),

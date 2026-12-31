@@ -24,8 +24,9 @@ make check               # both compared pin by pin; then the drive with each: C
 python board/run.py --trace pins.vcd      # all FPGA pins for GTKWave
 ```
 
-In the Lab, open `servo-drive.yaml` after `make model`. *Target* is the position of axis 1 in millimetres; axis 2 follows at half the
-way. Open the emergency stop, close it again, and the drive stays off until *Fault reset*. *FPGA clock speed* is 0.02 there, because
+In the Lab, open `servo-drive.yaml`. It builds the FPGA itself from `fpga.json`: from the HDL, or with `"model": "image"` there from
+the bitstream. *FPGA debug* holds the design at any of its clocks and shows its signals, while both processors and the motors wait.
+*Target* is the position of axis 1 in millimetres; axis 2 follows at half way. Open the emergency stop, close it again, and the drive stays off until *Fault reset*. *FPGA clock speed* is 0.02 there, because
 20,000 control periods a second are more than a PC can follow live.
 
 ## Change it

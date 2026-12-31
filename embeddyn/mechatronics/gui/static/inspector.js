@@ -10,6 +10,7 @@ import { changeNode } from './partforms.js';
 import { jobButton, mills } from './gcodeui.js';
 import { firmwareForm, fold, modelForm, useTools } from './nodeform.js';
 import { sourcePanel } from './firmwaresource.js';
+import { debugFpga, hasFpga } from './fpgadebug.js';
 import { api, data, emit, findNode, formatValue, markDirty, nodeColor, on, signalUnit, state, toast } from './store.js';
 import { deleteSelection, groupInfo, groupSelection, renameGroup, revealNode, selectedNodeIds, stackView, toggleGroup, ungroup } from './schematic.js';
 
@@ -273,6 +274,7 @@ function instancePanel(node) {
   }
   if (options.backend === 'renode') {
     const part = state.partsById[node.part];
+    if (hasFpga(node)) body.append(h('h4', {}, 'FPGA'), h('div', { class: 'btn-row' }, h('button', { title: 'Hold its design at a clock, watch its signals, step through the program of a processor in it', onclick: () => debugFpga(node) }, 'Debug the FPGA')));
     body.append(sourcePanel(node), firmwareForm(node, part?.template?.options?.firmware || '', part?.category === 'Dev boards' ? part.description : ''));
   } else {
     const form = modelForm(node);

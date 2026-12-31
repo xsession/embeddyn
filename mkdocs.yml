@@ -177,6 +177,7 @@ nav:
           - Harness: lab/harness.md
       - Design the product's parts:
           - HDL: lab/hdl.md
+          - FPGA debug: lab/fpga-debug.md
           - Mechanical: lab/mechanical.md
           - Quieter fan: lab/fan.md
           - Cryogenics: lab/cryo.md

@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 from .. import jtag
-from . import PILOT, RUNTIME, spartan6
+from . import PILOT, RUNTIME, spartan6, verilate
 
 HDL = (".v", ".sv")
 
@@ -32,10 +32,16 @@ def _tools() -> tuple[Path, dict[str, str]]:
     return home, {**os.environ, "PATH": f"{home}:{os.environ['PATH']}"}
 
 
-def compile_library(sources: list[Path], header: str, module: str, out: Path, jobs: int = 4) -> Path:
-    """``out/fpga.so`` from the design's Verilog and its ``fpga_pins.h``."""
+def compile_library(sources: list[Path], header: str, module: str, out: Path, jobs: int = 4, debug: bool = False) -> Path:
+    """``out/fpga.so`` from the design's Verilog and its ``fpga_pins.h``; ``debug``: with its signals in reach of the debugger (:mod:`.debug`)."""
     out.mkdir(parents=True, exist_ok=True)
     (out / "fpga_pins.h").write_text(header)
+    if debug:
+        library, log = out.resolve() / "obj" / "fpga.so", out.resolve() / "build.log"
+        log.touch()
+        verilate([Path(s).resolve() for s in sources], module, library, RUNTIME / "pins.cpp", log, 1800, options=["-Wno-lint"],
+                 cflags=f"-std=c++17 -O3 -fPIC -I{out.resolve()}", debug=True)
+        return library.replace(out / "fpga.so")
     home, environment = _tools()
     command = [shutil.which("verilator") or str(home / "verilator"), "--cc", "--exe", "--build", "-O3", "--top-module", module,
                "-Wno-fatal", "-Wno-lint", "-CFLAGS", f"-O3 -march=native -fPIC -I{out.resolve()}", "-LDFLAGS", "-shared",
@@ -63,21 +69,21 @@ def ports(sources: list[Path], top: str) -> str:
 
 
 def build(files: list[Path], out: Path, *, clocks: dict[str, int], part: str = "", constraints: Path | None = None,
-          top: str = "", flash: str | None = None, direct: bool = False, jobs: int = 4) -> dict:
+          top: str = "", flash: str | None = None, direct: bool = False, jobs: int = 4, debug: bool = False) -> dict:
     """Compile HDL or a configuration image to ``out/fpga.so``; returns a report, also in ``out/report.json``."""
     files, out = [Path(f) for f in files], Path(out)
     if all(f.suffix.lower() in HDL for f in files):
         if not top:
             raise ValueError("name the top module of the HDL")
         header = spartan6.header(ports(files, top), clocks, top)
-        compile_library(files, header, top, out, jobs)
-        report = {"model": "rtl", "top": top, "clocks": clocks}
+        compile_library(files, header, top, out, jobs, debug)
+        report = {"model": "rtl", "top": top, "clocks": clocks, "pins": _pins(header)}
         (out / "report.json").write_text(json.dumps(report, indent=1))
         return report
     if len(files) != 1 or constraints is None or not part:
         raise ValueError("an image needs its part and the constraints that name its pads")
     if part.lower().startswith("xc6s"):
-        return {"model": "image", **spartan6.build(files[0], constraints, out, part=part, clocks=clocks, flash=flash, direct=direct, jobs=jobs)}
+        return {"model": "image", **spartan6.build(files[0], constraints, out, part=part, clocks=clocks, flash=flash, direct=direct, jobs=jobs, debug=debug)}
     if str(PILOT) not in sys.path:
         sys.path.insert(0, str(PILOT))
     from xilinx import xray
@@ -98,10 +104,17 @@ def build(files: list[Path], out: Path, *, clocks: dict[str, int], part: str = "
         sources[0].write_text(plain)
         verilog = plain
     module = xray.MODULE
-    compile_library(sources, spartan6.header(verilog, clocks, module), module, out, jobs)
-    report.update(model="image", clocks=clocks, loaded=loaded)
+    header = spartan6.header(verilog, clocks, module)
+    compile_library(sources, header, module, out, jobs, debug)
+    report.update(model="image", clocks=clocks, loaded=loaded, pins=_pins(header))
     (out / "report.json").write_text(json.dumps(report, indent=1))
     return report
+
+
+def _pins(header: str) -> dict[str, list[str]]:
+    """{inputs, outputs, clocks: [name, ...]} of a model, in its order."""
+    return {**{way: re.search(rf'{way.upper()[:-1]}_NAMES = "([^"]*)"', header)[1].split() for way in ("inputs", "outputs")},
+            "clocks": re.findall(r"^    clock\[\d+\] = &d\.(\w+);", header, re.M)}
 
 
 def _plain_names(verilog: str) -> str:

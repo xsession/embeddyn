@@ -8,6 +8,7 @@ import { quickAdd } from './quickadd.js';
 import { editableBoard, openInBuilder } from './inspector.js';
 import { editComponent } from './components.js';
 import { editSource, isFirmware, openPins } from './firmwaresource.js';
+import { debugFpga, hasFpga } from './fpgadebug.js';
 import { api, batch, emit, findNode, markDirty, state, stepBack, toast } from './store.js';
 import * as sheet from './schematic.js';
 
@@ -78,6 +79,7 @@ function partItems(node) {
     editor(node) || undefined,
     isFirmware(node) && { label: 'Edit the source in VS Code', title: 'Opens the folder with the source and the build script of its program', work: () => editSource(node) },
     isFirmware(node) && { label: 'Open in the pin configurator', title: 'Its pin plan (.zpinproj); a new one with the pins used here when it has none', work: () => openPins(node) },
+    hasFpga(node) && { label: 'Debug the FPGA', title: 'Hold its design at a clock, watch its signals, step through the program of a processor in it', work: () => debugFpga(node) },
     node.kind !== 'bus' && { label: 'Rename…', work: () => rename(node) },
     null,
     !single && { label: 'Duplicate', title: 'One more, on its own, fed by the same signals', work: () => duplicate([node.id]) },

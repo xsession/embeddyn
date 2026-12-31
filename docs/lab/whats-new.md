@@ -4,6 +4,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 
 | New | In one line | Where |
 |---|---|---|
+| **Debug the FPGA** | hold the emulated FPGA at any clock, watch all its signals, step through the C program of a processor inside it, also from GDB and VS Code | [FPGA debug](fpga-debug.md) |
 | **The source of a firmware part** | right button › **Edit the source in VS Code** or **Open in the pin configurator**; also in its properties | [Firmware](firmware.md#the-source-of-a-program) |
 | **Close** | closes the project; the Lab stays empty, also the next time it starts | [Finding your way](index.md#finding-your-way) |
 | **Source of the examples** | every complete project has the source of its firmware and `firmware/build.sh` | `examples/mechatronics/projects` |

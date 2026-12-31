@@ -99,6 +99,7 @@ and the highest clock against the one you asked for; **Resource usage** shows wh
 - **To the schematic.** **⇢ Use in the Lab** fetches the project and its generated HDL from the designer and writes
   them, with a model description, into `emulation/` next to your project. The emulated firmware then talks to the
   FPGA model. Build and wire the system in [Design](design.md).
+- **To the debugger.** The [FPGA debug](fpga-debug.md) tab holds the emulated design at a clock and shows its signals.
 - **To the FPGA loader.** After a build that made a programming file, the designer's **Open in the FPGA loader**
   shows that file in the [FPGA loader](loader.md) tab. It does not program anything by itself.
 - **To the pins.** The designer's pin planner is the FPGA pins page of the pin configurator, the tool behind the
