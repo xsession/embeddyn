@@ -27,8 +27,8 @@ LATE = 2                                                         # the view was 
 class Reported:
     """The log as the scanner's own computer has it. Asking it for a true value is an error, not a hidden zero."""
 
-    def __init__(self, rows: np.ndarray) -> None:
-        self._rows = {**{name: rows[name].copy() for name in SHARED}, **{name: rows[f"said_{name}"].copy() for name in POSE}}
+    def __init__(self, rows: np.ndarray, shared: tuple[str, ...] = SHARED, pose: tuple[str, ...] = POSE) -> None:
+        self._rows = {**{name: rows[name].copy() for name in shared}, **{name: rows[f"said_{name}"].copy() for name in pose}}
 
     def __len__(self) -> int:
         return len(self._rows["view"])
@@ -37,33 +37,42 @@ class Reported:
         try:
             return self.__dict__["_rows"][name]
         except KeyError:
-            raise AttributeError(f"the scanner does not know {name!r}; it reports {', '.join((*SHARED, *POSE))}") from None
+            raise AttributeError(f"the scanner does not know {name!r}; it reports {', '.join(self.__dict__['_rows'])}") from None
 
 
 class MachineLog:
+    """Another scanner has other columns: it changes `shared` and `pose`."""
+    shared, pose = SHARED, POSE
+
+    def __init_subclass__(cls) -> None:
+        cls.columns = (*cls.shared, *(f"{side}_{name}" for side in ("true", "said") for name in cls.pose))
+        cls.dtype = np.dtype([(name, "<f8") for name in cls.columns])
+
+    columns, dtype = COLUMNS, DTYPE
+
     def __init__(self, rows: np.ndarray | None = None) -> None:
         self._made: list[tuple[float, ...]] = [] if rows is None else [tuple(row) for row in rows]
 
     def add(self, **values: Any) -> None:
-        missing, more = set(COLUMNS) - set(values), set(values) - set(COLUMNS)
+        missing, more = set(self.columns) - set(values), set(values) - set(self.columns)
         if missing or more:
             raise ValueError(f"a row of the machine log: missing {sorted(missing)}, unknown {sorted(more)}")
-        self._made.append(tuple(float(values[name]) for name in COLUMNS))
+        self._made.append(tuple(float(values[name]) for name in self.columns))
 
     @property
     def rows(self) -> np.ndarray:
-        return np.array(self._made, dtype=DTYPE)
+        return np.array(self._made, dtype=self.dtype)
 
     def __len__(self) -> int:
         return len(self._made)
 
     def reported(self) -> Reported:
-        return Reported(self.rows)
+        return Reported(self.rows, self.shared, self.pose)
 
     def errors(self) -> dict[str, np.ndarray]:
         """Said minus true of every row: for the engineer, never for the reconstruction."""
         rows = self.rows
-        out = {name: rows[f"said_{name}"] - rows[f"true_{name}"] for name in POSE}
+        out = {name: rows[f"said_{name}"] - rows[f"true_{name}"] for name in self.pose}
         out["angle"] = (out["angle"] + 180) % 360 - 180
         return out
 
@@ -77,6 +86,6 @@ class MachineLog:
     @classmethod
     def load(cls, folder: Path) -> "MachineLog":
         rows = BlockReader(folder, "machine-log").read(0)
-        if rows.dtype != DTYPE:
+        if rows.dtype != cls.dtype:
             raise ValueError(f"{folder}: a machine log with other columns: {rows.dtype.names}")
         return cls(rows)

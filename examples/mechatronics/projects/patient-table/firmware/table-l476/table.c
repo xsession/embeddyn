@@ -147,6 +147,9 @@ static void run(int a, const struct table_in *in, struct table_out *out)
     case T_HOLD:                                         /* brakes closed; retorque: a brake that does not hold gets help */
     case T_FAULT:
         x->torque = 0;
+        if (x->state == T_FAULT && !x->retorque && x->timer < 100u) {
+            x->held = place;                             /* it was moving, and the brakes are closing: from now on it must stay */
+        }
         if (on(G_BRAKE) && absf(place - x->held) > (a == LIFT ? 0.5f : 1.0f) && in->safe && !x->retorque) {
             x->retorque = 1;
             x->trim = 0;
@@ -251,9 +254,6 @@ static void run(int a, const struct table_in *in, struct table_out *out)
     if (x->state == T_FAULT && !x->retorque) {
         open = moving = 0;
         x->torque = 0;
-        if (x->timer < 100u) {
-            x->held = place;                             /* the brakes are closing */
-        }
     }
     out->torque[a] = x->torque;
     out->brake[a] = open;

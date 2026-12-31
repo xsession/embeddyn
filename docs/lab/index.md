@@ -50,6 +50,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | design a cryostat for an MRI magnet, a quantum computer or a lab, and learn how to build it | [Cryo](cryo.md) | |
 | scan a patient or a point source with a SPECT camera and see what its firmware does to the image | [Medical scanner](scanner.md) | |
 | see how a table that carries a patient is kept from falling: two brakes, two sensors, a safety node | [Patient table](patient-table.md) |
+| make a CT scan with four controllers and an FPGA, break something, and see it in the image | [CT scanner](ct.md) |
 | draw the state machine of the firmware and watch it run | [States](states.md) | |
 | design the operator's screens | [UI](uidesign.md) | |
 | design a controller and get its code | [Control](control.md) | |

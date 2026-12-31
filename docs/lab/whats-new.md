@@ -23,6 +23,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Cryogenics** | design MRI magnets, dilution refrigerators and cryostats: heat loads, magnet, materials, how to build them; 13 simulated parts, from the cooler to the qubit; a 4 K cryostat with its workshop drawings and the firmware that runs it | [Cryogenics](cryo.md) |
 | **Medical scanner** | a dual-head SPECT camera with real firmware: calibration of the centre of rotation, contour following, raw data, and the image calculated from what the firmware reports | [Medical scanner](scanner.md) |
 | **Patient table** | a scanner's table with lift and travel, real firmware, and a safety node on a second chip; break brakes and couplings and see who notices | [Patient table](patient-table.md) |
+| **CT scanner** | a 16-row helical CT: rotor, generator, table and enable chain with real firmware and Verilog, 20 guards, and the image calculated from what the controllers report | [CT scanner](ct.md) |
 | **Instruments that fit** | all instruments of a project at once, also on a small display | [Their size](builder.md#the-instrument-editor) |
 | **Radio networks** | emulated ESP32, ESP8266 and nRF52840 with working Wi-Fi and Bluetooth, a BLE range test, a mesh of all three, and a map of who hears whom | [Radio networks](radio.md) |
 | **LoRa and GPS** | the TTGO LoRa32 (433/470 MHz) and the NEO-6M GPS module, and a tracker made of them that you drag over the map | [LoRa and GPS](lora-gps.md) |

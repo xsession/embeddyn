@@ -136,6 +136,21 @@ def test_after_a_stop_it_waits_for_reset_and_a_new_order():
 
 
 @compiler
+def test_a_stop_during_a_move_does_not_blame_the_brakes():
+    """The stop line alone: the safety node still lets the drives run."""
+    table = bench.Bench()
+    table.go(travel=900)
+    table.run(2)
+    assert table.state == "move"
+    table.table_in.stop = 1
+    table.run(0.02)
+    table.table_in.stop = 0
+    place = table.run(0.3).plant.travel
+    assert table.state == "fault" and table.faults() == {"safety"}
+    assert table.run(1).plant.travel == pytest.approx(place, abs=0.05) and table.faults() == {"safety"}
+
+
+@compiler
 def test_an_order_during_a_move_is_refused_and_changes_nothing():
     table = bench.Bench()
     table.go(travel=600)
