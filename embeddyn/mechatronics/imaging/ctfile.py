@@ -19,7 +19,7 @@ from typing import Any
 
 import numpy as np
 
-from . import pictures
+from . import pictures, workers as processes
 from .blocks import BlockReader, BlockWriter
 from .ctcore import BROKE, ON, PARTLY
 from .ctdetector import Ct, unpack
@@ -84,7 +84,7 @@ def make_image(folder: Path, kernel: str = "standard", size: float = 360.0, pixe
     low, high = max(low, x_from) if x_from is not None else low, min(high, x_to) if x_to is not None else high
     fine = max(1, round(thick / 1.0)) if thick > 1.5 else 1     # thin slices, then the mean of them
     slices = np.arange(low, max(high, low) + 1e-6, thick / fine)
-    image = reconstruct(p, float(log.angle[keep][0]), travel, ct, slices, size, pixels, (middle_y, middle_z), kernel, workers=workers or min(6, max(1, (os.cpu_count() or 2) // 2)), only_body=not bad and size > 150, progress=progress)
+    image = reconstruct(p, float(log.angle[keep][0]), travel, ct, slices, size, pixels, (middle_y, middle_z), kernel, workers=workers or processes.spare(), only_body=not bad and size > 150, progress=progress)
     image = thicker(image, fine) if len(slices) >= fine else image
     writer = BlockWriter(folder, "image")
     row = writer.append(np.clip(np.rint(image.values), -1024, 3071).astype("<i2"))

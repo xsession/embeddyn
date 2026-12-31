@@ -184,6 +184,7 @@ nav:
           - Medical scanner: lab/scanner.md
           - Patient table: lab/patient-table.md
           - CT scanner: lab/ct.md
+          - SPECT/CT scanner: lab/spect-ct.md
           - States: lab/states.md
           - UI: lab/uidesign.md
       - Design the behaviour:

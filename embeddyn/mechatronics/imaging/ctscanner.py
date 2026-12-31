@@ -12,7 +12,6 @@ and are written in the order of the views: the same run gives the same files.
 from __future__ import annotations
 
 import math
-import os
 import re
 import time
 from concurrent.futures import Future, ProcessPoolExecutor
@@ -87,7 +86,7 @@ class CtGantry(Engine):
         self.wobble, self.bad_channel, self.bad_left, self.lost_counts = float(wobble), int(bad_channel), float(bad_left), int(lost_counts)
         self.wants_image, self.record = bool(int(image)), bool(int(record))
         self.image_settings = {"kernel": str(kernel), "size": float(size), "pixels": int(pixels), "thick": float(thick), "bad": str(bad), "bridged": bool(int(bridged))}
-        self.workers = int(workers) if int(workers) >= 0 else min(6, max(1, (os.cpu_count() or 2) // 2))
+        self.workers = int(workers) if int(workers) >= 0 else processes.spare(0.4)
         self.settings = Settings(link_ok=1)
         self.core: Any = None
         self.pool: ProcessPoolExecutor | None = None

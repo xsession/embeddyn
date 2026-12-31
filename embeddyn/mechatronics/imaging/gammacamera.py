@@ -50,6 +50,7 @@ class _View:
         self.true: list[tuple[float, ...]] = []
         self.said: list[tuple[float, ...]] = []
         self.late = False
+        self.more: list[tuple[float, ...]] = []                  # what a camera on a table samples too, see hybrid.py
 
 
 class GammaCamera(Engine):
@@ -58,6 +59,7 @@ class GammaCamera(Engine):
     units = {"angle": "rad", "radius_a": "m", "radius_b": "m", "shift_a": "mm", "shift_b": "mm", "said_angle": "rad", "said_radius_a": "m", "said_radius_b": "m",
              "said_centre_a": "mm", "said_centre_b": "mm", "middle_a": "mm", "middle_b": "mm", "rate_a": "1/s", "rate_b": "1/s"}
     event_outputs = ("projections", "image", "blocks")
+    log_class = MachineLog
 
     def __init__(self, phantom: str = "torso", activity: float = 0.0, time_factor: float = 100.0, seed: int = 1, name: str = "scan", weak_tube_head: int = 0, weak_tube_across: float = 60.0,
                  weak_tube_along: float = 0.0, weak_tube_left: float = 0.5, image: int = 1, iterations: int = 4, smooth: float = 6.0) -> None:
@@ -98,8 +100,24 @@ class GammaCamera(Engine):
                 self.open = _View(*key, now)
             self.open.true.append(tuple(values[k] for k in ("angle", "radius_a", "radius_b", "shift_a", "shift_b")))
             self.open.said.append(tuple(values[k] for k in ("said_angle", "said_radius_a", "said_radius_b", "said_centre_a", "said_centre_b", "fault")))
+            self.open.more.append(self._sample(values))
             self.open.end = until
         return self.given
+
+    # -- what a camera with a moving table does in another way (hybrid.py) -----------------------------------------------------------
+    def _sample(self, values: Mapping[str, float]) -> tuple[float, ...]:
+        return ()
+
+    def _body(self, view: _View) -> phantoms.Phantom:
+        """What lies before the heads in this view, in the scanner's frame."""
+        return self.phantom
+
+    def _columns(self, view: _View) -> dict[str, float]:
+        """More columns of the machine log."""
+        return {}
+
+    def _described(self) -> dict[str, Any]:
+        return {"name": self.phantom.name, "about": self.phantom.about, "settings": self.phantom_settings}
 
     def stop(self) -> None:
         if self.scan is not None:                                # the run was ended in the middle of a scan: keep what there is
@@ -136,26 +154,26 @@ class GammaCamera(Engine):
         level = 30e6 / (self.camera.along * self.camera.across)
         flood.append(np.stack([rng.poisson(s * level) / level for s in self.base]).astype("<f4"))
         flood.close()
-        self.scan = {"number": view.scan, "folder": folder, "raw": BlockWriter(folder, "raw"), "log": MachineLog(), "start": view.start, "counts": 0.0, "last": {}}
+        self.scan = {"number": view.scan, "folder": folder, "raw": BlockWriter(folder, "raw"), "log": self.log_class(), "start": view.start, "counts": 0.0, "last": {}}
         self.given["views"] = 0.0
 
     def _close(self, now: float, moving: bool, late: bool = False) -> None:
         view, self.open = self.open, None
         if self.scan is None:
             self._begin_scan(view)
-        true = np.array(view.true)
+        true, body = np.array(view.true), self._body(view)
         view.late, jobs = late, []
         for head in range(2):
             turned = np.ptp(true[:, 0]) * 57.29578
             parts = np.array_split(np.arange(len(true)), 1 if turned < 0.3 else 3)       # a head that moves sees the average
             poses = [Pose(head, float(np.degrees(true[p, 0].mean())), float(true[p, 1 + head].mean() * 1000), -float(true[p, 3 + head].mean())) for p in parts if len(p)]
-            jobs.append(self.pool.submit(self._count, view, head, poses))
+            jobs.append(self.pool.submit(self._count, view, head, poses, body))
         self.waiting.append((view, jobs))
         while len(self.waiting) > (BEHIND if moving else 0):
             self._take(now)
 
-    def _count(self, view: _View, head: int, poses: list[Pose]) -> tuple[np.ndarray, float]:
-        both = [expected(self.phantom, self.camera, pose) for pose in poses]
+    def _count(self, view: _View, head: int, poses: list[Pose], body: phantoms.Phantom) -> tuple[np.ndarray, float]:
+        both = [expected(body, self.camera, pose) for pose in poses]
         primary, scattered = (sum(b[k] for b in both) / len(both) for k in range(2))
         exposure = (view.end - view.start) * self.factor
         weaker = 0.5 ** (view.start * self.factor / self.camera.half_life)                 # the activity is that of the run's start
@@ -170,7 +188,7 @@ class GammaCamera(Engine):
             counts, live = job.result()
             total = float(counts[0].sum())
             row = scan["raw"].append(counts, scan=view.scan, view=view.number, head=head)
-            pose = {}
+            pose = self._columns(view)
             for side, got, sign in (("true", true, -1.0), ("said", said, 1.0)):
                 pose |= {f"{side}_angle": np.degrees(got[:, 0].mean()), f"{side}_sweep": np.degrees(got[-1, 0] - got[0, 0]), f"{side}_radius": got[:, 1 + head].mean() * 1000, f"{side}_centre": sign * got[:, 3 + head].mean()}
             scan["log"].add(scan=view.scan, view=view.number, head=head, start=(view.start - scan["start"]) * self.factor, end=(view.end - scan["start"]) * self.factor, exposure=exposure, live=live,
@@ -205,7 +223,7 @@ class GammaCamera(Engine):
         scan["raw"].close()
         scan["log"].save(scan["folder"])
         scanfile.write_json(scan["folder"] / "scan.json", scanfile.scan_json(self.camera, name=self.name, number=scan["number"], complete=not broken, views=len(scan["log"]), counts=scan["counts"], seed=self.seed, start_s=scan["start"] * self.factor,
-                                                                           time_factor=self.factor, phantom={"name": self.phantom.name, "about": self.phantom.about, "settings": self.phantom_settings}, faults={"weak_tube": self.weak} if self.weak["head"] else {},
+                                                                           time_factor=self.factor, phantom=self._described(), faults={"weak_tube": self.weak} if self.weak["head"] else {},
                                                                            raw_sha256=scan["raw"].sha256))
         self.events.append((now, "blocks", {"finished": scan["folder"].name, "folder": str(scan["folder"]), "complete": not broken, "raw_sha256": scan["raw"].sha256}))
         if image and self.wants_image and len(scan["log"]) >= 8:

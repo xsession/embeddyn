@@ -84,7 +84,7 @@
 
 enum { IDLE, HOMING, MOVE, SETTLE, ACQUIRE, WAIT_DETECTOR, DONE, FAULT };
 enum { FAULT_NONE, FAULT_ESTOP, FAULT_FOLLOWING, FAULT_HOMING, FAULT_DETECTOR, FAULT_CALIBRATION };
-enum { DO_CALIBRATE = 1, DO_SCAN = 2, DO_CONTINUOUS = 4 };
+enum { DO_CALIBRATE = 1, DO_SCAN = 2, DO_CONTINUOUS = 4, DO_WAIT = 8 };     /* DO_WAIT: a scan begins only with an order */
 
 /* Parameters: at 0x20000000, written by the project (its service settings). */
 struct settings {
@@ -142,6 +142,7 @@ struct detector {
     uint32_t views;          /* +0x00 views it has counted in this scan */
     float middle_a;          /* +0x04 mm, middle of the counts */
     float middle_b;          /* +0x08 mm */
+    uint32_t order;          /* +0x0C with DO_WAIT, from the scanner's coordinator: a new number is a new scan */
 };
 __attribute__((section(".detector"), used)) volatile struct detector det;
 
@@ -149,7 +150,7 @@ static int32_t counts;                   /* since power-up */
 static uint16_t last_count;
 static float zero;                       /* counts at angle 0 */
 static float speed_filter, integral, ref, ref_speed, goal;
-static uint32_t timer, homed, home_phase, calibrating;
+static uint32_t timer, homed, home_phase, calibrating, orders;
 static float cos_v[MAX_VIEWS], sin_v[MAX_VIEWS], seen[2][MAX_VIEWS];
 
 static float absf(float v) { return v < 0 ? -v : v; }
@@ -376,7 +377,11 @@ static void sequence(void)
                 text("home\r\n");
             }
         } else if (timer > set.start_delay_ms && absf(ref_speed) < 1e-4f) {
-            start_scan();
+            if (set.sequence & DO_WAIT) {
+                tm.state = DONE;
+            } else {
+                start_scan();
+            }
         }
         break;
     case MOVE:
@@ -454,6 +459,29 @@ static float profile(void)
     return clampf((ref_speed - before) / DT, set.a_max);
 }
 
+/* An order after a fault is the operator's word that it may go on: from where the gantry stands now, when the stop chain is closed.
+ * If the chain was open when the machine was switched on, it looks for its home switch first and then follows the order. */
+static void listen(void)
+{
+    if (det.order == orders || !(set.sequence & DO_WAIT) || (tm.state != DONE && tm.state != FAULT)) {
+        return;
+    }
+    if ((GPIO_IDR(GPIOC_BASE) >> 5) & 1u) {
+        ref = goal = tm.angle;
+        ref_speed = integral = 0.0f;
+        tm.fault = FAULT_NONE;
+        GPIO_BSRR(GPIOB_BASE) = 1u << 1;
+        GPIO_BSRR(GPIOA_BASE) = 1u << (5 + 16);
+        if (homed) {
+            orders = det.order;
+            start_scan();
+        } else {
+            home_phase = timer = 0;
+            tm.state = HOMING;
+        }
+    }
+}
+
 static void console(void)
 {
     if (out_tail != out_head && (USART2_ISR & (1u << 7))) {
@@ -489,6 +517,7 @@ void TIM2_IRQHandler(void)
             tm.centre_a = set.centre_a;
             tm.centre_b = set.centre_b;
             tm.state = HOMING;
+            orders = det.order;
             GPIO_BSRR(GPIOB_BASE) = 1u << 1;    /* brake off */
         }
         return;
@@ -502,6 +531,7 @@ void TIM2_IRQHandler(void)
     if (((GPIO_IDR(GPIOC_BASE) >> 5) & 1u) == 0u) {
         fail(FAULT_ESTOP);
     }
+    listen();
     if (tm.state != FAULT) {
         sequence();
     }

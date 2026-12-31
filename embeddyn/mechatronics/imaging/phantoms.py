@@ -19,13 +19,14 @@ ATTENUATION = {"air": 0.0, "lung": 0.0046, "water": 0.0154, "tissue": 0.0160, "f
 
 @dataclass(frozen=True)
 class Shape:
-    kind: str                                                    # ellipsoid | cylinder (along x) | shell
+    kind: str                                                    # ellipsoid | cylinder (along x) | shell | box
     center: tuple[float, float, float]
     size: tuple[float, float, float]                             # half axes; a cylinder: half length, radius, radius
-    tissue: str
-    activity: float = 0.0
+    tissue: str                                                  # "": it changes only the activity
+    activity: float | None = 0.0                                 # None: it changes only the attenuation
     inner: float = 0.0                                           # shell: its hollow, as a part of the size
     turn: float = 0.0                                            # degrees about x
+    weakens: float | None = None                                 # 1/mm, instead of the tissue's
 
     def inside(self, x: np.ndarray, y: np.ndarray, z: np.ndarray, soft: float) -> np.ndarray:
         """How much of a small cell at each point is in the shape: 1, 0, and between over about `soft` mm at the edge."""
@@ -34,6 +35,8 @@ class Shape:
             c, s = math.cos(math.radians(self.turn)), math.sin(math.radians(self.turn))
             dy, dz = c * dy + s * dz, -s * dy + c * dz
         a, b, c3 = self.size
+        if self.kind == "box":
+            return np.clip(0.5 + (a - np.abs(dx)) / soft, 0, 1) * np.clip(0.5 + (b - np.abs(dy)) / soft, 0, 1) * np.clip(0.5 + (c3 - np.abs(dz)) / soft, 0, 1)
         edge = lambda r, size: np.clip(0.5 + (1 - r) * size / soft, 0, 1)      # noqa: E731
         if self.kind == "cylinder":
             return edge(np.sqrt((dy / b) ** 2 + (dz / c3) ** 2), min(b, c3)) * np.clip(0.5 + (a - np.abs(dx)) / soft, 0, 1)
@@ -43,7 +46,17 @@ class Shape:
 
     @property
     def reach(self) -> float:
-        return max(self.size[1:])
+        return math.hypot(*self.size[1:]) if self.kind == "box" else max(self.size[1:])
+
+    @property
+    def mu(self) -> float:
+        return ATTENUATION[self.tissue] if self.weakens is None else self.weakens
+
+    def paint(self, part: np.ndarray, activity: np.ndarray, attenuation: np.ndarray, where: Any = ...) -> None:
+        if self.activity is not None:
+            activity[where] += part * (self.activity - activity[where])
+        if self.tissue:
+            attenuation[where] += part * (self.mu - attenuation[where])
 
 
 @dataclass(frozen=True)
@@ -58,9 +71,7 @@ class Phantom:
         """(activity in Bq/ml, attenuation in 1/mm) at the points."""
         activity, attenuation = (np.zeros(np.broadcast(x, y, z).shape, np.float32) for _ in range(2))
         for shape in self.shapes:
-            part = shape.inside(x, y, z, soft).astype(np.float32)
-            activity += part * (shape.activity - activity)
-            attenuation += part * (ATTENUATION[shape.tissue] - attenuation)
+            shape.paint(shape.inside(x, y, z, soft).astype(np.float32), activity, attenuation)
         return activity, attenuation
 
     def plane(self, x: np.ndarray, y: np.ndarray, z: np.ndarray, soft: float) -> tuple[np.ndarray, np.ndarray]:
@@ -68,15 +79,13 @@ class Phantom:
         the part of the plane where a shape is, which makes it many times faster."""
         activity, attenuation = np.zeros((len(x), len(y)), np.float32), np.zeros((len(x), len(y)), np.float32)
         for shape in self.shapes:
-            a, b, c = shape.size
+            a = shape.size[0]
             away = np.hypot(y - shape.center[1], z - shape.center[2])
-            cols, rows = np.flatnonzero(away <= max(b, c) + soft), np.flatnonzero(np.abs(x - shape.center[0]) <= a + soft * max(1, a / min(shape.size)))
+            cols, rows = np.flatnonzero(away <= shape.reach + soft), np.flatnonzero(np.abs(x - shape.center[0]) <= a + soft * max(1, a / min(shape.size)))
             if not len(cols) or not len(rows):
                 continue
             part = shape.inside(x[rows][:, None], y[cols][None], z[cols][None], soft).astype(np.float32)
-            here = np.ix_(rows, cols)
-            activity[here] += part * (shape.activity - activity[here])
-            attenuation[here] += part * (ATTENUATION[shape.tissue] - attenuation[here])
+            shape.paint(part, activity, attenuation, np.ix_(rows, cols))
         return activity, attenuation
 
     @property

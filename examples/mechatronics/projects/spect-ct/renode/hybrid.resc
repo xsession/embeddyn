@@ -1,0 +1,10 @@
+# The scan coordinator (firmware/hybrid-l476)
+mach create "hybrid"
+machine LoadPlatformDescription $ORIGIN/stm32l476.repl
+
+$bin?=$ORIGIN/../firmware/hybrid-l476.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+
+$quantum?="0.00001"
+emulation SetGlobalQuantum $quantum

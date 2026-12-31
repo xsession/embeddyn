@@ -126,6 +126,9 @@ def _ramp(kernel: str | tuple[float, float]) -> Callable[[np.ndarray], np.ndarra
 
 def _plan(ct: Ct, size: float, pixels: int, middle: tuple[float, float], kernel: str | tuple[float, float], only: np.ndarray | None) -> dict[str, Any]:
     """What is the same for all views: the pixels, the filter from the rays' own places to an even grid, the sorting into parallel views."""
+    end, most = (KERNELS[kernel] if isinstance(kernel, str) else kernel)[1], 10 / (ct.focus * ct.pitch)      # with the quarter shift: twice what one view sees
+    if end > most * 1.001:
+        raise ValueError(f"filter {kernel} goes up to {end:g} lp/cm, but channels {ct.focus * ct.pitch:.2f} mm wide see only {most:.1f}: the image would be wrong")
     pixel = size / pixels
     y, z = (m + (np.arange(pixels) - (pixels - 1) / 2) * pixel for m in middle)
     gy, gz = np.meshgrid(y, z, indexing="ij")
@@ -157,7 +160,7 @@ def _turns(lines: np.ndarray, p: np.ndarray, first: float, travel: np.ndarray, c
             if ((at[1] >= 0) & (at[2] <= views - 1)).any():
                 at = np.clip(at, 0, views - 1)
                 ray = sum(plan["keys"][n][:, None] * p[at[n], :, channels] for n in range(4)).T * flat_cone       # [row, channel]
-                seen.append((view, 1.0 if k % 2 == 0 else -1.0, (ray @ plan["filter"].T).ravel()))              # [row, grid]
+                seen.append((view, 1.0 if k % 2 == 0 else -1.0, (ray @ plan["filter"].T).ravel().astype(np.float32, copy=False)))              # [row, grid]
         for start in range(0, len(plan["gy"]), TILE):            # a tile fits the processor's cache: several times faster
             tile = slice(start, start + TILE)
             gy, gz = plan["gy"][tile], plan["gz"][tile]
@@ -230,18 +233,23 @@ def _worker(folder: str, lines: np.ndarray, job: tuple) -> np.ndarray:
 
 
 def _outline(p: np.ndarray, ct: Ct, plan: dict[str, Any], first: float) -> np.ndarray:
-    """Pixels that some ray says are empty in every row and turn are air: the rest is the body, with an edge about it."""
+    """Pixels that some view and the one opposite of it say are empty in every row and turn are air: the rest is the body, with an edge
+    about it. One view alone is not enough: in a helix a small thing is before the detector for less than a turn."""
     body = plan["inside"].copy()
     gy, gz = np.meshgrid(plan["y"], plan["z"], indexing="ij")
-    middle, step = (ct.channels - 1) / 2 - ct.shift, 2 * math.pi / ct.views
-    for view in range(0, ct.views, 12):
-        if view >= len(p):
-            break
-        thick = p[view::ct.views].max((0, 1)) > 2.0              # mm of water
+    middle, step, half = (ct.channels - 1) / 2 - ct.shift, 2 * math.pi / ct.views, ct.views // 2
+
+    def filled(view: int) -> np.ndarray:
+        thick = p[view::ct.views].max((0, 1), initial=0.0) > 2.0                        # mm of water
         thick = np.convolve(thick, np.ones(9), "same") > 0
         a = math.radians(first) + view * step
         t, down = gy * math.cos(a) + gz * math.sin(a), ct.focus + gy * math.sin(a) - gz * math.cos(a)
-        body &= thick[np.clip(np.rint(np.arctan2(t, down) / ct.pitch + middle).astype(int), 0, ct.channels - 1)]
+        return thick[np.clip(np.rint(np.arctan2(t, down) / ct.pitch + middle).astype(int), 0, ct.channels - 1)]
+
+    for view in range(0, half, 12):
+        if view >= len(p):
+            break
+        body &= filled(view) | filled(view + half) if view + half < len(p) else filled(view)
     return body
 
 

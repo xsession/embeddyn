@@ -8,6 +8,18 @@ from concurrent.futures import ProcessPoolExecutor
 _THREADS = ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS")
 
 
+def spare(each: float = 0.7) -> int:
+    """How many processes this computer has room for: half its processors, at most 6, and `each` GB of free memory for every one."""
+    room = 6
+    try:
+        with open("/proc/meminfo", encoding="ascii") as file:
+            free = next(int(line.split()[1]) for line in file if line.startswith("MemAvailable"))
+        room = int(free / 1048576 / each) - 1                    # one more for the process that collects
+    except (OSError, StopIteration, ValueError):
+        pass                                                     # not Linux: by the processors alone
+    return max(1, min(6, (os.cpu_count() or 2) // 2, room))
+
+
 def pool(count: int) -> ProcessPoolExecutor:
     """The processes start here, because numpy reads the number of its threads only once, when it is loaded."""
     before = {name: os.environ.get(name) for name in _THREADS}

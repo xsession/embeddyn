@@ -290,3 +290,11 @@ def test_four_emulated_chips_begin_a_scan_and_the_door_ends_it(tmp_path, monkeyp
     lit = [k for k, row in enumerate(rows) if row["gantry.kv"] > 100]
     assert lit and max(abs(rows[k]["scan_mcu.off"]) for k in lit) < 1 and lit[-1] * 1e-3 < 4.31
     assert int(last["gantry.trip"]) & bench.FPGA["safety chain"] and bench.STATES[int(last["scan_mcu.state"])] == "fault" and not last["gantry.xray"]
+
+
+def test_a_filter_finer_than_the_channels_is_refused():
+    """It would draw false values around the middle, 400 HU in plain water."""
+    from embeddyn.mechatronics.imaging.ctimage import _plan
+    with pytest.raises(ValueError, match="see only 8.7"):
+        _plan(Ct(channels=448), 200.0, 16, (0.0, 0.0), "standard", None)
+    assert _plan(Ct(), 200.0, 16, (0.0, 0.0), "sharp", None)["used"].any()

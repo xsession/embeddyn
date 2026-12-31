@@ -46,6 +46,8 @@ def camera_of(scan: dict[str, Any]) -> Camera:
 
 def ideal_attenuation(scan: dict[str, Any], camera: Camera) -> np.ndarray | None:
     """The phantom's own attenuation on the pixels of the image. A real scanner gets it from its CT: this stands in for it."""
+    if scan["phantom"]["name"] not in phantoms.KINDS:
+        raise ValueError(f"{scan['phantom']['name']} was scanned in a scanner with a CT: its map comes from there (imaging/fusion.py)")
     phantom = phantoms.make(scan["phantom"]["name"], **scan["phantom"]["settings"])
     if not phantom.shapes:
         return None
@@ -60,13 +62,14 @@ def load_image(folder: Path) -> Image:
     return Image(BlockReader(folder, "image").read(0), info["pixel_mm"], info)
 
 
-def make_image(folder: Path, iterations: int = 4, subsets: int = 6, attenuation: bool = True, scatter: bool = True, uniformity: bool = True, smooth: float = 6.0, progress: Any = None) -> Image:
-    folder = Path(folder)
-    scan, log = about(folder), MachineLog.load(folder)
+def make_image(folder: Path, iterations: int = 4, subsets: int = 6, attenuation: bool | np.ndarray = True, scatter: bool = True, uniformity: bool = True, smooth: float = 6.0, progress: Any = None, log_class: type[MachineLog] = MachineLog) -> Image:
+    """``attenuation``: a map in 1/mm on the pixels of the image, or True: that of the phantom itself."""
+    folder, given = Path(folder), attenuation if isinstance(attenuation, np.ndarray) else None
+    scan, log = about(folder), log_class.load(folder)
     camera, raw = camera_of(scan), np.stack(list(BlockReader(folder, "raw")))
     seen = np.flatnonzero(raw[:, 0].sum((0, 2)) > 0.002 * raw[:, 0].sum((0, 2)).max())
     slices = slice(int(max(0, seen[0] - 2)), int(min(camera.along, seen[-1] + 3))) if len(seen) else slice(0, camera.along)
-    image = reconstruct(raw, log, camera, BlockReader(folder, "uniformity").read(0) if uniformity else None, ideal_attenuation(scan, camera) if attenuation else None,
+    image = reconstruct(raw, log, camera, BlockReader(folder, "uniformity").read(0) if uniformity else None, given if given is not None else ideal_attenuation(scan, camera) if attenuation else None,
                         iterations=iterations, subsets=subsets, slices=slices, scatter=scatter, smooth=smooth, progress=progress, threads=min(6, max(1, (os.cpu_count() or 2) // 2)))
     whole = np.zeros((camera.along, camera.across, camera.across), "<f4")
     whole[slices] = image.values
@@ -75,7 +78,7 @@ def make_image(folder: Path, iterations: int = 4, subsets: int = 6, attenuation:
     row = writer.append(whole)
     writer.close()
     write_json(folder / "image.json", {**image.about, "pixel_mm": image.pixel, "unit": "Bq/ml at the start of the scan", "axes": ["x", "y", "z"], "sha256": row["sha256"], "note": pictures.NOTE,
-                                       "attenuation": "the phantom's own, in place of a CT" if image.about["attenuation"] == "map" else "none"})
+                                       "attenuation": "from the CT" if given is not None else "the phantom's own, in place of a CT" if image.about["attenuation"] == "map" else "none"})
     (folder / "image.png").write_bytes(pictures.png(overview(image)))
     (folder / "slices.png").write_bytes(pictures.png(montage(image)))
     return image

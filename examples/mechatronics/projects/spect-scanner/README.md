@@ -63,6 +63,8 @@ faults:
 | PA5 | fault LED |
 | PA2, PA3 | console, 115200 baud: `S` start, `X` stop, `?` status |
 
+With 8 added to `sequence` a scan waits for an order from another controller (a new number at `0x2000018C`), as in [spect-ct](../spect-ct).
+
 The torque goes to the drive amplifier, and the detectors' numbers come back, by registers at fixed addresses. They stand for the
 messages of a drive bus and a detector link, which are not modelled.
 

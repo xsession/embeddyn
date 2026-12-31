@@ -14,6 +14,8 @@ import numpy as np
 from .xray import ENERGIES, MATERIALS, attenuation
 
 BIG = 1e6
+CAPSULES = ((-20.0, 60.0, 10.0), (0.0, -50.0, 45.0), (20.0, -10.0, -55.0))
+INSERTS = {m: (60 * math.cos(math.radians(72 * n)), 60 * math.sin(math.radians(72 * n))) for n, m in enumerate(("fat", "lung", "tissue", "marrow", "bone"))}
 
 
 @dataclass(frozen=True)
@@ -164,6 +166,24 @@ def rods(radius: float = 100.0) -> Body:
     return Body("rods", tuple(solids), "a tub of water with rods of six materials, thin aluminium rods and a ball")
 
 
+def inserts(radius: float = 100.0) -> Body:
+    """The class of the electron density phantoms: water with rods like tissues, to learn what a CT number means for photons of another energy."""
+    solids = [Solid("cylinder", (0, 0, 0), (150, radius + 5, radius + 5), "plastic"), Solid("cylinder", (0, 0, 0), (145, radius, radius), "water")]
+    solids += [Solid("cylinder", (0, *at), (140, 14, 14), m) for m, at in INSERTS.items()]
+    return Body("inserts", tuple(solids), "a tub of water with rods like fat, lung, muscle, marrow and bone")
+
+
+def capsules() -> Body:
+    """Three small titanium balls in air, for the alignment of two scanners; each holds some Tc-99m (hybrid.py)."""
+    return Body("capsules", tuple(Solid("ellipsoid", (x, y, z), (2, 2, 2), "titanium") for x, y, z in CAPSULES), "three titanium capsules of 4 mm in air")
+
+
+def barrel() -> Body:
+    """The even phantom of a gamma camera: 21 cm of water in plastic, on the tabletop."""
+    return Body("barrel", (Solid("box", (0, 0, -132), (900, 215, 18), "carbon"), Solid("box", (0, 0, -132), (900, 213, 16), "foam"),
+                           Solid("cylinder", (0, 0, 0), (96, 108, 108), "plastic"), Solid("cylinder", (0, 0, 0), (93, 105, 105), "water")), "a 21 cm cylinder of water on the tabletop")
+
+
 def chest() -> Body:
     """The drawn patient of phantoms.torso as a CT sees it: the same lungs, heart, liver and spleen, and more: fat, ribs, spine, aorta,
     windpipe, a nodule of 8 mm in the left lung, and the tabletop with its carbon skin. The arms are up, out of the
@@ -192,7 +212,7 @@ def chest() -> Body:
     return Body("chest", tuple(s), "a drawn chest on the tabletop, with a nodule of 8 mm in the left lung")
 
 
-KINDS = {"water": water, "wire": wire, "rods": rods, "chest": chest}
+KINDS = {"water": water, "wire": wire, "rods": rods, "chest": chest, "inserts": inserts, "capsules": capsules, "barrel": barrel}
 
 
 def make(name: str, **settings: Any) -> Body:

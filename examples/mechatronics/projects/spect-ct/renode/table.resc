@@ -1,0 +1,12 @@
+# The table controller (firmware/table-l476): the chip, and TIM3 and TIM4, which count the encoders.
+mach create "table"
+machine LoadPlatformDescription $ORIGIN/stm32l476.repl
+machine LoadPlatformDescriptionFromString "timer3: Timers.STM32_Timer @ sysbus 0x40000400 { frequency: 80000000; initialLimit: 0xFFFF; -> nvic@29 }"
+machine LoadPlatformDescriptionFromString "timer4: Timers.STM32_Timer @ sysbus 0x40000800 { frequency: 80000000; initialLimit: 0xFFFF; -> nvic@30 }"
+
+$bin?=$ORIGIN/../firmware/table-l476.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+
+$quantum?="0.00001"
+emulation SetGlobalQuantum $quantum
