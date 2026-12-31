@@ -6,7 +6,7 @@ measuring with the test bench. The other computer is called a **station**.
 
 | | |
 |---|---|
-| **Open it** | [Hardware](hardware.md), the choice of computer at the top left |
+| **Open it** | **Station ▾** in the toolbar, or [Hardware](hardware.md), the choice of computer at the top left |
 | **Needs there** | Linux, Windows or macOS; SSH with a key and Python 3, or a running station (`embeddyn station serve`) |
 | **Works with** | serial ports, debug probes, FPGA boards, CAN adapters, instruments in the network there, the test bench, whole USB devices |
 
@@ -16,15 +16,30 @@ measuring with the test bench. The other computer is called a **station**.
 
 ![A board at another computer in a run, with a debug port open](../images/lab/hardware-station.png)
 
+## The Station menu
+
+![The Station menu while this computer is shared](../images/lab/station-menu.png)
+
+**Station ▾** in the toolbar is there in every workspace. A green dot says that this computer is shared.
+
+| Entry | What it does |
+|---|---|
+| **Share this computer…** | does what `embeddyn station serve` does, without a terminal: see [Share this computer](#share-this-computer) |
+| **Copy the pairing line** | for the other computer. It holds the key |
+| **Users, log and key…** | who uses what here, what happened (also who was refused), a new key |
+| **Stop sharing** | whoever uses something here loses it now |
+| the name of a computer | opens **Hardware** with the devices of that computer |
+| **Another computer…** | connects one: see below |
+
 ## Connect
 
-Press **＋ Another computer…** and choose one of two ways.
+Choose **Station ▾ › Another computer…**, or press **＋ Another computer…** in **Hardware**, and choose one of two ways.
 
 **With SSH.** Write `user@computer`. The Lab starts a small program there through SSH and ends it with itself. Nothing is
 installed, and no port is opened. Log in there once in a terminal before, so that your computer knows its key, and set up a
 login by key (`ssh-copy-id`): the Lab cannot type a password.
 
-**Without SSH.** Run this at the other computer, or press **Share this one…** in its Lab:
+**Without SSH.** Run this at the other computer, or choose **Station ▾ › Share this computer…** in its Lab:
 
 ```bash
 embeddyn station serve
@@ -32,6 +47,20 @@ embeddyn station serve
 
 It shows a line that begins with `embeddyn-station:`. Paste it here. The station listens only on the addresses of the VPN. Is
 there none, it does not start; `--listen ADDRESS` names one.
+
+### Share this computer
+
+The window has the options of the command, and keeps them for the next time:
+
+| In the window | In the command | |
+|---|---|---|
+| **Listens on** | `--listen` | the addresses of your VPN are found and ticked. *Another address* is for a private network that is not found |
+| **Port** | `--port` | 48620 |
+| **Instruments in the network here** | `--share` | a name, and the address with its port |
+| **New key** | `--new-key` | the old line stops working |
+
+Sharing ends when the Lab ends or restarts. For a computer that has to be a station all the time, run the command there instead. Only one
+of them can have the port.
 
 ### If one of them runs Windows
 
@@ -71,7 +100,7 @@ Python there*.
 
 ### Instruments in the network there
 
-An oscilloscope that only the other computer can reach is shared by name:
+An oscilloscope that only the other computer can reach is shared by name, in the window **Share this computer** there or with:
 
 ```bash
 embeddyn station serve --share scope=192.168.5.20:5025
@@ -108,7 +137,7 @@ board. Over a relay it can be 100 ms and more.
 
 Both sides prove that they know the key, without sending it. The bytes themselves are protected by the VPN or SSH, not by the
 station. Whoever has the key can flash and debug, and OpenOCD can run programs: **give it only to somebody whom you would give a login.**
-The keys are in `stations.json` and `station.key` in embeddyn's data folder, readable for you alone. `embeddyn station serve --new-key`
+The keys are in `stations.json` and `station.key` in embeddyn's data folder, readable for you alone. `embeddyn station serve --new-key`, or **New key** in the Lab,
 makes the old line worthless.
 
 ## From the command line

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import threading
+import time
 from collections import deque
 from typing import Any
 
@@ -17,20 +18,30 @@ _lock = threading.Lock()
 
 
 def now() -> dict[str, Any]:
+    at = [s.getsockname()[:2] for s in _own.listeners] if _own else []
     return {"stations": client.known(), "forwards": [f.as_dict() for f in list(client.forwards.values()) if f.what != "bench"],
-            "sharing": {"on": _own is not None, "pairing": list(_lines), "firewall": agent.firewall([s.getsockname()[0] for s in _own.listeners], agent.PORT) if _own else "", "said": list(_said), "users": dict(_own.users) if _own else {}}}
+            "sharing": {"on": _own is not None, "pairing": list(_lines), "at": [f"{host}:{port}" for host, port in at], "settings": client.own_settings(),
+                        "firewall": agent.firewall([host for host, _ in at], at[0][1]) if at else "", "said": list(_said), "users": dict(_own.users) if _own else {}}}
 
 
-def share(on: bool, fresh: bool = False) -> None:
+def _say(text: str) -> None:
+    _said.append(f"{time.strftime('%H:%M:%S')} {text}")
+
+
+def share(on: bool, fresh: bool = False, settings: dict[str, Any] | None = None) -> None:
+    """Starts or ends the station of this computer; with ``fresh`` it starts again with a new key. ``settings`` are kept for the next time."""
     global _own
     with _lock:
+        how = client.own_settings(settings) if on else {}            # what is wrong with them is said before anything ends
         if _own is not None:
             _own.close()
             _own = None
             _lines.clear()
+            _say("not shared any more")
         if on:
-            _own, lines = client.serve(fresh=fresh, say=_said.append)
+            _own, lines = client.serve(how["listen"], how["port"], client.parse_shared(how["shared"]), fresh, _say)
             _lines.extend(lines)
+            _say(f"shared at {', '.join(now()['sharing']['at'])}{' with a new key' if fresh else ''}")
 
 
 def stop_all() -> None:
@@ -43,6 +54,8 @@ def do(body: dict[str, Any]) -> dict[str, Any]:
     try:
         if what == "state":
             return now()
+        if what == "addresses":                                      # of this computer in its VPN; asking for them takes a moment on Windows
+            return {"addresses": agent.vpn_addresses()}
         if what == "peers":
             return {"peers": client.peers()}
         if what == "add":
@@ -64,7 +77,7 @@ def do(body: dict[str, Any]) -> dict[str, Any]:
             return client.flash(name, str(body.get("file") or ""), data, chip=str(body.get("chip") or ""), probe=device, board=str(body.get("board") or ""),
                                 offset=str(body.get("offset") or ""), keep=bool(body.get("keep")))
         if what == "share":
-            share(bool(body.get("on")), bool(body.get("fresh")))
+            share(bool(body.get("on")), bool(body.get("fresh")), body.get("settings"))
             return now()
     except client.StationError as error:
         raise ValueError(str(error)) from error

@@ -49,6 +49,7 @@ Draw the system as a schematic, run it, and measure it with instruments, all on 
 |---|---|
 | Toolbar | **New**, **Open ▾** (examples, a project file, a Wokwi project), **Save** (Ctrl+S), **Save as…**, **YAML** (shows the project file), **Check** (F8, the design rule check) |
 | Run group | **▶ Run** (F5), pause, stop, **mock hardware**, **real-time ×** with a speed factor |
+| **Station ▾** | shares the boards and tools of this computer in your VPN, or uses those of [another one](stations.md) |
 | **Windows ▾** | opens **Schematic**, **3-D model** or **Analysis** in a browser window of its own |
 | Parts library (left) | search, and drag a part onto the sheet. **＋ Add component…** opens the [one window](builder.md) for ready parts and for making your own |
 | View tabs | **Schematic**, **Breadboard**, **Circuit**, **Scan**, **3-D view**, **Split** (see below) |

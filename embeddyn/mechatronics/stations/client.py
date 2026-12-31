@@ -9,6 +9,7 @@ They are kept in ``stations.json`` in embeddyn's data folder, readable for this 
 from __future__ import annotations
 
 import atexit
+import errno
 import hashlib
 import hmac
 import json
@@ -57,7 +58,7 @@ def _load() -> dict[str, Any]:
         found = {}
     except (OSError, ValueError) as error:
         raise StationError(f"{store()} cannot be read: {error}") from error
-    return {"stations": dict(found.get("stations") or {}), "bench": str(found.get("bench") or "")}
+    return {"stations": dict(found.get("stations") or {}), "bench": str(found.get("bench") or ""), "serve": dict(found.get("serve") or {})}
 
 
 def _keep(data: dict[str, Any]) -> None:
@@ -639,6 +640,24 @@ def parse_shared(items: list[str]) -> dict[str, tuple[str, int]]:
 
 
 # -- this computer as a station -----------------------------------------------------------------------------------------------------------
+def own_settings(given: dict[str, Any] | None = None) -> dict[str, Any]:
+    """How the Lab shares this computer: the addresses (none: those of the VPN), the port, the instruments as name=address:port. ``given`` is kept."""
+    if given is None:
+        kept = _load()["serve"]
+        return {"listen": [str(a) for a in kept.get("listen") or []], "port": int(kept.get("port") or PORT), "shared": [str(s) for s in kept.get("shared") or []]}
+    try:
+        port = int(given.get("port") or PORT)
+    except (TypeError, ValueError):
+        port = 0
+    if not 0 < port < 65536:
+        raise StationError("a port is a number from 1 to 65535")
+    made = {"listen": [a for a in (str(a).strip() for a in given.get("listen") or []) if a], "port": port,
+            "shared": [s for s in (str(s).strip() for s in given.get("shared") or []) if s]}
+    parse_shared(made["shared"])
+    _keep({**_load(), "serve": made})
+    return made
+
+
 def own_key(fresh: bool = False) -> str:
     """The key of this computer's own station: made once, kept for this user alone."""
     from ...services import data_dir
@@ -659,7 +678,7 @@ def serve(listen: list[str] | None = None, port: int = PORT, shared: dict[str, t
     """Starts it, on the addresses of the VPN when none is named. (the station, the pairing lines)"""
     hosts = listen or agent.vpn_addresses()
     if not hosts:
-        raise StationError("no VPN is connected on this computer. Connect it, or name the address to listen on with --listen")
+        raise StationError("no VPN is connected on this computer. Connect it, or name the address to listen on (--listen)")
     if any(h in ("0.0.0.0", "::", "*", "") for h in hosts):
         raise StationError("name one address of the private network: on all of them the station would be open to every network this computer is in")
     from ..stm32debug import openocd, scripts
@@ -674,5 +693,7 @@ def serve(listen: list[str] | None = None, port: int = PORT, shared: dict[str, t
             lines.append(pairing(host, station.listen(host, port), station.key))
     except OSError as error:
         station.close()
+        if error.errno == errno.EADDRINUSE:
+            raise StationError(f"port {port} of {host} is in use: perhaps `embeddyn station serve` or another Lab shares this computer already. End it, or take another port") from error
         raise StationError(f"{host}:{port} cannot be used: {error}") from error
     return station, lines

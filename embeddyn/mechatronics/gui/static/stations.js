@@ -1,6 +1,8 @@
 // embeddyn Lab: other computers of the VPN in the Hardware workspace (gui/stations.py, mechatronics/stations/): choosing one, adding one,
 // ports here for what is plugged in there, flashing there, and this computer as a station for others.
 import { api, state, toast } from './store.js';
+import { showWorkspace } from './studio.js';
+import { openHelp } from './help.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, attrs = {}, ...children) => {
@@ -10,7 +12,7 @@ const h = (tag, attrs = {}, ...children) => {
   return node;
 };
 const KEY = 'embeddynLabPlace';
-let now = { stations: [], forwards: [], sharing: { on: false, pairing: [], users: {} } }, chosen = '', look = () => {};
+let now = { stations: [], forwards: [], sharing: { on: false, pairing: [], at: [], said: [], users: {}, settings: { listen: [], port: 48620, shared: [] } } }, chosen = '', look = () => {};
 try { chosen = localStorage.getItem(KEY) || ''; } catch { /* private mode: then this computer */ }
 
 const ask = (body) => api('station', body).catch((error) => { throw new Error(error.message.replace(/^\w+Error: /, '')); });
@@ -22,8 +24,8 @@ function choose(name) {
   try { localStorage.setItem(KEY, name); } catch { /* for this page only */ }
   draw(); look();
 }
-async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Select the text and press Ctrl+C'); }
+async function copy(text, refused = () => {}) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Select the text and press Ctrl+C'); refused(); }
 }
 function dialog(title, ...inside) {
   const box = h('dialog', { class: 'hw-ask', 'aria-label': title }, h('h2', {}, title), inside);
@@ -35,6 +37,7 @@ const command = (text) => h('div', {}, h('pre', {}, text), h('button', { type: '
 
 // -- choosing, adding, sharing -----------------------------------------------------------------------------------------------------------
 function draw() {
+  drawMenu();
   const pick = h('select', { 'aria-label': 'Computer', title: 'The computer whose boards and tools are shown' }, h('option', { value: '' }, 'This computer'),
     now.stations.map((s) => h('option', { value: s.name, selected: s.name === chosen }, `${s.name} (${s.ssh || s.host})`)));
   pick.onchange = () => choose(pick.value);
@@ -56,7 +59,7 @@ function add() {
   const python = h('input', { autocomplete: 'off', spellcheck: 'false', placeholder: 'python3' }), peers = h('datalist', { id: 'hw-peers' }), why = h('p', { class: 'hw-why', role: 'alert' });
   const go = h('button', { type: 'submit', class: 'primary' }, 'Connect');
   const form = h('form', {}, h('p', {}, 'If you can log in there with SSH and a key, nothing has to be installed: write user@computer. Python 3 has to be there, as on nearly every Linux.'),
-    h('p', {}, 'Without SSH, run ', h('code', {}, 'embeddyn station serve'), ' there, or press ', h('b', {}, 'Share this one…'), ' in its Lab, and paste the line that it shows.'),
+    h('p', {}, 'Without SSH, run ', h('code', {}, 'embeddyn station serve'), ' there, or choose ', h('b', {}, 'Station › Share this computer…'), ' in its Lab, and paste the line that it shows.'),
     h('label', {}, 'SSH or pairing line', where), peers, h('label', {}, 'Your name for it', name),
     h('details', {}, h('summary', {}, 'With SSH: another Python there'), h('label', {}, 'Name the one that has embeddyn to use the test bench of that computer too', python)),
     why, h('div', { class: 'btn-row' }, go, h('button', { type: 'button', onclick: () => box.close() }, 'Cancel')));
@@ -66,7 +69,7 @@ function add() {
     try {
       now = await ask({ do: 'add', name: name.value, where: where.value, python: python.value }); made = now.name;
       await api('hardware', { do: 'devices', place: made });                                     // whether it answers is said here, not later
-      box.close(); choose(made);
+      box.close(); showWorkspace('realparts'); choose(made);
     } catch (error) {
       if (made) now = await ask({ do: 'remove', station: made }).catch(() => now);
       why.textContent = error.message.replace(/^\w+Error: /, '');
@@ -78,21 +81,100 @@ function add() {
   ask({ do: 'peers' }).then((r) => peers.replaceChildren(...r.peers.map((p) => h('option', { value: p.address }, `${p.name} (${p.system})`)))).catch(() => {});
 }
 
+const usersOf = (s) => Object.entries(s.users || {}).map(([device, who]) => `${device} by ${who}`);
+/** Shared: the line to pair with, who uses what, what happened. Not shared: where it will listen, and what it gives. */
 function share() {
-  const inside = h('div', {});
-  const turn = (on, fresh = false) => trying(async () => { now = await ask({ do: 'share', on, fresh }); show(); draw(); });
+  const inside = h('div', {}), why = h('p', { class: 'hw-why', role: 'alert' });
+  let shown = null, timer = 0;                                              // redrawn only when it starts or ends: a line somebody is selecting stays
+  const turn = (on, more) => async (e) => {
+    const button = e.target.closest('button');
+    why.textContent = ''; button.disabled = true;
+    try { now = await ask({ do: 'share', on, ...more() }); shown = null; show(); draw(); } catch (error) { why.textContent = error.message; await showWays(); show(); }
+    button.disabled = false;
+  };
+  const live = () => {
+    const users = inside.querySelector('.st-users'), log = inside.querySelector('.st-log'), text = now.sharing.said.join('\n');
+    if (users) users.textContent = usersOf(now.sharing).join('\n') || 'Nobody uses anything now.';
+    if (log && log.textContent !== text) { log.textContent = text; log.scrollTop = log.scrollHeight; }
+  };
   const show = () => {
-    const s = now.sharing;
-    inside.replaceChildren(...(s.on ? [h('p', {}, 'Paste this line on your other computer, under Hardware › Another computer. It holds the key: whoever has it, and is in your VPN, can flash and debug what is plugged in here, and with it run programs on this computer.'),
-      ...s.pairing.map(command), ...(s.firewall ? [h('p', {}, 'The firewall of Windows refuses your other computers until you allow it once, in PowerShell as administrator:'), command(s.firewall)] : []), h('p', { class: 'note' }, Object.keys(s.users).length ? `In use: ${Object.entries(s.users).map(([d, who]) => `${d} by ${who}`).join(', ')}` : 'Nobody uses anything now. It ends when this Lab ends.'),
-      h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'danger', onclick: turn(false) }, 'Stop sharing'), h('button', { type: 'button', title: 'The old line stops working: everybody has to pair again', onclick: turn(true, true) }, 'New key'), h('button', { type: 'button', onclick: () => box.close() }, 'Close'))]
-      : [h('p', {}, 'Your other computers can then use the boards, debug probes, CAN adapters and test bench of this one. It listens only on this computer\'s address in the VPN, and only for who has the key.'),
-        h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'primary', onclick: turn(true) }, 'Share'), h('button', { type: 'button', onclick: () => box.close() }, 'Cancel'))]));
+    const s = now.sharing, key = s.on ? s.pairing.join() : 'off';
+    if (key !== shown) { shown = key; inside.replaceChildren(...(s.on ? shared(s) : settings(s.settings))); }
+    live();
+  };
+  const shared = (s) => [h('p', {}, 'Paste this line on your other computer, under Station › Another computer. It holds the key: whoever has it, and is in your VPN, can flash and debug what is plugged in here, and with it run programs on this computer.'),
+    ...s.pairing.map(command), ...(s.firewall ? [h('p', {}, 'The firewall of Windows refuses your other computers until you allow it once, in PowerShell as administrator:'), command(s.firewall)] : []),
+    s.settings.shared.length ? h('p', { class: 'note' }, `Instruments: ${s.settings.shared.join(', ')}`) : '',
+    h('h3', {}, 'In use'), h('pre', { class: 'st-users' }), h('h3', {}, 'What happened'), h('pre', { class: 'st-log' }), h('p', { class: 'note' }, 'Sharing ends when this Lab ends.'), why,
+    h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'danger', title: 'Whoever uses something here loses it now', onclick: turn(false, () => ({})) }, 'Stop sharing'),
+      h('button', { type: 'button', title: 'The old line stops working: everybody has to pair again', onclick: turn(true, () => ({ fresh: true })) }, 'New key'), h('button', { type: 'button', onclick: () => box.close() }, 'Close'))];
+  const settings = (kept) => {
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: kept.port, 'aria-label': 'Port' }), found = h('div', {}, h('p', { class: 'note' }, 'Looking for your VPN…'));
+    const other = h('input', { autocomplete: 'off', spellcheck: 'false', placeholder: 'such as 10.8.0.3', 'aria-label': 'Another address' }), scopes = h('div', {});
+    const scope = (text = '') => { const [name, at] = [text.split('=')[0], text.split('=').slice(1).join('=')];
+      const row = h('div', { class: 'st-scope' }, h('input', { value: name, placeholder: 'scope', 'aria-label': 'Name of the instrument', autocomplete: 'off' }), h('input', { value: at, placeholder: '192.168.5.20:5025', 'aria-label': 'Address and port of the instrument', autocomplete: 'off', spellcheck: 'false' }),
+        h('button', { type: 'button', title: 'Take it out of the list', 'aria-label': 'Take it out of the list', onclick: () => row.remove() }, '✕'));
+      scopes.append(row); return row; };
+    kept.shared.forEach(scope);
+    let vpn = [];
+    ask({ do: 'addresses' }).then((r) => {
+      vpn = r.addresses; other.value = kept.listen.filter((a) => !vpn.includes(a)).join(', ');
+      found.replaceChildren(...(vpn.length ? vpn.map((a) => { const box1 = h('input', { type: 'checkbox', value: a }); box1.checked = !kept.listen.length || kept.listen.includes(a); return h('label', { class: 'st-check' }, box1, `${a} (your VPN)`); })
+        : [h('p', { class: 'hw-why' }, 'No VPN is connected on this computer. Connect it and open this window again, or name an address of a private network.')]));
+      go.disabled = false;
+    }).catch((error) => { found.replaceChildren(h('p', { class: 'hw-why' }, error.message)); go.disabled = false; });
+    const given = () => {
+      const chosenOnes = [...found.querySelectorAll('input:checked')].map((i) => i.value), others = other.value.split(/[\s,]+/).filter(Boolean);
+      if (!chosenOnes.length && !others.length) throw new Error('Choose an address to listen on');
+      for (const row of scopes.children) { const [n, at] = [...row.querySelectorAll('input')].map((i) => i.value.trim()); if (n && !/:\d+$/.test(at)) throw new Error(`${n}: write its address with the port, such as 192.168.5.20:5025`); if (at && !n) throw new Error(`Give the instrument at ${at} a name`); }
+      // all of the VPN and nothing else: kept as "the VPN", whose address may be another one the next time
+      return { settings: { port: port.value, listen: !others.length && chosenOnes.length === vpn.length ? [] : [...chosenOnes, ...others],
+        shared: [...scopes.children].map((row) => [...row.querySelectorAll('input')].map((i) => i.value.trim())).filter(([n, a]) => n || a).map(([n, a]) => `${n}=${a}`) } };
+    };
+    const go = h('button', { type: 'button', class: 'primary', disabled: true, onclick: turn(true, given) }, 'Share');
+    return [h('p', {}, 'Your other computers can then use the boards, debug probes, CAN adapters and test bench of this one. It is the same as ', h('code', {}, 'embeddyn station serve'), '. Only who has the key gets in.'),
+      h('fieldset', {}, h('legend', {}, 'Listens on'), found, h('label', {}, 'Another address of this computer', other), h('label', {}, 'Port', port)),
+      h('fieldset', {}, h('legend', {}, 'Instruments in the network here'), h('p', { class: 'note' }, 'An oscilloscope or supply that only this computer reaches. Nothing else in this network can be reached through it.'), scopes,
+        h('button', { type: 'button', onclick: () => scope().querySelector('input').focus() }, '＋ Instrument')), why,
+      h('div', { class: 'btn-row' }, go, h('button', { type: 'button', onclick: () => box.close() }, 'Cancel'))];
   };
   const box = dialog('Share this computer', inside);
+  box.addEventListener('close', () => clearInterval(timer));
   show();
-  ask({ do: 'state' }).then((r) => { now = r; show(); }).catch(() => {});
+  const again = () => ask({ do: 'state' }).then((r) => { now = r; show(); draw(); }).catch(() => {});
+  again(); timer = setInterval(() => { if (now.sharing.on) again(); }, 2000);
 }
+
+// -- the Station menu of the toolbar ---------------------------------------------------------------------------------------------------------
+const picker = $('station-picker'), menuButton = $('btn-station');
+const setMenu = (open) => { picker.classList.toggle('open', open); menuButton.setAttribute('aria-expanded', String(open)); };
+function drawMenu() {
+  const s = now.sharing, used = usersOf(s).length, held = document.activeElement?.closest?.('#station-menu') ? [...$('station-menu').querySelectorAll('button')].indexOf(document.activeElement) : -1;
+  const item = (name, hint, run) => h('button', { type: 'button', role: 'menuitem', onclick: () => { setMenu(false); run(); } }, h('b', {}, name), hint && h('small', {}, hint));
+  menuButton.classList.toggle('st-on', s.on);
+  $('station-menu').replaceChildren(...[
+    h('div', { class: `st-state${s.on ? ' st-on' : ''}`, role: 'status' }, h('b', {}, h('i', { class: 'st-led', 'aria-hidden': 'true' }), s.on ? 'This computer is shared' : 'This computer is not shared'),
+      s.on && h('small', {}, `${s.at.join(', ')} · ${used ? `${used} in use` : 'nobody uses it now'}`)),
+    ...(s.on ? [...s.pairing.map((line, k) => item(`Copy the pairing line${s.pairing.length > 1 ? ` for ${s.at[k]}` : ''}`, 'For the other computer. It holds the key', () => copy(line, share))),
+      item('Users, log and key…', 'Who uses what here, and what happened', share),
+      item('Stop sharing', used ? 'Ends what others are doing here' : '', trying(async () => { now = await ask({ do: 'share', on: false }); draw(); toast('This computer is not shared any more'); }))]
+      : [item('Share this computer…', 'Let your other computers use what is plugged in here', share)]),
+    h('hr'), h('div', { class: 'menu-title' }, 'Other computers'),
+    ...now.stations.map((one) => item(one.name, one.ssh || one.host, () => { showWorkspace('realparts'); choose(one.name); })),
+    item('Another computer…', 'Use the boards and tools that are plugged in there', add),
+    h('hr'), item('How it works', 'Sharing, pairing, and what is safe', () => openHelp('lab/stations.md'))]);
+  if (held >= 0) $('station-menu').querySelectorAll('button')[held]?.focus();
+}
+menuButton.onclick = () => { const open = !picker.classList.contains('open'); setMenu(open); if (open) showWays(); };
+document.addEventListener('mousedown', (e) => { if (!picker.contains(e.target)) setMenu(false); });
+picker.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { setMenu(false); menuButton.focus(); }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const items = [...$('station-menu').querySelectorAll('button')], at = items.indexOf(document.activeElement);
+    (items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length] || items[0]).focus();
+  }
+});
 
 // -- what more can be done with a device there ----------------------------------------------------------------------------------------------
 const opened = (r) => { now = r; draw(); toast(`Ready: ${r.made.map((f) => f.address).join(', ')}`); };
@@ -161,5 +243,6 @@ async function whole(d) {
 export function initPlaces(again) {
   look = again;
   draw(); showWays();
+  setInterval(() => { if (!document.hidden && now.sharing.on && !document.querySelector('.hw-ask')) ask({ do: 'state' }).then((r) => { now = r; draw(); }).catch(() => {}); }, 5000);
   setInterval(() => { if ($('ws-realparts').classList.contains('active') && !document.hidden && now.forwards.length) showWays(); }, 4000);
 }

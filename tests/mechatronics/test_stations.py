@@ -603,6 +603,37 @@ def test_the_page_never_gets_a_key(lab):
     assert stations.do({"do": "close", "id": done["made"][0]["id"]})["forwards"] == []
 
 
+def test_the_lab_shares_this_computer_as_the_command_does(lab):
+    from embeddyn.mechatronics.gui import stations
+    port, asked = agent.free_port(), {"do": "share", "on": True}
+    assert stations.do({"do": "state"})["sharing"]["settings"] == {"listen": [], "port": agent.PORT, "shared": []}
+    for wrong, why in (({"port": 70000}, "65535"), ({"port": "x"}, "65535"), ({"shared": ["scope"]}, "name=address:port"), ({"listen": ["0.0.0.0"], "port": port}, "every network")):
+        with pytest.raises(ValueError, match=why):
+            stations.do({**asked, "settings": wrong})
+        assert not stations.do({"do": "state"})["sharing"]["on"]
+    how = {"listen": ["127.0.0.1"], "port": port, "shared": ["scope=127.0.0.1:5025"]}
+    try:
+        on = stations.do({**asked, "settings": {**how, "port": str(port)}})["sharing"]
+        assert on["on"] and on["at"] == [f"127.0.0.1:{port}"] and on["settings"] == how and on["pairing"][0].endswith(client.own_key())
+        client.add("own", on["pairing"][0])
+        assert "station://own/net:scope" in [d["address"] for d in client.devices("own")["devices"]]
+        with pytest.raises(client.StationError, match="already"):                       # as when the command runs in a terminal
+            client.serve(["127.0.0.1"], port)
+        fresh = stations.do({**asked, "fresh": True})["sharing"]                          # the same settings, another key
+        assert fresh["at"] == on["at"] and fresh["pairing"] != on["pairing"] and "new key" in fresh["said"][-1]
+        with pytest.raises(client.StationError):
+            client.devices("own")
+    finally:
+        off = stations.do({"do": "share", "on": False})["sharing"]
+    assert not off["on"] and off["pairing"] == off["at"] == [] and off["settings"] == how
+    assert [s["name"] for s in client.known()] == ["lab", "own"]                       # the list of stations is not touched by it
+
+
+def test_the_toolbar_has_a_menu_for_stations():
+    page = (Path(__file__).resolve().parents[2] / "embeddyn/mechatronics/gui/static/index.html").read_text(encoding="utf-8")
+    assert 'id="btn-station"' in page and 'id="station-menu"' in page
+
+
 def test_the_page_is_told_why_a_run_ended():
     from types import SimpleNamespace
 

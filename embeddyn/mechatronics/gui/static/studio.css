@@ -660,6 +660,13 @@ kbd { font: 10px var(--mono); padding: 0 4px; border: 1px solid var(--line); bor
 #help-menu button b { font-weight: 500; }
 #help-menu button small { color: var(--muted); font-size: 11px; white-space: normal; }
 #help-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+#station-menu { left: auto; right: 0; width: 330px; } #station-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+#station-menu button { display: block; width: 100%; height: auto; padding: 5px 8px; border: 0; background: transparent; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+#station-menu button:hover, #station-menu button:focus-visible { background: var(--panel2); } #station-menu b { font-weight: 500; } #station-menu small { display: block; color: var(--muted); font-size: 11px; }
+.st-state { padding: 5px 8px; } .st-state b { display: flex; align-items: center; gap: 6px; }
+.st-led { display: none; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--ok); } .st-state .st-led { margin: 0; background: var(--muted); } .st-on .st-led { display: inline-block; } .st-state .st-led { display: inline-block; } .st-state.st-on .st-led { background: var(--ok); }
+.hw-ask fieldset { margin: 10px 0; padding: 4px 10px 8px; border: 1px solid var(--line-soft); border-radius: 3px; } .hw-ask legend { padding: 0 4px; } .hw-ask label.st-check { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.st-scope { display: grid; grid-template-columns: 1fr 2fr auto; gap: 6px; margin: 4px 0; } .hw-ask input[type=number] { width: 110px; } .hw-ask h3 { margin: 12px 0 2px; font-size: 12px; } .hw-ask pre.st-log { max-height: 130px; font-size: 11px; }
 
 .overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #0009; }
 .overlay.overlay-top { place-items: start center; padding-top: 9vh; }
@@ -765,7 +772,7 @@ body[data-lab-window] #btn-detach, body[data-lab-window] .lab-chip { display: no
 .ws-away-box b { font-size: 14px; }
 .ws-away-box p { margin: 8px 0 14px; color: var(--muted); }
 .ws-away-box div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-body[data-lab-detached] #activity, body[data-lab-detached] #window-picker, body[data-lab-detached] #btn-search { display: none; }
+body[data-lab-detached] #activity, body[data-lab-detached] #window-picker, body[data-lab-detached] #station-picker, body[data-lab-detached] #btn-search { display: none; }
 body[data-lab-detached] #workspaces { left: 0; }
 body[data-lab-detached]:not([data-lab-detached="design"]) #toolbar .project, body[data-lab-detached]:not([data-lab-detached="design"]) #toolbar .run,
 body[data-lab-detached]:not([data-lab-detached="design"]) #toolbar .status { display: none; }

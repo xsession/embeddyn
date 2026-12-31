@@ -57,6 +57,7 @@ function keep(set) { localStorage.setItem(KEY, JSON.stringify([...set])); applyH
 let absent = new Set();
 export function setAbsent(names) {
   absent = new Set((names || []).filter((ws) => !ALWAYS.includes(ws)));
+  document.getElementById('station-picker').classList.toggle('hidden', absent.has('realparts'));      // the menu belongs to the Hardware workspace
   if (absent.has(document.body.dataset.workspace) && !document.body.dataset.labDetached) showWorkspace('design');
   applyHidden();
   renderLauncher();

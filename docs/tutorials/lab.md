@@ -16,7 +16,7 @@ The server listens on `http://127.0.0.1:8710`. The window has these areas:
 
 | Area | What it holds |
 |---|---|
-| toolbar | New · Open ▾ (examples, files, a Wokwi project) · Save · Save as… · YAML · Check · Run/Pause/Stop · mock hardware · real-time × speed · Windows ▾ |
+| toolbar | New · Open ▾ (examples, files, a Wokwi project) · Save · Save as… · YAML · Check · Run/Pause/Stop · mock hardware · real-time × speed · Station ▾ · Windows ▾ |
 | activity bar (far left) | the workspaces: Design, Monitor, RF/EMC, Firmware RE, Emulation, Catalog, Builder, Pins, HDL, Debug probe, FPGA loader, Harness, Mechanical, States, UI, LEDs, Control, Bench, Logs, Settings. Each has [a page of its own](../lab/index.md) |
 | parts library (left) | dev boards, my parts, controllers, electrical, mechanical, motors, actuators, sensors, displays, sources, instruments, 3-D bodies …, with **＋ Add component…** for ready parts and for making your own |
 | canvas (centre) | **Schematic**, **Breadboard**, **Circuit**, **Scan**, **3-D view** or **Split** |
