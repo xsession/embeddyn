@@ -1,0 +1,422 @@
+name: mri-magnet-quench
+step_seconds: 0.005
+duration_seconds: 90.0
+instances:
+  magnet:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:SuperconductingMagnet
+    options:
+      backend: python
+      max_step: 0.005
+      parameters: {}
+      inputs:
+        target: target.value
+        switch_heater: switch_heater.value
+        kick: kick.value
+        temperature: helium.temperature
+      outputs:
+        current: magnet.current
+        leads: magnet.leads
+        field: magnet.field
+        voltage: magnet.voltage
+        heat: magnet.heat
+        hottest: magnet.hottest
+        quenched: magnet.quenched
+        persistent: magnet.persistent
+        energy: magnet.energy
+        margin: magnet.margin
+  helium:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:HeliumVessel
+    options:
+      backend: python
+      max_step: 0.01
+      parameters: {}
+      inputs:
+        heat: magnet.heat
+        cooler: cooler_power.value
+      outputs:
+        level: helium.level
+        litres: helium.litres
+        pressure: helium.pressure
+        temperature: helium.temperature
+        boils: helium.boils
+        gas: helium.gas
+        vented: helium.vented
+        valve: helium.valve
+        burst: helium.burst
+        probe: helium.probe
+  room:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:RoomAir
+    options:
+      backend: python
+      max_step: 0.02
+      parameters: {}
+      inputs:
+        gas: helium.gas
+        fan: fan.value
+      outputs:
+        oxygen: room.oxygen
+        alarm: room.alarm
+  sample:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:SpinEcho
+    options:
+      backend: python
+      max_step: 0.0002
+      parameters: {}
+      inputs:
+        field: magnet.field
+      outputs:
+        signal: sample.signal
+        real: sample.real
+        imaginary: sample.imaginary
+        larmor: sample.larmor
+        offset: sample.offset
+        pulse: sample.pulse
+signals:
+  target.value:
+    domain: environment
+    unit: A
+    initial: 400.0
+  switch_heater.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  kick.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  cooler_power.value:
+    domain: environment
+    unit: W
+    initial: 1.5
+  fan.value:
+    domain: environment
+    unit: ''
+    initial: 0.0
+  magnet.current:
+    domain: thermal
+    unit: A
+    initial: 0.0
+  magnet.leads:
+    domain: thermal
+    unit: A
+    initial: 0.0
+  magnet.field:
+    domain: thermal
+    unit: T
+    initial: 0.0
+  magnet.voltage:
+    domain: thermal
+    unit: V
+    initial: 0.0
+  magnet.heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  magnet.hottest:
+    domain: thermal
+    unit: K
+    initial: 4.22
+  magnet.quenched:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  magnet.persistent:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  magnet.energy:
+    domain: thermal
+    unit: MJ
+    initial: 0.0
+  magnet.margin:
+    domain: thermal
+    unit: K
+    initial: 9.0
+  helium.level:
+    domain: thermal
+    unit: '%'
+    initial: 93.75
+  helium.litres:
+    domain: thermal
+    unit: l
+    initial: 1500.0
+  helium.pressure:
+    domain: thermal
+    unit: mbar
+    initial: 0.0
+  helium.temperature:
+    domain: thermal
+    unit: K
+    initial: 4.22
+  helium.boils:
+    domain: thermal
+    unit: l/h
+    initial: 0.0
+  helium.gas:
+    domain: thermal
+    unit: m^3/s
+    initial: 0.0
+  helium.vented:
+    domain: thermal
+    unit: m^3
+    initial: 0.0
+  helium.valve:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  helium.burst:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  helium.probe:
+    domain: thermal
+    unit: V
+    initial: 4.6875
+  room.oxygen:
+    domain: thermal
+    unit: '%'
+    initial: 20.9
+  room.alarm:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  sample.signal:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  sample.real:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  sample.imaginary:
+    domain: thermal
+    unit: '1'
+    initial: -0.0
+  sample.larmor:
+    domain: thermal
+    unit: MHz
+    initial: 0.0
+  sample.offset:
+    domain: thermal
+    unit: Hz
+    initial: -1000000.0
+  sample.pulse:
+    domain: thermal
+    unit: '1'
+    initial: 1.0
+metadata:
+  description: 'MRI magnet that can quench. A second is twenty. The current rises to 400 A (40 s). Then set the
+    switch heater to 0 so that the current goes round by itself, then bring the target to 0: the field stays. A
+    kick starts a quench: 4.5 MJ boil the helium, the burst disc opens, and without a quench pipe the oxygen in
+    the room is gone.'
+  gui:
+    layout:
+      magnet:
+      - 330.0
+      - 0.0
+      helium:
+      - 660.0
+      - 0.0
+      room:
+      - 990.0
+      - 0.0
+      sample:
+      - 660.0
+      - 260.0
+      target:
+      - 0.0
+      - 0.0
+      switch_heater:
+      - 0.0
+      - 100.0
+      kick:
+      - 0.0
+      - 200.0
+      cooler_power:
+      - 0.0
+      - 300.0
+      fan:
+      - 0.0
+      - 400.0
+      display:
+      - 660.0
+      - 440.0
+      echo:
+      - 990.0
+      - 100.0
+      scope:
+      - 1320.0
+      - 0.0
+    nodes:
+    - id: target
+      kind: source
+      part: slider
+      label: target
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 450.0
+        value: 400.0
+        unit: A
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: target.value
+    - id: switch_heater
+      kind: source
+      part: slider
+      label: switch_heater
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: switch_heater.value
+    - id: kick
+      kind: source
+      part: slider
+      label: kick
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 0.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: kick.value
+    - id: cooler_power
+      kind: source
+      part: slider
+      label: cooler_power
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 2.0
+        value: 1.5
+        unit: W
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: cooler_power.value
+    - id: fan
+      kind: source
+      part: slider
+      label: fan
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 0.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: fan.value
+    - id: display
+      kind: instrument
+      part: multimeter
+      label: display
+      icon: meter
+      settings:
+        mode: value
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: magnet.field
+    - id: echo
+      kind: instrument
+      part: oscilloscope
+      label: echo
+      icon: scope
+      settings:
+        timebase: 0.5
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: sample.real
+        B: sample.signal
+    - id: scope
+      kind: instrument
+      part: oscilloscope
+      label: scope
+      icon: scope
+      settings:
+        timebase: 60.0
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: magnet.current
+        B: magnet.hottest
+        C: helium.level
+        D: room.oxygen
+    view:
+      groups:
+      - id: group
+        label: cryo_set
+        path: cryo_set
+        members:
+        - target
+        - switch_heater
+        - kick
+        - cooler_power
+        - fan
+        - magnet
+        - helium
+        - room
+        - sample
+        - display
+        - echo
+        - scope

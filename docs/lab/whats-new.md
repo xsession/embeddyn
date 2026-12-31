@@ -15,6 +15,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Identify** | measure a real motor, gearbox, servo or belt, or fit it to a recording, and get its model | [Identify a real actuator](identify.md) |
 | **Antenna designer** | an antenna from its sizes or wire by wire: match, beam, tuning, and a part with a 3-D body that sends to and hears others | [Antenna designer](antenna.md) |
 | **Radar and arrays** | a rotating dish that finds and follows aircraft, a beam-forming array with a null against a jammer, a radar screen, and the pages to design them | [Radar and beam-forming arrays](radar.md) |
+| **Cryogenics** | design MRI magnets, dilution refrigerators and cryostats: heat loads, magnet, materials, how to build them; 13 simulated parts, from the cooler to the qubit | [Cryogenics](cryo.md) |
 | **Instruments that fit** | all instruments of a project at once, also on a small display | [Their size](builder.md#the-instrument-editor) |
 | **Radio networks** | emulated ESP32, ESP8266 and nRF52840 with working Wi-Fi and Bluetooth, a BLE range test, a mesh of all three, and a map of who hears whom | [Radio networks](radio.md) |
 | **LoRa and GPS** | the TTGO LoRa32 (433/470 MHz) and the NEO-6M GPS module, and a tracker made of them that you drag over the map | [LoRa and GPS](lora-gps.md) |

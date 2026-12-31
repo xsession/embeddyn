@@ -88,6 +88,7 @@ Name: "simulation"; Description: "Simulation"; Types: full everything custom
 Name: "simulation\mechanisms"; Description: "Moving mechanisms: Bodies, joints and contacts (MuJoCo)"; Types: full everything custom
 Name: "simulation\power"; Description: "Power use: Where, when and for what a machine needs power"; Types: full everything custom
 Name: "simulation\hall"; Description: "Production hall: When orders are ready, tool wear and bottlenecks"; Types: everything; Flags: dontinheritcheck
+Name: "simulation\cryo"; Description: "Cryogenics: Designs cryostats for MRI magnets, quantum computers and labs"; Types: everything; Flags: dontinheritcheck
 Name: "simulation\drone"; Description: "Drones: Fly, race and build FPV drones"; Types: everything; Flags: dontinheritcheck
 Name: "simulation\discs"; Description: "Discs and floppies: Emulated disc writer and floppy drive"; Types: everything; Flags: dontinheritcheck
 ; modules.py: end of components
@@ -157,6 +158,7 @@ begin
   if WizardIsComponentSelected('simulation\mechanisms') then Result := Result + ' mechanisms';
   if WizardIsComponentSelected('simulation\power') then Result := Result + ' power';
   if WizardIsComponentSelected('simulation\hall') then Result := Result + ' hall';
+  if WizardIsComponentSelected('simulation\cryo') then Result := Result + ' cryo';
   if WizardIsComponentSelected('simulation\drone') then Result := Result + ' drone';
   if WizardIsComponentSelected('simulation\discs') then Result := Result + ' discs';
   // modules.py: end of ticked

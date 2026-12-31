@@ -51,6 +51,7 @@ PORT_UNITS: dict[str, dict[str, str]] = {
     "EthIo": {"value": "bar"}, "EthPlc": {"value": "bar"},
 }
 
+from ..cryo.catalog import parts as _cryo_parts  # noqa: E402
 from ..drives.catalog import UNITS as _DRIVE_UNITS, parts as _drive_parts  # noqa: E402
 from ..motors import PORT_UNITS as _MOTOR_UNITS  # noqa: E402
 from ..radar.catalog import parts as _radar_parts  # noqa: E402
@@ -353,6 +354,7 @@ def part_library(made: bool = True) -> list[dict[str, Any]]:
     parts += motor_parts()
     parts += _drive_parts(_plant_part)                 # actuators, their drivers and power supplies
     parts += _radar_parts(_plant_part)                 # dishes, arrays, the radar behind them and its targets
+    parts += _cryo_parts(_plant_part)                  # coolers, helium, magnets, dilution and what they keep cold
     try:
         from .control import parts as control_parts
         parts += control_parts()                     # the Control workspace's designs: a controller and its plant

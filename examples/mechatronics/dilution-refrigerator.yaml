@@ -1,0 +1,342 @@
+name: dilution-refrigerator
+step_seconds: 0.005
+duration_seconds: 90.0
+instances:
+  cooler:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:Cryocooler
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        mass1: 20.0
+        mass2: 18.0
+      inputs:
+        heat2: dilution.four_heat
+      outputs:
+        first: cooler.first
+        second: cooler.second
+        power: cooler.power
+        lift1: cooler.lift1
+        lift2: cooler.lift2
+        running: cooler.running
+        fault: cooler.fault
+  dilution:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:DilutionUnit
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        mass: 5.0
+      inputs:
+        four: cooler.second
+        circulate: circulate.value
+        still_heat: still_heat.value
+        mix_heat: mix_heat.value
+      outputs:
+        still: dilution.still
+        plate: dilution.plate
+        mixing: dilution.mixing
+        flow: dilution.flow
+        power: dilution.power
+        four_heat: dilution.four_heat
+  line:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:QubitLine
+    options:
+      backend: python
+      max_step: 0.02
+      parameters: {}
+      inputs:
+        four: cooler.second
+        plate: dilution.plate
+        mixing: dilution.mixing
+      outputs:
+        photons: line.photons
+        noise: line.noise
+        attenuation: line.attenuation
+  qubit:
+    domain: firmware
+    model: embeddyn.mechatronics.cryo.plant:Transmon
+    options:
+      backend: python
+      max_step: 0.02
+      parameters: {}
+      inputs:
+        mixing: dilution.mixing
+        photons: line.photons
+        pulse: pulse.value
+      outputs:
+        excited: qubit.excited
+        shot: qubit.shot
+        t1: qubit.t1
+        t2: qubit.t2
+        idle: qubit.idle
+        works: qubit.works
+signals:
+  circulate.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  still_heat.value:
+    domain: environment
+    unit: mW
+    initial: 15.0
+  mix_heat.value:
+    domain: environment
+    unit: uW
+    initial: 0.0
+  pulse.value:
+    domain: environment
+    unit: ns
+    initial: 50.0
+  cooler.first:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  cooler.second:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  cooler.power:
+    domain: thermal
+    unit: kW
+    initial: 0.0
+  cooler.lift1:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  cooler.lift2:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  cooler.running:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  cooler.fault:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  dilution.still:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  dilution.plate:
+    domain: thermal
+    unit: mK
+    initial: 293000.0
+  dilution.mixing:
+    domain: thermal
+    unit: mK
+    initial: 293000.0
+  dilution.flow:
+    domain: thermal
+    unit: umol/s
+    initial: 0.0
+  dilution.power:
+    domain: thermal
+    unit: uW
+    initial: 0.0
+  dilution.four_heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  line.photons:
+    domain: thermal
+    unit: '1'
+    initial: 1017.022325003
+  line.noise:
+    domain: thermal
+    unit: mK
+    initial: 293000.007
+  line.attenuation:
+    domain: thermal
+    unit: dB
+    initial: 60.0
+  qubit.excited:
+    domain: firmware
+    unit: '1'
+    initial: 0.5
+  qubit.shot:
+    domain: firmware
+    unit: '1'
+    initial: 1.0
+  qubit.t1:
+    domain: firmware
+    unit: us
+    initial: 0.0
+  qubit.t2:
+    domain: firmware
+    unit: us
+    initial: 0.0
+  qubit.idle:
+    domain: firmware
+    unit: '1'
+    initial: 0.5
+  qubit.works:
+    domain: firmware
+    unit: '1'
+    initial: 0.0
+metadata:
+  description: 'Dilution refrigerator with a qubit. A second is ten minutes; after about 45 s of the run it is at
+    8 mK. Then set the pulse and see the qubit turn: 50 ns flips it. Take heat away from the still and the cold
+    dies; heat the mixing chamber and the qubit loses its memory.'
+  gui:
+    layout:
+      cooler:
+      - 330.0
+      - 0.0
+      dilution:
+      - 660.0
+      - 0.0
+      line:
+      - 990.0
+      - 0.0
+      qubit:
+      - 1320.0
+      - 0.0
+      circulate:
+      - 0.0
+      - 0.0
+      still_heat:
+      - 0.0
+      - 100.0
+      mix_heat:
+      - 0.0
+      - 200.0
+      pulse:
+      - 0.0
+      - 300.0
+      display:
+      - 990.0
+      - 120.0
+      scope:
+      - 1320.0
+      - 180.0
+    nodes:
+    - id: circulate
+      kind: source
+      part: slider
+      label: circulate
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: circulate.value
+    - id: still_heat
+      kind: source
+      part: slider
+      label: still_heat
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 40.0
+        value: 15.0
+        unit: mW
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: still_heat.value
+    - id: mix_heat
+      kind: source
+      part: slider
+      label: mix_heat
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1000.0
+        value: 0.0
+        unit: uW
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: mix_heat.value
+    - id: pulse
+      kind: source
+      part: slider
+      label: pulse
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 500.0
+        value: 50.0
+        unit: ns
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: pulse.value
+    - id: display
+      kind: instrument
+      part: multimeter
+      label: display
+      icon: meter
+      settings:
+        mode: value
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: dilution.mixing
+    - id: scope
+      kind: instrument
+      part: oscilloscope
+      label: scope
+      icon: scope
+      settings:
+        timebase: 60.0
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: cooler.second
+        B: dilution.mixing
+        C: qubit.excited
+        D: qubit.t2
+    view:
+      groups:
+      - id: group
+        label: cryo_set
+        path: cryo_set
+        members:
+        - circulate
+        - still_heat
+        - mix_heat
+        - pulse
+        - cooler
+        - dilution
+        - line
+        - qubit
+        - display
+        - scope

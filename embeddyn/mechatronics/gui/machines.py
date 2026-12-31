@@ -415,6 +415,7 @@ def starts() -> dict[str, list[dict[str, Any]]]:
     from .hapticpanel import panel, panel_mechanics
     from .machinetools import laser_cutter, laser_mechanics, printer, printer_mechanics, router, router_mechanics
     from ..drives.catalog import sets as actuator_sets
+    from ..cryo.catalog import sets as cryo_sets
     from ..radar.catalog import sets as radar_sets
     from .millmachines import machine as mill, mechanics as mill_mechanics
     from .gearmachines import all_of_them, crane_with_levers, excavator_with_levers
@@ -422,7 +423,7 @@ def starts() -> dict[str, list[dict[str, Any]]]:
     aerial = lambda shape, design: {"kind": "antenna", "name": "My antenna" if shape == "free" else ownantenna.SHAPES[shape]["name"], "description": ownantenna.FREE["text"] if shape == "free" else ownantenna.SHAPES[shape]["text"], "antenna": design}      # noqa: E731
     antennas = [aerial(k, ownantenna.start(k, {"patch": 2450.0, "horn": 10000.0}.get(k, 433.0))) for k in ownantenna.SHAPES]
     antennas.append(aerial("free", ownantenna.as_wires(ownantenna.start("moxon", 433.0))))
-    out = {"antenna": antennas, "mechanism": [blank, arm, *all_of_them(), humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics(), laser_mechanics(), printer_mechanics(), router_mechanics(), *(mill_mechanics(n) for n in (3, 4, 5)), panel_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), laser_cutter(), printer(), printer(True), router(), *(mill(n) for n in (3, 4, 5)), crane_with_levers(), excavator_with_levers(), panel(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit(), *radar_sets(), *actuator_sets()]}
+    out = {"antenna": antennas, "mechanism": [blank, arm, *all_of_them(), humanoid_body(), cat_body(), servo_cat_body(), ct_mechanics(), laser_mechanics(), printer_mechanics(), router_mechanics(), *(mill_mechanics(n) for n in (3, 4, 5)), panel_mechanics()], "system": [empty, humanoid(), cat(), servo_cat(), seeing_cat(), ct(), laser_cutter(), printer(), printer(True), router(), *(mill(n) for n in (3, 4, 5)), crane_with_levers(), excavator_with_levers(), panel(), firmware_arm(), joint_firmware(), joint_model(), serial_boards(), power_unit(), *radar_sets(), *cryo_sets(), *actuator_sets()]}
     for docs in out.values():
         for doc in docs:
             _metered(doc)

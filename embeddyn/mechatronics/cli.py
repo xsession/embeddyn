@@ -1542,6 +1542,40 @@ def production_hall(
     typer.echo(json.dumps({k: v for k, v in answer.items() if k not in ("trace", "moves")}, indent=1) if as_json else "\n".join(study.lines(answer)))
 
 
+@mechatronics_app.command("cryo")
+def cryogenics(
+    design: str = typer.Argument("", help="A design's file (.cryo.yaml), the name of one of the Lab's, or a ready one (none: lists them)."),
+    example: Optional[Path] = typer.Option(None, "--example", help="Write the ready design into this file, to begin from."),
+    parts: Optional[Path] = typer.Option(None, "--parts", help="Write its material list into this CSV file."),
+    steps: bool = typer.Option(False, "--steps", help="Also say how to build it, step by step."),
+    as_json: bool = typer.Option(False, "--json", help="Everything."),
+) -> None:
+    """A cryostat (MRI magnet, dilution refrigerator, 4 K, dewar): temperatures, heat loads, magnet, material list."""
+    from .cryo import build, ready, study
+    from .gui import cryo as lab
+    if not design:
+        typer.echo("\n".join([*(f"{c['id']}: {c['name']}" for c in ready.cards()), *(f"yours: {n}" for n in lab.names())]))
+        return
+    try:
+        doc = ready.design(design) if design in ready.READY else lab.read(Path(design) if Path(design).is_file() else lab.path_of(design))
+        if example:
+            if example.exists():
+                raise ValueError(f"{example} is there already")
+            example.write_text(lab.written(doc), encoding="utf-8")
+            typer.echo(f"wrote {example}")
+            return
+        found = study.study(doc)
+    except (LookupError, ValueError) as error:
+        raise typer.BadParameter(str(error)) from None
+    if parts:
+        parts.write_text(build.as_csv(found["parts"]), encoding="utf-8")
+    lines = study.report(found)
+    if steps:
+        for n, step in enumerate(found["steps"], 1):
+            lines += [f"{n}. {step['title']}", *(f"   - {t}" for t in step["do"]), f"   Go on when: {step['test']}"]
+    typer.echo(json.dumps(found, indent=1) if as_json else "\n".join(lines))
+
+
 @mechatronics_app.command("drone")
 def fpv_drone(
     track: str = typer.Argument("", help="A track to fly by the autopilot: its name, or a .json file (none: lists tracks and drones)."),

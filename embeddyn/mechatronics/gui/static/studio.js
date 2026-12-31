@@ -1428,7 +1428,7 @@ async function downloadBundledAsset(name) {
 }
 
 // -- workspace shell ------------------------------------------------------------------------------------------------
-const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'pins', 'logs', 'settings', 'hdl', 'harness', 'probe', 'loader', 'mechanical', 'states', 'uidesign', 'leds', 'control', 'bench', 'sdr', 'performance', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy', 'fan', 'computer'];
+const WORKSPACES = ['design', 'monitor', 'rf', 'firmware', 'emulation', 'catalog', 'builder', 'pins', 'logs', 'settings', 'hdl', 'harness', 'probe', 'loader', 'mechanical', 'states', 'uidesign', 'leds', 'control', 'bench', 'sdr', 'performance', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy', 'fan', 'cryo', 'computer'];
 WORKSPACES.push(...$$('#activity [data-ws^="plugin-"]').map((button) => button.dataset.ws));      // of the plugins (gui/server.py puts them into the page)
 
 let fixed = null;                    // in a workspace's own window: the workspace it shows

@@ -1163,7 +1163,95 @@ def flying(what: str, size: Place, color: str) -> Body:
     return b
 
 
+def cryocooler() -> Body:
+    """Cold head: motor on top, flange, two tubes to the first stage and two to the second."""
+    b = Body()
+    b.rod("motor", 110, 130, [0, 440, 0], "#2b5f8a", "gloss").rod("flange", 230, 18, [0, 365, 0], STEEL, "metal").rod("first", 150, 14, [0, 190, 0], COPPER, "metal").rod("second", 90, 16, [0, 20, 0], COPPER, "metal")
+    for side in (-1, 1):
+        b.rod("tube", 48, 160, [side * 38, 277, 0], STEEL, "metal").rod("tube_thin", 26, 156, [side * 24, 106, 0], STEEL, "metal").rod("hose", 22, 120, [side * 34, 470, 90], DARK, "rubber", axis="z")
+    return b
+
+
+def coldplate() -> Body:
+    b = Body()
+    b.rod("plate", 200, 12, [0, 40, 0], GOLD, "metal").box("sample", [40, 26, 40], [0, 59, 0], COPPER, "metal").box("strap", [24, 40, 4], [0, 20, 60], COPPER, "metal")
+    for k in range(8):
+        b.part("bolt", "screw", [10, 10, 5], [84 * math.cos(math.tau * k / 8), 47, 84 * math.sin(math.tau * k / 8)], STEEL, "metal", turn=[-90, 0, 0])
+    return b
+
+
+def dilution_fridge() -> Body:
+    """The five gold plates, each smaller, with their posts and lines."""
+    b = Body()
+    for k, (across, high) in enumerate(((440, 900), (390, 720), (340, 540), (290, 400), (250, 250))):
+        b.rod("plate", across, 14, [0, high, 0], GOLD, "metal")
+        if k < 4:
+            low = (720, 540, 400, 250)[k]
+            for q in range(3):
+                b.rod("post", 12, high - low, [across * 0.34 * math.cos(math.tau * q / 3), (high + low) / 2, across * 0.34 * math.sin(math.tau * q / 3)], WHITE, "gloss")
+            for q in range(6):
+                b.rod("line", 4, high - low, [-60 + 24 * q, (high + low) / 2, across * 0.2], STEEL, "metal")
+    return b.rod("chamber", 90, 70, [0, 292, 0], "#c3c9cf", "metal").rod("can", 90, 170, [0, 158, 0], COPPER, "metal")
+
+
+def dewar() -> Body:
+    b = Body()
+    b.rod("vessel", 460, 640, [0, 340, 0], STEEL, "metal").rod("shoulder", 460, 110, [0, 715, 0], STEEL, "metal", shape="cone", top=200).rod("neck", 110, 120, [0, 825, 0], STEEL, "metal").rod("cap", 140, 24, [0, 895, 0], "#2b5f8a", "gloss")
+    return b.rod("valve", 26, 90, [80, 850, 0], GOLD, "metal", axis="x").rod("foot", 420, 20, [0, 10, 0], DARK, "rubber")
+
+
+def vacuum_pump() -> Body:
+    b = Body()
+    b.rod("chamber", 300, 300, [0, 330, 0], STEEL, "metal").rod("lid", 340, 18, [0, 489, 0], STEEL, "metal").rod("turbo", 140, 150, [0, 100, 0], ALU, "metal").rod("neck", 160, 14, [0, 178, 0], STEEL, "metal")
+    return b.box("drive", [90, 60, 60], [0, 60, 90], DARK, "gloss").rod("gauge", 34, 110, [190, 360, 0], "#e4e8eb", "gloss", axis="x")
+
+
+def cold_strap() -> Body:
+    """Two copper blocks with braids between them."""
+    b = Body()
+    for side in (-1, 1):
+        b.box("block", [26, 14, 40], [side * 50, 8, 0], COPPER, "metal").rod("bolt", 7, 5, [side * 50, 17.4, 0], STEEL, "metal")
+    for k in range(5):
+        b.rod("braid", 5, 74, [0, 8, -14 + 7 * k], "#c98a55", "metal", axis="x")
+    return b
+
+
+def cryo_sensor() -> Body:
+    """A diode in its little gold can on a copper bobbin, with four wires."""
+    b = Body()
+    b.rod("bobbin", 14, 5, [0, 2.5, 0], COPPER, "metal").rod("can", 8, 4, [0, 7.1, 0], GOLD, "metal").rod("screw", 3, 1.4, [0, 9.7, 0], STEEL, "metal")
+    return b.wires("rkgw", [0, 3, -7], 2.2, 24, 1)
+
+
+def oxygen_monitor() -> Body:
+    """The warning box at the door of a room with helium in it."""
+    b = Body()
+    b.box("housing", [120, 160, 40], [0, 90, 0], "#e4e8eb", "gloss").box("display", [84, 40, 2], [0, 130, 20.6], BLACK, "gloss").box("bar", [60, 12, 1], [0, 130, 22], "#4fe08a", "glow")
+    return b.rod("sensor", 30, 14, [-28, 70, 26.6], DARK, "metal", axis="z").rod("horn", 30, 10, [28, 70, 24.6], "#d0312d", "gloss", axis="z").rod("lamp", 26, 26, [0, 183, 0], "#e67e22", "glass")
+
+
+def phantom() -> Body:
+    """The bottle of water that stands in for a patient, in its coil."""
+    b = Body()
+    b.rod("bottle", 160, 300, [0, 130, 0], "#8fc7e8", "glass", axis="z").rod("cap", 60, 24, [0, 130, 162.5], WHITE, "gloss", axis="z")
+    for z in (-110, 110):
+        b.rod("coil_ring", 230, 22, [0, 130, z], WHITE, "gloss", axis="z", shape="tube", wall=16)
+    for k in range(8):
+        a = math.tau * (k + 0.5) / 8
+        b.rod("rung", 9, 196, [107 * math.cos(a), 130 + 107 * math.sin(a), 0], COPPER, "metal", axis="z")
+    return b.box("cradle", [120, 14, 260], [0, 7, 0], DARK, "gloss")
+
+
+def mri_magnet() -> Body:
+    """The scanner: a ring of covers with the table in its bore and the cold head on top."""
+    b = Body()
+    b.rod("cover", 1880, 1500, [0, 980, 0], "#eef1f3", "gloss", axis="z", shape="tube", wall=490).rod("rim", 1000, 1520, [0, 980, 0], "#8fb7d3", "gloss", axis="z", shape="tube", wall=40)
+    return b.box("foot", [1300, 160, 1200], [0, 80, 0], "#c3c9cf", "gloss").box("table", [440, 60, 1900], [0, 790, 900], WHITE, "gloss").rod("cold_head", 170, 260, [0, 1990, -300], "#2b5f8a", "gloss")
+
+
 LOOKS: dict[str, Callable[[], Body]] = {
+    "cryocooler": cryocooler, "coldplate": coldplate, "dilution": dilution_fridge, "dewar": dewar, "vacuum": vacuum_pump, "mrimagnet": mri_magnet,
+    "strap": cold_strap, "cryosensor": cryo_sensor, "oxygen": oxygen_monitor, "phantom": phantom,
     **{f"antenna_{k}": (lambda k=k: _antenna(k)) for k in ("dipole", "ground_plane", "yagi", "helix", "patch")},
     "dish": dish, "radar_dish_round": lambda: dish(True), "array": array_panel, "aircraft": lambda: flying("aircraft", [420, 110, 460], "#eef1f3"), "ship": lambda: flying("ship", [90, 110, 420], "#2b3a55"), "ppi": lambda: panel_screen("radar", 150, 140),
     "pack_bga": lambda: package(17, 17, 1.6, balls=12), "pack_qfp": lambda: package(10, 10, 1.4, sides=4, legs=12), "pack_soic": lambda: package(5, 4, 1.5, legs=4), "pack_tsop": lambda: package(12, 18.4, 1, legs=16),

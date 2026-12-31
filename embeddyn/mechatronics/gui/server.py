@@ -47,7 +47,7 @@ def _examples() -> list[dict[str, Any]]:
     """The projects that come with embeddyn: single files, then the complete ones, each in a folder with its firmware, jobs and CAD."""
     result = []
     complete = [p for p in (*EXAMPLES.glob("projects/*/*.yaml"), *EXAMPLES.glob("laptop-cooling/laptop-cooling.yaml"))
-                if not p.name.endswith(".hall.yaml")]
+                if not p.name.endswith((".hall.yaml", ".cryo.yaml"))]
     for path in (*sorted(EXAMPLES.glob("*.yaml")), *sorted(complete, key=lambda p: p.name)):
         try:
             raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -2353,6 +2353,10 @@ def make_handler(state: LabState):
         def _post_hall(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import hall                              # a production hall: run time and tool wear (mechatronics/hall/)
             return hall.do(body)
+
+        def _post_cryo(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import cryo                              # cryostats: temperatures, magnets, material lists (mechatronics/cryo/)
+            return cryo.do(body)
 
         def _post_fan(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import fan                               # quieter blowers: shapes, runs and search (mechatronics/fans/)

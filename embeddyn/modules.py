@@ -98,6 +98,7 @@ MODULES: tuple[Module, ...] = (
     Module("mechanisms", "Moving mechanisms", "Bodies, joints and contacts (MuJoCo)", "Simulation", extras=("mujoco",), recommended=True, mb=20),
     Module("power", "Power use", "Where, when and for what a machine needs power", "Simulation", ("power",), recommended=True),
     Module("hall", "Production hall", "When orders are ready, tool wear and bottlenecks", "Simulation", ("hall",)),
+    Module("cryo", "Cryogenics", "Designs cryostats for MRI magnets, quantum computers and labs", "Simulation", ("cryo",)),
     Module("drone", "Drones", "Fly, race and build FPV drones", "Simulation", ("drone",)),
     Module("discs", "Discs and floppies", "Emulated disc writer and floppy drive", "Simulation", ("disc", "floppy")),
     Module("fmi", "Exchange models (FMI)", "Models from and for other simulators", "Connections", extras=("fmi",), mb=40, bundled=False),
@@ -113,7 +114,7 @@ PRESETS: dict[str, tuple[str, tuple[str, ...]]] = {
     "firmware": ("Firmware", ("emulation", "compiler", "pins", "states", "control", "debug", "power", "hardware")),
     "fpga": ("FPGA", ("fpga", "fpga-build", "fpga-loader", "emulation")),
     "electronics": ("Electronics", ("pins", "harness", "analog", "rf", "bench", "power")),
-    "mechanics": ("Machines and robots", ("emulation", "mechanisms", "mechanical", "control", "harness", "power", "fan", "hall", "hardware")),
+    "mechanics": ("Machines and robots", ("emulation", "mechanisms", "mechanical", "control", "harness", "power", "fan", "cryo", "hall", "hardware")),
     "all": ("Everything", tuple(m.id for m in MODULES)),
 }
 

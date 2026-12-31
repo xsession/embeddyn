@@ -47,6 +47,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | draw the wiring harness between the boards | [Harness](harness.md) | |
 | design the enclosure and the mechanism, check air flow and heat | [Mechanical](mechanical.md) | |
 | make a blower quieter by the shape of its blades and chamber | [Fan](fan.md) | |
+| design a cryostat for an MRI magnet, a quantum computer or a lab, and learn how to build it | [Cryo](cryo.md) | |
 | draw the state machine of the firmware and watch it run | [States](states.md) | |
 | design the operator's screens | [UI](uidesign.md) | |
 | design a controller and get its code | [Control](control.md) | |
@@ -67,7 +68,7 @@ The bar orders the tabs by the kind of work, with a small caption above each gro
 | **FW** | [Pins](pins.md), [States](states.md), [UI](uidesign.md), [LEDs](leds.md), [Control](control.md), [Firmware RE](firmware.md) |
 | **RUN** | [Emulation](emulation.md), [Monitor](monitor.md), [Performance](performance.md), [Power](power.md), [Hardware](hardware.md), [Hall](hall.md), [Drone](drone.md), [Disc](disc.md), [Floppy](floppy.md), [Debug probe](probe.md), [Logs](logs.md) |
 | **FPGA** | [HDL](hdl.md), [FPGA loader](loader.md) |
-| **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [RF / EMC](rf.md) |
+| **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [Cryo](cryo.md), [RF / EMC](rf.md) |
 | **TEST** | [Bench](bench.md), [SDR](sdr.md), [Computer](computer.md) |
 
 [Settings](settings.md) stands at the foot of the bar, and the [AI assistant](assistant.md) opens beside any tab.

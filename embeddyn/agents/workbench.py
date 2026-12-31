@@ -1057,6 +1057,29 @@ class Workbench:
         path = Path(name) if name.endswith((".yaml", ".yml")) else halls.path_of(name)
         return {"estimate": study.lines(study.study(halls.read(path), path.parent))}
 
+    @tool("Cryostats: MRI magnets, dilution refrigerators for quantum computers, 4 K cryostats, dewars. Nothing given: the ready and the saved ones. `name`: its temperatures, heat loads, magnet, cool-down, "
+          "checks; `design` (a document as `name` with `document` shows it) works out one that is given. `steps`: how to build it. `parts`: its material list. `save` keeps a given design under this name.",
+          {"name": _s("a ready design such as mri, dilution or dry, a saved one, or a .cryo.yaml file"), "design": {"type": "object"}, "document": {"type": "boolean"}, "steps": {"type": "boolean"}, "parts": {"type": "boolean"}, "save": _s("a name to save `design` under")})
+    def cryo(self, name: str = "", design: dict[str, Any] | None = None, document: bool = False, steps: bool = False, parts: bool = False, save: str = "") -> dict[str, Any]:
+        from pathlib import Path
+
+        from ..mechatronics.cryo import ready, study
+        from ..mechatronics.gui import cryo as lab
+        if not name and not design:
+            return {"ready": ready.cards(), "saved": lab.names(), "folder": str(lab.folder())}
+        doc = design or (ready.design(name) if name in ready.READY else lab.read(Path(name) if name.endswith((".yaml", ".yml")) else lab.path_of(name)))
+        if document:
+            return {"design": doc}
+        found = study.study(doc)
+        out: dict[str, Any] = {"report": study.report(found)}
+        if steps:
+            out["steps"] = found["steps"]
+        if parts:
+            out["parts"] = [{k: p[k] for k in ("what", "material", "size", "amount", "unit", "price")} for p in found["parts"]]
+        if save:
+            out["saved"] = lab.do({"do": "save", "name": save, "design": doc})
+        return out
+
     @tool("FPV drones and their tracks. Nothing given: the lists. `build` (a drone's document, or its name): weight, thrust, speed, flight time. `track` (its document, or its name): the autopilot flies it "
           "and says its time or where it failed. The lists show what a document looks like; `save` keeps a document that was given.",
           {"build": {"type": ["object", "string"]}, "track": {"type": ["object", "string"]}, "save": {"type": "boolean"}})

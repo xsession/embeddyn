@@ -99,6 +99,7 @@
   <button data-ws="harness" title="Harness: wiring harness editor (RouteCore)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="5" height="14"/><rect x="17" y="8" width="5" height="8"/><path d="M7 8h4c2 0 2 2 4 2h2M7 12h10M7 16h4c2 0 2-2 4-2h2"/></svg></button>
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
   <button data-ws="fan" title="Fan: shape the blades and the chamber of a blower, simulate its noise, and let a search find a quieter one"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C10 7 11 3.5 14.5 3.5c2.500 0 3 3-2.500 6.700M13.600 12.900c3.800-.1 6.300 2.500 4.500 5.500-1.300 2.200-4.100 1.100-4.500-5.500M10.400 12.900c-1.700 3.300-5.300 4.200-7 1.200-1.200-2.200 1.100-4.100 7-1.200"/></svg></button>
+  <button data-ws="cryo" title="Cryo: design a cryostat for an MRI magnet, a quantum computer or a lab bench. Heat loads, magnet, material list and how to build it"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500M4.300 11l3.400-.9-.9-3.400M19.700 13l-3.400.9.9 3.400M19.700 11l-3.400-.9.900-3.400M4.300 13l3.400.9-.9 3.400"/></svg></button>
   <button data-ws="states" title="States: state machines as a drawing and a linear statechart; checks, simulation, code, live from a run or a board (CHSM)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="8" height="6" rx="1.6"/><rect x="13" y="14.5" width="8" height="6" rx="1.6"/><path d="M7 9.5v8h6M11 6.5h6v8"/><path d="m11.2 15.7 1.8 1.8-1.8 1.8M15.2 12.7l1.8 1.8 1.8-1.8"/></svg></button>
   <button data-ws="uidesign" title="UI: visual designer for operator panels and display screens (Universal UI Designer)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 8h18M7 12h6M7 15h3M16 11v5"/><path d="M9 21h6"/></svg></button>
   <button data-ws="leds" title="LEDs: effects, palettes, segments, presets and playlists on addressable LED chains (WS2812, SK6812, APA102), live on the project's chains"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17c3-1 4-6 7-6s4 5 6 5 4-4 7-5"/><circle cx="5" cy="7" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="7" r="1.6"/><path d="M5 3v1M12 1.5v1M19 3v1"/></svg></button>
@@ -1119,6 +1120,25 @@
     <aside id="fd-form" class="hl-form" aria-label="The floppy and the drive"></aside>
   </div>
 </div>
+<div class="workspace" id="ws-cryo" aria-label="Cryo">
+  <div class="ws-toolbar">
+    <b>Cryo</b>
+    <select id="cr-pick" aria-label="Design" title="Ready designs, and yours"></select>
+    <button id="cr-save">Save</button><button id="cr-saveas">Save as…</button>
+    <button id="cr-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button id="cr-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+    <button id="cr-csv" title="The material list as a CSV file">Material list as CSV</button>
+    <span id="cr-dirty" class="hl-note"></span><span id="cr-said" class="hl-note" role="status"></span>
+  </div>
+  <div id="cr-empty" class="cr-empty"><h2>What should be cold?</h2><p>Begin with one of these and change it. The Lab works out the temperatures, the magnet and the noise on the signal lines, and says what to buy and how to build it.</p><div id="cr-cards" class="cr-cards"></div></div>
+  <div id="cr-body" class="hl-body" hidden>
+    <nav id="cr-tree" class="hl-tree" aria-label="What the cryostat has"></nav>
+    <div class="hl-main">
+      <svg id="cr-cut" class="hl-floor" role="group" aria-label="A cut through the cryostat. Click a stage to change it"></svg>
+      <div id="cr-tabs" class="hl-tabs cr-tabs" role="tablist"></div><div id="cr-answer" class="hl-answer"></div>
+    </div>
+    <aside id="cr-form" class="hl-form" aria-label="What is chosen"></aside>
+  </div>
+</div>
 <div class="workspace" id="ws-fan" aria-label="Fan">
   <div class="ws-toolbar">
     <b>Fan</b>
@@ -1538,6 +1558,7 @@
 <script type="module" src="/realparts.js"></script>
 <script type="module" src="/hall.js"></script>
 <script type="module" src="/fan.js"></script>
+<script type="module" src="/cryo.js"></script>
 <script type="module" src="/discs.js"></script>
 <script type="module" src="/floppies.js"></script>
 <script type="module" src="/drone.js"></script>

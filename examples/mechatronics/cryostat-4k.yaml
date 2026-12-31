@@ -1,0 +1,378 @@
+name: cryostat-4k
+step_seconds: 0.005
+duration_seconds: 60.0
+instances:
+  vacuum:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:VacuumChamber
+    options:
+      backend: python
+      max_step: 0.02
+      parameters: {}
+      inputs:
+        pump: pump.value
+        leak: leak.value
+        coldest: cooler.second
+      outputs:
+        pressure: vacuum.pressure
+        turbo: vacuum.turbo
+        gauge: vacuum.gauge
+        ready: vacuum.ready
+  cooler:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:Cryocooler
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        mass1: 6.0
+        mass2: 4.0
+        area1: 0.6
+        area2: 0.3
+      inputs:
+        'on': cooler_on.value
+        water: water.value
+        pressure: vacuum.pressure
+        heat2: sample.heat
+      outputs:
+        first: cooler.first
+        second: cooler.second
+        power: cooler.power
+        lift1: cooler.lift1
+        lift2: cooler.lift2
+        running: cooler.running
+        fault: cooler.fault
+  sample:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:ColdPlate
+    options:
+      backend: python
+      max_step: 0.02
+      parameters:
+        mass: 0.5
+      inputs:
+        cold: cooler.second
+        heater: control.heater
+      outputs:
+        temperature: sample.temperature
+        heat: sample.heat
+  thermometer:
+    domain: thermal
+    model: embeddyn.mechatronics.cryo.plant:CryoSensor
+    options:
+      backend: python
+      max_step: 0.02
+      parameters: {}
+      inputs:
+        temperature: sample.temperature
+      outputs:
+        signal: thermometer.signal
+        volts: thermometer.volts
+        reading: thermometer.reading
+        own_heat: thermometer.own_heat
+  control:
+    domain: firmware
+    model: embeddyn.mechatronics.cryo.plant:TemperatureController
+    options:
+      backend: python
+      max_step: 0.02
+      parameters: {}
+      inputs:
+        measured: thermometer.reading
+        target: target.value
+      outputs:
+        heater: control.heater
+        percent: control.percent
+        setpoint: control.setpoint
+        error: control.error
+signals:
+  pump.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  cooler_on.value:
+    domain: environment
+    unit: ''
+    initial: 1.0
+  target.value:
+    domain: environment
+    unit: K
+    initial: 10.0
+  leak.value:
+    domain: environment
+    unit: mbar*l/s
+    initial: 0.0
+  water.value:
+    domain: environment
+    unit: degC
+    initial: 20.0
+  vacuum.pressure:
+    domain: thermal
+    unit: mbar
+    initial: 1013.0
+  vacuum.turbo:
+    domain: thermal
+    unit: '%'
+    initial: 0.0
+  vacuum.gauge:
+    domain: thermal
+    unit: V
+    initial: 8.005609445
+  vacuum.ready:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  cooler.first:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  cooler.second:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  cooler.power:
+    domain: thermal
+    unit: kW
+    initial: 0.0
+  cooler.lift1:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  cooler.lift2:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  cooler.running:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  cooler.fault:
+    domain: thermal
+    unit: '1'
+    initial: 0.0
+  sample.temperature:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  sample.heat:
+    domain: thermal
+    unit: W
+    initial: 0.0
+  thermometer.signal:
+    domain: thermal
+    unit: '1'
+    initial: 0.53594
+  thermometer.volts:
+    domain: thermal
+    unit: V
+    initial: 0.53594
+  thermometer.reading:
+    domain: thermal
+    unit: K
+    initial: 293.0
+  thermometer.own_heat:
+    domain: thermal
+    unit: W
+    initial: 5.359e-06
+  control.heater:
+    domain: firmware
+    unit: W
+    initial: 0.0
+  control.percent:
+    domain: firmware
+    unit: '%'
+    initial: 0.0
+  control.setpoint:
+    domain: firmware
+    unit: K
+    initial: 0.0
+  control.error:
+    domain: firmware
+    unit: K
+    initial: 0.0
+metadata:
+  description: 4 K cryostat with temperature control. A second is ten minutes. The pumps and the cooler start together;
+    after about 15 s it is cold. The controller holds the sample at the temperature you set. Open the leak and see
+    how gas carries heat; let the cooling water get warm and the compressor stops.
+  gui:
+    layout:
+      vacuum:
+      - 330.0
+      - 0.0
+      cooler:
+      - 660.0
+      - 0.0
+      sample:
+      - 660.0
+      - 200.0
+      thermometer:
+      - 660.0
+      - 320.0
+      control:
+      - 660.0
+      - 460.0
+      pump:
+      - 0.0
+      - 0.0
+      cooler_on:
+      - 0.0
+      - 100.0
+      target:
+      - 0.0
+      - 200.0
+      leak:
+      - 0.0
+      - 300.0
+      water:
+      - 0.0
+      - 400.0
+      display:
+      - 660.0
+      - 600.0
+      scope:
+      - 660.0
+      - 700.0
+    nodes:
+    - id: pump
+      kind: source
+      part: slider
+      label: pump
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: pump.value
+    - id: cooler_on
+      kind: source
+      part: slider
+      label: cooler_on
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 1.0
+        value: 1.0
+        unit: ''
+        step: 1.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: cooler_on.value
+    - id: target
+      kind: source
+      part: slider
+      label: target
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 100.0
+        value: 10.0
+        unit: K
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: target.value
+    - id: leak
+      kind: source
+      part: slider
+      label: leak
+      icon: slider
+      settings:
+        minimum: 0.0
+        maximum: 0.1
+        value: 0.0
+        unit: mbar*l/s
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: leak.value
+    - id: water
+      kind: source
+      part: slider
+      label: water
+      icon: slider
+      settings:
+        minimum: 10.0
+        maximum: 45.0
+        value: 20.0
+        unit: degC
+        step: 0.0
+      ports:
+      - name: value
+        direction: out
+        unit: ''
+      channels:
+        value: water.value
+    - id: display
+      kind: instrument
+      part: multimeter
+      label: display
+      icon: meter
+      settings:
+        mode: value
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      channels:
+        A: thermometer.reading
+    - id: scope
+      kind: instrument
+      part: oscilloscope
+      label: scope
+      icon: scope
+      settings:
+        timebase: 60.0
+        mode: roll
+        layout: stack
+      ports:
+      - name: A
+        direction: in
+        unit: ''
+      - name: B
+        direction: in
+        unit: ''
+      - name: C
+        direction: in
+        unit: ''
+      - name: D
+        direction: in
+        unit: ''
+      channels:
+        A: cooler.first
+        B: cooler.second
+        C: sample.temperature
+        D: control.heater
+    view:
+      groups:
+      - id: group
+        label: cryo_set
+        path: cryo_set
+        members:
+        - pump
+        - cooler_on
+        - target
+        - leak
+        - water
+        - vacuum
+        - cooler
+        - sample
+        - thermometer
+        - control
+        - display
+        - scope
