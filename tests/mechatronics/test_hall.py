@@ -211,3 +211,121 @@ def test_the_command_line(tmp_path, monkeypatch):
     out = run(mechatronics_app, ["hall", str(file)])
     assert out.exit_code == 0 and "ready after" in out.output
     assert run(mechatronics_app, ["hall", "nothing"]).exit_code != 0
+
+
+# -- people --------------------------------------------------------------------------------------------------------------------------------------------
+def crew(**more):
+    """One machine that one person serves and stays at, day shift Monday to Friday 6:00 to 14:00."""
+    group = {"name": "p", **more.pop("group", {})}
+    return hall(shifts={"day": {"from": "6:00", "to": "14:00", **more.pop("shift", {})}}, people=[group], **{"machines": [{"name": "m", "people": "p", "attended": True}], **more})
+
+
+def test_breaks_stop_work_by_hand_but_not_a_machine():
+    rest = {"breaks": [{"at": "9:00", "minutes": 30}]}
+    long = {"programs": [{"name": "p", "seconds": 4 * 3600}], "products": [{"name": "a", "pieces": 1, "route": [{"machine": "m", "program": "p"}]}]}
+    out, h = go(crew(shift=rest, **long), trace=True)
+    assert out["end"] == pytest.approx(10.5 * 3600, abs=0.01) and out["spent"]["m"]["break"] == pytest.approx(1800, abs=0.01)
+    assert [(t[3], round(t[1] / 3600, 2)) for t in h.trace] == [("closed", 0), ("works", 6), ("break", 9), ("works", 9.5)]
+    alone, _ = go(crew(shift=rest, **long, machines=[{"name": "m", "people": "p", "load": 60}]))
+    assert alone["end"] == pytest.approx(10 * 3600 + 60)
+    covered, _ = go(crew(shift=rest, group={"cover": 1}, **long))
+    assert covered["end"] == pytest.approx(10 * 3600)
+
+
+def test_the_next_shift_goes_on_with_work_by_hand():
+    out, _ = go(crew(group={"walk": 1.0}, programs=[{"name": "p", "seconds": 10 * 3600}], products=[{"name": "a", "pieces": 1, "route": [{"machine": "m", "program": "p"}]}]))
+    # 8 h on Monday, and the last 2 on Tuesday. The machine is where the door is
+    assert out["end"] == pytest.approx(DAY + 8 * 3600, abs=0.01)
+    free, _ = go({**crew(group={"walk": 1.0}, programs=[{"name": "p", "seconds": 10 * 3600}], products=[{"name": "a", "pieces": 1, "route": [{"machine": "m", "program": "p"}]}]), "holidays": [1, 2]})
+    assert free["end"] == pytest.approx(3 * DAY + 8 * 3600, abs=0.01)
+
+
+def test_people_walk_from_machine_to_machine():
+    doc = crew(group={"walk": 0.5}, machines=[{"name": "m", "people": "p", "at": [10, 0], "load": 100}, {"name": "n", "people": "p", "at": [10, 20], "load": 100}], products=[{"name": "a", "pieces": 1, "route": [{"machine": "m", "seconds": 1000}, {"machine": "n", "seconds": 1000}]}])
+    out, _ = go(doc)
+    # 10 m from the door, and 20 m to the second machine
+    assert out["end"] == pytest.approx(6 * 3600 + 20 + 100 + 1000 + 40 + 100 + 1000) and out["human"]["p"]["walked"] == pytest.approx(30)
+    assert (out["spent"]["m"]["walk"], out["spent"]["n"]["walk"]) == pytest.approx((20, 40))
+
+
+def test_two_people_and_a_crane_come_together():
+    doc = crew(group={"count": 2}, cranes={"count": 1, "speed": 0.5, "handling": 60}, machines=[{"name": "m", "count": 2, "people": "p", "at": [10, 0], "size": [3, 3], "gap": 7, "hands": 2, "crane": True, "load": 300}],
+               products=[{"name": "a", "pieces": 2, "lot": 1, "route": [{"machine": "m", "seconds": 3600}]}])
+    out, _ = go(doc)
+    # the second machine has nobody until both are free again; then the crane comes 10 m
+    assert out["end"] == pytest.approx(6 * 3600 + (20 + 60 + 300) + (20 + 60 + 300) + 3600) and out["cranes"] == pytest.approx(760)
+    with pytest.raises(plans.PlanError, match="at once"):
+        plans.written_out({**doc, "people": [{"name": "p", "count": 1}]})
+    with pytest.raises(plans.PlanError, match="has none"):
+        plans.written_out({**doc, "cranes": {}})
+
+
+def test_a_second_table_is_loaded_while_the_machine_works():
+    doc = hall(people=[{"name": "p"}], machines=[{"name": "m", "people": "p", "load": 300, "swap": 20}], programs=[{"name": "p", "seconds": 1000}])
+    out, _ = go(doc)
+    assert out["end"] == pytest.approx(300 + 10 * (20 + 1000)) and out["people"]["p"] == pytest.approx(10 * 300)
+    slow, _ = go({**doc, "programs": [{"name": "p", "seconds": 100}]})             # now the hands are slower than the machine
+    # after each swap the next load takes 300 s, and the machine waits for it: 300 + 9 x (20 + 300) + 20 + 100
+    assert slow["end"] == pytest.approx(300 + 9 * 320 + 120)
+
+
+def test_tired_new_and_ill_people_take_longer():
+    long = {"machines": [{"name": "m", "people": "p", "by_hand": True}], "programs": [{"name": "p", "seconds": 60}], "products": [{"name": "a", "pieces": 200, "route": [{"machine": "m", "program": "p"}]}]}
+    usual, _ = go(crew(**long))
+    tired, _ = go(crew(group={"tires": 0.2}, **long))
+    # 20 % slower after 8 h: over the first 200 min about 200/480 x 20 % / 2
+    assert (tired["end"] - 6 * 3600) / (usual["end"] - 6 * 3600) == pytest.approx(1 + 0.2 * 200 / 480 / 2, abs=0.005)
+    setups = {"machines": [{"name": "m", "people": "p", "setup": 600}], "products": [{"name": n, "pieces": 1, "lot": 1, "route": [{"machine": "m", "seconds": 1, "program": q}]} for n, q in (("a", "p"), ("b", "q"), ("c", "p"), ("d", "q"))], "programs": [{"name": "p", "seconds": 1}, {"name": "q", "seconds": 1}]}
+    new, _ = go(crew(group={"learns": 0.8}, **setups))
+    assert new["spent"]["m"]["setup"] == pytest.approx(600 * (2 * 1.8 + 2 * 1.4))   # each job for the first and for the second time
+    ill, h = go(crew(group={"absent": 0.3, "count": 20}, days=400, programs=[{"name": "p", "seconds": 7 * 3600}], products=[{"name": "a", "pieces": 200, "route": [{"machine": "m", "program": "p"}]}]))
+    assert ill["human"]["p"]["absent"] / ill["human"]["p"]["turns"] == pytest.approx(0.3, abs=0.02)
+
+
+def test_mistakes_cost_a_set_up_or_a_load_and_what_is_lost_is_made_again():
+    doc = crew(group={"errors": 0.2, "slips": 0.1}, shift={"days": list(plans.DAYS), "from": "0:00", "to": "8:00"}, machines=[{"name": "m", "people": "p", "setup": 10, "load": 1}], programs=[{"name": "p", "seconds": 1}],
+               products=[{"name": n, "pieces": 2000, "lot": 1, "again": True, "route": [{"machine": "m", "program": "p", "setup": 10}]} for n in ("a", "b")], rule="first")
+    doc["products"][1]["route"][0] = {"machine": "m", "seconds": 1}
+    out, _ = go(doc)
+    told = out["human"]["p"]
+    assert out["finished"] and out["products"]["a"]["good"] == out["products"]["b"]["good"] == 2000 and out["scrap"] == told["slips"]
+    loads = 4000 + told["slips"]
+    assert 0.09 < told["slips"] / loads < 0.14                                       # 10 % in the morning, 13 % at night
+    without, _ = go({**doc, "products": [{**p, "again": False} for p in doc["products"]]})
+    assert without["finished"] and without["products"]["a"]["good"] < 2000
+
+
+def test_a_repair_waits_for_who_repairs():
+    doc = hall(shifts={**ROUND, "day": {"days": ["mon", "tue", "wed", "thu", "fri"], "from": "6:00", "to": "14:00"}}, people=[{"name": "fix", "shifts": ["day"]}], programs=[{"name": "p", "seconds": 3600}],
+               machines=[{"name": "m", "fails_every_h": 30, "repair_h": 1, "repaired_by": "fix"}], products=[{"name": "a", "pieces": 3000, "route": [{"machine": "m", "program": "p"}]}])
+    out, _ = go(doc)
+    quick, _ = go({**doc, "machines": [{**doc["machines"][0], "repaired_by": ""}]})
+    # a failure at any hour waits 16 h or less for the morning, and at the weekend longer: 17 h in the mean
+    assert out["failed"]["m"] == quick["failed"]["m"] and (out["spent"]["m"]["broken"] - quick["spent"]["m"]["broken"]) / 3600 / out["failed"]["m"] == pytest.approx(sum(w * w / 2 for w in (16, 16, 16, 16, 64)) / 168, rel=0.3)
+
+
+def test_people_like_clockwork_change_nothing_and_what_is_wrong_is_said():
+    doc = {**ready.shop(), "days": 60}
+    for p in doc["programs"]:
+        if p.pop("ready", None):
+            p.pop("material"), p.pop("coolant")
+            p.update(seconds=170, tools={"flat 6": 60})
+    counted, _ = go(doc)
+    # single persons who come at once, all alike: only the one who overruns a shift is counted otherwise
+    single, _ = go({**doc, "people": [{**g, "walk": 10, "at": [0, 0]} for g in doc["people"]]})
+    assert not counted["human"] and set(single["human"]) == {"machinists", "assemblers"} and single["end"] == pytest.approx(counted["end"], rel=0.05)
+    for change, says in (({"shifts": {"d": {"breaks": [{"at": "23:00"}]}}}, "not within"), ({"shifts": {"d": {"breaks": [{"at": "9:00", "minutes": 60}, {"at": "9:30"}]}}}, "same time"), ({"holidays": ["May"]}, "whole days"),
+                         ({"people": [{"name": "p", "absent": 2}]}, "absent"), ({"machines": [{"name": "m", "by_hand": True}]}, "by whom"), ({"machines": [{"name": "m", "repaired_by": "x"}]}, "repair")):
+        with pytest.raises(plans.PlanError, match=says):
+            plans.written_out(hall(**change))
+
+
+def test_the_heavy_hall_with_its_people():
+    doc = {**ready.heavy(), "repeats": 4}
+    out = study.study(doc, Path("."), compare=False)
+    runs = out["runs"]
+    assert runs["finished"] == 1 and all(p["good"] == p["pieces"] for p in runs["products"])
+    assert all(sum(m["states"].values()) == pytest.approx(1) for m in runs["machines"]) and 0 < runs["cranes"] < 1
+    assert all(p["human"]["km"] > 0 and 0 < p["busy"] < 1 for p in runs["people"])
+    assert study.study(doc, Path("."), compare=False)["runs"] == runs
+    assert any(line.startswith("people") for line in study.lines(out))

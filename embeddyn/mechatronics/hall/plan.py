@@ -1,7 +1,10 @@
 """The hall as a document, checked and with every default written out. Times of a plan are in seconds unless the name says otherwise.
 
 A plan has ``shifts``, ``people``, ``machines`` (each row a kind, ``count`` of them side by side), ``programs``, ``tools``, ``products`` (orders with their
-way through the machines) and ``carts``. Time 0 is a Monday, 0:00."""
+way through the machines), ``carts`` and ``cranes``. Time 0 is a Monday, 0:00.
+
+What makes people more than a number (breaks, ways, tiredness, mistakes, ...) is 0 unless the plan says it: then they are at the machine at once, and
+work like clockwork."""
 from __future__ import annotations
 
 import copy
@@ -16,10 +19,14 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 KINDS = {"mill": "Mill", "lathe": "Lathe", "printer": "3-D printer", "laser": "Laser cutter", "saw": "Saw", "press": "Press", "robot": "Robot cell", "oven": "Oven", "wash": "Washing", "inspect": "Inspection", "assembly": "Assembly", "store": "Store", "other": "Other"}
 RULES = {"first": "first come, first served", "due": "the earliest due date first", "short": "the shortest work first", "same": "what needs no change-over first"}
 MACHINE = {"title": "", "kind": "other", "count": 1, "at": [0.0, 0.0], "size": [3.0, 3.0], "gap": 1.0, "people": "", "attended": False, "together": False, "setup": 0.0, "load": 0.0, "hold": 1, "fails_every_h": 0.0, "repair_h": 2.0,
-           "kw_ready": 0.0, "kw_works": 0.0, "room": 0}
+           "kw_ready": 0.0, "kw_works": 0.0, "room": 0, "hands": 1, "crane": False, "swap": 0.0, "by_hand": False, "repaired_by": ""}
+GROUP = {"count": 1, "shifts": [], "pay": 0.0, "at": [0.0, 0.0], "walk": 0.0, "cover": 0, "varies": 0.0, "differ": 0.0, "night": 0.0, "tires": 0.0, "learns": 0.0, "absent": 0.0, "errors": 0.0, "slips": 0.0}
+HUMAN = ("walk", "varies", "differ", "night", "tires", "learns", "absent", "errors", "slips")       # one of them, or a break, and a group is made of single persons
+CARTS = {"count": 0, "speed": 1.0, "handling": 30.0}
+CRANES = {"count": 0, "speed": 0.7, "handling": 120.0, "at": [0.0, 0.0]}
 PROGRAM = {"file": "", "ready": 0, "axes": 0, "stock": None, "cutters": [], "material": "", "coolant": "none", "rate": 12000.0, "pull": 1500.0, "seconds": 0.0, "spread": 0.0, "tools": {}, "measured": [], "speed": 1.0}
 TOOL = {"price": 0.0, "change": 180.0, "change_at": 0.8, "off": 1.35, "sisters": 0, "stock": 0, "lead_days": 5.0, "breaks_part": 0.5, "measured": [], "speed": 0.0}
-PRODUCT = {"title": "", "pieces": 1, "lot": 0, "start_day": 0.0, "due_day": 0.0, "route": []}
+PRODUCT = {"title": "", "pieces": 1, "lot": 0, "start_day": 0.0, "due_day": 0.0, "again": False, "again_days": 0.0, "route": []}
 STEP = {"machine": "", "program": "", "seconds": 0.0, "setup": None, "load": None, "scrap": 0.0}
 _NAME = re.compile(r"[^\W_][^|<>\n\r\t]{0,59}$")
 
@@ -119,11 +126,43 @@ def _curve(rows: Any, what: str) -> list[dict[str, float]]:
     return out
 
 
+def _spot(row: dict[str, Any], key: str, what: str, low: float) -> None:
+    try:
+        row[key] = [float(v) for v in row[key]]
+    except (TypeError, ValueError):
+        raise PlanError(f"{what}: {key} needs two numbers in metres") from None
+    if len(row[key]) != 2 or not all(low <= v <= 1e4 for v in row[key]):
+        raise PlanError(f"{what}: {key} needs two numbers in metres")
+
+
+def _no_day(value: Any) -> bool:
+    raise ValueError(value)
+
+
+def _breaks(rows: Any, begins: float, ends: float, what: str) -> list[list[float]]:
+    """[[from, to], ...] in seconds since midnight of the day the shift begins, of [{at: "9:00", minutes: 15}, ...]."""
+    out: list[list[float]] = []
+    if not isinstance(rows or [], list):
+        raise PlanError(f"{what}: breaks is a list of at and minutes")
+    for row in rows or []:
+        one = _filled(row, {"at": None, "minutes": 30.0}, f"{what}, a break")
+        _number(one, "minutes", f"{what}, a break", 1, 480)
+        at = clock(one["at"])
+        at += DAY if at < begins else 0.0
+        if at < begins or at + one["minutes"] * 60 > ends:
+            raise PlanError(f"{what}: the break at {one['at']} is not within the shift")
+        out.append([at, at + one["minutes"] * 60])
+    out.sort()
+    if any(b[0] < a[1] for a, b in zip(out, out[1:])):
+        raise PlanError(f"{what}: two breaks are at the same time")
+    return out
+
+
 def written_out(doc: dict[str, Any]) -> dict[str, Any]:
     """The plan with every default, checked. Raises PlanError with what is wrong."""
     if not isinstance(doc, dict):
         raise PlanError("a hall is a table of names and values")
-    known = {"schema", "name", "shifts", "people", "machines", "programs", "tools", "products", "carts", "rule", "days", "repeats", "seed", "kwh_price", "note"}
+    known = {"schema", "name", "shifts", "people", "machines", "programs", "tools", "products", "carts", "cranes", "holidays", "rule", "days", "repeats", "seed", "kwh_price", "note"}
     if unknown := set(doc) - known:
         raise PlanError(f"{', '.join(sorted(map(str, unknown)))} is not known. A hall has {', '.join(sorted(known))}")
     plan: dict[str, Any] = {"name": str(doc.get("name") or "Hall"), "note": str(doc.get("note") or ""), "rule": str(doc.get("rule") or "first")}
@@ -142,14 +181,22 @@ def written_out(doc: dict[str, Any]) -> dict[str, Any]:
         if wrong := [d for d in days if d not in DAYS]:
             raise PlanError(f"{what}: {', '.join(wrong)} is no day: they are {', '.join(DAYS)}")
         begins, ends = clock(row.get("from", 6)), clock(row.get("to", 14))
-        shifts[str(name)] = {"days": days, "from": begins, "to": ends if ends > begins else ends + DAY}       # a night shift ends on the next day
+        ends = ends if ends > begins else ends + DAY                                                          # a night shift ends on the next day
+        shifts[str(name)] = {"days": days, "from": begins, "to": ends, "breaks": _breaks(row.get("breaks"), begins, ends, what)}
     plan["shifts"] = shifts
+    try:
+        plan["holidays"] = sorted({int(d) for d in doc.get("holidays") or [] if int(d) == float(d) and 0 <= int(d) <= 1000 or _no_day(d)})
+    except (TypeError, ValueError):
+        raise PlanError("holidays is a list of whole days from the start: 0 is the first Monday, 7 the next one") from None
 
-    plan["people"] = _rows(doc, "people", {"count": 1, "shifts": list(shifts), "pay": 0.0}, "group")
+    plan["people"] = _rows(doc, "people", {**GROUP, "shifts": list(shifts)}, "group")
     for row in plan["people"]:
         what = f"group {row['name']!r}"
         _number(row, "count", what, 1, 10000, True)
-        _number(row, "pay", what, 0, 1e6)
+        for key, low, high in (("pay", 0, 1e6), ("walk", 0, 10), ("varies", 0, 1), ("differ", 0, 0.5), ("night", 0, 1), ("tires", 0, 1), ("learns", 0, 5), ("absent", 0, 0.9), ("errors", 0, 0.5), ("slips", 0, 0.5)):
+            _number(row, key, what, low, high)
+        _number(row, "cover", what, 0, row["count"], True)
+        _spot(row, "at", what, -1e4)
         if wrong := [s for s in row["shifts"] if s not in shifts]:
             raise PlanError(f"{what}: there is no shift {', '.join(map(str, wrong))}")
         if not row["shifts"]:
@@ -166,16 +213,22 @@ def written_out(doc: dict[str, Any]) -> dict[str, Any]:
             raise PlanError(f"{what}: there is no group of people {row['people']!r}")
         if row["attended"] and not row["people"]:
             raise PlanError(f"{what}: somebody must be there while it works, but it says not who (people)")
-        row["attended"], row["together"] = bool(row["attended"]), bool(row["together"])
-        for key, low, high, whole in (("count", 1, 1000, True), ("hold", 1, 10000, True), ("room", 0, 10000, True), ("gap", 0, 1000, False), ("setup", 0, 1e7, False), ("load", 0, 1e6, False), ("fails_every_h", 0, 1e6, False), ("repair_h", 0.001, 1e4, False), ("kw_ready", 0, 1e5, False), ("kw_works", 0, 1e5, False)):
+        for key in ("attended", "together", "crane", "by_hand"):
+            row[key] = bool(row[key])
+        row["attended"] = row["attended"] or row["by_hand"]
+        if row["by_hand"] and not row["people"]:
+            raise PlanError(f"{what}: it is worked by hand, but it says not by whom (people)")
+        if row["repaired_by"] and row["repaired_by"] not in groups:
+            raise PlanError(f"{what}: there is no group of people {row['repaired_by']!r} to repair it")
+        for key, low, high, whole in (("count", 1, 1000, True), ("hold", 1, 10000, True), ("room", 0, 10000, True), ("gap", 0, 1000, False), ("setup", 0, 1e7, False), ("load", 0, 1e6, False), ("fails_every_h", 0, 1e6, False), ("repair_h", 0.001, 1e4, False), ("kw_ready", 0, 1e5, False), ("kw_works", 0, 1e5, False), ("hands", 1, 100, True), ("swap", 0, 1e5, False)):
             _number(row, key, what, low, high, whole)
         for key, low in (("at", -1e4), ("size", 0.1)):
-            try:
-                row[key] = [float(v) for v in row[key]]
-            except (TypeError, ValueError):
-                raise PlanError(f"{what}: {key} needs two numbers in metres") from None
-            if len(row[key]) != 2 or not all(low <= v <= 1e4 for v in row[key]):
-                raise PlanError(f"{what}: {key} needs two numbers in metres")
+            _spot(row, key, what, low)
+        crew = next((g for g in plan["people"] if g["name"] == row["people"]), None)
+        if crew and row["hands"] > crew["count"]:
+            raise PlanError(f"{what} needs {row['hands']} people at once, and {crew['name']!r} are {crew['count']} in a shift")
+        if row["swap"] and row["attended"]:
+            raise PlanError(f"{what}: with a table to swap the next load is laid on while it works. That does not go with somebody who stays beside it")
     machines = {row["name"]: row for row in plan["machines"]}
 
     plan["tools"] = _rows(doc, "tools", TOOL, "tool")
@@ -228,6 +281,8 @@ def written_out(doc: dict[str, Any]) -> dict[str, Any]:
         row["title"] = str(row["title"] or row["name"])
         for key, low, high, whole in (("pieces", 1, 1e7, True), ("lot", 0, 1e7, True), ("start_day", 0, 1000, False), ("due_day", 0, 1000, False)):
             _number(row, key, what, low, high, whole)
+        _number(row, "again_days", what, 0, 1000)
+        row["again"] = bool(row["again"])
         row["lot"] = min(row["lot"] or row["pieces"], row["pieces"])
         if not isinstance(row["route"], list) or not row["route"]:
             raise PlanError(f"{what} goes to no machine: it needs a route")
@@ -258,10 +313,13 @@ def written_out(doc: dict[str, Any]) -> dict[str, Any]:
     if lots > 20000 or works > 400000:
         raise PlanError(f"{lots} lots and {works:.0f} loads of a machine are too many. Make the time shorter, or several parts one piece")
 
-    carts = _filled(doc.get("carts") or {}, {"count": 0, "speed": 1.0, "handling": 30.0}, "carts")
-    for key, low, high, whole in (("count", 0, 1000, True), ("speed", 0.05, 100, False), ("handling", 0, 1e5, False)):
-        _number(carts, key, "carts", low, high, whole)
-    plan["carts"] = carts
+    for name, usual in (("carts", CARTS), ("cranes", CRANES)):
+        plan[name] = _filled(doc.get(name) or {}, usual, name)
+        for key, low, high, whole in (("count", 0, 1000, True), ("speed", 0.05, 100, False), ("handling", 0, 1e5, False)):
+            _number(plan[name], key, name, low, high, whole)
+    _spot(plan["cranes"], "at", "cranes", -1e4)
+    if lifted := [m["title"] for m in plan["machines"] if m["crane"] and not plan["cranes"]["count"]]:
+        raise PlanError(f"{', '.join(lifted)}: loaded with a crane, but the hall has none (cranes)")
     return plan
 
 

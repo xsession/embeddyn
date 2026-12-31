@@ -93,14 +93,19 @@ def table(result: dict[str, Any]) -> str:
     for t in runs["tools"]:
         sheet.writerow([t["name"], *(round(t["used"][k], 2) for k in ("mean", "low", "high")), round(t["worn"], 2), round(t["broke"], 2), round(t["cost"], 2)])
     sheet.writerow([])
+    sheet.writerow(["people", "count", "at work %", "hours", "cost", "walked km", "absent %", "set-ups done twice", "loads lost"])
+    for p in runs["people"]:
+        own = p["human"]
+        sheet.writerow([p["name"], p["count"], round(100 * p["busy"], 1), round(p["hours"], 1), round(p["cost"], 2), *([round(own["km"], 2), round(100 * own["absent"], 1), round(own["errors"], 2), round(own["slips"], 2)] if own else [""] * 4)])
+    sheet.writerow([])
     sheet.writerow(["order", "ordered", "good", "ready, days (middle)", "ready, days (high)", "due, day", "in time %"])
     for p in runs["products"]:
         sheet.writerow([p["title"], p["pieces"], round(p["good"], 1), *(round(p["days"][k], 3) if p["days"] else "" for k in ("middle", "high")), p["due"] or "", "" if p["in_time"] is None else round(100 * p["in_time"], 1)])
     if result["changes"]:
         sheet.writerow([])
-        sheet.writerow(["change", "ready, days", "tools", "tool cost", "broken tools", "scrap"])
+        sheet.writerow(["change", "ready, days", "sooner, days (mean)", "more than chance", "tools", "tool cost", "broken tools", "scrap"])
         for c in result["changes"]:
-            sheet.writerow([c["what"], *(round(c[k], 3) for k in ("days", "tools", "cost", "broke", "scrap"))])
+            sheet.writerow([c["what"], round(c["days"], 3), round(c["sooner"], 3) if "sooner" in c else "", {True: "yes", False: "no"}.get(c.get("sure"), ""), *(round(c[k], 3) for k in ("tools", "cost", "broke", "scrap"))])
     return out.getvalue()
 
 
@@ -108,9 +113,9 @@ def do(body: dict[str, Any]) -> dict[str, Any]:
     what = body.get("do")
     if what == "list":
         return {"halls": names(), "folder": str(folder()), "kinds": plans.KINDS, "rules": plans.RULES, "materials": {k: m["title"] for k, m in cutheat.MATERIALS.items()}, "coolants": list(cutheat.FLUIDS), "days": list(plans.DAYS),
-                "usual": {"machines": plans.MACHINE, "programs": plans.PROGRAM, "tools": plans.TOOL, "products": plans.PRODUCT, "step": plans.STEP, "carts": {"count": 0, "speed": 1.0, "handling": 30.0}}}
+                "usual": {"machines": plans.MACHINE, "programs": plans.PROGRAM, "tools": plans.TOOL, "products": plans.PRODUCT, "step": plans.STEP, "people": plans.GROUP, "carts": plans.CARTS, "cranes": plans.CRANES}, "ready": {k: v[0] for k, v in ready.READY.items()}}
     if what == "ready":
-        return {"hall": ready.shop()}
+        return {"hall": ready.of(body.get("which"))}
     if what == "open":
         return {"hall": read(path_of(body.get("name")))}
     if what == "save":

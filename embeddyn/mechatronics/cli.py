@@ -1511,6 +1511,7 @@ def library_update(library: Optional[str] = typer.Argument(None, help="Its id (d
 def production_hall(
     hall: str = typer.Argument("", help="A hall's file (.hall.yaml), or the name of one of the Lab's halls."),
     example: Optional[Path] = typer.Option(None, "--example", help="Write the example hall into this file, to begin from."),
+    kind: str = typer.Option("shop", "--kind", help="Which example: shop (44 machines), or heavy (large CNC machines and lasers, with people who walk, rest, tire and make mistakes)."),
     compare: bool = typer.Option(True, help="Also say what one more machine, other cutting speeds and so on would do."),
     as_json: bool = typer.Option(False, "--json", help="Everything."),
 ) -> None:
@@ -1521,7 +1522,11 @@ def production_hall(
     if example:
         if example.exists():
             raise typer.BadParameter(f"{example} is there already")
-        example.write_text(yaml.safe_dump(ready.shop(), sort_keys=False, allow_unicode=True), encoding="utf-8")
+        try:
+            doc = ready.of(kind)
+        except ValueError as error:
+            raise typer.BadParameter(str(error)) from None
+        example.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True), encoding="utf-8")
         typer.echo(f"wrote {example}")
         return
     if not hall:

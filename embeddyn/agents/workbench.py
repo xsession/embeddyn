@@ -1165,12 +1165,13 @@ class Workbench:
             out["files"] = about["files"][:200]
         return {**out, "floppy": {k: about[k] for k in ("name", "kind", "free", "protect", "lost", "why")}}
 
-    @tool("The example of a production hall as YAML, with machines, people, shifts, programs, tools and orders.", {})
-    def hall_example(self) -> dict[str, Any]:
+    @tool("The example of a production hall as YAML, with machines, people, shifts, programs, tools and orders. `which`: shop, or heavy for large CNC machines and lasers with cranes and with people who walk, rest, tire, learn and make mistakes.",
+          {"which": {"type": "string", "enum": ["shop", "heavy"]}})
+    def hall_example(self, which: str = "shop") -> dict[str, Any]:
         import yaml
 
         from ..mechatronics.hall import ready
-        return {"yaml": yaml.safe_dump(ready.shop(), sort_keys=False, allow_unicode=True)}
+        return {"yaml": yaml.safe_dump(ready.of(which), sort_keys=False, allow_unicode=True)}
 
     @tool("A study of a quieter blower: its fans and how much louder or quieter each is at equal cooling. Without a name: the studies. With `changes` it adds a fan with other blades, "
           "chamber walls or tongue and queues it; a simulation takes the better part of an hour on the graphics card and goes on in the background.",

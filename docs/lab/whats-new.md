@@ -54,7 +54,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **Power** tab | where, when and for what a machine needs power, as a tree | [Power](power.md) |
 | **Hardware** tab | real boards, chips, serial ports and CAN adapters beside the emulated and simulated ones | [Real hardware](hardware.md) |
 | **Hardware at another computer** | boards, debug probes, CAN adapters and instruments of a computer in your VPN, used as if they were here; the **Station ▾** menu shares this one | [At another computer](stations.md) |
-| **Hall** tab | a whole production hall over weeks: when the orders are ready, the tools they take, what holds them up | [Production hall](hall.md) |
+| **Hall** tab | a whole production hall over weeks: when the orders are ready, the tools they take, what holds them up; with people who walk, rest and make mistakes, and a heavy hall of large lasers and CNC machines | [Production hall](hall.md) |
 | **Drone** tab | a flying school, races, freestyle, track builder and workshop for FPV drones; by gamepad, radio or keys, by your firmware or a learning program | [Drone](drone.md) |
 | **Fan** tab | shape blades and chamber of a blower, simulate the noise, let a search find a quieter one | [Quieter fan](fan.md) |
 | **Performance** tab | which code runs, how often, and when | [Performance](performance.md) |

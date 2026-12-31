@@ -6,7 +6,7 @@ what holds them up.
 | | |
 |---|---|
 | **Open it** | the button with the factory in the **RUN** group of the activity bar |
-| **Needs** | nothing. **Example** opens a job shop of 44 machines |
+| **Needs** | nothing. **Example** opens a job shop of 44 machines, **Heavy hall** one with large lasers, mills and lathes |
 | **Also** | `embeddyn mechatronics hall`, and the tool `hall` of the AI assistants |
 
 ![The Hall tab with a job shop that makes three products](../images/lab-hall.png)
@@ -49,6 +49,24 @@ A planner adds up the times of the programs. The first tab shows how the answer 
 | **… with loading and change-overs** | still each row of machines alone |
 | **The hall** | everything: lots that wait for a machine, machines that wait for a person or a cart, failures, tool changes, scrap |
 
+## People, breaks and cranes
+
+Everything here is off until you fill it in. **Heavy hall** has all of it set, so start there to see what it does.
+
+| Where | What you can set |
+|---|---|
+| **A group of people** | how fast they walk and where their room is; who stays in the breaks; how much work by hand varies and people differ; how much longer new work takes; slower after 8 hours and at night; absence; change-overs and loads that go wrong |
+| **A machine** | how many people load it, whether it needs a crane, a second table that is loaded while it works, whether each part is done by hand, and who repairs it |
+| **An order** | whether lost parts are made again, and after how many days the new raw parts come |
+| **The hall** | breaks in each shift, holidays as days from the first Monday (0), and cranes |
+
+**What if** then also has *people like clockwork*: the same hall without the human factors. In the heavy hall they cost about
+9 of 42 days. It also tries one more crane, and half of the people staying in the breaks.
+
+People who work late make more mistakes here: 15 % more in the late shift and 28 % more at night. Those figures are for the risk
+of accidents, from [Folkard and Lombardi](https://pubmed.ncbi.nlm.nih.gov/16570251/); that mistakes follow them is an assumption.
+The other numbers in the example are guesses for planning, not measurements. Put in your own.
+
 ## Where the times come from
 
 | A program that is | Its time and wear |
@@ -81,17 +99,17 @@ The estimate is as good as what you put in. Two things make it better at once:
 - **Failures** come after so many hours of work on average, and take a random time to repair. Repairs go on outside the shifts.
 - **People** belong to a group with its shifts. A machine that does not need somebody beside it goes on after the shift, until
   its load is done.
-- **What if** gives every line the same chances. A difference comes from the change more than from luck, but a few hours can
-  still be luck.
+- **What if** gives every line the same chances and compares run by run. *Within chance* means that these runs cannot tell the
+  difference from luck; more runs can.
 
-What is not in it: people who walk from machine to machine, breaks within a shift, holidays, new parts for those that were
-scrapped, and tools that are shared or sharpened again. The estimate has been checked against sums that can be done by hand,
+What is not in it: tools that are shared or sharpened again, people who help out in another group, and overtime. The estimate has been checked against sums that can be done by hand,
 not against a real hall.
 
 ## From the command line
 
 ```bash
 embeddyn mechatronics hall --example my.hall.yaml
+embeddyn mechatronics hall --example heavy.hall.yaml --kind heavy
 embeddyn mechatronics hall my.hall.yaml
 ```
 

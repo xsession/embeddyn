@@ -25,8 +25,8 @@ const pc = (v) => `${Math.round(100 * v)} %`;
 const days = (v) => (v === null || v === undefined ? '—' : `${num(v, 1)} days`);
 
 // what a machine does, in the seven kinds that are told apart by colour
-const DOES = [['works', 'works', ['works']], ['served', 'set up, loaded, tools', ['setup', 'load', 'tool']], ['waits', 'waits for a person', ['waits']], ['blocked', 'no place for its lot', ['blocked']], ['broken', 'broken', ['broken']],
-  ['closed', 'waits for the shift', ['closed']], ['idle', 'no work', ['idle']]];
+const DOES = [['works', 'works', ['works']], ['served', 'set up, loaded, tools', ['setup', 'load', 'tool']], ['waits', 'waits for a person or a crane', ['walk', 'waits', 'crane']], ['blocked', 'no place for its lot', ['blocked']], ['broken', 'broken', ['broken']],
+  ['closed', 'waits for the shift or a break', ['break', 'closed']], ['idle', 'no work', ['idle']]];
 const KIND = Object.fromEntries(DOES.flatMap(([k, , all]) => all.map((x) => [x, k])));
 const COLOR = {};
 const colours = () => { const css = getComputedStyle($('ws-hall')); for (const [k] of DOES) COLOR[k] = css.getPropertyValue(`--h-${k}`).trim(); COLOR.text = css.getPropertyValue('--text').trim(); COLOR.muted = css.getPropertyValue('--muted').trim(); COLOR.line = css.getPropertyValue('--line').trim(); };
@@ -51,11 +51,11 @@ const clean = (row, key, value) => { if (value === '' || value === null || value
 function renamed(list, from, to) {
   if (list === 'machines') for (const p of doc.products || []) for (const q of p.route || []) if (q.machine === from) q.machine = to;
   if (list === 'programs') for (const p of doc.products || []) for (const q of p.route || []) if (q.program === from) q.program = to;
-  if (list === 'people') for (const m of doc.machines || []) if (m.people === from) m.people = to;
+  if (list === 'people') for (const m of doc.machines || []) for (const k of ['people', 'repaired_by']) if (m[k] === from) m[k] = to;
   if (list === 'tools') for (const p of doc.programs || []) if (p.tools && from in p.tools) p.tools = Object.fromEntries(Object.entries(p.tools).map(([k, v]) => [k === from ? to : k, v]));
 }
 const usedBy = (list, n) => (list === 'machines' || list === 'programs' ? (doc.products || []).filter((p) => (p.route || []).some((q) => q[list === 'machines' ? 'machine' : 'program'] === n)).map((p) => p.name)
-  : list === 'people' ? (doc.machines || []).filter((m) => m.people === n).map((m) => m.name) : list === 'tools' ? (doc.programs || []).filter((p) => p.tools && n in p.tools).map((p) => p.name) : []);
+  : list === 'people' ? (doc.machines || []).filter((m) => m.people === n || m.repaired_by === n).map((m) => m.name) : list === 'tools' ? (doc.programs || []).filter((p) => p.tools && n in p.tools).map((p) => p.name) : []);
 
 // -- fields -----------------------------------------------------------------------------------------------------------------------------------------
 const line = (label, hint, box, unit = '') => h('label', { class: 'hl-field', title: hint }, h('span', {}, label), box, h('i', {}, unit));
@@ -89,10 +89,20 @@ function lines(row, key, label, hint, columns, read, write) {
 }
 const three = (text) => { const v = text.split(/[\s,;]+/).filter(Boolean).map(Number); if (v.length !== 3 || v.some((x) => !Number.isFinite(x))) throw new Error('write three numbers: x y z'); return v; };
 
+// what makes the people of a group more than a number. Empty: they are there at once, and work like clockwork
+const HUMAN = (r) => [h('h4', {}, 'What is human about them'),
+  number(r, 'walk', 'They walk', 'm/s', 'From where they are to the machine. Usual is 1.2. 0: they are there at once', 0), ...['x', 'y'].map((a, k) => { const box = h('input', { type: 'number', step: 0.5, value: r.at?.[k] ?? 0, 'data-f': `at${a}` }); box.onchange = () => edit(() => { r.at = [...(r.at || [0, 0])]; r.at[k] = Number(box.value) || 0; }); return line(a === 'x' ? 'Their room, from the left' : 'Their room, from the front', 'Where they come from at the begin of a shift and after a break', box, 'm'); }),
+  number(r, 'cover', 'Stay in the breaks', 'people', 'So many of each shift go on while the others rest', 0), number(r, 'varies', 'Work by hand differs by', '%', 'One standard deviation, from one time to the next: change-overs, loads and tool changes', 0, 0.01), number(r, 'differ', 'They differ by', '%', 'One standard deviation from person to person', 0, 0.01),
+  number(r, 'learns', 'New work takes', '% longer', 'The first change-over to a program. It halves each time that a person has done it', 0, 0.01), number(r, 'tires', 'Slower after 8 h', '%', 'It grows over the shift', 0, 0.01), number(r, 'night', 'Slower at night', '%', '22:00 to 6:00', 0, 0.01),
+  number(r, 'absent', 'Absent', '% of shifts', 'Ill, or away: each person and shift by chance', 0, 0.01), number(r, 'errors', 'Change-over goes wrong', '% of them', 'It is done again. In the afternoon 18 % and at night 30 % more often', 0, 0.01), number(r, 'slips', 'Load goes wrong', '% of them', 'Its parts are lost, which is seen when they are done', 0, 0.01)];
+const rests = (sh) => { const b = h('input', { value: (sh.breaks || []).map((r) => `${r.at} ${r.minutes ?? 30}`).join(', '), placeholder: '9:00 15, 11:30 30', title: 'Breaks: when, and how many minutes', 'aria-label': 'Breaks' });
+  b.onchange = () => { try { const rows = b.value.split(',').filter((t) => t.trim()).map((t) => { const m = t.trim().match(/^(\d{1,2}(?::\d{2})?)\s+(\d+)$/); if (!m) throw new Error(`“${t.trim()}”: write when and how many minutes, like 9:00 15`); return { at: m[1], minutes: +m[2] }; }); edit(() => clean(sh, 'breaks', rows.length ? rows : '')); } catch (error) { toast(error.message, true); } }; return b; };
+
 const FORMS = {
   products: (r) => [
     words(r, 'title', 'Shown as', 'A longer name, if you like'), number(r, 'pieces', 'Pieces', '', 'How many good parts are ordered', 1), number(r, 'lot', 'Lot', 'pieces', 'So many go through the hall together. A small lot is ready sooner, and needs more change-overs', r.pieces),
     number(r, 'start_day', 'Comes on day', '', 'When the raw parts are there. 0 is Monday, 0:00', 0), number(r, 'due_day', 'Due on day', '', 'When it must be ready. Leave out if there is no date'),
+    tick(r, 'again', 'what is lost is made again', 'New raw parts go through the hall for the parts that were scrapped, until the order is whole'), r.again && number(r, 'again_days', 'New raw parts after', 'days', '', 0),
     h('h4', {}, 'Its way through the hall'),
     h('table', { class: 'hl-table' }, h('thead', {}, h('tr', {}, ['', 'machine', 'program', 'scrap %', ''].map((t) => h('th', {}, t)))), h('tbody', {}, (r.route || []).map((q, n) => {
       const machine = h('select', { 'aria-label': `Machine of step ${n + 1}` }, some('machines').map(([v, t]) => h('option', { value: v, selected: v === q.machine }, t))); machine.onchange = () => edit(() => { q.machine = machine.value; });
@@ -107,9 +117,10 @@ const FORMS = {
   machines: (r) => [
     words(r, 'title', 'Shown as', 'A longer name, if you like'), choice(r, 'kind', 'Kind', 'Only for the picture and the words', Object.entries(known.kinds), 'other'), number(r, 'count', 'How many', 'side by side', 'Equal machines that share one line of lots', 1),
     choice(r, 'people', 'Served by', 'Who loads it, changes it over and brings tools', [['', 'nobody: by itself'], ...some('people')]), tick(r, 'attended', 'somebody stays while it works', 'A bench or a hand press. Without the tick the machine goes on alone, also after the shift'),
+    r.people && [tick(r, 'by_hand', 'the work is done by hand', 'It goes at the pace of the person, and rests in the breaks. Welding, deburring, assembly'), number(r, 'hands', 'People at once', '', 'So many come together to change it over and to load it', 1), tick(r, 'crane', 'loaded with a crane', 'It waits for one of the cranes of the hall')],
     number(r, 'setup', 'Change-over', 'min', 'When another program than before comes: clamps, zero, first part', 0, 60), number(r, 'load', 'Load and unload', 's', 'Each time', 0), number(r, 'hold', 'Parts in a load', '', 'How many parts are clamped at once. The machine works on them one after another', 1),
-    tick(r, 'together', 'all of a load at the same time', 'A washing machine, an oven, a printer with a full plate: one program for all'), number(r, 'room', 'Places before it', 'lots', 'How many lots can wait here. If they are full, the machine before cannot give its lot away. 0: as many as come', 0),
-    h('h4', {}, 'Failures'), number(r, 'fails_every_h', 'Fails every', 'h of work', 'On average. 0: never', 0), number(r, 'repair_h', 'Repair takes', 'h', 'On average', 2),
+    number(r, 'swap', 'Swaps tables in', 's', 'The next load of a lot is laid on while the machine works, and only this swap stops it. 0: it has one table', 0), tick(r, 'together', 'all of a load at the same time', 'A washing machine, an oven, a printer with a full plate: one program for all'), number(r, 'room', 'Places before it', 'lots', 'How many lots can wait here. If they are full, the machine before cannot give its lot away. 0: as many as come', 0),
+    h('h4', {}, 'Failures'), number(r, 'fails_every_h', 'Fails every', 'h of work', 'On average. 0: never', 0), number(r, 'repair_h', 'Repair takes', 'h', 'On average', 2), choice(r, 'repaired_by', 'Repaired by', 'It waits until one of them is in the hall and free', [['', 'somebody who is always there'], ...some('people')]),
     h('h4', {}, 'Power'), number(r, 'kw_ready', 'Switched on', 'kW', 'While it is loaded, waits or works', 0), number(r, 'kw_works', 'More while it works', 'kW', 'Pumps, drives, heaters. The cutting itself is added from the program', 0),
     h('h4', {}, 'Place'), ...['x', 'y'].map((a, k) => { const box = h('input', { type: 'number', step: 0.5, value: r.at?.[k] ?? 0, 'data-f': a }); box.onchange = () => edit(() => { r.at = [...(r.at || [0, 0])]; r.at[k] = Number(box.value) || 0; }); return line(a === 'x' ? 'From the left' : 'From the front', 'Middle of the first one. You can also drag it in the plan', box, 'm'); }),
   ],
@@ -142,13 +153,16 @@ const FORMS = {
       lines(r, 'measured', 'Tools that were worn out', 'One in a line: cutting speed in m/min, minutes of cutting, and the material if it is not the same for all. One speed moves the life of the table, two or more also give how it falls with speed', '180 42 steel', (t) => { const m = t.trim().split(/[\s,;]+/); if (!(Number(m[0]) > 0 && Number(m[1]) > 0)) throw new Error(`“${t}”: write the speed and the minutes`); return { speed: +m[0], minutes: +m[1], ...(m[2] ? { material: m[2] } : {}) }; }, (m) => `${m.speed} ${m.minutes}${m.material ? ` ${m.material}` : ''}`),
       own.map((l) => h('p', { class: 'hl-note' }, `In ${known.materials[l.material] || l.material}: ${num(l.minutes)} min at ${num(l.speed)} m/min, and ${num(100 * (2 ** -l.steep), 0)} % of that at double speed (exponent ${num(l.steep, 2)}${l.slope === 'measured' ? ', measured' : ''}). `, l.from === 'book' ? 'From a table, not from your tools.' : `From ${l.tools} measured tools${l.off ? `, which lie a factor ${num(l.off, 2)} beside the line` : ''}.`))];
   },
-  people: (r) => [number(r, 'count', 'How many', 'in each shift', '', 1), number(r, 'pay', 'An hour costs', '', 'In your currency', 0), h('h4', {}, 'Works in'), Object.keys(doc.shifts || {}).map((n) => { const box = h('input', { type: 'checkbox', checked: (r.shifts || Object.keys(doc.shifts)).includes(n) }); box.onchange = () => edit(() => { const now = new Set(r.shifts || Object.keys(doc.shifts)); if (box.checked) now.add(n); else now.delete(n); r.shifts = [...now]; }); return h('label', { class: 'hl-tick' }, box, n); })],
+  people: (r) => [number(r, 'count', 'How many', 'in each shift', '', 1), number(r, 'pay', 'An hour costs', '', 'In your currency', 0), HUMAN(r), h('h4', {}, 'Works in'), Object.keys(doc.shifts || {}).map((n) => { const box = h('input', { type: 'checkbox', checked: (r.shifts || Object.keys(doc.shifts)).includes(n) }); box.onchange = () => edit(() => { const now = new Set(r.shifts || Object.keys(doc.shifts)); if (box.checked) now.add(n); else now.delete(n); r.shifts = [...now]; }); return h('label', { class: 'hl-tick' }, box, n); })],
   hall: () => [
     line('Name', '', (() => { const b = h('input', { value: doc.name || '' }); b.onchange = () => edit(() => clean(doc, 'name', b.value.trim())); return b; })()), choice(doc, 'rule', 'Which lot first', 'What a machine takes when several lots wait', Object.entries(known.rules), 'first'), number(doc, 'days', 'Look at most', 'days', '', 60), number(doc, 'repeats', 'Runs', '', 'Each with other chances. The spread of the answer comes from them', 20), number(doc, 'kwh_price', 'A kWh costs', '', '', 0),
     h('h4', {}, 'Shifts'), h('table', { class: 'hl-table' }, h('tbody', {}, Object.entries(doc.shifts || {}).map(([n, sh]) => { const f = (k) => { const b = h('input', { value: sh[k], 'aria-label': `${n} ${k}` }); b.onchange = () => edit(() => { sh[k] = b.value.trim(); }); return b; };
       return h('tr', {}, h('td', {}, n), h('td', {}, f('from')), h('td', {}, f('to')), h('td', { class: 'hl-days' }, known.days.map((d) => h('button', { type: 'button', 'aria-pressed': String((sh.days || known.days.slice(0, 5)).includes(d)), title: d, onclick: () => edit(() => { const now = new Set(sh.days || known.days.slice(0, 5)); if (now.has(d)) now.delete(d); else now.add(d); sh.days = known.days.filter((x) => now.has(x)); }) }, d[0].toUpperCase()))),
         h('td', {}, h('button', { type: 'button', title: 'Remove this shift', disabled: Object.keys(doc.shifts).length < 2, onclick: () => edit(() => { delete doc.shifts[n]; for (const g of doc.people || []) if (g.shifts) g.shifts = g.shifts.filter((x) => x !== n); }) }, '✕'))); }))),
     h('button', { type: 'button', onclick: () => edit(() => { doc.shifts ||= {}; let n = 1; while (doc.shifts[`shift ${n}`]) n += 1; doc.shifts[`shift ${n}`] = { days: known.days.slice(0, 5), from: '22:00', to: '6:00' }; }) }, '＋ Shift'),
+    h('h4', {}, 'Breaks'), Object.entries(doc.shifts || {}).map(([n, sh]) => line(n, 'When, and how many minutes: 9:00 15, 11:30 30', rests(sh))),
+    line('Holidays', 'Days from the start on which no shift begins. 0 is the first Monday, 7 the next one', (() => { const b = h('input', { value: (doc.holidays || []).join(', '), placeholder: '4, 21' }); b.onchange = () => { const v = b.value.split(/[\s,;]+/).filter(Boolean).map(Number); if (v.some((x) => !Number.isInteger(x) || x < 0)) { toast('Write whole days, like 4, 21', true); return; } edit(() => clean(doc, 'holidays', v.length ? v : '')); }; return b; })()),
+    h('h4', {}, 'Cranes'), number(doc.cranes ||= {}, 'count', 'Cranes', '', 'For the machines that are loaded with a crane', 0), number(doc.cranes, 'speed', 'Speed', 'm/s', '', 0.7), number(doc.cranes, 'handling', 'Sling and unsling', 's', 'Each time', 120),
     h('h4', {}, 'Carts between the machines'), number(doc.carts ||= {}, 'count', 'Carts', '', '0: lots are at the next machine at once', 0), number(doc.carts, 'speed', 'Speed', 'm/s', '', 1), number(doc.carts, 'handling', 'On and off', 's', 'Each', 30)],
 };
 
@@ -243,7 +257,7 @@ function play() {
   playing = performance.now(); const turn = (now) => { if (!playing || !active() || document.hidden) { stop_(); paint(); return; } time += (now - playing) / 1000 * Number($('hl-pace').value); playing = now; if (time >= end) { time = end; stop_(); } paint(); if (playing) requestAnimationFrame(turn); }; requestAnimationFrame(turn);
 }
 function tip(event) { const r = event.target.closest?.('[data-machine]'), t = $('hl-tip'); if (!r) { t.hidden = true; return; } const now = at(r.dataset.machine, time); say(event, spans ? `${r.dataset.machine} ${now ? `${SAID[now[2]]}: ${now[3]}` : 'has no work'}` : r.dataset.machine); }
-const SAID = { works: 'works on', setup: 'is changed over for', load: 'is loaded', tool: 'gets a tool', waits: 'waits for a person', closed: 'waits for the next shift', blocked: 'has no place for', broken: 'is broken' };
+const SAID = { works: 'works on', setup: 'is changed over for', load: 'is loaded', tool: 'gets a tool', walk: 'has somebody on the way for', waits: 'waits for a person', crane: 'waits for a crane', break: 'waits for the end of a break', closed: 'waits for the next shift', blocked: 'has no place for', broken: 'is broken' };
 function say(event, text) { const t = $('hl-tip'), r = $('ws-hall').getBoundingClientRect(); t.textContent = text; t.hidden = false; t.style.left = `${Math.min(event.clientX - r.left + 12, r.width - t.offsetWidth - 8)}px`; t.style.top = `${event.clientY - r.top + 14}px`; }
 
 // -- the estimate --------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -264,14 +278,14 @@ function answer() {
   } else if (tab === 'machines') {
     out.replaceChildren(legend(), h('div', { class: 'hl-stack' }, r.machines.map((m) => h('div', {}, h('span', {}, `${m.title}${m.count > 1 ? ` × ${m.count}` : ''}`), h('div', {}, DOES.map(([k, t, all]) => { const v = all.reduce((a, x) => a + m.states[x], 0); return v > 0.001 && h('i', { style: `width:${100 * v}%;background:var(--h-${k})`, title: `${m.title}: ${t}, ${(100 * v).toFixed(1)} %` }); }))))),
       table(['Machines', ...DOES.map(([, t]) => t), 'lots waiting', 'a lot waits', 'failures'], r.machines.map((m) => [m.title, ...DOES.map(([, , all]) => `${num(100 * all.reduce((a, x) => a + m.states[x], 0))} %`), num(m.line), `${num(m.waits_h)} h`, num(m.failed)])),
-      table(['People', 'at work', 'hours', 'cost'], r.people.map((p) => [`${p.name} × ${p.count}`, pc(p.busy), num(p.hours), num(p.cost)])), r.carts !== undefined ? h('p', { class: 'hl-note' }, `The carts are on their way ${pc(r.carts)} of the time.`) : '');
+      table(['People', 'at work', 'hours', 'cost', 'walked', 'absent', 'change-overs done twice', 'loads lost'], r.people.map((p) => [`${p.name} × ${p.count}`, pc(p.busy), num(p.hours), num(p.cost), ...(p.human ? [`${num(p.human.km)} km`, pc(p.human.absent), num(p.human.errors), num(p.human.slips)] : ['—', '—', '—', '—'])])), r.cranes !== undefined ? h('p', { class: 'hl-note' }, `The cranes are busy ${pc(r.cranes)} of the time.`) : '', r.carts !== undefined ? h('p', { class: 'hl-note' }, `The carts are on their way ${pc(r.carts)} of the time.`) : '');
   } else if (tab === 'tools') {
     const book = Object.values(result.lines).filter((l) => l.from === 'book');
     out.replaceChildren(table(['Tool', 'used', 'in 8 of 10 runs', 'worn by cutting alone', 'broken', 'cost', 'waited for it'], r.tools.map((t) => [t.name, num(t.used.mean), `${num(t.used.low)} to ${num(t.used.high)}`, num(t.worn), num(t.broke), num(t.cost), `${num(t.waits_h)} h`])),
       h('p', { class: 'hl-note' }, 'More tools are used than are worn out: they are changed before the end of their life, each machine has its own, and some break early.'), book.length ? h('p', { class: 'hl-note hl-warn' }, `The life of ${book.map((l) => `${l.tool} in ${known.materials[l.material] || l.material}`).join(', ')} comes from a table. Put in tools that you wore out (Tools, at the right) to make it yours: it can differ by a factor of two and more.`) : '');
   } else if (tab === 'changes') {
     const base = result.changes[0];
-    out.replaceChildren(result.changes.length ? table(['One thing changed', 'ready', 'sooner', 'tools', 'tool cost', 'broken', 'parts lost'], result.changes.map((c, n) => [c.what, c.finished < 1 ? 'not ready' : days(c.days), n ? (Math.abs(base.days - c.days) < 0.05 ? 'no difference' : `${base.days > c.days ? '' : '−'}${num(Math.abs(base.days - c.days))} days`) : '', num(c.tools), num(c.cost), num(c.broke), num(c.scrap)])) : h('p', {}, 'Nothing to change.'), h('p', { class: 'hl-note' }, 'Each line has the same chances as the hall as it is: the same machines fail after the same hours.'));
+    out.replaceChildren(result.changes.length ? table(['One thing changed', 'ready', 'sooner', 'tools', 'tool cost', 'broken', 'parts lost'], result.changes.map((c, n) => [c.what, c.finished < 1 ? 'not ready' : days(c.days), n ? (c.finished < 1 || base.finished < 1 ? '' : !c.sure ? 'within chance' : `${c.sooner > 0 ? '' : '−'}${num(Math.abs(c.sooner))} days`) : '', num(c.tools), num(c.cost), num(c.broke), num(c.scrap)])) : h('p', {}, 'Nothing to change.'), h('p', { class: 'hl-note' }, 'Sooner is the mean over runs that have the same chances. Within chance: these runs cannot tell the difference from luck; more runs can.'));
   } else {
     out.replaceChildren(legend(), h('p', { class: 'hl-note' }, 'One run. Turn the wheel to zoom, drag to move, click to see that moment in the plan above.'), h('div', { class: 'hl-gantt' }, h('canvas', { id: 'hl-chart', tabindex: 0, role: 'img', 'aria-label': 'What each machine does over the time of one run' }), h('b', { id: 'hl-cursor' }))); chart();
   }
@@ -322,7 +336,7 @@ const EMPTY = { name: 'My hall', shifts: { early: { days: ['mon', 'tue', 'wed', 
 
 async function enter() { if (!known) { known = await ask({ do: 'list' }); draw(); } else if (doc) { floor(); if (tab === 'time') chart(); } }
 $('hl-pick').onchange = trying(async () => { const to = $('hl-pick').value; if (to && await leave()) show((await ask({ do: 'open', name: to })).hall, to); else bar(); });
-for (const id of ['hl-ready', 'hl-ready2']) $(id).onclick = trying(async () => { if (await leave()) show((await ask({ do: 'ready' })).hall, ''); });
+for (const [id, which] of [['hl-ready', 'shop'], ['hl-ready2', 'shop'], ['hl-heavy', 'heavy'], ['hl-heavy2', 'heavy']]) $(id).onclick = trying(async () => { if (await leave()) show((await ask({ do: 'ready', which })).hall, ''); });
 for (const id of ['hl-new', 'hl-new2']) $(id).onclick = trying(async () => { if (await leave()) show(JSON.parse(JSON.stringify(EMPTY)), ''); });
 $('hl-save').onclick = trying(() => save(false)); $('hl-saveas').onclick = trying(() => save(true)); $('hl-run').onclick = trying(estimate); $('hl-stop').onclick = trying(() => ask({ do: 'stop', id: job.id }));
 $('hl-undo').onclick = () => back(past, ahead); $('hl-redo').onclick = () => back(ahead, past);
