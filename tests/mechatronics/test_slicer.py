@@ -193,6 +193,18 @@ def test_the_usual_values_of_unnamed_settings_are_learnt(tmp_path, store):
 
 
 @slices
+@slices
+def test_a_pause_where_nothing_is_printed_is_said(store, tmp_path):
+    plate = _plate(store, events=[{"z": z, "kind": "pause"} for z in (0.05, 5, 500)])
+    work = job.Job(tmp_path / "work", store)
+    work.start(plate)
+    end = time.time() + 50
+    while work.status()["state"] == "running" and time.time() < end:
+        time.sleep(0.1)
+    said = [w for w in work.status()["warnings"] if "The pause" in w]
+    assert len(said) == 2 and "0.05 mm is left out" in said[0] and "500 mm comes at the last layer" in said[1]
+
+
 @pytest.mark.parametrize("start,word", [("FLSun Q5", "M0"), ("Bambu Lab A1 0.4", "M400 U1"), ("Prusa MK4S 0.4", "M601"), ("Voron 2.4 300 0.4", "PAUSE")])
 def test_a_pause_is_a_word_the_printer_knows(start, word):
     from embeddyn.mechatronics.slicing import profiles

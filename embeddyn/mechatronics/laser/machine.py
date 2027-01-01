@@ -12,6 +12,7 @@ import threading
 import time
 from typing import Any
 
+SILENT, HOMING = 8.0, 180.0                      # seconds without an answer until the machine counts as gone
 BUFFER = 127
 ALARMS = {1: "a limit switch was hit while moving; home the machine before you go on", 2: "the movement would leave the machine", 3: "it was reset while moving and may have lost its place; home it", 4: "the probe was not ready", 5: "the probe touched nothing",
           6: "it was reset while homing", 7: "the door was opened while homing", 8: "a limit switch did not open again while homing", 9: "no limit switch was found while homing", 10: "the emergency stop is pressed", 11: "it has to be homed first", 14: "the spindle or laser did not start"}
@@ -106,7 +107,7 @@ class Pretended:
                 self._say("\r\nGrbl 1.1h ['$' for help]")
                 if moving:
                     self._say("[MSG:'$H'|'$X' to unlock]")
-            elif c == ord("?"):
+            elif c == ord("?") and not any(m.get("homes") for m in self.moves):       # as GRBL: no answer before the head is home
                 state = "Hold:0" if self.held else self.state if self.state == "Alarm" else "Run" if self.moves else "Idle"
                 self._say(f"<{state}|MPos:{','.join(f'{v:.3f}' for v in self.at)}|Bf:{max(0, 15 - len(self.moves))},{BUFFER - sum(len(q) + 1 for q in self.waiting)}|FS:{0 if self.held else self.feed:.0f},{0 if self.held else self.power:.0f}|WCO:{','.join(f'{v:.3f}' for v in self.shift)}|Ov:{self.over['f']},100,{self.over['s']}>")
             elif c == ord("!"):
@@ -141,7 +142,8 @@ class Pretended:
             self.feed, self.power = speed * 60, move["s"] * self.over["s"] / 100
             if step >= far:
                 self.at, left = list(move["to"]), left - far / max(speed, 1e-9)
-                self.moves.popleft()
+                if self.moves.popleft().get("homes"):
+                    self._say("ok")
             else:
                 self.at, left = [a + (b - a) * step / far for a, b in zip(self.at, move["to"])], 0
         if not self.moves:
@@ -154,8 +156,8 @@ class Pretended:
             return self._say("[MSG:Caution: Unlocked]\r\nok")
         if up == "$H":
             self.state, self.end = "Idle", [0.0, 0.0, 0.0]
-            self.moves.append({"to": [0.0, 0.0, 0.0], "feed": 6000, "s": 0, "cut": False, "jog": False})
-            return self._say("ok")
+            self.moves.append({"to": [0.0, 0.0, 0.0], "feed": 6000, "s": 0, "cut": False, "jog": False, "homes": True})
+            return None
         if up == "$$":
             return self._say("".join(f"${k}={v:g}\r\n" for k, v in self.settings.items()) + "ok")
         if up == "$I":
@@ -271,7 +273,8 @@ class Machine:
                         self._raw(b"?")
                     if greeted:
                         self._feed()
-                    if now - max(self.heard, self.opened) > 8:
+                    homes = any(q == "$H" for q, _ in self.sent)          # GRBL says nothing until the head has found its zero
+                    if now - max(self.heard, self.opened) > (HOMING if homes else SILENT):
                         raise ConnectionError("the machine does not answer. Is it GRBL, and is the speed of the port right?")
         except Exception as error:                                       # noqa: BLE001: a pulled plug has many names
             with self.lock:
@@ -296,6 +299,8 @@ class Machine:
             self.todo.popleft()
             self.sent.append((line, number))
             self._raw(line.encode("ascii", "replace") + b"\n")
+            if line == "$H":
+                self.state = "Home"                                       # it may not say so itself
             if number < 0 and line not in ("$$", "$I"):
                 self._note("sent", line)
 

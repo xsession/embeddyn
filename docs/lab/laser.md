@@ -106,7 +106,7 @@ embeddyn mechatronics laser part.lbrn2 -o part.svg                       # anoth
 
 ## What has been tried, and what not
 
-The G-code was run on the pretended machine only. No real laser was driven yet, so begin with low power and your hand at the emergency stop.
+The G-code was run on the pretended machine and on real grblHAL firmware in the emulator. No real laser was driven yet, so begin with low power and your hand at the emergency stop.
 LightBurn files are written by what is known of the format; they were not opened in LightBurn itself. Ruida controllers and galvo lasers are not supported.
 
 ## Where things are

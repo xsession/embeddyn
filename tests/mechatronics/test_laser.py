@@ -168,6 +168,23 @@ def test_a_pretended_machine_runs_pauses_and_stops():
         mach.close()
 
 
+def test_a_machine_that_is_silent_while_homing_stays_connected(monkeypatch):
+    monkeypatch.setattr(machine, "SILENT", 0.6)
+    mach = machine.Machine("pretended", haste=0.1)
+    try:
+        _until(lambda: mach.status()["state"] == "Idle" and mach.settings)
+        mach.jog(x=12, speed=200)
+        _until(lambda: mach.at[0] > 11.9)
+        _until(lambda: mach.state == "Idle")
+        began = time.monotonic()
+        mach.home()
+        _until(lambda: mach.state == "Home")
+        _until(lambda: mach.state == "Idle" and mach.at[0] == 0)
+        assert time.monotonic() - began > 1 and mach.alive
+    finally:
+        mach.close()
+
+
 def test_the_command_checks_a_drawing_and_writes_its_g_code(tmp_path):
     from typer.testing import CliRunner
 

@@ -121,6 +121,7 @@ class Job:
         for row in result.get("sliced_plates") or []:
             if row.get("warning_message") and row["warning_message"] not in warnings:
                 warnings.append(row["warning_message"])
+        warnings += out_of_reach(plate.get("events") or [], [z for _, z in found["layers"]])
         return {"summary": figures.get("summary") or {}, "warnings": warnings, "bytes": (work / "plate.gcode").stat().st_size, "flavor": machine.get("gcode_flavor", "marlin")}
 
     def own(self) -> dict[str, str]:
@@ -134,6 +135,17 @@ class Job:
         after = {k: v for k, v in {**{k: v for k, v in said.items() if k not in named}, **before}.items()}
         if after != before:
             (self.folder / f"own-{engine.VERSION}.json").write_text(json.dumps(after), encoding="utf-8")
+
+
+def out_of_reach(events: list[dict[str, Any]], heights: list[float]) -> list[str]:
+    """What should happen at a height where nothing is printed. OrcaSlicer moves or drops it without a word."""
+    called, said = {"pause": "pause", "color": "change of colour", "filament": "change of filament", "code": "G-code"}, []
+    for z, kind in sorted((float(e["z"]), str(e.get("kind"))) for e in events):
+        if heights and z < min(heights) - 0.01:
+            said.append(f"The {called.get(kind, kind)} at {z:g} mm is left out: the first layer is at {min(heights):g} mm")
+        elif heights and z > max(heights) + 0.01:
+            said.append(f"The {called.get(kind, kind)} at {z:g} mm comes at the last layer already, {max(heights):g} mm: nothing is printed above it")
+    return said
 
 
 def written(plate: dict[str, Any], store: meshes.Store, work: Path) -> dict[str, Any]:

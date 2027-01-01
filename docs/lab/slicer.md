@@ -55,7 +55,7 @@ Settings that start other programs on this computer, such as post-processing scr
 The colours show what a line is, or its speed, width, height, flow, fan or filament. The bars show how long each layer takes.
 
 At the layer you look at, the print can **pause** (to put in a nut), **change the colour** by hand, or run **G-code** of your own. Slice again to get it into the file.
-The Lab uses a pause command that fits the printer's firmware if its profile has none.
+The Lab uses a pause command that fits the printer's firmware if its profile has none. If nothing is printed at that height, a warning says so after slicing.
 
 ## Send it to the printer
 
