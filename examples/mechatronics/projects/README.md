@@ -45,6 +45,7 @@ Work them with their sliders. The **Forces** button in the 3-D view shows what e
 | `patient-table` | A scanner's table lifts a patient and goes through the planes of CT, PET and SPECT; switches break its brakes and its coupling (3 to 5 minutes) | two STM32L476 |
 | `ct-scan` | A CT scanner turns, moves the table and takes an image of a chest; switches break the encoder, the tube or a detector channel (3 minutes to the image) | four STM32L476 and Verilog |
 | `spect-ct` | One table takes a chest through a CT and two gamma cameras; the CT corrects the absorption, and both images are laid over each other. A second project aligns the scanners with three capsules (10 to 15 minutes). [More](spect-ct/README.md) | six STM32L476 and Verilog |
+| `pet-scan` | A ring of 24 detector modules counts the photon pairs of a chest with a nodule; Verilog finds the pairs, a CT corrects them. A second project has the six balls of the NEMA test. [More](pet-scan/README.md) | three STM32L476 and Verilog |
 | `haptic-panel` | Raises keys, waves and letters under a finger | STM32F405 |
 | `robot-arm-with-firmware` | Three joints; shoulder and elbow each have their own controller | 2 x STM32L476 |
 | `joint-with-firmware` | One such joint turns an arm to the angle of a slider | STM32L476 |

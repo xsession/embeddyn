@@ -96,8 +96,8 @@ def missing() -> list[str]:
 _lock, _loaded = threading.Lock(), {}
 
 
-def build(folder: Path) -> c.CDLL:
-    """The HDL in `folder` as a library; it is kept in the cache and made anew when a source has changed."""
+def build(folder: Path, top: str = "ct_core") -> c.CDLL:
+    """The HDL in `folder` with the module `top` as a library, joined by its ``sim/harness.cpp``; it is kept in the cache and made anew when a source has changed."""
     folder = Path(folder).resolve()
     sources, harness = sorted(folder.glob("*.v")), folder / "sim" / "harness.cpp"
     key = hashlib.sha256(b"".join(p.name.encode() + p.read_bytes() for p in (*sources, harness)) + (_tool("verilator") or "").encode()).hexdigest()[:20]
@@ -105,7 +105,7 @@ def build(folder: Path) -> c.CDLL:
         if key in _loaded:
             return _loaded[key]
         home = Path(os.environ.get("EMBEDDYN_FPGA_CACHE") or Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "embeddyn" / "fpga").expanduser()
-        library = home / f"ct-core-{key}" / "ct_core.so"
+        library = home / f"{top.replace('_', '-')}-{key}" / f"{top}.so"
         if not library.is_file():
             if missing():
                 raise RuntimeError(f"compiling the HDL needs {', '.join(missing())} on the path (or OSS_CAD_SUITE_ROOT)")
@@ -113,19 +113,15 @@ def build(folder: Path) -> c.CDLL:
             work.mkdir(parents=True, exist_ok=True)
             suite = os.environ.get("OSS_CAD_SUITE_ROOT")
             env = {**os.environ, "PATH": os.pathsep.join([*([str(Path(suite) / "bin")] if suite else []), os.environ.get("PATH", "")])}
-            command = [_tool("verilator"), "--cc", "--build", "--exe", "-j", "2", "-O3", "-Wno-fatal", "-Wno-WIDTH", "--top-module", "ct_core", "--Mdir", str(work),
-                       "-CFLAGS", "-O2 -fPIC", "-LDFLAGS", "-shared", "-o", "ct_core.so", *map(str, sources), str(harness)]
+            command = [_tool("verilator"), "--cc", "--build", "--exe", "-j", "2", "-O3", "-Wno-fatal", "-Wno-WIDTH", "--top-module", top, "--Mdir", str(work),
+                       "-CFLAGS", "-O2 -fPIC", "-LDFLAGS", "-shared", "-o", f"{top}.so", *map(str, sources), str(harness)]
             made = subprocess.run(command, env=env, capture_output=True, text=True)
             if made.returncode:
                 raise RuntimeError(f"the HDL in {folder} does not compile:\n{(made.stderr or made.stdout).strip()[-2000:]}")
-            os.replace(work / "ct_core.so", library)
+            os.replace(work / f"{top}.so", library)
             shutil.rmtree(work, ignore_errors=True)
-        loaded = c.CDLL(str(library))
-        loaded.ct_new.restype = c.c_void_p
-        loaded.ct_free.argtypes = [c.c_void_p]
-        loaded.ct_run.argtypes = [c.c_void_p, c.POINTER(_In), c.POINTER(_Out)]
-        _loaded[key] = loaded
-        return loaded
+        _loaded[key] = c.CDLL(str(library))
+        return _loaded[key]
 
 
 class HdlCore:
@@ -133,6 +129,9 @@ class HdlCore:
 
     def __init__(self, folder: Path) -> None:
         self.library = build(folder)
+        self.library.ct_new.restype = c.c_void_p
+        self.library.ct_free.argtypes = [c.c_void_p]
+        self.library.ct_run.argtypes = [c.c_void_p, c.POINTER(_In), c.POINTER(_Out)]
         self.chip = self.library.ct_new()
         self._in, self._out = _In(), _Out()
 

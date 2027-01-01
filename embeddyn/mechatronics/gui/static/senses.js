@@ -67,7 +67,7 @@ export function cameraCard(node, header, depth = false) {
   foot.append(said, take.note);
   canvas.setAttribute('role', 'img');
   let shown = '', image = null, mm = null, wanted = '', times = [];
-  return { root, draw: () => {
+  const card = { root, draw: () => {
     take.tick();
     const { g, w, h } = fit(), signal = node.ports[0]?.signal, last = signal && newest(signal), session = state.session?.session;
     g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
@@ -76,7 +76,7 @@ export function cameraCard(node, header, depth = false) {
     const p = last.payload || {}, key = `${session}:${p.frame}`;
     if (key !== wanted) {
       wanted = key; const next = new Image(), q = query({ session, signal, f: p.frame });
-      next.onload = () => { image = next; shown = key; };
+      next.onload = () => { image = next; shown = key; card.draw(); };                // also when the run has ended meanwhile: nothing else would draw it
       next.src = `/api/display?${q}`;
       if (p.kind === 'depth') fetch(`/api/depth?${q}`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { mm = b && new Uint16Array(b); }).catch(() => { mm = null; });
       times = [...times.filter((t) => t < last.time_seconds), last.time_seconds].slice(-11);
@@ -100,6 +100,7 @@ export function cameraCard(node, header, depth = false) {
     const inside = at.x !== null && at.x >= x && at.x < x + iw && at.y >= y && at.y < y + ih, u = inside ? Math.floor((at.x - x) / k) : image.width >> 1, v = inside ? Math.floor((at.y - y) / k) : image.height >> 1, there = mm[v * image.width + u];
     g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(x + u * k, y + v * k, Math.max(k, 3), Math.max(k, 3)); words(g, there ? metres(there) : 'out of reach', Math.min(x + iw - 80, x + u * k + 8), Math.max(y + 32, y + v * k - 6));
   } };
+  return card;
 }
 
 /** A lidar's scan from above, ahead at the top; the mouse tells a point's distance and angle. */
