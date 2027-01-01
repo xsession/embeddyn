@@ -9,6 +9,7 @@ import { cameraCard, capture, lidarCard, microphoneScopeCard } from './senses.js
 import { beamCard, radarCard } from './radarview.js';
 import { microphoneCard, speakerCard } from './sound.js';
 import { topologyCard } from './topology.js';
+import { scanCard } from './scanview.js';
 import { layout, shared } from './instrumentlayout.js';
 
 const grid = document.getElementById('instrument-grid');
@@ -320,6 +321,7 @@ function buildCard(node) {
   if (kind === 'lidar_view') return lidarCard(node, header);
   if (kind === 'radar_view') return radarCard(node, header);
   if (kind === 'beam_view') return beamCard(node, header);
+  if (kind === 'scan_view') return scanCard(node, header);
   if (kind === 'topology_view') return topologyCard(node, header);
   if (kind === 'microphone_view') return microphoneScopeCard(node, header);
   if (kind === 'speaker') return speakerCard(node, header, setting);
@@ -368,7 +370,7 @@ const SMALL = { slider: 1, switch: 0.8, multimeter: 1.3, led: 0.8 };           /
 const VIEWS = {                                                                // [least, usual size, how much it is worth]
   serial_monitor: [[220, 96], [600, 230], 2.5], gauge: [[130, 110], [240, 190], 1.5], topology_view: [[200, 140], [600, 380], 3],
   oscilloscope: [[200, 100], [600, 230], 3], logic_analyser: [[220, 90], [600, 200], 2.5], xy_plotter: [[150, 120], [300, 260], 2], instrument_panel: [[220, 140], [600, 300], 3],
-  board_panel: [[200, 150], [640, 480], 3], board_3d: [[200, 150], [640, 480], 3], speaker: [[200, 90], [320, 160], 1.5], microphone: [[200, 90], [320, 160], 1.5],
+  board_panel: [[200, 150], [640, 480], 3], board_3d: [[200, 150], [640, 480], 3], speaker: [[200, 90], [320, 160], 1.5], scan_view: [[420, 300], [760, 560], 5], microphone: [[200, 90], [320, 160], 1.5],
 };
 
 /** What the layout has to know of a card. The size in the project says how large it would like to be; one that was dragged here has exactly that size. */

@@ -176,6 +176,8 @@ _INSTRUMENTS = [
      {"volume": 0.5, "muted": False, "high_pass": 20.0, "gain": 1.0}),
     ("camera_view", "Camera", "camera", 1, "The picture of a camera on a machine, or of a display: record it to a video file, take a photo, stream it live.",
      {"grid": ""}),
+    ("scan_view", "Scan viewer", "scan", 1, "The images of a CT, PET and SPECT over each other, in three cuts. Click sets the cross, the wheel goes through the body, and DICOM downloads the files.",
+     {"over": "PT", "window": "soft", "strength": 70}),
     ("tof_view", "ToF camera", "tof", 1, "The picture of a time-of-flight camera on a machine: distances in colours, and as numbers under the mouse.", {}),
     ("lidar_view", "Lidar", "lidar", 1, "The scans of a lidar on a machine from above, with the nearest thing and the distance under the mouse.",
      {"reach": "", "trail": "1"}),

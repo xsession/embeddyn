@@ -62,10 +62,10 @@ def load_image(folder: Path) -> Image:
     return Image(BlockReader(folder, "image").read(0), info["pixel_mm"], info)
 
 
-def make_image(folder: Path, iterations: int = 4, subsets: int = 6, attenuation: bool | np.ndarray = True, scatter: bool = True, uniformity: bool = True, smooth: float = 6.0, progress: Any = None, log_class: type[MachineLog] = MachineLog) -> Image:
-    """``attenuation``: a map in 1/mm on the pixels of the image, or True: that of the phantom itself."""
+def make_image(folder: Path, iterations: int = 4, subsets: int = 6, attenuation: bool | np.ndarray = True, scatter: bool = True, uniformity: bool = True, smooth: float = 6.0, progress: Any = None, log_class: type[MachineLog] = MachineLog, log: MachineLog | None = None) -> Image:
+    """``attenuation``: a map in 1/mm on the pixels of the image, or True: that of the phantom itself. ``log``: the machine log, when it is not in the scan's own folder (study.py)."""
     folder, given = Path(folder), attenuation if isinstance(attenuation, np.ndarray) else None
-    scan, log = about(folder), log_class.load(folder)
+    scan, log = about(folder), log if log is not None else log_class.load(folder)
     camera, raw = camera_of(scan), np.stack(list(BlockReader(folder, "raw")))
     seen = np.flatnonzero(raw[:, 0].sum((0, 2)) > 0.002 * raw[:, 0].sum((0, 2)).max())
     slices = slice(int(max(0, seen[0] - 2)), int(min(camera.along, seen[-1] + 3))) if len(seen) else slice(0, camera.along)

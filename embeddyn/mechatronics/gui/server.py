@@ -2508,13 +2508,13 @@ def make_handler(state: LabState):
             event_cursor = 0
             try:
                 while True:
+                    rows, cursor_next = session.snapshot(cursor)
+                    if session.status != last_status or (rows and cursor == 0):
+                        last_status = session.status          # before the events: with the first one the page empties its lists
+                        self._event("status", session.info())
                     events, event_cursor = session.events_since(event_cursor)
                     if events:
                         self._event("events", {"events": events})
-                    rows, cursor_next = session.snapshot(cursor)
-                    if session.status != last_status or (rows and cursor == 0):
-                        last_status = session.status
-                        self._event("status", session.info())
                     for start in range(0, len(rows), 2000):
                         self._event("rows", {"from": cursor + start, "rows": rows[start:start + 2000]})
                     cursor = cursor_next

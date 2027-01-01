@@ -1,0 +1,10 @@
+# The scan controller (firmware/pet-l476)
+mach create "pet"
+machine LoadPlatformDescription $ORIGIN/stm32l476.repl
+
+$bin?=$ORIGIN/../firmware/pet-l476.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+
+$quantum?="0.00001"
+emulation SetGlobalQuantum $quantum

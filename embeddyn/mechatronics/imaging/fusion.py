@@ -32,6 +32,7 @@ from .blocks import BlockReader, BlockWriter
 from .ctbody import CAPSULES, INSERTS
 from .ctimage import CtImage
 from .hybrid import KEV, TableLog
+from .machinelog import MachineLog
 from .reconstruct import Image
 from .xray import attenuation
 
@@ -72,9 +73,9 @@ def to_attenuation(hu: np.ndarray, kv: float) -> np.ndarray:
 
 
 # -- one image on the other ------------------------------------------------------------------------------------------------------------------
-def way(folder: Path, align: Sequence[float]) -> tuple[float, float, float]:
+def way(folder: Path, align: Sequence[float], log: MachineLog | None = None) -> tuple[float, float, float]:
     """What to add to a place in the CT's image to get it in the SPECT's, mm: what the controllers say, and the alignment table."""
-    said = TableLog.load(folder).reported()
+    said = (log if log is not None else TableLog.load(folder)).reported()
     return float(np.mean(said.travel)) + align[0], align[1], float(np.mean(said.lift)) + align[2]
 
 
@@ -135,15 +136,16 @@ def capsules(ct: CtImage, image: Image) -> tuple[np.ndarray, np.ndarray]:
 
 
 # -- the pair of scans -------------------------------------------------------------------------------------------------------------------------
-def make(ct_folder: Path, spect_folder: Path, align: Sequence[float] = (0.0, 0.0, 0.0), points: bool = False, corrected: bool = True, iterations: int = 6, smooth: float = 6.0) -> dict[str, Any]:
-    """The images of both scans, in the SPECT scan's folder: ``image`` (Bq/ml), ``ct`` (the CT on the SPECT's pixels), ``attenuation``, ``fused.png``, ``fusion.json``."""
+def make(ct_folder: Path, spect_folder: Path, align: Sequence[float] = (0.0, 0.0, 0.0), points: bool = False, corrected: bool = True, iterations: int = 6, smooth: float = 6.0, log: MachineLog | None = None) -> dict[str, Any]:
+    """The images of both scans, in the SPECT scan's folder: ``image`` (Bq/ml), ``ct`` (the CT on the SPECT's pixels), ``attenuation``, ``fused.png``, ``fusion.json``.
+    ``log``: that of the SPECT, when it is not in the scan's own folder (study.py)."""
     ct_folder, spect_folder = Path(ct_folder), Path(spect_folder)
     scan = scanfile.about(spect_folder)
-    camera, shift = scanfile.camera_of(scan), way(spect_folder, align)
+    camera, shift = scanfile.camera_of(scan), way(spect_folder, align, log)
     kv = float(ctfile.about(ct_folder)["kv"])
     ct = ctfile.load_image(ct_folder) if (ct_folder / "image.json").exists() else ctfile.make_image(ct_folder, **CT_PICTURE)
     weakens = attenuation_map(ct, kv, camera, shift)
-    image = scanfile.make_image(spect_folder, iterations=iterations, smooth=0.0 if points else smooth, attenuation=weakens if corrected and not points else False, log_class=TableLog)
+    image = scanfile.make_image(spect_folder, iterations=iterations, smooth=0.0 if points else smooth, attenuation=weakens if corrected and not points else False, log_class=TableLog, log=log)
     numbers = onto(ct, ct.values, image.places, shift, -1000.0)
     for name, values in (("ct", numbers), ("attenuation", weakens)):
         writer = BlockWriter(spect_folder, name)

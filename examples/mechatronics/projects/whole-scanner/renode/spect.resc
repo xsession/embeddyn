@@ -1,0 +1,11 @@
+# The controller of the SPECT gantry (firmware/gantry-l476): the chip, and TIM3, which counts the encoder.
+mach create "spect"
+machine LoadPlatformDescription $ORIGIN/stm32l476.repl
+machine LoadPlatformDescriptionFromString "timer3: Timers.STM32_Timer @ sysbus 0x40000400 { frequency: 80000000; initialLimit: 0xFFFF; -> nvic@29 }"
+
+$bin?=$ORIGIN/../firmware/gantry-l476.elf
+sysbus LoadELF $bin
+logLevel 3 sysbus
+
+$quantum?="0.00001"
+emulation SetGlobalQuantum $quantum

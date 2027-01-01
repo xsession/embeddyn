@@ -265,7 +265,7 @@ class CtGantry(Engine):
         scan["log"].save(scan["folder"])
         rows, folder = scan["log"].rows, scan["folder"]
         whole = int((rows["marks"].astype(int) & PARTLY == 0).sum())
-        ctfile.write_json(folder / "scan.json", ctfile.scan_json(self.ct, name=self.name, number=scan["number"], complete=not broken, stopped_by=why, views=len(rows), whole_views=whole, kv=scan["kv"], mas=round(float(rows["said_mas"].sum()), 3),
+        ctfile.write_json(folder / "scan.json", ctfile.scan_json(self.ct, name=self.name, number=scan["number"], complete=not broken, stopped_by=why, start_seconds=round(float(scan["start"]), 6), views=len(rows), whole_views=whole, kv=scan["kv"], mas=round(float(rows["said_mas"].sum()), 3),
                                                              seconds=round(float(rows["time"][-1] - rows["time"][0]), 6), arcs=self.tube.arcs, seed=self.seed, logic=self.core.kind, body={"name": self.body.name, "about": self.body.about}, raw_sha256=scan["raw"].sha256))
         self.events.append((now, "blocks", {"finished": folder.name, "folder": str(folder), "complete": not broken, "raw_sha256": scan["raw"].sha256}))
         if image and self.wants_image and whole > self.ct.views // 2 + 175:

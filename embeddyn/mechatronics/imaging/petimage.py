@@ -296,11 +296,11 @@ def randoms(ring: Ring, table: Table, bed: Bed) -> np.ndarray:
     return (u / np.maximum(alive, 1e-9))[group].astype(np.float32) * table.gain
 
 
-def _turned(pool: Any, folder: str, plan: Plan, beds: Sequence[Bed], image: np.ndarray, trues: float, wanted: float, a: np.ndarray, b: np.ndarray, bed: np.ndarray, when: np.ndarray, seed: int, count: int) -> tuple[np.ndarray, float]:
+def _turned(pool: Any, folder: str, plan: Plan, beds: Sequence[Bed], image: np.ndarray, trues: float, wanted: float, a: np.ndarray, b: np.ndarray, bed: np.ndarray, when: np.ndarray, seed: int) -> tuple[np.ndarray, float]:
     """(expected scattered counts of each pair's line, their part of all that are not random). `image` gives `trues` straight pairs; with its scattered ones it has to give `wanted`."""
     part = min(1.0, 300_000 / max(0.3 * trues, 1))
-    jobs = [(k, n) for k in range(len(beds)) for n in range(count)]
-    got = list(pool.map(_scatter, [folder] * len(jobs), [image] * len(jobs), [k for k, _ in jobs], [beds[k].weight * part / count for k, _ in jobs], [seed * 100 + n for _, n in jobs]))
+    jobs = [(k, n) for k in range(len(beds)) for n in range(PIECES)]
+    got = list(pool.map(_scatter, [folder] * len(jobs), [image] * len(jobs), [k for k, _ in jobs], [beds[k].weight * part / PIECES for k, _ in jobs], [seed * 100 + n for _, n in jobs]))
     crystal, out, total = np.arange(plan.ring.count), np.zeros(len(a), np.float32), 0.0
     row, place = np.divmod(crystal, plan.ring.around)
     group = place * ROUND // plan.ring.around * ALONG + row * ALONG // plan.ring.rings
@@ -321,6 +321,9 @@ def _turned(pool: Any, folder: str, plan: Plan, beds: Sequence[Bed], image: np.n
         out *= (math.sqrt(2 * math.pi) * plan.timed * times[_late(plan, a, b, bed, when, _middle(plan, image))]).astype(np.float32)
     scale = wanted / max(trues + total, 1)
     return out * scale, total / max(trues + total, 1)
+
+
+PIECES = 6                                                       # of the work, whatever the number of processes: the image is the same on every computer
 
 
 # -- the whole ------------------------------------------------------------------------------------------------------------------------------------------------
@@ -349,11 +352,11 @@ def reconstruct(ring: Ring, table: Table, beds: Sequence[Bed], mu: np.ndarray, g
         for name, values in (("a", a), ("b", b), ("bed", bed), ("when", (pairs["dt"] * (0.01 * LIGHT / 2)).astype(np.float32)), ("background", by_chance)):
             np.save(Path(folder) / f"{name}.npy", values)
         (Path(folder) / "plan.pickle").write_bytes(pickle.dumps(plan))
-        jobs = [(k, n) for k in range(len(beds)) for n in range(count)]
-        sees = sum(pool.map(_sensitivity, [folder] * len(jobs), [seed * 100 + n for _, n in jobs], [k for k, _ in jobs], [lines // count] * len(jobs))) / count
+        jobs = [(k, n) for k in range(len(beds)) for n in range(PIECES)]
+        sees = sum(pool.map(_sensitivity, [folder] * len(jobs), [seed * 100 + n for _, n in jobs], [k for k, _ in jobs], [lines // PIECES] * len(jobs))) / PIECES
         sees = gaussian_filter(sees.reshape(grid.shape), 1.5, mode="nearest")
         tell(0.15)
-        cuts = np.linspace(0, len(pairs), count * 2 + 1).astype(int).tolist()
+        cuts = np.linspace(0, len(pairs), PIECES * 2 + 1).astype(int).tolist()
         parts = list(zip(cuts[:-1], cuts[1:]))
         chance = np.maximum(np.concatenate(list(pool.map(_weaken, [folder] * len(parts), *zip(*parts)))), 1e-30)
         background = np.load(Path(folder) / "background.npy", mmap_mode="r+")                             # the workers see the same memory
@@ -366,7 +369,7 @@ def reconstruct(ring: Ring, table: Table, beds: Sequence[Bed], mu: np.ndarray, g
                 better = sum(pool.map(_improve, [folder] * len(parts), *zip(*parts), [subset] * len(parts), [subsets] * len(parts), [image] * len(parts)))
                 image = np.where(usable, image * better.reshape(grid.shape) * subsets / np.maximum(sees, 1e-30), 0).astype(np.float32)
             if n == 0 and scatter and corrected:
-                turned, share = _turned(pool, folder, plan, beds, gaussian_filter(image, 1.5), float((image * sees).sum()), len(pairs) - delayed, a, b, bed, pairs["dt"] * (0.01 * LIGHT / 2), seed, count)
+                turned, share = _turned(pool, folder, plan, beds, gaussian_filter(image, 1.5), float((image * sees).sum()), len(pairs) - delayed, a, b, bed, pairs["dt"] * (0.01 * LIGHT / 2), seed)
                 background[:] = (by_chance * flat + turned) / chance
                 background.flush()
                 image *= 1 - share

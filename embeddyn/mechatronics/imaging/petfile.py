@@ -58,9 +58,9 @@ def alive(ring: Ring, counted: np.ndarray) -> np.ndarray:
     return np.exp(-true * ring.dead)
 
 
-def beds(folder: Path, align: Sequence[float]) -> tuple[Ring, list[Bed]]:
+def beds(folder: Path, align: Sequence[float], log: MachineLog | None = None) -> tuple[Ring, list[Bed]]:
     """From the reports of the controllers. A module that was left out during a bed is left out of all of it."""
-    scan, log = about(folder), PetLog.load(folder).reported()
+    scan, log = about(folder), (log if log is not None else PetLog.load(folder)).reported()
     ring, raw, modules, out = Ring(**scan["ring"]), BlockReader(folder, "raw"), BlockReader(folder, "modules"), []
     for bed in np.unique(log.bed):
         rows = np.flatnonzero(log.bed == bed)
@@ -75,21 +75,22 @@ def beds(folder: Path, align: Sequence[float]) -> tuple[Ring, list[Bed]]:
     return ring, out
 
 
-def make_image(folder: Path, ct: CtMap | None, align: Sequence[float] = (0.0, 0.0, 0.0), wide: float = 176.0, low: float = -152.0, high: float = 128.0, progress: Any = None, cut: Sequence[float] | None = None, **more: Any) -> PetImage:
-    """``ct`` None: without any correction for the body. The image has `wide` mm to both sides, and in height from `low` to `high`. ``cut``: the place that the pictures go through. The rest is for petimage.reconstruct."""
+def make_image(folder: Path, ct: CtMap | None, align: Sequence[float] = (0.0, 0.0, 0.0), wide: float = 176.0, low: float = -152.0, high: float = 128.0, progress: Any = None, cut: Sequence[float] | None = None, log: MachineLog | None = None, cell: float = CELL, **more: Any) -> PetImage:
+    """``ct`` None: without any correction for the body. The image has `wide` mm to both sides, and in height from `low` to `high`. ``cut``: the place that the pictures go through. ``log``: the machine log, when it is not in
+    the scan's own folder (study.py). The rest is for petimage.reconstruct."""
     folder = Path(folder)
-    ring, given = beds(folder, align)
+    ring, given = beds(folder, align, log)
     first, last = (f(b.shift[0] for b in given) for f in (min, max))
-    ends = math.ceil((-last - ring.half) / CELL) * CELL, math.floor((ring.half - first) / CELL) * CELL
-    count = [int(round(v / CELL)) for v in (ends[1] - ends[0], 2 * wide, high - low)]
-    grid = Grid(np.array([ends[0] + CELL / 2, -wide + CELL / 2, low + CELL / 2]), CELL, tuple(count))      # type: ignore[arg-type]
+    ends = math.ceil((-last - ring.half) / cell) * cell, math.floor((ring.half - first) / cell) * cell
+    count = [int(round(v / cell)) for v in (ends[1] - ends[0], 2 * wide, high - low)]
+    grid = Grid(np.array([ends[0] + cell / 2, -wide + cell / 2, low + cell / 2]), cell, tuple(count))      # type: ignore[arg-type]
     mu = ct.attenuation(grid.places) if ct else np.zeros(grid.shape, np.float32)
     more = {"timing": ring.timing if more.pop("time_of_flight", False) else 0.0, "corrected": ct is not None, "work": folder, "progress": progress, **more}
     image = reconstruct(ring, load_table(folder), given, mu, grid, **more)
     writer = BlockWriter(folder, "image")
     row = writer.append(image.values.astype("<f4"))
     writer.close()
-    image.about |= {"unit": "Bq/ml", "axes": ["x", "y", "z"], "corner_mm": grid.corner.tolist(), "cell_mm": CELL, "align_mm": list(align), "attenuation": ct.about if ct else "not corrected", "sha256": row["sha256"],
+    image.about |= {"unit": "Bq/ml", "axes": ["x", "y", "z"], "corner_mm": grid.corner.tolist(), "cell_mm": cell, "align_mm": list(align), "attenuation": ct.about if ct else "not corrected", "sha256": row["sha256"],
                     "beds": [{"seconds": b.seconds, "shift_mm": [round(v, 3) for v in b.shift], "without_modules": [n + 1 for n in range(ring.modules) if b.alive[n] == 0]} for b in given], "note": pictures.NOTE}
     write_json(folder / "image.json", image.about)
     (folder / "image.png").write_bytes(pictures.png(overlay(image, ct, cut)))

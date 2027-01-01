@@ -280,6 +280,33 @@ def _events(base, session):
     return events
 
 
+def test_the_stream_tells_the_status_before_the_first_events(lab, tmp_path):
+    """The page empties its lists with the first status: events that came before it would be lost."""
+    (tmp_path / "bell.py").write_text("""class Bell:
+    inputs, outputs, states, initial, event_outputs = (), ("x",), (), (), ("rings",)
+    def __init__(self): self.events = []
+    def initial_state(self): return []
+    def derivatives(self, t, x, u): return []
+    def output(self, t, x, u): self.events.append((t, "rings", {"n": 1})); return {"x": 0.0}
+    def pop_events(self): out, self.events = self.events, []; return out
+""")
+    (tmp_path / "bell.yaml").write_text("""name: bell
+step_seconds: 0.001
+duration_seconds: 0.01
+instances:
+  bell: {domain: electrical, model: "bell.py:Bell", options: {backend: python, outputs: {x: bell.x}, events: {rings: bell.rings}}}
+signals:
+  bell.x: {domain: electrical}
+  bell.rings: {domain: electrical, kind: event}
+""")
+    info = _post(lab, "run", {"graph": _post(lab, "open", {"path": str(tmp_path / "bell.yaml")})})
+    time.sleep(1.0)                                              # the run is over before the page listens
+    told = _events(lab, info["session"])
+    names = [name for name, _ in told]
+    assert told[-2][1]["status"] == "done", told[-2][1]
+    assert "events" in names and names[0] == "status"
+
+
 def test_http_api_open_run_stream_save(lab, tmp_path):
     with urllib.request.urlopen(lab + "/", timeout=10) as response:
         assert b"embeddyn" in response.read()

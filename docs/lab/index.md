@@ -53,6 +53,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | make a CT scan with four controllers and an FPGA, break something, and see it in the image | [CT scanner](ct.md) |
 | take one patient through a CT and a SPECT scanner, align the two, and lay their images over each other | [SPECT/CT scanner](spect-ct.md) |
 | follow a tracer with a PET ring: find pairs of photons in an FPGA, correct them, and calculate the image | [PET scanner](pet.md) |
+| take one patient through CT, PET and SPECT, and look at the three images over each other | [CT, PET and SPECT](whole-scanner.md) |
 | draw the state machine of the firmware and watch it run | [States](states.md) | |
 | design the operator's screens | [UI](uidesign.md) | |
 | design a controller and get its code | [Control](control.md) | |

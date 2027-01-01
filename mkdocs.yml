@@ -186,6 +186,7 @@ nav:
           - CT scanner: lab/ct.md
           - SPECT/CT scanner: lab/spect-ct.md
           - PET scanner: lab/pet.md
+          - CT, PET and SPECT: lab/whole-scanner.md
           - States: lab/states.md
           - UI: lab/uidesign.md
       - Design the behaviour:

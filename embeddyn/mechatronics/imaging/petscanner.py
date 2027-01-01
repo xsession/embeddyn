@@ -273,7 +273,7 @@ class PetScanner(Engine):
         subject = petbody.make(self.subject, **dict(self.settings))
         (scan["folder"] / "truth.json").write_text(json.dumps({"kinds": scan["truth"]}) + "\n", encoding="utf-8")
         petfile.write_json(scan["folder"] / "scan.json", {"kind": "PET", "name": self.name, "ring": asdict(self.ring), "subject": {"name": subject.name, "about": subject.phantom.about, "settings": dict(self.settings)},
-                                                          "mounted_off_mm": list(self.off), "time_factor": self.time_factor, "complete": complete, "blocks": scan["raw"].count, "pairs": scan["pairs"],
+                                                          "mounted_off_mm": list(self.off), "start_seconds": round(float(scan["start"]), 6), "level": self.level, "place_ct": self.place_ct, "time_factor": self.time_factor, "complete": complete, "blocks": scan["raw"].count, "pairs": scan["pairs"],
                                                           "logic": self.core.kind if self.core else "", "note": pictures.NOTE})
         self.given["scans"] = float(self.scans)
         self.events.append((now, "scan", {"finished": True, "complete": complete, "folder": str(scan["folder"])}))

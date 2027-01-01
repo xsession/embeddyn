@@ -26,6 +26,7 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 | **CT scanner** | a 16-row helical CT: rotor, generator, table and enable chain with real firmware and Verilog, 20 guards, and the image calculated from what the controllers report | [CT scanner](ct.md) |
 | **SPECT/CT scanner** | one table and six controllers for two scanners: the CT corrects the absorption of the gamma image, three capsules align both, and both images are laid over each other | [SPECT/CT scanner](spect-ct.md) |
 | **PET scanner** | a ring of 24 detector modules, the pair finder in Verilog, a controller that leaves out dead modules and checks every clock, and an image corrected with a CT | [PET scanner](pet.md) |
+| **CT, PET and SPECT in one machine** | seven controllers, one table, one machine log: three images in one frame, a scan viewer with three cuts, and DICOM files for other viewers | [CT, PET and SPECT](whole-scanner.md) |
 | **Instruments that fit** | all instruments of a project at once, also on a small display | [Their size](builder.md#the-instrument-editor) |
 | **Radio networks** | emulated ESP32, ESP8266 and nRF52840 with working Wi-Fi and Bluetooth, a BLE range test, a mesh of all three, and a map of who hears whom | [Radio networks](radio.md) |
 | **LoRa and GPS** | the TTGO LoRa32 (433/470 MHz) and the NEO-6M GPS module, and a tracker made of them that you drag over the map | [LoRa and GPS](lora-gps.md) |

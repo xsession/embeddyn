@@ -234,10 +234,13 @@ class PythonModelAdapter(SimulatorAdapter):
         read = getattr(self.plant, what, None)
         if port is None or (read is None and signal not in self._last.get(what, {})):
             raise KeyError(f"nothing senses {signal!r}")
-        return read(port, *more) if read is not None else self._last[what][signal]
+        if read is not None:
+            return read(port, *more)
+        kept = self._last[what][signal]
+        return kept(port, *more) if callable(kept) else kept
 
     def stop(self) -> None:
         if hasattr(self.plant, "picture"):       # they stay readable after the run, as those of a display do
-            self._last = {what: {topic: getattr(self.plant, what)(port) for port, topic in self.event_map.items()} for what in ("picture", "depth", "track", "shape")}
+            self._last = {what: {topic: self.plant.shape if what == "shape" and getattr(self.plant, "readable_after", False) else getattr(self.plant, what)(port) for port, topic in self.event_map.items()} for what in ("picture", "depth", "track", "shape")}
             self.plant.close()
         self.plant = None

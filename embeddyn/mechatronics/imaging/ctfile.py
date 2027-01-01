@@ -56,9 +56,10 @@ def load_table(folder: Path, ct: Ct) -> Table:
 
 
 def make_image(folder: Path, kernel: str = "standard", size: float = 360.0, pixels: int = 320, thick: float = 2.0, middle_y: float = 0.0, middle_z: float = 0.0, bridged: bool = True, bad: str = "",
-               workers: int = 0, x_from: float | None = None, x_to: float | None = None, progress: Any = None) -> CtImage:
+               workers: int = 0, x_from: float | None = None, x_to: float | None = None, progress: Any = None, log: MachineLog | None = None) -> CtImage:
+    """``log``: the machine log, when it is not in the scan's own folder (study.py)."""
     folder = Path(folder)
-    scan, log = about(folder), ViewLog.load(folder).reported()
+    scan, log = about(folder), (log if log is not None else ViewLog.load(folder)).reported()
     ct, table = ct_of(scan), load_table(folder, ct_of(scan))
     table.bad = tuple(int(c) for c in bad.split(",") if c.strip())
     marks = log.marks.astype(int)

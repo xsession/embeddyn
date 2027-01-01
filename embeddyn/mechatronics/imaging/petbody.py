@@ -28,6 +28,7 @@ from .phantoms import Phantom, Shape
 SPHERES = ((10.0, 60.0), (13.0, 0.0), (17.0, 300.0), (22.0, 240.0), (28.0, 180.0), (37.0, 120.0))
 AROUND = 57.2
 BARREL = 5e3                                                     # Bq/ml
+CAPSULE = 1e6                                                    # Bq in each capsule
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,12 @@ def point(activity: float = 2e6, y: float = 10.0, z: float = 0.0, x: float = 0.0
     return Subject("point", Body("point", (Solid("ellipsoid", (x, y, z), (1, 1, 1), "water"),), "a small source in air"), Phantom("point", points=(((x, y, z), activity),), about="a small source in air"))
 
 
+def capsules(activity: float = CAPSULE) -> Subject:
+    """The three capsules of the alignment, here with F-18; the 511 keV that their titanium takes are left out."""
+    body = ctbody.capsules()
+    return Subject("capsules", body, Phantom("capsules", points=tuple((at, activity) for at in ctbody.CAPSULES), about=body.about))
+
+
 def chest(activity: float = 1.0) -> Subject:
     """The drawn patient an hour after F-18 FDG. The heart muscle, the liver and the marrow take some, and so does the nodule of 8 mm in the left lung. Drawn, not measured."""
     body, k = ctbody.chest(), 1e3 * activity
@@ -85,7 +92,7 @@ def chest(activity: float = 1.0) -> Subject:
     return Subject("chest", body, Phantom("chest", (*_weakening(body), *glow), about="a drawn chest an hour after F-18 FDG, with a nodule of 8 mm", spheres=(("nodule", (62.0, -112.0, 6.0), 4.0),)))
 
 
-KINDS = {"chest": chest, "quality": quality, "barrel": barrel, "point": point}
+KINDS = {"chest": chest, "capsules": capsules, "quality": quality, "barrel": barrel, "point": point}
 
 
 @lru_cache(maxsize=8)
