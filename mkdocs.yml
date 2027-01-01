@@ -181,6 +181,8 @@ nav:
           - Mechanical: lab/mechanical.md
           - Quieter fan: lab/fan.md
           - Cryogenics: lab/cryo.md
+          - Laser cutter: lab/laser.md
+          - 3-D printing slicer: lab/slicer.md
           - Medical scanner: lab/scanner.md
           - Patient table: lab/patient-table.md
           - CT scanner: lab/ct.md

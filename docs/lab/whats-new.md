@@ -4,6 +4,8 @@ What was added to the Lab in December 2026, by what you can do with it. Each par
 
 | New | In one line | Where |
 |---|---|---|
+| **Laser cutter** | draw, import, engrave pictures, test cards, preview with times, and run a GRBL machine | [Laser](laser.md) |
+| **3-D printing slicer** | OrcaSlicer behind a page of the Lab: 1,248 printer profiles, painting, layers, and sending to Klipper, OctoPrint and PrusaLink | [Slicer](slicer.md) |
 | **Debug the FPGA** | hold the emulated FPGA at any clock, watch all its signals, step through the C program of a processor inside it, also from GDB and VS Code | [FPGA debug](fpga-debug.md) |
 | **The source of a firmware part** | right button › **Edit the source in VS Code** or **Open in the pin configurator**; also in its properties | [Firmware](firmware.md#the-source-of-a-program) |
 | **Close** | closes the project; the Lab stays empty, also the next time it starts | [Finding your way](index.md#finding-your-way) |

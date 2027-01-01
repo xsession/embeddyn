@@ -102,6 +102,8 @@
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
   <button data-ws="fan" title="Fan: shape the blades and the chamber of a blower, simulate its noise, and let a search find a quieter one"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C10 7 11 3.5 14.5 3.5c2.500 0 3 3-2.500 6.700M13.600 12.900c3.800-.1 6.300 2.500 4.500 5.500-1.300 2.200-4.100 1.100-4.500-5.500M10.400 12.900c-1.700 3.300-5.300 4.200-7 1.200-1.200-2.200 1.100-4.100 7-1.200"/></svg></button>
   <button data-ws="cryo" title="Cryo: design a cryostat for an MRI magnet, a quantum computer or a lab bench. Heat loads, magnet, material list and how to build it"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500M4.300 11l3.400-.9-.9-3.400M19.700 13l-3.400.9.9 3.400M19.700 11l-3.400-.9.900-3.400M4.300 13l3.400.9-.9 3.400"/></svg></button>
+  <button data-ws="laser" title="Laser: draw or open what a laser cuts and engraves, see its way, save the G-code or run the machine"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5l-3 4-3-4zM12 12v6M8 15l1.5 1.5M16 15l-1.5 1.5M3 20h18"/></svg></button>
+  <button data-ws="slicer" title="Slicer: lay models on the plate of a 3-D printer and slice them with OrcaSlicer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg></button>
   <button data-ws="states" title="States: state machines as a drawing and a linear statechart; checks, simulation, code, live from a run or a board (CHSM)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="8" height="6" rx="1.6"/><rect x="13" y="14.5" width="8" height="6" rx="1.6"/><path d="M7 9.5v8h6M11 6.5h6v8"/><path d="m11.2 15.7 1.8 1.8-1.8 1.8M15.2 12.7l1.8 1.8 1.8-1.8"/></svg></button>
   <button data-ws="uidesign" title="UI: visual designer for operator panels and display screens (Universal UI Designer)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M3 8h18M7 12h6M7 15h3M16 11v5"/><path d="M9 21h6"/></svg></button>
   <button data-ws="leds" title="LEDs: effects, palettes, segments, presets and playlists on addressable LED chains (WS2812, SK6812, APA102), live on the project's chains"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17c3-1 4-6 7-6s4 5 6 5 4-4 7-5"/><circle cx="5" cy="7" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="7" r="1.6"/><path d="M5 3v1M12 1.5v1M19 3v1"/></svg></button>
@@ -1123,6 +1125,53 @@
     <aside id="fd-form" class="hl-form" aria-label="The floppy and the drive"></aside>
   </div>
 </div>
+<div class="workspace" id="ws-laser" aria-label="Laser">
+  <div class="ws-toolbar">
+    <b>Laser</b>
+    <select id="ls-pick" aria-label="Drawing" title="Your drawings"></select><span id="ls-dirty" class="hl-note"></span>
+    <button id="ls-new">New</button><button id="ls-save" title="Ctrl+S">Save</button><button id="ls-saveas">Save as…</button>
+    <button id="ls-open" title="SVG, DXF, LightBurn, PDF, pictures, G-code. Or drop files on the drawing">Import…</button><input id="ls-file" type="file" multiple hidden accept=".svg,.dxf,.lbrn2,.lbrn,.pdf,.png,.jpg,.jpeg,.bmp,.gif,.webp,.tif,.tiff,.gcode,.nc,.gc,.json,.laser">
+    <select id="ls-out" aria-label="Export" title="Export"><option value="">Export…</option><option value="gcode">G-code</option><option value=".svg">SVG</option><option value=".dxf">DXF</option><option value=".lbrn2">LightBurn</option><option value=".pdf">PDF</option></select>
+    <button id="ls-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button id="ls-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+    <button id="ls-extra" title="Boxes, tags, signs, gears, rulers, puzzles, QR codes and more">Ready things…</button><button id="ls-fit" title="The whole sheet">Fit</button><button id="ls-help">Commands</button>
+    <span id="ls-said" class="hl-note" role="status"></span>
+    <div id="ls-modes" class="hl-tabs" role="tablist"><button data-mode="draw" role="tab">Draw</button><button data-mode="preview" role="tab">Preview</button><button data-mode="machine" role="tab">Machine</button></div>
+  </div>
+  <div class="ls-body">
+    <div id="ls-tools" class="ls-tools" role="toolbar" aria-label="Tools"></div>
+    <div id="ls-stage" class="ls-stage">
+      <canvas id="ls-canvas" tabindex="0" aria-label="The drawing"></canvas>
+      <div id="ls-play" class="hl-play" hidden><button id="ls-run" title="Play">▶</button><input id="ls-clock" type="range" min="0" aria-label="Time"><span id="ls-time"></span><select id="ls-faster" aria-label="How fast it plays"><option value="1">1 ×</option><option value="4" selected>4 ×</option><option value="20">20 ×</option><option value="100">100 ×</option></select></div>
+      <div id="ls-command" class="ls-command"><input id="ls-type" placeholder="Type a command: REC 0,0 @50,30" aria-label="Command" autocomplete="off" spellcheck="false"><div id="ls-layers" class="ls-layers" role="toolbar" aria-label="Layers"></div><span id="ls-at"></span></div>
+    </div>
+    <aside id="ls-side" class="hl-form" aria-label="Settings"></aside>
+  </div>
+</div>
+<div class="workspace" id="ws-slicer" aria-label="Slicer">
+  <div class="ws-toolbar">
+    <b>Slicer</b>
+    <select id="sl-pick" aria-label="Plate" title="Your plates"></select><span id="sl-dirty" class="hl-note"></span>
+    <button id="sl-new">New</button><button id="sl-save" title="Ctrl+S. A 3MF project that OrcaSlicer opens too">Save</button><button id="sl-saveas">Save as…</button>
+    <button id="sl-add" title="STL, 3MF, OBJ, AMF, STEP, SolidCraft; G-code for a look at it. Or drop files on the plate">Add model…</button><input id="sl-file" type="file" multiple hidden accept=".stl,.3mf,.obj,.amf,.step,.stp,.sc,.gcode,.gco,.g">
+    <select id="sl-simple" aria-label="Add a simple body"><option value="">Add body…</option><option value="box">Box</option><option value="cylinder">Cylinder</option><option value="ball">Ball</option><option value="cone">Cone</option><option value="ring">Ring</option></select>
+    <button id="sl-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button id="sl-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+    <button id="sl-arrange" title="Lay all objects side by side (A)">Arrange</button><button id="sl-fit" title="The whole chosen object, or the whole plate if none is chosen (F)">Fit</button>
+    <span id="sl-said" class="hl-note" role="status"></span>
+    <div id="sl-modes" class="hl-tabs" role="tablist"><button data-mode="plate" role="tab">Plate</button><button data-mode="layers" role="tab">Layers</button><button data-mode="printer" role="tab">Printer</button></div>
+    <button id="sl-slice" class="primary">Slice</button>
+  </div>
+  <div id="sl-setup" class="hl-empty" hidden><h2>OrcaSlicer is being fetched</h2><p>The slicer that works behind this page, and its profiles of 1,200 printers. It is done once.</p><pre id="sl-log"></pre><button id="sl-again" hidden>Try again</button></div>
+  <div id="sl-body" class="sl-body">
+    <aside id="sl-left" class="hl-form sl-form" aria-label="Objects"></aside>
+    <div class="sl-stage" id="sl-stage">
+      <canvas id="sl-canvas" aria-label="The plate"></canvas><canvas id="sl-over" tabindex="0" aria-label="The plate with its objects"></canvas>
+      <div id="sl-tools" class="ls-tools sl-tools" role="toolbar" aria-label="Tools"></div><div id="sl-hint" class="sl-hint" hidden></div>
+      <div id="sl-high" class="sl-high" hidden><span id="sl-z"></span><input id="sl-top" type="range" min="0" aria-label="Up to layer"><input id="sl-low" type="range" min="0" aria-label="From layer"></div>
+      <div id="sl-along" class="hl-play" hidden><button id="sl-run" title="Play">▶</button><input id="sl-step" type="range" min="0" aria-label="Along the layer"><span id="sl-now"></span></div>
+    </div>
+    <aside id="sl-side" class="hl-form sl-form" aria-label="Settings"></aside>
+  </div>
+</div>
 <div class="workspace" id="ws-cryo" aria-label="Cryo">
   <div class="ws-toolbar">
     <b>Cryo</b>
@@ -1604,6 +1653,8 @@
 <script type="module" src="/hall.js"></script>
 <script type="module" src="/fan.js"></script>
 <script type="module" src="/cryo.js"></script>
+<script type="module" src="/laser.js"></script>
+<script type="module" src="/slicer.js"></script>
 <script type="module" src="/discs.js"></script>
 <script type="module" src="/floppies.js"></script>
 <script type="module" src="/drone.js"></script>

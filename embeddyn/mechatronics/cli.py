@@ -1589,6 +1589,121 @@ def cryogenics(
     typer.echo(json.dumps(found, indent=1) if as_json else "\n".join(lines))
 
 
+@mechatronics_app.command("laser")
+def laser_cutter(
+    drawing: str = typer.Argument("", help="A file (.laser.json, .svg, .dxf, .lbrn2, .pdf, .png, .jpg) or the name of one of the Lab's drawings (none: lists them)."),
+    out: Optional[Path] = typer.Option(None, "--out", "-o", help="Write the G-code into this file, or another drawing if it ends in .svg, .dxf, .lbrn2 or .pdf."),
+    speed: Optional[float] = typer.Option(None, "--speed", min=0.1, help="Speed in mm/s, for each layer."),
+    power: Optional[float] = typer.Option(None, "--power", min=0, max=100, help="Power in percent, for each layer."),
+    passes: Optional[int] = typer.Option(None, "--passes", min=1, max=200, help="How often, for each layer."),
+    dialect: str = typer.Option("", "--dialect", help="What the machine understands: grbl (also grblHAL and FluidNC), marlin, smoothie."),
+    as_json: bool = typer.Option(False, "--json", help="Everything."),
+) -> None:
+    """A drawing for a laser cutter: what is wrong with it, how long it takes, its G-code (the Lab's Laser workspace)."""
+    from .gui import laser as lab
+    from .laser import check, files, gcode, plan
+    if not drawing:
+        typer.echo("\n".join(lab.names()) or "no drawings yet")
+        return
+    try:
+        path = Path(drawing) if Path(drawing).is_file() else lab.path_of(drawing)
+        if not path.is_file():
+            raise LookupError(f"there is no drawing {drawing!r}")
+        doc = json.loads(path.read_text(encoding="utf-8")) if path.name.endswith(".json") else files.read(path.name, path.read_bytes())
+        for layer in doc["layers"]:
+            layer["output"] = layer.get("output", True)
+            for step in layer.get("steps") or []:
+                step.update({k: v for k, v in (("speed", speed), ("power", power), ("passes", passes)) if v is not None})
+        if dialect:
+            if dialect not in gcode.DIALECTS:
+                raise ValueError("the dialect is one of " + ", ".join(gcode.DIALECTS))
+            doc["machine"] = {**(doc.get("machine") or {}), "dialect": dialect}
+        wrong, runs = check.checks(doc), plan.plan(doc)
+        sums = plan.timed(runs, gcode.machine_of(doc))
+        if out:
+            out.write_bytes(files.write(doc, out.suffix.lower()) if out.suffix.lower() in files.WRITES else gcode.write(doc, runs, path.stem).encode())
+    except (LookupError, ValueError) as error:
+        raise typer.BadParameter(str(error)) from None
+    if as_json:
+        typer.echo(json.dumps({"time": sums, "checks": wrong, "notes": doc.get("notes") or [], "layers": doc["layers"], "out": str(out) if out else None}, indent=1, default=float))
+    else:
+        typer.echo("\n".join([f"takes about {sums['time']:.0f} s", *(f"{c['level']}: {c['text']}" for c in wrong), *(f"left out: {n}" for n in doc.get("notes") or []), *([f"wrote {out}"] if out else [])]))
+    if any(c["level"] == "error" for c in wrong):
+        raise typer.Exit(1)
+
+
+@mechatronics_app.command("slice")
+def slice_models(
+    models: Optional[list[Path]] = typer.Argument(None, help="Models (STL, 3MF, OBJ, AMF, STEP), or one plate saved by the Lab."),
+    printer: str = typer.Option("", "--printer", help="The printer's whole name, or a part of it. Alone: lists the printers it fits."),
+    process: str = typer.Option("", "--process", help="The print profile (default: the printer's own)."),
+    filament: str = typer.Option("", "--filament", help="The filament (default: the printer's own)."),
+    setting: Optional[list[str]] = typer.Option(None, "--set", help="A setting of OrcaSlicer, such as sparse_infill_density=30%. May be given again."),
+    out: Path = typer.Option(Path("plate.gcode"), "--out", "-o", help="The G-code file."),
+    setup: bool = typer.Option(False, "--setup", help="Fetch OrcaSlicer first, if it is not here (about 200 MB)."),
+    as_json: bool = typer.Option(False, "--json", help="Everything."),
+) -> None:
+    """Slice models for a 3-D printer with OrcaSlicer, without its window (the Lab's Slicer workspace)."""
+    import tempfile
+    import time
+
+    from .slicing import engine, job, meshes, profiles, project
+    if setup and not engine.status()["ready"]:
+        typer.echo("fetching OrcaSlicer ...", err=True)
+        engine.set_up([])
+    if not engine.status()["ready"]:
+        raise typer.BadParameter("OrcaSlicer is not here yet: add --setup, or open the Lab's Slicer workspace once")
+    fits = [p for p in profiles.printers() if printer.lower() in p["name"].lower()]
+    fits = [p for p in fits if p["name"].lower() == printer.lower()] or fits
+    if not models:
+        typer.echo("\n".join(p["name"] for p in fits) or "no printer is called so")
+        return
+    try:
+        with tempfile.TemporaryDirectory(prefix="embeddyn-slice-") as held:
+            store = meshes.Store(Path(held) / "models")
+            missing = [str(m) for m in models if not m.is_file()]
+            if missing:
+                raise LookupError("there is no file " + ", ".join(missing))
+            plate = project.opened(models[0].read_bytes(), store) if len(models) == 1 and models[0].suffix.lower() == ".3mf" else None
+            if plate is None or printer:
+                if not printer or len(fits) != 1:
+                    raise ValueError(f"which printer? {len(fits)} are called so: " + ", ".join(p["name"] for p in fits[:8]) + (" ..." if len(fits) > 8 else "") if printer else "name the printer with --printer")
+                first = profiles.choices(fits[0]["maker"], fits[0]["name"])["first"]
+                objects = plate["objects"] if plate else []
+                for path in [] if plate else models:
+                    for name, body in meshes.read(path.name, path.read_bytes()):
+                        body, _ = meshes.centred(body)
+                        objects.append({"id": f"o{len(objects) + 1}", "name": name, "mesh": store.put(body), "at": [0, 0, 0]})
+                plate = {"printer": {"maker": fits[0]["maker"], "name": fits[0]["name"]}, "process": {"name": first["process"]}, "filaments": [{"name": first["filament"], "color": "#f5762a"}], "objects": objects}
+                places = {p["id"]: p for p in project.arranged(plate, store)}
+                if any(p.get("no_room") for p in places.values()):
+                    raise ValueError("the models do not fit on one plate")
+                for thing in objects:
+                    thing["at"] = places[thing["id"]]["at"]
+            if process:
+                plate["process"] = {"name": process}
+            if filament:
+                plate["filaments"][0]["name"] = filament
+            for text in setting or []:
+                key, _, value = text.partition("=")
+                plate["process"].setdefault("changes", {})[key.strip()] = value.strip()
+            wrong = [c["text"] for c in project.checks(plate, store) if c["level"] == "error"]
+            if wrong:
+                raise ValueError("; ".join(wrong))
+            work = job.Job(Path(held) / "work", store)
+            work.start(plate)
+            while (now := work.status())["state"] == "running":
+                time.sleep(0.1)
+            if now["state"] != "done":
+                raise ValueError(now.get("why") or "it could not be sliced")
+            shutil.copyfile(Path(held) / "work" / "last" / "plate.gcode", out)
+    except (LookupError, ValueError) as error:
+        raise typer.BadParameter(str(error)) from None
+    made = now["summary"]
+    typer.echo(json.dumps({"out": str(out), "summary": made, "warnings": now.get("warnings") or []}, indent=1) if as_json else
+               "\n".join([f"wrote {out}: {made['time'] / 60:.0f} min, {made['weight']:.1f} g, {made['layer_count']} layers", *(now.get("warnings") or [])]))
+
+
 @mechatronics_app.command("drone")
 def fpv_drone(
     track: str = typer.Argument("", help="A track to fly by the autopilot: its name, or a .json file (none: lists tracks and drones)."),

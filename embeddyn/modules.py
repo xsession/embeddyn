@@ -90,6 +90,8 @@ MODULES: tuple[Module, ...] = (
            services=("solidcraft",), submodules=("externals/solidcraft",), starts=("mechanical",), mb=400, note="A checkout builds it with Rust, which takes long and much memory"),
     Module("fan", "Fan design", "Shapes quiet blowers and searches for better ones", "Electronics and mechanics", ("fan",),
            services=("solidcraft",), submodules=("externals/solidcraft",)),
+    Module("laser", "Laser cutter and engraver", "Draws, opens and prepares what a laser cuts, and runs the machine", "Electronics and mechanics", ("laser",), extras=("laser",), mb=150),
+    Module("slicer", "3-D printing", "Slices models for 3-D printers with OrcaSlicer, which it downloads at the first use", "Electronics and mechanics", ("slicer",), extras=("laser",), mb=150),
     Module("bench", "Measure real boards", "The test bench, and the HackRF radio (pyontrust)", "Test and measure", ("bench", "sdr"), extras=("bench",),
            services=("pyontrust",), submodules=("externals/pyontrust",), starts=("bench",), mb=600),
     Module("hardware", "Real hardware in a run", "Real sensors and motors beside the simulated ones", "Test and measure", ("realparts",), recommended=True),
@@ -114,14 +116,15 @@ PRESETS: dict[str, tuple[str, tuple[str, ...]]] = {
     "firmware": ("Firmware", ("emulation", "compiler", "pins", "states", "control", "debug", "power", "hardware")),
     "fpga": ("FPGA", ("fpga", "fpga-build", "fpga-loader", "emulation")),
     "electronics": ("Electronics", ("pins", "harness", "analog", "rf", "bench", "power")),
-    "mechanics": ("Machines and robots", ("emulation", "mechanisms", "mechanical", "control", "harness", "power", "fan", "cryo", "hall", "hardware")),
+    "mechanics": ("Machines and robots", ("emulation", "mechanisms", "mechanical", "control", "harness", "power", "fan", "cryo", "laser", "slicer", "hall", "hardware")),
     "all": ("Everything", tuple(m.id for m in MODULES)),
 }
 
 # A module that has to be importable for a set of Python packages to count as there.
 PROBES = {"studio": ("fastapi", "numpy", "markdown", "serial", "can", "certifi"), "boards": ("pdfplumber", "PIL", "scipy"), "pins": ("flask", "pdfplumber"), "rf": ("skrf", "scipy"),
           "bench": ("flask", "scipy", "matplotlib", "pandas", "serial", "can", "cv2"), "mujoco": ("mujoco",), "fmi": ("fmpy", "pythonfmu3"),
-          "cluster": ("grpc",), "mechatronics-storage": ("pyarrow",), "comms": ("cryptography",)}
+          "cluster": ("grpc",), "mechatronics-storage": ("pyarrow",), "comms": ("cryptography",),
+          "laser": ("shapely", "numpy", "scipy", "PIL", "cv2", "fontTools", "pypdfium2", "serial")}
 
 
 def frozen() -> bool:

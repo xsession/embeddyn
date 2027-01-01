@@ -80,6 +80,8 @@ Name: "electronics\analog"; Description: "Analog circuits: The ngspice circuit s
 Name: "electronics\rf"; Description: "Radio and EMC: Filters, matching, antennas and limits"; Types: everything; Flags: dontinheritcheck
 Name: "electronics\mechanical"; Description: "3-D CAD and physics: SolidCraft: parts, assemblies, flow, heat and strength"; Types: everything; Flags: dontinheritcheck
 Name: "electronics\fan"; Description: "Fan design: Shapes quiet blowers and searches for better ones"; Types: everything; Flags: dontinheritcheck
+Name: "electronics\laser"; Description: "Laser cutter and engraver: Draws, opens and prepares what a laser cuts, and runs the machine"; Types: everything; Flags: dontinheritcheck
+Name: "electronics\slicer"; Description: "3-D printing: Slices models for 3-D printers with OrcaSlicer, which it downloads at the first use"; Types: everything; Flags: dontinheritcheck
 Name: "test"; Description: "Test and measure"; Types: full everything custom
 Name: "test\bench"; Description: "Measure real boards: The test bench, and the HackRF radio (pyontrust)"; Types: everything; Flags: dontinheritcheck
 Name: "test\hardware"; Description: "Real hardware in a run: Real sensors and motors beside the simulated ones"; Types: full everything custom
@@ -152,6 +154,8 @@ begin
   if WizardIsComponentSelected('electronics\rf') then Result := Result + ' rf';
   if WizardIsComponentSelected('electronics\mechanical') then Result := Result + ' mechanical';
   if WizardIsComponentSelected('electronics\fan') then Result := Result + ' fan';
+  if WizardIsComponentSelected('electronics\laser') then Result := Result + ' laser';
+  if WizardIsComponentSelected('electronics\slicer') then Result := Result + ' slicer';
   if WizardIsComponentSelected('test\bench') then Result := Result + ' bench';
   if WizardIsComponentSelected('test\hardware') then Result := Result + ' hardware';
   if WizardIsComponentSelected('test\computer') then Result := Result + ' computer';
