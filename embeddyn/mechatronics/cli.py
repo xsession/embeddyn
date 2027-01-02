@@ -1651,18 +1651,21 @@ def watch_(
     lift: float = typer.Option(52, "--lift", help="With --listen: the lift angle of that watch, degrees."),
     part: Optional[list[str]] = typer.Option(None, "--part", help="Only this part, by its name in the parts list. May be given again."),
     scale: float = typer.Option(1, "--scale", help="Files of this many times the size: 10 makes a model that can be printed."),
+    strong: bool = typer.Option(False, "--strength", help="Also the stress in teeth, arbors, springs and the balance in a knock, by SolidCraft's solvers."),
     out: Optional[Path] = typer.Option(None, "--out", "-o", help="Write a file: .zip or .stl, .step, .dxf, .svg, .csv (parts list), .wav (its ticking), or .watch.json."),
     as_json: bool = typer.Option(False, "--json", help="Everything."),
 ) -> None:
     """A mechanical watch: rate, amplitude and power reserve of a design, its files, a search for trains, or the timing of a recorded one (the Lab's Watch workspace)."""
+    from .gui import mechanical
     from .gui import watch as lab
-    from .watch import design, files, timing, wizard
+    from .watch import design, files, strength, timing, wizard
     try:
         if listen:
             if listen.stat().st_size > timing.MOST:
                 raise ValueError("this recording is too large: half a minute is enough")
             r = lab.listen(listen.read_bytes(), {"lift": str(lift)})
-            typer.echo(json.dumps(r, indent=1) if as_json else f"{r['beats']} beats an hour  rate {r['rate']:+.1f} s/day  amplitude {f'{r["amplitude"]:.0f}°' if r['amplitude'] else 'not heard'}  beat error {r['error']:.1f} ms  ({r['count']} beats, {r['missed']} not clear)")
+            heard = f"{r['amplitude']:.0f}°" if r["amplitude"] else "not heard"
+            typer.echo(json.dumps(r, indent=1) if as_json else f"{r['beats']} beats an hour  rate {r['rate']:+.1f} s/day  amplitude {heard}  beat error {r['error']:.1f} ms  ({r['count']} beats, {r['missed']} not clear)")
             return
         plans = None
         if watch:
@@ -1687,14 +1690,19 @@ def watch_(
             if Path(called).suffix != out.suffix.lower():
                 raise ValueError("several parts make several STL files: end the name in .zip, or choose one with --part")
             out.write_bytes(data)
+        held = strength.study(made) if strong else []
+    except strength.NoSolver as error:
+        typer.echo(f"{error}: open the Strength page of the Lab's Watch workspace once, or build it in externals/solidcraft: {mechanical.BUILD_SOLVER}", err=True)
+        raise typer.Exit(1) from None
     except (LookupError, ValueError, OSError) as error:
         raise typer.BadParameter(f"{design.BY[error.field]['title']}: {error}" if isinstance(error, design.Wrong) and error.field in design.BY else str(error)) from None
     facts, notes = design.facts(made, now, course), design.notes(made, now)
     if as_json:
-        typer.echo(json.dumps(lab._plain({"plans": plans, "settings": doc["settings"], "facts": facts, "notes": notes, "out": str(out) if out else None}), indent=1))
+        typer.echo(json.dumps(lab._plain({"plans": plans, "settings": doc["settings"], "facts": facts, "notes": notes, **({"strength": [{k: v for k, v in q.items() if k != "picture"} for q in held]} if strong else {}), "out": str(out) if out else None}), indent=1))
         return
     said = lambda v: " / ".join(map(said, v)) if isinstance(v, (list, tuple)) else "-" if v is None else f"{v:.4g}" if isinstance(v, (int, float)) and abs(v) < 1000 else f"{v:.0f}" if isinstance(v, (int, float)) else str(v)     # noqa: E731
-    typer.echo("\n".join([*(line for g in facts for line in (g["title"], *(f"  {a}: {said(v)} {u}".rstrip() for a, v, u in g["rows"]))), *(f"{n['level']}: {n['text']}" for n in notes)]))
+    typer.echo("\n".join([*(line for g in facts for line in (g["title"], *(f"  {a}: {said(v)} {u}".rstrip() for a, v, u in g["rows"]))), *(f"{n['level']}: {n['text']}" for n in notes),
+                          *(["Strength, the weakest first", *(f"  {q['title']}: " + (q.get("error") or f"safety {q['safety']:.2f}, {q['stress']:.4g} MPa ({q['load']})") for q in sorted(held, key=lambda q: q["safety"] or 0))] if held else [])]))
     if out:
         typer.echo(f"wrote {out}")
 

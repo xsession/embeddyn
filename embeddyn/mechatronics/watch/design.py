@@ -22,7 +22,7 @@ METALS = {"glucydur": ("Beryllium bronze (Glucydur kind)", 8.3, 17.0), "brass": 
 SPRINGS = {"alloy": ("Compensating alloy (Nivarox kind)", 200.0, 12.0, 8.0), "steel": ("Blued steel", 210.0, -240.0, 11.5), "silicon": ("Silicon with oxide, compensating", 165.0, 26.0, 2.6)}
 STEEL = 7.85
 
-GROUPS = {"state": "State of the watch", "train": "Train", "sizes": "Sizes of the teeth", "spring": "Mainspring", "escapement": "Escapement", "balance": "Balance", "hairspring": "Hairspring and regulator", "losses": "Losses", "motion": "Hands", "layout": "Where the parts stand"}
+GROUPS = {"state": "State of the watch", "train": "Train", "sizes": "Sizes of the teeth", "spring": "Mainspring", "escapement": "Escapement", "balance": "Balance", "hairspring": "Hairspring and regulator", "losses": "Losses", "motion": "Hands", "strength": "Strength and knocks", "layout": "Where the parts stand"}
 
 
 def _n(name: str, group: str, title: str, first: float, low: float, high: float, unit: str = "", hint: str = "", whole: bool = False) -> dict[str, Any]:
@@ -77,6 +77,10 @@ FIELDS: list[dict[str, Any]] = [
 
     _n("z_cannon", "motion", "Cannon pinion", 12, 8, 40, "teeth", whole=True), _n("z_minute", "motion", "Minute wheel", 36, 12, 120, "teeth", whole=True), _n("z_minute_p", "motion", "Minute pinion", 10, 8, 40, "teeth", whole=True),
     _n("z_hour", "motion", "Hour wheel", 40, 12, 120, "teeth", whole=True), _n("m_motion", "motion", "Module at the cannon pinion", 0.1, 0.04, 1, "mm"),
+
+    _n("shock", "strength", "Knock", 3000, 0, 20000, "g", "How many times its weight each part feels. A fall of 1 m on wood is about 3000, an estimate"),
+    _c("shock_proof", "strength", "Jewels of the balance", "spring", [("spring", "In springs (shock protection)"), ("none", "Fixed")], "In springs they give way in a knock until the thick part of the staff meets its stop"),
+    _n("shock_give", "strength", "A pivot carries then", 0.4, 0.01, 20, "N", "The force of the jewel's spring when the staff meets its stop: an estimate"), _n("fillet", "strength", "Rounding at the pivots", 0.03, 0, 0.5, "mm", "The hollow where a pivot meets its arbor. A sharp corner breaks sooner. 0: not counted"),
 
     _n("a_barrel", "layout", "Barrel", 90, -360, 360, "°", "Direction from the centre, seen from above"), _n("a_third", "layout", "Third wheel, from the centre", 0, -360, 360, "°"), _n("a_fourth", "layout", "Fourth wheel, from the third", 0, -360, 360, "°"),
     _n("a_escape", "layout", "Escape wheel, from the fourth", 0, -360, 360, "°"), _n("a_lever", "layout", "Lever and balance, from the escape wheel", 0, -360, 360, "°"), _n("plate", "layout", "Radius of the plate (0: as needed)", 0, 0, 200, "mm"),

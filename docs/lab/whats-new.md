@@ -5,7 +5,7 @@ What was added to the Lab in December 2026 and January 2027, by what you can do 
 | New | In one line | Where |
 |---|---|---|
 | **Gears and pulleys** | gears, racks, planetary sets and belts that run together; teeth for a speed; STL, STEP, DXF and SVG | [Gears](gears.md) |
-| **Mechanical watch** | train, lever escapement, balance and springs that run; rate, amplitude and power reserve; listens to a real watch; STL, STEP, DXF and SVG | [Watch](watch.md) |
+| **Mechanical watch** | train, lever escapement, balance and springs that run; rate, amplitude and power reserve; the stress in each part, from a tooth to the balance in a fall; listens to a real watch; STL, STEP, DXF and SVG | [Watch](watch.md) |
 | **Laser cutter** | draw, import, engrave pictures, test cards, preview with times, and run a GRBL machine | [Laser](laser.md) |
 | **3-D printing slicer** | OrcaSlicer behind a page of the Lab: 1,248 printer profiles, painting, layers, and sending to Klipper, OctoPrint and PrusaLink | [Slicer](slicer.md) |
 | **Debug the FPGA** | hold the emulated FPGA at any clock, watch all its signals, step through the C program of a processor inside it, also from GDB and VS Code | [FPGA debug](fpga-debug.md) |

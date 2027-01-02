@@ -1087,6 +1087,64 @@ class Workbench:
             out["saved"] = lab.do({"do": "save", "name": save, "design": doc})
         return out
 
+    @tool("Mechanical watches: train, lever escapement, balance, springs. Nothing given: the examples and the saved ones. `name`: its numbers and warnings. `settings`: changes to it, by setting name; `fields` shows the names, "
+          "values and limits of all settings. `find`: looks for a train of so many beats an hour that runs `reserve` hours. `then`: fit (balance to the power), arrange (places of the parts), regulate (rate to zero), in this order. "
+          "`strength`: stress and safety of teeth, arbors, springs and the balance in a knock, weakest first. `files`: writes parts, parts list or sound. `save`: keeps it under this name for the Lab.",
+          {"name": _s("an example, a saved watch or a .watch.json file"), "settings": {"type": "object"}, "fields": {"type": "boolean"}, "find": _n("beats an hour, such as 18000, 21600 or 28800"), "reserve": _n("hours, 40 if not given"),
+           "then": {"type": "array", "items": {"type": "string", "enum": ["fit", "arrange", "regulate"]}}, "strength": {"type": "boolean"}, "files": _s("a file that ends in .zip (STL), .step, .dxf, .svg, .csv or .wav"), "save": _s("a name; a watch that is there already is not replaced")})
+    def watch(self, name: str = "", settings: dict[str, Any] | None = None, fields: bool = False, find: float = 0, reserve: float = 40, then: list[str] | None = None, strength: bool = False, files: str = "", save: str = "") -> dict[str, Any]:
+        from pathlib import Path
+
+        from ..mechatronics.gui import watch as lab
+        from ..mechatronics.watch import design, wizard
+        from ..mechatronics.watch import files as writing
+        if not any((name, settings, fields, find)):
+            return {"examples": list(design.EXAMPLES), "saved": lab.names(), "folder": str(lab.folder())}
+        doc = design.new() if not name else design.example(name) if name in design.EXAMPLES else lab.read(Path(name) if name.endswith(".json") else lab.path_of(name))
+        now = dict(doc.get("settings") or {})
+        out: dict[str, Any] = {}
+        if find:
+            plans = wizard.plans({"beats": find, "reserve": reserve, "leaves": 7}, now)
+            now, out["trains"] = dict(plans[0]["settings"]), [q["title"] for q in plans[:5]]
+        known = {f["name"]: f for f in design.FIELDS}
+        for key in settings or {}:
+            if key not in known:
+                raise ValueError(f"there is no setting {key!r}. {_close(key, known)}")
+        now.update(settings or {})
+        doc = {**doc, "settings": now}
+        if fields:
+            return {"fields": {f["name"]: " ".join(str(v) for v in (f["title"] + ":", now.get(f["name"], f["first"]), f.get("unit") or "", "of " + ", ".join(o[0] for o in f["options"]) if f["type"] == "choice" else f"({f['low']} to {f['high']})") if v != "") for f in design.FIELDS}}
+        for step in [s for s in ("fit", "arrange", "regulate") if s in (then or ()) or (find and s != "regulate")]:
+            now.update(lab.do({"do": step, "design": doc})["settings"])
+        made = design.Watch(doc)
+        state, course = made.at(), made.reserve(40)
+        out["numbers"] = {g["title"]: {a: [v, u] if u else v for a, v, u in g["rows"]} for g in lab._plain(design.facts(made, state, course))}
+        out["notes"] = [f"{n['level']}: {n['text']} (setting {n['field']})" for n in design.notes(made, state)]
+        if find or then:
+            out["settings"] = now
+        if strength:
+            found = lab.strong(doc)
+            if not found["ready"]:
+                if found["build"]["state"] in ("", "done"):
+                    lab.build()
+                out["strength"] = found["build"]["error"] or "SolidCraft's solvers are being built, which takes some minutes: ask again later"
+            else:
+                out["strength"] = [{"part": q["title"], "state": {"near": "close to its limit", "bad": "too weak"}.get(q["state"], q["state"]), "safety": q["safety"] and round(q["safety"], 2), "stress_MPa": q["stress"] and round(q["stress"], 1), "limit": q["limit"],
+                                    "load": q["load"], "setting": q["setting"], **{k: q[k] for k in ("note", "error") if k in q}} for q in sorted(found["rows"], key=lambda q: q["safety"] or 0)]
+        if files:
+            to = Path(files).expanduser()
+            data, _ = writing.write({**doc, "name": doc.get("name") or to.stem}, "stl" if to.suffix.lower() == ".zip" else to.suffix.lower().lstrip("."), None, 1)
+            if to.exists():
+                raise ValueError(f"{to} is there already: give another name")
+            to.write_bytes(data)
+            out["written"] = str(to)
+        if save:
+            kept = lab.do({"do": "save", "design": doc, "name": save, "over": False})
+            if kept.get("exists"):
+                raise ValueError(f"there is a watch {save!r} already: give another name")
+            out["saved"] = kept["saved"]
+        return out
+
     @tool("FPV drones and their tracks. Nothing given: the lists. `build` (a drone's document, or its name): weight, thrust, speed, flight time. `track` (its document, or its name): the autopilot flies it "
           "and says its time or where it failed. The lists show what a document looks like; `save` keeps a document that was given.",
           {"build": {"type": ["object", "string"]}, "track": {"type": ["object", "string"]}, "save": {"type": "boolean"}})

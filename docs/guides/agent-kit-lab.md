@@ -66,7 +66,7 @@ there. Keep `~/.hermes` on a Linux file system and link only its large folders (
 | the project | `project_list`, `project_open`, `project_new`, `project_show`, `project_set`, `project_check`, `project_save`, `project_undo` |
 | parts | `part_search`, `part_info`, `part_add`, `part_set`, `part_remove` |
 | wires | `connect`, `disconnect` |
-| results | `run`, `read_run`, `run_list`, `run_compare`, `power`, `hall`, `hall_example`, `cryo`, `drone`, `disc`, `floppy` |
+| results | `run`, `read_run`, `run_list`, `run_compare`, `power`, `hall`, `hall_example`, `cryo`, `drone`, `watch`, `disc`, `floppy` |
 
 They are made for small models:
 
@@ -92,6 +92,7 @@ They are made for small models:
 | `firmware-on-a-board` | firmware in Renode, its console, buses |
 | `find-faults` | a run that fails, or a result that cannot be right |
 | `read-results` | reporting a run, comparing two |
+| `mechanical-watch` | a watch from its beat and power reserve; rate, amplitude, and which part is too weak |
 
 They are in `embeddyn/agents/skills/embeddyn-lab/`. The calls and numbers in their examples come from real runs.
 
@@ -103,6 +104,12 @@ Ask your agent:
 > settling time.
 
 It should end near 0.12 s, and `/tmp/speed.yaml` opens in the Lab.
+
+A second one, without a project:
+
+> Design a watch with 28,800 beats an hour that runs 60 hours. Which of its parts is the weakest, and what makes it stronger?
+
+The first question about strength builds SolidCraft's solvers, which takes some minutes.
 
 ## Tests
 

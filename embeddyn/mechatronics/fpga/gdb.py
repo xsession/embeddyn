@@ -224,7 +224,7 @@ class GdbServer:
         d = self.debugger
         try:
             if what == "signals":
-                return "".join(f"{s['name']}{f'[{s['first']}..{s['first'] + s['count'] - 1}]' if s['count'] else ''}  {s['bits']} bit\n"
+                return "".join(s["name"] + (f"[{s['first']}..{s['first'] + s['count'] - 1}]" if s["count"] else "") + f"  {s['bits']} bit\n"
                                for s in d.signals if rest.lower() in s["name"].lower()) or "no such signal\n"
             if what == "read" and words:
                 return "".join(f"{n} = {v:#x} ({v})\n" for n, v in zip(words, d.read(*words)))

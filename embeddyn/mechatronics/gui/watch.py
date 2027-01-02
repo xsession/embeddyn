@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import shapely
 
-from ..watch import bodies, design, files, physics, timing, wizard
+from ..watch import bodies, design, files, physics, strength, timing, wizard
 from ..watch.escapement import RAD
 
 MOST_BYTES = timing.MOST
@@ -107,6 +107,57 @@ def scene(doc: dict[str, Any]) -> dict[str, Any]:
                    "turns": {"escape": watch.train["escape"]}, "facts": design.facts(watch, now, course), "notes": design.notes(watch, now), "positions": hang, "warm": warm, "course": course, "day": day, "heard": watch.heard(), "strip": timing.strip(watch, 30)})
 
 
+_build: dict[str, Any] = {"state": "", "error": "", "log": []}
+_strong: "OrderedDict[str, list[dict[str, Any]]]" = OrderedDict()
+_solving = threading.Lock()
+
+
+def build() -> None:
+    """Builds SolidCraft's solver in the background, or builds it again when it is older than the strength studies."""
+    from . import mechanical, provision
+    with _lock:
+        if _build["state"] == "working":
+            return
+        _build.update(state="working", error="", log=[])
+
+    def work() -> None:
+        try:
+            if mechanical.home() is None:
+                provision.run("watch", "SolidCraft", provision.fetch_submodule("externals/solidcraft"), _build["log"])
+            at = mechanical.home()
+            cargo = provision.cargo_build(at, ["solidcraft-multiphysics"]) if at else []
+            if not cargo:
+                raise ValueError("SolidCraft's source (externals/solidcraft) and Rust's cargo are needed to build the solver: https://rustup.rs")
+            provision.run("watch", "Strength solvers", [provision.Step("build the solvers", (cargo[0].command[0], *mechanical.BUILD_SOLVER.split()[1:]), at)], _build["log"])
+            if not strength.solver():
+                raise ValueError("SolidCraft's source here is older than the strength studies: update externals/solidcraft")
+            _build["state"] = "done"
+        except Exception as error:                               # noqa: BLE001  (the page shows it)
+            _build.update(state="failed", error=str(error) or type(error).__name__)
+    threading.Thread(target=work, name="watch-build", daemon=True).start()
+
+
+def strong(doc: dict[str, Any]) -> dict[str, Any]:
+    """The strength of all parts, without their pictures. What does not change them (position, warmth, how far it is wound) is not worked out again."""
+    settings = {k: v for k, v in (doc.get("settings") or {}).items() if k not in STATE}
+    program = strength.solver()
+    if not program:
+        from . import provision
+        return {"ready": False, "auto": provision.autostart() and provision.enabled(), "build": {**_build, "log": _build["log"][-4:]}}
+    key = hashlib.sha256(json.dumps([settings, program, Path(program).stat().st_mtime], sort_keys=True).encode()).hexdigest()[:20]
+    with _solving:                                               # one after the other: the last change is the one that counts
+        if key not in _strong:
+            try:
+                _strong[key] = _plain(strength.study(design.Watch({"settings": settings}), program))
+            except design.Wrong as error:
+                return {"ready": True, "wrong": str(error), "field": error.field}
+            while len(_strong) > 6:
+                _strong.popitem(last=False)
+        _strong.move_to_end(key)
+        rows = _strong[key]
+    return {"ready": True, "key": key, "years": strength.LIFE, "rows": [{**{k: v for k, v in q.items() if k != "picture"}, "drawn": bool(q["picture"])} for q in rows]}
+
+
 def do(body: dict[str, Any]) -> dict[str, Any]:
     what = body.get("do")
     if what == "list":
@@ -120,11 +171,22 @@ def do(body: dict[str, Any]) -> dict[str, Any]:
     if what == "forget":
         path_of(body.get("name")).unlink(missing_ok=True)
         return {"watches": names()}
+    if what == "build":
+        build()
+        return {}
+    if what == "picture":                                       # of one part of a study that was asked for before
+        rows = _strong.get(str(body.get("key")))
+        found = next((q for q in rows or [] if q["name"] == body.get("name")), None)
+        if found is None:
+            raise LookupError("this study is not held any more")
+        return {"picture": found["picture"]}
     doc = body.get("design")
     if not isinstance(doc, dict):
         raise ValueError(f"unknown: {what!r}")
     if what == "scene":
         return scene(doc)
+    if what == "strength":
+        return strong(doc)
     if what == "plans":
         return {"plans": wizard.plans(body.get("ask") or {}, doc.get("settings"))}
     if what == "arrange":
@@ -156,4 +218,4 @@ def listen(data: bytes, query: dict[str, str]) -> dict[str, Any]:
     return _plain(timing.listen(data, float(query.get("lift") or 52), int(beats) if beats.isdigit() and 3600 <= int(beats) <= 72000 else None))
 
 
-__all__ = ["answer", "do", "folder", "listen", "mesh", "names", "path_of", "read", "scene"]
+__all__ = ["answer", "do", "folder", "listen", "mesh", "names", "path_of", "read", "scene", "strong"]

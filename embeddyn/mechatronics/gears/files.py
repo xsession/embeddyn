@@ -259,6 +259,9 @@ def step(rows: list[dict[str, Any]], name: str) -> bytes:
             corner = [0] * len(p)
             edges: dict[tuple[int, int], int] = {}
 
+            def towards(way: np.ndarray) -> int:
+                return put(f"DIRECTION('',{triple(way)})")
+
             def vertex(i: int) -> int:
                 if not corner[i]:
                     place[i] = put(f"CARTESIAN_POINT('',{triple(p[i])})")
@@ -276,12 +279,14 @@ def step(rows: list[dict[str, Any]], name: str) -> bytes:
                             va, vb = vertex(u), vertex(v)
                             way = p[v] - p[u]
                             long = float(np.linalg.norm(way))
-                            line = put(f"LINE('',#{place[u]},#{put(f'VECTOR({chr(39) * 2},#{put(f'DIRECTION({chr(39) * 2},{triple(way / long)})')},{real(long)})')})")
+                            vector = put(f"VECTOR('',#{towards(way / long)},{real(long)})")
+                            line = put(f"LINE('',#{place[u]},#{vector})")
                             edges[u, v] = put(f"EDGE_CURVE('',#{va},#{vb},#{line},.T.)")
                         used.append(put(f"ORIENTED_EDGE('',*,*,#{edges[u, v]},{'.T.' if a < b else '.F.'})"))
                     bounds.append(put(f"{'FACE_OUTER_BOUND' if k == 0 else 'FACE_BOUND'}('',#{put('EDGE_LOOP(' + chr(39) * 2 + ',(' + ','.join(f'#{e}' for e in used) + '))')},.T.)"))
                 side = solids.frame_along(n)[0]
-                plane = put(f"PLANE('',#{put(f'AXIS2_PLACEMENT_3D({chr(39) * 2},#{place[loops[0][0]]},#{put(f'DIRECTION({chr(39) * 2},{triple(n)})')},#{put(f'DIRECTION({chr(39) * 2},{triple(side)})')})')})")
+                axes = put(f"AXIS2_PLACEMENT_3D('',#{place[loops[0][0]]},#{towards(n)},#{towards(side)})")
+                plane = put(f"PLANE('',#{axes})")
                 shell.append(put(f"ADVANCED_FACE('',({','.join(f'#{b}' for b in bounds)}),#{plane},.T.)"))
             bodies.append(put(f"MANIFOLD_SOLID_BREP('{safe(q['name'])}',#{put('CLOSED_SHELL(' + chr(39) * 2 + ',(' + ','.join(f'#{f}' for f in shell) + '))')})"))
         product = put(f"PRODUCT('{safe(q['name'])}','{safe(q['name'])}','',(#{about}))")

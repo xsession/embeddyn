@@ -44,5 +44,6 @@ board, slider, scope). Parts have **pins**; a **wire** goes from an output to an
 | real firmware on an emulated board, UART, CAN | `firmware-on-a-board` |
 | a run ends in an error, or the result cannot be right | `find-faults` |
 | say what a run shows, compare two runs | `read-results` |
+| a mechanical watch: its train, rate, strength | `mechanical-watch` |
 
 For anything else: `docs_search`, then `docs_read` with one section.

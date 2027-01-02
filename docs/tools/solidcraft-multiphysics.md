@@ -279,6 +279,7 @@ results panel; SolidCraft's `docs/multiphysics-workspace.md` describes them in f
 | **X-ray anode heat** | `multiphysics.xray_anode.create` | focal spot, track, anode and housing temperatures over a list of exposures; the power the tube takes for how long |
 | **Contact corrosion** | `multiphysics.corrosion.create` | film growth and metal loss of plated contacts over periods of air, humidity and gases; contact resistance, ISA-71.04 class |
 | **Vibration** | `multiphysics.vibration.create` | resonances of the bodies with supports, mode shapes, frequency response at measuring points |
+| **Strength of small parts** | `multiphysics.study.create` with the template `flat-part-tooth`, `hairspring`, `mainspring-strip`, `pivot-shaft` or `flank-contact` | stress in flat parts, springs, stepped shafts and touching flanks, from the shape and load in the case. The Lab's [Watch](../lab/watch.md#is-it-strong-enough) uses these solvers |
 | **Ionic wind** | `multiphysics.model.ion_wind` | emitter wires and collectors in an airflow study: current, power, thrust, the field and the push on the air |
 
 **Several graphics cards and servers.** `companion/cfd-grid` runs studies on several graphics cards and machines:
