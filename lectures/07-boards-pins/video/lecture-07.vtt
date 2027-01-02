@@ -1,0 +1,166 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:01.842
+Welcome to lecture seven.
+
+00:00:01.842 --> 00:00:09.431
+Firmware does not run on a chip alone but on a board: LEDs, buttons, a console, sensors, each on a pin.
+
+00:00:09.431 --> 00:00:22.472
+In this lecture you put a dev board into a project, bind its pins the right way round, describe a board of your own, plan its pins, and keep company boards in a private library.
+
+00:00:23.372 --> 00:00:27.417
+Renode emulates a chip: its processor and its peripherals.
+
+00:00:27.417 --> 00:00:34.460
+A product is a board: an LED on one pin, a button on another, a console on a UART, a sensor on a bus.
+
+00:00:34.460 --> 00:00:41.224
+The firmware knows the board only through those pins, so the test bench has to know them as well.
+
+00:00:41.224 --> 00:00:46.872
+That knowledge lives in the bindings, and this lecture is about getting it right.
+
+00:00:47.772 --> 00:00:52.518
+The Lab's Dev boards list holds the bench's boards as ready parts.
+
+00:00:52.518 --> 00:01:06.251
+Drag one onto the schematic and it arrives working: the board as a Renode machine, a demo program, an LED part for each LED, a push button for each button and a serial monitor on its console.
+
+00:01:06.251 --> 00:01:10.349
+The list in devboards dot py has twenty six boards today.
+
+00:01:11.249 --> 00:01:16.212
+The example is the instance the Lab makes for a NUCLEO L476RG.
+
+00:01:16.212 --> 00:01:24.458
+Its script is generated from the board list and loads the board file of the Renode tree, then the demo.
+
+00:01:24.458 --> 00:01:28.781
+The console is USART2, the ST LINK's virtual COM port.
+
+00:01:28.781 --> 00:01:37.187
+A function generator stands in for a finger and holds the user button from one second to one point eight.
+
+00:01:38.087 --> 00:01:40.551
+Two bindings make the board usable.
+
+00:01:40.551 --> 00:01:44.704
+The LED binding reads the level of pin A5 after every step.
+
+00:01:44.704 --> 00:01:48.364
+The button binding drives pin C13 before every step.
+
+00:01:48.364 --> 00:01:52.377
+The NUCLEO's user button pulls its pin low while pressed.
+
+00:01:52.377 --> 00:02:00.049
+That is active low, so the binding inverts: a one on the signal, the finger pressing, drives the pin to zero.
+
+00:02:00.949 --> 00:02:07.970
+The demo blinks LD2 every one hundred and sixty milliseconds of virtual time and counts the blinks on the console.
+
+00:02:07.970 --> 00:02:12.466
+Six blinks come before the button, and the LED is on about half the time.
+
+00:02:12.466 --> 00:02:19.857
+While the button is held the LED stays on, and the console says button pressed and button released at the right moments.
+
+00:02:20.757 --> 00:02:26.025
+In the Lab the board is one part, and its firmware is chosen in the inspector.
+
+00:02:26.025 --> 00:02:35.279
+The LED part lights with pin A5, the serial monitor shows the console, and the logic analyser shows the finger on the button and the LED.
+
+00:02:35.279 --> 00:02:39.804
+Press Run and watch the LED stop blinking while the button is held.
+
+00:02:40.704 --> 00:02:44.270
+A board of your own is a folder with a board dot yaml.
+
+00:02:44.270 --> 00:02:55.296
+Board list finds the Renode platform of a chip, and board new writes a description to fill in: the microcontroller, the size, and the parts with their pins and places.
+
+00:02:55.296 --> 00:02:58.399
+It came with an LED and a button to start from.
+
+00:02:58.399 --> 00:03:01.766
+The Lab's plus Board editor works on the same file.
+
+00:03:02.666 --> 00:03:13.755
+The plus Board button has five ways in: a dev board by its name, the KiCad design files, a CubeMX project, a board Renode already knows, or just a photo.
+
+00:03:13.755 --> 00:03:15.784
+Each gives a board dot yaml.
+
+00:03:15.784 --> 00:03:28.250
+Board check then loads the board in Renode, asks every part for an answer, starts the firmware, and ends with one when something does not work, so it can run in a pipeline.
+
+00:03:29.150 --> 00:03:33.145
+The Pins workspace runs the pin configurator inside the Lab.
+
+00:03:33.145 --> 00:03:43.933
+You assign pins on the package and it finds the conflicts, then writes what the firmware project needs: a devicetree overlay, a configuration, or bare metal code.
+
+00:03:43.933 --> 00:03:51.924
+Its emulation setup turns the firmware folder into an emulated one, with scripts, debug configuration and a Lab project.
+
+00:03:52.824 --> 00:03:58.143
+When the pins are planned, the bindings need not be written by hand.
+
+00:03:58.143 --> 00:04:06.905
+Bindings from pinplan reads the plan and the device's Renode pin data and writes the GPIO, PWM and ADC bindings.
+
+00:04:06.905 --> 00:04:14.180
+Bus pins are reported, because a UART or a CAN controller is bound in Renode, not pin by pin.
+
+00:04:14.180 --> 00:04:17.857
+A pin it cannot map is an error, never a guess.
+
+00:04:18.757 --> 00:04:22.612
+Company boards do not belong in embeddyn's repository.
+
+00:04:22.612 --> 00:04:31.108
+A private library is a folder of your own, usually a git repository, with boards, parts, Lab designs and Renode models.
+
+00:04:31.108 --> 00:04:37.034
+embeddyn only remembers where it is, and refuses a library inside its own checkout.
+
+00:04:37.034 --> 00:04:43.388
+Put copies a board or a whole project in, and check with run loads every board in Renode.
+
+00:04:44.288 --> 00:04:51.081
+Mock mode replaces every firmware instance with a small PI controller on fixed firmware signal names.
+
+00:04:51.081 --> 00:04:56.730
+A board has none of those, so under mock the LED never lights and every check fails.
+
+00:04:56.730 --> 00:05:07.759
+Pins can only be checked against the real firmware, so this lecture's projects run with real Renode, and their tests only when the lecture's Renode variable is set.
+
+00:05:08.659 --> 00:05:14.018
+Your homework is the same board with two bindings written from a quick look.
+
+00:05:14.018 --> 00:05:18.742
+The LED was bound to D13, and the button as if pressing gave a one.
+
+00:05:18.742 --> 00:05:24.172
+Both are wrong: the bench never sees the LED, and the button works backwards.
+
+00:05:24.172 --> 00:05:32.774
+Find the LED's real port pin and the button's polarity, in the board's documents or in the Lab, and make every check pass.
+
+00:05:33.674 --> 00:05:34.373
+To sum up.
+
+00:05:34.373 --> 00:05:40.596
+A board is a chip plus the knowledge of which pin drives which part, and which way round.
+
+00:05:40.596 --> 00:05:49.056
+Dev boards come ready, your own board is a board dot yaml, and the Pins workspace plans the pins and writes the bindings.
+
+00:05:49.056 --> 00:05:51.922
+Company boards go into a private library.
+
+00:05:51.922 --> 00:05:54.789
+Next time: the electronics, with ngspice.

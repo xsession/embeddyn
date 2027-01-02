@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.100
+Thirteen hobby servos, 20 cables, one battery
+
+00:00:03.100 --> 00:00:06.133
+It trots: MuJoCo works out joints, weight and floor
+
+00:00:06.133 --> 00:00:08.600
+Its cables bend with every step, and age
+
+00:00:08.600 --> 00:00:12.133
+An emulated STM32H747 gets the picture of the camera in its head
+
+00:00:12.133 --> 00:00:14.933
+Its program finds the red ball and steers the cat to it
+
+00:00:14.933 --> 00:00:16.933
+The ball is moved by hand, with a slider …
+
+00:00:16.933 --> 00:00:20.533
+… and the cat turns after it
+
+00:00:20.533 --> 00:00:27.733
+Further away: it walks on
+
+00:00:27.733 --> 00:00:32.333
+Close enough: it stops in front of the ball

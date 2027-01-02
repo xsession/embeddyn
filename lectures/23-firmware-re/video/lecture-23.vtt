@@ -1,0 +1,208 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.081
+Welcome to the first lecture of part two, where each lecture takes one workspace of the embeddyn Lab.
+
+00:00:06.081 --> 00:00:16.197
+This one is the Firmware R E workspace: you open a firmware image and find out what it contains, where it goes in memory, how it starts, and what it should not contain.
+
+00:00:17.097 --> 00:00:24.462
+By the end of this lecture you will know the three containers a firmware image comes in and what each keeps of your program.
+
+00:00:24.462 --> 00:00:27.847
+You will use the Firmware R E workspace and its six tabs.
+
+00:00:27.847 --> 00:00:39.964
+You will see how a Cortex M image starts from its vector table, read a small function in the disassembly, and know what the findings warn about, including things your own build leaks without you noticing.
+
+00:00:40.864 --> 00:00:43.574
+Why would you look inside a firmware image?
+
+00:00:43.574 --> 00:00:46.600
+A supplier may give you a binary without source.
+
+00:00:46.600 --> 00:00:51.328
+A board comes back from the field and you need to know which build it runs.
+
+00:00:51.328 --> 00:00:58.325
+Before a release you want to be sure that no keys, no debug back doors and nothing unexpected goes out with it.
+
+00:00:58.325 --> 00:01:06.645
+And when a board does not boot, the image often tells you why: a wrong start address or a section that ended up in the wrong memory.
+
+00:01:07.545 --> 00:01:10.422
+The same program comes in three containers.
+
+00:01:10.422 --> 00:01:19.853
+The E L F file from the linker has everything: the bytes, their addresses, the sections, the symbols, and with minus g the debug information.
+
+00:01:19.853 --> 00:01:23.799
+An Intel hex file keeps only the bytes and their addresses.
+
+00:01:23.799 --> 00:01:27.880
+A raw binary keeps only the bytes, starting at the first one.
+
+00:01:27.880 --> 00:01:30.956
+Both are made from the E L F with object copy.
+
+00:01:30.956 --> 00:01:35.237
+The less a container keeps, the more you must find out yourself.
+
+00:01:36.137 --> 00:01:40.398
+The example is a small program for the NUCLEO L 4 76 board.
+
+00:01:40.398 --> 00:01:48.197
+It prints a banner on the serial port, toggles the green LED and sums a sine table with a checksum function.
+
+00:01:48.197 --> 00:01:56.068
+It also has a debug switch and a key that someone forgot to take out, so the findings have something to find.
+
+00:01:56.068 --> 00:01:59.245
+Make builds the three files from the source.
+
+00:01:59.245 --> 00:02:03.289
+In Renode it prints its banner and then a line per step.
+
+00:02:04.189 --> 00:02:06.402
+Open the workspace with Alt 4.
+
+00:02:06.402 --> 00:02:16.136
+Upload a file and press store locally: it goes into the Lab's own store under its S H A 2 56 hash, and nothing leaves your computer.
+
+00:02:16.136 --> 00:02:19.676
+Pick it as the firmware asset and press analyze.
+
+00:02:19.676 --> 00:02:26.904
+The summary shows the format, the size, the entropy and the hash, then the facts and the findings.
+
+00:02:26.904 --> 00:02:32.804
+Here it found an E L F for the Arm machine with its entry at hex 8 million 1 81.
+
+00:02:33.704 --> 00:02:36.685
+The facts tell you how the image starts.
+
+00:02:36.685 --> 00:02:38.771
+The entry address ends in 1.
+
+00:02:38.771 --> 00:02:48.162
+On a Cortex M that is not an odd address: the lowest bit says Thumb, and the code starts one byte lower, at the reset handler.
+
+00:02:48.162 --> 00:02:51.217
+The load segments say where the bytes go.
+
+00:02:51.217 --> 00:02:53.900
+The first puts 596 bytes into flash.
+
+00:02:53.900 --> 00:03:01.576
+The second has no bytes in the file but 4 in memory: that is the B S S, which the start up code clears.
+
+00:03:01.576 --> 00:03:06.197
+Initialised data would be stored in flash and copied to R A M.
+
+00:03:07.097 --> 00:03:10.683
+The findings are simple heuristics over the bytes.
+
+00:03:10.683 --> 00:03:19.290
+Here they catch the key someone left in, together with the back door that prints it when a variable holds a magic value.
+
+00:03:19.290 --> 00:03:22.518
+The debug marker comes from the debug banner.
+
+00:03:22.518 --> 00:03:30.551
+The list is short: passwords, keys, P E M armour, unencrypted U R Ls, telnet, the word debug and a high entropy.
+
+00:03:30.551 --> 00:03:34.783
+Treat a finding as a place to look, not as a vulnerability.
+
+00:03:35.683 --> 00:03:39.818
+The symbols tab lists every named symbol by address.
+
+00:03:39.818 --> 00:03:44.669
+The vector table is 64 bytes at the start of flash, 16 words.
+
+00:03:44.669 --> 00:03:54.530
+The functions have odd addresses because they are Thumb code: checksum 8 at hex 8 million 5 D is 24 bytes long, main is 264.
+
+00:03:54.530 --> 00:04:05.266
+The objects are the banner, the sine table and the leftover key, and the debug variable sits in R A M at hex 2 followed by seven zeros.
+
+00:04:06.166 --> 00:04:09.439
+The strings tab shows the banner and the debug text.
+
+00:04:09.439 --> 00:04:19.385
+It also shows file and folder names from the debug information: here only the compiler's include folder, because the Makefile maps the source folder to a dot.
+
+00:04:19.385 --> 00:04:26.498
+Without that option every E L F you hand out carries the folder you built it in, often with your user name in it.
+
+00:04:26.498 --> 00:04:29.771
+Check your own builds for this before you ship them.
+
+00:04:30.671 --> 00:04:34.898
+The disassembly decodes every executable section with Capstone.
+
+00:04:34.898 --> 00:04:37.984
+The checksum function is short enough to read.
+
+00:04:37.984 --> 00:04:41.943
+It turns the length into an end pointer and clears the sum.
+
+00:04:41.943 --> 00:04:44.224
+The loop loads a byte and adds it.
+
+00:04:44.224 --> 00:04:51.001
+At the end it returns minus the sum, the two's complement, so that data plus checksum add up to zero.
+
+00:04:51.001 --> 00:04:57.039
+Reading compiled code is mostly this: find the loop, find what goes in and what comes out.
+
+00:04:57.939 --> 00:05:01.593
+The hex file keeps the bytes and their addresses.
+
+00:05:01.593 --> 00:05:11.958
+The workspace merges its records into ranges: one range from hex 8 million to 8 million 2 54, 596 bytes, exactly the E L F's flash segment.
+
+00:05:11.958 --> 00:05:17.551
+The upper half of the address comes from an extended linear address record.
+
+00:05:17.551 --> 00:05:22.995
+Everything else, the names, the sections, the debug information, is gone.
+
+00:05:23.895 --> 00:05:28.316
+A raw binary has no header at all, so you supply the architecture.
+
+00:05:28.316 --> 00:05:41.980
+With cortex M 4 the workspace reads the vector table: word zero is the initial stack pointer, the end of the 96 kilobyte R A M, and word one is the reset vector, the same odd address as the E L F's entry.
+
+00:05:41.980 --> 00:05:53.635
+The binary does not know where it belongs, so its disassembly starts at zero, and its first 64 bytes are the vector table, which is data and decodes as nonsense instructions.
+
+00:05:54.535 --> 00:05:57.212
+The same analysis runs without the Lab.
+
+00:05:57.212 --> 00:06:04.489
+The studio analyze command writes the report as J SON, with the same facts, symbols, strings and findings.
+
+00:06:04.489 --> 00:06:13.826
+That makes it easy to put into a release pipeline: compare the findings with the last release and stop the build when a new one appears.
+
+00:06:14.726 --> 00:06:18.874
+Your homework is an image without source, in all three containers.
+
+00:06:18.874 --> 00:06:37.790
+Find fourteen facts with the workspace: the formats, the entry, the range of the hex file, the vector table of the binary, the address and size of the C R C function, the polynomial it uses, which you will only find in its disassembly, the version string, and the finding with the address it is about.
+
+00:06:37.790 --> 00:06:40.995
+The check script tells you which answers are right.
+
+00:06:41.895 --> 00:06:51.061
+To sum up: the E L F keeps everything, the hex file keeps bytes and addresses, and the binary only bytes, so you add the architecture yourself.
+
+00:06:51.061 --> 00:06:56.958
+A Cortex M image starts at its vector table with the stack pointer and the odd reset vector.
+
+00:06:56.958 --> 00:07:03.304
+Symbols and disassembly let you read the code; strings and findings show what the image gives away.
+
+00:07:03.304 --> 00:07:08.239
+And the same report runs from the command line, ready for a release pipeline.

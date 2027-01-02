@@ -1,0 +1,61 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.489
+RouteCore from zero to a manufacturing package - A wiring harness: components, conductors, checks, an assembly and its documents, all offline
+
+00:00:04.491 --> 00:00:07.923
+RouteCore opens with a demonstration harness - Everything is in one local project file; there is no account and no server elsewhere
+
+00:00:07.923 --> 00:00:18.283
+Start a project of your own - New asks for a name, a file and a template
+
+00:00:18.283 --> 00:00:31.642
+Make a component: the Component Creator - A reusable definition: name, kind, and a pin table
+
+00:00:31.642 --> 00:00:38.232
+Four pins - label, function, the side of the symbol and the electrical class of each
+
+00:00:38.232 --> 00:00:53.337
+Place components from the local library - Pick one, then click the drawing
+
+00:00:53.337 --> 00:01:10.589
+Draw conductors: the Wire tool - Drag from one pin to another; the router finds the path and rounds the bends
+
+00:01:10.589 --> 00:01:28.497
+Name each conductor and give it its colour - Properties holds label and signal, Style the colour and pattern
+
+00:01:28.497 --> 00:01:33.815
+Routing is a property too - pattern, clearance, lead-in and bend radius per conductor; Auto-route rebuilds the view
+
+00:01:33.815 --> 00:01:42.943
+Product fit: the same conductors as cables in 3-D - Drag control points, check bend radius, import a GLB model of the product
+
+00:01:42.943 --> 00:01:49.654
+Problems: the design rules read the saved model - unconnected supply pins, signals joined on one net, outputs that drive each other, parts without a number
+
+00:01:49.654 --> 00:01:55.070
+A finding selects what it is about - Fix it in the drawing, or waive it with a reason that stays in the project
+
+00:01:55.070 --> 00:02:08.061
+Assign a part: the BOM - A manufacturer and a part number for the selected component
+
+00:02:08.061 --> 00:02:20.594
+Record a revision - An immutable snapshot of the model that can be restored
+
+00:02:20.594 --> 00:02:37.427
+Generate an assembly - A manufacturing model made from the plan, linked back to it
+
+00:02:37.427 --> 00:02:46.634
+The formboard: cut lengths and panels - Routed and set length per conductor, to scale on a board of your size
+
+00:02:46.634 --> 00:02:53.519
+Export the documents - Drawings, BOM, cut list, wire list, a workbook with every table, WireViz and more
+
+00:02:53.519 --> 00:03:10.733
+Or start from data you already have - Import a wiring schedule, a KiCad netlist or a WireViz file: it is checked before anything is written
+
+00:03:10.734 --> 00:03:17.242
+The same from a terminal - routecore import schedule.csv --output door.routecoreroutecore project validate door.routecoreroutecore project export door.routecore --format workbook-xlsxand an MCP server for agents: scripts/mcp-server.mjs
+
+00:03:17.242 --> 00:03:20.495
+RouteCore - docs/TUTORIAL.md has every step of this video in text

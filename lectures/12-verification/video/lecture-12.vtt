@@ -1,0 +1,196 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.291
+Welcome to the last lecture of the series on mechatronics co-simulation with embeddyn.
+
+00:00:05.291 --> 00:00:15.628
+In this lecture you check that a model is right, let the computer tune it, find out how many units will meet the spec, and take the model and the tools to other people.
+
+00:00:16.528 --> 00:00:18.946
+A co-simulation always gives numbers.
+
+00:00:18.946 --> 00:00:21.953
+This lecture is about whether to believe them.
+
+00:00:21.953 --> 00:00:30.645
+Four checks answer the questions about the model itself: energy, step size, unintended changes, and the requirements at every corner.
+
+00:00:30.645 --> 00:00:39.796
+Two more commands answer the questions about the design: which gains are best, and how many units will meet the spec when every part varies.
+
+00:00:40.696 --> 00:00:51.459
+The example is the fan of lecture one, with one change that matters: every physical value is a project parameter, and the motor refers to them with an at sign.
+
+00:00:51.459 --> 00:01:00.055
+Now the checks can use the same names, a scenario can change a resistance, and the tuning and tolerance commands can vary them.
+
+00:01:00.055 --> 00:01:06.012
+Dry friction is set to zero, so every loss is a product the energy check can write down.
+
+00:01:06.912 --> 00:01:17.863
+The first law, over the whole run: what the supply puts in equals the copper loss, the friction loss, the work on the load, and the change in what the coil and the rotor store.
+
+00:01:17.863 --> 00:01:20.911
+Each term is a product of signals and parameters.
+
+00:01:20.911 --> 00:01:29.373
+Over point eight seconds the supply delivers three point seven six joules, and the terms account for all but a tenth of a percent of it.
+
+00:01:30.273 --> 00:01:34.125
+A check you have never seen fail proves little, so break it.
+
+00:01:34.125 --> 00:01:38.363
+Leave out the friction sink and the residual jumps to six percent.
+
+00:01:38.363 --> 00:01:46.004
+Put back the dry friction of lecture one's motor without a term for it, and a quarter of the energy is unaccounted for.
+
+00:01:46.004 --> 00:01:48.894
+Both fail at the tolerance of half a percent.
+
+00:01:48.894 --> 00:01:53.709
+The rule: set the tolerance just above the residual of the model you trust.
+
+00:01:54.609 --> 00:01:59.557
+The convergence check reruns at half and a quarter of the step and compares.
+
+00:01:59.557 --> 00:02:05.026
+Here the change stays small, but it does not shrink: the observed order is negative.
+
+00:02:05.026 --> 00:02:07.110
+That is not a numerical problem.
+
+00:02:07.110 --> 00:02:14.988
+The controller samples once per macro step and sees the speed one step late, so a smaller step makes a faster controller.
+
+00:02:14.988 --> 00:02:20.066
+Without the delay the order is one, as expected for this co-simulation scheme.
+
+00:02:20.966 --> 00:02:27.704
+The golden check compares eighty one samples with a file you approved, and reports the first difference.
+
+00:02:27.704 --> 00:02:32.627
+Scenarios are the requirements at the corners: a low battery, a hot winding.
+
+00:02:32.627 --> 00:02:34.895
+A scenario can also inject a fault.
+
+00:02:34.895 --> 00:02:45.325
+Here the tachometer reads ten percent low from point six seconds, so the fan runs to about four hundred and forty five radians per second, still under its limit.
+
+00:02:46.225 --> 00:02:51.245
+In the Lab the fan looks as before, with a second meter for the input power.
+
+00:02:51.245 --> 00:03:01.283
+On the command line, verify runs all four checks in about four seconds and exits with status one if any fails, so it gates a continuous integration job.
+
+00:03:01.283 --> 00:03:10.067
+When a change to the waveforms is intended, update the golden file and commit it with the change, so the review shows the difference.
+
+00:03:10.967 --> 00:03:19.150
+A tuning spec names the parameters to vary, on a log scale for gains, an objective to minimise, and hard constraints.
+
+00:03:19.150 --> 00:03:30.760
+Starting from lecture one's gains, Nelder Mead found gains that settle twelve times faster within the overshoot and current limits, in sixty six runs and ten seconds.
+
+00:03:30.760 --> 00:03:33.138
+CMA-ES came close with fewer runs.
+
+00:03:33.138 --> 00:03:37.405
+Use Nelder Mead for two or three parameters, CMA-ES for more.
+
+00:03:38.305 --> 00:03:41.781
+Tuning found the best gains for the nominal parts.
+
+00:03:41.781 --> 00:03:49.916
+The tolerance command asks how many real fans, each with its own resistance, magnet, blade and supply, meet the spec.
+
+00:03:49.916 --> 00:03:55.756
+Two hundred Latin hypercube samples gave a yield of ninety eight and a half percent.
+
+00:03:55.756 --> 00:04:02.083
+Every failure was the current peak, in three units with a low resistance and a high supply.
+
+00:04:02.983 --> 00:04:07.406
+Sobol indices split the spread of each output among the parameters.
+
+00:04:07.406 --> 00:04:11.169
+The overshoot depends almost only on the blade's inertia.
+
+00:04:11.169 --> 00:04:15.987
+The current peak depends on the resistance and the supply, half and half.
+
+00:04:15.987 --> 00:04:18.694
+The speed under load depends on the load.
+
+00:04:18.694 --> 00:04:23.446
+So a tighter blade tolerance would not help the current failures at all.
+
+00:04:23.446 --> 00:04:28.133
+The result also lists the failing samples, to rerun one and look at it.
+
+00:04:29.033 --> 00:04:32.227
+Two more ways a model meets the outside world.
+
+00:04:32.227 --> 00:04:44.658
+Estimate fits physical parameters to a recorded bench test, with a confidence interval for each: here the resistance to a tenth of a percent, with residuals as large as the noise.
+
+00:04:44.658 --> 00:04:51.256
+And fmu-export packs a Python plant as an FMI three FMU, which other simulation tools can load.
+
+00:04:51.256 --> 00:04:55.006
+The check validates it and runs a short co-simulation.
+
+00:04:55.906 --> 00:04:58.089
+When a check fails, look closer.
+
+00:04:58.089 --> 00:05:06.141
+Every run leaves a directory with the project, its lock file and the signals, and replay checks that it is consistent.
+
+00:05:06.141 --> 00:05:15.215
+A fault can be injected from the command line, and a failing unit from the tolerance analysis can be rerun with its parameter values.
+
+00:05:15.215 --> 00:05:18.900
+In the Lab, the replay cursor walks back through time.
+
+00:05:18.900 --> 00:05:23.267
+For firmware, attach a debugger to the emulated microcontroller.
+
+00:05:24.167 --> 00:05:29.016
+To give the Lab to someone without Python, use the standalone program.
+
+00:05:29.016 --> 00:05:36.014
+It brings its own Python and every dependency of the Lab and the command line, for Linux and Windows.
+
+00:05:36.014 --> 00:05:46.822
+External tools such as Renode or ngspice are not bundled: the program finds them from an environment variable, from the Lab's tool settings, or on the path.
+
+00:05:46.822 --> 00:05:49.455
+One script builds it with PyInstaller.
+
+00:05:50.355 --> 00:05:58.022
+Your homework is the same fan in a harsher product: a bigger blade, a smaller driver, and a wider temperature range.
+
+00:05:58.022 --> 00:06:04.235
+The gains from this lecture were tuned at the nominal values and fail two of the five corners.
+
+00:06:04.235 --> 00:06:10.581
+Use the tuning command to find gains that pass them all, then report the yield over the spreads.
+
+00:06:10.581 --> 00:06:16.397
+The two failing corners pull the gains in opposite directions, so think before you tune.
+
+00:06:17.297 --> 00:06:23.071
+To sum up the lecture: four checks tell you whether the model is right and meets its spec.
+
+00:06:23.071 --> 00:06:32.246
+Tune finds the best gains, tolerance tells you how many units will work and which part to blame, and estimate gets the parameters from a bench.
+
+00:06:32.246 --> 00:06:36.865
+FMUs and the standalone program take the work to other tools and people.
+
+00:06:36.865 --> 00:06:38.212
+That ends the series.
+
+00:06:38.212 --> 00:06:39.944
+Thank you for following it.

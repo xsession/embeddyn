@@ -1,0 +1,184 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.457
+Welcome to lecture ten of the series on mechatronics co-simulation with embeddyn.
+
+00:00:05.457 --> 00:00:20.481
+In this lecture you draw the logic of a toaster oven as a state machine, run the drawing itself in a co-simulation, check it against its firmware, and meet the tools for the operator's side: panels, displays and LED chains.
+
+00:00:21.381 --> 00:00:28.448
+Most of the firmware in a product reacts to events: a button, a door, a timer running out, a fault.
+
+00:00:28.448 --> 00:00:34.444
+Written as nested if statements, that logic grows into flags that nobody can follow.
+
+00:00:34.444 --> 00:00:41.154
+A hierarchical state machine says the same as states and transitions, with guards and actions.
+
+00:00:41.154 --> 00:00:50.790
+CHSM, a submodule of embeddyn, draws such machines, checks them, simulates them, generates their code and shows where a running one is.
+
+00:00:51.690 --> 00:00:54.414
+Here is the toaster oven of the examples.
+
+00:00:54.414 --> 00:00:59.596
+The closed state holds off and heating, and heating holds toasting and baking.
+
+00:00:59.596 --> 00:01:08.964
+One arrow, door open, leaves closed from any state inside it, which is what hierarchy buys: the heater goes off however deep the machine was.
+
+00:01:08.964 --> 00:01:16.073
+Heating switches the heater on at entry and off at exit, and counts down on every tick of ten milliseconds.
+
+00:01:16.973 --> 00:01:21.601
+A transition can carry a guard in brackets and an action after the slash.
+
+00:01:21.601 --> 00:01:25.976
+Heating goes back to off on a tick when done returns true, and beeps.
+
+00:01:25.976 --> 00:01:35.550
+The drawing holds the C of these functions and the variables they use, so the simulator runs the same code that the generator writes into the firmware.
+
+00:01:35.550 --> 00:01:42.145
+The check command reports unreachable states, missing initial states and functions that nobody declared.
+
+00:01:43.045 --> 00:01:48.273
+The drawing itself can be a part of the co-simulation, with no firmware at all.
+
+00:01:48.273 --> 00:01:51.980
+Name the HTML file as the model with the Python backend.
+
+00:01:51.980 --> 00:01:59.062
+Its inputs are the machine's signals, sent when the input rises above one half, plus guards that have no C.
+
+00:01:59.062 --> 00:02:05.019
+Its outputs are the state number, one flag per state, and the variables that its C writes.
+
+00:02:05.019 --> 00:02:07.468
+A trace event names every transition.
+
+00:02:08.368 --> 00:02:15.400
+The lecture's project feeds the drawing from a script of button presses, the same one the firmware example uses.
+
+00:02:15.400 --> 00:02:21.239
+It toasts, bakes, opens the door in the middle of a bake, bakes again, and toasts twice more.
+
+00:02:21.239 --> 00:02:31.850
+The heater output closes a two hundred watt element, and a thermal model with a heat capacity and a thermal resistance turns that into the temperature of the oven's air.
+
+00:02:32.750 --> 00:02:35.447
+Requirements of the logic become metrics.
+
+00:02:35.447 --> 00:02:43.274
+Six seconds of heating are expected: one second of toast, one of baking until the door opens, a full bake and the rest.
+
+00:02:43.274 --> 00:02:50.706
+The run gives five point nine seven, because the three runs that time out end one tick of ten milliseconds early.
+
+00:02:50.706 --> 00:02:52.548
+Those three end with a beep.
+
+00:02:52.548 --> 00:03:01.690
+And the safety requirement, never heat with the door open, is the maximum of the heater output over the window when the door is open: zero.
+
+00:03:02.590 --> 00:03:07.511
+The same drawing, generated as C, runs on an emulated STM32 L4 in Renode.
+
+00:03:07.511 --> 00:03:12.701
+The firmware example runs it beside the drawing, with the same button script.
+
+00:03:12.701 --> 00:03:25.240
+In our run every heater and lamp edge of the firmware fell on the same step as the drawing's, and the heater was on for forty nine point seven five percent of the twelve seconds in both.
+
+00:03:25.240 --> 00:03:27.330
+The run took about ten seconds.
+
+00:03:27.330 --> 00:03:31.239
+Agreement between the two is a test of the generated code.
+
+00:03:32.139 --> 00:03:35.093
+The States workspace of the Lab follows a run.
+
+00:03:35.093 --> 00:03:41.772
+It lights the active states, moves a dot along each transition taken, and paints a heat map of activity.
+
+00:03:41.772 --> 00:03:49.671
+It reads either the trace text that the firmware prints on its UART, or a state variable straight from the emulated memory.
+
+00:03:49.671 --> 00:03:58.019
+A click on a transition can send that event into the running system, and a VS Code extension does the same inside a debug session.
+
+00:03:58.919 --> 00:04:04.708
+In the Lab the oven is three parts: the button script, the drawing and the thermal model.
+
+00:04:04.708 --> 00:04:15.050
+The heater and the lamp each light an LED, the gauge shows the air temperature, and the scope shows the state number, the heater, the door and the temperature.
+
+00:04:15.050 --> 00:04:20.579
+Run it, open the States workspace and press follow the run to watch the drawing move.
+
+00:04:21.479 --> 00:04:28.107
+The operator's side of a product is a panel on a PC, a web page or a display on the device.
+
+00:04:28.107 --> 00:04:41.728
+The UI workspace runs the Universal UI Designer, a visual editor that reads and writes the real source files: web frameworks, Qt Quick, Python GUIs and LVGL screens for embedded displays.
+
+00:04:41.728 --> 00:04:48.502
+It can simulate the designed screens, with navigation and state, before anything is exported.
+
+00:04:49.402 --> 00:04:51.660
+A display is a part of a board.
+
+00:04:51.660 --> 00:05:02.077
+A display module made in the Lab is wired to a microcontroller's pins, and its screen is designed in the UI workspace at the panel's real size.
+
+00:05:02.077 --> 00:05:04.117
+Saving writes the LVGL code.
+
+00:05:04.117 --> 00:05:15.262
+The Lab then draws the screen with LVGL on this computer, builds the firmware for the board, runs it in Renode and shows what the emulated display shows.
+
+00:05:15.262 --> 00:05:19.851
+LVGL itself is not shipped; you point the Lab at your own copy.
+
+00:05:20.751 --> 00:05:24.084
+Status lights are often addressable LED chains.
+
+00:05:24.084 --> 00:05:31.672
+The LEDs workspace lights the chains of the project, strips, rings and matrices, with effects and palettes.
+
+00:05:31.672 --> 00:05:37.274
+It knows how a matrix is wired, row by row or in zigzag, across several panels.
+
+00:05:37.274 --> 00:05:48.408
+It estimates the current the chain draws at five volts and can limit it, and it exports the show as firmware, or plays the frames the emulated firmware sent.
+
+00:05:49.308 --> 00:05:52.342
+Your homework is a new requirement for the oven.
+
+00:05:52.342 --> 00:05:56.072
+Someone presses bake, changes their mind and presses toast.
+
+00:05:56.072 --> 00:06:00.498
+The oven must then toast for one second instead of finishing the bake.
+
+00:06:00.498 --> 00:06:03.722
+The starter's drawing ignores toast while it bakes.
+
+00:06:03.722 --> 00:06:11.688
+Add what is missing in the States workspace, run verify, and explain why the heater does not flicker off and on at the switch.
+
+00:06:12.588 --> 00:06:18.145
+To sum up: a state machine turns event logic into a drawing you can read.
+
+00:06:18.145 --> 00:06:27.509
+The same drawing runs as a part of the co-simulation, and as generated C on emulated firmware, and the two can be compared.
+
+00:06:27.509 --> 00:06:31.239
+Requirements become metrics over windows of time.
+
+00:06:31.239 --> 00:06:39.918
+The operator's side has its own tools: the UI designer, display modules with LVGL screens, and the LEDs workspace.
+
+00:06:39.918 --> 00:06:42.735
+Next time: FPGAs and HDL in the loop.

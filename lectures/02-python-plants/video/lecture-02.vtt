@@ -1,0 +1,202 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.669
+Welcome to the second lecture of the series on mechatronics co-simulation with embeddyn.
+
+00:00:05.669 --> 00:00:14.107
+In this lecture you write a block of your own: a Python plant with its equations, its own way of stepping, and an FMU made from it.
+
+00:00:15.007 --> 00:00:20.839
+The built-in blocks cover the common parts: motors, drivetrains, servos and encoders.
+
+00:00:20.839 --> 00:00:27.289
+Your machine, though, has its own mechanics: a belt, a lead screw, a valve or a rubber buffer.
+
+00:00:27.289 --> 00:00:32.435
+A Python plant is the quickest way to bring those equations into a project.
+
+00:00:32.435 --> 00:00:41.560
+You write one small class, and the same class runs in the Lab, in the verify command, in tuning, and packed as an FMU in other tools.
+
+00:00:42.460 --> 00:00:46.625
+A plant is any class with three name lists and three methods.
+
+00:00:46.625 --> 00:00:50.926
+The inputs are read every macro step and held constant over it.
+
+00:00:50.926 --> 00:00:54.135
+The outputs are written at the end of the step.
+
+00:00:54.135 --> 00:00:57.480
+The states are the vector the adapter integrates.
+
+00:00:57.480 --> 00:01:02.123
+The constructor's arguments are the parameters, each with a default.
+
+00:01:02.123 --> 00:01:10.930
+Initial state gives the starting vector, derivatives gives its rate of change, and output turns the state into the output values.
+
+00:01:11.830 --> 00:01:15.079
+The lecture's plant is a belt-driven linear axis.
+
+00:01:15.079 --> 00:01:21.113
+A DC motor turns a pulley of ten millimetres radius, and a toothed belt pulls the carriage.
+
+00:01:21.113 --> 00:01:28.406
+The belt is stiff, so motor and carriage move as one body, with the rotor's inertia reflected to the carriage.
+
+00:01:28.406 --> 00:01:32.716
+The coil's current, the position and the velocity are the states.
+
+00:01:32.716 --> 00:01:39.214
+Dry friction is smoothed with a hyperbolic tangent, because the integrator does not detect events.
+
+00:01:40.114 --> 00:01:44.852
+Derivatives and output must be pure functions of time, state and inputs.
+
+00:01:44.852 --> 00:01:54.789
+The integrator calls derivatives four times a substep, at trial states that are thrown away, and a checkpoint saves only the state vector and the time.
+
+00:01:54.789 --> 00:01:57.685
+So anything kept on the side would go wrong.
+
+00:01:57.685 --> 00:02:02.883
+Read every input with a default, because an input that is not wired is missing.
+
+00:02:02.883 --> 00:02:08.740
+Use only the standard library if you want to export an FMU, and smooth whatever switches.
+
+00:02:09.640 --> 00:02:16.452
+In the project the model names the file, relative to the project file, and the class after a colon.
+
+00:02:16.452 --> 00:02:18.310
+A package module works too.
+
+00:02:18.310 --> 00:02:28.287
+The parameters go to the constructor, and a value written with an at sign comes from the project's parameters block, so a scenario can change it.
+
+00:02:28.287 --> 00:02:31.864
+Inputs and outputs map the class's names to signals.
+
+00:02:31.864 --> 00:02:36.130
+A name the class does not have stops the run before it starts.
+
+00:02:37.030 --> 00:02:46.597
+Between two exchanges the adapter integrates the plant with the classic fourth order Runge Kutta method, in substeps no longer than max step.
+
+00:02:46.597 --> 00:02:50.872
+When you do not give it, max step is a tenth of the macro step.
+
+00:02:50.872 --> 00:02:54.061
+The inputs stay constant over all the substeps.
+
+00:02:54.061 --> 00:02:59.014
+The fastest mode of the plant sets the step: about twenty steps a period.
+
+00:02:59.014 --> 00:03:03.764
+If the state blows up, the run stops and tells you to reduce max step.
+
+00:03:04.664 --> 00:03:10.128
+The coil's time constant is less than half a millisecond, far below the mechanics.
+
+00:03:10.128 --> 00:03:18.790
+Plain Runge Kutta with one substep a millisecond gets the current peak ten percent low, and with a smaller inductance it diverges.
+
+00:03:18.790 --> 00:03:22.322
+A plant may bring its own step: the integrate method.
+
+00:03:22.322 --> 00:03:28.452
+Ours solves the coil exactly over half a step, steps the carriage, then does the other half.
+
+00:03:28.452 --> 00:03:31.851
+One substep then gives almost the reference answer.
+
+00:03:32.751 --> 00:03:37.150
+Some fast modes cannot be solved exactly, such as a stiff end stop.
+
+00:03:37.150 --> 00:03:40.893
+For those a plant sets a step limit attribute in seconds.
+
+00:03:40.893 --> 00:03:45.226
+The adapter then takes the smaller of max step and the step limit.
+
+00:03:45.226 --> 00:03:52.646
+Because the plant computes it from its own parameters, someone who makes the spring stiffer cannot break the run.
+
+00:03:52.646 --> 00:03:57.111
+The built-in ultrasonic motor uses it to resolve its drive's cycles.
+
+00:03:57.111 --> 00:03:59.212
+Exported FMUs honour both hooks.
+
+00:04:00.112 --> 00:04:03.440
+In the Lab a Python plant becomes a part by itself.
+
+00:04:03.440 --> 00:04:09.247
+Its inputs and outputs become pins, and the constructor's defaults show in the inspector.
+
+00:04:09.247 --> 00:04:17.860
+Here the set point and the push are function generators, the controller is the PI block from lecture one, and the axis is our class.
+
+00:04:17.860 --> 00:04:22.428
+The scope shows the set point, the position, the duty and the current.
+
+00:04:23.328 --> 00:04:31.863
+The axis moves two hundred millimetres in about three tenths of a second, with half a percent of overshoot and a current peak under eight amperes.
+
+00:04:31.863 --> 00:04:36.248
+Then a fifteen newton push arrives and moves it back sixty one millimetres.
+
+00:04:36.248 --> 00:04:45.777
+With these gentle gains the loop behaves like a spring of about two hundred newtons per metre, and the small integral needs a long time to bring the carriage back.
+
+00:04:46.677 --> 00:04:50.125
+The adapter knows a few more members, all optional.
+
+00:04:50.125 --> 00:04:56.954
+Advance runs discrete events between the step's ends; the sampled controller of lecture four uses it.
+
+00:04:56.954 --> 00:05:02.295
+Event outputs and inputs carry frames, such as CAN messages, between instances.
+
+00:05:02.295 --> 00:05:10.003
+And port names lets the Lab show only the pins that a part's parameters use, as the motors of the next lecture do.
+
+00:05:10.903 --> 00:05:14.127
+The same class becomes an FMU with one command.
+
+00:05:14.127 --> 00:05:22.084
+Inputs and outputs become FMU variables, numeric parameters become tunable, and the state can be saved and restored.
+
+00:05:22.084 --> 00:05:25.583
+The check command validates it and runs it briefly.
+
+00:05:25.583 --> 00:05:32.786
+Put the FMU into the project with the FMU backend, and every metric comes out the same to the last digit.
+
+00:05:32.786 --> 00:05:35.941
+The importing tool needs a Python interpreter.
+
+00:05:36.841 --> 00:05:41.052
+Your homework is the same axis homing into the end of its travel.
+
+00:05:41.052 --> 00:05:44.226
+A rubber buffer stops it at a quarter of a metre.
+
+00:05:44.226 --> 00:05:49.020
+The starter plant has no buffer, so the carriage drives through the frame.
+
+00:05:49.020 --> 00:05:56.858
+Write the buffer's force, report the contact, and set the step limit the stiff buffer needs, until every scenario passes.
+
+00:05:57.758 --> 00:06:06.082
+To sum up: a plant is three name lists and three methods, written as pure functions, with its parameters in the constructor.
+
+00:06:06.082 --> 00:06:13.130
+The adapter steps it with Runge Kutta in substeps, unless the plant brings its own step or its own limit.
+
+00:06:13.130 --> 00:06:15.345
+One command turns it into an FMU.
+
+00:06:15.345 --> 00:06:19.842
+In the next lecture you meet the motors that embeddyn has built in.

@@ -1,0 +1,220 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.881
+Welcome to lecture eleven of the series on mechatronics co-simulation with embeddyn.
+
+00:00:05.881 --> 00:00:18.693
+In this lecture you put an FPGA next to a microcontroller: you write and debug its design, compile it into a model, and run it beside the real firmware, with the two talking over SPI.
+
+00:00:19.593 --> 00:00:23.420
+Many boards pair a microcontroller with a small FPGA.
+
+00:00:23.420 --> 00:00:30.858
+The FPGA does the fast and parallel work, the firmware does the control and talks to the FPGA over SPI.
+
+00:00:30.858 --> 00:00:39.740
+The bugs that hurt most sit on the wire between them: a wrong register address, a wrong SPI mode, a clock that is too slow.
+
+00:00:39.740 --> 00:00:42.918
+On real hardware you find them with a scope.
+
+00:00:42.918 --> 00:00:48.045
+In this lecture you find them on the computer, before the board exists.
+
+00:00:48.945 --> 00:00:51.136
+Be clear about what is emulated.
+
+00:00:51.136 --> 00:00:56.819
+The microcontroller is Renode's C two thousand core running the unchanged firmware.
+
+00:00:56.819 --> 00:01:08.321
+The FPGA is its design compiled by Verilator, either the Verilog as written, or the netlist that Yosys makes for the Spartan six, with its lookup tables and flip-flops.
+
+00:01:08.321 --> 00:01:13.388
+For the seven series parts the model can even be the bitstream, read back.
+
+00:01:13.388 --> 00:01:19.823
+None of these models has routing delays, so timing closure stays a job for the vendor's tools.
+
+00:01:20.723 --> 00:01:24.444
+The design of this lecture is an SPI register bank.
+
+00:01:24.444 --> 00:01:30.209
+Every frame is sixteen bits: a write flag, a seven bit address and a data byte.
+
+00:01:30.209 --> 00:01:35.608
+The answer starts with a fixed byte and then carries the register's value.
+
+00:01:35.608 --> 00:01:42.539
+There are registers for the identity, the version, eight LEDs, four buttons and a scratch byte.
+
+00:01:42.539 --> 00:01:49.106
+A button that changes raises an interrupt line, and reading the button register clears it.
+
+00:01:50.006 --> 00:01:53.742
+In the Lab, the HDL workspace is OpenHDL Designer.
+
+00:01:53.742 --> 00:02:03.607
+Component lists the ports, HDL shows the Verilog, Pins holds the device, the package, a pin for every port and the clock constraint.
+
+00:02:03.607 --> 00:02:08.315
+Compile runs Yosys for the Spartan six and shows the resources.
+
+00:02:08.315 --> 00:02:11.154
+Debug runs the design on the emulator.
+
+00:02:11.154 --> 00:02:16.983
+One button, Use in the Lab, hands the design to the dev board that carries it.
+
+00:02:17.883 --> 00:02:23.575
+The Debug workspace has an SPI tab, an SPI master on four pins of the design.
+
+00:02:23.575 --> 00:02:25.718
+It plays the microcontroller.
+
+00:02:25.718 --> 00:02:28.305
+Type a frame in hex and press send.
+
+00:02:28.305 --> 00:02:31.779
+Reading address zero answers with the identity.
+
+00:02:31.779 --> 00:02:38.800
+Writing to the LED register answers with its old value, and reading it again gives the new one.
+
+00:02:38.800 --> 00:02:41.387
+The pins tab shows the LEDs change.
+
+00:02:41.387 --> 00:02:47.300
+So the FPGA side can be tested on its own, before a line of firmware is written.
+
+00:02:48.200 --> 00:02:51.983
+Everything the workspace does also works from a shell.
+
+00:02:51.983 --> 00:02:56.677
+The design's own test bench runs in Icarus Verilog and prints pass.
+
+00:02:56.677 --> 00:02:59.059
+The build command makes the model.
+
+00:02:59.059 --> 00:03:07.255
+The netlist model took about ten seconds the first time and holds about a hundred flip-flops and fifty lookup tables.
+
+00:03:07.255 --> 00:03:09.567
+The RTL model took seven seconds.
+
+00:03:09.567 --> 00:03:15.172
+Both are cached by a fingerprint of the sources, so the next run starts at once.
+
+00:03:16.072 --> 00:03:29.345
+A small JSON file describes the design: the part, the top module, the Verilog files, the clock and reset, which ports are the SPI pins and in which mode, and the other inputs and outputs.
+
+00:03:29.345 --> 00:03:38.998
+The design samples its SPI pins on its own clock, so the SPI clock may be at most an eighth of it, and the builder refuses a faster one.
+
+00:03:38.998 --> 00:03:42.689
+The other pins become switches and lamps in the Lab.
+
+00:03:43.589 --> 00:03:49.674
+In Renode the FPGA is one peripheral, hung on the MCU's SPI controller.
+
+00:03:49.674 --> 00:03:55.502
+Every SPI word is clocked into the model bit by bit at the SPI rate.
+
+00:03:55.502 --> 00:03:59.444
+The interrupt output drives a GPIO of the MCU.
+
+00:03:59.444 --> 00:04:06.300
+A small bus window lets the Lab read the other output pins and drive the inputs.
+
+00:04:06.300 --> 00:04:17.184
+The model and the machine meet on every poll and before every SPI word, so a pin wired to the MCU is seen within a millisecond.
+
+00:04:18.084 --> 00:04:25.986
+The lecture's project is the dev board with the C two thousand and the Spartan six, as a single firmware instance.
+
+00:04:25.986 --> 00:04:31.739
+It names the board's Renode script, the firmware built for it, and the FPGA design.
+
+00:04:31.739 --> 00:04:37.007
+Embeddyn compiles the model before Renode starts and hands it to the script.
+
+00:04:37.007 --> 00:04:47.958
+The inline bindings read the FPGA's LED pins and the interrupt line through the bus window, and drive the first button, so they become signals like any other.
+
+00:04:48.858 --> 00:04:51.235
+In the Lab the board is one part.
+
+00:04:51.235 --> 00:05:04.634
+The switch on the left is the FPGA's first button, the logic analyser shows four LEDs, the interrupt line and the board's two LEDs, and the serial monitor shows what the firmware prints.
+
+00:05:04.634 --> 00:05:12.991
+Press run: the model is compiled or taken from the cache, Renode starts with the firmware, and both advance in step.
+
+00:05:13.891 --> 00:05:23.941
+The firmware finds the identity and the version, tests the scratch register, then walks the light, one SPI write every quarter of a second or so.
+
+00:05:23.941 --> 00:05:30.317
+The first LED lights at a third of a second, after the boot, the checks and the first write.
+
+00:05:30.317 --> 00:05:38.773
+If a button is already held when the FPGA leaves reset, the design raises its interrupt and the firmware's read clears it.
+
+00:05:38.773 --> 00:05:43.625
+Twelve seconds of wall time cover one point two seconds of both chips.
+
+00:05:44.525 --> 00:05:49.690
+Two more boards carry the same design on an Artix seven or a Spartan seven.
+
+00:05:49.690 --> 00:05:59.537
+For these parts the model can be the bitstream itself, decoded back into the logic it configures, whether the open tools made it or Vivado did.
+
+00:05:59.537 --> 00:06:02.154
+That needs the Project X-Ray database.
+
+00:06:02.154 --> 00:06:08.902
+Another board holds a whole RISC-V processor inside an Artix seven, with its program in block RAM.
+
+00:06:08.902 --> 00:06:14.893
+In the check for this lecture its monitor counted twenty five primes below one hundred.
+
+00:06:15.793 --> 00:06:19.881
+When the board arrives, the same design goes to the real part.
+
+00:06:19.881 --> 00:06:26.803
+openFPGALoader finds the probes, detects the JTAG chain, loads a bitstream into SRAM or writes the flash.
+
+00:06:26.803 --> 00:06:36.429
+The FPGA loader workspace builds these commands for you, and the designer's debug view switches the same design from the emulator to the hardware.
+
+00:06:36.429 --> 00:06:40.715
+This lecture never touches hardware: everything ran in emulation.
+
+00:06:41.615 --> 00:06:44.981
+Your homework is a design update that went wrong.
+
+00:06:44.981 --> 00:06:51.715
+Version one point one adds a brightness register for the LEDs, and its author moved the registers.
+
+00:06:51.715 --> 00:06:55.219
+The firmware was not changed and cannot be rebuilt.
+
+00:06:55.219 --> 00:07:00.784
+It still reports a good identity and matching read-backs, yet the LEDs stay dark.
+
+00:07:00.784 --> 00:07:07.037
+Find out why, fix the design, and explain why the firmware's own self-check did not notice.
+
+00:07:07.937 --> 00:07:15.027
+To sum up: the FPGA design runs as a compiled model, from the Verilog, the netlist or the bitstream.
+
+00:07:15.027 --> 00:07:21.337
+It sits on the microcontroller's SPI controller in Renode, beside the unchanged firmware.
+
+00:07:21.337 --> 00:07:24.882
+Debug it on its own first, then with the firmware.
+
+00:07:24.882 --> 00:07:28.994
+Its pins are signals, so metrics and scenarios check them.
+
+00:07:28.994 --> 00:07:33.602
+The last lecture is about verifying, tuning and shipping a model.

@@ -1,0 +1,193 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:01.563
+Welcome to lecture six.
+
+00:00:01.563 --> 00:00:09.443
+A controller never sees the plant itself, only what its sensors report: counts, words, voltages and frames on a bus.
+
+00:00:09.443 --> 00:00:22.147
+In this lecture you put an encoder between a motor and real firmware, see why its resolution and its speed estimate matter, and meet the ways embeddyn feeds sensors and buses into Renode.
+
+00:00:23.047 --> 00:00:25.399
+The firmware never sees the shaft.
+
+00:00:25.399 --> 00:00:32.041
+It sees a counter in a timer, a word read over SPI, a voltage on an ADC pin or a frame on a bus.
+
+00:00:32.041 --> 00:00:40.620
+Each of these has a resolution, a delay and errors of its own, and the control loop can only be as good as what it measures.
+
+00:00:40.620 --> 00:00:46.570
+So in co-simulation the sensor gets its own model, between the plant and the firmware.
+
+00:00:47.470 --> 00:00:51.324
+There are four ways to get a sensor into the firmware.
+
+00:00:51.324 --> 00:00:54.392
+An analog sensor is an ADC channel's value.
+
+00:00:54.392 --> 00:01:01.956
+An encoder can write its count into the timer's counter register, or toggle the A and B pins edge by edge.
+
+00:01:01.956 --> 00:01:07.950
+An SPI device can be a Python model that answers every byte the firmware clocks out.
+
+00:01:07.950 --> 00:01:13.659
+And Renode's own sensor models are fed through a small bridge on the system bus.
+
+00:01:14.559 --> 00:01:17.455
+The encoder models are in encoders dot py.
+
+00:01:17.455 --> 00:01:21.111
+Incremental encoders count lines, four counts a line.
+
+00:01:21.111 --> 00:01:24.421
+Hall sensors give six states an electrical turn.
+
+00:01:24.421 --> 00:01:30.973
+Absolute encoders give a word of so many bits, and sin cos encoders are interpolated by an ADC.
+
+00:01:30.973 --> 00:01:35.732
+The table shows counts a turn and resolution, computed by the module.
+
+00:01:35.732 --> 00:01:41.043
+The MotorEncoder part takes the true angle and gives what a controller reads.
+
+00:01:41.943 --> 00:01:44.823
+A speed comes from the counts once a sample.
+
+00:01:44.823 --> 00:01:51.697
+The difference method divides the change of count by the sample time, so one count is a fixed speed step.
+
+00:01:51.697 --> 00:01:59.814
+For eleven lines counted four times and a one millisecond sample, one count is a hundred and forty three radians per second.
+
+00:01:59.814 --> 00:02:02.563
+The period method times the edges instead.
+
+00:02:02.563 --> 00:02:06.622
+A filter and a tracking observer smooth the steps but add lag.
+
+00:02:07.522 --> 00:02:12.280
+The example is the DC motor speed loop with real STM32F4 firmware.
+
+00:02:12.280 --> 00:02:20.858
+The firmware reads its speed on an ADC channel, a hundred counts per radian per second, and drives a one kilohertz PWM.
+
+00:02:20.858 --> 00:02:29.292
+Between the shaft and that ADC sits a five hundred line encoder with a tracking observer, updated once a millisecond.
+
+00:02:29.292 --> 00:02:33.762
+The set point is the firmware's own, eight radians per second.
+
+00:02:34.662 --> 00:02:41.513
+With the real firmware the speed settles in about three quarters of a second and holds eight radians per second.
+
+00:02:41.513 --> 00:02:50.506
+The firmware sees the estimate within eight hundredths of the set point, and its duty stays between zero point seven one and zero point seven four.
+
+00:02:50.506 --> 00:02:56.623
+With mock, only the firmware is swapped for a PI with the same gains, and the numbers agree closely.
+
+00:02:57.523 --> 00:03:05.761
+In the Lab the encoder is a part of its own, between the motor's shaft and the firmware, and its parameters are in the inspector.
+
+00:03:05.761 --> 00:03:11.317
+The scope shows the true speed, the speed the firmware reads, its duty and the current.
+
+00:03:11.317 --> 00:03:16.489
+The logic analyser shows the encoder's A, B and Z levels at the end of each step.
+
+00:03:17.389 --> 00:03:18.670
+Sampled pins alias.
+
+00:03:18.670 --> 00:03:29.796
+Five hundred lines at eight radians per second make two and a half edges every exchange, so the A and B levels the analyser shows are not what a counter would count.
+
+00:03:29.796 --> 00:03:34.314
+Give the firmware the count instead, or use the quadrature binding.
+
+00:03:34.314 --> 00:03:41.529
+The same happens to PWM: with half millisecond steps, the duty came out as one, then zero point four three.
+
+00:03:41.529 --> 00:03:43.484
+One millisecond steps fix it.
+
+00:03:44.384 --> 00:03:57.629
+An SPI sensor can be a Python model: every byte the firmware's driver clocks out becomes an event, and the AS5047P model answers it with framing, parity and error flags.
+
+00:03:57.629 --> 00:04:06.172
+An I2C sensor uses Renode's own model of the chip, and a float written to a feed bridge sets its temperature.
+
+00:04:06.172 --> 00:04:09.306
+Tutorial five uses both on an arm joint.
+
+00:04:10.206 --> 00:04:20.659
+For sensor chips, embeddyn keeps two halves that check each other: a Renode model written from the data sheet, and a driver in the CHSM sensor machine.
+
+00:04:20.659 --> 00:04:25.644
+The bench sets values in the model and the firmware must read them back.
+
+00:04:25.644 --> 00:04:30.766
+The sensor new command writes a model, a driver and test cases to fill in.
+
+00:04:30.766 --> 00:04:34.020
+Try runs the bench, and add puts them in place.
+
+00:04:34.920 --> 00:04:38.039
+Buses carry events, not continuous values.
+
+00:04:38.039 --> 00:04:46.802
+A UART line or a CAN frame is published with its virtual time, and a CAN field can be decoded into an ordinary signal.
+
+00:04:46.802 --> 00:04:54.378
+Several boards can share one bus, with a model of the cable, the arbitration and the noise in between.
+
+00:04:54.378 --> 00:04:59.651
+The multi board reference shows CANopen nodes, RS-485 and the analyzer.
+
+00:05:00.551 --> 00:05:06.684
+Mock mode swaps every firmware, electrical and mechanical instance for a built in stand in.
+
+00:05:06.684 --> 00:05:09.986
+This project is built so that this is meaningful.
+
+00:05:09.986 --> 00:05:19.085
+Its motor already is the built in electrical and mechanical model, and its encoder is an environment instance, which mock leaves alone.
+
+00:05:19.085 --> 00:05:24.746
+So only the firmware changes, to a PI with the same gains and the same signal names.
+
+00:05:24.746 --> 00:05:27.308
+The lecture's tests grade it that way.
+
+00:05:28.208 --> 00:05:32.789
+Your homework is the same loop with a cheap encoder, eleven pulses a turn.
+
+00:05:32.789 --> 00:05:42.509
+With the difference method the firmware reads either zero or a hundred and forty three radians per second, and the duty chatters from one limit to the other.
+
+00:05:42.509 --> 00:05:44.429
+You may not change the encoder.
+
+00:05:44.429 --> 00:05:48.143
+Choose how the speed is estimated, until every check passes.
+
+00:05:49.043 --> 00:05:49.799
+To sum up.
+
+00:05:49.799 --> 00:05:56.450
+The firmware sees counts, words, voltages and frames, so the sensor needs its own model.
+
+00:05:56.450 --> 00:06:01.287
+Its resolution and the speed method decide what the loop can do.
+
+00:06:01.287 --> 00:06:06.955
+Sampled pins alias, so give the firmware counts, or exchange once a period.
+
+00:06:06.955 --> 00:06:11.565
+Device models, feed bridges and bus events bring the rest in.
+
+00:06:11.565 --> 00:06:14.135
+Next time: boards, parts and pins.

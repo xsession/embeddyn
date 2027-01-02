@@ -1,0 +1,115 @@
+1
+00:00:00,200 --> 00:00:14,375
+Part two: an Arduino Uno with popular parts from the catalog: a weather sensor, an OLED display, an LED matrix and a fan on a motor driver. Then a real sketch on it, in Renode.
+
+2
+00:00:15,545 --> 00:00:24,578
+The catalog knows about two thousand parts, and says what emulates each one: a Renode model, a dev board, or only its shape.
+
+3
+00:00:24,578 --> 00:00:36,391
+The BME280 sensor: temperature, humidity and pressure on I2C. Its Renode model answers like the chip, so the Adafruit library works unchanged.
+
+4
+00:00:36,391 --> 00:00:48,228
+The SSD1306 OLED, 128 by 64 dots. The model keeps the display RAM and the Lab shows the glass.
+
+5
+00:00:48,228 --> 00:00:52,802
+A MAX7219 LED matrix, and
+
+6
+00:00:52,802 --> 00:00:57,927
+the L298N, a dual H-bridge for a DC motor.
+
+7
+00:01:00,467 --> 00:01:08,292
+In Design, ＋ Board… brings a board into the Lab. Start from a board Renode knows: the Arduino Uno.
+
+8
+00:01:11,112 --> 00:01:22,019
+Its LED on D13 comes with it. Give the board a name and the Uno's real size, 68.6 by 53.3 millimetres.
+
+9
+00:01:22,019 --> 00:01:30,919
+Now the parts. Add a part: the OLED, on the Uno's I2C bus, called twi on this chip; address 0x3C.
+
+10
+00:01:30,919 --> 00:01:39,248
+The BME280: a sensor part with the chip chosen from the list, on the same bus at 0x76.
+
+11
+00:01:41,129 --> 00:01:51,624
+The LED matrix: data, clock and load on D12, D11 and D10, which are PB4, PB3 and PB2.
+
+12
+00:01:51,624 --> 00:02:03,756
+And a DC motor on an H-bridge, the fan: inputs on D7 and D8, the PWM enable on D5; 3000 rpm at 9 volts.
+
+13
+00:02:03,756 --> 00:02:12,270
+No part is crossed out any more: every one is wired. Tick 3-D to see the bench in three dimensions.
+
+14
+00:02:12,270 --> 00:02:25,825
+The sketch reads the BME280, runs the fan faster as it gets warmer, draws a bar on the matrix, and writes the values to the OLED and the serial port. Plain Arduino code.
+
+15
+00:02:25,825 --> 00:02:29,705
+Build it with arduino-cli for the Uno.
+
+16
+00:02:29,705 --> 00:02:37,001
+Back in the board editor, Browse for the firmware: the ELF that arduino-cli wrote.
+
+17
+00:02:37,935 --> 00:02:43,868
+Try in Renode loads the board, asks every part for an answer and starts the firmware.
+
+18
+00:02:43,868 --> 00:02:49,649
+Renode runs it: the sketch found the sensor and the display, and prints its readings.
+
+19
+00:02:49,649 --> 00:02:59,599
+Save and add to the schematic: the board goes into your boards folder, and into the project, with its card, controls and serial monitor wired.
+
+20
+00:02:59,599 --> 00:03:02,692
+Run it for a minute, in real time.
+
+21
+00:03:08,581 --> 00:03:16,731
+The card shows the bench: the OLED with the sketch's text, the matrix, the fan, the LED blinking.
+
+22
+00:03:16,731 --> 00:03:27,726
+The slider is the temperature the BME280 measures. Make it warmer: the fan speeds up, the bar grows, and the OLED shows the new reading.
+
+23
+00:03:31,389 --> 00:03:38,279
+The Serial monitor card is the Uno's serial port: the sketch's readings, line by line.
+
+24
+00:03:40,899 --> 00:03:47,185
+To look closer, add instruments from the library: an oscilloscope and a multimeter.
+
+25
+00:03:48,349 --> 00:03:54,635
+Wire the fan speed and the temperature to the scope, and the fan speed to the multimeter too.
+
+26
+00:03:58,675 --> 00:04:02,244
+Run again and warm the sensor in steps.
+
+27
+00:04:14,125 --> 00:04:22,384
+Further down the dock: the scope draws the temperature and the fan speed live, and the multimeter shows the speed now.
+
+28
+00:04:22,484 --> 00:04:28,951
+After the run, the replay slider scrubs through the recording; CSV exports every signal.
+
+29
+00:04:28,951 --> 00:04:39,678
+Your own Arduino bench, with a real sketch on emulated parts. Part three debugs an STM32 program with breakpoints.

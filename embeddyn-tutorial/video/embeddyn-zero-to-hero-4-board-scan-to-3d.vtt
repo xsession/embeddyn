@@ -1,0 +1,105 @@
+WEBVTT
+
+1
+00:00:00.200 --> 00:00:11.920
+Part four: a board where only the manufacturing files are left. We read the netlist from the Gerbers, emulate the board, and see it in 3-D, exactly as it was made.
+
+2
+00:00:11.920 --> 00:00:23.581
+A small board: what was sent to the board house and the assembler. Gerbers with drill files and a job file, a placement file, and the assembly drawing with its parts list.
+
+3
+00:00:23.581 --> 00:00:34.164
+The placement file names every part: reference, value, footprint, position and rotation. The Gerbers know where the copper is, this file knows what sits on it.
+
+4
+00:00:34.164 --> 00:00:40.844
+Its firmware is the LED chaser from part three, built for this board's microcontroller.
+
+5
+00:00:45.784 --> 00:00:51.607
+In Design, the Scan tab reads boards. Choose Board files.
+
+6
+00:00:51.607 --> 00:00:57.690
+The Gerbers: the folder, a zip or the files. Browse to the fab folder.
+
+7
+00:00:58.937 --> 00:01:05.078
+The drill files are found in the folder. Add the placement file and the assembly PDF.
+
+8
+00:01:14.197 --> 00:01:18.342
+The results go to a scan folder next to the files.
+
+9
+00:01:18.342 --> 00:01:20.135
+Scan.
+
+10
+00:01:21.312 --> 00:01:33.148
+The Gerbers carry X2 attributes, so every pad has its part, pin number, pin name and net: the netlist is exact. The top copper is coloured by net.
+
+11
+00:01:33.148 --> 00:01:44.212
+Click a part: the microcontroller, an STM32L476 in an LQFP-64, with its pins and where its data came from.
+
+12
+00:01:44.212 --> 00:01:52.188
+The Nets list; click one and its pins light up: PA5 runs from the microcontroller to R1.
+
+13
+00:01:52.188 --> 00:01:59.380
+The pages: the bottom layer, a draft schematic with net labels, and the assembly drawing.
+
+14
+00:02:01.948 --> 00:02:12.263
+The assembly drawing adds what the Gerbers lack: values and part numbers from its parts list, so the microcontroller is known by name and gets its Renode model.
+
+15
+00:02:13.183 --> 00:02:20.102
+Import as an emulated board turns the netlist into a Renode board and a project.
+
+16
+00:02:20.102 --> 00:02:32.687
+The files name D1 to D4 green, yellow, red and blue, 0603 parts; tell the importer to emulate them as LEDs: D1 equals led, and so on.
+
+17
+00:02:32.687 --> 00:02:36.396
+The firmware: the chaser we just built.
+
+18
+00:02:40.917 --> 00:02:43.244
+Import & open.
+
+19
+00:02:46.307 --> 00:03:00.302
+The project: the STM32L476 in Renode with the board's firmware, an LED for each of D1 to D4 on its pin, and a card with the board in 3-D.
+
+20
+00:03:04.812 --> 00:03:17.966
+The 3-D card is the board as it was made: the outline, every hole, the copper, mask and silk from the Gerbers, and each part from the placement file, here with KiCad's own 3-D models.
+
+21
+00:03:17.966 --> 00:03:28.712
+Run. The firmware drives PA5, PA6, PA7 and PB0, and the LEDs on the 3-D board light in turn.
+
+22
+00:03:28.712 --> 00:03:37.320
+Each LED card shows its brightness as the firmware switches the pins: the same values that light the 3-D board.
+
+23
+00:03:38.140 --> 00:03:44.140
+The same reader on the command line writes the netlist, a report and the overlays.
+
+24
+00:03:44.140 --> 00:03:52.069
+board exact exports the 3-D board as a glTF file for Blender, CAD or a simulator, and a picture.
+
+25
+00:03:52.069 --> 00:04:02.146
+KiCad's 3-D library is read where you keep it, through EMBEDDYN_KICAD_3D; without it, every part gets a body from its package size.
+
+26
+00:04:02.146 --> 00:04:11.318
+A board read back from its files, emulated and shown as it was made. The last part makes a board of your own and adds a sensor and a chip.
