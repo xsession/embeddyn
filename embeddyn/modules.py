@@ -91,6 +91,7 @@ MODULES: tuple[Module, ...] = (
     Module("fan", "Fan design", "Shapes quiet blowers and searches for better ones", "Electronics and mechanics", ("fan",),
            services=("solidcraft",), submodules=("externals/solidcraft",)),
     Module("gears", "Gears and pulleys", "Designs gears, racks, planetary sets and belt pulleys that run together, and writes their files", "Electronics and mechanics", ("gears",), extras=("laser",), mb=150),
+    Module("watch", "Mechanical watch", "Designs a mechanical watch, shows it running, and measures its rate, amplitude and power reserve", "Electronics and mechanics", ("watch",), extras=("laser",), mb=150),
     Module("laser", "Laser cutter and engraver", "Draws, opens and prepares what a laser cuts, and runs the machine", "Electronics and mechanics", ("laser",), extras=("laser",), mb=150),
     Module("slicer", "3-D printing", "Slices models for 3-D printers with OrcaSlicer, which it downloads at the first use", "Electronics and mechanics", ("slicer",), extras=("laser",), mb=150),
     Module("bench", "Measure real boards", "The test bench, and the HackRF radio (pyontrust)", "Test and measure", ("bench", "sdr"), extras=("bench",),
@@ -117,7 +118,7 @@ PRESETS: dict[str, tuple[str, tuple[str, ...]]] = {
     "firmware": ("Firmware", ("emulation", "compiler", "pins", "states", "control", "debug", "power", "hardware")),
     "fpga": ("FPGA", ("fpga", "fpga-build", "fpga-loader", "emulation")),
     "electronics": ("Electronics", ("pins", "harness", "analog", "rf", "bench", "power")),
-    "mechanics": ("Machines and robots", ("emulation", "mechanisms", "mechanical", "control", "harness", "power", "fan", "cryo", "gears", "laser", "slicer", "hall", "hardware")),
+    "mechanics": ("Machines and robots", ("emulation", "mechanisms", "mechanical", "control", "harness", "power", "fan", "cryo", "gears", "watch", "laser", "slicer", "hall", "hardware")),
     "all": ("Everything", tuple(m.id for m in MODULES)),
 }
 

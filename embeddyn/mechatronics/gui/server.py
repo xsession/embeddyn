@@ -619,10 +619,10 @@ def make_handler(state: LabState):
                     called = re.sub(r"[^\w.+-]+", "-", query.get("name", "") or "plate")
                     more = {"Content-Disposition": f'attachment; filename="{called}.gcode"'} if url.path.endswith("gcode") else {"Cache-Control": "max-age=86400"} if url.path.endswith("mesh") else {}
                     return self._send(200, file.read_bytes(), "application/octet-stream", {**more, "X-Content-Type-Options": "nosniff"})
-                if url.path == "/api/gears/mesh":
-                    from . import gears
+                if url.path in ("/api/gears/mesh", "/api/watch/mesh"):
+                    from . import gears, watch
                     try:
-                        return self._send(200, gears.mesh(query.get("name", "")), "application/octet-stream", {"Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff"})
+                        return self._send(200, (watch if "watch" in url.path else gears).mesh(query.get("name", "")), "application/octet-stream", {"Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff"})
                     except LookupError as error:
                         return self._json({"error": str(error)}, 404)
                 if url.path == "/api/mechanical/file":           # a design, for SolidCraft in the tab
@@ -875,8 +875,8 @@ def make_handler(state: LabState):
                 return self._states_post(url.path.removeprefix("/chsm/api/"))
             if url.path == "/api/mechanical/file":
                 return self._mechanical_save({k: v[-1] for k, v in parse_qs(url.query).items()}.get("name", ""))
-            if url.path in ("/api/slicer/file", "/api/slicer/look", "/api/laser/file", "/api/laser/paths", "/api/laser/write", "/api/laser/picture", "/api/gears/write"):
-                return self._workshop(url.path, {k: v[-1] for k, v in parse_qs(url.query).items()}.get("name", ""))
+            if url.path in ("/api/slicer/file", "/api/slicer/look", "/api/laser/file", "/api/laser/paths", "/api/laser/write", "/api/laser/picture", "/api/gears/write", "/api/watch/write", "/api/watch/listen"):
+                return self._workshop(url.path, query := {k: v[-1] for k, v in parse_qs(url.query).items()}, query.get("name", ""))
             try:
                 body = self._body()
                 if url.path.startswith("/api/plugin/"):
@@ -2407,6 +2407,10 @@ def make_handler(state: LabState):
             from . import laser                             # drawings that a laser cuts and engraves (mechatronics/laser/)
             return laser.do(body)
 
+        def _post_watch(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import watch                             # mechanical watches (mechatronics/watch/)
+            return watch.do(body)
+
         def _post_gears(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import gears                             # drives of gears and pulleys (mechatronics/gears/)
             return gears.do(body)
@@ -2415,12 +2419,12 @@ def make_handler(state: LabState):
             from . import slicer                            # plates for a 3-D printer, sliced by OrcaSlicer (mechatronics/slicing/)
             return slicer.do(body)
 
-        def _workshop(self, path: str, name: str) -> None:
+        def _workshop(self, path: str, query: dict[str, str], name: str) -> None:
             """What the Laser and the Slicer send and get that is not JSON: models, drawings, pictures, paths."""
-            from . import gears, laser, slicer
+            from . import gears, laser, slicer, watch
             length = int(self.headers.get("Content-Length") or 0)
             try:
-                if length > (slicer.MOST_BYTES if path.startswith("/api/slicer/") else gears.MOST_BYTES if path.startswith("/api/gears/") else laser.MOST_BYTES):
+                if length > (slicer.MOST_BYTES if path.startswith("/api/slicer/") else gears.MOST_BYTES if path.startswith("/api/gears/") else watch.MOST_BYTES if path.startswith("/api/watch/") else laser.MOST_BYTES):
                     self.close_connection = True                 # the rest of it is not read
                     return self._json({"error": "this file is too large"}, 413)
                 data = self.rfile.read(length)
@@ -2428,8 +2432,10 @@ def make_handler(state: LabState):
                     return self._json(slicer.added(name, data))
                 if path == "/api/slicer/look":
                     return self._send(200, slicer.looked_at(name, data), "application/octet-stream")
-                if path == "/api/gears/write":
-                    body, called = gears.answer(json.loads(data))
+                if path == "/api/watch/listen":
+                    return self._json(watch.listen(data, query))
+                if path in ("/api/gears/write", "/api/watch/write"):
+                    body, called = (watch if "watch" in path else gears).answer(json.loads(data))
                     return self._send(200, body, "application/octet-stream", {"Content-Disposition": f'attachment; filename="{called}"', "X-Content-Type-Options": "nosniff"})
                 if path == "/api/laser/file":
                     return self._json(laser.files.read(name, data))
