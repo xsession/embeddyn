@@ -59,6 +59,7 @@ class GammaCamera(Engine):
     units = {"angle": "rad", "radius_a": "m", "radius_b": "m", "shift_a": "mm", "shift_b": "mm", "said_angle": "rad", "said_radius_a": "m", "said_radius_b": "m",
              "said_centre_a": "mm", "said_centre_b": "mm", "middle_a": "mm", "middle_b": "mm", "rate_a": "1/s", "rate_b": "1/s"}
     event_outputs = ("projections", "image", "blocks")
+    text_outputs = ("projections", "image")                # pictures go straight to an instrument, the rest to other parts
     log_class = MachineLog
 
     def __init__(self, phantom: str = "torso", activity: float = 0.0, time_factor: float = 100.0, seed: int = 1, name: str = "scan", weak_tube_head: int = 0, weak_tube_across: float = 60.0,

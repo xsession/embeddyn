@@ -67,6 +67,7 @@ class PetScanner(Engine):
     units = {**dict.fromkeys(("top", "height", "sag", "said_travel", "said_lift", "hangs", "moved"), "mm"), "bias": "V", "water": "degC", "clock_error": "ns", "lead": "ns", "warm": "degC", "prompts": "1/s", "delayed": "1/s",
              "module_rate": "1/s"}
     event_outputs = ("pairs_picture", "scan", "blocks")
+    text_outputs = ("pairs_picture",)                # pictures go straight to an instrument, the rest to other parts
 
     def __init__(self, subject: str = "chest", activity: float = 0.0, zero: float = 1910.0, level: float = 800.0, place_ct: float = 799.523, off_x: float = 0.0, off_y: float = 0.0, off_z: float = 0.0, time_factor: float = 8.0,
                  hdl: str = "", model: str = "auto", seed: int = 1, name: str = "pet", other: int = 0, workers: int = -1, record: int = 1) -> None:
@@ -311,7 +312,7 @@ class PetComputer(Engine):
     outputs = ("ready", "failed", "brightest", "scatter")
     units = {**dict.fromkeys(inputs, "mm"), "brightest": "kBq/ml", "scatter": "%"}
     event_inputs = ("scan",)
-    event_outputs = ("image", "fused")
+    event_outputs = text_outputs = ("image", "fused")
 
     def __init__(self, map: str = "", iterations: int = 4, smooth: float = 5.0, time_of_flight: int = 0, corrected: int = 1, cut: str = "") -> None:
         """``map``: file of the CT map; ``cut``: "x y z", mm, the place that the pictures go through; ``corrected`` 0: the body's own absorption and the scatter stay in the image."""

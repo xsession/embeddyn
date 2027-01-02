@@ -56,8 +56,8 @@ def load_table(folder: Path, ct: Ct) -> Table:
 
 
 def make_image(folder: Path, kernel: str = "standard", size: float = 360.0, pixels: int = 320, thick: float = 2.0, middle_y: float = 0.0, middle_z: float = 0.0, bridged: bool = True, bad: str = "",
-               workers: int = 0, x_from: float | None = None, x_to: float | None = None, progress: Any = None, log: MachineLog | None = None) -> CtImage:
-    """``log``: the machine log, when it is not in the scan's own folder (study.py)."""
+               workers: int = 0, x_from: float | None = None, x_to: float | None = None, progress: Any = None, log: MachineLog | None = None, keep_it: bool = True) -> CtImage:
+    """``log``: the machine log, when it is not in the scan's own folder (study.py); ``keep_it``: write the image into the folder."""
     folder = Path(folder)
     scan, log = about(folder), (log if log is not None else ViewLog.load(folder)).reported()
     ct, table = ct_of(scan), load_table(folder, ct_of(scan))
@@ -87,12 +87,16 @@ def make_image(folder: Path, kernel: str = "standard", size: float = 360.0, pixe
     slices = np.arange(low, max(high, low) + 1e-6, thick / fine)
     image = reconstruct(p, float(log.angle[keep][0]), travel, ct, slices, size, pixels, (middle_y, middle_z), kernel, workers=workers or processes.spare(), only_body=not bad and size > 150, progress=progress)
     image = thicker(image, fine) if len(slices) >= fine else image
+    if not keep_it:
+        image.about = {"kernel": kernel, "slice_mm": thick}
+        return image
     writer = BlockWriter(folder, "image")
     row = writer.append(np.clip(np.rint(image.values), -1024, 3071).astype("<i2"))
     writer.close()
     facts = {"kernel": kernel, "views": int(len(p)), "views_bridged": int(lost.sum()) if bridged else 0, "views_without_x-rays": int(lost.sum()), "pixel_mm": image.pixel, "slice_mm": thick, "x_mm": [float(v) for v in image.x],
              "y_mm": [float(image.y[0]), float(image.y[-1])], "z_mm": [float(image.z[0]), float(image.z[-1])], "unit": "HU", "axes": ["x", "y", "z"], "sha256": row["sha256"], "note": pictures.NOTE,
-             "kv": table.kv, "mas": round(float(log.mas[keep].sum()), 1), "bad_channels": list(table.bad)}
+             "kv": table.kv, "mas": round(float(log.mas[keep].sum()), 1), "mas_effective": round(float(log.mas[keep].mean()) * (tall * (len(p) - 1) / abs(way) if moves else ct.views), 1),
+             "bad_channels": list(table.bad)}
     image.about = facts
     write_json(folder / "image.json", facts)
     (folder / "image.png").write_bytes(pictures.png(overview(image)))

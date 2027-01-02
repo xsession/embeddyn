@@ -648,7 +648,7 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
         if part_id == "state_machine":
             options["events"] = {"trace": f"{node_id}.trace"}
             new_signals[f"{node_id}.trace"] = {"domain": spec["domain"], "kind": "event"}
-        if part.get("made") == "mechanism" or "control" in options:      # the pictures of its cameras, the lines of a radar
+        if part.get("made") in ("mechanism", "detector") or "control" in options:      # the pictures of its cameras, the lines of a radar
             for port in part.get("ports", []):
                 if port["name"].startswith("uart:"):
                     eye = port["name"].partition(":")[2]
@@ -667,6 +667,9 @@ def instantiate_part(part_id: str | dict[str, Any], node_id: str, root: Path, si
             settle({"signals": new_signals, "root": str(root)}, {node_id: {"spec": spec}})
         elif (looks := partlooks.moving(part)) and options.get("backend") == "python":
             companions.append(_mechanism_body({**part, "body": looks}, node_id, options["outputs"], root))
+        if part.get("made") == "detector":       # what it sees, on a screen that is already wired
+            view = instantiate_part(next(p for p in setup_parts() if p["id"] == "camera_view"), f"{node_id}_view", root)["node"]
+            companions.append({**view, "ports": [{**view["ports"][0], "signal": f"{node_id}.image"}], "dx": 330, "dy": 130})
         if own:
             options["made"] = own
         node["section"] = "instances"

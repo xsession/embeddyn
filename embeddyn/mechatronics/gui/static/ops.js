@@ -90,6 +90,27 @@ export async function renameBus(oldTopic, newTopic) {
   await regraph();
 }
 
+/** Lines and pictures (uart:…) go straight to an instrument, like a signal: a serial monitor, a camera view, a radar screen. */
+const SCREENS = new Set(['serial_monitor', 'camera_view', 'tof_view', 'lidar_view', 'radar_view', 'scan_view']);
+const showsLines = (srcPort, dstNode) => srcPort.name.startsWith('uart:') && dstNode.kind === 'instrument' && SCREENS.has(dstNode.part);
+
+function connectScreen(src, dst) {
+  const srcNode = findNode(src.node), srcPort = srcNode.ports.find((p) => p.name === src.port), dstPort = findNode(dst.node).ports.find((p) => p.name === dst.port);
+  if (!srcPort.signal) {                                 // a Python part's pin has no topic until something looks at it
+    if (!srcPort.event || srcNode.kind !== 'instance') return toast('This pin has no signal yet', true);
+    const topic = `${srcNode.id}.${srcPort.event}`, options = srcNode.spec.options = srcNode.spec.options || {};
+    (options.events = options.events || {})[srcPort.event] = topic;
+    srcPort.signal = topic;
+  }
+  state.graph.signals[srcPort.signal] ??= { domain: srcNode.domain || 'environment', kind: 'event' };
+  for (const wire of state.graph.wires.filter((w) => w.kind !== 'schematic' && w.target.node === dst.node && w.target.port === dst.port)) deleteWire(wire.id);
+  dstPort.signal = srcPort.signal;
+  const wire = { id: newWireId(), kind: 'probe', signal: srcPort.signal, source: { ...src }, target: { ...dst } };
+  state.graph.wires.push(wire);
+  state.selection = { type: 'wire', id: wire.id };
+  markDirty();
+}
+
 async function connectEvent(src, dst) {
   const srcNode = findNode(src.node), dstNode = findNode(dst.node);
   const srcPort = srcNode.ports.find((p) => p.name === src.port), dstPort = dstNode.ports.find((p) => p.name === dst.port);
@@ -230,6 +251,7 @@ export function connect(a, b) {
     markDirty();
     return;
   }
+  if (showsLines(srcNode.ports.find((p) => p.name === src.port), dstNode)) return connectScreen(src, dst);
   if (pa.kind === 'event' || pb.kind === 'event') { connectEvent(src, dst).catch((error) => toast(error.message, true)); return; }
   const srcPort = srcNode.ports.find((p) => p.name === src.port);
   const dstPort = dstNode.ports.find((p) => p.name === dst.port);

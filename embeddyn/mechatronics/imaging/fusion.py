@@ -230,7 +230,7 @@ class ImageComputer(Engine):
     outputs = ("ready", "failed", *(f"{side}{n}{axis}" for side in ("ct", "nm") for n in range(1, 4) for axis in "xyz"))
     units = {**dict.fromkeys(outputs[2:], "mm"), **dict.fromkeys(("align_x", "align_y", "align_z"), "mm")}
     event_inputs = ("ct", "spect")
-    event_outputs = ("ct_image", "fused")
+    event_outputs = text_outputs = ("ct_image", "fused")
 
     def __init__(self) -> None:
         self.given = dict.fromkeys(self.outputs, 0.0)

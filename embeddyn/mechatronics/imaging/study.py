@@ -292,7 +292,7 @@ class StudyComputer(Engine):
     outputs = ("ready", "failed", *(f"{plane}{n}{axis}" for plane in ("ct", "pet", "spect") for n in range(1, 4) for axis in "xyz"))
     units = {name: "mm" for name in (*inputs[2:], *outputs[2:])}
     event_inputs = ("ct", "pet", "spect")
-    event_outputs = ("fused", "study")
+    event_outputs = text_outputs = ("fused", "study")
     readable_after = True                                        # `shape` reads files: it works after the run too
 
     def __init__(self, name: str = "study", cut: str = "", iterations: int = 4) -> None:

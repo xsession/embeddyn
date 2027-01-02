@@ -77,6 +77,7 @@ export function lookOfDoc(kind, doc) {
   if (kind === 'mechanism') { const own = state.partsById[`made_${doc.id}`]; return own?.body ? lookOfModel(own.body) : { key: `mechanism:${doc.name}`, model: () => known.mechanisms[doc.name] || known.looks.gear }; }
   if (kind === 'version') return lookOfPart(base);
   if (kind === 'antenna') { const own = state.partsById[`made_${doc.id}`]; return own?.body ? lookOfModel(own.body) : { key: `antenna:${doc.antenna?.shape}`, model: () => known.antennas[doc.antenna?.shape] || known.looks.array }; }
+  if (kind === 'detector') { const own = state.partsById[`made_${doc.id}`]; return own?.body ? lookOfModel(own.body) : { key: `detector:${doc.detector?.module}`, model: () => known.detectors[doc.detector?.module] || known.looks.array }; }
   if (['source', 'instrument', 'scene'].includes(kind)) return doc.settings?.model ? lookOfModel(doc.settings.model) : base ? lookOfPart({ ...base, settings: { ...base.settings, ...doc.settings } }) : named('box');
   if (kind === 'electrical') return doc.drawing?.parts?.length ? { svg: () => miniature(doc.drawing) } : named(doc.script ? 'terminal' : 'circuit');
   if (kind === 'environment') return { svg: () => curves(doc) };

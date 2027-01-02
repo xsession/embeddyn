@@ -40,6 +40,9 @@ class Ct:
     noise: float = 3500.0                                        # electrons rms
     crosstalk: float = 0.012                                     # to each neighbour
     glow: tuple[tuple[float, float], ...] = ((0.02, 0.0009), (0.001, 0.03))      # afterglow: part of the signal, seconds. Chosen, not measured
+    step: float = STEP                                           # electrons for one step of the converter
+    thick: float = 1.4                                           # mm of the scintillator
+    tube: float = 1.0                                            # photons against xray.OUTPUT, which was chosen. 0.65: as many as a real scanner had (realct.py)
 
     @cached_property
     def pitch(self) -> float:
@@ -64,7 +67,7 @@ class Ct:
     @cached_property
     def seen(self) -> np.ndarray:
         """What bowtie and scintillator let count, [channel, energy]"""
-        return (np.exp(-self.bowtie[:, None] * attenuation("ptfe")[None]) * absorbed()[None]).astype(np.float32)
+        return (np.exp(-self.bowtie[:, None] * attenuation("ptfe")[None]) * absorbed(self.thick)[None]).astype(np.float32)
 
     @cached_property
     def cell(self) -> float:
@@ -107,7 +110,7 @@ class Detector:
     def signal(self, body: Body | None, pose: Pose, fine: tuple[int, int, int] = (1, 1, 1)) -> tuple[np.ndarray, np.ndarray]:
         """(mean, variance) of the energy in each cell in keV, [row, channel]. ``fine``: rays over the focal spot, a cell and the sweep."""
         ct = self.ct
-        photons = (spectrum(pose.kv) * pose.mas * ct.cell).astype(np.float32)
+        photons = (spectrum(pose.kv) * pose.mas * ct.cell * ct.tube).astype(np.float32)
         weight = ENERGIES.astype(np.float32) * photons
         if body is None or pose.mas <= 0:
             mean = np.broadcast_to(ct.seen @ weight, (ct.rows, ct.channels)).copy()
@@ -153,12 +156,12 @@ class Detector:
         electrons = out * gain * ELECTRONS
         if rng is not None:
             electrons = electrons + ct.noise * rng.standard_normal(mean.shape, np.float32)
-        return np.clip(np.rint(electrons / STEP + self.offset), 0, 2 ** 24 - 1).astype(np.uint32)
+        return np.clip(np.rint(electrons / ct.step + self.offset), 0, 2 ** 24 - 1).astype(np.uint32)
 
     def reference(self, pose: Pose, rng: np.random.Generator | None) -> float:
         """The cell beside the body that watches the tube: the energy that comes out of it. It is made like the others: it glows on, and
         its electronics are never quite silent. Without ``rng`` it is what a steady beam would give."""
-        clean = float((spectrum(pose.kv) * pose.mas * ENERGIES * absorbed()).sum())
+        clean = float((spectrum(pose.kv) * pose.mas * ENERGIES * absorbed(self.ct.thick)).sum())
         if rng is None:
             return clean
         glowing, out = self.watching or [part * clean * math.exp(-pose.seconds / tau) / (1 - math.exp(-pose.seconds / tau)) for part, tau in self.ct.glow], clean * (1 - sum(part for part, _ in self.ct.glow))

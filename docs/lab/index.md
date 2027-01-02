@@ -53,6 +53,8 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | scan a patient or a point source with a SPECT camera and see what its firmware does to the image | [Medical scanner](scanner.md) | |
 | see how a table that carries a patient is kept from falling: two brakes, two sensors, a safety node | [Patient table](patient-table.md) |
 | make a CT scan with four controllers and an FPGA, break something, and see it in the image | [CT scanner](ct.md) |
+| build an X-ray detector from real modules: for a CT, a belt or a flat panel | [X-ray detector of real modules](detectors.md) |
+| test the CT with the accreditation phantom, beside the values of a real scanner | [Is the CT realistic?](ct-phantom.md) |
 | take one patient through a CT and a SPECT scanner, align the two, and lay their images over each other | [SPECT/CT scanner](spect-ct.md) |
 | follow a tracer with a PET ring: find pairs of photons in an FPGA, correct them, and calculate the image | [PET scanner](pet.md) |
 | take one patient through CT, PET and SPECT, and look at the three images over each other | [CT, PET and SPECT](whole-scanner.md) |

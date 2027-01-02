@@ -27,10 +27,12 @@ class Solid:
     inner: float = 0.0                                           # shell: its hollow, as a part of the size
     turn: float = 0.0                                            # degrees about x
 
-    def spans(self, source: np.ndarray, ray: np.ndarray, size: tuple[float, ...] | None = None) -> tuple[np.ndarray, np.ndarray]:
-        """Where rays (unit vectors [n, 3] from one point) enter and leave; twice the same number: they miss."""
+    def spans(self, source: np.ndarray, ray: np.ndarray, size: tuple[float, ...] | None = None, more: Any = 0.0) -> tuple[np.ndarray, np.ndarray]:
+        """Where rays (unit vectors [n, 3] from one point) enter and leave; twice the same number: they miss.
+        ``more``: [n], so much farther along x does each of them begin."""
         size = self.size if size is None else size
         px, py, pz = (source - np.asarray(self.center)).tolist()
+        px = px + more
         dx, dy, dz = ray[:, 0], ray[:, 1], ray[:, 2]
         if self.turn:
             c, s = math.cos(math.radians(self.turn)), math.sin(math.radians(self.turn))
@@ -53,7 +55,7 @@ class Solid:
         return low, np.where(inside > 0, np.maximum(low, high), low)
 
     @staticmethod
-    def _slab(p: float, d: np.ndarray, a: float, low: np.ndarray, high: np.ndarray) -> None:
+    def _slab(p: Any, d: np.ndarray, a: float, low: np.ndarray, high: np.ndarray) -> None:
         d = np.where(np.abs(d) < 1e-9, 1e-9, d)
         one, two = (-a - p) / d, (a - p) / d
         np.maximum(low, np.minimum(one, two), out=low)
@@ -92,19 +94,27 @@ class Body:
         """1/mm, [material, energy]"""
         return np.stack([attenuation(m) for m in self.materials]).astype(np.float32)
 
-    def paths(self, source: np.ndarray, ray: np.ndarray) -> np.ndarray:
-        """mm in each material, [n, material], for rays (unit vectors [n, 3]) from one point."""
+    def paths(self, source: np.ndarray, ray: np.ndarray, more: Any = 0.0) -> np.ndarray:
+        """mm in each material, [n, material], for rays (unit vectors [n, 3]) from one point; ``more``: [n], mm along x that each begins farther on."""
+        first, last = (float(np.min(more)), float(np.max(more))) if len(ray) else (0.0, 0.0)
         source, ray = np.asarray(source, np.float64), np.asarray(ray, np.float32)
         out = np.zeros((len(ray), len(self.materials)), np.float32)
         lows, highs, number, sign = [], [], [], []
+        slopes = ray[:, 0] / np.maximum(np.hypot(ray[:, 1], ray[:, 2]), 1e-6) if len(ray) else np.zeros(1)
+        down, up = min(float(slopes.min()), 0.0), max(float(slopes.max()), 0.0)
         for n, solid in enumerate(self.solids):
+            far = math.hypot(solid.center[1] - source[1], solid.center[2] - source[2]) + math.hypot(*solid.size[1:])
+            if solid.center[0] - solid.size[0] > source[0] + last + far * up + 1 or solid.center[0] + solid.size[0] < source[0] + first + far * down - 1:
+                continue                                         # no ray comes there: a long body has many such parts
             parts = ((1, None),) if solid.kind != "shell" else ((1, None), (-1, tuple(solid.inner * s for s in solid.size)))
             for way, size in parts:
-                low, high = solid.spans(source, ray, size)
+                low, high = solid.spans(source, ray, size, more)
                 lows.append(low)
                 highs.append(high)
                 number.append(n)
                 sign.append(way)
+        if not lows:
+            return out
         low, high = np.stack(lows).astype(np.float32), np.stack(highs).astype(np.float32)          # [span, ray]
         for rays, spans in _alike(high > low):
             self._add(out, rays, low[np.ix_(spans, rays)], high[np.ix_(spans, rays)], [number[k] for k in spans], [sign[k] for k in spans])
@@ -139,12 +149,10 @@ class Body:
 
 def _alike(hit: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
     """Rays that meet the same spans, together: (rays, spans)."""
-    if len(hit) > 62:
-        raise ValueError("a body has at most 62 shapes")
-    key = (hit.astype(np.int64) << np.arange(len(hit))[:, None]).sum(0)
-    order = np.argsort(key, kind="stable")
-    ends = np.flatnonzero(np.diff(key[order])) + 1
-    return [(rays, np.flatnonzero(hit[:, rays[0]])) for rays in np.split(order, ends) if key[rays[0]]]
+    keys = [(part.astype(np.int64) << np.arange(len(part))[:, None]).sum(0) for part in np.array_split(hit, math.ceil(len(hit) / 62))]
+    order = np.argsort(keys[0], kind="stable") if len(keys) == 1 else np.lexsort(keys)
+    ends = np.flatnonzero(np.any([np.diff(key[order]) != 0 for key in keys], 0)) + 1
+    return [(rays, np.flatnonzero(hit[:, rays[0]])) for rays in np.split(order, ends) if any(key[rays[0]] for key in keys)]
 
 
 def water(radius: float = 100.0) -> Body:
@@ -184,6 +192,27 @@ def barrel() -> Body:
                            Solid("cylinder", (0, 0, 0), (96, 108, 108), "plastic"), Solid("cylinder", (0, 0, 0), (93, 105, 105), "water")), "a 21 cm cylinder of water on the tabletop")
 
 
+def accreditation(table: bool = True) -> Body:
+    """The CT accreditation phantom (acr.py), drawn after the college's overview; where rods and patterns lie was measured in the image of a
+    real one (realct.py). From the feet to the head: materials, low contrast, nothing, bar patterns. Its wires and beads are left out.
+    ``table``: the narrow holder at the end of the table, as for a head: a wide table would be cut off by a small detector, and then no number is right."""
+    at = lambda far, angle: (far * math.cos(math.radians(angle)), far * math.sin(math.radians(angle)))         # noqa: E731
+    solids = [Solid("box", (0, 0, -109), (900, 70, 7), "carbon"), Solid("box", (0, 0, -109), (900, 68.5, 5.5), "foam")] if table else []
+    solids.append(Solid("cylinder", (0, 0, 0), (80, 100, 100), "water"))
+    solids += [Solid("cylinder", (-60, *at(62.5, a)), (20, 12.5, 12.5), m) for m, a in (("polyethylene", 45), ("bone rod", 135), ("air", 225), ("plastic", 315))]
+    solids += [Solid("cylinder", (-20, 0, 0), (20, 91, 91), "water 90"), Solid("cylinder", (-20, *at(62.5, 90)), (20, 12.5, 12.5), "water 96")]
+    for middle, wide in ((29, 6), (-44, 5), (-108, 4), (-166, 3), (-219, 2)):                   # four rods of each width, as far apart as they are wide
+        for k in range(4):
+            solids.append(Solid("cylinder", (-20, *at(62.5, middle + math.degrees(2 * wide / 62.5) * (k - 1.5))), (20, wide / 2, wide / 2), "water 96"))
+    for n, pairs in enumerate((4, 5, 6, 7, 8, 9, 10, 12)):       # the first bar of each pattern begins at its edge
+        y, z = at(70.7, 45 - 45 * n)
+        count, bar = math.ceil(15 * pairs / 10 - 0.25), 5 / pairs
+        for k in range(count):
+            along = (k - (count - 1) / 2) * 2 * bar
+            solids.append(Solid("box", (59, y + along * math.cos(math.radians(135)), z + along * math.sin(math.radians(135))), (19, bar / 2, 7.5), "aluminium", turn=135))
+    return Body("accreditation", tuple(solids), "the CT accreditation phantom of the American College of Radiology, 20 cm across and 16 cm long")
+
+
 def chest() -> Body:
     """The drawn patient of phantoms.torso as a CT sees it: the same lungs, heart, liver and spleen, and more: fat, ribs, spine, aorta,
     windpipe, a nodule of 8 mm in the left lung, and the tabletop with its carbon skin. The arms are up, out of the
@@ -212,7 +241,26 @@ def chest() -> Body:
     return Body("chest", tuple(s), "a drawn chest on the tabletop, with a nodule of 8 mm in the left lung")
 
 
-KINDS = {"water": water, "wire": wire, "rods": rods, "chest": chest, "inserts": inserts, "capsules": capsules, "barrel": barrel}
+def suitcase() -> Body:
+    """Baggage on a belt: a case with a bottle, a laptop, shoes, a knife of steel and a bar of aluminium."""
+    return Body("suitcase", (
+        Solid("box", (0, 0, 0), (260, 180, 95), "plastic"), Solid("box", (0, 0, 0), (257, 177, 92), "foam"),
+        Solid("cylinder", (-150, -90, -30), (95, 34, 34), "plastic"), Solid("cylinder", (-150, -90, -30), (93, 32.5, 32.5), "water"),
+        Solid("box", (70, 60, 40), (120, 85, 9), "aluminium"), Solid("box", (70, 60, 40), (118, 83, 7.5), "plastic"), Solid("box", (70, 110, 40), (100, 24, 5), "copper"), Solid("box", (70, 110, 40), (99, 23, 4.6), "plastic"),
+        Solid("ellipsoid", (-110, 80, -40), (115, 42, 26), "polyethylene"), Solid("ellipsoid", (-110, 80, -34), (105, 34, 20), "foam"),
+        Solid("box", (60, -110, 0), (75, 13, 1.2), "steel"), Solid("box", (170, -110, 0), (40, 11, 9), "plastic"),
+        Solid("box", (110, -40, -50), (60, 15, 15), "aluminium"), Solid("cylinder", (190, 20, -40), (30, 26, 26), "glass"), Solid("cylinder", (190, 20, -40), (28, 23, 23), "water")),
+        "a case with a bottle, a laptop, shoes, a knife, a bar of aluminium and a jar")
+
+
+def food() -> Body:
+    """Packs of minced meat on a belt. In the second one are what should not be there: a steel pin, glass, a splinter of bone, a stone of plastic."""
+    packs = [Solid(kind, (x, 0, 0), size, stuff) for x in (-130.0, 130.0) for kind, size, stuff in (("box", (95, 65, 22), "plastic"), ("box", (94, 64, 21), "tissue"))]
+    return Body("food", (*packs, Solid("cylinder", (100, -30, 0), (6, 0.5, 0.5), "steel"), Solid("ellipsoid", (160, -25, 0), (3, 3, 2.5), "glass"), Solid("ellipsoid", (105, 30, 0), (8, 2, 1.5), "bone"), Solid("ellipsoid", (165, 30, 0), (5, 5, 4), "ptfe")),
+                "two packs of meat; in the second a steel pin of 1 mm, glass of 6 mm, bone and a piece of plastic")
+
+
+KINDS = {"suitcase": suitcase, "food": food, "water": water, "wire": wire, "rods": rods, "chest": chest, "inserts": inserts, "capsules": capsules, "barrel": barrel, "accreditation": accreditation}
 
 
 def make(name: str, **settings: Any) -> Body:

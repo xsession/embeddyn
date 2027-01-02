@@ -57,7 +57,7 @@ python examples/mechatronics/projects/ct-scan/bench.py
 | ring of a weak channel | at 42.0 mm | 42.5 mm |
 | resolution at 2 % contrast, filter `sharp` | 15.9 lp/cm ± 10 % | 15.2 lp/cm |
 
-It has not been compared with a real scan yet. Scattered X-rays and a moving patient are not modelled.
+How it compares with a real scanner: [Is the CT realistic?](ct-phantom.md). Scattered X-rays and a moving patient are not modelled.
 
 [All guards, file formats, sources and limits](https://github.com/xsession/embeddyn/tree/main/examples/mechatronics/projects/ct-scan).
 The table is explained in [Patient table](patient-table.md), the other camera of such a scanner in [Medical scanner](scanner.md).

@@ -1369,4 +1369,6 @@ def everything() -> dict[str, Any]:
             continue
     from .antennabody import body
     antennas = {row["doc"]["antenna"]["shape"]: body(row["doc"]["antenna"]) for row in machines.starts()["antenna"]}
-    return {"looks": {key: _made(key) for key in LOOKS}, "mechanisms": starts, "antennas": antennas}
+    from ..imaging.detectorpart import body as detector
+    detectors = {row["doc"]["detector"]["module"]: detector(row["doc"]["detector"]) for row in machines.starts()["detector"]}
+    return {"looks": {key: _made(key) for key in LOOKS}, "mechanisms": starts, "antennas": antennas, "detectors": detectors}

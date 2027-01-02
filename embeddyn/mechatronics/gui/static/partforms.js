@@ -18,6 +18,7 @@ import * as panel from './panelbuilder.js';
 import { refill } from './refill.js';
 import { entries, entry, lookOfDoc, lookOfModel, lookOfPart, modelOf, picture, viewSwitch } from './partviews.js';
 import { antennaKind } from './antennadesign.js';
+import { detectorKind } from './detectordesign.js';
 import { cameraFor, orbit, paint } from './render3d.js';
 import { previewBodies } from './scene3d.js';
 import { api, DOMAIN_COLORS, emit, GLYPHS, KIND_COLORS, markDirty, state as lab, toast, TRACE_COLORS } from './store.js';
@@ -54,7 +55,7 @@ const runs = (ed) => ed.d.runs && ed.checked?.runs !== false;      // a version 
 function editor(kind, d) {
   const ed = { kind, doc: null, loadedId: '', library: null, dirty: false, checked: null, result: null, timer: 0, order: 0, running: false, again: false };
   const id = `made-${kind}`, put = (key) => $(`${id}-${key}`);
-  Object.assign(ed, { put, changed, refresh, form, d });
+  Object.assign(ed, { put, changed, refresh, form, named, d });
 
   function build() {
     if ($(id)) return;
@@ -113,6 +114,10 @@ function editor(kind, d) {
     const made = structuredClone(doc);
     edit({ kind, description: '', ...made, id: free(slug(made.name), info.saved.map((p) => p.id)) }, true);
   }
+  function named(name) {
+    ed.doc.name = name;
+    if (!ed.loadedId) ed.doc.id = free(slug(name), info.saved.map((p) => p.id));
+  }
   function edit(doc, dirty) {
     ed.doc = doc; ed.dirty = dirty; ed.result = null; ed.checked = null;
     doc.test ??= { inputs: {}, duration: d.duration || 1 };
@@ -132,7 +137,7 @@ function editor(kind, d) {
     put('title').textContent = `${d.title}: ${doc.name}`;
     put('left').replaceChildren(...[
       heading('what', 'What it is'),
-      field('Name', h('input', { value: doc.name, oninput: (e) => { doc.name = e.target.value; if (!ed.loadedId) { doc.id = free(slug(doc.name), info.saved.map((p) => p.id)); } put('title').textContent = `${d.title}: ${doc.name}`; changed(); } })),
+      field('Name', h('input', { value: doc.name, oninput: (e) => { named(e.target.value); put('title').textContent = `${d.title}: ${doc.name}`; changed(); } })),
       field('Description', h('input', { value: doc.description || '', placeholder: 'shown in the library', oninput: (e) => { doc.description = e.target.value; changed(); } })),
       libraryChoice(info.libraries, ed.library, (l) => { ed.library = l; ed.dirty = true; }, field), ...(d.values ? valuesForm(ed) : []), ...d.form(ed).flat(Infinity)].filter(Boolean));
   }
@@ -769,8 +774,9 @@ const machineStarts = (kind) => () => (info.starts?.[kind] || []);
 const mechanism = editor('mechanism', { ...machine.mechanism, starts: machineStarts('mechanism') });
 const system = editor('system', { ...machine.system, starts: machineStarts('system') });
 const antenna = editor('antenna', { ...antennaKind, starts: machineStarts('antenna') });
+const detector = editor('detector', { ...detectorKind, starts: machineStarts('detector') });
 
-export const EDITORS = { mechanism, system, electrical, thermal, mechanical, environment, source, instrument, scene, bus, version, antenna };
+export const EDITORS = { mechanism, system, electrical, thermal, mechanical, environment, source, instrument, scene, bus, version, antenna, detector };
 
 /** What opens to change a library part, or null when it has nothing of its own to change. The ready part itself stays. */
 export function changer(part) {

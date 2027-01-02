@@ -5,6 +5,7 @@ A part is ``<id>.part.json`` in the parts folder (beside the equation parts of b
 
 * ``thermal``      bodies with a heat capacity, heat paths between them and to the surroundings,
 * ``mechanical``   inertias or masses on springs, dampers, gears and friction, turning or sliding,
+* ``detector``     X-ray detector modules side by side, imaging/detectors.py,
 * ``antenna``      wires, a patch or a horn, solved by rf/design/ownantenna.py,
 * ``environment``  signals that run over the time: points, sine, step, ramp, pulse, with noise.
   These three are written out as equations (:func:`to_spec`) and simulated like an equation part.
@@ -29,7 +30,7 @@ from . import bodymodel, builder, panelmodel, partmath
 from .builder import BuilderError
 
 SUFFIX = ".part.json"
-KINDS = ("electrical", "thermal", "mechanical", "environment", "source", "instrument", "scene", "bus", "version", "mechanism", "system", "antenna")
+KINDS = ("electrical", "thermal", "mechanical", "environment", "source", "instrument", "scene", "bus", "version", "mechanism", "system", "antenna", "detector")
 MODELLED = ("thermal", "mechanical", "environment")
 SETUPS = ("source", "instrument", "scene")
 MODELS = {bodymodel.PART: bodymodel, panelmodel.PART: panelmodel}       # made of their own parts: who checks them and knows the pins
@@ -626,7 +627,9 @@ def normal(doc: dict[str, Any]) -> dict[str, Any]:
         out.update(base=base["id"], values=_values(base, dict(doc.get("values") or {})), firmware=str(doc.get("firmware") or "").strip())
     if kind == "antenna":
         out["antenna"] = _antenna(doc)
-    if doc.get("body") and kind not in ("mechanism", "system", "bus", "antenna", *SETUPS):      # a 3-D shape of its own
+    if kind == "detector":
+        out["detector"] = _detector(doc)
+    if doc.get("body") and kind not in ("mechanism", "system", "bus", "antenna", "detector", *SETUPS):      # a 3-D shape of its own
         from . import bodymodel
         if wrong := bodymodel.check(doc["body"]):
             raise BuilderError(f"its 3-D shape: {wrong[0]}")
@@ -652,6 +655,23 @@ def _antenna(doc: dict[str, Any]) -> dict[str, Any]:
     except DesignError as error:
         raise BuilderError(str(error)) from error
     return design
+
+
+def _detector(doc: dict[str, Any]) -> dict[str, Any]:
+    """The design of an X-ray detector, when it can be built."""
+    from ..imaging import detectors
+    if not isinstance(doc.get("detector"), dict):
+        raise BuilderError("the detector has no design")
+    try:
+        detectors.build(doc["detector"])
+    except detectors.DetectorError as error:
+        raise BuilderError(str(error)) from error
+    return doc["detector"]
+
+
+def _detector_pins() -> list[dict[str, Any]]:
+    from ..imaging.detectorpart import DetectorPart as part
+    return [{"name": n, "direction": way, "unit": part.units.get(n, "")} for way, names in (("in", part.inputs), ("out", part.outputs)) for n in names]
 
 
 def _antenna_pins() -> list[dict[str, Any]]:
@@ -687,8 +707,11 @@ def check(doc: dict[str, Any]) -> dict[str, Any]:
         elif doc["kind"] == "system":
             from . import systemparts
             out.update(systemparts.check(doc))
-        elif doc["kind"] == "antenna":
-            ports = _antenna_pins()
+        elif doc["kind"] in ("antenna", "detector"):
+            ports = _antenna_pins() if doc["kind"] == "antenna" else _detector_pins()
+            if doc["kind"] == "detector":
+                from ..imaging import detectors
+                out["warnings"] += [line["text"] for line in detectors.checks(detectors.build(doc["detector"])) if line["level"] == "wrong"]
             out.update(inputs=[p for p in ports if p["direction"] == "in"], outputs=[p for p in ports if p["direction"] == "out"])
         elif doc["kind"] in SETUPS:
             ports = _setup_ports(_bases()[doc["base"]], doc)
@@ -835,6 +858,9 @@ def save(doc: dict[str, Any], folder: Path | None = None) -> dict[str, Any]:
         from ...rf.design import ownantenna
         from ..radar import antenna
         (folder / f"{doc['id']}_part.py").write_text(antenna.written(f"Antenna_{doc['id']}", ownantenna.keep(doc["antenna"])), encoding="utf-8")
+    elif doc["kind"] == "detector":
+        from ..imaging import detectorpart
+        (folder / f"{doc['id']}_part.py").write_text(detectorpart.written(f"Detector_{doc['id']}", doc["detector"]), encoding="utf-8")
     for old in folder.glob(f"{doc['id']}_part_*"):       # with other values: written again as they are asked for
         if _VARIANT.fullmatch(old.name[len(doc["id"]):]):
             _write_variant(doc, json.loads(old.with_name(old.name + ".json").read_text(encoding="utf-8")) if old.with_name(old.name + ".json").is_file() else {}, old)
@@ -981,6 +1007,11 @@ def library_parts(ready: list[dict[str, Any]] | None = None) -> list[dict[str, A
                                        {"air": "air", "hears": "air"})
                     part["template"]["options"].update(max_step=5e-3, control="antenna")
                     part.update(common, body=body(doc["antenna"]))
+                elif doc["kind"] == "detector":
+                    from ..imaging.detectorpart import body
+                    part = _plant_part(f"{folder / (doc['id'] + '_part.py')}:Detector_{doc['id']}", common["id"], doc["name"], "My parts", "electrical", "camera", common["description"])
+                    part["template"]["options"].update(max_step=0.01)
+                    part.update(common, body=body(doc["detector"]))
                 elif doc["kind"] == "system":
                     part = {**common, "kind": "system", "icon": "box", "ports": [], "system": doc, "values": doc.get("values") or []}
                 elif doc["kind"] == "electrical":

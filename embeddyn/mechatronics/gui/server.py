@@ -15,6 +15,7 @@ import re
 import sys
 import threading
 import time
+from functools import lru_cache
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -44,6 +45,13 @@ def _netlist_path(body: dict[str, Any], key: str = "path") -> Path:
     return path.resolve()
 
 
+@lru_cache(maxsize=512)
+def _heading(path: Path, changed: int, size: int) -> tuple[str, str]:
+    """(name, description) of a project, read again only when its file changed: some are 150 kB, and the Lab lists all of them at its start."""
+    raw = yaml.load(path.read_text(encoding="utf-8"), getattr(yaml, "CSafeLoader", yaml.SafeLoader)) or {}
+    return str(raw.get("name", path.stem)), " ".join(str((raw.get("metadata") or {}).get("description", "")).split())[:240]
+
+
 def _examples() -> list[dict[str, Any]]:
     """The projects that come with embeddyn: single files, then the complete ones, each in a folder with its firmware, jobs and CAD."""
     result = []
@@ -51,12 +59,11 @@ def _examples() -> list[dict[str, Any]]:
                 if not p.name.endswith((".hall.yaml", ".cryo.yaml"))]
     for path in (*sorted(EXAMPLES.glob("*.yaml")), *sorted(complete, key=lambda p: p.name)):
         try:
-            raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            there = path.stat()
+            name, description = _heading(path, there.st_mtime_ns, there.st_size)
         except (OSError, yaml.YAMLError):
             continue
-        description = str((raw.get("metadata") or {}).get("description", "")).strip()
-        result.append({"name": str(raw.get("name", path.stem)), "file": path.name, "path": str(path),
-                       "group": "" if path.parent == EXAMPLES else "projects", "description": " ".join(description.split())[:240]})
+        result.append({"name": name, "file": path.name, "path": str(path), "group": "" if path.parent == EXAMPLES else "projects", "description": description})
     return result
 
 
@@ -1597,6 +1604,14 @@ def make_handler(state: LabState):
         def _post_rffield_airflow(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import rffield
             return self._mechanical_do(lambda: rffield.airflow(self._mechanical(), str(body.get("design") or ""), str(body.get("study") or "")))
+
+        def _post_detector_look(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import detectordesign
+            return detectordesign.look(body)
+
+        def _post_detector_modules(self, body: dict[str, Any]) -> dict[str, Any]:
+            from . import detectordesign
+            return detectordesign.modules()
 
         def _post_rfdesign_run(self, body: dict[str, Any]) -> dict[str, Any]:
             from . import rfdesign

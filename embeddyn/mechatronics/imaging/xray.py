@@ -31,7 +31,9 @@ _FITS: dict[int, tuple] = {
     18: (39.948, (1.5659, -1.7142, -0.1189, -0.0041, 0.014), (2.2017, -0.004, -0.1308, 0.0107, 0.0002), (3.4888, -3.1287, -0.0466, 0.0224)),
     22: (47.9, (2.0697, -1.7169, -0.0943, 0.008, -0.0046), (2.3849, 0.0102, -0.1349, 0.0099, 0.0016), (4.3559, -3.0726, -0.0566, 0.0238)),
     29: (63.546, (2.7966, -1.7218, -0.0887, 0.0476, -0.0299), (2.6303, 0.04, -0.1514, 0.0163, 0.001), (5.5057, -2.9813, -0.0718, 0.0247)),
+    48: (112.4006, (4.0841, -1.5508, -0.1962, 0.0142, 0.0), (3.0589, 0.1032, -0.158, 0.0074, 0.002), (7.4656, -2.7642, -0.1211, 0.0367), 26.715, (5.4958, -2.9175, -0.0706, -0.0072)),
     53: (126.9042, (4.3018, -1.4831, -0.1476, -0.0446, 0.0), (3.1452, 0.111, -0.1599, 0.005, 0.0043), (7.8237, -2.7062, -0.1384, 0.0415), 33.176, (5.9393, -2.8672, -0.0372, 0.0074)),
+    55: (132.9057, (4.38, -1.4644, -0.1278, -0.0622, 0.0), (3.1769, 0.1127, -0.1576, 0.0049, 0.0034), (7.9546, -2.6824, -0.1471, 0.0443), 35.987, (6.1031, -2.8539, -0.0308, 0.0112)),
     64: (157.2499, (4.7369, -1.4476, -0.0598, -0.0855, 0.0), (3.3021, 0.1326, -0.1647, 0.0104, 0.0007), (8.4676, -2.5657, -0.1906, 0.0565), 50.243, (6.7617, -2.8132, -0.0339, 0.0136)),
     74: (183.8504, (5.1107, -1.5572, -0.074, 0.0081, 0.0), (3.4147, 0.1643, -0.1801, 0.0114, 0.003), (8.9157, -2.4158, -0.2501, 0.0711), 69.529, (7.3863, -2.7651, -0.0397, 0.0168)),
 }
@@ -55,7 +57,16 @@ MATERIALS: dict[str, tuple[float, dict[int, float]]] = {
     "aluminium": (2.699, {13: 1.0}),
     "titanium": (4.51, {22: 1.0}),
     "tungsten": (19.3, {74: 1.0}),
+    # the accreditation phantom's own: bone's recipe thinned to 955 HU, water's recipe a little denser. Chosen for these numbers, so they prove nothing
+    "bone rod": (1.397, {1: .034, 6: .155, 7: .042, 8: .435, 11: .001, 12: .002, 15: .103, 16: .003, 20: .225}),
+    "water 90": (0.998 * 1.090, {1: .1119, 8: .8881}),
+    "water 96": (0.998 * 1.096, {1: .1119, 8: .8881}),
     "gos": (7.34, {64: .8308, 8: .0845, 16: .0847}),                                     # the scintillator
+    "csi": (4.51, {55: .5115, 53: .4885}),
+    "cdwo4": (7.9, {48: .3120, 74: .5103, 8: .1777}),
+    "steel": (7.87, {26: 1.0}),
+    "copper": (8.96, {29: 1.0}),
+    "glass": (2.5, {8: .46, 14: .336, 11: .096, 20: .107}),
 }
 
 
@@ -84,8 +95,12 @@ def attenuation(material: str, kev: np.ndarray | float = ENERGIES) -> np.ndarray
 
 @lru_cache(maxsize=512)
 def _bare(kv: float, slope: float) -> np.ndarray:
-    """Photons in each bin that leave the target, for one electron, in arbitrary units (the same for all voltages)."""
-    fine = np.arange(ENERGIES[0] - 2, ENERGIES[-1] + 2, 0.5) + 0.25
+    return leaving(kv, slope, ENERGIES)
+
+
+def leaving(kv: float, slope: float, energies: np.ndarray) -> np.ndarray:
+    """Photons in each bin (of 4 keV) that leave the target, for one electron, in arbitrary units (the same for all voltages)."""
+    fine = np.arange(energies[0] - 2, energies[-1] + 2, 0.5) + 0.25
     speed = np.linspace(0, kv, 241)[1:]                           # energies of the electrons on their way into the target
     depth = (kv ** 2 - speed ** 2) / 0.77e6 / 19.3 * 10           # mm, Thomson-Whiddington: 0.77e6 keV2 cm2/g near 100 keV
     leaves = np.exp(-attenuation("tungsten", fine)[:, None] * depth[None] / math.tan(math.radians(slope)))
@@ -94,8 +109,8 @@ def _bare(kv: float, slope: float) -> np.ndarray:
     if kv > 69.53:
         size = 0.12 * 100 * (kv / 69.53 - 1) ** 1.63 / (120 / 69.53 - 1) ** 1.63
         for kev, share in ((59.32, 0.50), (57.98, 0.29), (67.2, 0.16), (69.1, 0.05)):
-            lines = lines + size * share * (np.floor((ENERGIES - kev) / 4 + 0.5) == 0)
-    return shape.reshape(len(ENERGIES), -1).sum(1) * 0.5 + lines
+            lines = lines + size * share * (np.floor((energies - kev) / 4 + 0.5) == 0)
+    return shape.reshape(len(energies), -1).sum(1) * 0.5 + lines
 
 
 @lru_cache(maxsize=512)

@@ -608,17 +608,19 @@ async function init() {
     if (state.graph) { renderProjectTitle(); emitLocal('graph-changed'); emitLocal('graph-loaded'); }
     return;
   }
+  // At a slow start the user may have a project by now: what the Lab opens by itself must not replace it.
+  const begin = (graph) => { if (!state.graph) setGraph(graph); };
   const kept = sessionStorage.getItem('embeddynLabKeptProject');      // the Lab started again under this page (windows.js)
   if (kept) {
     sessionStorage.removeItem('embeddynLabKeptProject');
-    try { const { graph, dirty } = JSON.parse(kept); setGraph(graph); if (dirty) markDirty(); return; } catch (error) { log(`the kept project could not be read: ${error.message}`, 'warn'); }
+    try { const { graph, dirty } = JSON.parse(kept); if (!state.graph) { setGraph(graph); if (dirty) markDirty(); } return; } catch (error) { log(`the kept project could not be read: ${error.message}`, 'warn'); }
   }
   const hash = new URLSearchParams(location.hash.slice(1));
   const startup = hash.get('open') || !sessionStorage.getItem('embeddyn-lab-empty') && info.startup || localStorage.getItem('embeddyn-lab-last');
   if (startup) {
-    try { setGraph(await api('open', { path: startup })); return; } catch (error) { log(`could not open ${startup}: ${error.message}`, 'warn'); }
+    try { begin(await api('open', { path: startup })); return; } catch (error) { log(`could not open ${startup}: ${error.message}`, 'warn'); }
   }
-  setGraph(await api('new', { name: 'untitled' }));
+  begin(await api('new', { name: 'untitled' }));
 }
 
 init().catch((error) => { toast(error.message, true); log(error.stack || error.message, 'err'); });

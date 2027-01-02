@@ -15,6 +15,7 @@ import math
 import re
 import time
 from concurrent.futures import Future, ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -68,16 +69,20 @@ class CtGantry(Engine):
     units = {"torque": "N*m", "kv_ref": "kV", "heating": "A", "longest": "s", "speed_set": "Hz", "top": "mm", "height": "mm", "sag": "mm", "said_travel": "mm", "kv_error": "%",
              "angle": "rad", "speed": "Hz", "kv": "kV", "ma": "mA", "anode": "Hz", "heat": "%"}
     event_outputs = ("projections", "image", "blocks")
+    text_outputs = ("projections", "image")                # pictures go straight to an instrument, the rest to other parts
 
     def __init__(self, body: str = "chest", zero: float = 760.0, level: float = 800.0, speed: float = 0.0, heat: float = 5.0, hdl: str = "", model: str = "auto", seed: int = 1, name: str = "ct",
                  rows: int = 16, fine: str = "1 1 1", wobble: float = 0.0, bad_channel: int = 520, bad_left: float = 0.95, lost_counts: int = 324, image: int = 1, kernel: str = "standard", size: float = 360.0,
-                 pixels: int = 320, thick: float = 2.0, bad: str = "", bridged: int = 1, workers: int = -1, record: int = 1) -> None:
+                 pixels: int = 320, thick: float = 2.0, bad: str = "", bridged: int = 1, workers: int = -1, record: int = 1, tube: float = 1.0, modules: str = "") -> None:
         """``zero``: travel of the table at which the body's middle (x 0) is in the scan plane; ``level``: height of the table at which it lies on
         the axis; ``speed``: turns/s of the rotor at the beginning; ``hdl``: folder of the FPGA's sources; ``wobble``: mm of the focus, twice a turn (once would only move the picture);
         ``bad_channel``, ``bad_left``: what `channel_fault` does; ``lost_counts``: what `lose` takes from the encoder;
-        ``record`` 0: only the machine, no raw data; the rest is for the image."""
+        ``record`` 0: only the machine, no raw data; ``tube``: photons, against those chosen in xray.py; ``modules``: a detector built of real modules (detectors.py),
+        such as "x-tile-hs 30x1": 30 across and 1 along the table; the rest is for the image."""
         self.body, self.zero, self.level = ctbody.make(body), float(zero), float(level)
-        self.rotor, self.tube, self.ct = Rotor(float(speed)), Tube(float(heat) / 100), Ct(rows=int(rows))
+        self.rotor, self.tube, self.ct = Rotor(float(speed)), Tube(float(heat) / 100), Ct(rows=int(rows), tube=float(tube))
+        if str(modules).strip():
+            self.ct = replace(self._of_modules(str(modules)), tube=float(tube))
         self.hdl, self.model, self.seed = str(hdl), str(model), int(seed)
         self.name = re.sub(r"[^\w-]+", "-", str(name)).strip("-") or "ct"
         self.fine = tuple(int(v) for v in str(fine).split())
@@ -99,6 +104,15 @@ class CtGantry(Engine):
         self.given = dict.fromkeys(self.outputs, 0.0)
         self.events: list[tuple[float, str, Any]] = []
         self.shown: dict[str, np.ndarray] = {}
+
+    @staticmethod
+    def _of_modules(text: str) -> Ct:
+        from . import detectors
+        found = re.fullmatch(r"\s*([\w-]+)\s+(\d+)(?:\s*x\s*(\d+))?\s*", text)
+        if not found:
+            raise ValueError("modules: a name and how many across and along, such as 'x-tile-hs 30x1'")
+        design = {**detectors.START, "module": found[1], "across": int(found[2]), "along": int(found[3] or 1)}
+        return detectors.build(design).ct()
 
     # -- the engine ------------------------------------------------------------------------------------------------------------
     def start(self, values: Mapping[str, float]) -> None:

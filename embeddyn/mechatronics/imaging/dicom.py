@@ -20,6 +20,7 @@ from typing import Any, Iterable, Mapping, Sequence
 import numpy as np
 
 EXPLICIT = "1.2.840.10008.1.2.1"
+IMPLICIT = "1.2.840.10008.1.2"
 CLASSES = {"CT": "1.2.840.10008.5.1.4.1.1.2", "PT": "1.2.840.10008.5.1.4.1.1.128", "NM": "1.2.840.10008.5.1.4.1.1.20"}
 MAKER, WORD = "embeddyn (simulated)", "SIMULATED"
 LONG = ("OB", "OW", "SQ", "UN", "UT")                             # these have a length of 32 bits
@@ -114,6 +115,30 @@ def _read(data: bytes, at: int, end: int) -> dict[Tag, Any]:
             texts = part.decode("utf-8").rstrip(" \0").split("\\")
             made: list[Any] = [float(t) for t in texts] if vr == "DS" and texts != [""] else [int(t) for t in texts] if vr == "IS" and texts != [""] else texts
             out[group, number] = made[0] if len(made) == 1 else made
+    return out
+
+
+def plain(data: bytes) -> dict[Tag, bytes]:
+    """The elements of a file in the older way of writing, which does not say what kind each is (implicit VR, little endian): the bytes as
+    they are, without what is within sequences. `data` may end early: then the elements up to there."""
+    if data[128:132] != b"DICM" or len(data) < 144:
+        raise ValueError("this is not a DICOM file")
+    at = 144 + int(struct.unpack_from("<I", data, 140)[0])
+    if IMPLICIT.encode() + b"\0" not in data[:at]:
+        raise ValueError("this DICOM file is written in another way than expected (not implicit VR, little endian)")
+    out: dict[Tag, bytes] = {}
+    depth = 0
+    while at + 8 <= len(data):
+        group, number, size = struct.unpack_from("<HHI", data, at)
+        at += 8
+        if (group, number) in ((0xFFFE, 0xE00D), (0xFFFE, 0xE0DD)):                              # an item or a sequence without a length ends
+            depth -= 1
+        elif size == 0xFFFFFFFF:
+            depth += 1
+        else:
+            if depth == 0 and at + size <= len(data):
+                out[group, number] = data[at:at + size]
+            at += size
     return out
 
 

@@ -68,8 +68,12 @@ Press **Reset** after a stop, then **Start a scan**.
 | X-rays longer than planned | at most 10 % | 1.577 s for 1.576 s |
 | table off its plan during X-rays | 1 mm | 0.01 mm |
 
-The filter `sharp` was fitted to that resolution; the others follow from the model. The comparison with a scan of a real phantom and the images its maker
-supplied is **not done**: the data would have to be downloaded first.
+The filter `sharp` was fitted to that resolution; the others follow from the model. The comparison with a real scanner is in
+[Is the CT realistic?](../../../../docs/lab/ct-phantom.md): its raw data went through the same image calculation. The maker's own images of it are not published,
+so that comparison is **not done**.
+
+`ct-phantom.yaml` is the same scanner with the accreditation phantom on its table and a detector of 30 X-Tile HS modules ([how to build one](../../../../docs/lab/detectors.md)). After the scan, the card **Phantom test** shows each value, its limit and the value of a real
+scanner. Its tube gives 0.65 of the photons of `ct-scan.yaml` (`tube` of the gantry), which is what the real scanner's file says.
 
 ## The guards
 
@@ -133,7 +137,7 @@ python -m embeddyn.mechatronics.imaging.ctfile FOLDER --kernel sharp --size 200 
 | `parts/panel.py` | start button and safety chain |
 | `embeddyn/mechatronics/imaging/ct*.py`, `xray.py` | rotor, tube, detector, bodies, image |
 
-Bodies: set `body` of the gantry to `chest`, `water`, `rods` or `wire`. For all but the chest set `fine` to `2 3 1` if you want several rays in each cell.
+Bodies: set `body` of the gantry to `chest`, `accreditation`, `water`, `rods` or `wire`. For all but the chest set `fine` to `2 3 1` if you want several rays in each cell.
 
 ## Sources and limits
 

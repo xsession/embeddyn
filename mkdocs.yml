@@ -186,6 +186,8 @@ nav:
           - Medical scanner: lab/scanner.md
           - Patient table: lab/patient-table.md
           - CT scanner: lab/ct.md
+          - Is the CT realistic?: lab/ct-phantom.md
+          - X-ray detector of real modules: lab/detectors.md
           - SPECT/CT scanner: lab/spect-ct.md
           - PET scanner: lab/pet.md
           - CT, PET and SPECT: lab/whole-scanner.md

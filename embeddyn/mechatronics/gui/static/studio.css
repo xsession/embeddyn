@@ -1308,6 +1308,13 @@ body[data-lab-window] #act-edge, body[data-lab-detached] #act-edge { display: no
 .wl-body .ml-total { bottom: -10px; }
 /* the antenna designer (antennadesign.js) */
 .pf-edit.pf-antenna { grid-template-columns: 330px minmax(0, 1fr) 210px; } .pf-antenna .pf-picture { overflow: auto; flex: 1; }
+.xd-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 8px; align-content: start; min-width: 0; } .xd-view .rfd-plot { min-height: 0; } .xd-view [hidden] { display: none; }
+.xd-plan { padding: 4px 8px; } .xd-plan svg { display: block; width: 100%; height: 300px; } .xd-plan .fan { fill: color-mix(in srgb, var(--accent) 14%, transparent); } .xd-plan .spot { fill: var(--accent); }
+.xd-plan .object { fill: color-mix(in srgb, var(--accent2) 22%, transparent); stroke: var(--accent2); } .xd-plan .field { fill: none; stroke: var(--ok); stroke-dasharray: 2% 1.4%; } .xd-plan .module { stroke: #2f7d57; } .xd-plan .module.odd { stroke: #57b98a; }
+.xd-key { display: inline-block; width: 10px; height: 10px; margin: 0 3px 0 8px; border-radius: 2px; background: #2f7d57; } .xd-key.spot { background: var(--accent); border-radius: 50%; } .xd-key.object { background: var(--accent2); } .xd-key.field { background: var(--ok); height: 3px; vertical-align: middle; }
+.xd-image { display: block; max-width: 100%; height: 320px; margin: 6px auto 8px; object-fit: contain; } .xd-image.strip { width: calc(100% - 16px); height: 150px; object-fit: fill; }
+.xd-checks { margin: 0; padding: 2px 8px 8px; list-style: none; font-size: 12px; line-height: 1.5; } .xd-checks li { margin: 3px 0; padding-left: 8px; border-left: 3px solid var(--muted); } .xd-checks .wrong { border-color: var(--err); } .xd-checks .good { border-color: var(--ok); }
+.xd-facts { width: 100%; border-collapse: collapse; font-size: 12px; } .xd-facts th { font-weight: 400; text-align: left; color: var(--muted); } .xd-facts :is(th, td) { padding: 3px 8px; border-top: 1px solid var(--line); vertical-align: top; } .xd-from { color: var(--muted); } .xd-from.chosen { color: var(--accent); }
 .an-view { display: grid; gap: 8px; align-content: start; min-width: 0; } .an-view .rfd-plot [hidden], .an-view [hidden] { display: none; }
 .rfd-plot.an-space-box { height: 440px; } .an-space-box header button.active { border-color: var(--accent); color: var(--accent); } .an-space-box header button { padding: 1px 8px; }
 .an-space { touch-action: none; cursor: grab; } .an-space:active { cursor: grabbing; }
