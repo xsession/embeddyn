@@ -48,6 +48,7 @@ New since you last looked? [What is new in the Lab](whats-new.md). Whole machine
 | design the enclosure and the mechanism, check air flow and heat | [Mechanical](mechanical.md) | |
 | make a blower quieter by the shape of its blades and chamber | [Fan](fan.md) | |
 | design a cryostat for an MRI magnet, a quantum computer or a lab, and learn how to build it | [Cryo](cryo.md) | |
+| design gears and belt pulleys, and find teeth for a speed | [Gears](gears.md) | |
 | cut or engrave something with a laser | [Laser](laser.md) | |
 | slice a model and print it | [Slicer](slicer.md) | |
 | scan a patient or a point source with a SPECT camera and see what its firmware does to the image | [Medical scanner](scanner.md) | |
@@ -79,7 +80,7 @@ The bar orders the tabs by the kind of work, with a small caption above each gro
 | **FW** | [Pins](pins.md), [States](states.md), [UI](uidesign.md), [LEDs](leds.md), [Control](control.md), [Firmware RE](firmware.md) |
 | **RUN** | [Emulation](emulation.md), [Monitor](monitor.md), [Performance](performance.md), [Power](power.md), [Hardware](hardware.md), [Hall](hall.md), [Drone](drone.md), [Disc](disc.md), [Floppy](floppy.md), [Debug probe](probe.md), [Logs](logs.md) |
 | **FPGA** | [HDL](hdl.md), [FPGA debug](fpga-debug.md), [FPGA loader](loader.md) |
-| **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [Cryo](cryo.md), [Laser](laser.md), [Slicer](slicer.md), [RF / EMC](rf.md) |
+| **HW** | [Harness](harness.md), [Mechanical](mechanical.md), [Fan](fan.md), [Cryo](cryo.md), [Gears](gears.md), [Laser](laser.md), [Slicer](slicer.md), [RF / EMC](rf.md) |
 | **TEST** | [Bench](bench.md), [SDR](sdr.md), [Computer](computer.md) |
 
 **Close** in the toolbar closes the project: it ends a run, asks whether to save changes, and leaves the Lab empty, also the next time it starts.

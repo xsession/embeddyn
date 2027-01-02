@@ -1589,6 +1589,58 @@ def cryogenics(
     typer.echo(json.dumps(found, indent=1) if as_json else "\n".join(lines))
 
 
+@mechatronics_app.command("gears")
+def gears_(
+    drive_: str = typer.Argument("", metavar="DRIVE", help="A file (.gears.json) or the name of one of the Lab's drives (none: lists them)."),
+    find: str = typer.Option("", "--find", help="Look for teeth instead: gearbox, planetary, timing or belt."),
+    rpm: float = typer.Option(120, "--rpm", help="With --find: the speed that goes in."),
+    to: float = typer.Option(10, "--to", help="With --find: the speed that comes out."),
+    want: Optional[list[str]] = typer.Option(None, "--want", help="With --find: one more wish, such as tolerance=1, room=distance, distance=40, module=1, profile=HTD5M. May be given again."),
+    part: Optional[list[str]] = typer.Option(None, "--part", help="Only this part, by its number. May be given again."),
+    out: Optional[Path] = typer.Option(None, "--out", "-o", help="Write a file: .stl (.zip for several parts), .step, .dxf, .svg, or .gears.json with what --find found first."),
+    as_json: bool = typer.Option(False, "--json", help="Everything."),
+) -> None:
+    """Gears, racks, planetary sets and belt pulleys: speeds, forces and files of a drive, or teeth for a speed (the Lab's Gears workspace)."""
+    from .gears import drive, files, wizard
+    from .gui import gears as lab
+    try:
+        if find:
+            wishes = dict(w.split("=", 1) for w in want or [] if "=" in w)
+            if len(wishes) != len(want or []):
+                raise ValueError("a wish looks like name=value")
+            plans = wizard.plans(find, {"rpm": rpm, "out": to, **wishes})
+            if not as_json:
+                typer.echo("\n".join(f"{n}. {p['title']}  {p.get('profile') or ''}{'module ' + format(p['module'], 'g') if 'module' in p else ''}  {p['out']:.3f} rpm ({p['error']:+.2f} %)" + (f"  shafts {p['distance']:.2f} mm" if "distance" in p else "") for n, p in enumerate(plans, 1)) or "nothing fits")
+            if not plans:
+                raise typer.Exit(1)
+            doc = plans[0]["design"]
+        elif not drive_:
+            typer.echo("\n".join(lab.names()) or "no drives yet")
+            return
+        else:
+            doc, plans = lab.read(Path(drive_) if Path(drive_).is_file() else lab.path_of(drive_)), None
+        found = drive.solved(doc)
+        unknown = set(part or []) - {o["id"] for o in found["rows"]}
+        if unknown:
+            raise LookupError("there is no part " + ", ".join(sorted(unknown)))
+        if out and out.suffix.lower() == ".json":
+            out.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        elif out:
+            data, called = files.write({**doc, "name": doc.get("name") or out.stem}, "stl" if out.suffix.lower() == ".zip" else out.suffix.lower().lstrip("."), part)
+            if Path(called).suffix != out.suffix.lower():
+                raise ValueError("several parts make several STL files: end the name in .zip, or choose one with --part")
+            out.write_bytes(data)
+    except (LookupError, ValueError) as error:
+        raise typer.BadParameter(f"part {error.part}: {error}" if isinstance(error, drive.Wrong) else str(error)) from None
+    if as_json:
+        typer.echo(json.dumps({"plans": plans, "parts": [{"id": o["id"], "kind": o["kind"], "rpm": o["rpm"], "at": o["at"], "facts": drive.facts(o, found)} for o in found["rows"]], "notes": found["notes"], "out": str(out) if out else None}, indent=1, default=lambda v: v.tolist()))
+    else:
+        if not find:
+            typer.echo("\n".join([*(f"{o['id']}  {o['name'] or o['kind']}  " + (f"{o['v']:.3f} mm/s" if o["kind"] == "rack" else f"{o['rpm']:.3f} rpm  {o['torque']:.3f} N·m") for o in found["rows"]), *(f"{n['level']}: part {n['part']}: {n['text']}" for n in found["notes"])]))
+        if out:
+            typer.echo(f"wrote {out}")
+
+
 @mechatronics_app.command("laser")
 def laser_cutter(
     drawing: str = typer.Argument("", help="A file (.laser.json, .svg, .dxf, .lbrn2, .pdf, .png, .jpg) or the name of one of the Lab's drawings (none: lists them)."),

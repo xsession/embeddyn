@@ -14,7 +14,7 @@ export const GROUPS = [
   ['firmware', 'Firmware', 'FW', 'What runs on the chip: pins and clocks, state machines, screens, lights, control loops', ['pins', 'states', 'uidesign', 'leds', 'control', 'firmware']],
   ['run', 'Run and debug', 'RUN', 'Run the firmware emulated or on the board, and watch what it does', ['emulation', 'monitor', 'performance', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy', 'probe', 'logs']],
   ['fpga', 'FPGA', 'FPGA', 'Logic: design, simulate, debug, build and program it', ['hdl', 'fpgadebug', 'loader']],
-  ['hardware', 'Electronics and mechanics', 'HW', 'Wiring, the enclosure and its physics, antennas and EMC', ['harness', 'mechanical', 'fan', 'cryo', 'rf', 'laser', 'slicer']],
+  ['hardware', 'Electronics and mechanics', 'HW', 'Wiring, the enclosure and its physics, antennas and EMC', ['harness', 'mechanical', 'fan', 'cryo', 'rf', 'gears', 'laser', 'slicer']],
   ['test', 'Test and measure', 'TEST', 'The real board on the bench, the radio spectrum, and this computer', ['bench', 'sdr', 'computer']],
   ['plugins', 'Plugins', 'PLUG', 'Workspaces that plugins add', [...document.querySelectorAll('#activity [data-ws^="plugin-"]')].map((button) => button.dataset.ws)],
 ];
@@ -24,7 +24,7 @@ export const PRESETS = [
   ['Firmware', ['design', 'pins', 'states', 'control', 'emulation', 'monitor', 'performance', 'power', 'realparts', 'probe', 'firmware', 'logs']],
   ['FPGA', ['design', 'hdl', 'fpgadebug', 'loader', 'emulation', 'monitor', 'logs']],
   ['Electronics', ['design', 'catalog', 'builder', 'pins', 'harness', 'power', 'rf', 'bench', 'sdr']],
-  ['Control and mechanics', ['design', 'control', 'mechanical', 'laser', 'slicer', 'fan', 'cryo', 'emulation', 'monitor', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy']],
+  ['Control and mechanics', ['design', 'control', 'mechanical', 'gears', 'laser', 'slicer', 'fan', 'cryo', 'emulation', 'monitor', 'power', 'realparts', 'hall', 'drone', 'disc', 'floppy']],
   ['HMI and lights', ['design', 'uidesign', 'leds', 'states', 'pins', 'emulation']],
   ['Test bench', ['design', 'realparts', 'bench', 'sdr', 'probe', 'loader', 'monitor', 'computer', 'logs']],
 ];

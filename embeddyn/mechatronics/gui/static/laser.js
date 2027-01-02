@@ -484,6 +484,8 @@ document.addEventListener('keydown', (e) => {
   else if (k.startsWith('arrow') && sel.size) { stop(); const d = e.shiftKey ? 10 : ctrl ? 0.1 : 1; moveAll(shift({ arrowleft: -d, arrowright: d }[k] || 0, { arrowup: d, arrowdown: -d }[k] || 0)); }
   else if (e.key === ' ' && document.activeElement === canvas) { stop(); space = true; } else if (/^[a-z]$/i.test(e.key) && !e.altKey && (document.activeElement === canvas || document.activeElement === document.body)) { stop(); const q = $('ls-type'); q.focus(); q.value = e.key; }
 }, true);
+/** Drawings that another workspace sends here (gears.js). */
+document.addEventListener('laser:add', trying(async (e) => { for (let n = 0; n < 100 && !doc; n++) await new Promise((r) => { setTimeout(r, 100); }); if (mode !== 'draw') setMode('draw'); const had = new Set(doc.layers.map((q) => q.id)); await bring(e.detail); const to = layerFor('cut'); for (const s of chosen()) change(s, { layer: to }); doc.layers = doc.layers.filter((q) => had.has(q.id) || q.id === to); changed(); }));
 new ResizeObserver(() => { if (active() && doc) { if (!canvas.dataset.seen) { canvas.dataset.seen = '1'; fit(); } paint(); } }).observe(canvas);
 new MutationObserver(() => { if (active()) trying(enter)(); }).observe($('ws-laser'), { attributes: true, attributeFilter: ['class'] });
 new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); if (active()) trying(enter)();

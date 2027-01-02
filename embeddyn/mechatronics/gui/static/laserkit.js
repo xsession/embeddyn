@@ -50,7 +50,7 @@ export const pool = {
 
 // -- windows --------------------------------------------------------------------------------------------------------------------------------
 /** A window over the page. `build(close)` gives its content; resolves with what close() got, null on Cancel and Esc. */
-function windowOf(title, build, wide = false) {
+export function windowOf(title, build, wide = false) {
   return new Promise((resolve) => {
     const before = document.activeElement, close = (value = null) => { if (!over.isConnected) return; over.remove(); document.removeEventListener('keydown', key, true); before?.focus?.(); resolve(value); };
     const key = (e) => { if (e.key === 'Escape' && [...document.querySelectorAll('.picker')].pop() === over) { e.preventDefault(); e.stopPropagation(); close(); } };

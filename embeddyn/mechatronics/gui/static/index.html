@@ -102,6 +102,7 @@
   <button data-ws="mechanical" title="Mechanical: 3-D CAD, assemblies and Multiphysics studies (SolidCraft)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
   <button data-ws="fan" title="Fan: shape the blades and the chamber of a blower, simulate its noise, and let a search find a quieter one"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C10 7 11 3.5 14.5 3.5c2.500 0 3 3-2.500 6.700M13.600 12.900c3.800-.1 6.300 2.500 4.500 5.500-1.300 2.200-4.100 1.100-4.500-5.500M10.400 12.900c-1.700 3.300-5.300 4.200-7 1.200-1.200-2.200 1.100-4.100 7-1.200"/></svg></button>
   <button data-ws="cryo" title="Cryo: design a cryostat for an MRI magnet, a quantum computer or a lab bench. Heat loads, magnet, material list and how to build it"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500M4.300 11l3.400-.9-.9-3.400M19.700 13l-3.400.9.9 3.400M19.700 11l-3.400-.9.900-3.400M4.300 13l3.400.9-.9 3.400"/></svg></button>
+  <button data-ws="gears" title="Gears: gears, racks, planetary sets and belt pulleys that run together; find teeth for a speed, save STL, STEP, DXF and SVG"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.4"/><path d="M12 5.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 1 0 0-13M12 5.500v-3M12 21.500v-3M5.500 12h-3M21.500 12h-3M7.400 7.400 5.300 5.300M18.700 18.700l-2.100-2.100M7.400 16.600l-2.100 2.100M18.700 5.300l-2.100 2.100"/></svg></button>
   <button data-ws="laser" title="Laser: draw or open what a laser cuts and engraves, see its way, save the G-code or run the machine"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5l-3 4-3-4zM12 12v6M8 15l1.5 1.5M16 15l-1.5 1.5M3 20h18"/></svg></button>
   <button data-ws="slicer" title="Slicer: lay models on the plate of a 3-D printer and slice them with OrcaSlicer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg></button>
   <button data-ws="states" title="States: state machines as a drawing and a linear statechart; checks, simulation, code, live from a run or a board (CHSM)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="8" height="6" rx="1.6"/><rect x="13" y="14.5" width="8" height="6" rx="1.6"/><path d="M7 9.5v8h6M11 6.5h6v8"/><path d="m11.2 15.7 1.8 1.8-1.8 1.8M15.2 12.7l1.8 1.8 1.8-1.8"/></svg></button>
@@ -1125,6 +1126,28 @@
     <aside id="fd-form" class="hl-form" aria-label="The floppy and the drive"></aside>
   </div>
 </div>
+<div class="workspace" id="ws-gears" aria-label="Gears">
+  <div class="ws-toolbar">
+    <b>Gears</b>
+    <select id="gr-pick" aria-label="Drive" title="Your drives"></select><span id="gr-dirty" class="hl-note"></span>
+    <button id="gr-new">New</button><button id="gr-save" title="Ctrl+S">Save</button><button id="gr-saveas">Save as…</button>
+    <button id="gr-open" title="A drive that was saved as a file">Open file…</button><input id="gr-file" type="file" hidden accept=".json">
+    <button id="gr-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button id="gr-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+    <button id="gr-find" title="Say the speed you have and the one you want, and the room there is">Find teeth…</button>
+    <span id="gr-said" class="hl-note" role="status"></span><span class="gr-space"></span>
+    <button id="gr-export" class="primary">Export…</button>
+  </div>
+  <div class="gr-body">
+    <aside id="gr-left" class="hl-form" aria-label="Parts and settings"></aside>
+    <div class="gr-stage">
+      <div id="gr-views" class="gr-views" role="toolbar" aria-label="View"></div>
+      <div id="gr-wrong" class="gr-wrong" role="alert" hidden></div>
+      <div class="gr-picture"><canvas id="gr-canvas" aria-hidden="true"></canvas><canvas id="gr-over" tabindex="0" aria-label="The drive. Drag to turn, right button to move, wheel to zoom, click to choose a part"></canvas></div>
+      <div class="hl-play gr-play"><button id="gr-run" title="Space"></button><button id="gr-back" title="Turn the other way">Reverse</button><button id="gr-zero" title="Back to the start">Zero</button><label>Driver <input id="gr-rpm" type="number" step="1" aria-label="Speed of the driver"> rpm</label><button id="gr-slow" title="A tenth of the speed, to look at fast gears">0.1 ×</button><span id="gr-count"></span></div>
+    </div>
+    <aside id="gr-side" class="hl-form" aria-label="Sizes, speeds and forces"></aside>
+  </div>
+</div>
 <div class="workspace" id="ws-laser" aria-label="Laser">
   <div class="ws-toolbar">
     <b>Laser</b>
@@ -1653,6 +1676,7 @@
 <script type="module" src="/hall.js"></script>
 <script type="module" src="/fan.js"></script>
 <script type="module" src="/cryo.js"></script>
+<script type="module" src="/gears.js"></script>
 <script type="module" src="/laser.js"></script>
 <script type="module" src="/slicer.js"></script>
 <script type="module" src="/discs.js"></script>
